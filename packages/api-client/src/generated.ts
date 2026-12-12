@@ -10790,6 +10790,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/finance/sales/invoices/{id}/corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/sales/invoices/:id/corrections */
+        get: operations["GET__api_projects__projectId_finance_sales_invoices__id_corrections"];
+        put?: never;
+        /** /api/projects/:projectId/finance/sales/invoices/:id/corrections */
+        post: operations["POST__api_projects__projectId_finance_sales_invoices__id_corrections"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/sales/invoices/{id}/corrections/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/sales/invoices/:id/corrections/preview */
+        post: operations["POST__api_projects__projectId_finance_sales_invoices__id_corrections_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/finance/sales/invoices/{id}/accounting": {
         parameters: {
             query?: never;
@@ -133881,6 +133916,622 @@ export interface operations {
                 content: {
                     "application/json": {
                         [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_sales_invoices__id_corrections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        originalInvoiceId: string;
+                        currency: string;
+                        /** Format: date */
+                        issueDate: string;
+                        canBook: boolean;
+                        lines: {
+                            /** Format: uuid */
+                            positionId: string;
+                            description: string;
+                            unitCode?: string;
+                            availableQuantity: string;
+                            availableNetMicros: string;
+                        }[];
+                        corrections: {
+                            netMicros: string;
+                            taxMicros: string;
+                            totalMicros: string;
+                            /** @enum {string} */
+                            kind: "quantity" | "value";
+                            /** Format: date */
+                            issueDate: string;
+                            currency: string;
+                            lines: {
+                                /** Format: uuid */
+                                positionId: string;
+                                description: string;
+                                quantity?: string;
+                                unitCode?: string;
+                                netMicros: string;
+                                taxMicros: string;
+                            }[];
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            originalInvoiceId: string;
+                            number: string;
+                            /** @enum {string} */
+                            taxTreatment: "original_tax";
+                            reason: string;
+                            appliedCreditInvoiceId: string | null;
+                            customerCreditInvoiceId: string | null;
+                            appliedAmountMicros: string;
+                            customerCreditAmountMicros: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        originalInvoiceId: string;
+                        currency: string;
+                        /** Format: date */
+                        issueDate: string;
+                        canBook: boolean;
+                        lines: {
+                            /** Format: uuid */
+                            positionId: string;
+                            description: string;
+                            unitCode?: string;
+                            availableQuantity: string;
+                            availableNetMicros: string;
+                        }[];
+                        corrections: {
+                            netMicros: string;
+                            taxMicros: string;
+                            totalMicros: string;
+                            /** @enum {string} */
+                            kind: "quantity" | "value";
+                            /** Format: date */
+                            issueDate: string;
+                            currency: string;
+                            lines: {
+                                /** Format: uuid */
+                                positionId: string;
+                                description: string;
+                                quantity?: string;
+                                unitCode?: string;
+                                netMicros: string;
+                                taxMicros: string;
+                            }[];
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            originalInvoiceId: string;
+                            number: string;
+                            /** @enum {string} */
+                            taxTreatment: "original_tax";
+                            reason: string;
+                            appliedCreditInvoiceId: string | null;
+                            customerCreditInvoiceId: string | null;
+                            appliedAmountMicros: string;
+                            customerCreditAmountMicros: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_sales_invoices__id_corrections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    issueDate: string;
+                    reason: string;
+                    /** @enum {string} */
+                    taxTreatment: "original_tax";
+                    /** @enum {string} */
+                    kind: "quantity";
+                    lines: {
+                        /** Format: uuid */
+                        positionId: string;
+                        quantity: string;
+                    }[];
+                    /** Format: uuid */
+                    requestId: string;
+                    approvalHash: string;
+                    /** @enum {boolean} */
+                    confirmed: true;
+                } | {
+                    /** Format: date */
+                    issueDate: string;
+                    reason: string;
+                    /** @enum {string} */
+                    taxTreatment: "original_tax";
+                    /** @enum {string} */
+                    kind: "value";
+                    lines: {
+                        /** Format: uuid */
+                        positionId: string;
+                        netAmount: string;
+                    }[];
+                    /** Format: uuid */
+                    requestId: string;
+                    approvalHash: string;
+                    /** @enum {boolean} */
+                    confirmed: true;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        netMicros: string;
+                        taxMicros: string;
+                        totalMicros: string;
+                        /** @enum {string} */
+                        kind: "quantity" | "value";
+                        /** Format: date */
+                        issueDate: string;
+                        currency: string;
+                        lines: {
+                            /** Format: uuid */
+                            positionId: string;
+                            description: string;
+                            quantity?: string;
+                            unitCode?: string;
+                            netMicros: string;
+                            taxMicros: string;
+                        }[];
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        originalInvoiceId: string;
+                        number: string;
+                        /** @enum {string} */
+                        taxTreatment: "original_tax";
+                        reason: string;
+                        appliedCreditInvoiceId: string | null;
+                        customerCreditInvoiceId: string | null;
+                        appliedAmountMicros: string;
+                        customerCreditAmountMicros: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        netMicros: string;
+                        taxMicros: string;
+                        totalMicros: string;
+                        /** @enum {string} */
+                        kind: "quantity" | "value";
+                        /** Format: date */
+                        issueDate: string;
+                        currency: string;
+                        lines: {
+                            /** Format: uuid */
+                            positionId: string;
+                            description: string;
+                            quantity?: string;
+                            unitCode?: string;
+                            netMicros: string;
+                            taxMicros: string;
+                        }[];
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        originalInvoiceId: string;
+                        number: string;
+                        /** @enum {string} */
+                        taxTreatment: "original_tax";
+                        reason: string;
+                        appliedCreditInvoiceId: string | null;
+                        customerCreditInvoiceId: string | null;
+                        appliedAmountMicros: string;
+                        customerCreditAmountMicros: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_sales_invoices__id_corrections_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    issueDate: string;
+                    reason: string;
+                    /** @enum {string} */
+                    taxTreatment: "original_tax";
+                    /** @enum {string} */
+                    kind: "quantity";
+                    lines: {
+                        /** Format: uuid */
+                        positionId: string;
+                        quantity: string;
+                    }[];
+                } | {
+                    /** Format: date */
+                    issueDate: string;
+                    reason: string;
+                    /** @enum {string} */
+                    taxTreatment: "original_tax";
+                    /** @enum {string} */
+                    kind: "value";
+                    lines: {
+                        /** Format: uuid */
+                        positionId: string;
+                        netAmount: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        netMicros: string;
+                        taxMicros: string;
+                        totalMicros: string;
+                        /** @enum {string} */
+                        kind: "quantity" | "value";
+                        /** Format: date */
+                        issueDate: string;
+                        currency: string;
+                        lines: {
+                            /** Format: uuid */
+                            positionId: string;
+                            description: string;
+                            quantity?: string;
+                            unitCode?: string;
+                            netMicros: string;
+                            taxMicros: string;
+                        }[];
+                        approvalHash: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        netMicros: string;
+                        taxMicros: string;
+                        totalMicros: string;
+                        /** @enum {string} */
+                        kind: "quantity" | "value";
+                        /** Format: date */
+                        issueDate: string;
+                        currency: string;
+                        lines: {
+                            /** Format: uuid */
+                            positionId: string;
+                            description: string;
+                            quantity?: string;
+                            unitCode?: string;
+                            netMicros: string;
+                            taxMicros: string;
+                        }[];
+                        approvalHash: string;
                     };
                 };
             };

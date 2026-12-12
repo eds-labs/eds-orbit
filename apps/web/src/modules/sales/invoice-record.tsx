@@ -32,6 +32,10 @@ import {
   SalesInvoiceSettlementPanel,
   useSalesSettlementFinanceRead,
 } from "@/platform/ui/sales-invoice-settlement";
+import type {
+  SalesInvoiceCorrection,
+  SalesInvoiceCorrectionContext,
+} from "../../../../../packages/schemas/src/sales-invoice-correction";
 import type { SalesRecord } from "../../../../../packages/schemas/src/sales-record";
 import { walkStudioNodes } from "../../../../../packages/studio/src/layout";
 import {
@@ -48,6 +52,10 @@ import {
   InvoiceFinanceHandoff,
   invoiceAccountingStatusLabel,
 } from "./invoice-finance-handoff";
+import {
+  InvoiceCorrectionAction,
+  InvoiceCorrectionsPanel,
+} from "./invoice-corrections";
 import { SalesQuantityBasis } from "./sales-position-unit";
 import { displaySalesQuantity } from "./sales-position-values";
 import { SalesWorkTabs } from "./work-tabs";
@@ -181,6 +189,8 @@ export function InvoiceRecord({
     ? `${financePath(project.id)}/sales/records/invoice/${id}`
     : null;
   const resource = useResource<SalesRecord>(path);
+  const [bookedCorrection, setBookedCorrection] =
+    useState<SalesInvoiceCorrection | null>(null);
   const title = locale === "de" ? "Rechnung" : "Invoice";
   const error = resource.errorPath === path ? resource.error : null;
   const unavailable =
@@ -223,6 +233,13 @@ export function InvoiceRecord({
       orderHref={orderHref}
       beforeOpenFull={beforeOpenFull}
       refresh={resource.refresh}
+      bookedCorrection={
+        bookedCorrection?.originalInvoiceId === id ? bookedCorrection : null
+      }
+      onCorrectionBooked={(correction) => {
+        setBookedCorrection(correction);
+        resource.refresh();
+      }}
     />
   );
 }
@@ -235,6 +252,8 @@ function InvoiceLayout({
   orderHref,
   beforeOpenFull,
   refresh,
+  bookedCorrection,
+  onCorrectionBooked,
 }: {
   record: SalesRecord;
   quick: boolean;
@@ -243,6 +262,8 @@ function InvoiceLayout({
   orderHref?: string;
   beforeOpenFull?: () => void;
   refresh: () => void;
+  bookedCorrection: SalesInvoiceCorrection | null;
+  onCorrectionBooked: (correction: SalesInvoiceCorrection) => void;
 }) {
   const { locale, project } = useWorkspace();
   const { features, hrefOf } = useShell();
@@ -252,6 +273,25 @@ function InvoiceLayout({
   const heading = useRef<HTMLHeadingElement>(null);
   const [handoffCompleted, setHandoffCompleted] = useState(false);
   const L: Localize = (de, en) => (locale === "de" ? de : en);
+  const accountingStatus = handoffCompleted
+    ? "posted"
+    : record.accountingStatus;
+  const correctionPath =
+    financeRead && accountingStatus === "posted"
+      ? `${financePath(project.id)}/sales/invoices/${encodeURIComponent(record.id)}/corrections`
+      : null;
+  const corrections =
+    useResource<SalesInvoiceCorrectionContext>(correctionPath);
+  const correctionsError =
+    corrections.errorPath === correctionPath ? corrections.error : null;
+  const showCorrections =
+    correctionPath !== null &&
+    !(correctionsError && [401, 403, 404].includes(correctionsError.status));
+  const correctionContext =
+    corrections.path === correctionPath &&
+    corrections.data?.originalInvoiceId === record.id
+      ? corrections.data
+      : null;
   const view = quick
     ? salesInvoiceQuickStudioView
     : salesInvoiceDetailStudioView;
@@ -269,10 +309,16 @@ function InvoiceLayout({
     view,
     mode: "view",
     canRead: (field) => field.readPermission === "sales.read",
-    canReadComponent: (component) =>
-      component.id === salesInvoiceComponentIds.settlement
-        ? financeRead && Boolean(record.settlement)
-        : component.permission === "sales.read",
+    canReadComponent: (component) => {
+      switch (component.id) {
+        case salesInvoiceComponentIds.settlement:
+          return financeRead && Boolean(record.settlement);
+        case salesInvoiceComponentIds.corrections:
+          return showCorrections;
+        default:
+          return component.permission === "sales.read";
+      }
+    },
     hasComponentLicense: (license) =>
       license === "module:finance" && financeRead,
   };
@@ -301,13 +347,24 @@ function InvoiceLayout({
   const settlement = record.settlement && (
     <SalesInvoiceSettlementPanel settlement={record.settlement} />
   );
+  const correctionPanel =
+    showCorrections &&
+    (correctionContext ? (
+      <InvoiceCorrectionsPanel
+        context={correctionContext}
+        reference={record.reference}
+      />
+    ) : correctionsError ? (
+      <ResourceError error={correctionsError} retry={corrections.refresh} />
+    ) : (
+      <Loading
+        label={L("Korrekturen werden geladen …", "Loading corrections…")}
+      />
+    ));
   const sourceState = record.invoiceSourceState ?? "unavailable";
   const invoicesHref = `${hrefOf("sales-invoices")}?${resumeInvoices}=1`;
   const recordHref = hrefOf("sales-record");
   const documentStatus = L("Ausgestellt", "Issued");
-  const accountingStatus = handoffCompleted
-    ? "posted"
-    : record.accountingStatus;
   const accountingLabel = accountingStatus
     ? invoiceAccountingStatusLabel(accountingStatus, locale)
     : undefined;
@@ -504,6 +561,14 @@ function InvoiceLayout({
               }}
             />
           )}
+        {correctionPath && correctionContext && (
+          <InvoiceCorrectionAction
+            context={correctionContext}
+            path={correctionPath}
+            reference={record.reference}
+            onBooked={onCorrectionBooked}
+          />
+        )}
         <ErpStudioLayoutTools
           projectId={project.id}
           locale={locale}
@@ -517,6 +582,17 @@ function InvoiceLayout({
           <StudioProfilePicker projectId={project.id} locale={locale} />
         )}
       </div>
+      {bookedCorrection &&
+        correctionContext?.corrections.some(
+          ({ id }) => id === bookedCorrection.id,
+        ) && (
+          <Alert kind="success">
+            {L(
+              `Korrektur ${bookedCorrection.number} gebucht.`,
+              `Correction ${bookedCorrection.number} booked.`,
+            )}
+          </Alert>
+        )}
       {sourceState === "legacy_unverified" && (
         <Alert kind="warning">
           {L(
@@ -551,6 +627,8 @@ function InvoiceLayout({
                   return allocations;
                 case salesInvoiceComponentIds.settlement:
                   return settlement;
+                case salesInvoiceComponentIds.corrections:
+                  return correctionPanel;
                 case salesInvoiceComponentIds.positions:
                   return (
                     <InvoicePositions record={record} locale={locale} L={L} />
@@ -573,6 +651,9 @@ function InvoiceLayout({
           {settlement &&
             !hasPlacement(salesInvoiceComponentIds.settlement) &&
             settlement}
+          {correctionPanel &&
+            !hasPlacement(salesInvoiceComponentIds.corrections) &&
+            correctionPanel}
           {hideAllocations && (
             <details className="work-stack min-w-0">
               <summary className="min-h-11 cursor-pointer py-2">

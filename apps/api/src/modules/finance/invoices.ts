@@ -125,7 +125,10 @@ export async function createInvoice(
   tx: DbTx,
   scope: Scope,
   input: BookingInput,
-  options: { documentId?: string } = {},
+  options: {
+    documentId?: string;
+    salesCorrection?: { accountByCategory: ReadonlyMap<string, string> };
+  } = {},
 ): Promise<{ invoiceId: string; entryId: string; paymentId?: string }> {
   const { settings } = await readFinanceSettings(tx, scope);
   const { currency } = input;
@@ -148,6 +151,7 @@ export async function createInvoice(
     tx,
     scope,
     input.lines.map((line) => line.categoryId),
+    options.salesCorrection?.accountByCategory,
   );
   const kind = input.direction === "payable" ? "expense" : "income";
   if ([...categories.values()].some((category) => category.kind !== kind))
@@ -174,6 +178,19 @@ export async function createInvoice(
     totalMicros > (await invoiceBalance(tx, scope, credited)).openAmountMicros
   )
     throw new DomainError("CREDIT_EXCEEDS_OPEN", 422);
+  if (
+    credited &&
+    !options.salesCorrection &&
+    (await tx.salesInvoiceCorrection.findFirst({
+      where: {
+        workspaceId: scope.workspaceId,
+        projectId: scope.projectId,
+        financeInvoiceId: credited.id,
+      },
+      select: { id: true },
+    }))
+  )
+    throw new DomainError("FINANCE_CREDIT_USE_SALES_CORRECTION", 409);
   const override: Rate | undefined = input.rateOverride
     ? { rate: input.rateOverride, rateDate: input.issueDate, source: "manual" }
     : undefined;
@@ -297,6 +314,27 @@ export async function createInvoice(
   return { invoiceId, entryId: entry.id, paymentId };
 }
 
+/** Whether the invoice belongs to an immutable commercial correction. */
+export async function isSalesCorrectionManaged(
+  tx: DbTx,
+  scope: Scope,
+  invoiceId: string,
+): Promise<boolean> {
+  const correction = await tx.salesInvoiceCorrection.findFirst({
+    where: {
+      workspaceId: scope.workspaceId,
+      projectId: scope.projectId,
+      OR: [
+        { financeInvoiceId: invoiceId },
+        { appliedCreditInvoiceId: invoiceId },
+        { customerCreditInvoiceId: invoiceId },
+      ],
+    },
+    select: { id: true },
+  });
+  return Boolean(correction);
+}
+
 /**
  * Voids an invoice without live payments by reversing its posting (dated
  * today, or the issue date when that is later). A receipt's own payment
@@ -323,6 +361,8 @@ export async function voidInvoice(
   if (invoice.version !== version)
     throw new DomainError("VERSION_CONFLICT", 409);
   if (!invoice.entryId) throw new DomainError("FINANCE_INVOICE_POSTING_INVALID", 409);
+  if (await isSalesCorrectionManaged(tx, scope, invoiceId))
+    throw new DomainError("FINANCE_SALES_CORRECTION_MANAGED", 409);
   // A receipt's own payment is part of its posting, not a separate payment.
   const own =
     invoice.kind === "receipt"

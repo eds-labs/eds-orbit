@@ -13,6 +13,12 @@ import { requireFinance } from "./gate.ts";
 import { FINANCE_READ, FINANCE_WRITE } from "./permissions.ts";
 import { bookingInput, createInvoice } from "./invoices.ts";
 import { readInvoiceSettlementLedger } from "./payments.ts";
+export {
+  assertSalesInvoiceCorrectionRead,
+  postSalesInvoiceCorrection,
+  readSalesCorrectionOpenCredits,
+  readSalesInvoiceCorrectionTarget,
+} from "./sales-corrections.ts";
 export * from "./money.ts";
 export {
   listOfferPaymentConditionOptions,
@@ -116,10 +122,23 @@ export async function readIssuedInvoiceSettlements(
   });
   if (!invoices.length) return settlements;
 
-  const { balances, allocations, payments, creditedInvoiceIds } =
-    await readInvoiceSettlementLedger(tx, scope, invoices, {
-      includeHistory: true,
-    });
+  const [{ balances, allocations, payments, creditedInvoiceIds }, corrections] =
+    await Promise.all([
+      readInvoiceSettlementLedger(tx, scope, invoices, {
+        includeHistory: true,
+      }),
+      tx.salesInvoiceCorrection.findMany({
+        where: {
+          ...scope,
+          financeInvoiceId: { in: invoices.map(({ id }) => id) },
+        },
+        select: { financeInvoiceId: true },
+        distinct: ["financeInvoiceId"],
+      }),
+    ]);
+  const correctedInvoiceIds = new Set(
+    corrections.map(({ financeInvoiceId }) => financeInvoiceId),
+  );
   const paymentById = new Map(payments.map((payment) => [payment.id, payment]));
   const historyByInvoice = new Map<string, SalesInvoiceSettlementPayment[]>();
   for (const { invoiceId, paymentId, amountMicros } of allocations) {
@@ -145,7 +164,12 @@ export async function readIssuedInvoiceSettlements(
         a.bookedOn.localeCompare(b.bookedOn) || a.id.localeCompare(b.id),
     );
     let status: "unpaid" | "partially_paid" | "paid" | "corrected";
-    if (voided || creditedInvoiceIds.has(invoice.id)) status = "corrected";
+    if (
+      voided ||
+      creditedInvoiceIds.has(invoice.id) ||
+      correctedInvoiceIds.has(invoice.id)
+    )
+      status = "corrected";
     else if (open !== undefined && open <= 0n) status = "paid";
     else if (open === invoice.totalMicros) status = "unpaid";
     else status = "partially_paid";

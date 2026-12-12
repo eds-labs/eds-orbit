@@ -4700,6 +4700,40 @@ sha256 String
 @@unique([projectId, number])
 }
 
+/// Immutable commercial correction with its native Finance postings.
+model SalesInvoiceCorrection {
+  id                       String   @id @db.Uuid
+  workspaceId              String   @db.Uuid
+  projectId                String   @db.Uuid
+  originalInvoiceId        String   @db.Uuid
+  financeInvoiceId         String   @db.Uuid
+  appliedCreditInvoiceId   String?  @db.Uuid
+  customerCreditInvoiceId  String?  @db.Uuid
+  requestId                String   @db.Uuid
+  requestHash              String
+  number                   String
+  issueDate                DateTime @db.Date
+  currency                 String
+  kind                     String
+  taxTreatment             String
+  reason                   String
+  lines                    Json
+  netMicros                BigInt
+  taxMicros                BigInt
+  appliedAmountMicros      BigInt
+  customerCreditAmountMicros BigInt
+  createdAt                DateTime @default(now()) @db.Timestamptz(3)
+  createdBy                String
+
+  @@unique([workspaceId, projectId, id], map: "sales_correction_scope_key")
+  @@unique([projectId, requestId], map: "sales_correction_request_key")
+  @@unique([projectId, number], map: "sales_correction_number_key")
+  @@unique([projectId, appliedCreditInvoiceId], map: "sales_correction_applied_key")
+  @@unique([projectId, customerCreditInvoiceId], map: "sales_correction_credit_key")
+  @@index([workspaceId, projectId, originalInvoiceId, createdAt], map: "sales_correction_original_idx")
+  @@index([projectId, financeInvoiceId], map: "sales_correction_finance_idx")
+}
+
 /// Immutable positions consumed by an issued Sales invoice.
 model SalesServiceProof {
   id            String   @id @db.Uuid

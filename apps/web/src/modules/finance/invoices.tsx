@@ -321,35 +321,42 @@ function InvoiceDetailPanel({
             ))}
           </ul>
         )}
-        {canWrite && invoice.status !== "void" && (
-          <div className="finance-detail-actions">
-            <Button
-              variant="outline"
-              disabled={payment.pending}
-              onClick={() => setDialog({ type: "voidInvoice", invoice })}
-            >
-              {v.voidInvoice}
-            </Button>
-          </div>
+        {invoice.salesCorrectionManaged && (
+          <Badge>{v.salesCorrectionManaged}</Badge>
         )}
+        {canWrite &&
+          invoice.status !== "void" &&
+          !invoice.salesCorrectionManaged && (
+            <div className="finance-detail-actions">
+              <Button
+                variant="outline"
+                disabled={payment.pending}
+                onClick={() => setDialog({ type: "voidInvoice", invoice })}
+              >
+                {v.voidInvoice}
+              </Button>
+            </div>
+          )}
       </div>
-      {canWrite && dialog?.type === "voidInvoice" && (
-        <ReasonDialog
-          t={t}
-          title={v.voidInvoiceTitle}
-          body={v.voidInvoiceBody}
-          confirmLabel={v.voidInvoice}
-          run={(reason) =>
-            finance.invoices.void(dialog.invoice.id, {
-              version: dialog.invoice.version,
-              reason,
-            })
-          }
-          onDone={() => done(v.voidDone)}
-          onClose={() => setDialog(null)}
-          onStale={detail.refresh}
-        />
-      )}
+      {canWrite &&
+        !invoice.salesCorrectionManaged &&
+        dialog?.type === "voidInvoice" && (
+          <ReasonDialog
+            t={t}
+            title={v.voidInvoiceTitle}
+            body={v.voidInvoiceBody}
+            confirmLabel={v.voidInvoice}
+            run={(reason) =>
+              finance.invoices.void(dialog.invoice.id, {
+                version: dialog.invoice.version,
+                reason,
+              })
+            }
+            onDone={() => done(v.voidDone)}
+            onClose={() => setDialog(null)}
+            onStale={detail.refresh}
+          />
+        )}
       {canWrite && dialog?.type === "voidPayment" && (
         <ReasonDialog
           t={t}

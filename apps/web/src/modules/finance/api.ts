@@ -155,6 +155,7 @@ export type Invoice = {
   version: number;
 };
 export type InvoiceDetail = Invoice & {
+  salesCorrectionManaged?: boolean;
   lines: Array<{
     id: string;
     position: number;

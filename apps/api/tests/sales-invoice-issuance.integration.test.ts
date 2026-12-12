@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { authDb } from "../../../packages/db/src/index.ts";
+import { authDb, Prisma } from "../../../packages/db/src/index.ts";
+import { createInvoice } from "../src/modules/finance/invoices.ts";
 import { emptyCompanyProfile } from "../../../packages/schemas/src/project-company-data.ts";
 import { salesInvoiceDraftView } from "../../../packages/schemas/src/sales-invoice-draft.ts";
 import {
@@ -865,6 +866,181 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         openAmountMicros: null,
         canRecordPayment: false,
       });
+    });
+
+    it("books AP08.25 on a paid original and serializes competing correction claims", async () => {
+      const finance = (
+        method: "GET" | "POST",
+        path: string,
+        payload?: object,
+      ) => call(method, path, payload, "owner", fixture.projectId, "");
+      const source = await delivered(50);
+      const draft = await create(source, 50);
+      const fields = input(draft.version);
+      const { approvalHash } = await approval(draft.id, fields);
+      const receipt = salesInvoiceIssueReceipt.parse(
+        await okay(
+          call("POST", draftPath(draft.id) + "/issue", {
+            ...fields,
+            approvalHash,
+            confirmed: true,
+            requestId: randomUUID(),
+          }),
+        ),
+      );
+      const invoicePath = "/invoices/" + receipt.id;
+      const posted = await okay(call("POST", invoicePath + "/accounting", {}));
+      const pdfBefore = await call("GET", invoicePath + "/pdf");
+      expect(pdfBefore.statusCode, pdfBefore.body).toBe(200);
+      const postedPath = "/invoices/" + posted.invoiceId;
+      expect((await okay(finance("GET", postedPath))).totalMicros).toBe(
+        "1190000000",
+      );
+      const accountId = (await okay(finance("GET", "/accounts"))).items.find(
+        ({ code }: { code: string }) => code === "1000",
+      ).id;
+      const payment = await okay(
+        finance("POST", "/payments", {
+          direction: "incoming",
+          accountId,
+          date: today,
+          currency: "EUR",
+          amountMicros: "1190000000",
+          allocations: [
+            { invoiceId: posted.invoiceId, amountMicros: "1190000000" },
+          ],
+        }),
+      );
+
+      const effectsBefore = await effects();
+      const corrections = invoicePath + "/corrections";
+      const context = await okay(call("GET", corrections));
+      expect(context).toMatchObject({
+        canBook: true,
+        lines: [{ availableQuantity: "50", availableNetMicros: "1000000000" }],
+      });
+      const positionId = context.lines[0].positionId;
+      const proposal = (quantity: string) => ({
+        kind: "quantity",
+        taxTreatment: "original_tax",
+        issueDate: today,
+        reason: "Synthetic approved original quantity correction",
+        lines: [{ positionId, quantity }],
+      });
+      async function reviewed(quantity: string) {
+        const input = proposal(quantity);
+        const preview = await okay(
+          call("POST", corrections + "/preview", input),
+        );
+        return {
+          ...input,
+          approvalHash: preview.approvalHash,
+          confirmed: true,
+          requestId: randomUUID(),
+        };
+      }
+      const confirmed = await reviewed("10");
+      const correction = await okay(call("POST", corrections, confirmed));
+      expect(correction).toMatchObject({
+        originalInvoiceId: receipt.id,
+        totalMicros: "238000000",
+        appliedAmountMicros: "0",
+        appliedCreditInvoiceId: null,
+        customerCreditAmountMicros: "238000000",
+      });
+      expect(await okay(call("POST", corrections, confirmed))).toEqual(
+        correction,
+      );
+      expect(
+        await okay(
+          finance("GET", "/invoices/" + correction.customerCreditInvoiceId),
+        ),
+      ).toMatchObject({
+        kind: "credit_note",
+        creditsInvoiceId: null,
+        openAmountMicros: "238000000",
+        allocations: [],
+      });
+
+      const first = await reviewed("30");
+      const second = await reviewed("30");
+      const competing = await Promise.all([
+        call("POST", corrections, first),
+        call("POST", corrections, second),
+      ]);
+      expect(competing.map((response) => response.statusCode).sort()).toEqual([
+        200, 409,
+      ]);
+      const rejected = competing.find(({ statusCode }) => statusCode === 409)!;
+      expect(rejected.json()).toMatchObject({
+        error: { code: "SALES_INVOICE_CORRECTION_EXCEEDS_ORIGINAL" },
+      });
+      expect(await okay(call("GET", corrections))).toMatchObject({
+        lines: [{ availableQuantity: "10", availableNetMicros: "200000000" }],
+        corrections: expect.any(Array),
+      });
+      expect((await okay(call("GET", corrections))).corrections).toHaveLength(
+        2,
+      );
+      expect(await okay(finance("GET", postedPath))).toMatchObject({
+        status: "paid",
+        openAmountMicros: "0",
+        allocations: [
+          {
+            paymentId: payment.paymentId,
+            amountMicros: "1190000000",
+            voidedAt: null,
+          },
+        ],
+      });
+      const effectsAfter = await effects();
+      expect(effectsAfter).toMatchObject({
+        invoices: effectsBefore.invoices,
+        allocations: effectsBefore.allocations,
+        stockMoves: effectsBefore.stockMoves,
+      });
+      expect((await call("GET", invoicePath + "/pdf")).rawPayload).toEqual(
+        pdfBefore.rawPayload,
+      );
+
+      const unrelatedCredit = await fixture.run(async (tx, s) => {
+        const partner = await tx.crmCompany.findUniqueOrThrow({
+          where: { id: fixture.companies.customerB!.id },
+        });
+        return createInvoice(tx, s, {
+          kind: "credit_note",
+          direction: "receivable",
+          counterpartyId: partner.counterpartyId!,
+          issueDate: today,
+          currency: "EUR",
+          lines: [
+            {
+              description: "Synthetic unrelated credit",
+              amount: "200.00",
+              tax: "38.00",
+              categoryId: fixture.categoryId,
+              allocation: [],
+            },
+          ],
+        });
+      });
+      await expect(
+        fixture.run(async (tx) => {
+          const retained = await tx.salesInvoiceCorrection.findUniqueOrThrow({
+            where: { id: correction.id },
+          });
+          return tx.salesInvoiceCorrection.create({
+            data: {
+              ...retained,
+              id: randomUUID(),
+              requestId: randomUUID(),
+              number: retained.number + "-unrelated",
+              lines: retained.lines as Prisma.InputJsonArray,
+              customerCreditInvoiceId: unrelatedCredit.invoiceId,
+            },
+          });
+        }),
+      ).rejects.toThrow(/matching Finance postings/u);
     });
   },
 );

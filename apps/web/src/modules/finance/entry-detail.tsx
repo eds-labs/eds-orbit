@@ -83,14 +83,14 @@ function InvoiceSection({
           ? fill(d.invoice, { number: inv.number })
           : d.invoiceUnnumbered}
       </AppLink>
-      {inv.status === "void" ? (
-        <Badge tone="neutral">{d.invoiceVoid}</Badge>
-      ) : (
-        canWrite && (
-          <Button variant="outline" size="sm" onClick={() => onVoid(inv)}>
-            {d.voidInvoice}
-          </Button>
-        )
+      {inv.status === "void" && <Badge tone="neutral">{d.invoiceVoid}</Badge>}
+      {inv.salesCorrectionManaged && (
+        <Badge>{t.invoices.salesCorrectionManaged}</Badge>
+      )}
+      {canWrite && inv.status !== "void" && !inv.salesCorrectionManaged && (
+        <Button variant="outline" size="sm" onClick={() => onVoid(inv)}>
+          {d.voidInvoice}
+        </Button>
       )}
     </>
   );

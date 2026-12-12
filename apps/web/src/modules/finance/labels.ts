@@ -602,6 +602,7 @@ const en = {
     voidInvoiceBody:
       "Reverses the invoice booking. A document-backed invoice returns to the review queue; a receipt's payment is reversed with it.",
     voidInvoiceBlocked: "Void the payments first.",
+    salesCorrectionManaged: "Part of a Sales invoice correction",
     document: "Original document",
     voidDone: "Done.",
   },
@@ -1416,6 +1417,7 @@ const de: typeof en = {
     voidInvoiceBody:
       "Hebt die Rechnungsbuchung auf. Eine Rechnung mit Beleg geht zurück in die Prüfung; die Zahlung eines Belegs wird mit ihm aufgehoben.",
     voidInvoiceBlocked: "Storniere zuerst die Zahlungen.",
+    salesCorrectionManaged: "Teil einer Rechnungskorrektur im Vertrieb",
     document: "Originalbeleg",
     voidDone: "Erledigt.",
   },

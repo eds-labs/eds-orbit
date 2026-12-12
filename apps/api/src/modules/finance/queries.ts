@@ -4,7 +4,7 @@ import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { DomainError } from "../../shared.ts";
 import { lastArchiveError } from "../../platform/email/archive.ts";
 import { isoDate } from "./common.ts";
-import { invoiceStatusView } from "./invoices.ts";
+import { invoiceStatusView, isSalesCorrectionManaged } from "./invoices.ts";
 import { SYSTEM_ROLES } from "./ledger/accounts.ts";
 import { listMailboxBindings } from "./mailboxes.ts";
 import { invoiceBalances } from "./payments.ts";
@@ -245,7 +245,7 @@ export async function invoiceDetail(tx: DbTx, scope: Scope, id: string) {
     where: { projectId: scope.projectId, id },
   });
   if (!invoice) throw new DomainError("FINANCE_INVOICE_NOT_FOUND", 404);
-  const [lines, allocations, balances] = await Promise.all([
+  const [lines, allocations, balances, salesCorrectionManaged] = await Promise.all([
     tx.financeInvoiceLine.findMany({
       where: { projectId: scope.projectId, invoiceId: id },
       orderBy: { position: "asc" },
@@ -255,6 +255,7 @@ export async function invoiceDetail(tx: DbTx, scope: Scope, id: string) {
       orderBy: { createdAt: "asc" },
     }),
     invoiceBalances(tx, scope, [invoice]),
+    isSalesCorrectionManaged(tx, scope, invoice.id),
   ]);
   const payments = allocations.length
     ? await tx.financePayment.findMany({
@@ -270,6 +271,7 @@ export async function invoiceDetail(tx: DbTx, scope: Scope, id: string) {
     ...invoice,
     displayStatus: invoiceStatusView(invoice, today()),
     openAmountMicros: balances.get(id)?.openAmountMicros ?? null,
+    salesCorrectionManaged,
     lines,
     allocations: allocations.map((a) => ({
       ...a,

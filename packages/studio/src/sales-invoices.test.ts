@@ -71,28 +71,29 @@ describe("Sales invoice Studio views", () => {
         state: "none",
         modes: ["view"],
       });
-      expect(
-        view.complexComponents.find(
-          ({ id }) => id === salesInvoiceComponentIds.settlement,
-        ),
-      ).toMatchObject({
-        permission: "finance.read",
-        license: "module:finance",
-        dataNeeds: ["sales.invoice.settlement"],
-        modes: ["view"],
-        preview: "synthetic",
-        state: "none",
-      });
-      expect([...walkStudioNodes(view.standardLayout.nodes)]).toContainEqual(
-        expect.objectContaining({
-          node: expect.objectContaining({
-            componentId: salesInvoiceComponentIds.settlement,
+      for (const id of [
+        salesInvoiceComponentIds.settlement,
+        salesInvoiceComponentIds.corrections,
+      ]) {
+        expect(
+          view.complexComponents.find((component) => component.id === id),
+        ).toMatchObject({
+          permission: "finance.read",
+          license: "module:finance",
+          dataNeeds: [id],
+          modes: ["view"],
+          preview: "synthetic",
+          state: "none",
+        });
+        expect([...walkStudioNodes(view.standardLayout.nodes)]).toContainEqual(
+          expect.objectContaining({
+            node: expect.objectContaining({ componentId: id }),
+            ancestors: expect.arrayContaining([
+              expect.objectContaining({ id: "overview" }),
+            ]),
           }),
-          ancestors: expect.arrayContaining([
-            expect.objectContaining({ id: "overview" }),
-          ]),
-        }),
-      );
+        );
+      }
     },
   );
 
@@ -110,13 +111,16 @@ describe("Sales invoice Studio views", () => {
     ({ view, standard }) => {
       const draft = standard("en");
       expect(validateStudioLayout(view, draft, "publish").ok).toBe(true);
-      expect([...walkStudioNodes(draft.nodes)]).not.toContainEqual(
-        expect.objectContaining({
-          node: expect.objectContaining({
-            componentId: salesInvoiceComponentIds.settlement,
+      for (const id of [
+        salesInvoiceComponentIds.settlement,
+        salesInvoiceComponentIds.corrections,
+      ]) {
+        expect([...walkStudioNodes(draft.nodes)]).not.toContainEqual(
+          expect.objectContaining({
+            node: expect.objectContaining({ componentId: id }),
           }),
-        }),
-      );
+        );
+      }
       expect(view.modes).toEqual(["view", "edit", "create"]);
       expect(
         view.complexComponents.find(

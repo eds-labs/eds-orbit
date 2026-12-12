@@ -238,7 +238,7 @@ export async function readInvoiceSettlementLedger(
   const creditedInvoiceIds = new Set(
     credits.map(({ creditsInvoiceId }) => creditsInvoiceId),
   );
-  return { balances, allocations, payments, creditedInvoiceIds };
+  return { balances, allocations, payments, credits, creditedInvoiceIds };
 }
 
 /** What is still open on one invoice; see `invoiceBalances`. */

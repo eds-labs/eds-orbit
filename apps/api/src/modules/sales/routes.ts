@@ -25,6 +25,18 @@ import {
 } from "../../../../../packages/schemas/src/sales-invoice-list.ts";
 import { listSalesInvoices } from "./invoice-list.ts";
 import {
+  salesInvoiceCorrectionContext,
+  salesInvoiceCorrectionInput,
+  salesInvoiceCorrectionPreview,
+  salesInvoiceCorrectionPreviewInput,
+  salesInvoiceCorrectionView,
+} from "../../../../../packages/schemas/src/sales-invoice-correction.ts";
+import {
+  bookSalesInvoiceCorrection,
+  previewSalesInvoiceCorrection,
+  readSalesInvoiceCorrections,
+} from "./invoice-corrections.ts";
+import {
   salesImmediateSaleInput,
   salesImmediateSaleView,
 } from "../../../../../packages/schemas/src/sales-immediate-sale.ts";
@@ -1478,6 +1490,61 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     },
   );
 
+  const invoiceCorrections = b + "/sales/invoices/:id/corrections";
+  const correctionParams = salesContract(z.object({ id: z.uuid() }), "input");
+  app.get(
+    invoiceCorrections,
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        params: correctionParams,
+        response: { 200: salesContract(salesInvoiceCorrectionContext, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
+        readSalesInvoiceCorrections(tx, s, id(p)),
+      );
+    },
+  );
+  app.post(
+    invoiceCorrections + "/preview",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        params: correctionParams,
+        body: salesContract(salesInvoiceCorrectionPreviewInput, "input"),
+        response: { 200: salesContract(salesInvoiceCorrectionPreview, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        previewSalesInvoiceCorrection(tx, s, id(p), req.body),
+      );
+    },
+  );
+  app.post(
+    invoiceCorrections,
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        params: correctionParams,
+        body: salesContract(salesInvoiceCorrectionInput, "input"),
+        response: { 200: salesContract(salesInvoiceCorrectionView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        bookSalesInvoiceCorrection(tx, s, id(p), req.body),
+      );
+    },
+  );
   app.post(b + "/sales/invoices/:id/accounting", (req) =>
     inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
       sales.handoffIssuedInvoice(tx, s, id(p), req.body ?? {}),
