@@ -25,6 +25,7 @@ import { salesOrderDraftParams } from "../../../../../packages/schemas/src/sales
 import { useFinanceAccess } from "./access";
 import { financePath, salesOrdersResume } from "./api";
 import { DeliveryDetailsReadout } from "./delivery-details";
+import { DeliveryRecord } from "./delivery-record";
 import { DocumentAddressDetails } from "./document-address-fields";
 import { OrderRecordContent } from "./order-record";
 import { OrderConfirmationRecord } from "./order-confirmation-record";
@@ -155,6 +156,15 @@ export function SalesRecordView() {
         allowed={Boolean(allowed && (!createOffer || write))}
       />
     );
+  }
+  if (selected.success && selected.data.kind === "delivery") {
+    return visible ? (
+      <DeliveryRecord
+        key={`${identity.user.id}:${project.workspaceId}:${project.id}:${sales?.access}:${revision}:${selected.data.id}`}
+        id={selected.data.id}
+        allowed={Boolean(allowed)}
+      />
+    ) : null;
   }
   if (selected.success && selected.data.kind === "confirmation") {
     return (

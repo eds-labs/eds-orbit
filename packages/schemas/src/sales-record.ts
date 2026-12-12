@@ -5,6 +5,8 @@ import {
   selectedPaymentConditions,
 } from "./payment-conditions.ts";
 import { salesDeliveryDetails } from "./sales-delivery-details.ts";
+import { salesDeliveryDestination } from "./sales-delivery-assistant.ts";
+import { salesDeliveryKinds } from "./sales-delivery-list.ts";
 import { salesDocumentAddresses } from "./sales-document-addresses.ts";
 import { salesOrderDraftAddress } from "./sales-order-draft.ts";
 import {
@@ -68,6 +70,8 @@ export const salesRecordView = z.object({
     })
     .optional(),
   documentDate: z.iso.date().optional(),
+  deliveryKind: z.enum(salesDeliveryKinds).optional(),
+  deliveryDestination: salesDeliveryDestination.optional(),
   dueDate: z.iso.date().optional(),
   earlyPaymentDiscount: earlyPaymentDiscount.optional(),
   installments: z.array(issuedInstallment).min(2).max(12).optional(),

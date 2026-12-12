@@ -107,6 +107,23 @@ import {
   readOrderReservations,
   setOrderReservation,
 } from "./order-reservations.ts";
+import { listSalesDeliveries } from "./delivery-list.ts";
+import {
+  salesDeliveryListQuery,
+  salesDeliveryListView,
+} from "../../../../../packages/schemas/src/sales-delivery-list.ts";
+import {
+  bookDelivery,
+  previewDelivery,
+  readDeliveryAssistant,
+} from "./delivery-assistant.ts";
+import {
+  salesDeliveryAssistantView,
+  salesDeliveryBookingInput,
+  salesDeliveryBookingView,
+  salesDeliveryPreviewInput,
+  salesDeliveryPreviewView,
+} from "../../../../../packages/schemas/src/sales-delivery-assistant.ts";
 import { listSalesOrders } from "./order-list.ts";
 import {
   salesOfferListQuery,
@@ -683,6 +700,71 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       sales.previewOrderOperations(tx, s, id(p)),
     );
   });
+  const deliveryAssistant = b + "/sales/orders/:id/delivery-assistant";
+  app.get(
+    b + "/sales/deliveries",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        querystring: salesContract(salesDeliveryListQuery, "input"),
+        response: { 200: salesContract(salesDeliveryListView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s) =>
+        listSalesDeliveries(tx, s, req.query),
+      );
+    },
+  );
+  app.get(
+    deliveryAssistant,
+    {
+      config: { openApiResponse: "declared" },
+      schema: { response: { 200: salesContract(salesDeliveryAssistantView, "output") } },
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        readDeliveryAssistant(tx, s, id(p).toLowerCase()),
+      );
+    },
+  );
+  app.post(
+    deliveryAssistant + "/preview",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        body: salesContract(salesDeliveryPreviewInput, "input"),
+        response: { 200: salesContract(salesDeliveryPreviewView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        previewDelivery(tx, s, id(p).toLowerCase(), req.body),
+      );
+    },
+  );
+  app.post(
+    deliveryAssistant + "/book",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        body: salesContract(salesDeliveryBookingInput, "input"),
+        response: { 200: salesContract(salesDeliveryBookingView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        bookDelivery(tx, s, id(p).toLowerCase(), req.body),
+      );
+    },
+  );
   const reservationsPath = b + "/sales/orders/:id/reservations";
   app.get(
     reservationsPath,

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import { salesDeliveryDestination } from "../../../../../packages/schemas/src/sales-delivery-assistant.ts";
 import {
   issuedInstallment,
   paymentTermSnapshot,
@@ -60,6 +61,7 @@ const snapshot = z
     dueDate: z.iso.date().optional().catch(undefined),
     discountUntil: z.iso.date().optional().catch(undefined),
     documentAddresses: salesDocumentAddresses.optional().catch(undefined),
+    destination: salesDeliveryDestination.optional().catch(undefined),
     paymentConditions: z
       .object({
         term: z
@@ -354,6 +356,8 @@ export async function readSalesRecord(
             orderId: true,
             deliveredOn: true,
             orderRevision: true,
+            destination: true,
+            directFulfillment: true,
             lines: true,
           },
         }),
@@ -364,9 +368,14 @@ export async function readSalesRecord(
           select: { id: true, externalKey: true, ...orderSourceSelect },
         }),
       );
-      const source = await orderSource(tx, s, order, delivery.orderRevision ?? null);
-      const shipping = snapshot.parse(source.snapshot).documentAddresses
-        ?.shipping;
+      const source = await orderSource(
+        tx,
+        s,
+        order,
+        delivery.orderRevision ?? null,
+      );
+      const document = snapshot.parse(source.snapshot);
+      const shipping = document.documentAddresses?.shipping;
       const lines = deliveryLines.parse(delivery.lines);
       const positions = await tx.financeSaleLine.findMany({
         where: {
@@ -374,45 +383,85 @@ export async function readSalesRecord(
           orderId: order.id,
           id: { in: lines.map((line) => line.lineId) },
         },
-        select: { id: true, description: true, unitSnapshot: true },
+        select: {
+          id: true,
+          position: true,
+          description: true,
+          articleName: true,
+          itemId: true,
+          setVersionId: true,
+          unitSnapshot: true,
+        },
       });
       const byId = new Map(
         positions.map((position) => [position.id, position]),
       );
+      // Preserve the booked destination, falling back to the pinned release for legacy deliveries.
+      const deliveryDestination =
+        delivery.destination === null
+          ? document.destination
+          : salesDeliveryDestination.safeParse(delivery.destination).data;
       return {
         kind,
         id,
         reference: delivery.externalKey,
+        customerName: document.recipient?.name,
         createdAt: delivery.createdAt.toISOString(),
         documentDate: delivery.deliveredOn.toISOString().slice(0, 10),
+        deliveryKind: delivery.directFulfillment
+          ? "direct"
+          : positions.some(({ itemId, setVersionId }) => itemId || setVersionId)
+            ? "delivery"
+            : "service",
+        deliveryDestination,
         ...(shipping ? { documentAddresses: { shipping } } : {}),
         draftAddress: source.offer
           ? undefined
           : directAddress.parse(source.snapshot).address,
         deliveryDetails: source.deliveryDetails ?? undefined,
         source: {
-          kind: "order", id: order.id, reference: order.externalKey,
-          ...(delivery.orderRevision !== null && { revision: source.orderRevision }),
+          kind: "order",
+          id: order.id,
+          reference: order.externalKey,
+          ...(delivery.orderRevision !== null && {
+            revision: source.orderRevision,
+          }),
         },
         lines: lines.flatMap(({ lineId, quantity }) => {
-          const position = byId.get(lineId);
+          const position = byId.get(lineId.toLowerCase());
           if (!position) return [];
-          const snapshot = salesQuantitySnapshot.safeParse(
+          const basis = salesQuantitySnapshot.safeParse(
             position.unitSnapshot,
           ).data;
-          const unitSnapshot = snapshot && {
-            ...snapshot,
+          const unitSnapshot = basis && {
+            ...basis,
             baseQuantity:
-              snapshot.baseQuantity === null
+              basis.baseQuantity === null
                 ? null
                 : salesQuantityToBaseUnits(
                     quantity,
-                    snapshot.numerator,
-                    snapshot.denominator,
+                    basis.numerator,
+                    basis.denominator,
                   ),
           };
+          const sourceIndex = source.lineIds
+            ? source.lineIds.indexOf(position.id)
+            : position.position;
+          const originalLine = document.lines[sourceIndex];
           return [
-            { description: position.description, quantity, unitSnapshot },
+            {
+              id: position.id,
+              ...(position.position >= 0 && { position: position.position + 1 }),
+              description: position.description,
+              articleName: position.articleName ?? undefined,
+              quantity,
+              unit:
+                basis?.unitCode ??
+                originalLine?.unitSnapshot?.unitCode ??
+                originalLine?.unit ??
+                (position.setVersionId ? "set" : undefined),
+              unitSnapshot,
+            },
           ];
         }),
       };

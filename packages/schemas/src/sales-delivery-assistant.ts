@@ -1,0 +1,93 @@
+import { z } from "zod";
+import { isErpCountryCode } from "../../module-contracts/src/countries.ts";
+import { saleTransportContext } from "./customer-shipping.ts";
+import { salesLineQuantity, salesQuantityValue } from "./sales-line.ts";
+
+const uuid = z.uuid().toLowerCase();
+const approvalHash = z.string().regex(/^[0-9a-f]{64}$/u);
+const date = z.iso.date();
+
+export const salesDeliveryDestination = z.strictObject({
+  kind: z.enum(["delivery", "pickup", "service"]),
+  country: z
+    .string()
+    .regex(/^[A-Z]{2}$/u)
+    .refine(isErpCountryCode),
+});
+
+const deliveryLine = z.strictObject({
+  lineId: uuid,
+  quantity: salesLineQuantity,
+});
+
+export const salesDeliveryPreviewInput = z.strictObject({
+  deliveredOn: date,
+  destination: salesDeliveryDestination.optional(),
+  transport: saleTransportContext.optional(),
+  lines: z
+    .array(deliveryLine)
+    .min(1)
+    .max(100)
+    .refine(
+      (lines) =>
+        new Set(lines.map(({ lineId }) => lineId)).size === lines.length,
+      "Duplicate delivery positions",
+    ),
+});
+
+export const salesDeliveryBookingInput = salesDeliveryPreviewInput.extend({
+  externalKey: uuid,
+  approvalHash,
+  confirmed: z.literal(true),
+});
+
+const assistantLine = z.strictObject({
+  lineId: uuid,
+  description: z.string(),
+  unit: z.string().optional(),
+  outstanding: salesQuantityValue,
+  reserved: salesQuantityValue,
+  available: salesQuantityValue.nullable(),
+  recommended: salesQuantityValue,
+  physical: z.boolean(),
+});
+
+export const salesDeliveryAssistantView = z.strictObject({
+  orderId: uuid,
+  orderReference: z.string(),
+  deliveredOn: date,
+  destination: salesDeliveryDestination.nullable(),
+  lines: z.array(assistantLine).max(100),
+});
+
+export const salesDeliveryPreviewView = salesDeliveryAssistantView.extend({
+  approvalHash,
+  lines: z
+    .array(
+      assistantLine.extend({
+        quantity: salesLineQuantity,
+        additionalReservation: salesQuantityValue,
+        remaining: salesQuantityValue,
+      }),
+    )
+    .min(1)
+    .max(100),
+});
+
+export const salesDeliveryBookingView = z.strictObject({
+  id: uuid,
+  reference: z.string(),
+  orderId: uuid,
+  orderRevision: z.int().positive().optional(),
+  deliveredOn: date,
+  lines: z.array(deliveryLine).min(1).max(100),
+});
+
+export type SalesDeliveryAssistant = z.output<
+  typeof salesDeliveryAssistantView
+>;
+export type SalesDeliveryPreviewInput = z.output<
+  typeof salesDeliveryPreviewInput
+>;
+export type SalesDeliveryPreview = z.output<typeof salesDeliveryPreviewView>;
+export type SalesDeliveryBooking = z.output<typeof salesDeliveryBookingView>;

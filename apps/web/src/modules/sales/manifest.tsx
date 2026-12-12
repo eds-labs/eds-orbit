@@ -5,6 +5,7 @@ import { SalesRecordView } from "./sales-record";
 import { CustomerWorkspace } from "./customer-workspace";
 import { SalesOrdersView } from "./order-workspace";
 import { SalesOffersView } from "./offer-workspace";
+import { SalesDeliveriesView } from "./delivery-workspace";
 export const salesWeb: WebModule = {
   id: "sales",
   optIn: true,
@@ -33,6 +34,13 @@ export const salesWeb: WebModule = {
       component: SalesOrdersView,
       navKey: "sales",
       title: { en: "Orders", de: "Aufträge" },
+    },
+    {
+      key: "sales-deliveries",
+      path: "deliveries",
+      component: SalesDeliveriesView,
+      navKey: "sales",
+      title: { en: "Delivery notes", de: "Lieferscheine" },
     },
     {
       key: "sales-record",

@@ -23,6 +23,13 @@ import {
   salesOfferQuickStudioView,
   salesOfferTotalsId,
 } from "../../../packages/studio/src/sales-offer-editor.ts";
+import {
+  salesDeliveryDetailStandardLayout,
+  salesDeliveryDetailStudioView,
+  salesDeliveryListTable,
+  salesDeliveryQuickStandardLayout,
+  salesDeliveryQuickStudioView,
+} from "../../../packages/studio/src/sales-deliveries.ts";
 import { salesOfferListTable } from "../../../packages/studio/src/sales-offer-list.ts";
 import {
   salesOrderConfirmationStudioView,
@@ -888,10 +895,15 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         const offer = `/studio/views/${salesOfferDetailStudioView.key}`;
         const offerQuick = `/studio/views/${salesOfferQuickStudioView.key}`;
         const offerTable = `/studio/tables/${salesOfferListTable.id}`;
+        const delivery = `/studio/views/${salesDeliveryDetailStudioView.key}`;
+        const deliveryQuick = `/studio/views/${salesDeliveryQuickStudioView.key}`;
+        const deliveryTable = `/studio/tables/${salesDeliveryListTable.id}`;
         const confirmation = `/studio/views/${salesOrderConfirmationStudioView.key}`;
         const confirmationTable = `/studio/tables/${salesOrderConfirmationTable.id}`;
         const list = await response(request("/studio/views"));
         expect(list.views.map(({ key }: { key: string }) => key).sort()).toEqual([
+          salesDeliveryDetailStudioView.key,
+          salesDeliveryQuickStudioView.key,
           salesOfferDetailStudioView.key,
           salesOfferQuickStudioView.key,
           salesOrderConfirmationStudioView.key,
@@ -1024,6 +1036,44 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           expect(await response(active(path, sibling))).toMatchObject({
             source: "standard",
           });
+        }
+
+        const deliveryQuickLayout = salesDeliveryQuickStandardLayout("en");
+        const deliveryDetailLayout = salesDeliveryDetailStandardLayout("en");
+        const deliveryTabs = deliveryQuickLayout.nodes[0];
+        const deliveryNavigation = deliveryDetailLayout.nodes[0];
+        if (deliveryTabs?.kind !== "tabs" || deliveryNavigation?.kind !== "navigation")
+          throw new Error("Missing delivery navigation");
+        deliveryTabs.children.reverse();
+        deliveryNavigation.children.reverse();
+        const deliveryListLayout = {
+          ...salesDeliveryListTable.standardLayout,
+          columns: salesDeliveryListTable.standardLayout.columns.map((column) =>
+            column.id === "orderRevision" ? { ...column, visible: true } : column,
+          ),
+        };
+        for (const [path, layout, standard] of [
+          [delivery, deliveryDetailLayout, salesDeliveryDetailStudioView.standardLayout],
+          [deliveryQuick, deliveryQuickLayout, salesDeliveryQuickStudioView.standardLayout],
+          [deliveryTable, deliveryListLayout, salesDeliveryListTable.standardLayout],
+        ] as const) {
+          expect(await response(active(path))).toMatchObject({ source: "standard", layout: standard });
+          await response(active(path, project, "viewer"), 403, "FORBIDDEN");
+          await response(active(path, project, "outsider"), 404, "NOT_FOUND");
+          await response(active(path, foreign), 404, "NOT_FOUND");
+          await response(active(path, disabled), 404, "MODULE_DISABLED");
+          const draft = await response(
+            request(path + "/draft", "PUT", { expectedRevision: 0, layout }),
+          );
+          await response(
+            request(path + "/publish", "POST", { expectedRevision: draft.revision }),
+          );
+          expect(await response(active(path))).toMatchObject({ source: "published", layout });
+          expect(await response(active(path, sibling))).toMatchObject({ source: "standard", layout: standard });
+          await response(
+            request(path + "/restore-standard", "POST", { expectedRevision: draft.revision + 1 }),
+          );
+          expect(await response(active(path))).toMatchObject({ source: "standard", layout: standard });
         }
 
         const views = [
@@ -1304,6 +1354,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           offerTable,
           confirmation,
           confirmationTable,
+          delivery,
+          deliveryQuick,
+          deliveryTable,
         ];
         for (const path of salesPaths) {
           await response(
@@ -1348,6 +1401,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           offerTable,
           confirmation,
           confirmationTable,
+          delivery,
+          deliveryQuick,
+          deliveryTable,
         ]) {
           expect(await response(active(path))).toMatchObject({ canEdit: false });
           await response(request(path), 403, "STUDIO_ENTITLEMENT_REQUIRED");

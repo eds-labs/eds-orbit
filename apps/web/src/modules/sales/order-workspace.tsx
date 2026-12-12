@@ -30,6 +30,7 @@ import { PageHead } from "@/platform/ui/collection";
 import { MasterDetailWorkspace } from "@/platform/ui/master-detail-workspace";
 import { salesOrderQuickStudioView } from "../../../../../packages/studio/src/sales-order-record";
 import { OrderRecordContent } from "./order-record";
+import { DeliveryAssistantAction } from "./delivery-assistant";
 import { salesOrderDraftParams } from "../../../../../packages/schemas/src/sales-order-draft";
 import { OrderDraftRoute } from "./order-draft";
 import { SalesWorkTabs } from "./work-tabs";
@@ -982,6 +983,16 @@ function OrderWorklist({
             )}
             <StudioProfilePicker projectId={project.id} locale={locale} />
           </div>
+        )}
+        {active && (
+          <DeliveryAssistantAction
+            key={active.id}
+            orderId={active.id}
+            eligible={active.orderStatus === "open" && active.deliveryStatus !== "delivered"}
+            canWrite={write}
+            table
+            onChange={resource.refresh}
+          />
         )}
         {missing && (
           <Alert>

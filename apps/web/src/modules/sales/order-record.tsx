@@ -57,6 +57,7 @@ import {
 import { OrderRevisionHistory } from "./order-revision-history";
 import { OrderReservationActions } from "./order-reservation-actions";
 import { OrderReservationPanel } from "./order-reservation-panel";
+import { DeliveryAssistantAction } from "./delivery-assistant";
 
 const copy = {
   de: {
@@ -594,6 +595,12 @@ function OrderLayout({
         />
         <OrderRevisionActions
           record={record}
+          canWrite={write}
+          onChange={onUpdated ?? (() => undefined)}
+        />
+        <DeliveryAssistantAction
+          orderId={record.id}
+          eligible={record.orderChangeAvailable === true}
           canWrite={write}
           onChange={onUpdated ?? (() => undefined)}
         />

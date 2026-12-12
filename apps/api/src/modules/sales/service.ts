@@ -1326,10 +1326,11 @@ export async function deliver(
   s: Scope,
   orderId: string,
   raw: unknown,
+  prepared?: { requestHash: string },
 ) {
   await requireModule(tx, s);
   const i = deliveryInput.parse(raw);
-  const requestHash = hash({ orderId, ...i });
+  const requestHash = prepared?.requestHash ?? hash({ orderId, ...i });
   const old = await tx.financeDelivery.findFirst({
     where: { projectId: s.projectId, externalKey: i.externalKey },
   });

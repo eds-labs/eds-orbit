@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.12",
+  "module": "sales",
+  "flag": "ORBIT_STUDIO_SALES_WORKSPACES",
+  "profileFlag": "ORBIT_STUDIO_PROFILES",
+  "views": [
+    {
+      "viewKey": "sales.delivery.list",
+      "tableId": "sales.delivery-notes",
+      "schemaVersion": 1,
+      "permission": "sales.read",
+      "columns": [
+        "reference",
+        "orderReference",
+        "deliveredOn",
+        "kind",
+        "orderRevision"
+      ],
+      "filters": ["q", "kind"],
+      "sorts": ["reference", "orderReference", "deliveredOn", "kind"],
+      "pagination": "server",
+      "status": "read-only",
+      "source": "Scoped Sales delivery list. Document type and sales order reference use the actual delivery and its pinned order revision where available. Authorized filters and sorts apply before paging.",
+      "protected": ["reference", "openDelivery"]
+    },
+    {
+      "viewKey": "sales.delivery.quick",
+      "layoutType": "tabs",
+      "layoutVersion": 2,
+      "modes": ["view"],
+      "permission": "sales.read",
+      "fields": [
+        "sales.delivery.reference",
+        "sales.delivery.orderReference",
+        "sales.delivery.deliveredOn",
+        "sales.delivery.kind",
+        "sales.delivery.orderRevision",
+        "sales.delivery.customerName",
+        "sales.delivery.createdAt"
+      ],
+      "components": ["sales.delivery.overview", "sales.delivery.sources"],
+      "standardLayout": "Delivered line items and overview with independently configured tabs in the native Sales list workspace."
+    },
+    {
+      "viewKey": "sales.delivery.detail",
+      "layoutType": "tree",
+      "layoutVersion": 2,
+      "modes": ["view"],
+      "permission": "sales.read",
+      "fields": [
+        "sales.delivery.reference",
+        "sales.delivery.orderReference",
+        "sales.delivery.deliveredOn",
+        "sales.delivery.kind",
+        "sales.delivery.orderRevision",
+        "sales.delivery.customerName",
+        "sales.delivery.createdAt"
+      ],
+      "components": ["sales.delivery.overview", "sales.delivery.sources"],
+      "standardLayout": "Overview and delivered line items under the existing Sales record route."
+    }
+  ],
+  "bindings": [
+    {
+      "id": "deliveryRecord",
+      "status": "read-only",
+      "owner": "Sales",
+      "permission": "sales.read",
+      "modes": ["view"],
+      "source": "Scoped Sales delivery record with saved quantities, delivery type, document addresses and source revision when present."
+    },
+    {
+      "id": "sales.delivery.sources",
+      "status": "native",
+      "owner": "Sales",
+      "permission": "sales.read",
+      "modes": ["view"],
+      "source": "Booked position quantities, unit basis and immutable source order revision when available.",
+      "preview": "synthetic"
+    },
+    {
+      "id": "sales.delivery.overview",
+      "status": "native",
+      "owner": "Sales",
+      "permission": "sales.read",
+      "modes": ["view"],
+      "source": "Saved destination, delivery address projection and dispatch information where recorded.",
+      "preview": "synthetic"
+    },
+    {
+      "id": "openDelivery",
+      "status": "protected",
+      "owner": "Sales",
+      "permission": "sales.read",
+      "source": "Stable delivery identity, native Row and Quick open controls, and an authorized link to the native source Order record."
+    },
+    {
+      "id": "deliverOrder",
+      "status": "protected",
+      "owner": "Sales",
+      "permission": "sales.write",
+      "source": "Native delivery assistant action in Orders list and record. The assistant prepares a read-only proposal and requires explicit confirmation. Sales owns fresh authorization and quantity checks, idempotency, numbering and the delivery transaction."
+    },
+    {
+      "id": "availableAndReservedQuantities",
+      "status": "dependency",
+      "owner": "Inventory",
+      "source": "Authorized Inventory stock and reservation data from the native Sales delivery assistant contract. No Inventory data is placed by the Studio read views."
+    }
+  ],
+  "compatibility": {
+    "legacyRoute": "The existing Sales delivery record ID and URL remain valid. Missing historical snapshots remain optional and display as unavailable.",
+    "nativeAndProfiles": "Shared Studio resolution and preferences apply without extending module rights. Native query, reader and delivery assistant remain available with the Sales Studio reference flag off or with no designer entitlement.",
+    "excluded": "No editable delivery draft, write-capable Studio placement, export, batch operation, carrier integration or numbering configuration. Published layouts do not create or alter any delivery."
+  },
+  "tests": [
+    "packages/studio/src/sales-deliveries.test.ts",
+    "apps/api/tests/orbit-studio-tables.integration.test.ts",
+    "apps/api/tests/orbit-studio.integration.test.ts",
+    "apps/api/tests/sales-delivery-assistant.integration.test.ts",
+    "apps/api/tests/sales-delivery-list.integration.test.ts",
+    "apps/web/tests/ap08-delivery-assistant.spec.ts"
+  ]
+}

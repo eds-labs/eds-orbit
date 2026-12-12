@@ -2,7 +2,7 @@ import type { SalesQuantity } from "../../../../../packages/module-contracts/src
 import { z } from "zod";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
-import { isErpCountryCode } from "../../../../../packages/module-contracts/src/countries.ts";
+import { salesDeliveryDestination } from "../../../../../packages/schemas/src/sales-delivery-assistant.ts";
 import type { SetSnapshot } from "../../../../../packages/schemas/src/inventory-bundles.ts";
 import { DomainError } from "../../shared.ts";
 import { salesDocumentAddresses } from "../../../../../packages/schemas/src/sales-document-addresses.ts";
@@ -17,13 +17,7 @@ import {
   storedSetSnapshot,
 } from "./set-fulfilment.ts";
 
-export const saleDestination = z.strictObject({
-  kind: z.enum(["delivery", "pickup", "service"]),
-  country: z
-    .string()
-    .regex(/^[A-Z]{2}$/)
-    .refine(isErpCountryCode),
-});
+export const saleDestination = salesDeliveryDestination;
 export type SaleDestination = z.infer<typeof saleDestination>;
 const offeredDestination = z.object({
   destination: saleDestination.optional(),

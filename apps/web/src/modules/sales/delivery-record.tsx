@@ -1,0 +1,464 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import {
+  Alert,
+  Badge,
+  Button,
+  Empty,
+  Loading,
+} from "@/components/ui/primitives";
+import { useWorkspace } from "@/components/workspace-context";
+import { useResource } from "@/lib/api";
+import type { Locale } from "@/lib/i18n";
+import { useShell } from "@/platform/shell/shell-context";
+import {
+  ErpStudioLayoutTools,
+  useErpStudioLayout,
+} from "@/platform/studio/erp-layout";
+import { StudioLayoutRuntime } from "@/platform/studio/layout-runtime";
+import { StudioProfilePicker } from "@/platform/studio/profile-runtime";
+import { AppLink } from "@/platform/ui/app-link";
+import { PageHead, ResourceError } from "@/platform/ui/collection";
+import { RecordWorkspace } from "@/platform/ui/record-workspace";
+import {
+  studioNodeReachable,
+  useStudioNavigation,
+  type StudioAccess,
+} from "@/platform/studio/layout-navigation";
+import {
+  salesDeliveryComponentIds,
+  salesDeliveryDetailStandardLayout,
+  salesDeliveryDetailStudioView,
+  salesDeliveryFieldIds,
+  salesDeliveryQuickStandardLayout,
+  salesDeliveryQuickStudioView,
+} from "../../../../../packages/studio/src/sales-deliveries";
+import { formattedSalesDocumentAddress } from "../../../../../packages/schemas/src/sales-document-addresses";
+import type { SalesDeliveryKind } from "../../../../../packages/schemas/src/sales-delivery-list";
+import type { SalesRecord } from "../../../../../packages/schemas/src/sales-record";
+import { financePath, salesOrdersResume } from "./api";
+import { DeliveryDetailsReadout } from "./delivery-details";
+import { DocumentAddressDetails } from "./document-address-fields";
+import { SalesQuantityBasis } from "./sales-position-unit";
+import { displaySalesQuantity } from "./sales-position-values";
+import { SalesWorkTabs } from "./work-tabs";
+
+export const resumeDeliveries = "resumeDeliveries";
+
+export function deliveryRecordHref(base: string, id: string, resume = false) {
+  return `${base}?${new URLSearchParams({
+    kind: "delivery",
+    id,
+    ...(resume ? { [resumeDeliveries]: "1" } : {}),
+  })}`;
+}
+
+export function deliveryKindLabel(kind: SalesDeliveryKind, locale: Locale) {
+  return {
+    delivery: { de: "Lieferschein", en: "Delivery note" },
+    service: { de: "Leistungsnachweis", en: "Service completion" },
+    direct: { de: "Direktversand", en: "Dropshipping" },
+  }[kind][locale];
+}
+
+type Localize = (de: string, en: string) => string;
+
+export function DeliveryRecord({
+  id,
+  allowed,
+  quick = false,
+  returnTo,
+  beforeOpenFull,
+}: {
+  id: string;
+  allowed: boolean;
+  quick?: boolean;
+  returnTo?: string;
+  beforeOpenFull?: () => void;
+}) {
+  const { project, locale } = useWorkspace();
+  const path = allowed
+    ? `${financePath(project.id)}/sales/records/delivery/${id}`
+    : null;
+  const resource = useResource<SalesRecord>(path);
+  const L: Localize = (de, en) => (locale === "de" ? de : en);
+  const wrapper = quick ? "work-stack min-w-0" : "support-page min-w-0";
+  const title = L("Lieferschein", "Delivery note");
+  if (!allowed) {
+    return (
+      <div className={wrapper}>
+        {!quick && <PageHead title={title} description="" />}
+        <Alert>
+          {L(
+            "Dieser Lieferschein ist für dich nicht verfügbar.",
+            "This delivery note is unavailable to you.",
+          )}
+        </Alert>
+      </div>
+    );
+  }
+  if (resource.errorPath === path && resource.error) {
+    return (
+      <div className={wrapper}>
+        {!quick && <PageHead title={title} description="" />}
+        {[401, 403, 404].includes(resource.error.status) ? (
+          <Alert>
+            {L(
+              "Dieser Lieferschein ist für dich nicht verfügbar.",
+              "This delivery note is unavailable to you.",
+            )}
+          </Alert>
+        ) : (
+          <ResourceError error={resource.error} retry={resource.refresh} />
+        )}
+      </div>
+    );
+  }
+  if (resource.path !== path || resource.loading || resource.data?.id !== id) {
+    return (
+      <div className={wrapper}>
+        {!quick && <PageHead title={title} description="" />}
+        <Loading
+          label={L("Lieferschein wird geladen …", "Loading delivery note…")}
+        />
+      </div>
+    );
+  }
+  return (
+    <DeliveryLayout
+      record={resource.data}
+      quick={quick}
+      returnTo={returnTo}
+      beforeOpenFull={beforeOpenFull}
+    />
+  );
+}
+
+function DeliveryLayout({
+  record,
+  quick,
+  returnTo,
+  beforeOpenFull,
+}: {
+  record: SalesRecord;
+  quick: boolean;
+  returnTo?: string;
+  beforeOpenFull?: () => void;
+}) {
+  const { locale, project } = useWorkspace();
+  const { features, hrefOf } = useShell();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const L: Localize = (de, en) => (locale === "de" ? de : en);
+  const view = quick
+    ? salesDeliveryQuickStudioView
+    : salesDeliveryDetailStudioView;
+  const standardLayout = quick
+    ? salesDeliveryQuickStandardLayout
+    : salesDeliveryDetailStandardLayout;
+  const studio = useErpStudioLayout(
+    project.id,
+    features?.studioSalesWorkspaces === true,
+    view,
+    locale,
+    standardLayout,
+  );
+  const access: StudioAccess = {
+    view,
+    mode: "view",
+    canRead: (field) => field.readPermission === "sales.read",
+    canReadComponent: (component) => component.permission === "sales.read",
+  };
+  const layout = studio.layout?.nodes.some((node) =>
+    studioNodeReachable(node, access),
+  )
+    ? studio.layout
+    : standardLayout(locale);
+  const navigation = useStudioNavigation({
+    layout,
+    locale,
+    canOpen: (node) => studioNodeReachable(node, access),
+    syncUrl: !quick,
+  });
+  const title = deliveryKindLabel(record.deliveryKind ?? "delivery", locale);
+  const orderHref =
+    record.source?.kind === "order"
+      ? `${hrefOf("sales-record")}?${new URLSearchParams({
+          kind: "order",
+          id: record.source.id,
+          studioSection: "documents",
+          ...(params.get(salesOrdersResume) === "1"
+            ? { [salesOrdersResume]: "1" }
+            : {}),
+        })}`
+      : undefined;
+  const deliveriesHref = `${hrefOf("sales-deliveries")}?${resumeDeliveries}=1`;
+  const values = {
+    [salesDeliveryFieldIds.reference]: record.reference,
+    [salesDeliveryFieldIds.orderReference]: record.source?.reference,
+    [salesDeliveryFieldIds.orderRevision]: record.source?.revision,
+    [salesDeliveryFieldIds.customerName]: record.customerName,
+    [salesDeliveryFieldIds.kind]: title,
+    [salesDeliveryFieldIds.createdAt]: (
+      <time dateTime={record.createdAt}>
+        {new Intl.DateTimeFormat(locale, {
+          dateStyle: "medium",
+          timeZone: project.timezone,
+        }).format(new Date(record.createdAt))}
+      </time>
+    ),
+    [salesDeliveryFieldIds.deliveredOn]: record.documentDate && (
+      <time dateTime={record.documentDate}>
+        {new Intl.DateTimeFormat(locale, {
+          dateStyle: "medium",
+          timeZone: "UTC",
+        }).format(new Date(record.documentDate))}
+      </time>
+    ),
+  };
+
+  useEffect(() => {
+    if (!quick) heading.current?.focus();
+  }, [quick, record.id]);
+
+  const recordContent = (
+    <div
+      className="work-stack min-w-0"
+      data-testid={quick ? "sales-delivery-quick" : "sales-delivery-detail"}
+    >
+      {!quick && (
+        <PageHead title={title} description="">
+          <Button
+            asChild
+            size="sm"
+            variant="outline"
+            className="min-h-11 sm:min-h-9"
+          >
+            <AppLink href={deliveriesHref}>
+              {L("Zurück zu Lieferscheinen", "Back to delivery notes")}
+            </AppLink>
+          </Button>
+        </PageHead>
+      )}
+      {!quick && <SalesWorkTabs />}
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <h2
+          tabIndex={-1}
+          ref={heading}
+          className="min-w-0 font-semibold [overflow-wrap:anywhere]"
+        >
+          {record.reference}
+        </h2>
+        <Badge>{L("Gebucht", "Booked")}</Badge>
+        {orderHref && (
+          <AppLink
+            href={orderHref}
+            className="text-link min-w-0 [overflow-wrap:anywhere]"
+          >
+            {L("Auftrag", "Order")} {record.source?.reference}
+          </AppLink>
+        )}
+        {quick && (
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="min-h-11 sm:min-h-9"
+          >
+            <AppLink
+              href={deliveryRecordHref(hrefOf("sales-record"), record.id, true)}
+              onNavigate={beforeOpenFull}
+            >
+              {L("Lieferschein öffnen", "Open delivery note")}
+            </AppLink>
+          </Button>
+        )}
+        <ErpStudioLayoutTools
+          projectId={project.id}
+          locale={locale}
+          viewKey={view.key}
+          returnTo={
+            returnTo ?? (params.size ? `${pathname}?${params}` : pathname)
+          }
+          active={studio.active}
+        />
+        {!quick && studio.active && (
+          <StudioProfilePicker projectId={project.id} locale={locale} />
+        )}
+      </div>
+      {studio.loading && !studio.active ? (
+        <Loading label={L("Layout wird geladen …", "Loading layout…")} />
+      ) : (
+        <StudioLayoutRuntime
+          {...access}
+          layout={layout}
+          locale={locale}
+          navigation={quick ? undefined : navigation}
+          canWrite={() => false}
+          renderField={(node, field) => (
+            <dl className="record-detail min-w-0">
+              <div>
+                <dt>{node.label ?? field.label[locale]}</dt>
+                <dd className="[overflow-wrap:anywhere]">
+                  {values[field.id as keyof typeof values] ?? "—"}
+                </dd>
+              </div>
+            </dl>
+          )}
+          renderComponent={(_node, component) =>
+            component.id === salesDeliveryComponentIds.positions ? (
+              <DeliveryPositions record={record} locale={locale} L={L} />
+            ) : (
+              <DeliveryContext record={record} L={L} />
+            )
+          }
+        />
+      )}
+    </div>
+  );
+  return quick ? (
+    recordContent
+  ) : (
+    <RecordWorkspace navigation={navigation.rail}>
+      {recordContent}
+    </RecordWorkspace>
+  );
+}
+
+function DeliveryPositions({
+  record,
+  locale,
+  L,
+}: {
+  record: SalesRecord;
+  locale: Locale;
+  L: Localize;
+}) {
+  const { lines, source } = record;
+  if (!lines.length)
+    return (
+      <Empty
+        title={L(
+          "Keine Lieferpositionen verfügbar.",
+          "No delivery lines are available.",
+        )}
+      />
+    );
+  const heading = L("Gelieferte Positionen", "Delivered line items");
+  return (
+    <section className="work-stack min-w-0">
+      <h3 className="font-semibold">{heading}</h3>
+      {source?.reference && (
+        <p className="muted min-w-0 [overflow-wrap:anywhere]">
+          {L("Auftrag", "Order")} {source.reference}
+          {source.revision !== undefined &&
+            ` · ${L("Revision", "Revision")} ${source.revision}`}
+        </p>
+      )}
+      <div
+        className="table-wrap max-w-full"
+        role="region"
+        aria-label={heading}
+        tabIndex={0}
+      >
+        <table className="table-plain-head" aria-label={heading}>
+          <thead>
+            <tr>
+              <th scope="col">{L("Pos.", "Line")}</th>
+              <th scope="col">
+                {L("Artikel / Beschreibung", "Item / description")}
+              </th>
+              <th scope="col">{L("Geliefert", "Delivered")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {lines.map((line, index) => {
+              const unit = line.unitSnapshot?.unitCode ?? line.unit;
+              return (
+                <tr key={line.id ?? index}>
+                  <th scope="row">{line.position ?? index + 1}</th>
+                  <td className="[overflow-wrap:anywhere]">
+                    {line.articleName && <strong>{line.articleName} </strong>}
+                    {line.description !== line.articleName && line.description}
+                    <SalesQuantityBasis
+                      snapshot={line.unitSnapshot}
+                      locale={locale}
+                    />
+                  </td>
+                  <td className="tabular-nums">
+                    {[displaySalesQuantity(line.quantity, locale), unit]
+                      .filter(Boolean)
+                      .join(" ")}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function DeliveryContext({ record, L }: { record: SalesRecord; L: Localize }) {
+  const destination = record.deliveryDestination;
+  const directAddress = record.draftAddress;
+  const destinationLabels = {
+    delivery: L("Versand", "Shipping"),
+    pickup: L("Abholung", "Pickup"),
+    service: L("Leistungsort", "Service location"),
+  } as const;
+  if (
+    !destination &&
+    !record.documentAddresses &&
+    !directAddress &&
+    !record.deliveryDetails
+  ) {
+    return (
+      <Empty
+        title={L(
+          "Keine Lieferangaben hinterlegt.",
+          "No delivery details are recorded.",
+        )}
+      />
+    );
+  }
+  return (
+    <section className="work-stack min-w-0">
+      {(destination || directAddress) && (
+        <dl className="record-detail">
+          {destination && (
+            <div>
+              <dt>{L("Erfüllungsort", "Fulfilment destination")}</dt>
+              <dd>
+                {destinationLabels[destination.kind]} · {destination.country}
+              </dd>
+            </div>
+          )}
+          {directAddress && (
+            <div>
+              <dt>
+                {L("Bestätigte Auftragsadresse", "Released order address")}
+              </dt>
+              <dd className="whitespace-pre-line [overflow-wrap:anywhere]">
+                {formattedSalesDocumentAddress({
+                  ...directAddress,
+                  houseNumber: directAddress.houseNumber ?? null,
+                  extra: directAddress.extra ?? null,
+                  region: directAddress.region ?? null,
+                })}
+                {"\n"}
+                {directAddress.countryCode}
+              </dd>
+            </div>
+          )}
+        </dl>
+      )}
+      <DocumentAddressDetails addresses={record.documentAddresses} L={L} />
+      <DeliveryDetailsReadout details={record.deliveryDetails} L={L} />
+    </section>
+  );
+}
