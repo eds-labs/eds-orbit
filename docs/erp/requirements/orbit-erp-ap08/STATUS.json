@@ -2,8 +2,8 @@
   "schema_version": 1,
   "package": "orbit-erp-ap08",
   "baseline_sha": "799b5db33c5faaab2be438f1d12993ca8eecf4a7",
-  "updated_at": "2026-12-12T12:46:04+01:00",
-  "current_task": "AP08.14",
+  "updated_at": "2026-12-12T12:50:05+01:00",
+  "current_task": null,
   "overall_status": "IN_PROGRESS",
   "tasks": [
     {
@@ -120,11 +120,11 @@
     },
     {
       "id": "AP08.14",
-      "status": "BLOCKED",
+      "status": "DONE",
       "implementation_commit": "83473f499b87fe7406bf23edc225a4f2965cba58",
       "evidence_file": "evidence/AP08.14.md",
-      "blocker": "Local Docker Desktop storage returns input/output errors and PostgreSQL on 127.0.0.1:55432 is unavailable. The final integration and browser gates require that isolated local database.",
-      "reviewed_at": null
+      "blocker": null,
+      "reviewed_at": "2026-12-12T12:50:05+01:00"
     },
     {
       "id": "AP08.15",
