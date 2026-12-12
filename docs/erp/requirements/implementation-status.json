@@ -6919,12 +6919,14 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.28.md",
         "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-059"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.28 local review — Sales reserves and dispatches a separate no-charge replacement with its own order, line and delivery. The original delivery and commercial quantities retain their history.",
         "Observed — Sales delivery stores delivered lines versus order under project RLS; native Sales shows delivery note.",
         "Gap or follow-up — No CRM company history view; Logistics shipment is a separate carrier record.",
         "Audit dependencies — KUN-057, logistics",
@@ -7031,6 +7033,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.28.md",
         "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.27.md",
         "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.26.md",
         "docs/erp/requirements/ap02-8-partnerakte.md",
@@ -7039,6 +7042,7 @@
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.28 local review — Checked return quantities support scoped, explicit and repeatable approval of a linked replacement. Sales and Finance protections make the financial resolution a separate choice.",
         "AP08.27 local review — Logistics records quantity-limited physical receipts and retained inspection decisions, and the Inventory ledger uses the same fixed receipt origin. Browser and API checks cover new, partial and legacy receipt paths.",
         "AP08.26 local review — Database and backend enforce position claims and distinct physical receipts. Logistics and linked Sales views display scoped owner records. Integration and browser evidence covers quantity limits, legacy cases and access.",
         "Observed — Customer returns reference an original shipment and CRM company and resolve through Logistics return workflows.",
@@ -13215,11 +13219,13 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.28.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#arc-002"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.28 local review — Logistics owns the approved entitlement, Sales owns the no-charge order and fulfillment, Inventory owns stock movements, and Finance remains responsible for approved monetary corrections.",
         "Observed — The current registry explicitly owns Inventory, CRM, Sales, Logistics and Finance tables/routes. Boundary rules and existing contract integrations have tests.",
         "Gap or follow-up — Approve missing ownership decisions for Purchasing/WMS/Production/BI and shared master-data policy. Commerce and Representatives are planned keys.",
         "Audit dependencies — ARC-003, ARC-004, ARC-008"
