@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.18",
+  "module": "sales",
+  "flag": "ORBIT_STUDIO_SALES_WORKSPACES",
+  "profileFlag": "ORBIT_STUDIO_PROFILES",
+  "views": [
+    {
+      "viewKey": "sales.invoice.list",
+      "tableId": "sales.invoices",
+      "schemaVersion": 1,
+      "permission": "sales.read",
+      "writePermission": "sales.write",
+      "columns": [
+        "reference",
+        "issuedOn",
+        "customerName",
+        "total",
+        "sourceStatus",
+        "orderReferences",
+        "deliveryReferences",
+        "documentStatus"
+      ],
+      "filters": ["q", "sourceStatus", "documentStatus"]
+    },
+    {
+      "viewKey": "sales.invoice.quick",
+      "layoutType": "tabs",
+      "permission": "sales.read",
+      "modes": ["view", "edit"],
+      "components": ["sales.invoice.draft-positions"]
+    },
+    {
+      "viewKey": "sales.invoice.detail",
+      "layoutType": "tree",
+      "permission": "sales.read",
+      "modes": ["view", "create", "edit"],
+      "components": ["sales.invoice.draft-positions"]
+    }
+  ],
+  "bindings": [
+    {
+      "id": "sales.invoice.draft-positions",
+      "status": "editable",
+      "owner": "Sales",
+      "permission": "sales.write",
+      "source": "One shared native editor for authorized source positions and draft quantities. Calculates availability and totals on the server."
+    },
+    {
+      "id": "invoiceDraftSource",
+      "status": "read-only",
+      "owner": "Sales",
+      "permission": "sales.read",
+      "source": "Frozen delivery, verified issued allocations, retained order line, unit, price, effective revision and tax."
+    },
+    {
+      "id": "invoiceDraftSaveDiscard",
+      "status": "protected",
+      "owner": "Sales",
+      "permission": "sales.write",
+      "source": "Native versioned save and discard leave issued quantities and Finance intact."
+    },
+    {
+      "id": "createInvoiceDraft",
+      "status": "native",
+      "owner": "Sales",
+      "permission": "sales.write",
+      "source": "Authorized delivery action with available quantities. Legacy issue uses its existing action."
+    }
+  ],
+  "compatibility": {
+    "registry": "Keeps all stable invoice IDs, layout keys and user preferences. The new status column/filter follow existing table normalization and the draft component is mode-specific.",
+    "fallback": "Native quantities and save/discard stay reachable with no Studio layout, no designer entitlement or an incompatible older publication."
+  },
+  "tests": [
+    "apps/api/tests/sales-invoice-drafts.integration.test.ts",
+    "apps/api/tests/orbit-studio-tables.integration.test.ts",
+    "packages/studio/src/sales-invoices.test.ts",
+    "apps/web/tests/ap08-invoice-draft.spec.ts"
+  ]
+}

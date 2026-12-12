@@ -54,6 +54,14 @@ export function invoiceRecordHref(base: string, id: string, resume = false) {
   })}`;
 }
 
+export function newInvoiceDraftHref(base: string, deliveryId: string) {
+  return `${base}?${new URLSearchParams({
+    kind: "invoice",
+    mode: "draft",
+    delivery: deliveryId,
+  })}`;
+}
+
 export function invoiceSourceLabel(
   state: NonNullable<SalesRecord["invoiceSourceState"]>,
   locale: Locale,

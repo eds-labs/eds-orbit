@@ -6,6 +6,8 @@ export const salesInvoiceSourceStates = [
   "unavailable",
 ] as const;
 export const salesInvoiceSourceState = z.enum(salesInvoiceSourceStates);
+export const salesInvoiceDocumentStatuses = ["issued", "draft"] as const;
+export const salesInvoiceDocumentStatus = z.enum(salesInvoiceDocumentStatuses);
 export const salesInvoiceListSorts = [
   "reference",
   "issuedOn",
@@ -21,6 +23,7 @@ export const salesInvoiceListQuery = z.strictObject({
     .regex(/^[^\x00-\x1f\x7f]*$/u)
     .optional(),
   sourceStatus: salesInvoiceSourceState.optional(),
+  documentStatus: salesInvoiceDocumentStatus.optional(),
   sort: z.enum(salesInvoiceListSorts).default("issuedOn"),
   direction: z.enum(["asc", "desc"]).default("desc"),
   page: z.coerce.number().int().min(1).max(100_000).default(1),
@@ -36,6 +39,7 @@ export const salesInvoiceListItem = z.strictObject({
   currency: z.string().nullable(),
   total: z.string().nullable(),
   sourceStatus: salesInvoiceSourceState,
+  documentStatus: salesInvoiceDocumentStatus,
   orderReferences: z.array(recordReference),
   deliveryReferences: z.array(recordReference),
 });

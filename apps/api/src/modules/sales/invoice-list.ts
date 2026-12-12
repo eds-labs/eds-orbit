@@ -22,7 +22,7 @@ export async function listSalesInvoices(
   raw: unknown,
 ): Promise<SalesInvoiceList> {
   await requireModule(tx, scope);
-  const { q, sourceStatus, sort, direction, page, pageSize } =
+  const { q, sourceStatus, documentStatus, sort, direction, page, pageSize } =
     salesInvoiceListQuery.parse(raw);
   const sequence = Prisma.sql`${columns[sort]} ${direction === "asc" ? Prisma.sql`ASC` : Prisma.sql`DESC`} NULLS LAST, id`;
   const needle = q?.toLowerCase();
@@ -60,7 +60,8 @@ export async function listSalesInvoices(
           THEN COALESCE(sources.deliveries, ARRAY[]::text[])
           WHEN legacy.id IS NOT NULL THEN ARRAY[legacy."externalKey"]
           ELSE ARRAY[]::text[]
-        END AS "deliveryReferences"
+        END AS "deliveryReferences",
+        'issued' AS "documentStatus"
       FROM "FinanceIssuedInvoice" invoice
       LEFT JOIN "SalesInvoiceSourceFinding" finding
         ON (finding."workspaceId", finding."projectId", finding."invoiceId") =
@@ -85,9 +86,28 @@ export async function listSalesInvoices(
       ) sources
       WHERE invoice."workspaceId" = ${scope.workspaceId}::uuid
         AND invoice."projectId" = ${scope.projectId}::uuid
+      UNION ALL
+      SELECT draft.id, 'Draft ' || upper(left(draft.id::text, 8)) AS reference,
+        NULL::text AS "issuedOn", draft.snapshot->>'customerName' AS "customerName",
+        draft.snapshot->>'currency' AS currency, draft.snapshot #>> '{totals,gross}' AS total,
+        'verified' AS "sourceStatus",
+        ARRAY(
+          SELECT DISTINCT entry->>'orderReference' AS reference
+          FROM jsonb_array_elements(draft.snapshot->'lines') entry
+          ORDER BY reference
+        ) AS "orderReferences",
+        ARRAY[delivery."externalKey"] AS "deliveryReferences",
+        'draft' AS "documentStatus"
+      FROM "SalesInvoiceDraft" draft
+      JOIN "FinanceDelivery" delivery
+        ON (delivery."workspaceId", delivery."projectId", delivery.id) =
+           (draft."workspaceId", draft."projectId", draft."deliveryId")
+      WHERE draft."workspaceId" = ${scope.workspaceId}::uuid
+        AND draft."projectId" = ${scope.projectId}::uuid AND draft.status = 'draft'
     ), matching AS (
       SELECT * FROM documents WHERE TRUE
       ${sourceStatus ? Prisma.sql`AND "sourceStatus" = ${sourceStatus}` : Prisma.empty}
+      ${documentStatus ? Prisma.sql`AND "documentStatus" = ${documentStatus}` : Prisma.empty}
       ${search}
     )
     SELECT

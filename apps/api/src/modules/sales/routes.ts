@@ -25,6 +25,23 @@ import {
 } from "../../../../../packages/schemas/src/sales-invoice-list.ts";
 import { listSalesInvoices } from "./invoice-list.ts";
 import {
+  salesInvoiceDraftContextView,
+  salesInvoiceDraftCreateInput,
+  salesInvoiceDraftDiscardInput,
+  salesInvoiceDraftPatchInput,
+  salesInvoiceDraftPreviewView,
+  salesInvoiceDraftProposal,
+  salesInvoiceDraftView,
+} from "../../../../../packages/schemas/src/sales-invoice-draft.ts";
+import {
+  createInvoiceDraft,
+  discardInvoiceDraft,
+  patchInvoiceDraft,
+  previewInvoiceDraft,
+  readInvoiceDraft,
+  readInvoiceDraftContext,
+} from "./invoice-drafts.ts";
+import {
   salesProcurementOptionsView,
   salesProcurementParams,
   salesProcurementReference,
@@ -1175,6 +1192,68 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       sales.issueDelivery(tx, s, id(p), req.body),
     ),
   );
+  const invoiceDrafts = b + "/sales/invoice-drafts";
+  app.post(
+    invoiceDrafts,
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        body: salesContract(salesInvoiceDraftCreateInput, "input"),
+        response: { 200: salesContract(salesInvoiceDraftView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s) =>
+        createInvoiceDraft(tx, s, req.body),
+      );
+    },
+  );
+  for (const [path, output, handle] of [
+    [invoiceDrafts + "/:id", salesInvoiceDraftView, readInvoiceDraft],
+    [
+      b + "/sales/deliveries/:id/invoice-draft-context",
+      salesInvoiceDraftContextView,
+      readInvoiceDraftContext,
+    ],
+  ] as const) {
+    app.get(
+      path,
+      {
+        config: { openApiResponse: "declared" },
+        schema: { response: { 200: salesContract(output, "output") } },
+      },
+      (req, reply) => {
+        reply.header("Cache-Control", "private, no-store");
+        return inFinance<unknown>(auth, req, FINANCE_READ, (tx, s, p) =>
+          handle(tx, s, id(p).toLowerCase()),
+        );
+      },
+    );
+  }
+  for (const [method, path, input, output, handle] of [
+    ["PATCH", invoiceDrafts + "/:id", salesInvoiceDraftPatchInput, salesInvoiceDraftView, patchInvoiceDraft],
+    ["POST", invoiceDrafts + "/:id/discard", salesInvoiceDraftDiscardInput, salesInvoiceDraftView, discardInvoiceDraft],
+    ["POST", b + "/sales/deliveries/:id/invoice-draft-preview", salesInvoiceDraftProposal, salesInvoiceDraftPreviewView, previewInvoiceDraft],
+  ] as const) {
+    app.route({
+      method,
+      url: path,
+      config: { openApiResponse: "declared" },
+      schema: {
+        body: salesContract(input, "input"),
+        response: { 200: salesContract(output, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+      handler(req, reply) {
+        reply.header("Cache-Control", "private, no-store");
+        return inFinance<unknown>(auth, req, FINANCE_WRITE, (tx, s, p) =>
+          handle(tx, s, id(p).toLowerCase(), req.body),
+        );
+      },
+    });
+  }
   app.get(
     b + "/sales/invoices",
     {

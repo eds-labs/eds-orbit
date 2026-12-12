@@ -38,13 +38,18 @@ import {
 import { walkStudioNodes } from "../../../../../packages/studio/src/layout";
 import { formattedSalesDocumentAddress } from "../../../../../packages/schemas/src/sales-document-addresses";
 import type { SalesDeliveryKind } from "../../../../../packages/schemas/src/sales-delivery-list";
+import type { SalesInvoiceDraftContext } from "../../../../../packages/schemas/src/sales-invoice-draft";
 import type { SalesRecord } from "../../../../../packages/schemas/src/sales-record";
 import { financePath, salesOrdersResume } from "./api";
-import { invoiceRecordHref } from "./invoice-record";
+import { useFinanceAccess } from "./access";
+import { invoiceRecordHref, newInvoiceDraftHref } from "./invoice-record";
 import { DeliveryDetailsReadout } from "./delivery-details";
 import { DocumentAddressDetails } from "./document-address-fields";
 import { SalesQuantityBasis } from "./sales-position-unit";
-import { displaySalesQuantity } from "./sales-position-values";
+import {
+  displaySalesQuantity,
+  hasSalesQuantity,
+} from "./sales-position-values";
 import { SalesWorkTabs } from "./work-tabs";
 
 export const resumeDeliveries = "resumeDeliveries";
@@ -151,6 +156,22 @@ function DeliveryLayout({
 }) {
   const { locale, project } = useWorkspace();
   const { features, hrefOf } = useShell();
+  const { write } = useFinanceAccess();
+  const draftContextPath =
+    write && record.lines.length
+      ? `${financePath(project.id)}/sales/deliveries/${record.id}/invoice-draft-context`
+      : null;
+  const draftContext = useResource<SalesInvoiceDraftContext>(draftContextPath);
+  const canCreateInvoiceDraft =
+    draftContextPath !== null &&
+    draftContext.path === draftContextPath &&
+    !draftContext.loading &&
+    !draftContext.error &&
+    draftContext.data?.sourceStatus === "ready" &&
+    draftContext.data.lines.some(({ available }) =>
+      hasSalesQuantity(available),
+    );
+
   const pathname = usePathname();
   const params = useSearchParams();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -291,6 +312,21 @@ function DeliveryLayout({
               onNavigate={beforeOpenFull}
             >
               {L("Lieferschein öffnen", "Open delivery note")}
+            </AppLink>
+          </Button>
+        )}
+        {canCreateInvoiceDraft && (
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="min-h-11 sm:min-h-9"
+          >
+            <AppLink
+              href={newInvoiceDraftHref(hrefOf("sales-record"), record.id)}
+              onNavigate={beforeOpenFull}
+            >
+              {L("Rechnungsentwurf erstellen", "Create invoice draft")}
             </AppLink>
           </Button>
         )}

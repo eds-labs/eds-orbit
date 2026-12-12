@@ -1,4 +1,5 @@
 import {
+  salesInvoiceDocumentStatuses,
   salesInvoiceListSorts,
   salesInvoiceSourceStates,
 } from "../../schemas/src/sales-invoice-list.ts";
@@ -24,7 +25,10 @@ const text = (de: string, en: string): StudioText => ({ de, en });
 const title = text("Rechnungen", "Invoices");
 const category = text("Belegdaten", "Document details");
 const salesRead = "sales.read";
-const modes = ["view"] as const;
+const salesWrite = "sales.write";
+const issueModes = ["view"] as const;
+const draftModes = ["edit", "create"] as const;
+const modes = [...issueModes, ...draftModes] as const;
 
 export const salesInvoiceListTableId = "sales.invoices";
 export const salesInvoiceListStudioKey = "sales.invoice.list";
@@ -39,6 +43,7 @@ export const salesInvoiceColumns = [
   "sourceStatus",
   "orderReferences",
   "deliveryReferences",
+  "documentStatus",
 ] as const;
 export type SalesInvoiceColumn = (typeof salesInvoiceColumns)[number];
 
@@ -53,6 +58,12 @@ const metadata = {
   ],
   total: [text("Gesamtbetrag", "Total"), "currency", "1190.00 EUR", 145],
   sourceStatus: [text("Herkunft", "Source status"), "status", "Checked", 160],
+  documentStatus: [
+    text("Belegstatus", "Document status"),
+    "status",
+    "Draft",
+    140,
+  ],
   orderReferences: [
     text("Quellaufträge", "Source orders"),
     "reference",
@@ -98,7 +109,7 @@ const columns: StudioTableColumn[] = salesInvoiceColumns.map(
           : renderer === "reference"
             ? ["default", "truncate", "wrap"]
             : ["default"],
-      introducedIn: 1,
+      introducedIn: id === "documentStatus" ? 2 : 1,
       status: "active",
     };
   },
@@ -122,6 +133,16 @@ const filters: readonly StudioTableFilter[] = [
     group: "lifecycle",
     dataType: "enum",
     values: salesInvoiceSourceStates,
+    operators: ["equals"],
+    standardVisible: true,
+  },
+  {
+    id: "documentStatus",
+    queryKey: "documentStatus",
+    label: text("Belegstatus", "Document status"),
+    group: "lifecycle",
+    dataType: "enum",
+    values: salesInvoiceDocumentStatuses,
     operators: ["equals"],
     standardVisible: true,
   },
@@ -192,8 +213,8 @@ const fields: readonly StudioField[] = (
   defaultSpan: 6,
   allowedSpans: [4, 6, 8, 12],
   requiredIn: [],
-  readOnlyIn: modes,
-  modes,
+  readOnlyIn: binding === "issuedOn" ? issueModes : modes,
+  modes: binding === "issuedOn" ? issueModes : modes,
   readPermission: salesRead,
   writePermission: null,
   introducedIn: 1,
@@ -204,6 +225,7 @@ export const salesInvoiceComponentIds = {
   overview: "sales.invoice.overview",
   positions: "sales.invoice.positions",
   allocations: "sales.invoice.allocations",
+  draftPositions: "sales.invoice.draft-positions",
 } as const;
 
 const sections = {
@@ -214,14 +236,14 @@ const sections = {
 const sectionIds = ["overview", "positions", "allocations"] as const;
 type Section = (typeof sectionIds)[number];
 
-const components: readonly StudioComplexComponent[] = sectionIds.map(
-  (section) => ({
+const components: readonly StudioComplexComponent[] = [
+  ...sectionIds.map((section): StudioComplexComponent => ({
     id: salesInvoiceComponentIds[section],
     label: sections[section],
     category: section === "overview" ? "information" : "table",
     entities: ["invoice"],
     views: [salesInvoiceQuickStudioKey, salesInvoiceDetailStudioKey],
-    modes,
+    modes: section === "overview" ? modes : issueModes,
     permission: salesRead,
     minSpan: 12,
     defaultSpan: 12,
@@ -231,8 +253,25 @@ const components: readonly StudioComplexComponent[] = sectionIds.map(
     state: "none",
     preview: "synthetic",
     version: 1,
-  }),
-);
+  })),
+  {
+    id: salesInvoiceComponentIds.draftPositions,
+    label: text("Abrechenbare Positionen", "Billable positions"),
+    category: "table",
+    entities: ["invoice"],
+    views: [salesInvoiceQuickStudioKey, salesInvoiceDetailStudioKey],
+    modes: draftModes,
+    permission: salesWrite,
+    minSpan: 12,
+    defaultSpan: 12,
+    properties: {},
+    repeatable: false,
+    dataNeeds: ["sales.invoice.draft"],
+    state: "shared",
+    preview: "synthetic",
+    version: 1,
+  },
+];
 
 function sectionContent(section: Section): StudioNode[] {
   return [
@@ -250,11 +289,22 @@ function sectionContent(section: Section): StudioNode[] {
       componentId: salesInvoiceComponentIds[section],
       span: 12,
     },
+    ...(section === "positions"
+      ? [
+          {
+            id: "panel-draft-positions",
+            kind: "registered",
+            componentId: salesInvoiceComponentIds.draftPositions,
+            span: 12,
+          } satisfies StudioNode,
+        ]
+      : []),
   ];
 }
 
 export function salesInvoiceQuickStandardLayout(
   locale: "de" | "en",
+  draft = false,
 ): StudioLayout {
   return {
     schemaVersion: 2,
@@ -269,7 +319,7 @@ export function salesInvoiceQuickStandardLayout(
           kind: "tab",
           title: sections[section][locale],
           span: 12,
-          isDefault: section === "allocations",
+          isDefault: section === (draft ? "positions" : "allocations"),
           children: [
             {
               id: `${section}-content`,
@@ -286,6 +336,7 @@ export function salesInvoiceQuickStandardLayout(
 
 export function salesInvoiceDetailStandardLayout(
   locale: "de" | "en",
+  draft = false,
 ): StudioLayout {
   return {
     schemaVersion: 2,
@@ -300,13 +351,19 @@ export function salesInvoiceDetailStandardLayout(
           kind: "navItem",
           title: sections[section][locale],
           span: 12,
-          isDefault: section === "overview",
+          isDefault: section === (draft ? "positions" : "overview"),
           children: sectionContent(section),
         })),
       },
     ],
   };
 }
+
+export const salesInvoiceQuickDraftStandardLayout = (locale: "de" | "en") =>
+  salesInvoiceQuickStandardLayout(locale, true);
+
+export const salesInvoiceDetailDraftStandardLayout = (locale: "de" | "en") =>
+  salesInvoiceDetailStandardLayout(locale, true);
 
 const common = {
   module: "sales",
@@ -319,6 +376,12 @@ const common = {
       id: "synthetic-invoice",
       label: text("Beispielrechnung", "Sample invoice"),
       mode: "view",
+      values: {},
+    },
+    {
+      id: "synthetic-invoice-draft",
+      label: text("Beispielentwurf", "Sample draft"),
+      mode: "edit",
       values: {},
     },
   ],

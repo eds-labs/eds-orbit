@@ -27,6 +27,7 @@ import {
 } from "@/platform/studio/table-runtime";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
 import { MasterDetailWorkspace } from "@/platform/ui/master-detail-workspace";
+import { requestRecordNavigation } from "@/platform/ui/record-transition";
 import {
   ConfigurableTable,
   RecordWorkspace,
@@ -34,6 +35,7 @@ import {
   type TableView,
 } from "@/platform/ui/record-workspace";
 import {
+  salesInvoiceDocumentStatuses,
   salesInvoiceListSorts,
   salesInvoiceSourceStates,
   type SalesInvoiceList,
@@ -51,6 +53,7 @@ import {
   type StudioTableLayout,
 } from "../../../../../packages/studio/src/table";
 import { financePath } from "./api";
+import { InvoiceDraftRecord } from "./invoice-draft";
 import {
   InvoiceRecord,
   invoiceSourceLabel,
@@ -63,9 +66,12 @@ type Column = SalesInvoiceColumn;
 type SalesInvoiceListItem = SalesInvoiceList["items"][number];
 type Sort = { id: SalesInvoiceListQuery["sort"]; direction: "asc" | "desc" };
 type SourceFilter = (typeof sourceFilters)[number];
+type DocumentFilter = (typeof documentFilters)[number];
+type InvoiceSelection = Pick<SalesInvoiceListItem, "id" | "documentStatus">;
 type Query = {
   q: string;
   sourceStatus: SourceFilter;
+  documentStatus: DocumentFilter;
   page: number;
   pageSize: number;
 };
@@ -73,25 +79,29 @@ type Visit = {
   layoutKey: string;
   query: Query;
   sort: Sort;
-  id: string | null;
+  selection: InvoiceSelection | null;
   windowTop: number;
   masterTop: number;
 };
 
 const visits = new Map<string, Visit>();
 const sourceFilters = ["all", ...salesInvoiceSourceStates] as const;
+const documentFilters = ["all", ...salesInvoiceDocumentStatuses] as const;
 const isColumn = (id: string): id is Column =>
   salesInvoiceColumns.some((column) => column === id);
 const isSort = (id: string): id is SalesInvoiceListQuery["sort"] =>
   salesInvoiceListSorts.some((sort) => sort === id);
 const validSourceFilter = (value: unknown) =>
   sourceFilters.find((source) => source === value) ?? "all";
+const validDocumentFilter = (value: unknown) =>
+  documentFilters.find((status) => status === value) ?? "all";
 
 function initialQuery(layout: StudioTableLayout): Query {
   const values = studioTableFilterValues(layout);
   return {
     q: typeof values.q === "string" ? values.q.trim() : "",
     sourceStatus: validSourceFilter(values.sourceStatus),
+    documentStatus: validDocumentFilter(values.documentStatus),
     page: 1,
     pageSize: salesInvoiceListTable.pagination.pageSize,
   };
@@ -202,7 +212,8 @@ function InvoiceWorklist({
     () => restored?.query ?? initialQuery(layout),
   );
   const [searchText, setSearchText] = useState(query.q);
-  const [selectedId, setSelectedId] = useState(restored?.id ?? null);
+  const [selection, setSelection] = useState(restored?.selection ?? null);
+  const selectedId = selection?.id ?? null;
   const [presentationKey, setPresentationKey] = useState(layoutKey);
   const [localSort, setLocalSort] = useState(
     () => restored?.sort ?? initialSort(layout),
@@ -234,9 +245,42 @@ function InvoiceWorklist({
   const title = L("Rechnungen", "Invoices");
   const sourceLabel = (state: SourceFilter) =>
     state === "all"
-      ? L("Alle Rechnungen", "All invoices")
+      ? L("Alle Herkünfte", "All sources")
       : invoiceSourceLabel(state, locale);
-  const sourceFilterLabel = L("Herkunft", "Source status");
+  const documentLabel = (state: DocumentFilter) => {
+    switch (state) {
+      case "draft":
+        return L("Entwürfe", "Drafts");
+      case "issued":
+        return L("Ausgestellte Rechnungen", "Issued invoices");
+      case "all":
+        return L("Alle Rechnungen", "All invoices");
+    }
+  };
+  const facets = [
+    {
+      id: "documentStatus",
+      label: L("Belegstatus", "Document status"),
+      value: query.documentStatus,
+      options: documentFilters.map((value) => ({
+        value,
+        label: documentLabel(value),
+      })),
+      change: (value: string) =>
+        changeQuery({ documentStatus: validDocumentFilter(value) }),
+    },
+    {
+      id: "sourceStatus",
+      label: L("Herkunft", "Source status"),
+      value: query.sourceStatus,
+      options: sourceFilters.map((value) => ({
+        value,
+        label: sourceLabel(value),
+      })),
+      change: (value: string) =>
+        changeQuery({ sourceStatus: validSourceFilter(value) }),
+    },
+  ];
   const returnTo = hrefOf("sales-invoices");
   const search = new URLSearchParams({
     sort: sort.id,
@@ -245,6 +289,8 @@ function InvoiceWorklist({
     pageSize: String(query.pageSize),
   });
   if (query.q) search.set("q", query.q);
+  if (query.documentStatus !== "all")
+    search.set("documentStatus", query.documentStatus);
   if (query.sourceStatus !== "all")
     search.set("sourceStatus", query.sourceStatus);
   const path = `${financePath(project.id)}/sales/invoices?${search}`;
@@ -294,9 +340,11 @@ function InvoiceWorklist({
   }, [error, list, outOfRange, restored, scope, selectedId]);
 
   function changeQuery(changes: Partial<Query>) {
-    setQuery((current) => ({ ...current, page: 1, ...changes }));
-    setSelectedId(null);
-    setMissing(false);
+    requestRecordNavigation(() => {
+      setQuery((current) => ({ ...current, page: 1, ...changes }));
+      setSelection(null);
+      setMissing(false);
+    }, "in-place");
   }
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
@@ -325,7 +373,7 @@ function InvoiceWorklist({
       layoutKey,
       query,
       sort,
-      id: selectedId,
+      selection,
       windowTop: window.scrollY,
       masterTop: masterRef.current?.scrollTop ?? 0,
     });
@@ -354,6 +402,10 @@ function InvoiceWorklist({
           render: (row: SalesInvoiceListItem) => {
             if (id === "sourceStatus")
               return invoiceSourceLabel(row.sourceStatus, locale);
+            if (id === "documentStatus")
+              return row.documentStatus === "draft"
+                ? L("Entwurf", "Draft")
+                : L("Ausgestellt", "Issued");
             if (id === "total")
               return row.total === null
                 ? "—"
@@ -395,14 +447,14 @@ function InvoiceWorklist({
                 ? { operator: "contains", value: query.q }
                 : undefined,
             };
-          if (filter.id === "sourceStatus")
+          if (filter.id === "sourceStatus" || filter.id === "documentStatus") {
+            const value = query[filter.id];
             return {
               ...filter,
               value:
-                query.sourceStatus !== "all"
-                  ? { operator: "equals", value: query.sourceStatus }
-                  : undefined,
+                value !== "all" ? { operator: "equals", value } : undefined,
             };
+          }
           return filter;
         }),
       }
@@ -448,8 +500,14 @@ function InvoiceWorklist({
             rowLabel={(row) => row.reference}
             selectedId={selectedId}
             onSelect={(row) => {
-              setSelectedId(row.id);
-              setMissing(false);
+              if (row.id === selectedId) return;
+              requestRecordNavigation(() => {
+                setSelection({
+                  id: row.id,
+                  documentStatus: row.documentStatus,
+                });
+                setMissing(false);
+              }, "in-place");
             }}
             loading={loading}
             locale={locale}
@@ -526,51 +584,50 @@ function InvoiceWorklist({
   return (
     <RecordWorkspace
       navigation={
-        <StudioNativeFilters
-          filters={studio ? layout.filters : undefined}
-          locale={locale}
-        >
-          <div key="sourceStatus" className={styles.facets}>
-            <nav
-              className={styles.desktopFacets}
-              aria-label={sourceFilterLabel}
-            >
-              <h2>{sourceFilterLabel}</h2>
-              {sourceFilters.map((state) => (
-                <Button
-                  key={state}
-                  type="button"
-                  variant={state === query.sourceStatus ? "outline" : "ghost"}
-                  aria-pressed={state === query.sourceStatus}
-                  onClick={() => {
-                    if (state !== query.sourceStatus)
-                      changeQuery({ sourceStatus: state });
-                  }}
-                >
-                  {sourceLabel(state)}
-                </Button>
-              ))}
-            </nav>
-            <label className={styles.mobileFacets}>
-              {sourceFilterLabel}
-              <select
-                className="input"
-                value={query.sourceStatus}
-                onChange={(event) =>
-                  changeQuery({
-                    sourceStatus: validSourceFilter(event.currentTarget.value),
-                  })
-                }
-              >
-                {sourceFilters.map((state) => (
-                  <option key={state} value={state}>
-                    {sourceLabel(state)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-        </StudioNativeFilters>
+        <div className={styles.contextFilters}>
+          <StudioNativeFilters
+            filters={studio ? layout.filters : undefined}
+            locale={locale}
+            groupClassName={styles.contextFilters}
+          >
+            {facets.map((facet) => (
+              <div key={facet.id} className={styles.facets}>
+                <nav className={styles.desktopFacets} aria-label={facet.label}>
+                  <h2>{facet.label}</h2>
+                  {facet.options.map(({ value, label }) => (
+                    <Button
+                      key={value}
+                      type="button"
+                      variant={value === facet.value ? "outline" : "ghost"}
+                      aria-pressed={value === facet.value}
+                      onClick={() => {
+                        if (value !== facet.value) facet.change(value);
+                      }}
+                    >
+                      {label}
+                    </Button>
+                  ))}
+                </nav>
+                <label className={styles.mobileFacets}>
+                  {facet.label}
+                  <select
+                    className="input"
+                    value={facet.value}
+                    onChange={(event) =>
+                      facet.change(event.currentTarget.value)
+                    }
+                  >
+                    {facet.options.map(({ value, label }) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            ))}
+          </StudioNativeFilters>
+        </div>
       }
     >
       <div className="support-page min-w-0">
@@ -641,16 +698,32 @@ function InvoiceWorklist({
           detailLabel={L("Rechnungs-Schnellansicht", "Invoice quick view")}
           detailActive={Boolean(selectedId)}
           detail={
-            selectedId && (
+            selection &&
+            (selection.documentStatus === "draft" ? (
+              <InvoiceDraftRecord
+                key={selection.id}
+                id={selection.id}
+                mode="quick"
+                allowed
+                returnTo={returnTo}
+                beforeOpenFull={rememberOpen}
+                onSaved={() => resource.refresh()}
+                onDiscarded={() => {
+                  setSelection(null);
+                  resource.refresh();
+                  tableRegion.current?.focus({ preventScroll: true });
+                }}
+              />
+            ) : (
               <InvoiceRecord
-                key={selectedId}
-                id={selectedId}
+                key={selection.id}
+                id={selection.id}
                 quick
                 allowed
                 returnTo={returnTo}
                 beforeOpenFull={rememberOpen}
               />
-            )
+            ))
           }
         />
       </div>

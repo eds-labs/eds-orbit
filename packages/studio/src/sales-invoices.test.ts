@@ -3,16 +3,18 @@ import { salesInvoiceListQuery } from "../../schemas/src/sales-invoice-list.ts";
 import { validateStudioLayout, walkStudioNodes } from "./layout.ts";
 import {
   salesInvoiceComponentIds,
+  salesInvoiceDetailDraftStandardLayout,
   salesInvoiceDetailStandardLayout,
   salesInvoiceDetailStudioView,
   salesInvoiceListTable,
+  salesInvoiceQuickDraftStandardLayout,
   salesInvoiceQuickStandardLayout,
   salesInvoiceQuickStudioView,
 } from "./sales-invoices.ts";
 import { studioTableRegistry } from "./table-references.ts";
 import { studioTableFilterValues, validateStudioTableLayout } from "./table.ts";
 
-describe("AP08.17 invoice Studio views", () => {
+describe("Sales invoice Studio views", () => {
   it.each([
     {
       view: salesInvoiceQuickStudioView,
@@ -25,7 +27,7 @@ describe("AP08.17 invoice Studio views", () => {
       type: "tree",
     },
   ])(
-    "registers separate read-only layouts for $view.key",
+    "registers separate issued invoice layouts for $view.key",
     ({ view, standard, type }) => {
       expect(view.layoutTypes).toEqual([type]);
       expect(view.standardLayout).toEqual(standard("en"));
@@ -52,6 +54,56 @@ describe("AP08.17 invoice Studio views", () => {
         state: "none",
         modes: ["view"],
       });
+    },
+  );
+
+  it.each([
+    {
+      view: salesInvoiceQuickStudioView,
+      standard: salesInvoiceQuickDraftStandardLayout,
+    },
+    {
+      view: salesInvoiceDetailStudioView,
+      standard: salesInvoiceDetailDraftStandardLayout,
+    },
+  ])(
+    "registers one protected native draft editor for $view.key",
+    ({ view, standard }) => {
+      const draft = standard("en");
+      expect(validateStudioLayout(view, draft, "publish").ok).toBe(true);
+      expect(view.modes).toEqual(["view", "edit", "create"]);
+      expect(
+        view.complexComponents.find(
+          ({ id }) => id === salesInvoiceComponentIds.draftPositions,
+        ),
+      ).toMatchObject({
+        permission: "sales.write",
+        modes: ["edit", "create"],
+        state: "shared",
+        preview: "synthetic",
+        repeatable: false,
+      });
+      const nativeEditor = [...walkStudioNodes(draft.nodes)].filter(
+        ({ node }) =>
+          node.kind === "registered" &&
+          node.componentId === salesInvoiceComponentIds.draftPositions,
+      );
+      expect(nativeEditor).toHaveLength(1);
+      expect(
+        nativeEditor[0]?.ancestors.find(({ id }) => id === "positions"),
+      ).toMatchObject({
+        isDefault: true,
+      });
+
+      // A previous publication can omit optional nodes. The application opens its draft fallback.
+      const existing = structuredClone(view.standardLayout);
+      for (const { node } of walkStudioNodes(existing.nodes)) {
+        if ("children" in node)
+          node.children = node.children.filter(
+            ({ id }) => id !== "panel-draft-positions",
+          );
+      }
+      expect(validateStudioLayout(view, existing, "publish").ok).toBe(true);
     },
   );
 
@@ -84,6 +136,11 @@ describe("AP08.17 invoice Studio views", () => {
       ...standard,
       filters: [
         {
+          id: "documentStatus",
+          visible: true,
+          value: { operator: "equals", value: "draft" },
+        },
+        {
           id: "q",
           visible: true,
           value: { operator: "contains", value: "INV-2026-001042" },
@@ -107,11 +164,19 @@ describe("AP08.17 invoice Studio views", () => {
       }),
     ).toMatchObject({
       q: "INV-2026-001042",
+      documentStatus: "draft",
       sourceStatus: "legacy_unverified",
       sort: "issuedOn",
       direction: "desc",
       page: 2,
     });
+    expect(
+      validateStudioTableLayout(salesInvoiceListTable, {
+        ...standard,
+        columns: standard.columns.filter(({ id }) => id !== "documentStatus"),
+        filters: standard.filters.filter(({ id }) => id !== "documentStatus"),
+      }).ok,
+    ).toBe(true);
     expect(
       validateStudioTableLayout(salesInvoiceListTable, {
         ...standard,

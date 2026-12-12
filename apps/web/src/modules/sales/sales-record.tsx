@@ -12,8 +12,9 @@ import { salesRecordParams } from "../../../../../packages/schemas/src/sales-rec
 import { salesOrderDraftParams } from "../../../../../packages/schemas/src/sales-order-draft";
 import { useFinanceAccess } from "./access";
 import { salesBacklogResume, salesOrdersResume } from "./api";
-import { DeliveryRecord } from "./delivery-record";
-import { InvoiceRecord } from "./invoice-record";
+import { DeliveryRecord, deliveryRecordHref } from "./delivery-record";
+import { InvoiceDraftRecord } from "./invoice-draft";
+import { InvoiceRecord, resumeInvoices } from "./invoice-record";
 import { OrderRecordContent } from "./order-record";
 import { OrderConfirmationRecord } from "./order-confirmation-record";
 import { OrderDraftRoute } from "./order-draft";
@@ -108,6 +109,28 @@ export function SalesRecordView() {
       <OrderConfirmationRecord
         id={selected.data.id}
         allowed={Boolean(allowed && visible)}
+      />
+    );
+  }
+  if (search.get("kind") === "invoice" && mode === "draft") {
+    const id = selected.success ? selected.data.id : undefined;
+    const delivery = salesOrderDraftParams.safeParse({
+      id: search.get("delivery")?.toLowerCase(),
+    });
+    const deliveryId =
+      !search.has("id") && delivery.success ? delivery.data.id : undefined;
+    return (
+      <InvoiceDraftRecord
+        key={`${identity.user.id}:${project.workspaceId}:${project.id}:${sales?.access}:${id ?? deliveryId}`}
+        id={id}
+        deliveryId={deliveryId}
+        mode="detail"
+        allowed={Boolean(allowed && (id || (deliveryId && write)))}
+        returnTo={
+          deliveryId
+            ? deliveryRecordHref(hrefOf("sales-record"), deliveryId, true)
+            : `${hrefOf("sales-invoices")}?${resumeInvoices}=1`
+        }
       />
     );
   }

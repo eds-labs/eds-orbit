@@ -4719,6 +4719,26 @@ model SalesInvoiceAllocation {
 }
 
 /// Retained provenance finding for a historical issued invoice.
+/// Versioned, non-binding Sales invoice proposal for a retained delivery.
+model SalesInvoiceDraft {
+  id          String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  deliveryId  String   @db.Uuid
+  requestId   String   @db.Uuid
+  requestHash String
+  version     Int      @default(1)
+  status      String   @default("draft")
+  snapshot    Json
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  createdBy   String
+
+  @@unique([workspaceId, projectId, id], map: "sales_invoice_draft_scope_key")
+  @@unique([projectId, requestId], map: "sales_invoice_draft_request_key")
+  @@index([projectId, status, createdAt(sort: Desc), id], map: "sales_invoice_draft_directory_idx")
+}
+
 model SalesInvoiceSourceFinding {
   workspaceId String @db.Uuid
   projectId   String @db.Uuid
