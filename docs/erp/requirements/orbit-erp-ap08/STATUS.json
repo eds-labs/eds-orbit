@@ -2,7 +2,7 @@
   "schema_version": 1,
   "package": "orbit-erp-ap08",
   "baseline_sha": "799b5db33c5faaab2be438f1d12993ca8eecf4a7",
-  "updated_at": "2026-12-12T11:33:55+01:00",
+  "updated_at": "2026-12-12T11:51:02+01:00",
   "current_task": null,
   "overall_status": "IN_PROGRESS",
   "tasks": [
@@ -96,11 +96,11 @@
     },
     {
       "id": "AP08.11",
-      "status": "TODO",
-      "implementation_commit": null,
-      "evidence_file": null,
+      "status": "DONE",
+      "implementation_commit": "e3cfda6aea5bd72fa27d6f8a893ea948572c28e7",
+      "evidence_file": "evidence/AP08.11.md",
       "blocker": null,
-      "reviewed_at": null
+      "reviewed_at": "2026-12-12T11:51:02+01:00"
     },
     {
       "id": "AP08.12",
