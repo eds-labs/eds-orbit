@@ -55,6 +55,7 @@ import { eventJob, eventRetention } from "../events/events.ts";
 import { linkPrune } from "../links/links.ts";
 
 import { agentWorkJob } from "../agents/work-orders/execute.ts";
+import { agentMcpActionTypes } from "../agents/mcp-operations.ts";
 import { agentRoutes } from "../agents/routes.ts";
 import { assistantRoutes } from "../assistant/routes.ts";
 import { chatKitRoutes } from "../assistant/chatkit-routes.ts";
@@ -115,6 +116,7 @@ export const platformContributions: ModuleContributions = {
   signals: platformSignals,
   actionTypes: {
     "platform.task.start": taskStart,
+    ...agentMcpActionTypes,
     // The personal assistant's delegation batches (ADR 0022 item 7).
     [DELEGATE_ACTION]: agentDelegateAction,
     ...configurationActionTypes,

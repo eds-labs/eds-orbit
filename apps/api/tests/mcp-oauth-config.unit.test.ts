@@ -86,6 +86,7 @@ describe("MCP OAuth configuration", () => {
     });
     expect(mcpOptions.postLogin.page).toBe("/connect");
     expect(mcpOptions.scopes).toEqual([...MCP_SCOPES]);
+    expect(mcpOptions.scopes).toContain("orbit:agents");
 
     const options = mcpAuthPluginOptions(loadConfig(), {
       fetchClientMetadataResource,

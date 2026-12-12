@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ApiError } from "@/lib/api";
+import { ApprovalContext, approvalTitle, OperationFields } from "@/platform/shell/approval-presentation";
 import {
   channelLabel,
   decisionErrorText,
@@ -99,6 +100,63 @@ describe("decision error text (WP-M4)", () => {
     expect(decisionErrorText(undefined, true)).toBe(
       "Entscheidung fehlgeschlagen",
     );
+  });
+});
+
+describe("agent decisions", () => {
+  const lifecycle = "platform.mcp.agent_lifecycle_propose";
+  const run = "platform.mcp.agent_run_propose";
+
+  it("names the exact action in both languages", () => {
+    expect(approvalTitle(lifecycle, true, { action: "activate" })).toBe("Agenten aktivieren");
+    expect(approvalTitle(run, false, { action: "retry" })).toBe("Retry agent run");
+  });
+
+  it("shows the named agent, version, triggers, and ceiling as readable fields", () => {
+    const html = renderToStaticMarkup(
+      <OperationFields
+        de
+        actionType={lifecycle}
+        projectId="project-id"
+        operation={{
+          action: "activate",
+          agentId: "internal-agent-id",
+          agentName: "Redaktion & SEO",
+          version: 3,
+          draftHash: "bound-draft-hash",
+          ceilingMicros: 1_000_000,
+          triggers: [{ kind: "schedule", rhythm: "daily", times: ["09:00"] }],
+        }}
+      />,
+    );
+    expect(html).toContain("Redaktion &amp; SEO");
+    expect(html).toContain('/p/project-id/agents/internal-agent-id?tab=configuration');
+    expect(html).toContain("<dt>Konfigurationsstand</dt><dd>3</dd>");
+    expect(html).toContain("Kostenobergrenze");
+    expect(html).toContain("Täglich 09:00");
+    expect(html).not.toContain("bound-draft-hash");
+  });
+
+  it("explains cooperative cancellation as an internal operation even with a paid run type", () => {
+    const html = renderToStaticMarkup(
+      <ApprovalContext
+        de={false}
+        operation={{ action: "cancel" }}
+        item={{
+          id: "request",
+          version: 1,
+          actionType: run,
+          packageHash: "bound-payload",
+          costCeilingMicros: 0,
+          expiresAt: "2099-01-01T00:00:00Z",
+          requestedBy: { kind: "mcp", userId: "user" },
+          presentation: { module: "platform", effect: "paid", internal: true, mandatable: false },
+        }}
+      />,
+    );
+    expect(html).toContain("Inside Orbit");
+    expect(html).toContain("Work already performed remains.");
+    expect(html).not.toContain("Paid AI");
   });
 });
 

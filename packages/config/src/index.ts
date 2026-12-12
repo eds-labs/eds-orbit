@@ -181,6 +181,9 @@ const baseConfigSchema = z.object({
   ORBIT_MCP_PROJECT_ADMINISTRATION: unset(
     z.enum(["false", "true"]).default("false"),
   ),
+  // Configured project agents over MCP. The API also checks this switch
+  // when an owner decides an MCP request in Orbit.
+  ORBIT_MCP_AGENTS: unset(z.enum(["false", "true"]).default("false")),
   // AI key rule (plan decision E-1b): "true" uses an environment key only
   // for a project without saved AI settings, for every provider. "false"
   // keeps the rule of before (the Anthropic environment key always applies).

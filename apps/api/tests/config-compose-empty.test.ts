@@ -73,6 +73,12 @@ describe("configuration as Compose passes it", () => {
       configSchema.parse({ ...BASE, ORBIT_MCP_PROPOSALS: "yes" }),
     ).toThrow();
   });
+  it("defaults the agent MCP switch off unless enabled explicitly", () => {
+    expect(configSchema.parse(BASE).ORBIT_MCP_AGENTS).toBe("false");
+    expect(configSchema.parse({ ...BASE, ORBIT_MCP_AGENTS: "" }).ORBIT_MCP_AGENTS).toBe("false");
+    expect(configSchema.parse({ ...BASE, ORBIT_MCP_AGENTS: "true" }).ORBIT_MCP_AGENTS).toBe("true");
+    expect(configSchema.safeParse({ ...BASE, ORBIT_MCP_AGENTS: "yes" }).success).toBe(false);
+  });
   it("refuses an invalid gateway flag or port", () => {
     expect(() =>
       configSchema.parse({ ...BASE, ORBIT_MCP_GATEWAY: "yes" }),

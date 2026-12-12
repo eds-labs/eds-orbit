@@ -433,6 +433,7 @@ describe.skipIf(!enabled)("MCP gateway", () => {
             "orbit:work",
             "orbit:work.pm",
             "orbit:work.coding",
+            "orbit:agents",
             "orbit:issues",
             "orbit:social",
             "orbit:cms",

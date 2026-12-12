@@ -64,6 +64,7 @@ const SCOPE_TEXT: Record<string, Parameters<Text>[0]> = {
   "orbit:work": "connectScopeWork",
   "orbit:work.pm": "connectScopeWorkPm",
   "orbit:work.coding": "connectScopeWorkCoding",
+  "orbit:agents": "connectScopeAgents",
   "orbit:issues": "connectScopeIssues",
   "orbit:social": "connectScopeSocial",
   "orbit:cms": "connectScopeCms",

@@ -305,6 +305,20 @@ describe("consent step", () => {
     expect(acceptedScopes(scopes, false, ["orbit:seo.read"])).toEqual(scopes);
   });
 
+  it("requires explicit consent to share project agents", () => {
+    const scopes = ["orbit:read", "orbit:agents"];
+    for (const locale of ["en", "de"] as const) {
+      const html = consent({ scopes }, locale);
+      const input = html.match(/<input[^>]*value="orbit:agents"[^>]*>/)?.[0];
+      expect(input).toBeDefined();
+      expect(input).not.toContain("checked");
+      expect(input).not.toContain("disabled");
+      expect(html).toContain(labels[locale].connectScopeAgents);
+    }
+    expect(acceptedScopes(scopes, false)).toEqual(["orbit:read"]);
+    expect(acceptedScopes(scopes, false, ["orbit:agents"])).toEqual(scopes);
+  });
+
   it("names all current projects when the selection covers them", () => {
     const html = consent({ allCurrent: true, projects: [] });
     expect(html).toContain("All current projects");

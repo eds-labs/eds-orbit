@@ -9,6 +9,9 @@ import { data, entity, DomainError } from "../../shared.ts";
 import { projectScope } from "../principal.ts";
 import { principalModules } from "../visibility.ts";
 import { mcp2Enabled } from "../../tasks/operation-tools.ts";
+import { agentMcpAccess, agentMcpEnabled } from "../../agents/mcp-access.ts";
+import { agentProposalRequirements } from "../../agents/mcp-operations.ts";
+import { AGENTS_READ, can } from "../../tenancy/permissions.ts";
 import type { NativeTool } from "../native-tools.ts";
 
 const input = z
@@ -16,7 +19,7 @@ const input = z
   .strict();
 export const actionResult: NativeTool = {
   name: "orbit_get_action_result",
-  available: mcp2Enabled,
+  available: () => mcp2Enabled() || agentMcpEnabled(),
   risk: "R0_read",
   description:
     "Read the durable execution receipt/result of this connection's exact approved operation. Approval in Orbit executes or queues it once. A pending, rejected, expired or canceled request never executes through this read.",
@@ -49,6 +52,11 @@ export const actionResult: NativeTool = {
           args.actionRequestId,
         );
         const d = data(row);
+        const requirements = agentProposalRequirements(d.actionType, d.payload);
+        if (requirements
+          ? !can(scope, AGENTS_READ) || !(await agentMcpAccess(tx, scope, p)).allows(requirements)
+          : !mcp2Enabled())
+          throw new DomainError("NOT_FOUND", 404);
         const owner = registeredActionTypeOwner(d.actionType);
         const def = registeredActionType(d.actionType);
         if (

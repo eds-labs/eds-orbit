@@ -773,8 +773,17 @@ export async function mcpServerFor(
         openWorld: false,
         inputSchema: native.inputSchema,
         outputSchema: native.outputSchema,
+        scopes: native.mcpScopes,
         ...(native.meta ? { meta: native.meta } : {}),
         run: async (args, call) => {
+          if (native.mcpScopes?.some((scope) => !principal.scopes.has(scope))) {
+            if (typeof args.projectId !== "string" || !principal.projectIds.includes(args.projectId))
+              throw new DomainError("NOT_FOUND", 404);
+            throw new McpScopeRequiredError(
+              [...new Set([...principal.scopes, ...native.mcpScopes])],
+              state.resource,
+            );
+          }
           const key: ProposalQuotaKey = {
             userId: principal.userId,
             clientId: principal.clientId,

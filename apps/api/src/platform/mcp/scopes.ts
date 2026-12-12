@@ -18,6 +18,8 @@ export const WORK_SCOPE = "orbit:work";
 export const WORK_PM_SCOPE = "orbit:work.pm";
 /** Proposing coding work orders for external coding agents (ADR 0017). */
 export const WORK_CODING_SCOPE = "orbit:work.coding";
+/** Configured project agents, their drafts and executions. */
+export const AGENTS_SCOPE = "orbit:agents";
 /** The issue center: redacted issues and reports, and proposals (ADR 0018). */
 export const ISSUES_SCOPE = "orbit:issues";
 /** Social accounts, posts and the calendar, and proposals to publish (ADR 0020). */

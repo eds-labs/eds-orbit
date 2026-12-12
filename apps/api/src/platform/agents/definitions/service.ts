@@ -36,7 +36,7 @@ import { agentTemplate, assertTemplateRules } from "./templates.ts";
 type Stored = Awaited<ReturnType<typeof readAgentDefinition>>;
 
 /** Refuses AGENT_CONFIG_INVALID with the invalid fields (paths only). */
-function parseConfig(raw: unknown): AgentConfig {
+export function parseConfig(raw: unknown): AgentConfig {
   const parsed = AgentConfig.safeParse(raw);
   if (parsed.success) return parsed.data;
   throw new DomainError("AGENT_CONFIG_INVALID", 400);
@@ -139,18 +139,20 @@ export const createAgentInput = z.strictObject({
   config: z.unknown().optional(),
 });
 
-/**
- * Creates an agent as a draft: from a template's defaults, a full
- * configuration, or both (the configuration wins). Owners only.
- */
-export async function createAgent(tx: DbTx, scope: Scope, raw: unknown) {
-  authorize(scope, AGENTS_MANAGE, "OWNER_REQUIRED");
+/** Combines template defaults with the configuration supplied by the editor. */
+export function resolveAgentCreateConfig(raw: unknown) {
   const input = createAgentInput.parse(raw);
-  await assertAgentCount(tx, scope);
   const defaults = input.templateKey
     ? { ...agentTemplate(input.templateKey).defaults, templateKey: input.templateKey }
     : {};
-  const config = parseConfig({ ...defaults, ...(input.config as object | undefined) });
+  return parseConfig({ ...defaults, ...(input.config as object | undefined) });
+}
+
+/** Saves an inactive draft. Only project owners can create agents. */
+export async function createAgent(tx: DbTx, scope: Scope, raw: unknown) {
+  authorize(scope, AGENTS_MANAGE, "OWNER_REQUIRED");
+  await assertAgentCount(tx, scope);
+  const config = resolveAgentCreateConfig(raw);
   await validateConfig(tx, scope, config);
   const definition = AgentDefinition.parse({
     status: "draft",
@@ -206,13 +208,15 @@ export async function duplicateAgent(tx: DbTx, scope: Scope, id: string) {
  * again with the owner's own rights, the trigger entitlements and the
  * project's monthly spending limit across all active agents.
  */
-export async function activateAgent(tx: DbTx, scope: Scope, id: string, raw: unknown) {
+export async function assertAgentActivation(tx: DbTx, scope: Scope, id: string, raw: unknown) {
   authorize(scope, AGENTS_MANAGE, "OWNER_REQUIRED");
   const input = versioned
     .extend({ configHash: z.string().regex(/^[a-f0-9]{64}$/) })
     .parse(raw);
   const stored = await readAgentDefinition(tx, scope, id);
   const draft = stored.definition.draft;
+  if (stored.definition.status === "disabled")
+    throw new DomainError("AGENT_STATUS_INVALID", 409);
   if (stored.version !== input.version || !draft || configHash(draft) !== input.configHash)
     throw new DomainError("AGENT_VERSION_CHANGED", 409);
   await validateConfig(tx, scope, draft, id);
@@ -223,12 +227,17 @@ export async function activateAgent(tx: DbTx, scope: Scope, id: string, raw: unk
     ...(kinds.has("schedule") || kinds.has("event") ? (["agentsAutomation"] as const) : []),
   );
   await assertProjectBudget(tx, scope, id, draft.budget.monthlyCeilingMicros);
+  return { stored, draft, draftHash: input.configHash };
+}
+
+export async function activateAgent(tx: DbTx, scope: Scope, id: string, raw: unknown) {
+  const { stored, draft, draftHash } = await assertAgentActivation(tx, scope, id, raw);
   const previous = stored.definition.activation;
   const activation = {
     sponsorUserId: scope.userId,
     activatedAt: new Date().toISOString(),
     version: (previous?.version ?? 0) + 1,
-    configHash: input.configHash,
+    configHash: draftHash,
   };
   const next = AgentDefinition.parse({
     status: "active",
@@ -241,7 +250,7 @@ export async function activateAgent(tx: DbTx, scope: Scope, id: string, raw: unk
     version: activation.version,
     configHash: activation.configHash,
     mode: draft.mode,
-    triggerKinds: [...kinds],
+    triggerKinds: [...new Set(draft.triggers.map((trigger) => trigger.kind))],
   });
   return readAgentDefinition(tx, scope, id);
 }
@@ -275,7 +284,7 @@ const TRANSITIONS = {
 } as const;
 
 /** Pauses, resumes or disables an agent on the version shown. Owners only. */
-export async function setAgentStatus(
+export async function assertAgentStatusChange(
   tx: DbTx,
   scope: Scope,
   id: string,
@@ -291,6 +300,17 @@ export async function setAgentStatus(
     throw new DomainError("AGENT_STATUS_INVALID", 409);
   if (action === "resume" && stored.definition.status === "budget_exhausted")
     await assertProjectBudget(tx, scope, id, stored.definition.active!.budget.monthlyCeilingMicros);
+  return { stored, step };
+}
+
+export async function setAgentStatus(
+  tx: DbTx,
+  scope: Scope,
+  id: string,
+  action: keyof typeof TRANSITIONS,
+  raw: unknown,
+) {
+  const { stored, step } = await assertAgentStatusChange(tx, scope, id, action, raw);
   await update(tx, scope, stored, { ...stored.definition, status: step.to });
   await audit(tx, scope, step.event, id, { from: stored.definition.status });
   return readAgentDefinition(tx, scope, id);
@@ -341,21 +361,27 @@ export function agentView(stored: Stored) {
 }
 
 /** The stored versions of an agent (entity versions), newest first. */
-export async function agentVersions(tx: DbTx, scope: Scope, id: string) {
+export async function agentVersions(
+  tx: DbTx, scope: Scope, id: string, mayInclude?: (definition: AgentDefinition) => boolean,
+) {
   await readVisibleAgent(tx, scope, id);
   const rows = await tx.entityVersion.findMany({
     where: { workspaceId: scope.workspaceId, projectId: scope.projectId, entityId: id },
     orderBy: { version: "desc" },
     take: 100,
   });
-  return rows.map((row) => {
+  return rows.flatMap((row) => {
     const d = data(row) as Record<string, any>;
-    return {
+    if (mayInclude) {
+      const parsed = AgentDefinition.safeParse(d);
+      if (!parsed.success || !maySeeAgent(scope, parsed.data) || !mayInclude(parsed.data)) return [];
+    }
+    return [{
       version: row.version,
       status: d.status,
       activationVersion: d.activation?.version ?? null,
       createdAt: row.createdAt,
-    };
+    }];
   });
 }
 

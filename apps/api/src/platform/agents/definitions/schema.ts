@@ -160,15 +160,14 @@ export const AgentDefinition = z
     activation: AgentActivation.nullable(),
   })
   .superRefine((d, ctx) => {
-    // An agent that was never activated is a draft: no active configuration
-    // and no activation record. Every other status runs (or ran) an
-    // activated configuration.
+    // A never-activated agent has only a draft, including when disabled.
+    // Operational statuses require an activated configuration.
     if ((d.active === null) !== (d.activation === null))
       ctx.addIssue({ code: "custom", path: ["activation"], message: "an active configuration and its activation come together" });
     if (d.status === "draft" && d.active !== null)
       ctx.addIssue({ code: "custom", path: ["status"], message: "a draft agent has no active configuration" });
-    if (d.status !== "draft" && d.active === null)
-      ctx.addIssue({ code: "custom", path: ["active"], message: "required unless the agent is a draft" });
+    if (d.status !== "draft" && d.status !== "disabled" && d.active === null)
+      ctx.addIssue({ code: "custom", path: ["active"], message: "required for an operational agent" });
     if (d.active === null && d.draft === null)
       ctx.addIssue({ code: "custom", path: ["draft"], message: "an agent has a draft or an active configuration" });
   });

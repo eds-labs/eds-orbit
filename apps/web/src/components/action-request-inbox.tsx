@@ -238,7 +238,9 @@ export function ActionRequestInbox({
         ) : (
           <article key={item.id} className="action-request">
             <div className="chat-proposal-head">
-              <strong>{approvalTitle(item.actionType, de)}</strong>
+              <strong>
+                {approvalTitle(item.actionType, de, item.summary.operation)}
+              </strong>
               {item.actionType === "content.schedule" && (
                 <Badge
                   tone={
@@ -255,7 +257,12 @@ export function ActionRequestInbox({
                 </Badge>
               )}
             </div>
-            <ApprovalContext item={item} de={de} isOwner={isOwner} />
+            <ApprovalContext
+              item={item}
+              de={de}
+              isOwner={isOwner}
+              operation={item.summary.operation}
+            />
             <RequestedViaMcp requestedBy={item.requestedBy} de={de} />
             {item.summary.task && (
               <div>
@@ -269,7 +276,12 @@ export function ActionRequestInbox({
             {item.summary.operation && (
               <>
                 <h4>{de ? "Genaue Änderung" : "Exact change"}</h4>
-                <OperationFields operation={item.summary.operation} />
+                <OperationFields
+                  operation={item.summary.operation}
+                  actionType={item.actionType}
+                  projectId={project.id}
+                  de={de}
+                />
               </>
             )}
             {item.summary.packageGoal && (

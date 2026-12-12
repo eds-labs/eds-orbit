@@ -24,6 +24,8 @@ An agent never has rights of its own:
 
 Reading an agent or an execution also needs read access to every module the agent names, because results can contain module data.
 
+Configured agents are also available through [the MCP agent management tools](MCP_AGENTS.md).
+
 ## Definitions: draft and active
 
 - An agent holds an **active** configuration (what runs) and a **draft** (the working copy). Edits change only the draft, so an active agent keeps running unchanged while it is edited.

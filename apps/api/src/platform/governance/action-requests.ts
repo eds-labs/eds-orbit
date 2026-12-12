@@ -471,7 +471,7 @@ export async function mcpGrantStillProposes(
   by: McpProposer & { grantId: string },
   at: { workspaceId: string; projectId: string },
   since: Date,
-  required: { module?: string; scopes?: readonly string[] } = {},
+  required: { module?: string; modules?: readonly string[]; scopes?: readonly string[] } = {},
 ): Promise<boolean> {
   const select = {
     status: true,
@@ -518,10 +518,10 @@ export async function mcpGrantStillProposes(
     !grant.scopes.includes("orbit:propose") ||
     (grant.expiresAt !== null && grant.expiresAt.getTime() <= Date.now()) ||
     (required.scopes ?? []).some((s) => !grant.scopes.includes(s)) ||
-    (required.module &&
-      required.module !== "platform" &&
-      grant.modules.length > 0 &&
-      !grant.modules.includes(required.module)) ||
+    (grant.modules.length > 0 &&
+      [required.module, ...(required.modules ?? [])].some(
+        (module) => module && module !== "platform" && !grant.modules.includes(module),
+      )) ||
     !(grant.allCurrentProjects || grant.projectIds.includes(at.projectId))
   )
     return false;

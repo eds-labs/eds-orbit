@@ -1,6 +1,10 @@
 "use client";
 import { usd } from "@/lib/api";
 import { Badge } from "@/components/ui/primitives";
+import { agentHref, triggerText } from "@/platform/agents/logic";
+import { agentStatusText, modeText } from "@/platform/agents/text";
+import type { AgentStatus, Trigger } from "@/platform/agents/types";
+import { AppLink } from "@/platform/ui/app-link";
 
 // How the approvals inbox explains a request (Approval UX v2): a readable
 // title, what approving does (inside Orbit, paid, external, public,
@@ -25,6 +29,20 @@ export type Presentation = {
 
 type Text = { en: string; de: string };
 
+const AGENT_LIFECYCLE = "platform.mcp.agent_lifecycle_propose";
+const AGENT_RUN = "platform.mcp.agent_run_propose";
+const AGENT_ACTIONS = new Map<string, Text>([
+  ["activate", { en: "Activate agent", de: "Agenten aktivieren" }],
+  ["pause", { en: "Pause agent", de: "Agenten pausieren" }],
+  ["resume", { en: "Resume agent", de: "Agenten fortsetzen" }],
+  ["disable", { en: "Disable agent", de: "Agenten deaktivieren" }],
+  ["start", { en: "Start agent run", de: "Agentenlauf starten" }],
+  ["cancel", { en: "Cancel agent run", de: "Agentenlauf abbrechen" }],
+  ["retry", { en: "Retry agent run", de: "Agentenlauf wiederholen" }],
+]);
+const isAgentRequest = (actionType: string) =>
+  actionType === AGENT_LIFECYCLE || actionType === AGENT_RUN;
+
 const TITLES: Record<string, Text> = {
   "image.generate": { en: "Generate image", de: "Bild erzeugen" },
   "content.schedule": { en: "Schedule post", de: "Beitrag terminieren" },
@@ -35,6 +53,14 @@ const TITLES: Record<string, Text> = {
   "platform.task.start": {
     en: "Start an assistant work order",
     de: "Arbeitsauftrag für den Assistenten starten",
+  },
+  [AGENT_LIFECYCLE]: {
+    en: "Change agent status",
+    de: "Agentenstatus ändern",
+  },
+  [AGENT_RUN]: {
+    en: "Control agent run",
+    de: "Agentenlauf steuern",
   },
   "platform.mcp.project_configuration_update": {
     en: "Change project configuration",
@@ -123,8 +149,16 @@ function words(actionType: string) {
 }
 
 /** A readable title for any action type; never the raw identifier. */
-export function approvalTitle(actionType: string, de: boolean) {
-  const known = TITLES[actionType];
+export function approvalTitle(
+  actionType: string,
+  de: boolean,
+  operation?: Record<string, unknown>,
+) {
+  const agentAction =
+    isAgentRequest(actionType) && typeof operation?.action === "string"
+      ? AGENT_ACTIONS.get(operation.action)
+      : undefined;
+  const known = agentAction ?? TITLES[actionType];
   return known ? (de ? known.de : known.en) : words(actionType);
 }
 
@@ -233,19 +267,36 @@ export function ApprovalContext({
   item,
   de,
   isOwner,
+  operation,
 }: {
   item: Item;
   de: boolean;
   isOwner?: boolean;
+  operation?: Record<string, unknown>;
 }) {
   const p = item.presentation;
   if (!p) return null;
-  const effect = EFFECTS[p.effect] ?? EFFECTS.internal;
+  const isAgentRun = item.actionType === AGENT_RUN;
+  const cancelsRun = isAgentRun && operation?.action === "cancel";
+  const effect = EFFECTS[cancelsRun ? "internal" : p.effect] ?? EFFECTS.internal;
+  const agentRunReason = cancelsRun
+    ? {
+        en: "Stops the run at its next check. Work already performed remains.",
+        de: "Stoppt den Lauf bei der nächsten Prüfung. Bereits ausgeführte Arbeit bleibt bestehen.",
+      }
+    : {
+        en: "Queues a run of the approved agent version within the displayed cost limit.",
+        de: "Stellt einen Lauf der freigegebenen Agentenversion mit der angezeigten Kostenobergrenze in die Warteschlange.",
+      };
+  const reason = isAgentRun ? agentRunReason : effect.reason;
+  const label = isAgentRun && !cancelsRun
+    ? { en: "Uses AI budget", de: "Verbraucht KI-Budget" }
+    : effect.label;
   return (
     <div className="approval-context">
       <p className="approval-context-badges">
         <Badge tone="neutral">{moduleLabel(p.module, de)}</Badge>{" "}
-        <Badge tone={effect.tone}>{de ? effect.label.de : effect.label.en}</Badge>
+        <Badge tone={effect.tone}>{de ? label.de : label.en}</Badge>
         {item.costCeilingMicros > 0 && (
           <>
             {" "}
@@ -261,7 +312,7 @@ export function ApprovalContext({
           </time>
         </span>
       </p>
-      <p className="chat-package-note">{de ? effect.reason.de : effect.reason.en}</p>
+      <p className="chat-package-note">{de ? reason.de : reason.en}</p>
       {p.mandatable && (
         <p className="chat-package-note">
           {de
@@ -350,20 +401,104 @@ function fieldValue(key: string, value: unknown): string {
   return JSON.stringify(value);
 }
 
+const AGENT_FIELDS = new Map<string, Text>([
+  ["agentName", { en: "Agent", de: "Agent" }],
+  ["version", { en: "Configuration revision", de: "Konfigurationsstand" }],
+  ["status", { en: "Current status", de: "Aktueller Status" }],
+  ["mode", { en: "Mode", de: "Modus" }],
+  ["modules", { en: "Modules", de: "Module" }],
+  ["tools", { en: "Tools", de: "Tools" }],
+  ["activationVersion", { en: "Activated version", de: "Aktivierte Version" }],
+  ["workOrderId", { en: "Run ID", de: "Lauf-ID" }],
+  ["goal", { en: "Goal", de: "Auftrag" }],
+  ["subject", { en: "Subject", de: "Bezugsobjekt" }],
+  ["ceilingMicros", { en: "Cost limit per run", de: "Kostenobergrenze pro Lauf" }],
+  ["monthlyCeilingMicros", { en: "Monthly cost limit", de: "Monatliche Kostenobergrenze" }],
+  ["triggers", { en: "Triggers", de: "Auslöser" }],
+]);
+const AGENT_DIAGNOSTIC_FIELDS = new Set(["agentId", "draftHash", "configHash"]);
+
+function displayedAgentValue(key: string, value: unknown, de: boolean) {
+  const locale = de ? "de" : "en";
+  if (key === "status" && typeof value === "string")
+    return agentStatusText(value as AgentStatus, locale);
+  if (key === "mode" && (value === "read" || value === "draft" || value === "execute"))
+    return modeText(value, locale);
+  if (key === "triggers" && Array.isArray(value)) {
+    if (!value.length) return de ? "Keine" : "None";
+    return value
+      .map((trigger) => {
+        if (
+          trigger?.kind === "manual" ||
+          trigger?.kind === "event" ||
+          (trigger?.kind === "schedule" &&
+            Array.isArray(trigger.times) &&
+            (trigger.days === undefined || Array.isArray(trigger.days)))
+        ) {
+          return triggerText(trigger as Trigger, locale);
+        }
+        return fieldValue(key, trigger);
+      })
+      .join(" · ");
+  }
+  if (
+    key === "subject" &&
+    typeof value === "object" &&
+    value !== null &&
+    "type" in value &&
+    typeof value.type === "string" &&
+    "id" in value &&
+    typeof value.id === "string"
+  ) {
+    return `${value.type} · ${value.id}`;
+  }
+  return fieldValue(key, value);
+}
+
 /** The proposed operation's arguments as labelled values, not raw JSON. */
-export function OperationFields({ operation }: { operation: Record<string, unknown> }) {
+export function OperationFields({
+  operation,
+  actionType,
+  projectId,
+  de = false,
+}: {
+  operation: Record<string, unknown>;
+  actionType?: string;
+  projectId?: string;
+  de?: boolean;
+}) {
+  const agentRequest = actionType !== undefined && isAgentRequest(actionType);
+  const reviewDraft = agentRequest && operation.action === "activate" &&
+    projectId && typeof operation.agentId === "string"
+    ? agentHref(`/p/${encodeURIComponent(projectId)}/agents`, operation.agentId, "configuration")
+    : null;
   const entries = Object.entries(operation).filter(
-    ([key, value]) => !HIDDEN_FIELDS.has(key) && value !== undefined && value !== null,
+    ([key, value]) =>
+      !HIDDEN_FIELDS.has(key) &&
+      !(agentRequest && (AGENT_DIAGNOSTIC_FIELDS.has(key) || key === "action" || value === "")) &&
+      value !== undefined &&
+      value !== null,
   );
   if (!entries.length) return null;
   return (
     <dl className="approval-fields">
-      {entries.map(([key, value]) => (
-        <div key={key}>
-          <dt>{fieldLabel(key)}</dt>
-          <dd>{fieldValue(key, value)}</dd>
-        </div>
-      ))}
+      {entries.map(([key, value]) => {
+        const label = agentRequest ? AGENT_FIELDS.get(key) : undefined;
+        return (
+          <div key={key}>
+            <dt>{label ? (de ? label.de : label.en) : fieldLabel(key)}</dt>
+            <dd>
+              {key === "agentName" && reviewDraft ? (
+                <AppLink href={reviewDraft}>{fieldValue(key, value)}</AppLink>
+              ) : agentRequest ? (
+                displayedAgentValue(key, value, de)
+              ) : (
+                fieldValue(key, value)
+              )}
+            </dd>
+          </div>
+        );
+      })}
     </dl>
   );
 }

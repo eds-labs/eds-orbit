@@ -130,6 +130,7 @@ export const EXPLICIT_SCOPES = [
   "orbit:work",
   "orbit:work.pm",
   "orbit:work.coding",
+  "orbit:agents",
   "orbit:issues",
   "orbit:social",
   "orbit:cms",

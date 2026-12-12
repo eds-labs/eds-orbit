@@ -1,3 +1,4 @@
+import { agentTools } from "./native/agents.ts";
 import { actionResult } from "./native/action-result.ts";
 import { taskTools } from "./native/tasks.ts";
 /**
@@ -65,6 +66,7 @@ export type NativeTool = {
   /** Merged into the tool definition's `_meta` (for example `openai/profile`). */
   meta?: Record<string, unknown>;
   available?: () => boolean;
+  mcpScopes?: readonly string[];
   /** Creates an approval and participates in the shared proposal quotas. */
   proposal?: true;
   run(
@@ -76,6 +78,7 @@ export type NativeTool = {
 
 export const nativeTools: readonly NativeTool[] = [
   ...taskTools,
+  ...agentTools,
   actionResult,
   orbitProjects,
   orbitProfile,

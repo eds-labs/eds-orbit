@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { SEO_READ_SCOPE } from "../mcp/scopes.ts";
+import { AGENTS_SCOPE, SEO_READ_SCOPE } from "../mcp/scopes.ts";
 import { betterAuth } from "better-auth";
 import {
   APIError,
@@ -44,6 +44,7 @@ export const MCP_SCOPES = [
   // The AI project manager's paid requests and coding work orders (ADR 0017).
   "orbit:work.pm",
   "orbit:work.coding",
+  AGENTS_SCOPE,
   // The issue center (ADR 0018): explicit and unchecked like the above.
   "orbit:issues",
   // Social accounts, posts and publishing proposals (ADR 0020).

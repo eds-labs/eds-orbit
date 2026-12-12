@@ -226,6 +226,8 @@ export const labels = {
       "Ask the AI project manager for plans and status reports; they spend the project's AI budget, and a member still approves each request in Orbit",
     connectScopeWorkCoding:
       "Propose coding work orders for external coding agents; the owner still approves every dispatch in Orbit",
+    connectScopeAgents:
+      "Read project agents and runs, save agent drafts with write access, and request changes to agent status or runs. A project owner approves each request in Orbit.",
     connectScopeIssues:
       "Read product issues and their reports (redacted, without diagnostics) and propose reports and changes; a member still approves each proposal in Orbit",
     connectScopeSocial:
@@ -536,6 +538,8 @@ export const labels = {
       "Den KI-Projektleiter um Pläne und Statusberichte bitten; das kostet KI-Budget des Projekts, und ein Mitglied gibt jede Anfrage weiterhin in Orbit frei",
     connectScopeWorkCoding:
       "Coding-Aufträge für externe Coding-Agenten vorschlagen; der Owner gibt jede Übergabe weiterhin in Orbit frei",
+    connectScopeAgents:
+      "Projektagenten und Läufe lesen, Entwürfe mit Schreibrecht speichern und Änderungen am Agentenstatus oder an Läufen beantragen. Ein Projektinhaber gibt jeden Antrag in Orbit frei.",
     connectScopeIssues:
       "Produkt-Issues und ihre Meldungen (geschwärzt, ohne Diagnosedaten) lesen sowie Meldungen und Änderungen vorschlagen; ein Mitglied gibt jeden Vorschlag weiterhin in Orbit frei",
     connectScopeSocial:

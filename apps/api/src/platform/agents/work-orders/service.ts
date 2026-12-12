@@ -77,6 +77,7 @@ export async function insertWorkOrder(
     subject?: { type: string; id: string } | null;
     input?: Record<string, unknown>;
     availableAt?: Date;
+    startRequestId?: string;
     parent?: { id: string; rootId: string; depth: number; ceilingMicros?: number } | null;
   },
   now = new Date(),
@@ -138,6 +139,7 @@ export async function insertWorkOrder(
       goal: (input.goal ?? "").slice(0, MAX_GOAL),
       input: (input.input ?? {}) as object,
       status: "queued",
+      startRequestId: input.startRequestId,
       ceilingMicros: BigInt(ceiling),
       expiresAt: new Date(now.getTime() + WORK_ORDER_WAIT_MS),
     },
@@ -158,33 +160,65 @@ export const manualRunInput = z.strictObject({
   subject: z.strictObject({ type: z.string().min(1).max(80), id: z.string().min(1).max(200) }).optional(),
 });
 
-/**
- * Starts a manual work order: the member (owner or editor) asks for it from
- * the web, which is the start confirmation of D-06. The member must be an
- * editor in every module of the agent, the agent must offer a manual
- * trigger, and the run acts for the member as requester and the sponsor.
- */
-export async function startManualWorkOrder(tx: DbTx, scope: Scope, agentId: string, raw: unknown) {
-  authorize(scope, AGENTS_RUN);
-  const input = manualRunInput.parse(raw);
-  const { definition } = await readVisibleAgent(tx, scope, agentId);
-  const config = definition.active;
-  if (definition.status !== "active" || !config) throw new DomainError("AGENT_NOT_ACTIVE", 409);
-  if (!config.triggers.some((t) => t.kind === "manual"))
-    throw new DomainError("AGENT_TRIGGER_DISABLED", 409);
-  for (const module of config.modules)
+function assertModuleEditors(scope: Scope, modules: readonly string[]) {
+  for (const module of modules)
     if (effectiveRole(scope, module) === "none" || !can(moduleScope(scope, module), PROJECT_WRITE))
       throw new DomainError("AGENT_PRINCIPAL_FORBIDDEN", 403);
+}
+
+/** A member may control agent work only with write access to every affected module. */
+export function assertAgentRunModules(scope: Scope, modules: readonly string[]) {
+  authorize(scope, AGENTS_RUN);
+  assertModuleEditors(scope, modules);
+}
+
+/** Resolves the active configuration the requester may run manually. */
+export async function assertManualWorkOrder(tx: DbTx, scope: Scope, agentId: string) {
+  authorize(scope, AGENTS_RUN);
+  const stored = await readVisibleAgent(tx, scope, agentId);
+  const { definition } = stored;
+  const { active, activation } = definition;
+  if (definition.status !== "active" || !active || !activation)
+    throw new DomainError("AGENT_NOT_ACTIVE", 409);
+  if (!active.triggers.some((trigger) => trigger.kind === "manual"))
+    throw new DomainError("AGENT_TRIGGER_DISABLED", 409);
+  assertModuleEditors(scope, active.modules);
   await requireEntitlement(scope.workspaceId, { triggerKind: "manual" });
+  return { ...stored, definition: { ...definition, active, activation } };
+}
+
+/**
+ * Starts native agent work confirmed by the requester in Orbit or by the
+ * owner of an exact MCP request. MCP metadata comes from the approved action.
+ */
+export async function startManualWorkOrder(
+  tx: DbTx,
+  scope: Scope,
+  agentId: string,
+  raw: unknown,
+  options?: { origin: "mcp"; actionRequestId: string; originRef?: string },
+) {
+  authorize(scope, AGENTS_RUN);
+  const input = manualRunInput.parse(raw);
+  const { definition: { activation } } = await assertManualWorkOrder(tx, scope, agentId);
+  const origin = options?.origin ?? "manual";
   const { workOrder } = await insertWorkOrder(tx, scope, {
     agentId,
-    origin: "manual",
-    idempotencyKey: `agent:${agentId}:manual:${input.requestId}`,
+    origin,
+    originRef: options?.originRef,
+    idempotencyKey: `agent:${agentId}:${origin}:${options?.actionRequestId ?? input.requestId}`,
+    startRequestId: options?.actionRequestId,
     requestedBy: { kind: "user", userId: scope.userId },
     requesterUserId: scope.userId,
     goal: input.goal ?? "",
     subject: input.subject ?? null,
   });
+  // A subject may already have an unrelated open run. Confirming one
+  // request must never report an execution queued by another request.
+  if (options && workOrder.startRequestId !== options.actionRequestId)
+    throw new DomainError("AGENT_SUBJECT_ALREADY_OPEN", 409);
+  if (options && workOrder.agentVersion !== activation.version)
+    throw new DomainError("AGENT_VERSION_CHANGED", 409);
   return workOrderView(workOrder);
 }
 
@@ -204,28 +238,66 @@ export const listInput = z.strictObject({
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
 
+type WorkOrderRow = Awaited<ReturnType<DbTx["agentWorkOrder"]["findFirstOrThrow"]>>;
+type WorkOrderCursor = Pick<WorkOrderRow, "id" | "createdAt">;
+
 /** The member's visible work orders, newest first, paged by id cursor. */
-export async function listWorkOrders(tx: DbTx, scope: Scope, raw: unknown) {
+export async function listWorkOrders(
+  tx: DbTx,
+  scope: Scope,
+  raw: unknown,
+  mayInclude?: (row: WorkOrderRow) => boolean,
+) {
   authorize(scope, AGENTS_READ);
   const input = listInput.parse(raw ?? {});
+  const where = {
+    projectId: scope.projectId,
+    target: "agent",
+    ...(input.agentId ? { agentId: input.agentId } : {}),
+    ...(input.status ? { status: input.status } : {}),
+  };
   const cursorRow = input.cursor
-    ? await tx.agentWorkOrder.findFirst({ where: { id: input.cursor, projectId: scope.projectId } })
+    ? await tx.agentWorkOrder.findFirst({
+        where: { id: input.cursor, projectId: scope.projectId, target: "agent" },
+        select: { id: true, createdAt: true },
+      })
     : null;
-  const rows = await tx.agentWorkOrder.findMany({
+  const readPage = (cursor: WorkOrderCursor | null, take: number) => tx.agentWorkOrder.findMany({
     where: {
-      projectId: scope.projectId,
-      target: "agent",
-      ...(input.agentId ? { agentId: input.agentId } : {}),
-      ...(input.status ? { status: input.status } : {}),
-      ...(cursorRow ? { createdAt: { lt: cursorRow.createdAt } } : {}),
+      ...where,
+      ...(cursor ? { OR: [
+        { createdAt: { lt: cursor.createdAt } },
+        { createdAt: cursor.createdAt, id: { lt: cursor.id } },
+      ] } : {}),
     },
-    orderBy: { createdAt: "desc" },
-    take: input.limit + 1,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take,
   });
-  const visible = rows.slice(0, input.limit).filter((row) => maySeeWorkOrder(scope, row));
+  if (!mayInclude) {
+    const rows = await readPage(cursorRow, input.limit + 1);
+    const items = rows.slice(0, input.limit).filter((row) => maySeeWorkOrder(scope, row));
+    return {
+      items: items.map(workOrderView),
+      nextCursor: rows.length > input.limit ? rows[input.limit - 1]!.id : null,
+    };
+  }
+
+  // Traverse rows hidden by module permissions without returning their IDs
+  // as cursors. The next page starts from a row the caller can actually see.
+  const visible: WorkOrderRow[] = [];
+  const batchSize = Math.max(input.limit + 1, 100);
+  let cursor = cursorRow;
+  do {
+    const rows = await readPage(cursor, batchSize);
+    for (const row of rows) {
+      if (maySeeWorkOrder(scope, row) && mayInclude(row)) visible.push(row);
+      if (visible.length > input.limit) break;
+    }
+    cursor = rows.length === batchSize ? rows[rows.length - 1]! : null;
+  } while (cursor && visible.length <= input.limit);
   return {
-    items: visible.map(workOrderView),
-    nextCursor: rows.length > input.limit ? rows[input.limit - 1]!.id : null,
+    items: visible.slice(0, input.limit).map(workOrderView),
+    nextCursor: visible.length > input.limit ? visible[input.limit - 1]!.id : null,
   };
 }
 
@@ -265,7 +337,7 @@ export async function retryWorkOrder(tx: DbTx, scope: Scope, id: string, raw: un
 }
 
 /** What the API returns for a work order: never raw arguments (there are none stored). */
-export function workOrderView(row: Awaited<ReturnType<DbTx["agentWorkOrder"]["findFirstOrThrow"]>>) {
+export function workOrderView(row: WorkOrderRow) {
   const requestedBy = row.requestedBy as Record<string, unknown>;
   return {
     id: row.id,
