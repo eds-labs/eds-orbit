@@ -360,7 +360,9 @@ test("groups incompatible addresses, books one delivery and retains its exact so
       );
       await expect(row).toHaveCount(1);
       await expect(row).toContainText(order.externalKey);
-      await expect(row).toContainText(new RegExp(`\\b${quantity}\\b`));
+      await expect(row.getByRole("cell").last()).toHaveText(
+        `${quantity} piece`,
+      );
     }
   }
   const quickDefault = await openQuick();
