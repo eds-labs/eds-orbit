@@ -42,21 +42,34 @@ export function DeliveryDetailsReadout({
   );
 }
 
+export type DeliveryFieldDraft = {
+  mode: string;
+  text: string;
+};
+
 export function DeliverySelectionField({
   name,
   label,
   inherited,
   previous,
   L,
+  value,
+  onChange,
 }: {
   name: keyof SalesDeliveryDetails;
   label: string;
   inherited: string | null | undefined;
   previous: boolean;
   L: Localize;
+  value?: DeliveryFieldDraft;
+  onChange?: (draft: DeliveryFieldDraft) => void;
 }) {
-  const [mode, setMode] = useState("inherit");
-  const [text, setText] = useState("");
+  const [local, setLocal] = useState<DeliveryFieldDraft>({
+    mode: "inherit",
+    text: "",
+  });
+  const { mode, text } = value ?? local;
+  const change = onChange ?? setLocal;
   return (
     <div className="grid min-w-0 gap-2">
       <label>
@@ -65,7 +78,9 @@ export function DeliverySelectionField({
           className="input"
           name={`${name}Mode`}
           value={mode}
-          onChange={(event) => setMode(event.currentTarget.value)}
+          onChange={(event) =>
+            change({ mode: event.currentTarget.value, text })
+          }
         >
           <option value="inherit">
             {previous
@@ -97,7 +112,9 @@ export function DeliverySelectionField({
             name={name}
             value={text}
             maxLength={SALES_DELIVERY_TEXT_LIMIT}
-            onChange={(event) => setText(event.currentTarget.value)}
+            onChange={(event) =>
+              change({ mode, text: event.currentTarget.value })
+            }
           />
         </label>
       )}

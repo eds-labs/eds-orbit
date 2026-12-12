@@ -140,6 +140,7 @@ export function OrderDraftLines({
   catalog,
   decimals,
   onChange,
+  onCatalogChanged,
   invalidId,
   disabled,
   L,
@@ -148,11 +149,13 @@ export function OrderDraftLines({
   catalog: OrderPositionCatalog;
   decimals: number;
   onChange: (lines: DraftLineFields[]) => void;
+  onCatalogChanged: () => void;
   invalidId?: string;
   disabled: boolean;
   L: Localize;
 }) {
   const choices = catalogChoices(catalog, L);
+  const locations = [...new Set(catalog.items.map(({ location }) => location))];
   const replace = (id: string, patch: Partial<DraftLineFields>) =>
     onChange(
       lines.map((line) => (line.id === id ? { ...line, ...patch } : line)),
@@ -191,6 +194,21 @@ export function OrderDraftLines({
               choices={choices}
               value={line.source}
               currentLabel={line.articleName ?? line.description}
+              locations={locations}
+              onCreated={(article) => {
+                replace(line.id, {
+                  source: article.itemId
+                    ? `stock:${article.itemId}`
+                    : `article:${article.articleId}`,
+                  location: "",
+                  unit: article.unit,
+                  description: line.description || article.name,
+                  articleName: article.name,
+                  salesDescription: undefined,
+                  localizedTexts: undefined,
+                });
+                onCatalogChanged();
+              }}
               disabled={disabled}
               L={L}
               onChange={(source) => {

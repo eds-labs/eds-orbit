@@ -154,6 +154,7 @@ export type EditorContext = {
   language: string;
   L: Localize;
   choices: Choice[];
+  locations?: readonly string[];
   categories: OfferContext["categories"];
   currency: string;
   decimals: number | undefined;

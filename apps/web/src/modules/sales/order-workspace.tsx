@@ -1,7 +1,7 @@
 "use client";
 
 import { ExternalLink, Plus, Search } from "lucide-react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useWorkspace } from "@/components/workspace-context";
 import {
@@ -30,6 +30,9 @@ import { PageHead } from "@/platform/ui/collection";
 import { MasterDetailWorkspace } from "@/platform/ui/master-detail-workspace";
 import { salesOrderQuickStudioView } from "../../../../../packages/studio/src/sales-order-record";
 import { OrderRecordContent } from "./order-record";
+import { salesOrderDraftParams } from "../../../../../packages/schemas/src/sales-order-draft";
+import { OrderDraftRoute } from "./order-draft";
+import { SalesWorkTabs } from "./work-tabs";
 import {
   ConfigurableTable,
   RecordWorkspace,
@@ -276,6 +279,7 @@ function OrderPage({
 }) {
   const { locale } = useWorkspace();
   const { hrefOf } = useShell();
+  const router = useRouter();
   return (
     <>
       <PageHead title={locale === "de" ? "Aufträge" : "Orders"} description="">
@@ -283,7 +287,19 @@ function OrderPage({
           <Button asChild size="sm">
             <AppLink
               href={orderDraftHref(hrefOf("sales-record"), "create")}
-              onNavigate={create}
+              onNavigate={(event) => {
+                event.preventDefault();
+                create();
+                router.push(
+                  orderDraftHref(
+                    hrefOf("sales-record"),
+                    "create",
+                    undefined,
+                    true,
+                    crypto.randomUUID(),
+                  ),
+                );
+              }}
               prefetch={false}
               className={styles.newOrder}
               data-new-order=""
@@ -390,6 +406,12 @@ function OrderWorklist({
   const { hrefOf } = useShell();
   const { write } = useFinanceAccess();
   const params = useSearchParams();
+  const [quickEditId, setQuickEditId] = useState<string | null>(() => {
+    const id = salesOrderDraftParams.safeParse({
+      id: params.get("quickDraft")?.toLowerCase(),
+    });
+    return id.success ? id.data.id : null;
+  });
   const [visit] = useState(() =>
     params.get(salesOrdersResume) === "1" ? visits.get(scope) : undefined,
   );
@@ -406,7 +428,7 @@ function OrderWorklist({
     (canSort && !studio?.canSavePreferences && localSort) ||
     configuredSort(layout);
   const [selectedId, setSelectedId] = useState<string | null>(
-    restored?.orderId ?? null,
+    quickEditId ?? restored?.orderId ?? null,
   );
   const [marked, setMarked] = useState<readonly string[]>(
     restored?.selected ?? [],
@@ -803,7 +825,10 @@ function OrderWorklist({
             rowId={(row) => row.id}
             rowLabel={(row) => row.orderNumber}
             selectedId={active?.id ?? null}
-            onSelect={(row) => setSelectedId(row.id)}
+            onSelect={(row) => {
+              setSelectedId(row.id);
+              if (row.id !== quickEditId) setQuickEditId(null);
+            }}
             loading={pending}
             locale={locale}
             scrollKey={`${scope}:${path}`}
@@ -897,6 +922,11 @@ function OrderWorklist({
       }
     >
       <OrderPage create={write ? () => rememberOpen(active?.id) : undefined}>
+        <SalesWorkTabs
+          activeKey={quickEditId ? `order:${quickEditId}` : undefined}
+          showNewOrder={false}
+          onCloseActive={() => setQuickEditId(null)}
+        />
         <StudioNativeFilters
           filters={studio ? layout.filters : undefined}
           locale={locale}
@@ -991,7 +1021,15 @@ function OrderWorklist({
           masterRef={masterRef}
           masterLabel={L("Auftragsliste", "Order list")}
           detail={
-            active ? (
+            quickEditId && write ? (
+              <OrderDraftRoute
+                key={quickEditId}
+                id={quickEditId}
+                canWrite
+                resume
+                quick
+              />
+            ) : active ? (
               <OrderRecordContent
                 key={active.id}
                 id={active.id}
@@ -1001,22 +1039,40 @@ function OrderWorklist({
             ) : null
           }
           detailLabel={L("Auftrags-Schnellansicht", "Order quick view")}
-          detailActive={Boolean(active)}
+          detailActive={Boolean(active || (quickEditId && write))}
           detailTitle={
-            active && (
+            (active || quickEditId) && (
               <div className={styles.actions}>
                 <span>{L("Schnellansicht", "Quick view")}</span>
-                <Button asChild size="sm" variant="outline">
-                  <AppLink
-                    href={activeRecordHref}
-                    prefetch={false}
-                    onNavigate={() => rememberOpen(active.id)}
-                    className={styles.openOrder}
+                {active?.orderStatus === "draft" && write && !quickEditId && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      rememberOpen(active.id);
+                      setQuickEditId(active.id);
+                    }}
                   >
-                    <ExternalLink size={16} aria-hidden="true" />
-                    {L("Auftrag öffnen", "Open order")}
-                  </AppLink>
-                </Button>
+                    {L(
+                      "Entwurf schnell bearbeiten",
+                      "Edit draft in quick view",
+                    )}
+                  </Button>
+                )}
+                {active && !quickEditId && (
+                  <Button asChild size="sm" variant="outline">
+                    <AppLink
+                      href={activeRecordHref}
+                      prefetch={false}
+                      onNavigate={() => rememberOpen(active.id)}
+                      className={styles.openOrder}
+                    >
+                      <ExternalLink size={16} aria-hidden="true" />
+                      {L("Auftrag öffnen", "Open order")}
+                    </AppLink>
+                  </Button>
+                )}
               </div>
             )
           }

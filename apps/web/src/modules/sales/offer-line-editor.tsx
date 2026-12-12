@@ -93,6 +93,31 @@ function LineFields({
           value={line.source}
           currentLabel={label}
           L={L}
+          locations={ctx.locations}
+          onCreated={({ articleId, itemId, sku, name, unit, location }) => {
+            const source = itemId ? `stock:${itemId}` : `article:${articleId}`;
+            onChange({
+              ...line,
+              source,
+              unit,
+              location: "",
+              description: "",
+              texts: {
+                [language]: {
+                  articleName: name,
+                  ...(!line.source &&
+                    line.description && { salesDescription: line.description }),
+                },
+              },
+              suggestion: {
+                source,
+                label: [sku, name, location].filter(Boolean).join(" · "),
+                unit,
+                location: location ?? "",
+              },
+              operation: undefined,
+            });
+          }}
           onChange={(source) =>
             onChange({
               ...line,

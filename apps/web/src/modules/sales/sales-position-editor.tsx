@@ -1,5 +1,10 @@
 "use client";
 
+import { createPortal } from "react-dom";
+import { useWorkspace } from "@/components/workspace-context";
+import { accessReaches, moduleUsable } from "@/platform/shell/routes";
+import { useShell } from "@/platform/shell/shell-context";
+import type { SalesArticleCreation } from "@/platform/shell/types";
 import { Copy, Plus, Trash2 } from "lucide-react";
 import {
   useId,
@@ -361,6 +366,8 @@ export function SalesPositionArticlePicker({
   L,
   currentLabel,
   disabled,
+  onCreated,
+  locations,
 }: {
   choices: readonly Choice[];
   value: string;
@@ -368,9 +375,26 @@ export function SalesPositionArticlePicker({
   L: Localize;
   currentLabel?: string;
   disabled?: boolean;
+  onCreated?: (article: SalesArticleCreation) => void;
+  locations?: readonly string[];
 }) {
+  const { project, locale } = useWorkspace();
+  const { modules, salesArticleCreation: ArticleCreate } = useShell();
+  const inventory = modules.find(({ id }) => id === "inventory");
+  const canCreate = Boolean(
+    onCreated &&
+    ArticleCreate &&
+    inventory &&
+    moduleUsable(inventory) &&
+    accessReaches(inventory.access, "editor"),
+  );
+  const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState("");
   const picker = useRef<HTMLSelectElement>(null);
+  function closeCreation() {
+    setCreating(false);
+    requestAnimationFrame(() => picker.current?.focus());
+  }
   const normalized = query.trim().toLocaleLowerCase();
   const filtered = choices.filter(({ label, searchText }) =>
     [label, searchText].some((text) =>
@@ -380,7 +404,7 @@ export function SalesPositionArticlePicker({
   const current = choices.find((choice) => choice.value === value);
   return (
     <div className={styles.fields}>
-      {choices.length > 0 && (
+      {(choices.length > 0 || canCreate || onCreated) && (
         <label className={styles.field}>
           {L("Artikel suchen", "Search items")}
           <Input
@@ -438,6 +462,41 @@ export function SalesPositionArticlePicker({
           ))}
         </select>
       </label>
+      {canCreate && (
+        <div>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={disabled}
+            onClick={() => setCreating(true)}
+            data-testid="sales-create-item"
+          >
+            {L("Artikel anlegen", "Create item")}
+          </Button>
+        </div>
+      )}
+      {creating &&
+        ArticleCreate &&
+        createPortal(
+          <div
+            onSubmit={(event) => event.stopPropagation()}
+            onChange={(event) => event.stopPropagation()}
+          >
+            <ArticleCreate
+              projectId={project.id}
+              locale={locale}
+              locations={locations}
+              onClose={closeCreation}
+              onCreated={(article) => {
+                onCreated?.(article);
+                setQuery("");
+                closeCreation();
+              }}
+            />
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

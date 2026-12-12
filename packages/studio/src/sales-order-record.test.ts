@@ -14,9 +14,11 @@ import {
   salesOrderDraftLineEditorId,
   salesOrderDraftStandardLayout,
   salesOrderDraftStudioFieldIds,
+  salesOrderDraftTotalsId,
   salesOrderDetailStandardLayout,
   salesOrderDetailStudioView,
   salesOrderPaymentsAvailableId,
+  salesOrderQuickDraftStandardLayout,
   salesOrderQuickStandardLayout,
   salesOrderQuickStudioView,
   salesOrderStudioComponentIds,
@@ -30,7 +32,7 @@ const variants = [
     layoutType: "tabs",
     sectionKind: "tab",
     sections: ["positions", "documents", "overview", "payments"],
-    modes: ["view"],
+    modes: ["view", "edit"],
   },
   {
     view: salesOrderDetailStudioView,
@@ -182,36 +184,40 @@ describe("AP08.02 Sales order Studio registry", () => {
       "sales.order.detail",
     ]);
     const [quick, detail] = variants;
+    const quickReadFields = quick.view.fields.filter(({ modes }) =>
+      modes.includes("view"),
+    );
+    const quickReadComponents = quick.view.complexComponents.filter(
+      ({ modes }) => modes.includes("view"),
+    );
     expect(
       detail.view.fields
         .filter(({ modes }) => modes.includes("view"))
         .map(({ id, binding }) => ({ id, binding })),
-    ).toEqual(quick.view.fields.map(({ id, binding }) => ({ id, binding })));
+    ).toEqual(quickReadFields.map(({ id, binding }) => ({ id, binding })));
     expect(
       detail.view.complexComponents.filter(({ modes }) =>
         modes.includes("view"),
       ),
-    ).toEqual(quick.view.complexComponents);
+    ).toEqual(quickReadComponents);
     expect(coverage.fields.map(({ id }: { id: string }) => id)).toEqual(
       Object.values(salesOrderStudioFieldIds),
     );
     expect(coverage.components.map(({ id }: { id: string }) => id)).toEqual(
       Object.values(salesOrderStudioComponentIds),
     );
-    expect(quick.view.fields).toMatchObject(
+    expect(quickReadFields).toMatchObject(
       coverage.fields.map(
         ({ id, binding }: { id: string; binding: string }) => ({
           id,
           binding,
-          modes: ["view"],
           readOnlyIn: ["view"],
           readPermission: "sales.read",
-          writePermission: null,
         }),
       ),
     );
     expect(coverage.components).toMatchObject(
-      quick.view.complexComponents.map(
+      quickReadComponents.map(
         ({ id, permission, license, dataNeeds, modes, preview }) => ({
           id,
           permission,
@@ -273,17 +279,7 @@ describe("AP08.04 Sales order draft Studio registry", () => {
         state: "shared",
         preview: "synthetic",
       });
-      expect(
-        salesOrderQuickStudioView.complexComponents.some(
-          (component) => component.id === id,
-        ),
-      ).toBe(false);
     }
-    expect(
-      salesOrderQuickStudioView.fields.find(
-        ({ id }) => id === salesOrderDraftStudioFieldIds.currency,
-      ),
-    ).toMatchObject({ modes: ["view"], writePermission: null });
     expect(
       view.fields.find(
         ({ id }) => id === salesOrderDraftStudioFieldIds.currency,
@@ -387,6 +383,131 @@ describe("AP08.04 Sales order draft Studio registry", () => {
     expect(coverage.permissions).toMatchObject({
       read: "sales.read",
       write: "sales.write",
+    });
+  });
+});
+
+describe("AP08.06 Sales Order quick draft Studio registry", () => {
+  const view = salesOrderQuickStudioView;
+  const detail = salesOrderDetailStudioView;
+  const fields = Object.values(salesOrderDraftStudioFieldIds);
+  const components = [
+    salesOrderDraftAddressEditorId,
+    salesOrderDraftLineEditorId,
+    salesOrderDraftTotalsId,
+  ];
+
+  it("uses localized tabs for both presentations and admits editing only for the existing order Quick view", () => {
+    expect(view.key).toBe("sales.order.quick");
+    expect(view.modes).toEqual(["view", "edit"]);
+    expect(view.previewContexts.map(({ mode }) => mode)).toEqual([
+      "view",
+      "view",
+      "edit",
+    ]);
+    for (const locale of ["de", "en"] as const) {
+      const layout = salesOrderQuickDraftStandardLayout(locale);
+      expect(layout.layoutType).toBe("tabs");
+      expect(validateStudioLayout(view, layout, "publish").ok).toBe(true);
+      const defaultTab = [...walkStudioNodes(layout.nodes)]
+        .map(({ node }) => node)
+        .find((node) => node.kind === "tab" && node.isDefault);
+      expect(defaultTab).toMatchObject({
+        id: "overview",
+        title: locale === "de" ? "Übersicht" : "Overview",
+      });
+      expect(canUseSalesOrderDraftStudioLayout(layout, "edit")).toBe(true);
+    }
+    for (const id of fields) {
+      const quickField = view.fields.find((field) => field.id === id);
+      const detailField = detail.fields.find((field) => field.id === id);
+      expect(quickField).toMatchObject({
+        binding: detailField?.binding,
+        modes: detailField?.modes.filter((mode) => mode !== "create"),
+        readPermission: "sales.read",
+        writePermission: "sales.write",
+      });
+    }
+    for (const id of components) {
+      expect(
+        detail.complexComponents.find((component) => component.id === id),
+      ).toMatchObject({
+        modes: ["create", "edit"],
+        views: [detail.key],
+        permission: "sales.write",
+      });
+      expect(
+        view.complexComponents.find((component) => component.id === id),
+      ).toMatchObject({
+        modes: ["edit"],
+        views: [view.key],
+        permission: "sales.write",
+        preview: "synthetic",
+      });
+    }
+    const creationOnly = salesOrderQuickDraftStandardLayout("en");
+    const customer = [...walkStudioNodes(creationOnly.nodes)].find(
+      ({ node }) =>
+        node.kind === "field" &&
+        node.fieldId === salesOrderDraftStudioFieldIds.customerId,
+    )?.node;
+    if (customer?.kind !== "field") throw new Error("Missing customer field");
+    customer.visibility = "create";
+    expect(validateStudioLayout(view, creationOnly, "publish").ok).toBe(false);
+  });
+
+  it("keeps earlier Quick publications valid and requires the native standard for hidden required controls", () => {
+    const historical = salesOrderQuickStandardLayout("en");
+    for (const { node } of walkStudioNodes(historical.nodes)) {
+      if (!("children" in node)) continue;
+      node.children = node.children.filter(
+        (child) =>
+          (child.kind !== "field" ||
+            child.fieldId !== salesOrderDraftStudioFieldIds.customerId) &&
+          (child.kind !== "registered" ||
+            !components.some((id) => id === child.componentId)),
+      );
+    }
+    expect(validateStudioLayout(view, historical, "publish").ok).toBe(true);
+    expect(canUseSalesOrderDraftStudioLayout(historical, "edit")).toBe(false);
+
+    const hidden = salesOrderQuickDraftStandardLayout("en");
+    const positions = [...walkStudioNodes(hidden.nodes)].find(
+      ({ node }) => node.id === "positions",
+    )?.node;
+    if (positions?.kind !== "tab") throw new Error("Missing positions tab");
+    positions.rule = {
+      op: "eq",
+      sourceId: salesOrderPaymentsAvailableId,
+      value: true,
+    };
+    expect(validateStudioLayout(view, hidden, "publish").ok).toBe(true);
+    expect(canUseSalesOrderDraftStudioLayout(hidden, "edit")).toBe(false);
+  });
+
+  it("records the inherited field and component IDs and the permissions for native context actions", () => {
+    const coverage = JSON.parse(
+      readFileSync(
+        new URL(
+          "../../../docs/erp/requirements/orbit-erp-ap08/studio-ap08.06-coverage.json",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    );
+    expect(coverage.views).toMatchObject([
+      { viewKey: view.key, modes: view.modes },
+      { viewKey: detail.key, modes: detail.modes },
+    ]);
+    expect(coverage.sharedFields.map(({ id }: { id: string }) => id)).toEqual(
+      fields,
+    );
+    expect(
+      coverage.sharedComponents.map(({ id }: { id: string }) => id),
+    ).toEqual(components);
+    expect(coverage.contextualCreation).toMatchObject({
+      customer: { requiredPermissions: ["sales.write", "crm.write"] },
+      article: { requiredPermissions: ["inventory.write"] },
     });
   });
 });

@@ -113,10 +113,10 @@ describe("AP08.05 Sales document editor Studio registry", () => {
     expect(canUseSalesOrderDraftStudioLayout(priorOrder, "create")).toBe(true);
     expect(canUseSalesOrderDraftStudioLayout(priorOrder, "edit")).toBe(true);
     expect(
-      salesOrderQuickStudioView.complexComponents.some(
+      salesOrderQuickStudioView.complexComponents.find(
         ({ id }) => id === salesOrderDraftTotalsId,
       ),
-    ).toBe(false);
+    ).toMatchObject({ modes: ["edit"] });
   });
 
   it("rejects components that belong to another kind of Sales document", () => {

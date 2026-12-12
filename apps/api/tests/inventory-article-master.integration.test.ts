@@ -851,6 +851,74 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(reactivated.master.lifecycle).toBe("active");
     });
 
+    it("creates a contextual Sales selection through the native Inventory endpoint and still enforces Inventory write access", async () => {
+      const row = {
+        sku: "AP08-CONTEXTUAL-STOCK",
+        name: "Synthetic contextual stock",
+        baseUnitCode: "piece",
+        activate: true,
+        location: "AP08 rack",
+        master: { articleType: "stock", stockMode: "tracked" },
+      };
+      const created = await ok<Article>(
+        call("POST", "/articles", row, "editor"),
+      );
+      expect(created).toMatchObject({
+        sku: row.sku,
+        master: { lifecycle: "active", eligibility: { sale: null } },
+        positions: [
+          { id: expect.any(String), location: row.location, onHand: 0 },
+        ],
+      });
+      expect(created.positions[0]?.id).not.toBe(created.id);
+      const service = await ok<Article>(
+        call(
+          "POST",
+          "/articles",
+          {
+            sku: "AP08-CONTEXTUAL-SERVICE",
+            name: "Synthetic contextual service",
+            baseUnitCode: "h",
+            activate: true,
+            master: { articleType: "service", stockMode: "none" },
+          },
+          "editor",
+        ),
+      );
+      expect(service).toMatchObject({
+        master: { lifecycle: "active", eligibility: { sale: null } },
+        positions: [],
+      });
+
+      const membership = {
+        projectId: project,
+        userId: accounts.get("editor")!.id,
+        moduleId: "inventory",
+      };
+      await authDb.projectMemberModuleRole.create({
+        data: { workspaceId, ...membership, role: "none" },
+      });
+      try {
+        const denied = { ...row, sku: "AP08-DENIED-STOCK" };
+        await fails(
+          call("POST", "/articles", denied, "editor"),
+          404,
+          "MODULE_NOT_AVAILABLE",
+        );
+        expect(
+          await scoped(workspaceId, project, (tx) =>
+            tx.inventoryArticle.count({
+              where: { workspaceId, projectId: project, sku: denied.sku },
+            }),
+          ),
+        ).toBe(0);
+      } finally {
+        await authDb.projectMemberModuleRole.delete({
+          where: { projectId_userId_moduleId: membership },
+        });
+      }
+    });
+
     it("separates service and no-stock types, blocks unsafe changes and preserves archived stock history", async () => {
       const service = await create("MASTER-SERVICE", {
         activate: true,

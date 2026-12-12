@@ -1,4 +1,4 @@
-import type { ComponentType, ReactNode } from "react";
+import type { ComponentType, PropsWithChildren, ReactNode } from "react";
 import type { BusinessWorkspaceId } from "../../../../../packages/module-contracts/src/catalog";
 import type { LucideIcon } from "lucide-react";
 import type {
@@ -322,11 +322,29 @@ export type PartnerHistoryPanels = Readonly<
   >
 >;
 
+export type SalesArticleCreation = {
+  articleId: string;
+  sku: string;
+  name: string;
+  unit: string;
+} & ({ itemId: string; location: string } | { itemId?: never; location?: never });
+
+export type SalesArticleCreationProps = {
+  projectId: string;
+  locale: Locale;
+  locations?: readonly string[];
+  onClose: () => void;
+  onCreated: (article: SalesArticleCreation) => void;
+};
+
 /** Everything the shell can show, assembled by the composition root. */
 export type WebRegistry = {
   /** Platform pages, mounted at /p/:projectId/<path>. */
   platform: readonly ViewDef[];
   modules: readonly WebModule[];
+  /** A project-lifetime context that survives remounts of the active view. */
+  projectContext?: ComponentType<PropsWithChildren>;
+  salesArticleCreation?: ComponentType<SalesArticleCreationProps>;
   /** Cross-module record panels retain their own source gates and API contracts. */
   partnerHistories?: PartnerHistoryPanels;
   homeWidgets?: readonly HomeWidget[];

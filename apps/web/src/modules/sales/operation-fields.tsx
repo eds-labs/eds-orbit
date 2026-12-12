@@ -15,16 +15,25 @@ export function destinationFromForm(form: FormData) {
   if (!country && !kind) return undefined;
   return { kind, country };
 }
+export type DestinationDraft = {
+  kind: Destination["kind"] | "";
+  country: string;
+};
+
 export function DestinationFields({
   L,
   initial,
   required,
   title,
+  value,
+  onChange,
 }: {
   L: Localize;
   initial?: Destination | null;
   required?: boolean;
   title?: string;
+  value?: DestinationDraft;
+  onChange?: (destination: DestinationDraft) => void;
 }) {
   const descriptions = {
     delivery: L("Versand / Lieferung", "Shipping / delivery"),
@@ -39,7 +48,19 @@ export function DestinationFields({
         <select
           className="input"
           name="destinationKind"
-          defaultValue={initial?.kind ?? ""}
+          value={value?.kind}
+          defaultValue={value ? undefined : (initial?.kind ?? "")}
+          onChange={
+            value && onChange
+              ? (event) => {
+                  const kind =
+                    kinds.find(
+                      (candidate) => candidate === event.currentTarget.value,
+                    ) ?? "";
+                  onChange({ ...value, kind });
+                }
+              : undefined
+          }
           required={required}
         >
           <option value="">{L("Noch offen", "Not yet specified")}</option>
@@ -54,7 +75,14 @@ export function DestinationFields({
         {L("Bestimmungsland (ISO-Code)", "Destination country (ISO code)")}
         <Input
           name="destinationCountry"
-          defaultValue={initial?.country}
+          value={value?.country}
+          defaultValue={value ? undefined : initial?.country}
+          onChange={
+            value && onChange
+              ? (event) =>
+                  onChange({ ...value, country: event.currentTarget.value })
+              : undefined
+          }
           minLength={2}
           maxLength={2}
           required={required}

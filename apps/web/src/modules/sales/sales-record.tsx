@@ -21,12 +21,14 @@ import {
   type SalesRecord,
   type SalesRecordKind,
 } from "../../../../../packages/schemas/src/sales-record";
+import { salesOrderDraftParams } from "../../../../../packages/schemas/src/sales-order-draft";
 import { useFinanceAccess } from "./access";
 import { financePath, salesOrdersResume } from "./api";
 import { DeliveryDetailsReadout } from "./delivery-details";
 import { DocumentAddressDetails } from "./document-address-fields";
 import { OrderRecordContent } from "./order-record";
 import { OrderDraftRoute } from "./order-draft";
+import { SalesWorkTabs } from "./work-tabs";
 
 const labels = {
   de: {
@@ -107,10 +109,14 @@ export function SalesRecordView() {
   const { write } = useFinanceAccess();
   const search = useSearchParams();
   const selected = salesRecordParams.safeParse({
-    id: search.get("id"),
+    id: search.get("id")?.toLowerCase(),
     kind: search.get("kind"),
   });
   const mode = search.get("mode");
+  const requestedWork = salesOrderDraftParams.safeParse({
+    id: search.get("work")?.toLowerCase(),
+  });
+  const workId = requestedWork.success ? requestedWork.data.id : undefined;
   const createOrder =
     search.get("kind") === "order" && mode === "create" && !search.has("id");
   const editOrder =
@@ -171,9 +177,21 @@ export function SalesRecordView() {
           </Button>
         )}
       </PageHead>
+      {allowed && (
+        <SalesWorkTabs
+          activeKey={
+            selected.success && selected.data.kind === "order"
+              ? `order:${selected.data.id}`
+              : createOrder
+                ? `order:new:${workId ?? "direct"}`
+                : undefined
+          }
+        />
+      )}
       {draftEditor ? (
         <OrderDraftRoute
-          key={`${identity.user.id}:${project.id}:${editOrder ? selected.data.id : "new"}`}
+          key={`${identity.user.id}:${project.id}:${editOrder ? selected.data.id : (workId ?? "direct")}`}
+          workId={createOrder ? workId : undefined}
           id={editOrder ? selected.data.id : undefined}
           canWrite={Boolean(allowed && write)}
           resume={returnToOrders}

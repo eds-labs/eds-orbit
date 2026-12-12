@@ -3,7 +3,8 @@ import { ErpPageStar } from "@/platform/erp/workspace";
 import styles from "@/platform/ui/operations.module.css";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { z } from "zod";
 import { useWorkspace } from "@/components/workspace-context";
 import { Alert, Button, Empty, Loading } from "@/components/ui/primitives";
 import { api, ApiError, post, put, useResource } from "@/lib/api";
@@ -31,6 +32,7 @@ import {
   type OfferContext,
 } from "./offer-editor";
 import type { Destination } from "./offer-draft";
+import { SalesWorkTabs, useSalesWork } from "./work-tabs";
 import {
   DestinationFields,
   destinationFromForm,
@@ -251,9 +253,18 @@ const salePolicyErrors = new Map<string, readonly [string, string]>([
   ],
 ] as const);
 export function SalesView() {
-  const initialCustomerId = useSearchParams().get("customer") ?? undefined;
+  const params = useSearchParams();
+  const initialCustomerId = z.uuid().safeParse(params.get("customer")).data;
+  const offerDraftId = z.uuid().safeParse(params.get("offerDraft")).data;
+  const offerRevisionId = z.uuid().safeParse(params.get("offerRevision")).data;
+  const activeOfferKey = offerRevisionId
+    ? `offer:edit:${offerRevisionId}`
+    : offerDraftId
+      ? `offer:new:${offerDraftId}`
+      : undefined;
   const { project, locale, isOwner, canEdit } = useWorkspace();
   const shell = useShell();
+  const work = useSalesWork();
   const inventory = shell.modules.find(({ id }) => id === "inventory");
   const inventoryReadable =
     inventory?.enabled &&
@@ -292,6 +303,41 @@ export function SalesView() {
     )
       ? shell.hrefOf("purchasing-direct-fulfillment")
       : undefined;
+  const salesHref = shell.hrefOf("sales");
+  function offerHref(mode: "create" | "edit", id: string) {
+    const next = new URLSearchParams({
+      [mode === "create" ? "offerDraft" : "offerRevision"]: id,
+    });
+    if (mode === "create" && initialCustomerId)
+      next.set("customer", initialCustomerId);
+    return `${salesHref}?${next}`;
+  }
+  function changeOffer(href: string) {
+    window.history.replaceState(null, "", href);
+  }
+  function canToggleOffer() {
+    return !work.tabs().some((tab) => tab.key === activeOfferKey && tab.saving);
+  }
+
+  function finishOffer(mode: "create" | "edit", id: string) {
+    const current = new URL(window.location.href);
+    const target = new URL(salesHref, current.origin);
+    if (
+      current.pathname === target.pathname &&
+      current.searchParams.get(
+        mode === "create" ? "offerDraft" : "offerRevision",
+      ) === id
+    ) {
+      changeOffer(salesHref);
+    }
+  }
+
+  useEffect(() => {
+    if (!write || !initialCustomerId || offerDraftId || offerRevisionId) return;
+    const url = new URL(window.location.href);
+    url.searchParams.set("offerDraft", crypto.randomUUID());
+    window.history.replaceState(null, "", url);
+  }, [write, initialCustomerId, offerDraftId, offerRevisionId]);
   const base = financePath(project.id) + "/sales";
   const context = useResource<OfferContext>(base + "/context");
   const data = useResource<Sales>(base);
@@ -318,6 +364,16 @@ export function SalesView() {
   const offersById = new Map(
     s.offers.map((offer) => [offer.id, offer.snapshot]),
   );
+  const recoveredOffer =
+    write &&
+    offerRevisionId &&
+    activeOfferKey &&
+    !s.offers.some(({ id }) => id === offerRevisionId)
+      ? work.read<Offer | null>(activeOfferKey, "sourceOffer", null)
+      : null;
+  const visibleOffers = recoveredOffer
+    ? [...s.offers, recoveredOffer]
+    : s.offers;
   const latestRevisions = new Map<string, number>();
   for (const offer of s.offers) {
     latestRevisions.set(
@@ -341,6 +397,10 @@ export function SalesView() {
         </Button>
         <ErpPageStar />
       </PageHead>
+      <SalesWorkTabs
+        activeKey={activeOfferKey}
+        onCloseActive={() => changeOffer(salesHref)}
+      />
       {isOwner && (
         <details className="panel">
           <summary>
@@ -352,31 +412,56 @@ export function SalesView() {
       {write && (
         <details
           className="panel"
-          key={initialCustomerId}
-          open={initialCustomerId ? true : undefined}
+          open={Boolean(offerDraftId && !offerRevisionId)}
+          onToggle={(event) => {
+            if (event.currentTarget.open && !offerDraftId) {
+              changeOffer(offerHref("create", crypto.randomUUID()));
+            } else if (
+              !event.currentTarget.open &&
+              offerDraftId &&
+              !offerRevisionId
+            ) {
+              changeOffer(salesHref);
+            }
+          }}
         >
-          <summary>{L("Angebot erstellen", "Create offer")}</summary>
-          {context.error ? (
-            <ResourceError error={context.error} retry={context.refresh} />
-          ) : !context.data ? (
-            <Loading
-              label={L("Kunden werden geladen …", "Loading customers…")}
-            />
-          ) : (
-            <OfferEditor
-              base={base}
-              sales={s}
-              context={context.data}
-              initialCustomerId={initialCustomerId}
-              save={(body) => act("/offers", body)}
-            />
-          )}
+          <summary
+            onClick={(event) => {
+              if (!canToggleOffer()) event.preventDefault();
+            }}
+          >
+            {L("Angebot erstellen", "Create offer")}
+          </summary>
+          {offerDraftId &&
+            !offerRevisionId &&
+            (context.error ? (
+              <ResourceError error={context.error} retry={context.refresh} />
+            ) : !context.data ? (
+              <Loading
+                label={L("Kunden werden geladen …", "Loading customers…")}
+              />
+            ) : (
+              <OfferEditor
+                key={offerDraftId}
+                base={base}
+                sales={s}
+                context={context.data}
+                initialCustomerId={initialCustomerId}
+                workId={offerDraftId}
+                workHref={offerHref("create", offerDraftId)}
+                onComplete={() => finishOffer("create", offerDraftId)}
+                save={(body) => act("/offers", body)}
+              />
+            ))}
         </details>
       )}
       <section className="panel work-stack">
         <h2>{L("Angebote und Aufträge", "Offers and orders")}</h2>
-        {s.offers.map((o) => {
-          const current = o.revision === latestRevisions.get(o.externalKey);
+        {visibleOffers.map((o) => {
+          const current =
+            o !== recoveredOffer &&
+            o.revision === latestRevisions.get(o.externalKey);
+          const canEditRevision = current && !o.acceptedAt;
           return (
             <article className="panel work-stack" key={o.id}>
               <h3>
@@ -428,12 +513,21 @@ export function SalesView() {
                   </li>
                 ))}
               </ul>
-              {write && current && !o.acceptedAt && (
+              {write && (canEditRevision || offerRevisionId === o.id) && (
                 <OfferRevisionPanel
                   offer={o}
                   base={base}
                   sales={s}
                   context={context.data}
+                  workId={o.id}
+                  workHref={offerHref("edit", o.id)}
+                  active={offerRevisionId === o.id}
+                  readOnly={!canEditRevision}
+                  onActiveChange={(active) =>
+                    changeOffer(active ? offerHref("edit", o.id) : salesHref)
+                  }
+                  canToggle={canToggleOffer}
+                  onComplete={() => finishOffer("edit", o.id)}
                   save={(body) => act("/offers", body)}
                 />
               )}

@@ -27,6 +27,7 @@ import {
   salesOrderDraftStudioFieldIds,
   salesOrderDraftTotalsId,
   salesOrderDetailStudioView,
+  salesOrderQuickDraftStandardLayout,
   salesOrderQuickStudioView,
   salesOrderStudioComponentIds,
 } from "../../../packages/studio/src/sales-order-record.ts";
@@ -967,30 +968,30 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           });
           const metadata = await response(request(path));
           expect(metadata.definition.modes).toEqual(view.modes);
-          if (path === detail) {
-            expect(metadata.fields).toContainEqual(
-              expect.objectContaining({
-                id: salesOrderDraftStudioFieldIds.customerId,
-                modes: ["create", "edit"],
-                writePermission: "sales.write",
-              }),
-            );
-            expect(metadata.definition.complexComponents).toEqual(
-              expect.arrayContaining(
-                [
-                  salesOrderDraftAddressEditorId,
-                  salesOrderDraftLineEditorId,
-                  salesOrderDraftTotalsId,
-                ].map((id) =>
-                  expect.objectContaining({
-                    id,
-                    modes: ["create", "edit"],
-                    permission: "sales.write",
-                  }),
-                ),
+          const editorModes = path === quick ? ["edit"] : ["create", "edit"];
+          expect(metadata.fields).toContainEqual(
+            expect.objectContaining({
+              id: salesOrderDraftStudioFieldIds.customerId,
+              modes: editorModes,
+              writePermission: "sales.write",
+            }),
+          );
+          expect(metadata.definition.complexComponents).toEqual(
+            expect.arrayContaining(
+              [
+                salesOrderDraftAddressEditorId,
+                salesOrderDraftLineEditorId,
+                salesOrderDraftTotalsId,
+              ].map((id) =>
+                expect.objectContaining({
+                  id,
+                  modes: editorModes,
+                  views: [view.key],
+                  permission: "sales.write",
+                }),
               ),
-            );
-          }
+            ),
+          );
           expect(metadata.definition.complexComponents).toContainEqual(
             expect.objectContaining({
               id: salesOrderStudioComponentIds.payments,
@@ -1012,19 +1013,17 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           if (node?.kind !== "tab" && node?.kind !== "navItem")
             throw new Error("Missing order navigation section");
           node.title = `Custom ${section}`;
-          if (path === detail && next.nodes[0]?.kind === "navigation") {
-            for (const entry of next.nodes[0].children) {
-              if (entry.kind !== "navItem") continue;
-              entry.children = entry.children.filter(
-                ({ id }) =>
-                  ![
-                    "field-customerId",
-                    "panel-draft-address",
-                    "panel-draft-lines",
-                    "panel-draft-totals",
-                  ].includes(id),
-              );
-            }
+          const draftPlacements = new Set([
+            "field-customerId",
+            "panel-draft-address",
+            "panel-draft-lines",
+            "panel-draft-totals",
+          ]);
+          for (const { node } of walkStudioNodes(next.nodes)) {
+            if (!("children" in node)) continue;
+            node.children = node.children.filter(
+              ({ id }) => !draftPlacements.has(id),
+            );
           }
           const invalid = structuredClone(next);
           const registered = [...walkStudioNodes(invalid.nodes)].find(
@@ -1053,11 +1052,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           );
           const published = await response(active(path));
           expect(published).toMatchObject({ source: "published", layout: next });
-          if (path === detail) {
-            expect(
-              canUseSalesOrderDraftStudioLayout(published.layout, "edit"),
-            ).toBe(false);
-          }
+          expect(canUseSalesOrderDraftStudioLayout(published.layout, "edit")).toBe(
+            false,
+          );
           expect(await response(active(path, sibling))).toMatchObject({
             source: "standard",
             layout: view.standardLayout,
@@ -1071,10 +1068,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           await response(
             request(path + "/restore-standard", "POST", { expectedRevision: 2 }),
           );
-          expect(await response(active(path))).toMatchObject({
+          const restored = await response(active(path));
+          expect(restored).toMatchObject({
             source: "standard",
             layout: view.standardLayout,
           });
+          expect(canUseSalesOrderDraftStudioLayout(restored.layout, "edit")).toBe(
+            true,
+          );
           await response(
             request(path + "/restore", "POST", {
               expectedRevision: 3,
@@ -1090,9 +1091,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           );
         }
 
-        const profileLayout = structuredClone(
-          salesOrderQuickStudioView.standardLayout,
-        );
+        const profileLayout = salesOrderQuickDraftStandardLayout("en");
         const positions = profileLayout.nodes[0];
         if (positions?.kind !== "tabs" || positions.children[0]?.kind !== "tab")
           throw new Error("Missing order tabs");
@@ -1121,7 +1120,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             expectedRevision: managed.revision,
           }),
         );
-        expect(await response(active(quick, project, "editor"))).toMatchObject({
+        const activeQuickDraft = await response(active(quick, project, "editor"));
+        expect(activeQuickDraft).toMatchObject({
           profile: {
             level: "project-profile",
             profileId: managed.id,
@@ -1130,6 +1130,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           canEditPersonal: false,
           layout: profileLayout,
         });
+        expect(
+          canUseSalesOrderDraftStudioLayout(activeQuickDraft.layout, "edit"),
+        ).toBe(true);
         expect(await response(active(detail))).toMatchObject({
           profile: { level: "standard" },
           layout: salesOrderDetailStudioView.standardLayout,

@@ -47,6 +47,7 @@ const salesWrite = "sales.write";
 const modes = ["view"] as const;
 const draftModes = ["create", "edit"] as const;
 const detailModes = [...modes, ...draftModes] as const;
+const quickModes = ["view", "edit"] as const;
 type DraftMode = Extract<StudioMode, "create" | "edit">;
 const views = [salesOrderQuickStudioViewKey, salesOrderDetailStudioViewKey];
 const fieldMetadata = {
@@ -119,6 +120,11 @@ const detailFields: readonly StudioField[] = [
   ),
   draftCustomerField,
 ];
+
+const quickFields: readonly StudioField[] = detailFields.map((field) => ({
+  ...field,
+  modes: field.modes.filter((mode) => mode !== "create"),
+}));
 
 const sectionMetadata = {
   overview: {
@@ -250,6 +256,13 @@ const draftComponents: readonly StudioComplexComponent[] = (
   version: 1,
 }));
 
+const quickDraftComponents: readonly StudioComplexComponent[] =
+  draftComponents.map((component) => ({
+    ...component,
+    views: [salesOrderQuickStudioViewKey],
+    modes: ["edit"],
+  }));
+
 const paymentAvailable: StudioCondition = {
   op: "eq",
   sourceId: salesOrderPaymentsAvailableId,
@@ -289,8 +302,9 @@ const quickSections: readonly Section[] = [
   "payments",
 ];
 
-export function salesOrderQuickStandardLayout(
+function orderQuickLayout(
   locale: "de" | "en",
+  defaultSection: Section,
 ): StudioLayout {
   return {
     schemaVersion: 2,
@@ -305,14 +319,14 @@ export function salesOrderQuickStandardLayout(
           kind: "tab",
           title: sectionMetadata[section].label[locale],
           span: 12,
-          ...(section === "positions" && { isDefault: true }),
+          ...(section === defaultSection && { isDefault: true }),
           ...sectionRule(section),
           children: [
             {
               id: `${section}-content`,
               kind: "tabContent",
               span: 12,
-              children: sectionContent(section),
+              children: orderSectionContent(section),
             },
           ],
         })),
@@ -320,6 +334,12 @@ export function salesOrderQuickStandardLayout(
     ],
   };
 }
+
+export const salesOrderQuickStandardLayout = (locale: "de" | "en") =>
+  orderQuickLayout(locale, "positions");
+
+export const salesOrderQuickDraftStandardLayout = (locale: "de" | "en") =>
+  orderQuickLayout(locale, "overview");
 
 const detailSections: readonly Section[] = [
   "overview",
@@ -348,14 +368,14 @@ function orderStandardLayout(
           span: 12,
           ...(section === defaultSection && { isDefault: true }),
           ...sectionRule(section),
-          children: orderDetailSectionContent(section),
+          children: orderSectionContent(section),
         })),
       },
     ],
   };
 }
 
-function orderDetailSectionContent(section: Section): StudioNode[] {
+function orderSectionContent(section: Section): StudioNode[] {
   const content = sectionContent(section);
   if (section === "positions") {
     content.push(
@@ -459,6 +479,18 @@ export const salesOrderQuickStudioView = {
   ...common,
   key: salesOrderQuickStudioViewKey,
   label: text("Auftrag – Schnellansicht", "Order – Quick view"),
+  modes: quickModes,
+  fields: quickFields,
+  complexComponents: [...components, ...quickDraftComponents],
+  previewContexts: [
+    ...common.previewContexts,
+    {
+      id: "synthetic-quick-order-edit",
+      label: text("Auftragsentwurf bearbeiten", "Edit order draft"),
+      mode: "edit",
+      values: {},
+    },
+  ],
   layoutTypes: ["tabs", "form"],
   standardLayout: salesOrderQuickStandardLayout("en"),
 } satisfies StudioView;

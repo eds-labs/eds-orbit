@@ -5,9 +5,19 @@ import { Button, Modal } from "@/components/ui/primitives";
 import type { Locale } from "@/lib/i18n";
 
 const navigationGuards = new Set<(next: () => void) => boolean>();
+const workspaceExitGuards = new Set<(next: () => void) => boolean>();
+let replayingWorkspaceExit = false;
 
 /** Register-driven protection for shell navigation initiated by a control. */
-export function requestRecordNavigation(next: () => void) {
+export function requestRecordNavigation(
+  next: () => void,
+  intent?: "workspace-exit",
+) {
+  if (intent === "workspace-exit") {
+    for (const guard of workspaceExitGuards) {
+      if (guard(next)) return;
+    }
+  }
   for (const guard of navigationGuards) {
     if (guard(next)) return;
   }
@@ -24,6 +34,7 @@ export function useRecordTransition({
   preserveDraftOnHref,
   preserveDraftOnAuxiliaryPath,
   saveBlockReason,
+  workspacePath,
 }: {
   dirty: boolean;
   saving: boolean;
@@ -38,13 +49,15 @@ export function useRecordTransition({
   preserveDraftOnAuxiliaryPath?: string;
   /** An independent editor still requires its own explicit save. */
   saveBlockReason?: string;
+  /** Guard departure from this workspace while preserving draft-bearing sibling routes. */
+  workspacePath?: string;
 }) {
   const [next, setNext] = useState<(() => void) | null>(null);
   const lock = useRef(false);
   const replaying = useRef(false);
 
-  function run(action: () => void) {
-    if (dirty || saving) setNext(() => action);
+  function run(action: () => void, confirm = dirty || saving) {
+    if (confirm) setNext(() => action);
     else action();
   }
 
@@ -67,8 +80,10 @@ export function useRecordTransition({
       event.preventDefault();
       event.returnValue = "";
     }
-    function routeClick(event: MouseEvent) {
+    function routeClick(event: Event) {
       if (
+        !(event instanceof MouseEvent) ||
+        replayingWorkspaceExit ||
         replaying.current ||
         event.button ||
         event.defaultPrevented ||
@@ -89,6 +104,9 @@ export function useRecordTransition({
       const destination = new URL(link.href, location.href);
       if (
         destination.origin !== location.origin ||
+        (workspacePath &&
+          (destination.pathname === workspacePath ||
+            destination.pathname.startsWith(workspacePath + "/"))) ||
         destination.pathname === preserveDraftOnPath ||
         destination.pathname + destination.search === preserveDraftOnHref ||
         destination.pathname === preserveDraftOnAuxiliaryPath ||
@@ -100,19 +118,33 @@ export function useRecordTransition({
       event.preventDefault();
       event.stopPropagation();
       intercept(() => {
-        if (link.isConnected) link.click();
-        else window.location.assign(destination.href);
+        if (workspacePath) replayingWorkspaceExit = true;
+        try {
+          if (link.isConnected) link.click();
+          else window.location.assign(destination.href);
+        } finally {
+          if (workspacePath) replayingWorkspaceExit = false;
+        }
       });
     }
-    navigationGuards.add(intercept);
-    document.addEventListener("click", routeClick, true);
+    const guards = workspacePath ? workspaceExitGuards : navigationGuards;
+    const eventRoot = workspacePath ? window : document;
+    guards.add(intercept);
+    eventRoot.addEventListener("click", routeClick, true);
     window.addEventListener("beforeunload", beforeUnload);
     return () => {
-      navigationGuards.delete(intercept);
-      document.removeEventListener("click", routeClick, true);
+      guards.delete(intercept);
+      eventRoot.removeEventListener("click", routeClick, true);
       window.removeEventListener("beforeunload", beforeUnload);
     };
-  }, [dirty, saving, preserveDraftOnPath, preserveDraftOnHref, preserveDraftOnAuxiliaryPath]);
+  }, [
+    dirty,
+    saving,
+    preserveDraftOnPath,
+    preserveDraftOnHref,
+    preserveDraftOnAuxiliaryPath,
+    workspacePath,
+  ]);
 
   async function saveAndContinue() {
     if (!next || saving || lock.current || saveBlockReason) return;

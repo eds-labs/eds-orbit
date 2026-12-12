@@ -14882,6 +14882,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/sales/customers/contextual": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/sales/customers/contextual */
+        post: operations["POST__api_projects__projectId_sales_customers_contextual"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/sales/customers/list-preference": {
         parameters: {
             query?: never;
@@ -166059,6 +166076,169 @@ export interface operations {
         };
     };
     POST__api_projects__projectId_sales_customers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    deliveryTerms?: string | null;
+                    dispatchInstructions?: string | null;
+                    customerSince?: string | null;
+                    legalForm?: string | null;
+                    industry?: string | null;
+                    website?: string | null;
+                    registryNumber?: string | null;
+                    registryCountry?: string | null;
+                    registryAuthority?: string | null;
+                    groupId?: string | null;
+                    territoryId?: string | null;
+                    defaultCurrency?: ("EUR" | "USD" | "GBP" | "CHF" | "USDC") | null;
+                    defaultBusinessType?: ("B2B" | "B2C") | null;
+                    assignedEmployeeUserId?: string | null;
+                    defaultPaymentMethodId?: string | null;
+                    defaultPaymentTermId?: string | null;
+                    /** Format: uuid */
+                    partnerId: string;
+                } | {
+                    deliveryTerms?: string | null;
+                    dispatchInstructions?: string | null;
+                    customerSince?: string | null;
+                    legalForm?: string | null;
+                    industry?: string | null;
+                    website?: string | null;
+                    registryNumber?: string | null;
+                    registryCountry?: string | null;
+                    registryAuthority?: string | null;
+                    groupId?: string | null;
+                    territoryId?: string | null;
+                    defaultCurrency?: ("EUR" | "USD" | "GBP" | "CHF" | "USDC") | null;
+                    defaultBusinessType?: ("B2B" | "B2C") | null;
+                    assignedEmployeeUserId?: string | null;
+                    defaultPaymentMethodId?: string | null;
+                    defaultPaymentTermId?: string | null;
+                    partnerName: string;
+                    /** @enum {string} */
+                    partnerKind?: "business" | "person";
+                    confirmDistinct?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_sales_customers_contextual: {
         parameters: {
             query?: never;
             header?: never;

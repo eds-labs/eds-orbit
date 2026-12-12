@@ -33,6 +33,7 @@ Object.assign(process.env, {
   ORBIT_ADMINISTRATION: "true",
   ORBIT_ACCOUNT: "true",
   ORBIT_SALES: "true",
+  ORBIT_CRM: "true",
   ORBIT_INVENTORY: "true",
   ORBIT_FINANCE: "true",
   ORBIT_STUDIO_SALES_WORKSPACES: String(mode !== "native"),
@@ -176,7 +177,7 @@ if (operation === "seed") {
       positionProject.id,
       async (tx) => {
         await tx.projectModule.createMany({
-          data: ["sales", "inventory"].map((moduleId) => ({
+          data: ["sales", "inventory", "crm"].map((moduleId) => ({
             ...positionTenant,
             moduleId,
             moduleVersion: "1.0.0",
@@ -200,6 +201,9 @@ if (operation === "seed") {
             partnerId: partner.id,
             number: 1,
           },
+        });
+        await tx.salesCustomerNumber.create({
+          data: { ...positionTenant, lastNumber: customer.number },
         });
         const sku = "AP08-GRID";
         const unit = "piece";
@@ -238,7 +242,7 @@ if (operation === "seed") {
       },
     );
     await authDb.organizationModule.createMany({
-      data: ["sales", "finance", "inventory"].map((moduleId) => ({
+      data: ["sales", "finance", "inventory", "crm"].map((moduleId) => ({
         workspaceId: workspace.id,
         moduleId,
         enabled: true,
