@@ -1930,12 +1930,14 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.27.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-001",
         "AP00 executed verification — docs/erp/requirements/gap-analysis.md#execution"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.27 local review — The Inventory owner exposes distinct sellable, inspection and physical totals. Local tests reconcile the balance after physical receipt, return to saleable stock, continued hold and disposal.",
         "Observed — Receipt and adjustment change FinanceStockItem.onHand and append signed movement. Article detail and list read per-location and total physical counts; code-verified UI renders both.",
         "Gap or follow-up — Base physical count is covered. Warehouse-specific quarantine and transit remain separate BST-004/BST-006.",
         "Audit dependencies — BST-022, module:inventory"
@@ -1987,22 +1989,24 @@
     {
       "requirementId": "BST-004",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.27.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-004"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.27 local review — Return-specific inspection stock is excluded from sellable availability. The scoped ledger and Logistics owner views support receipt, inspection, a continuing hold and authorized release or disposal. Other stock holds and warehouse workflows remain separate.",
         "Observed — Current invariant only protects reserved count. FinanceStockItem has no blocked balance, and a generic location string does not exclude stock from availability.",
         "Gap or follow-up — Define quarantine/blocked state, change authority and available equation; carry onHand, reserved and blocked invariants through ledger, APIs and UI.",
         "Audit dependencies — BST-002, LAG-006, LAG-012, module:inventory"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-12T21:03:54+01:00"
     },
     {
       "requirementId": "BST-005",
@@ -2353,11 +2357,13 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.27.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-022"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.27 local review — Return-related inventory movements retain signed sellable and inspection deltas and exact receipt origins. The Logistics record exposes disposition history. The broader Inventory position ledger remains open.",
         "Observed — FinanceStockMovement records signed physical and reservation deltas with timestamp, reason and stable project key. Single-key movement read and booking response do not expose chronological history.",
         "Gap or follow-up — Add scoped per-position/article paginated ledger endpoint and visible history, covering sort, reversals, stable identifiers and archived references.",
         "Audit dependencies — BST-001, BST-003, LAG-018, module:inventory"
@@ -7025,6 +7031,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.27.md",
         "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.26.md",
         "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-064"
@@ -7032,6 +7039,7 @@
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.27 local review — Logistics records quantity-limited physical receipts and retained inspection decisions, and the Inventory ledger uses the same fixed receipt origin. Browser and API checks cover new, partial and legacy receipt paths.",
         "AP08.26 local review — Database and backend enforce position claims and distinct physical receipts. Logistics and linked Sales views display scoped owner records. Integration and browser evidence covers quantity limits, legacy cases and access.",
         "Observed — Customer returns reference an original shipment and CRM company and resolve through Logistics return workflows.",
         "Gap or follow-up — CRM customer history link remains absent; existing tests verify origin and receipt in Logistics, not CRM.",
