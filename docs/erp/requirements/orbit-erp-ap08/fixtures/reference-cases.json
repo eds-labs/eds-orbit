@@ -74,8 +74,10 @@
       "required_advance_gross": "357.00",
       "first_payment": "100.00",
       "second_payment": "257.00",
+      "no_payment_releases_delivery": false,
       "first_payment_releases_delivery": false,
       "complete_payment_releases_delivery": true,
+      "second_payment_reversal_releases_delivery": false,
       "expected_final_remaining": "833.00"
     },
     {

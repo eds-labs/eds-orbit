@@ -58,10 +58,16 @@ def check_fixtures(data, errors):
                 assert d(case["invoice_gross"]) - d(case["paid"]) == d(case["expected_open_receivable"])
             elif kind == "advance":
                 required = d(case["required_advance_gross"])
-                assert d(case["first_payment"]) < required
-                assert d(case["first_payment"]) + d(case["second_payment"]) == required
+                first = d(case["first_payment"])
+                second = d(case["second_payment"])
+                confirmed = first + second
+                assert 0 < first < required and second > 0
+                assert confirmed == required
                 assert d(case["order_gross"]) - required == d(case["expected_final_remaining"])
-                assert not case["first_payment_releases_delivery"] and case["complete_payment_releases_delivery"]
+                assert case["no_payment_releases_delivery"] is (d(0) >= required)
+                assert case["first_payment_releases_delivery"] is (first >= required)
+                assert case["complete_payment_releases_delivery"] is (confirmed >= required)
+                assert case["second_payment_reversal_releases_delivery"] is (confirmed - second >= required)
             elif kind == "return_disposition":
                 assert d(case["restock"]) + d(case["damaged_hold"]) == d(case["returned"])
                 assert d(case["sellable_before_return"]) + d(case["restock"]) == d(case["expected_sellable"])
