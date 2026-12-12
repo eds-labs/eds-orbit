@@ -38,6 +38,7 @@ async function directOrder(tx: DbTx, scope: Scope, orderId: string) {
       offerId: true,
       releaseCompanyId: true,
       releaseSnapshot: true,
+      releaseVersion: true,
       version: true,
       status: true,
       destination: true,
@@ -259,7 +260,7 @@ export async function completeDirectOrder(
     lineId: line.id,
     quantity: shipmentLineQuantity(line, line.quantity),
   }));
-  const { companyId } = await orderSource(tx, scope, order);
+  const { companyId, orderRevision } = await orderSource(tx, scope, order);
   const deliveryId = randomUUID();
   const deliveredOn = new Date(day.parse(dispatchedOn));
   for (const { lineId, quantity } of lines) {
@@ -273,6 +274,7 @@ export async function completeDirectOrder(
       ...ids(scope),
       id: deliveryId,
       orderId: order.id,
+      orderRevision,
       directFulfillment: true,
       externalKey: `direct-fulfillment:${deliveryId}`,
       requestHash: hash({

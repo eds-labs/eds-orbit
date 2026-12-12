@@ -14,6 +14,7 @@ import type { SalesOrderReleasePreview } from "../../../../../packages/schemas/s
 import { EarlyPaymentDiscountFields } from "@/platform/ui/early-payment-discount";
 import { DeliveryDetailsReadout } from "./delivery-details";
 import type { SalesRecord } from "../../../../../packages/schemas/src/sales-record";
+import { compareSalesQuantities } from "../../../../../packages/module-contracts/src/sales-quantities";
 import { financePath } from "./api";
 import { orderConfirmationHref } from "./order-confirmation-history";
 import { useSalesWork } from "./work-tabs";
@@ -124,6 +125,10 @@ export function OrderConfirmationActions({
   const release = record.release;
   const [completedConfirmation, setCompletedConfirmation] = useState<string>();
   const archived = release?.confirmationId ?? completedConfirmation;
+  const canIssue = record.lines.some(
+    ({ quantity, canceled }) =>
+      compareSalesQuantities(quantity, canceled ?? 0) > 0,
+  );
   const de = locale === "de";
   const L = (german: string, english: string) => (de ? german : english);
   const isDraft = record.state === "draft" && record.revision !== undefined;
@@ -274,7 +279,7 @@ export function OrderConfirmationActions({
           )}
         </div>
       )}
-      {canWrite && release && !archived && (
+      {canWrite && canIssue && release && !archived && (
         <Button
           size="sm"
           type="button"

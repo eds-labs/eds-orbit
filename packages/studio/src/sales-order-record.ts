@@ -30,6 +30,7 @@ export const salesOrderStudioComponentIds = {
   positions: "sales.order.positions",
   documents: "sales.order.documents",
   payments: "sales.order.payments",
+  revisionHistory: "sales.order.revision-history",
 } as const;
 
 export const salesOrderDraftStudioFieldIds = {
@@ -169,6 +170,17 @@ const sectionMetadata = {
     category: "table",
     permission: salesRead,
     dataNeeds: ["sales.order.documents"],
+  },
+  revisionHistory: {
+    label: text("Auftragshistorie", "Order history"),
+    icon: "documents",
+    description: text(
+      "Freigegebene Änderungen und Teilstornos mit Grund und vorheriger und neuer Fassung.",
+      "Approved amendments and partial cancellations with a reason and before and after values.",
+    ),
+    category: "information",
+    permission: salesRead,
+    dataNeeds: ["sales.order.revisions"],
   },
   payments: {
     label: text("Zahlungen", "Payments"),
@@ -312,9 +324,25 @@ const quickSections: readonly Section[] = [
   "payments",
 ];
 
+function orderSections(sections: readonly Section[], includeHistory: boolean) {
+  return includeHistory ? [...sections, "revisionHistory" as const] : sections;
+}
+
+/** Preserve a reachable native history when an older or conditional publication hides it. */
+export function hasSalesOrderRevisionHistoryPlacement(layout: StudioLayout) {
+  return [...walkStudioNodes(layout.nodes)].some(
+    ({ node, ancestors }) =>
+      node.kind === "registered" &&
+      node.componentId === salesOrderStudioComponentIds.revisionHistory &&
+      !node.rule &&
+      !ancestors.some(({ rule }) => rule),
+  );
+}
+
 function orderQuickLayout(
   locale: "de" | "en",
   defaultSection: Section,
+  includeHistory = false,
 ): StudioLayout {
   return {
     schemaVersion: 2,
@@ -324,29 +352,31 @@ function orderQuickLayout(
         id: "quick-order-tabs",
         kind: "tabs",
         span: 12,
-        children: quickSections.map((section) => ({
-          id: section,
-          kind: "tab",
-          title: sectionMetadata[section].label[locale],
-          span: 12,
-          ...(section === defaultSection && { isDefault: true }),
-          ...sectionRule(section),
-          children: [
-            {
-              id: `${section}-content`,
-              kind: "tabContent",
-              span: 12,
-              children: orderSectionContent(section),
-            },
-          ],
-        })),
+        children: orderSections(quickSections, includeHistory).map(
+          (section) => ({
+            id: section,
+            kind: "tab",
+            title: sectionMetadata[section].label[locale],
+            span: 12,
+            ...(section === defaultSection && { isDefault: true }),
+            ...sectionRule(section),
+            children: [
+              {
+                id: `${section}-content`,
+                kind: "tabContent",
+                span: 12,
+                children: orderSectionContent(section),
+              },
+            ],
+          }),
+        ),
       },
     ],
   };
 }
 
 export const salesOrderQuickStandardLayout = (locale: "de" | "en") =>
-  orderQuickLayout(locale, "positions");
+  orderQuickLayout(locale, "positions", true);
 
 export const salesOrderQuickDraftStandardLayout = (locale: "de" | "en") =>
   orderQuickLayout(locale, "overview");
@@ -361,6 +391,7 @@ const detailSections: readonly Section[] = [
 function orderStandardLayout(
   locale: "de" | "en",
   defaultSection: Section,
+  includeHistory = false,
 ): StudioLayout {
   return {
     schemaVersion: 2,
@@ -370,16 +401,18 @@ function orderStandardLayout(
         id: "order-navigation",
         kind: "navigation",
         span: 12,
-        children: detailSections.map((section) => ({
-          id: section,
-          kind: "navItem",
-          title: sectionMetadata[section].label[locale],
-          icon: sectionMetadata[section].icon,
-          span: 12,
-          ...(section === defaultSection && { isDefault: true }),
-          ...sectionRule(section),
-          children: orderSectionContent(section),
-        })),
+        children: orderSections(detailSections, includeHistory).map(
+          (section) => ({
+            id: section,
+            kind: "navItem",
+            title: sectionMetadata[section].label[locale],
+            icon: sectionMetadata[section].icon,
+            span: 12,
+            ...(section === defaultSection && { isDefault: true }),
+            ...sectionRule(section),
+            children: orderSectionContent(section),
+          }),
+        ),
       },
     ],
   };
@@ -421,7 +454,7 @@ function orderSectionContent(section: Section): StudioNode[] {
 }
 
 export const salesOrderDetailStandardLayout = (locale: "de" | "en") =>
-  orderStandardLayout(locale, "positions");
+  orderStandardLayout(locale, "positions", true);
 
 export const salesOrderDraftStandardLayout = (locale: "de" | "en") =>
   orderStandardLayout(locale, "overview");

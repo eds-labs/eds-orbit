@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   issuedInstallment,
   paymentTermSnapshot,
+  selectedPaymentConditions,
 } from "./payment-conditions.ts";
 import { salesDeliveryDetails } from "./sales-delivery-details.ts";
 import { salesDocumentAddresses } from "./sales-document-addresses.ts";
@@ -54,6 +55,9 @@ export const salesRecordView = z.object({
   createdAt: z.iso.datetime(),
   state: z.enum(["accepted", "open", "closed", "draft"]).optional(),
   revision: z.int().positive().optional(),
+  orderVersion: z.int().positive().optional(),
+  orderChangeAvailable: z.boolean().optional(),
+  paymentConditions: selectedPaymentConditions.optional(),
   release: z
     .object({
       source: z.enum(["direct", "offer"]),

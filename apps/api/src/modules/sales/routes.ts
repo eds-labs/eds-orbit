@@ -81,6 +81,20 @@ import {
   releaseOrderDraft,
   releaseOrderInput,
 } from "./release-order.ts";
+import {
+  salesOrderRevisionApproval,
+  salesOrderRevisionInput,
+  salesOrderRevisionListQuery,
+  salesOrderRevisionListView,
+  salesOrderRevisionPreviewView,
+  salesOrderRevisionView,
+} from "../../../../../packages/schemas/src/sales-order-revision.ts";
+import {
+  approveOrderRevision,
+  cancelOrderWithHistory,
+  listOrderRevisions,
+  previewOrderRevision,
+} from "./order-revisions.ts";
 import { listSalesOrders } from "./order-list.ts";
 import {
   salesOfferListQuery,
@@ -490,6 +504,66 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       ),
   );
 
+  const revisionPath = b + "/sales/orders/:id/revisions";
+  const revisionContract = (contract: z.ZodType, io: "input" | "output") => {
+    const { $schema: _document, ...schema } = z.toJSONSchema(contract, {
+      target: "draft-7",
+      io,
+    });
+    return schema;
+  };
+  const declaredRevision = { openApiResponse: "declared" } as const;
+  app.post(
+    revisionPath + "/preview",
+    {
+      config: declaredRevision,
+      schema: {
+        body: revisionContract(salesOrderRevisionInput, "input"),
+        response: { 200: revisionContract(salesOrderRevisionPreviewView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        previewOrderRevision(tx, s, id(p), req.body),
+      );
+    },
+  );
+  app.post(
+    revisionPath,
+    {
+      config: declaredRevision,
+      schema: {
+        body: revisionContract(salesOrderRevisionApproval, "input"),
+        response: { 200: revisionContract(salesOrderRevisionView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        approveOrderRevision(tx, s, id(p), req.body),
+      );
+    },
+  );
+  app.get(
+    revisionPath,
+    {
+      config: declaredRevision,
+      schema: {
+        querystring: revisionContract(salesOrderRevisionListQuery, "input"),
+        response: { 200: revisionContract(salesOrderRevisionListView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
+        listOrderRevisions(tx, s, id(p), req.query),
+      );
+    },
+  );
   const { $schema: _confirmationIssue, ...confirmationIssue } = z.toJSONSchema(
     issueSalesOrderConfirmationInput,
     { target: "draft-7", io: "input" },
@@ -629,7 +703,7 @@ export const routes: RoutesContribution = ({ app, auth }) => {
   );
   app.post(b + "/sales/orders/:id/cancel", (req) =>
     inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
-      sales.cancelRemainder(tx, s, id(p), req.body),
+      cancelOrderWithHistory(tx, s, id(p), req.body),
     ),
   );
   app.post(b + "/sales/deliveries/:id/issue", (req) =>

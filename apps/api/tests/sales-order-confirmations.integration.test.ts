@@ -2,6 +2,12 @@ import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { authDb } from "../../../packages/db/src/index.ts";
 import type { SalesOrderConfirmation } from "../../../packages/schemas/src/sales-order-confirmation.ts";
+import type {
+  SalesOrderRevision,
+  SalesOrderRevisionInput,
+  SalesOrderRevisionPreview,
+} from "../../../packages/schemas/src/sales-order-revision.ts";
+import { readOrderSource } from "../src/modules/sales/operations-context.ts";
 import {
   acceptOffer,
   createOffer,
@@ -103,6 +109,22 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       const response = await request;
       expect(response.statusCode, response.body).toBe(status);
       expect(response.json()).toMatchObject({ error: { code } });
+    }
+
+    async function approveRevision(path: string, change: SalesOrderRevisionInput) {
+      const { approvalHash } = await okay<SalesOrderRevisionPreview>(
+        call("POST", path + "/revisions/preview", { payload: change }),
+      );
+      return okay<SalesOrderRevision>(
+        call("POST", path + "/revisions", {
+          payload: {
+            ...change,
+            approvalHash,
+            externalKey: randomUUID(),
+            confirmed: true,
+          },
+        }),
+      );
     }
 
     function seed(recipientName = "Historischer Käufer") {
@@ -367,6 +389,170 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           }),
         ),
       ).rejects.toThrow("permission denied for table SalesOrderConfirmation");
+    });
+
+    it("pins confirmation and delivery sources across an approved commercial revision", async () => {
+      const { order, issuerReleaseId, lineId, termId } = await seed();
+      const path = `/orders/${order.id}`;
+      const confirmationPath = path + "/confirmations";
+      const issued = (expectedRevision: number) =>
+        okay<SalesOrderConfirmation>(
+          call("POST", confirmationPath, {
+            payload: { expectedRevision, issuerReleaseId, confirmed: true },
+          }),
+        );
+      const original = await issued(1);
+      const oldPdfPath = `/order-confirmations/${original.id}/pdf`;
+      const oldPdf = await call("GET", oldPdfPath);
+      expect(oldPdf.statusCode).toBe(200);
+      const operationalLineId = order.lines[0]!.id;
+      const deliver = () =>
+        okay<{ id: string; orderRevision: number }>(
+          call("POST", path + "/deliver", {
+            payload: {
+              externalKey: randomUUID(),
+              deliveredOn: "2026-12-02",
+              lines: [{ lineId: operationalLineId, quantity: "0.5" }],
+            },
+          }),
+        );
+      const firstDelivery = await deliver();
+      expect(firstDelivery.orderRevision).toBe(1);
+
+      const revisedTermId = await fixture.run(async (tx, s) => {
+        const id = randomUUID();
+        const term = await tx.financePaymentCondition.create({
+          data: {
+            id,
+            workspaceId: s.workspaceId,
+            projectId: s.projectId,
+            kind: "term",
+            code: `AB-${id.slice(0, 7).toUpperCase()}`,
+            name: "10 Tage Netto",
+            dueDays: 10,
+          },
+        });
+        return term.id;
+      });
+      const { version } = await okay<{ version: number }>(call("GET", path));
+      const change: SalesOrderRevisionInput = {
+        kind: "amendment",
+        expectedVersion: version,
+        reason: "Vereinbarte Restmenge und Konditionen",
+        lines: [{ lineId: operationalLineId, openQuantity: "0.75" }],
+        paymentTermId: revisedTermId,
+        deliveryTerms: "Nach Vereinbarung",
+      };
+      expect(await approveRevision(path, change)).toMatchObject({ revision: 2 });
+
+      const current = await issued(2);
+      expect(current.id).not.toBe(original.id);
+      expect(current.snapshot).toMatchObject({
+        orderRevision: 2,
+        deliveryTerms: "Nach Vereinbarung",
+        paymentConditions: { term: { id: revisedTermId, dueDays: 10 } },
+        lines: [
+          {
+            lineId: operationalLineId,
+            sourceLineId: lineId,
+            quantity: "1.25",
+            unitNet: "60.00",
+          },
+        ],
+        totals: { net: "75.00", tax: "14.25", gross: "89.25" },
+      });
+      expect(await issued(1)).toEqual(original);
+      expect((await call("GET", oldPdfPath)).rawPayload).toEqual(oldPdf.rawPayload);
+
+      const secondDelivery = await deliver();
+      expect(secondDelivery.orderRevision).toBe(2);
+      const secondPdfPath = `/order-confirmations/${current.id}/pdf`;
+      const secondPdf = await call("GET", secondPdfPath);
+      expect(secondPdf.statusCode).toBe(200);
+      const afterSecondDeliveryVersion = await okay<{ version: number }>(
+        call("GET", path),
+      );
+      expect(await approveRevision(path, {
+        kind: "amendment",
+        expectedVersion: afterSecondDeliveryVersion.version,
+        reason: "Neue Konditionen für die noch offene Menge",
+        lines: [],
+        paymentTermId: termId,
+        deliveryTerms: "Absprache mit dem Empfänger",
+      })).toMatchObject({ revision: 3 });
+      expect(await issued(2)).toEqual(current);
+      expect((await call("GET", secondPdfPath)).rawPayload).toEqual(
+        secondPdf.rawPayload,
+      );
+
+      const invoice = (deliveryId: string) =>
+        okay<{ snapshot: unknown }>(
+          call("POST", `/deliveries/${deliveryId}/issue`, {
+            payload: { issueDate: "2026-12-02", issuerReleaseId, confirmed: true },
+          }),
+        );
+      expect((await invoice(firstDelivery.id)).snapshot).toMatchObject({
+        orderId: order.id,
+        orderRevision: 1,
+        paymentConditions: { term: { id: termId, dueDays: 30 } },
+        total: "35.70",
+      });
+      expect((await invoice(secondDelivery.id)).snapshot).toMatchObject({
+        orderId: order.id,
+        orderRevision: 2,
+        paymentConditions: { term: { id: revisedTermId, dueDays: 10 } },
+        total: "35.70",
+      });
+      const originalDeliveryRecord = await okay(
+        call("GET", `/records/delivery/${firstDelivery.id}`),
+      );
+      const laterDeliveryRecord = await okay(
+        call("GET", `/records/delivery/${secondDelivery.id}`),
+      );
+      expect(originalDeliveryRecord).toMatchObject({
+        deliveryDetails: { deliveryTerms: "Frei Empfänger" },
+      });
+      expect(laterDeliveryRecord).toMatchObject({
+        deliveryDetails: { deliveryTerms: "Nach Vereinbarung" },
+      });
+      await fixture.run(async (tx, s) => {
+        expect((await readOrderSource(tx, s, order.id)).orderRevision).toBe(3);
+        expect((await readOrderSource(tx, s, order.id, null)).orderRevision).toBe(1);
+        await expect(readOrderSource(tx, s, order.id, 4)).rejects.toMatchObject({
+          code: "ORDER_REVISION_NOT_FOUND",
+        });
+      });
+    });
+
+    it("keeps the previous confirmation when a cancellation leaves no effective positions", async () => {
+      const { order, issuerReleaseId } = await seed();
+      const path = `/orders/${order.id}`;
+      const confirmationPath = path + "/confirmations";
+      const issuance = { expectedRevision: 1, issuerReleaseId, confirmed: true };
+      const previous = await okay<SalesOrderConfirmation>(
+        call("POST", confirmationPath, { payload: issuance }),
+      );
+      const change: SalesOrderRevisionInput = {
+        kind: "cancellation",
+        expectedVersion: order.version,
+        reason: "Auftrag vollständig zurückgenommen",
+        lines: [{ lineId: order.lines[0]!.id, quantity: "1.5" }],
+      };
+      expect(await approveRevision(path, change)).toMatchObject({ revision: 2 });
+      await fail(
+        call("POST", confirmationPath, {
+          payload: { ...issuance, expectedRevision: 2 },
+        }),
+        409,
+        "ORDER_CONFIRMATION_NO_EFFECTIVE_LINES",
+      );
+      expect(await okay(call("POST", confirmationPath, { payload: issuance }))).toEqual(
+        previous,
+      );
+      expect(await okay(call("GET", confirmationPath))).toMatchObject({
+        items: [{ id: previous.id, orderRevision: 1 }],
+        total: 1,
+      });
     });
 
     it("leaves issuance retryable when printable confirmation data or a valid issuer is missing", async () => {

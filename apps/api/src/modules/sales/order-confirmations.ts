@@ -161,62 +161,17 @@ export async function readOrderConfirmationPdf(tx: DbTx, s: Scope, id: string) {
   return { ...row, pdf: Buffer.from(row.pdf) };
 }
 
-/** The route owns the scoped project transaction and its advisory lock. */
-export async function issueOrderConfirmation(
+type OrderDocument = ReturnType<typeof offerSnapshot.parse>;
+
+/** Reconcile original releases against the stable operational rows. */
+async function originalConfirmationLines(
   tx: DbTx,
   s: Scope,
   orderId: string,
-  raw: unknown,
+  directRelease: boolean,
+  document: OrderDocument,
 ) {
-  await requireModule(tx, s);
-  const input = issueSalesOrderConfirmationInput.parse(raw);
   const scope = tenant(s);
-  const order = await tx.financeSaleOrder.findFirst({
-    where: { ...scope, id: orderId },
-    select: {
-      offerId: true,
-      externalKey: true,
-      releaseVersion: true,
-      releaseSnapshot: true,
-      releaseCompanyId: true,
-      status: true,
-    },
-  });
-  if (!order) throw new DomainError("NOT_FOUND", 404);
-  if (
-    order.status === "draft" ||
-    (!order.offerId && order.releaseVersion === null)
-  )
-    throw new DomainError("SALES_ORDER_DRAFT_NOT_RELEASED", 409);
-
-  const previous = await tx.salesOrderConfirmation.findFirst({
-    where: { ...scope, orderId, orderRevision: input.expectedRevision },
-    select: confirmationSelect,
-  });
-  if (previous) {
-    if (previous.issuerReleaseId !== input.issuerReleaseId)
-      throw new DomainError("RETRY_CONFLICT", 409);
-    return detail(previous);
-  }
-  // Existing orders already entered fulfilment through an accepted offer.
-  // Their operational version can change without altering this baseline.
-  const orderRevision = order.releaseVersion ?? 1;
-  if (orderRevision !== input.expectedRevision)
-    throw new DomainError("ORDER_VERSION_CONFLICT", 409);
-
-  const issuerRelease = await tx.financeIssuerRelease.findFirst({
-    where: { ...scope, id: input.issuerReleaseId },
-    select: { id: true, snapshot: true },
-  });
-  if (!issuerRelease) throw new DomainError("NOT_FOUND", 404);
-  const issuer = salesOrderConfirmationIssuer.safeParse(issuerRelease.snapshot);
-  if (!issuer.success) throw new DomainError("ISSUER_INCOMPLETE", 409);
-
-  const source = await orderSource(tx, s, order);
-  const original = offerSnapshot.safeParse(source.snapshot);
-  if (!original.success)
-    throw new DomainError("ORDER_CONFIRMATION_SOURCE_INVALID", 409);
-  const document = original.data;
   const committed = await tx.financeSaleLine.findMany({
     where: { ...scope, orderId },
     orderBy: { position: "asc" },
@@ -224,9 +179,8 @@ export async function issueOrderConfirmation(
   if (committed.length !== document.lines.length)
     throw new DomainError("ORDER_CONFIRMATION_SOURCE_INVALID", 409);
 
-  const explicitRevision =
-    order.releaseVersion !== null || document.amounts !== undefined;
-  const lines = committed.map((line, index) => {
+  const explicitRevision = directRelease || document.amounts !== undefined;
+  return committed.map((line, index) => {
     const sourceLine = document.lines[index]!;
     const attachedLineId = line.sourceDraftLineId ?? line.sourceOfferLineId;
     const storedUnit = storedSalesUnitSnapshot(line);
@@ -267,6 +221,100 @@ export async function issueOrderConfirmation(
       taxBasisPoints: line.taxBasisPoints,
     };
   });
+}
+
+/** A revised release already contains the commercial position identity and values. */
+function revisedConfirmationLines(document: OrderDocument, lineIds: string[]) {
+  if (lineIds.length !== document.lines.length)
+    throw new DomainError("ORDER_CONFIRMATION_SOURCE_INVALID", 409);
+  return document.lines.map((line, index) => {
+    const unitCode = line.unitSnapshot?.unitCode ?? line.unitCode ?? line.unit;
+    return {
+      lineId: lineIds[index]!,
+      ...(line.id && { sourceLineId: line.id }),
+      description: line.description,
+      ...(line.articleName && { articleName: line.articleName }),
+      ...(line.salesDescription !== undefined && {
+        salesDescription: line.salesDescription,
+      }),
+      quantity: normalizeSalesQuantity(line.quantity),
+      ...(unitCode && { unitCode }),
+      ...(line.unitSnapshot && { unitSnapshot: line.unitSnapshot }),
+      unitNet: formatMicros(
+        parseAmount(line.effectiveUnitNet ?? line.unitNet, document.currency),
+        document.currency,
+      ),
+      taxBasisPoints: line.taxBasisPoints,
+    };
+  });
+}
+
+/** The route owns the scoped project transaction and its advisory lock. */
+export async function issueOrderConfirmation(
+  tx: DbTx,
+  s: Scope,
+  orderId: string,
+  raw: unknown,
+) {
+  await requireModule(tx, s);
+  const input = issueSalesOrderConfirmationInput.parse(raw);
+  const scope = tenant(s);
+  const order = await tx.financeSaleOrder.findFirst({
+    where: { ...scope, id: orderId },
+    select: {
+      id: true,
+      offerId: true,
+      externalKey: true,
+      releaseVersion: true,
+      releaseSnapshot: true,
+      releaseCompanyId: true,
+      status: true,
+    },
+  });
+  if (!order) throw new DomainError("NOT_FOUND", 404);
+  if (
+    order.status === "draft" ||
+    (!order.offerId && order.releaseVersion === null)
+  )
+    throw new DomainError("SALES_ORDER_DRAFT_NOT_RELEASED", 409);
+
+  const previous = await tx.salesOrderConfirmation.findFirst({
+    where: { ...scope, orderId, orderRevision: input.expectedRevision },
+    select: confirmationSelect,
+  });
+  if (previous) {
+    if (previous.issuerReleaseId !== input.issuerReleaseId)
+      throw new DomainError("RETRY_CONFLICT", 409);
+    return detail(previous);
+  }
+  const source = await orderSource(tx, s, order);
+  const { orderRevision } = source;
+  if (orderRevision !== input.expectedRevision)
+    throw new DomainError("ORDER_VERSION_CONFLICT", 409);
+
+  const issuerRelease = await tx.financeIssuerRelease.findFirst({
+    where: { ...scope, id: input.issuerReleaseId },
+    select: { id: true, snapshot: true },
+  });
+  if (!issuerRelease) throw new DomainError("NOT_FOUND", 404);
+  const issuer = salesOrderConfirmationIssuer.safeParse(issuerRelease.snapshot);
+  if (!issuer.success) throw new DomainError("ISSUER_INCOMPLETE", 409);
+
+  if (source.lineIds?.length === 0)
+    throw new DomainError("ORDER_CONFIRMATION_NO_EFFECTIVE_LINES", 409);
+  const original = offerSnapshot.safeParse(source.snapshot);
+  if (!original.success)
+    throw new DomainError("ORDER_CONFIRMATION_SOURCE_INVALID", 409);
+  const document = original.data;
+  const lines = source.lineIds
+    ? revisedConfirmationLines(document, source.lineIds)
+    : await originalConfirmationLines(
+        tx,
+        s,
+        orderId,
+        order.releaseVersion !== null,
+        document,
+      );
 
   // Current documents carry AP03 results. Only older snapshots need the same
   // calculation applied to the already fixed unit prices on the order lines.

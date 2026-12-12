@@ -43,6 +43,12 @@ import {
 } from "../src/modules/inventory/regulatory-rules.ts";
 import { changeOrderDestination } from "../src/modules/sales/service.ts";
 import {
+  approveOrderRevision,
+  cancelOrderWithHistory,
+  listOrderRevisions,
+  previewOrderRevision,
+} from "../src/modules/sales/order-revisions.ts";
+import {
   createOrderDraft,
   patchOrderDraft,
   readOrderDraft,
@@ -610,7 +616,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           expectedCanceled: 0,
           externalKey: randomUUID(),
         };
-        const partial = await sales.cancelRemainder(
+        const partial = await cancelOrderWithHistory(
           tx,
           scope,
           purchase.id,
@@ -622,7 +628,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           outstanding: 3,
         });
         expect(
-          await sales.cancelRemainder(tx, scope, purchase.id, cancellation),
+          await cancelOrderWithHistory(tx, scope, purchase.id, cancellation),
         ).toEqual(partial);
         expect(
           await tx.financeStockMovement.count({
@@ -635,14 +641,172 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         ).toBe(2);
 
         for (let attempt = 0; attempt < 2; attempt++)
-          await sales.cancelRemainder(tx, scope, purchase.id, {
+          await cancelOrderWithHistory(tx, scope, purchase.id, {
             lineId: purchase.lines[0]!.id,
           });
+        const completed = await sales.orderView(tx, scope, purchase.id);
+        expect(completed.lines[0]).toMatchObject({
+          reserved: 0,
+          canceled: 4,
+          outstanding: 0,
+        });
+        expect(completed.orderRevision).toBe(3);
         expect(
-          (await sales.orderView(tx, scope, purchase.id)).lines[0],
-        ).toMatchObject({ reserved: 0, canceled: 4, outstanding: 0 });
+          await cancelOrderWithHistory(tx, scope, purchase.id, cancellation),
+        ).toEqual(completed);
+        await expect(
+          cancelOrderWithHistory(tx, scope, purchase.id, {
+            ...cancellation,
+            quantity: 2,
+          }),
+        ).rejects.toMatchObject({ code: "RETRY_CONFLICT" });
+        expect(
+          await listOrderRevisions(tx, scope, purchase.id, {}),
+        ).toMatchObject({
+          total: 2,
+          items: [
+            {
+              revision: 3,
+              kind: "cancellation",
+              lines: [
+                {
+                  before: { canceled: 1, open: 3, reserved: 2 },
+                  after: { canceled: 4, open: 0, reserved: 0 },
+                  reservationReleased: 2,
+                },
+              ],
+            },
+            {
+              revision: 2,
+              kind: "cancellation",
+              lines: [
+                {
+                  before: { canceled: 0, open: 4, reserved: 2 },
+                  after: { canceled: 1, open: 3, reserved: 2 },
+                  reservationReleased: 0,
+                },
+              ],
+            },
+          ],
+        });
       });
       expect(await balances([part.itemId])).toEqual([[10, 0]]);
+    });
+
+    it("rechecks the pinned set on increases while still allowing commitments to be canceled", async () => {
+      const { purchase, pinned, replacement } = await fixture.run(
+        async (tx, scope) => {
+          const pinned = await component(tx, scope, 2, 10);
+          const replacement = await component(tx, scope, 1, 10);
+          const articleId = await bundle(tx, scope, [pinned]);
+          const purchase = await order(
+            tx,
+            scope,
+            { articleId, setLocation: warehouse },
+            2,
+          );
+          await publishBom(tx, scope, articleId, [replacement]);
+          return { purchase, pinned, replacement };
+        },
+      );
+      const line = purchase.lines[0]!;
+      const stocks = [pinned.itemId, replacement.itemId];
+      await book(purchase, 2);
+      const increase = {
+        kind: "amendment",
+        expectedVersion: purchase.version,
+        reason: "Synthetic increase against the sold set",
+        lines: [{ lineId: line.id, openQuantity: 3 }],
+      };
+      const approve = async (change: object) =>
+        fixture.run(async (tx, scope) => {
+          const { approvalHash } = await previewOrderRevision(
+            tx,
+            scope,
+            purchase.id,
+            change,
+          );
+          return approveOrderRevision(tx, scope, purchase.id, {
+            ...change,
+            approvalHash,
+            externalKey: randomUUID(),
+            confirmed: true,
+          });
+        });
+      expect(await approve(increase)).toMatchObject({
+        revision: 2,
+        lines: [
+          {
+            before: { ordered: 2, reserved: 2 },
+            after: { ordered: 3, open: 3, reserved: 2 },
+            reservationReleased: 0,
+          },
+        ],
+      });
+      expect(await balances(stocks)).toEqual([
+        [10, 4],
+        [10, 0],
+      ]);
+
+      const next = {
+        ...increase,
+        expectedVersion: purchase.version + 1,
+        lines: [{ lineId: line.id, openQuantity: 4 }],
+      };
+      const reviewed = await fixture.run((tx, scope) =>
+        previewOrderRevision(tx, scope, purchase.id, next),
+      );
+      await fixture.run((tx) =>
+        tx.inventoryArticle.update({
+          where: { id: pinned.articleId },
+          data: { taxClassId: null },
+        }),
+      );
+      await expect(
+        fixture.run((tx, scope) =>
+          approveOrderRevision(tx, scope, purchase.id, {
+            ...next,
+            externalKey: randomUUID(),
+            approvalHash: reviewed.approvalHash,
+            confirmed: true,
+          }),
+        ),
+      ).rejects.toMatchObject({ code: "SALE_BUNDLE_TAX_CLASS_UNSUPPORTED" });
+      expect(
+        await fixture.run((tx, scope) =>
+          listOrderRevisions(tx, scope, purchase.id, {}),
+        ),
+      ).toMatchObject({ total: 1 });
+      expect(await balances(stocks)).toEqual([
+        [10, 4],
+        [10, 0],
+      ]);
+
+      expect(
+        await approve({
+          kind: "cancellation",
+          expectedVersion: next.expectedVersion,
+          reason: "Synthetic cancellation on the pinned set",
+          lines: [{ lineId: line.id, quantity: 2 }],
+        }),
+      ).toMatchObject({
+        revision: 3,
+        lines: [
+          {
+            before: { open: 3, reserved: 2 },
+            after: { open: 1, reserved: 1, canceled: 2 },
+            reservationReleased: 1,
+          },
+        ],
+      });
+      expect(await balances(stocks)).toEqual([
+        [10, 2],
+        [10, 0],
+      ]);
+      const saved = await fixture.run((tx, scope) =>
+        sales.orderView(tx, scope, purchase.id),
+      );
+      expect(saved.lines[0]!.setSnapshot).toEqual(line.setSnapshot);
     });
 
     it("assesses a historical order against frozen component identities without deriving CE applicability for the set", async () => {

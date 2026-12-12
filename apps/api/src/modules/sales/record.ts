@@ -4,6 +4,7 @@ import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
   issuedInstallment,
   paymentTermSnapshot,
+  selectedPaymentConditions,
 } from "../../../../../packages/schemas/src/payment-conditions.ts";
 import type {
   SalesRecord,
@@ -25,6 +26,7 @@ import {
   salesQuantitySnapshot,
 } from "../../../../../packages/schemas/src/sales-line.ts";
 import {
+  compareSalesQuantities,
   normalizeSalesQuantity,
   salesQuantityToBaseUnits,
 } from "../../../../../packages/module-contracts/src/sales-quantities.ts";
@@ -79,6 +81,7 @@ const orderSourceSelect = {
   offerId: true,
   releaseSnapshot: true,
   releaseCompanyId: true,
+  releaseVersion: true,
 } as const;
 const deliveryLines = z
   .array(
@@ -196,10 +199,11 @@ export async function readSalesRecord(
           where,
           select: {
             ...identity,
+            id: true,
             status: true,
             ...orderSourceSelect,
             releasedAt: true,
-            releaseVersion: true,
+            directFulfillment: true,
             version: true,
             draftSnapshot: true,
           },
@@ -234,7 +238,7 @@ export async function readSalesRecord(
         };
       }
       const source = await orderSource(tx, s, order);
-      const releaseRevision = order.releaseVersion ?? 1;
+      const releaseRevision = source.orderRevision;
       const confirmation = await tx.salesOrderConfirmation.findFirst({
         where: { ...tenant, orderId: id, orderRevision: releaseRevision },
         select: { id: true },
@@ -279,10 +283,16 @@ export async function readSalesRecord(
             revision: source.offer.revision,
           },
         }),
+        orderVersion: order.version,
+        orderChangeAvailable:
+          order.status === "open" && !order.directFulfillment &&
+          positions.some((line) => compareSalesQuantities(orderOutstanding(line), 0) > 0),
+        paymentConditions: z.object({ paymentConditions: selectedPaymentConditions.optional() })
+          .safeParse(source.snapshot).data?.paymentConditions,
         release: {
           source: source.offer ? "offer" : "direct",
           revision: releaseRevision,
-          releasedAt: order.releasedAt?.toISOString(),
+          releasedAt: (source.revisionCreatedAt ?? order.releasedAt)?.toISOString(),
           confirmationId: confirmation?.id,
         },
         currency,
@@ -301,19 +311,31 @@ export async function readSalesRecord(
             sourceOfferLineId,
             sourceDraftLineId,
             ...line
-          }) => ({
-            ...line,
-            ...(position >= 0 ? { position: position + 1 } : {}),
-            articleName: articleName ?? undefined,
-            ...(sourceOfferLineId && { sourceOfferLineId }),
-            ...(sourceDraftLineId && { sourceDraftLineId }),
-            quantity: normalizeSalesQuantity(line.quantity),
-            reserved: normalizeSalesQuantity(line.reserved),
-            delivered: normalizeSalesQuantity(line.delivered),
-            canceled: normalizeSalesQuantity(line.canceled),
-            unitSnapshot: salesQuantitySnapshot.safeParse(unitSnapshot).data,
-            outstanding: orderOutstanding(line),
-          }),
+          }) => {
+            const frozen = salesQuantitySnapshot.safeParse(unitSnapshot).data;
+            const quantity = normalizeSalesQuantity(line.quantity);
+            const currentUnit = frozen && frozen.baseQuantity !== null
+              ? {
+                  ...frozen,
+                  baseQuantity: salesQuantityToBaseUnits(
+                    quantity, frozen.numerator, frozen.denominator,
+                  ),
+                }
+              : frozen;
+            return {
+              ...line,
+              ...(position >= 0 ? { position: position + 1 } : {}),
+              articleName: articleName ?? undefined,
+              ...(sourceOfferLineId && { sourceOfferLineId }),
+              ...(sourceDraftLineId && { sourceDraftLineId }),
+              quantity,
+              reserved: normalizeSalesQuantity(line.reserved),
+              delivered: normalizeSalesQuantity(line.delivered),
+              canceled: normalizeSalesQuantity(line.canceled),
+              unitSnapshot: currentUnit,
+              outstanding: orderOutstanding(line),
+            };
+          },
         ),
       };
     }
@@ -325,6 +347,7 @@ export async function readSalesRecord(
             ...identity,
             orderId: true,
             deliveredOn: true,
+            orderRevision: true,
             lines: true,
           },
         }),
@@ -335,7 +358,7 @@ export async function readSalesRecord(
           select: { id: true, externalKey: true, ...orderSourceSelect },
         }),
       );
-      const source = await orderSource(tx, s, order);
+      const source = await orderSource(tx, s, order, delivery.orderRevision ?? null);
       const shipping = snapshot.parse(source.snapshot).documentAddresses
         ?.shipping;
       const lines = deliveryLines.parse(delivery.lines);
@@ -361,7 +384,10 @@ export async function readSalesRecord(
           ? undefined
           : directAddress.parse(source.snapshot).address,
         deliveryDetails: source.deliveryDetails ?? undefined,
-        source: { kind: "order", id: order.id, reference: order.externalKey },
+        source: {
+          kind: "order", id: order.id, reference: order.externalKey,
+          ...(delivery.orderRevision !== null && { revision: source.orderRevision }),
+        },
         lines: lines.flatMap(({ lineId, quantity }) => {
           const position = byId.get(lineId);
           if (!position) return [];

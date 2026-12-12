@@ -38,6 +38,7 @@ import {
   day,
 } from "../../../../../packages/module-contracts/src/domain-values.ts";
 import {
+  addSalesQuantities,
   compareSalesQuantities,
   normalizeSalesQuantity,
   salesQuantityDecimal,
@@ -1077,17 +1078,27 @@ export async function orderView(tx: DbTx, s: Scope, id: string) {
   return {
     ...order,
     ...(await orderDocumentContext(tx, s, row)),
-    lines: lines.map(({ unitSnapshot, ...line }) => ({
-      ...line,
-      quantity: normalizeSalesQuantity(line.quantity),
-      reserved: normalizeSalesQuantity(line.reserved),
-      delivered: normalizeSalesQuantity(line.delivered),
-      canceled: normalizeSalesQuantity(line.canceled),
-      outstanding: orderOutstanding(line),
-      ...(unitSnapshot && {
-        unitSnapshot: salesQuantitySnapshot.parse(unitSnapshot),
-      }),
-    })),
+    lines: lines.map((line) => {
+      const { unitSnapshot: _unitSnapshot, ...stored } = line;
+      const unitSnapshot = storedSalesUnitSnapshot(line);
+      return {
+        ...stored,
+        quantity: normalizeSalesQuantity(line.quantity),
+        reserved: normalizeSalesQuantity(line.reserved),
+        delivered: normalizeSalesQuantity(line.delivered),
+        canceled: normalizeSalesQuantity(line.canceled),
+        outstanding: orderOutstanding(line),
+        ...(unitSnapshot && {
+          unitSnapshot: {
+            ...unitSnapshot,
+            baseQuantity:
+              unitSnapshot.baseQuantity === null
+                ? null
+                : shipmentLineQuantity(line, line.quantity),
+          },
+        }),
+      };
+    }),
     deliveries,
     invoices,
   };
@@ -1371,6 +1382,7 @@ export async function deliver(
       ...ids(s),
       id: deliveryId,
       orderId,
+      orderRevision: order.orderRevision,
       externalKey: i.externalKey,
       requestHash,
       deliveredOn: new Date(i.deliveredOn),
@@ -1386,6 +1398,127 @@ export async function deliver(
   await audit(tx, s, "sales.delivered", row.id, { orderId });
   return row;
 }
+export type OrderLine = Awaited<ReturnType<typeof orderView>>["lines"][number];
+
+/** Evaluate an open position against its committed unit factor and bundle components. */
+export function projectOpenOrderLineAdjustment(
+  line: OrderLine,
+  adjustment: {
+    quantity?: SalesQuantity;
+    cancelQuantity?: SalesQuantity;
+    unitNet?: string;
+  },
+) {
+  const quantity = adjustment.quantity ?? line.quantity;
+  const cancelQuantity = adjustment.cancelQuantity ?? 0;
+  const unitNet = adjustment.unitNet ?? line.unitNet;
+  const quantityChanged = compareSalesQuantities(quantity, line.quantity) !== 0;
+  if (quantityChanged) {
+    if (
+      compareSalesQuantities(quantity, 0) <= 0 ||
+      compareSalesQuantities(quantity, 1_000_000) > 0
+    )
+      fail("ORDER_CHANGE_QUANTITY_INVALID");
+    if (compareSalesQuantities(line.outstanding, 0) <= 0)
+      fail("ORDER_CHANGE_LINE_CLOSED");
+    fulfilmentPositions(line, quantity);
+  }
+  if (unitNet !== line.unitNet) {
+    if (compareSalesQuantities(line.delivered, 0) > 0)
+      fail("ORDER_CHANGE_PRICE_DELIVERED");
+    if (compareSalesQuantities(line.outstanding, 0) <= 0)
+      fail("ORDER_CHANGE_LINE_CLOSED");
+  }
+  const remaining = orderOutstanding({
+    quantity,
+    delivered: line.delivered,
+    canceled: line.canceled,
+  });
+  if (compareSalesQuantities(remaining, 0) < 0)
+    fail("ORDER_CHANGE_QUANTITY_COMMITTED");
+  if (
+    compareSalesQuantities(cancelQuantity, 0) < 0 ||
+    compareSalesQuantities(cancelQuantity, remaining) > 0
+  )
+    fail("ORDER_CANCELLATION_EXCEEDS_OUTSTANDING");
+  if (compareSalesQuantities(cancelQuantity, 0) > 0)
+    fulfilmentPositions(line, cancelQuantity);
+
+  const canceled = addSalesQuantities(line.canceled, cancelQuantity);
+  const outstanding = subtractSalesQuantities(remaining, cancelQuantity);
+  const reduction = subtractSalesQuantities(line.reserved, outstanding);
+  const released = compareSalesQuantities(reduction, 0) > 0 ? reduction : 0;
+  const reserved = subtractSalesQuantities(line.reserved, released);
+  const unitSnapshot =
+    quantityChanged &&
+    line.unitSnapshot &&
+    line.unitSnapshot.baseQuantity !== null
+      ? {
+          ...line.unitSnapshot,
+          baseQuantity: shipmentLineQuantity(line, quantity),
+        }
+      : line.unitSnapshot;
+  return {
+    quantity,
+    canceled,
+    reserved,
+    outstanding,
+    released,
+    unitSnapshot,
+    unitNet,
+  };
+}
+
+export async function applyOpenOrderLineAdjustment(
+  tx: DbTx,
+  s: Scope,
+  orderId: string,
+  line: OrderLine,
+  projection: ReturnType<typeof projectOpenOrderLineAdjustment>,
+  {
+    prefix,
+    requestHash,
+    persistNoop,
+  }: {
+    prefix: string;
+    requestHash: string;
+    persistNoop?: "first" | "all";
+  },
+) {
+  if (line.setSnapshot) await enableSetSalesWrites(tx);
+  const components = fulfilmentPositions(line, projection.released);
+  const stockWrites =
+    projection.released || persistNoop === "all"
+      ? components
+      : persistNoop === "first"
+        ? components.slice(0, 1)
+        : [];
+  for (const component of stockWrites) {
+    await applyStockDelta(tx, s, {
+      itemId: component.itemId,
+      externalKey: prefix + component.key,
+      requestHash,
+      kind: "cancellation",
+      delta: 0,
+      reservedDelta: -component.quantity,
+      reason: orderId,
+    });
+  }
+  await tx.financeSaleLine.update({
+    where: { id: line.id },
+    data: {
+      ...(compareSalesQuantities(projection.quantity, line.quantity) !== 0 && {
+        quantity: salesQuantityDecimal(projection.quantity),
+      }),
+      ...(projection.unitNet !== line.unitNet && {
+        unitNet: projection.unitNet,
+      }),
+      reserved: salesQuantityDecimal(projection.reserved),
+      canceled: salesQuantityDecimal(projection.canceled),
+    },
+  });
+}
+
 const cancellationInput = z
   .union([
     z.strictObject({ lineId: z.uuid().optional() }),
@@ -1423,8 +1556,6 @@ export async function cancelRemainder(
   let pendingLines = order.lines.filter(
     ({ outstanding }) => compareSalesQuantities(outstanding, 0) > 0,
   ).length;
-  if (selected.some(({ setSnapshot }) => setSnapshot))
-    await enableSetSalesWrites(tx);
   for (const line of selected) {
     if (partial) {
       if (!line.setSnapshot) fail("SET_CANCELLATION_REQUIRED");
@@ -1435,43 +1566,22 @@ export async function cancelRemainder(
     }
     const canceled = partial?.quantity ?? line.outstanding;
     if (!canceled) continue;
-    const reservationReduction = subtractSalesQuantities(
-      line.reserved,
-      subtractSalesQuantities(line.outstanding, canceled),
-    );
-    const released =
-      compareSalesQuantities(reservationReduction, 0) > 0
-        ? reservationReduction
-        : 0;
-    const components = fulfilmentPositions(line, released);
-    // Persist the replay identity even when canceling an unreserved set.
-    for (const component of partial && !released
-      ? components.slice(0, 1)
-      : components) {
-      await applyStockDelta(tx, s, {
-        itemId: component.itemId,
-        externalKey: prefix + component.key,
-        requestHash,
-        kind: "cancellation",
-        delta: 0,
-        reservedDelta: -component.quantity,
-        reason: orderId,
-      });
-    }
-    await tx.financeSaleLine.update({
-      where: { id: line.id },
-      data: {
-        reserved: { decrement: salesQuantityDecimal(released) },
-        canceled: { increment: salesQuantityDecimal(canceled) },
-      },
+    const projected = projectOpenOrderLineAdjustment(line, {
+      cancelQuantity: canceled,
     });
-    if (compareSalesQuantities(line.outstanding, canceled) === 0)
+    await applyOpenOrderLineAdjustment(tx, s, orderId, line, projected, {
+      prefix,
+      requestHash,
+      // Preserve the legacy stock-ledger replay marker for an unreserved set.
+      persistNoop: partial ? "first" : "all",
+    });
+    if (compareSalesQuantities(projected.outstanding, 0) === 0)
       pendingLines -= 1;
     if (partial)
       await audit(tx, s, "sales.bundle.quantity_cancelled", line.id, {
         orderId,
         canceled,
-        released,
+        released: projected.released,
       });
   }
   if (!pendingLines) {
@@ -1534,7 +1644,12 @@ export async function issueDelivery(
     }),
   );
   const order = await orderView(tx, s, delivery.orderId);
-  const source = await readOrderSource(tx, s, order.id);
+  const source = await readOrderSource(
+    tx,
+    s,
+    order.id,
+    delivery.orderRevision ?? null,
+  );
   const company = await companyReference(tx, s, source.companyId);
   const issuer = found(
     await tx.financeIssuerRelease.findFirst({
@@ -1578,11 +1693,12 @@ export async function issueDelivery(
     const tax = salesLineTax(net, l.taxBasisPoints, original.currency);
     // A prior binary may have converted an offer after a code rollback. Its
     // immutable offer still carries the original document text at this position.
-    const source = original.lines[l.position];
-    const articleName = l.articleName ?? source?.articleName;
+    const originalLine =
+      original.lines[source.lineIds?.indexOf(l.id) ?? l.position];
+    const articleName = l.articleName ?? originalLine?.articleName;
     const salesDescription = l.articleName
       ? l.salesDescription
-      : source?.salesDescription;
+      : originalLine?.salesDescription;
     return {
       lineId: l.id,
       description: l.description,
@@ -1674,9 +1790,14 @@ export async function issueDelivery(
         }
       : {}),
     deliveredOn: delivery.deliveredOn.toISOString().slice(0, 10),
-    ...(source.offer
-      ? { offerId: source.offer.id, offerRevision: source.offer.revision }
-      : { orderId: order.id, orderRevision: order.releaseVersion }),
+    ...(source.offer && {
+      offerId: source.offer.id,
+      offerRevision: source.offer.revision,
+    }),
+    ...((!source.offer || delivery.orderRevision !== null) && {
+      orderId: order.id,
+      orderRevision: source.orderRevision,
+    }),
     deliveryId,
     lines: lines.map((line) => {
       const articleId = order.lines.find(
@@ -1832,7 +1953,12 @@ export async function handoffIssuedInvoice(
     }),
   );
   const order = await orderView(tx, s, delivery.orderId);
-  const source = await readOrderSource(tx, s, order.id);
+  const source = await readOrderSource(
+    tx,
+    s,
+    order.id,
+    delivery.orderRevision ?? null,
+  );
   const company = await companyReference(tx, s, source.companyId);
   const snapshot = row.snapshot as {
     currency: string;

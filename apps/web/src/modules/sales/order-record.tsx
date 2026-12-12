@@ -31,6 +31,7 @@ import { EarlyPaymentDiscountFields } from "@/platform/ui/early-payment-discount
 import { RecordWorkspace } from "@/platform/ui/record-workspace";
 import type { SalesRecord } from "../../../../../packages/schemas/src/sales-record";
 import {
+  hasSalesOrderRevisionHistoryPlacement,
   salesOrderDetailStandardLayout,
   salesOrderDetailStudioView,
   salesOrderPaymentsAvailableId,
@@ -47,6 +48,12 @@ import { DocumentAddressDetails } from "./document-address-fields";
 import { walkStudioNodes } from "../../../../../packages/studio/src/layout";
 import { OrderConfirmationActions } from "./order-confirmation-actions";
 import { OrderConfirmationHistory } from "./order-confirmation-history";
+import { OrderRevisionActions } from "./order-revision-actions";
+import {
+  orderPaymentMethodLabel,
+  orderPaymentTermLabel,
+} from "./order-revision-details";
+import { OrderRevisionHistory } from "./order-revision-history";
 
 const copy = {
   de: {
@@ -303,11 +310,15 @@ function OrderLayout({
         : [],
     [documents, financeRead],
   );
+  const paymentMethod = orderPaymentMethodLabel(record.paymentConditions);
+  const paymentTerm = orderPaymentTermLabel(record.paymentConditions, locale);
   const hasTerms = Boolean(
     record.draftAddress ||
     record.documentAddresses?.billing ||
     record.documentAddresses?.shipping ||
     deliveryFields.some(([key]) => record.deliveryDetails?.[key]) ||
+    paymentMethod ||
+    paymentTerm ||
     record.earlyPaymentDiscount,
   );
   const hasDocuments = Boolean(documents.length || release);
@@ -332,6 +343,8 @@ function OrderLayout({
             return hasDocuments;
           case salesOrderStudioComponentIds.payments:
             return payments.length > 0;
+          case salesOrderStudioComponentIds.revisionHistory:
+            return Boolean(release);
           default:
             return false;
         }
@@ -456,6 +469,26 @@ function OrderLayout({
                   details={record.deliveryDetails}
                   L={L}
                 />
+                {(paymentMethod || paymentTerm) && (
+                  <dl className="record-detail">
+                    {paymentMethod && (
+                      <div className="min-w-0">
+                        <dt>{L("Zahlungsart", "Payment method")}</dt>
+                        <dd className="[overflow-wrap:anywhere]">
+                          {paymentMethod}
+                        </dd>
+                      </div>
+                    )}
+                    {paymentTerm && (
+                      <div className="min-w-0">
+                        <dt>{L("Zahlungsziel", "Payment term")}</dt>
+                        <dd className="[overflow-wrap:anywhere]">
+                          {paymentTerm}
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
+                )}
                 {record.earlyPaymentDiscount && (
                   <dl className="record-detail">
                     <EarlyPaymentDiscountFields
@@ -487,6 +520,8 @@ function OrderLayout({
             return (
               <OrderDocuments documents={payments} locale={locale} payment />
             );
+          case salesOrderStudioComponentIds.revisionHistory:
+            return <OrderRevisionHistory orderId={record.id} />;
           default:
             return null;
         }
@@ -532,6 +567,11 @@ function OrderLayout({
           canWrite={write}
           onChange={onUpdated ?? (() => undefined)}
         />
+        <OrderRevisionActions
+          record={record}
+          canWrite={write}
+          onChange={onUpdated ?? (() => undefined)}
+        />
         <ErpStudioLayoutTools
           projectId={project.id}
           locale={locale}
@@ -548,6 +588,9 @@ function OrderLayout({
         runtime
       )}
       {!hasHistoryPlacement && history}
+      {release && !hasSalesOrderRevisionHistoryPlacement(layout) && (
+        <OrderRevisionHistory orderId={record.id} fallback />
+      )}
     </div>
   );
 }

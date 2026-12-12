@@ -59,7 +59,13 @@ const records = {
   order: Prisma.sql`
     SELECT sale_order.id, sale_order."externalKey" AS reference,
            sale_order."createdAt", sale_order.status AS state,
-           CASE WHEN sale_order.status = 'draft' THEN sale_order.version ELSE sale_order."releaseVersion" END AS revision,
+           CASE WHEN sale_order.status = 'draft' THEN sale_order.version
+             ELSE COALESCE((
+               SELECT max(revision.revision) FROM "SalesOrderRevision" revision
+               WHERE (revision."workspaceId", revision."projectId", revision."orderId") =
+                     (sale_order."workspaceId", sale_order."projectId", sale_order.id)
+             ), sale_order."releaseVersion")
+           END AS revision,
            sale_order."workspaceId", sale_order."projectId", ${orderCompany} AS "companyId", sale_order."draftPartnerId"
     FROM "FinanceSaleOrder" sale_order LEFT JOIN ${offerReference}`,
   delivery: Prisma.sql`

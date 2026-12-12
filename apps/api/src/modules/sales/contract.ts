@@ -141,7 +141,12 @@ export async function fulfilmentReference(tx: DbTx, s: Scope, id: string) {
   if (!delivery || !order) throw new DomainError("NOT_FOUND", 404);
   if (delivery.directFulfillment)
     throw new DomainError("DELIVERY_DIRECT_FULFILLMENT", 409);
-  const { companyId } = await orderSource(tx, s, order);
+  const { companyId } = await orderSource(
+    tx,
+    s,
+    order,
+    delivery.orderRevision ?? null,
+  );
   const [physical] = await physicalPositions(tx, s, [delivery]);
   return { delivery, order, companyId, ...physical! };
 }

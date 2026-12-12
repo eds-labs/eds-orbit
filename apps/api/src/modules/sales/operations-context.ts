@@ -60,17 +60,74 @@ const storedOrderContext = offeredDestination.extend({
 });
 
 type OrderSourceFields = {
+  id: string;
   offerId: string | null;
   releaseSnapshot: unknown;
   releaseCompanyId: string | null;
+  releaseVersion: number | null;
 };
 
-/** Resolve the fixed commercial source without inventing an offer for a direct order. */
+const storedOrderRevision = z.strictObject({
+  snapshot: z.record(z.string(), z.unknown()),
+  deliveryDetails: salesDeliveryDetails.nullable(),
+  lineIds: z
+    .array(z.uuid().toLowerCase())
+    .max(100)
+    .refine((ids) => new Set(ids).size === ids.length),
+});
+
+async function revisedOrderDocument(
+  tx: DbTx,
+  s: Scope,
+  order: OrderSourceFields,
+  requestedRevision?: number | null,
+) {
+  const baseline = order.releaseVersion ?? 1;
+  if (requestedRevision === null || requestedRevision === baseline) return null;
+  if (requestedRevision !== undefined && requestedRevision < baseline)
+    throw new DomainError("ORDER_REVISION_NOT_FOUND", 409);
+  const row = await tx.salesOrderRevision.findFirst({
+    where: {
+      workspaceId: s.workspaceId,
+      projectId: s.projectId,
+      orderId: order.id,
+      revision: requestedRevision ?? { gt: baseline },
+    },
+    select: { revision: true, document: true, createdAt: true },
+    orderBy: { revision: "desc" },
+  });
+  if (!row) {
+    if (requestedRevision !== undefined)
+      throw new DomainError("ORDER_REVISION_NOT_FOUND", 409);
+    return null;
+  }
+  const parsed = storedOrderRevision.safeParse(row.document);
+  if (!parsed.success)
+    throw new DomainError("ORDER_REVISION_DOCUMENT_INVALID", 409);
+  return {
+    ...parsed.data,
+    orderRevision: row.revision,
+    revisionCreatedAt: row.createdAt,
+  };
+}
+
+/**
+ * Resolve the immutable commercial source. An omitted revision asks for the
+ * current one. Null identifies the original release for an unversioned
+ * downstream record that predates the journal.
+ */
 export async function orderSource(
   tx: DbTx,
   s: Scope,
   order: OrderSourceFields,
+  requestedRevision?: number | null,
 ) {
+  const revised = await revisedOrderDocument(tx, s, order, requestedRevision);
+  const baseline = {
+    orderRevision: order.releaseVersion ?? 1,
+    revisionCreatedAt: null,
+    lineIds: null,
+  };
   if (order.offerId) {
     const offer = await tx.financeSaleOffer.findFirst({
       where: {
@@ -90,19 +147,29 @@ export async function orderSource(
     const { companyId, snapshot, ...identity } = offer;
     return {
       companyId,
-      snapshot,
       offer: identity,
-      deliveryDetails: await offerDeliveryDetails(tx, s, offer.id),
+      ...(revised ?? {
+        ...baseline,
+        snapshot,
+        deliveryDetails: await offerDeliveryDetails(tx, s, offer.id),
+      }),
     };
   }
   if (order.releaseSnapshot == null || !order.releaseCompanyId)
     throw new DomainError("SALES_ORDER_DRAFT_NOT_RELEASED", 409);
+  if (revised)
+    return {
+      companyId: order.releaseCompanyId,
+      offer: null,
+      ...revised,
+    };
   const { deliveryDetails } = z
     .object({
       deliveryDetails: salesDeliveryDetails.optional(),
     })
     .parse(order.releaseSnapshot);
   return {
+    ...baseline,
     companyId: order.releaseCompanyId,
     snapshot: order.releaseSnapshot,
     offer: null,
@@ -110,13 +177,24 @@ export async function orderSource(
   };
 }
 
-export async function readOrderSource(tx: DbTx, s: Scope, id: string) {
+export async function readOrderSource(
+  tx: DbTx,
+  s: Scope,
+  id: string,
+  requestedRevision?: number | null,
+) {
   const order = await tx.financeSaleOrder.findFirst({
     where: { workspaceId: s.workspaceId, projectId: s.projectId, id },
-    select: { offerId: true, releaseSnapshot: true, releaseCompanyId: true },
+    select: {
+      id: true,
+      offerId: true,
+      releaseSnapshot: true,
+      releaseCompanyId: true,
+      releaseVersion: true,
+    },
   });
   if (!order) throw new DomainError("NOT_FOUND", 404);
-  return orderSource(tx, s, order);
+  return orderSource(tx, s, order, requestedRevision);
 }
 
 export async function orderDocumentContext(
@@ -127,6 +205,7 @@ export async function orderDocumentContext(
   const source = await orderSource(tx, s, order);
   const original = storedOrderContext.parse(source.snapshot);
   return {
+    orderRevision: source.orderRevision,
     destination:
       order.destination == null
         ? (original.destination ?? null)

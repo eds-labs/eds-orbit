@@ -725,32 +725,15 @@ export function SalesView() {
             )}
           {write &&
             !o.directFulfillment &&
-            o.lines.some(
-              (line) => line.setSnapshot && hasSalesQuantity(line.outstanding),
-            ) && (
-              <details>
-                <summary>
-                  {L("Offenen Auftrag stornieren", "Cancel outstanding order")}
-                </summary>
-                <ActionForm
-                  title={L("Auftrag stornieren", "Cancel order")}
-                  submit={L(
-                    "Offenen Auftrag stornieren",
-                    "Cancel outstanding order",
-                  )}
-                  fields={[
-                    {
-                      name: "confirmed",
-                      type: "checkbox",
-                      label: L(
-                        "Alle offenen Positionen stornieren und Reservierungen freigeben.",
-                        "Cancel all outstanding lines and release reservations.",
-                      ),
-                    },
-                  ]}
-                  onSubmit={() => act(`/orders/${o.id}/cancel`)}
-                />
-              </details>
+            o.lines.some((line) => hasSalesQuantity(line.outstanding)) && (
+              <AppLink
+                href={`${shell.hrefOf("sales-record")}?${new URLSearchParams({
+                  kind: "order",
+                  id: o.id,
+                })}`}
+              >
+                {L("Auftrag ändern oder stornieren", "Amend or cancel order")}
+              </AppLink>
             )}
           {o.lines.map((l) => {
             const unit = l.unitSnapshot?.unitCode ?? l.unit;
@@ -981,41 +964,6 @@ export function SalesView() {
                                 expectedReserved: setReserved,
                               },
                             ],
-                          })
-                        }
-                      />
-                      <ActionForm
-                        key={`cancel:${l.canceled ?? 0}`}
-                        title={L(
-                          "Offene Setmenge stornieren",
-                          "Cancel outstanding sets",
-                        )}
-                        submit={L("Setmenge stornieren", "Cancel set quantity")}
-                        fields={[
-                          {
-                            name: "quantity",
-                            label: L("Zu stornierende Sets", "Sets to cancel"),
-                            type: "number",
-                            min: 1,
-                            max: setOutstanding,
-                            value: String(l.outstanding),
-                          },
-                          {
-                            name: "confirmed",
-                            type: "checkbox",
-                            label: L(
-                              "Stornierung und Freigabe bestätigen.",
-                              "Confirm cancellation and release.",
-                            ),
-                          },
-                        ]}
-                        onSubmit={(form, externalKey) =>
-                          act(`/orders/${o.id}/cancel`, {
-                            externalKey,
-                            lineId: l.id,
-                            quantity: n(form, "quantity"),
-                            expectedCanceled:
-                              wholeSalesQuantity(l.canceled ?? 0) ?? 0,
                           })
                         }
                       />

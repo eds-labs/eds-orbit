@@ -10,6 +10,7 @@ import {
 } from "./layout.ts";
 import {
   canUseSalesOrderDraftStudioLayout,
+  hasSalesOrderRevisionHistoryPlacement,
   salesOrderDraftAddressEditorId,
   salesOrderDraftLineEditorId,
   salesOrderDraftStandardLayout,
@@ -57,7 +58,10 @@ describe("AP08.02 Sales order Studio registry", () => {
         const navigation = [...walkStudioNodes(layout.nodes)]
           .map(({ node }) => node)
           .filter((node) => node.kind === sectionKind);
-        expect(navigation.map(({ id }) => id)).toEqual(sections);
+        expect(navigation.map(({ id }) => id)).toEqual([
+          ...sections,
+          "revisionHistory",
+        ]);
         expect(
           navigation.filter(
             (node) =>
@@ -208,8 +212,11 @@ describe("AP08.02 Sales order Studio registry", () => {
     expect(coverage.fields.map(({ id }: { id: string }) => id)).toEqual(
       originalReadFields.map(({ id }) => id),
     );
+    const originalReadComponents = quickReadComponents.filter(
+      ({ id }) => id !== salesOrderStudioComponentIds.revisionHistory,
+    );
     expect(coverage.components.map(({ id }: { id: string }) => id)).toEqual(
-      Object.values(salesOrderStudioComponentIds),
+      originalReadComponents.map(({ id }) => id),
     );
     expect(originalReadFields).toMatchObject(
       coverage.fields.map(
@@ -222,7 +229,7 @@ describe("AP08.02 Sales order Studio registry", () => {
       ),
     );
     expect(coverage.components).toMatchObject(
-      quickReadComponents.map(
+      originalReadComponents.map(
         ({ id, permission, license, dataNeeds, modes, preview }) => ({
           id,
           permission,
@@ -518,5 +525,95 @@ describe("AP08.06 Sales Order quick draft Studio registry", () => {
       customer: { requiredPermissions: ["sales.write", "crm.write"] },
       article: { requiredPermissions: ["inventory.write"] },
     });
+  });
+});
+
+describe("AP08.10 Sales order revision history Studio registry", () => {
+  it.each(variants)(
+    "delivers a component in $view.key without granting write capability",
+    ({ view }) => {
+      expect(view.complexComponents).toContainEqual(
+        expect.objectContaining({
+          id: salesOrderStudioComponentIds.revisionHistory,
+          modes: ["view"],
+          permission: "sales.read",
+          preview: "synthetic",
+          state: "none",
+          dataNeeds: ["sales.order.revisions"],
+        }),
+      );
+      expect(hasSalesOrderRevisionHistoryPlacement(view.standardLayout)).toBe(
+        true,
+      );
+      const conditional = structuredClone(view.standardLayout);
+      const entry = [...walkStudioNodes(conditional.nodes)].find(
+        ({ node }) => node.id === "revisionHistory",
+      );
+      if (!entry) throw new Error("Missing order history layout section");
+      entry.node.rule = {
+        op: "eq",
+        sourceId: salesOrderPaymentsAvailableId,
+        value: true,
+      };
+      expect(validateStudioLayout(view, conditional, "publish").ok).toBe(true);
+      expect(hasSalesOrderRevisionHistoryPlacement(conditional)).toBe(false);
+
+      const legacy: StudioLayout = {
+        schemaVersion: 2,
+        layoutType: "form",
+        nodes: [
+          {
+            id: "saved-order-number",
+            kind: "field",
+            fieldId: salesOrderStudioFieldIds.orderNumber,
+            span: 6,
+          },
+        ],
+      };
+      expect(validateStudioLayout(view, legacy, "publish").ok).toBe(true);
+      expect(hasSalesOrderRevisionHistoryPlacement(legacy)).toBe(false);
+    },
+  );
+
+  it("keeps history and amendment controls out of the existing draft layouts", () => {
+    expect(
+      hasSalesOrderRevisionHistoryPlacement(
+        salesOrderDraftStandardLayout("en"),
+      ),
+    ).toBe(false);
+    expect(
+      hasSalesOrderRevisionHistoryPlacement(
+        salesOrderQuickDraftStandardLayout("en"),
+      ),
+    ).toBe(false);
+
+    const coverage = JSON.parse(
+      readFileSync(
+        new URL(
+          "../../../docs/erp/requirements/orbit-erp-ap08/studio-ap08.10-coverage.json",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    );
+    expect(
+      coverage.views.map(({ viewKey }: { viewKey: string }) => viewKey),
+    ).toEqual([salesOrderDetailStudioView.key, salesOrderQuickStudioView.key]);
+    expect(coverage.bindings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: salesOrderStudioComponentIds.revisionHistory,
+          status: "native",
+          permission: "sales.read",
+        }),
+        ...["orderRevisionPreview", "orderRevisionApproval"].map((id) =>
+          expect.objectContaining({
+            id,
+            status: "protected",
+            permission: "sales.write",
+          }),
+        ),
+      ]),
+    );
   });
 });

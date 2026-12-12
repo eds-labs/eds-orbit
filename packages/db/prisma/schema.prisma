@@ -4635,6 +4635,7 @@ requestHash String
 model FinanceDelivery {
 directFulfillment Boolean @default(false)
 destination Json?
+orderRevision Int?
 id String @id @db.Uuid
 workspaceId String @db.Uuid
 projectId String @db.Uuid
@@ -4684,6 +4685,28 @@ model SalesOrderConfirmation {
   @@unique([projectId, id])
   @@unique([projectId, orderId, orderRevision])
   @@unique([projectId, number])
+}
+
+/// Immutable result of an explicitly approved order revision.
+model SalesOrderRevision {
+  id              String   @id @db.Uuid
+  workspaceId     String   @db.Uuid
+  projectId       String   @db.Uuid
+  orderId         String   @db.Uuid
+  revision        Int
+  expectedVersion Int
+  kind            String
+  reason          String
+  externalKey     String   @db.Uuid
+  requestHash     String
+  changes         Json
+  document        Json
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+  createdBy       String
+
+  @@unique([projectId, id])
+  @@unique([projectId, orderId, revision])
+  @@unique([projectId, externalKey])
 }
 
 model FinanceContract {
