@@ -1,0 +1,717 @@
+import { z } from "zod";
+
+export const MAX_DASHBOARD_WIDGETS = 100;
+export const MAX_DASHBOARD_SECTIONS = 24;
+export const dashboardWidths = [3, 4, 6, 8, 9, 12] as const;
+const widths = z.literal(dashboardWidths);
+const heights = z.enum(["compact", "tall"]);
+const periods = z.enum(["7d", "28d"]);
+const variants = z.enum(["line", "bar"]);
+const metrics = z.enum(["visits", "pageviews"]);
+const refreshIntervals = z.literal([0, 300, 900]);
+const stableId = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,127}$/);
+const title = z.string().trim().max(120);
+
+const widgetConfig = z.strictObject({
+  title: title.optional(),
+  description: z.string().trim().max(240).optional(),
+  period: periods.optional(),
+  variant: variants.optional(),
+  metric: metrics.optional(),
+  filterMode: z.enum(["dashboard", "own"]).optional(),
+  refreshSeconds: refreshIntervals.optional(),
+});
+const dashboardFilters = z.strictObject({
+  period: periods.optional(),
+  metric: metrics.optional(),
+});
+const instance = z.strictObject({
+  id: stableId,
+  widgetId: stableId,
+  width: widths,
+  height: heights,
+  config: widgetConfig,
+});
+const section = z.strictObject({
+  id: stableId,
+  title,
+  collapsible: z.boolean(),
+  widgets: z.array(instance).max(MAX_DASHBOARD_WIDGETS),
+});
+const dashboardLayout = z.strictObject({
+  schemaVersion: z.literal(1),
+  dashboardId: stableId,
+  sections: z.array(section).max(MAX_DASHBOARD_SECTIONS),
+  filters: dashboardFilters,
+});
+
+export type DashboardLayout = z.infer<typeof dashboardLayout>;
+export type DashboardSection = z.infer<typeof section>;
+export type DashboardWidgetInstance = z.infer<typeof instance>;
+export type DashboardWidgetConfig = z.infer<typeof widgetConfig>;
+export type DashboardFilters = z.infer<typeof dashboardFilters>;
+export type DashboardWidth = z.infer<typeof widths>;
+export type DashboardPersonalPolicy = {
+  widgetPosition: boolean;
+  widgetSize: boolean;
+  widgetSelection: boolean;
+  widgetConfig: boolean;
+  dashboardSections: boolean;
+  globalPlacement: boolean;
+};
+
+type Label = { en: string; de: string };
+type Gate = {
+  module: string;
+  minAccess?: "editor" | "owner";
+  permission?: string;
+  feature?: string;
+  erpTarget?: string;
+};
+type Category = "kpi" | "chart" | "list" | "navigation" | "status";
+
+export type DashboardDefinition = Gate & {
+  id: string;
+  title: Label;
+  description: Label;
+  translationKey: string;
+  area: string;
+  routeKey: string;
+  version: number;
+  licensing: "module" | "project" | "erp-target";
+  defaultWidgets: readonly string[];
+  categories: readonly Category[];
+  responsiveColumns: readonly [12, 6, 1];
+  filters: boolean;
+};
+
+export type DashboardWidgetDefinition = Gate & {
+  id: string;
+  title: Label;
+  description: Label;
+  translationKey: string;
+  icon: string;
+  category: Category;
+  dashboards: readonly string[];
+  widths: readonly DashboardWidth[];
+  defaultWidth: DashboardWidth;
+  heights: readonly z.infer<typeof heights>[];
+  defaultHeight: z.infer<typeof heights>;
+  repeatable: boolean;
+  periods: readonly z.infer<typeof periods>[];
+  variants: readonly z.infer<typeof variants>[];
+  metrics: readonly z.infer<typeof metrics>[];
+  refreshIntervals: readonly z.infer<typeof refreshIntervals>[];
+  routeKey: string;
+  dashboardErpTargets?: Readonly<Record<string, string>>;
+  dataSource: string;
+  renderer: string;
+  refresh: "shell" | "resource" | "navigation";
+  version: number;
+  status: "active" | "deprecated";
+};
+
+function dashboard(
+  id: string,
+  area: string,
+  routeKey: string,
+  title: Label,
+  description: Label,
+  defaultWidgets: readonly string[],
+  gate: Gate,
+  filters = false,
+): DashboardDefinition {
+  return {
+    ...gate,
+    id,
+    area,
+    routeKey,
+    title,
+    description,
+    defaultWidgets,
+    filters,
+    translationKey: `dashboard.${id}`,
+    version: 1,
+    licensing:
+      gate.erpTarget || id === "erp.overview"
+        ? "erp-target"
+        : gate.module === "platform"
+          ? "project"
+          : "module",
+    categories: ["kpi", "chart", "list", "navigation", "status"],
+    responsiveColumns: [12, 6, 1],
+  };
+}
+
+export const dashboardRegistry = [
+  dashboard(
+    "orbit.home",
+    "home",
+    "home",
+    { en: "Project home", de: "Projektstartseite" },
+    {
+      en: "Personal work and project status.",
+      de: "Persönliche Aufgaben und Projektstatus.",
+    },
+    [
+      "work.overview",
+      "webmail.inbox",
+      "erp.favorites",
+      "platform.system-status",
+    ],
+    { module: "platform" },
+    true,
+  ),
+  dashboard(
+    "erp.overview",
+    "erp",
+    "erp-dashboard",
+    { en: "ERP dashboard", de: "ERP-Dashboard" },
+    {
+      en: "ERP favorites and operational summaries.",
+      de: "ERP-Favoriten und operative Übersichten.",
+    },
+    ["erp.favorites", "purchasing.open-orders", "finance.overview"],
+    { module: "platform", feature: "erpFavorites" },
+  ),
+  dashboard(
+    "erp.inventory",
+    "erp",
+    "dashboard-erp-inventory",
+    { en: "Inventory dashboard", de: "Lagerdashboard" },
+    { en: "Quick access to stock.", de: "Schnellzugriff auf Lagerbestände." },
+    ["inventory.stock-access"],
+    {
+      module: "inventory",
+      erpTarget: "stock-overview",
+      permission: "inventory.read",
+      minAccess: "editor",
+    },
+  ),
+  dashboard(
+    "erp.purchasing",
+    "erp",
+    "dashboard-erp-purchasing",
+    { en: "Purchasing dashboard", de: "Einkaufsdashboard" },
+    {
+      en: "Open purchase orders and their worklist.",
+      de: "Offene Bestellungen und ihre Arbeitsliste.",
+    },
+    ["purchasing.open-orders"],
+    {
+      module: "purchasing",
+      erpTarget: "purchase-orders-open",
+      permission: "purchasing.prices.read",
+    },
+  ),
+  dashboard(
+    "marketing.overview",
+    "marketing",
+    "dashboard-marketing",
+    { en: "Marketing dashboard", de: "Marketing-Dashboard" },
+    {
+      en: "Website activity and upcoming marketing work.",
+      de: "Website-Aktivität und anstehende Marketingaufgaben.",
+    },
+    [
+      "marketing.matomo",
+      "marketing.overview",
+      "social.upcoming",
+      "cms.publishing",
+      "ads.accounts",
+    ],
+    { module: "marketing" },
+    true,
+  ),
+  dashboard(
+    "support.overview",
+    "support",
+    "dashboard-support",
+    { en: "Support dashboard", de: "Support-Dashboard" },
+    { en: "Tickets and service status.", de: "Tickets und Service-Status." },
+    ["support.overview"],
+    { module: "support" },
+  ),
+  dashboard(
+    "work.overview",
+    "work",
+    "dashboard-work",
+    { en: "Work dashboard", de: "Projektmanagement-Dashboard" },
+    {
+      en: "Assigned tasks and issues.",
+      de: "Zugewiesene Aufgaben und Issues.",
+    },
+    ["work.overview", "issues.overview"],
+    { module: "work" },
+  ),
+  dashboard(
+    "communication.overview",
+    "communication",
+    "dashboard-communication",
+    { en: "Communication dashboard", de: "Kommunikations-Dashboard" },
+    { en: "Your authorized mailboxes.", de: "Deine freigegebenen Postfächer." },
+    ["webmail.inbox", "webmail.mailboxes"],
+    { module: "webmail" },
+  ),
+  dashboard(
+    "finance.overview",
+    "finance",
+    "dashboard-finance",
+    { en: "Finance dashboard", de: "Finanzdashboard" },
+    {
+      en: "Receipts and transactions in review.",
+      de: "Belege und Buchungen in Prüfung.",
+    },
+    ["finance.overview"],
+    { module: "finance", minAccess: "editor", permission: "finance.read" },
+  ),
+  dashboard(
+    "knowledge.overview",
+    "knowledge",
+    "dashboard-knowledge",
+    { en: "Knowledge dashboard", de: "Wissensdashboard" },
+    {
+      en: "Sources, verified facts and conflicts.",
+      de: "Quellen, verifizierte Fakten und Konflikte.",
+    },
+    ["knowledge.overview"],
+    { module: "knowledge" },
+  ),
+  dashboard(
+    "system.overview",
+    "system",
+    "dashboard-system",
+    { en: "System dashboard", de: "Systemdashboard" },
+    {
+      en: "Project infrastructure and integrations.",
+      de: "Projektinfrastruktur und Integrationen.",
+    },
+    ["platform.system-status"],
+    { module: "platform" },
+  ),
+] as const;
+
+function widget(
+  id: string,
+  category: Category,
+  title: Label,
+  description: Label,
+  dashboards: readonly string[],
+  routeKey: string,
+  dataSource: string,
+  options: Partial<DashboardWidgetDefinition> = {},
+): DashboardWidgetDefinition {
+  return {
+    id,
+    module: id.split(".")[0]!,
+    category,
+    title,
+    description,
+    translationKey: `widget.${id}`,
+    icon: category,
+    dashboards: ["orbit.home", ...dashboards],
+    widths: dashboardWidths,
+    defaultWidth: 3,
+    heights: ["compact", "tall"],
+    defaultHeight: "compact",
+    repeatable: false,
+    periods: [],
+    variants: [],
+    metrics: [],
+    refreshIntervals: [],
+    routeKey,
+    dataSource,
+    renderer: id,
+    refresh: "resource",
+    version: 1,
+    status: "active",
+    ...options,
+  };
+}
+
+export const dashboardWidgetRegistry = [
+  widget(
+    "work.overview",
+    "list",
+    { en: "My tasks", de: "Meine Aufgaben" },
+    { en: "Tasks assigned to you.", de: "Deine zugewiesenen Aufgaben." },
+    ["work.overview"],
+    "work-my",
+    "Work task summary",
+  ),
+  widget(
+    "issues.overview",
+    "kpi",
+    { en: "Issues", de: "Issues" },
+    {
+      en: "Open issues and the triage queue.",
+      de: "Offene Issues und Triage.",
+    },
+    ["work.overview"],
+    "issues",
+    "Issues summary",
+  ),
+  widget(
+    "support.overview",
+    "kpi",
+    { en: "Support", de: "Support" },
+    {
+      en: "Open tickets and SLA status.",
+      de: "Offene Tickets und SLA-Status.",
+    },
+    ["support.overview"],
+    "support-tickets",
+    "Support summary",
+  ),
+  widget(
+    "marketing.overview",
+    "kpi",
+    { en: "Marketing", de: "Marketing" },
+    {
+      en: "Upcoming posts, missions and approvals.",
+      de: "Anstehende Beiträge, Missionen und Freigaben.",
+    },
+    ["marketing.overview"],
+    "marketing-overview",
+    "Marketing collections",
+  ),
+  widget(
+    "knowledge.overview",
+    "status",
+    { en: "Knowledge", de: "Wissen" },
+    {
+      en: "Sources, verified facts and conflicts.",
+      de: "Quellen, verifizierte Fakten und Konflikte.",
+    },
+    ["knowledge.overview"],
+    "knowledge",
+    "Knowledge collections",
+  ),
+  widget(
+    "finance.overview",
+    "kpi",
+    { en: "Finance", de: "Finanzen" },
+    {
+      en: "Receipts and transactions that need review.",
+      de: "Belege und Buchungen mit Prüfbedarf.",
+    },
+    ["finance.overview", "erp.overview"],
+    "finance.review",
+    "Finance summary",
+    {
+      minAccess: "editor",
+      permission: "finance.read",
+      dashboardErpTargets: { "erp.overview": "invoice-payments" },
+    },
+  ),
+  widget(
+    "social.upcoming",
+    "list",
+    { en: "Scheduled social posts", de: "Geplante Social-Beiträge" },
+    {
+      en: "Next posts on the project calendar.",
+      de: "Die nächsten Beiträge im Projektkalender.",
+    },
+    ["marketing.overview"],
+    "social.calendar",
+    "Social calendar",
+  ),
+  widget(
+    "webmail.mailboxes",
+    "status",
+    { en: "Shared mailboxes", de: "Freigegebene Postfächer" },
+    {
+      en: "Mailboxes shared with you.",
+      de: "Für dich freigegebene Postfächer.",
+    },
+    ["communication.overview"],
+    "webmail",
+    "Authorized Webmail mailboxes",
+  ),
+  widget(
+    "webmail.inbox",
+    "list",
+    { en: "Email inbox", de: "E-Mail-Posteingang" },
+    {
+      en: "Unread count and recent mail.",
+      de: "Ungelesene und neueste E-Mails.",
+    },
+    ["communication.overview"],
+    "webmail",
+    "Webmail unread and inbox summary",
+    { defaultWidth: 6 },
+  ),
+  widget(
+    "ads.accounts",
+    "status",
+    { en: "Ad accounts", de: "Werbekonten" },
+    {
+      en: "Linked ad accounts and their status.",
+      de: "Verknüpfte Werbekonten und ihr Status.",
+    },
+    ["marketing.overview"],
+    "ads.accounts",
+    "Ads account summary",
+    { minAccess: "editor" },
+  ),
+  widget(
+    "cms.publishing",
+    "kpi",
+    { en: "Content and publishing", de: "Inhalte und Veröffentlichungen" },
+    {
+      en: "Drafts, pending approvals and scheduled publications.",
+      de: "Entwürfe, offene Freigaben und geplante Veröffentlichungen.",
+    },
+    ["marketing.overview"],
+    "cms.entries",
+    "CMS publishing summary",
+  ),
+  widget(
+    "erp.favorites",
+    "navigation",
+    { en: "ERP quick access", de: "ERP-Schnellzugriff" },
+    {
+      en: "Your ERP favorites in this project.",
+      de: "Deine ERP-Favoriten in diesem Projekt.",
+    },
+    ["erp.overview"],
+    "erp-dashboard",
+    "ERP favorites",
+    {
+      module: "platform",
+      feature: "erpFavorites",
+      defaultWidth: 6,
+      refresh: "shell",
+    },
+  ),
+  widget(
+    "platform.system-status",
+    "status",
+    { en: "System status", de: "Systemstatus" },
+    {
+      en: "Worker, connections and AI costs that need checking.",
+      de: "Worker, Verbindungen und KI-Kosten mit Prüfbedarf.",
+    },
+    ["system.overview"],
+    "operations",
+    "Project attention and connections",
+    { refresh: "shell" },
+  ),
+  widget(
+    "marketing.matomo",
+    "chart",
+    { en: "Website activity", de: "Website-Aktivität" },
+    {
+      en: "Daily visits or page views from stored Matomo reports.",
+      de: "Tägliche Besuche oder Seitenaufrufe aus gespeicherten Matomo-Berichten.",
+    },
+    ["marketing.overview"],
+    "analytics",
+    "Marketing Matomo trend",
+    {
+      repeatable: true,
+      defaultWidth: 6,
+      periods: ["7d", "28d"],
+      variants: ["line", "bar"],
+      metrics: ["visits", "pageviews"],
+      refreshIntervals: [0, 300, 900],
+    },
+  ),
+  widget(
+    "purchasing.open-orders",
+    "list",
+    { en: "Open purchase orders", de: "Offene Bestellungen" },
+    {
+      en: "Recently created open purchase orders.",
+      de: "Zuletzt erstellte offene Bestellungen.",
+    },
+    ["erp.overview", "erp.purchasing"],
+    "purchasing-orders",
+    "Purchasing order worklist",
+    {
+      permission: "purchasing.prices.read",
+      erpTarget: "purchase-orders-open",
+      defaultWidth: 6,
+      refreshIntervals: [0, 300, 900],
+    },
+  ),
+  widget(
+    "inventory.stock-access",
+    "navigation",
+    { en: "Stock overview", de: "Bestandsübersicht" },
+    {
+      en: "Open the authorized stock overview.",
+      de: "Die berechtigte Bestandsübersicht öffnen.",
+    },
+    ["erp.inventory", "erp.overview"],
+    "inventory",
+    "Registered ERP stock target",
+    {
+      permission: "inventory.read",
+      erpTarget: "stock-overview",
+      minAccess: "editor",
+      refresh: "navigation",
+    },
+  ),
+] as const;
+
+const dashboardsById = new Map(
+  dashboardRegistry.map((item) => [item.id, item]),
+);
+const widgetsById = new Map(
+  dashboardWidgetRegistry.map((item) => [item.id, item]),
+);
+export const getDashboard = (id: string) => dashboardsById.get(id);
+export const getDashboardWidget = (id: string) => widgetsById.get(id);
+
+export function createDashboardInstance(
+  definition: DashboardWidgetDefinition,
+  id: string,
+): DashboardWidgetInstance {
+  return {
+    id,
+    widgetId: definition.id,
+    width: definition.defaultWidth,
+    height: definition.defaultHeight,
+    config: {},
+  };
+}
+
+export function standardDashboardLayout(id: string): DashboardLayout {
+  const definition = getDashboard(id);
+  return {
+    schemaVersion: 1,
+    dashboardId: id,
+    filters: {},
+    sections: [
+      {
+        id: "main",
+        title: "",
+        collapsible: false,
+        widgets: (definition?.defaultWidgets ?? []).map((key) =>
+          createDashboardInstance(widgetsById.get(key)!, key),
+        ),
+      },
+    ],
+  };
+}
+
+export function migrateHomeDashboard(
+  entries: readonly { id: string; size: "compact" | "wide" }[] | null,
+): DashboardLayout | null {
+  if (entries === null) return null;
+  return {
+    schemaVersion: 1,
+    dashboardId: "orbit.home",
+    filters: {},
+    sections: [
+      {
+        id: "main",
+        title: "",
+        collapsible: false,
+        widgets: entries.map(({ id, size }) => ({
+          id,
+          widgetId: id,
+          width: size === "compact" ? 3 : 6,
+          height: "compact",
+          config: {},
+        })),
+      },
+    ],
+  };
+}
+
+export function dashboardWidgetFilters(
+  instance: DashboardWidgetInstance,
+  filters: DashboardFilters,
+): DashboardFilters {
+  const definition = getDashboardWidget(instance.widgetId);
+  const own = instance.config.filterMode === "own";
+  const period = (!own && filters.period) || instance.config.period;
+  const metric = (!own && filters.metric) || instance.config.metric;
+  return {
+    ...(period && definition?.periods.includes(period) ? { period } : {}),
+    ...(metric && definition?.metrics.includes(metric) ? { metric } : {}),
+  };
+}
+
+export function validateDashboardLayout(
+  id: string,
+  input: unknown,
+  mode: "publish" | "stored" = "publish",
+):
+  | { ok: true; layout: DashboardLayout }
+  | { ok: false; issues: { path: string; message: string }[] } {
+  const definition = getDashboard(id);
+  const parsed = dashboardLayout.safeParse(input);
+  if (!parsed.success)
+    return {
+      ok: false,
+      issues: parsed.error.issues.map((issue) => ({
+        path: issue.path.join("."),
+        message: issue.message,
+      })),
+    };
+  const layout = parsed.data;
+  const issues: { path: string; message: string }[] = [];
+  if (!definition || layout.dashboardId !== id)
+    issues.push({
+      path: "dashboardId",
+      message: "Unknown or mismatched dashboard",
+    });
+  if (!definition?.filters && Object.keys(layout.filters).length)
+    issues.push({ path: "filters", message: "Dashboard filters unavailable" });
+  const sections = new Set<string>();
+  const instances = new Set<string>();
+  const used = new Set<string>();
+  let count = 0;
+  layout.sections.forEach((group, sectionIndex) => {
+    const groupPath = `sections.${sectionIndex}`;
+    if (sections.has(group.id))
+      issues.push({ path: groupPath, message: "Duplicate section ID" });
+    sections.add(group.id);
+    group.widgets.forEach((entry, index) => {
+      count++;
+      const path = `${groupPath}.widgets.${index}`;
+      const widget = getDashboardWidget(entry.widgetId);
+      if (instances.has(entry.id))
+        issues.push({ path, message: "Duplicate widget instance ID" });
+      instances.add(entry.id);
+      if (!widget?.repeatable && used.has(entry.widgetId))
+        issues.push({ path, message: "Widget cannot be repeated" });
+      used.add(entry.widgetId);
+      if (
+        !widget ||
+        widget.status !== "active" ||
+        !widget.dashboards.includes(id)
+      ) {
+        if (mode === "publish")
+          issues.push({
+            path,
+            message: "Widget unavailable for this dashboard",
+          });
+        return;
+      }
+      const { config } = entry;
+      if (
+        !widget.widths.includes(entry.width) ||
+        !widget.heights.includes(entry.height)
+      )
+        issues.push({ path, message: "Unsupported widget size" });
+      if (
+        (config.period && !widget.periods.includes(config.period)) ||
+        (config.variant && !widget.variants.includes(config.variant)) ||
+        (config.metric && !widget.metrics.includes(config.metric)) ||
+        (config.filterMode &&
+          !widget.periods.length &&
+          !widget.metrics.length) ||
+        (config.refreshSeconds !== undefined &&
+          !widget.refreshIntervals.includes(config.refreshSeconds))
+      )
+        issues.push({ path, message: "Unsupported widget setting" });
+    });
+  });
+  if (count > MAX_DASHBOARD_WIDGETS)
+    issues.push({ path: "sections", message: "Widget limit exceeded" });
+  return issues.length ? { ok: false, issues } : { ok: true, layout };
+}
