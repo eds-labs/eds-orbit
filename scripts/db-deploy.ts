@@ -300,7 +300,7 @@ try {
   await migrator.query('GRANT SELECT,INSERT ON "FinanceIssuerRelease","FinanceStockMovement","FinanceDelivery","FinanceIssuedInvoice","FinanceSubscriptionPeriod","WorkEquipmentEvent","WorkInstructionRevision" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT,UPDATE ON "FinanceSaleOffer","FinanceStockItem","FinanceSaleOrder","FinanceSaleLine","FinanceContract","FinanceContractRevision","FinanceSubscription","FinanceLicenseSeat","WorkHrGrant","WorkEmployee","WorkAttendance","WorkTimeCorrection","WorkAbsence","WorkEquipment","WorkQualityCheck","WorkQualityMeasure" TO orbit_app');
   await migrator.query('REVOKE UPDATE ON "FinanceSaleOffer", "FinanceContractRevision", "WorkTimeCorrection", "WorkQualityMeasure" FROM orbit_app');
-  await migrator.query('GRANT UPDATE ("acceptedAt","acceptedBy") ON "FinanceSaleOffer" TO orbit_app');
+  await migrator.query('GRANT UPDATE ("acceptedAt","acceptedBy","releasedAt","releasedBy","rejectedAt","rejectedBy") ON "FinanceSaleOffer" TO orbit_app');
   await migrator.query('GRANT UPDATE ("reminderState","remindedAt") ON "FinanceContractRevision" TO orbit_app');
   await migrator.query('GRANT UPDATE (state,"decidedBy","decidedAt") ON "WorkTimeCorrection" TO orbit_app');
   await migrator.query('GRANT UPDATE ("completedAt","completedBy","effectivenessAt","effectivenessBy","effectivenessEvidence") ON "WorkQualityMeasure" TO orbit_app');

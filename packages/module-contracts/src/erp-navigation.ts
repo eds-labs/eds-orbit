@@ -75,6 +75,14 @@ export const erpTargets: readonly ErpTarget[] = [
     requirements: read("sales"),
   }),
   target({
+    id: "sales-offers",
+    area: "sales",
+    routeKey: "sales-offers",
+    icon: "sales",
+    label: { en: "Offers", de: "Angebote" },
+    requirements: read("sales"),
+  }),
+  target({
     id: "sales-operations",
     area: "sales",
     routeKey: "sales",

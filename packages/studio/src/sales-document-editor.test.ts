@@ -122,7 +122,11 @@ describe("AP08.05 Sales document editor Studio registry", () => {
 
   it("rejects components that belong to another kind of Sales document", () => {
     const offer = salesOfferDraftStandardLayout("en");
-    const line = offer.nodes[0];
+    const line = offer.nodes.find(
+      (node) =>
+        node.kind === "registered" &&
+        node.componentId === salesOfferLineEditorId,
+    );
     if (line?.kind !== "registered") throw new Error("Missing line editor");
     line.componentId = salesOrderDraftLineEditorId;
     expect(
@@ -143,7 +147,10 @@ describe("AP08.05 Sales document editor Studio registry", () => {
     expect(coverage.views).toMatchObject(
       editors.map(({ view, lineEditor, totals }) => ({
         viewKey: view.key,
-        registeredModes: view.modes,
+        registeredModes:
+          view.key === salesOfferDetailStudioView.key
+            ? ["create", "edit"]
+            : view.modes,
         components: [
           {
             id: lineEditor,
@@ -195,7 +202,10 @@ describe("AP08.07 Commercial quantity Studio coverage", () => {
     expect(coverage.views).toMatchObject(
       views.map(({ view, ids }) => ({
         viewKey: view.key,
-        modes: view.modes,
+        modes:
+          view.key === salesOfferDetailStudioView.key
+            ? ["create", "edit"]
+            : view.modes,
         components: ids,
       })),
     );

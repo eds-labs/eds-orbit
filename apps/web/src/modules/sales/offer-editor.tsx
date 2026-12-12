@@ -31,6 +31,9 @@ import {
   salesOfferDetailStudioView,
   salesOfferDraftStandardLayout,
   salesOfferLineEditorId,
+  salesOfferQuickDraftStandardLayout,
+  salesOfferQuickStudioView,
+  salesOfferStudioFieldIds,
   salesOfferTotalsId,
 } from "../../../../../packages/studio/src/sales-offer-editor";
 import {
@@ -85,6 +88,12 @@ type OfferEditorProps = {
   workId: string;
   workHref: string;
   readOnly?: boolean;
+  onCancel?: () => void;
+  managed?: {
+    presentation: "quick" | "detail";
+    legacySurface?: boolean;
+    preserveDraftOnHref?: string;
+  };
   onComplete: () => void;
   save: (body: unknown) => Promise<void>;
 };
@@ -116,6 +125,8 @@ function OfferEditorForm({
   workKey,
   workHref,
   readOnly,
+  managed,
+  onCancel,
   onComplete,
   save,
   discard,
@@ -128,7 +139,10 @@ function OfferEditorForm({
   const owner = useRef<HTMLDivElement>(null);
   const customerControl = useRef<HTMLSelectElement>(null);
   const registered = useRef(false);
-  const continueAfterSave = useRef<((saved: boolean) => void) | null>(null);
+  const continueAfterSave = useRef<{
+    resolve: (saved: boolean) => void;
+    purpose?: "in-place";
+  } | null>(null);
   const [dirty, setDirty] = useWorkDraft(workKey, "dirty", false);
   const [saving, setSaving] = useWorkDraft(workKey, "saving", false);
   const [conflicted, setConflicted] = useWorkDraft(
@@ -195,15 +209,18 @@ function OfferEditorForm({
     });
   }, [work, workKey, workHref, workTitle, isDirty, saving]);
 
-  const saveForNavigation = useCallback(async () => {
-    if (stale || saving || continueAfterSave.current) return false;
-    const form = owner.current?.querySelector("form");
-    if (!form || !form.reportValidity()) return false;
-    return new Promise<boolean>((resolve) => {
-      continueAfterSave.current = resolve;
-      form.requestSubmit();
-    });
-  }, [stale, saving]);
+  const saveForNavigation = useCallback(
+    async (purpose?: "in-place") => {
+      if (stale || saving || continueAfterSave.current) return false;
+      const form = owner.current?.querySelector("form");
+      if (!form || !form.reportValidity()) return false;
+      return new Promise<boolean>((resolve) => {
+        continueAfterSave.current = { resolve, purpose };
+        form.requestSubmit();
+      });
+    },
+    [stale, saving],
+  );
   useEffect(() => {
     if (!stale) return work.attachSave(workKey, saveForNavigation);
   }, [work, workKey, stale, saveForNavigation]);
@@ -215,17 +232,25 @@ function OfferEditorForm({
     save: saveForNavigation,
     discard: stale ? () => work.reset(workKey) : discard,
     locale,
+    preserveDraftOnHref: managed?.preserveDraftOnHref,
   });
+  const quick = managed?.presentation === "quick";
+  const studioView = quick
+    ? salesOfferQuickStudioView
+    : salesOfferDetailStudioView;
+  const draftLayout = quick
+    ? salesOfferQuickDraftStandardLayout
+    : salesOfferDraftStandardLayout;
   const studio = useErpStudioLayout(
     project.id,
     features?.studioSalesWorkspaces === true,
-    salesOfferDetailStudioView,
+    studioView,
     locale,
-    salesOfferDraftStandardLayout,
+    draftLayout,
   );
   const standardLayout = useMemo(
-    () => salesOfferDraftStandardLayout(locale),
-    [locale],
+    () => draftLayout(locale),
+    [draftLayout, locale],
   );
   const activeLayout =
     studio.layout && canUseSalesOfferDraftStudioLayout(studio.layout)
@@ -237,6 +262,12 @@ function OfferEditorForm({
       : "standard";
 
   const start = offer?.snapshot;
+  const [validThrough, setValidThrough] = useWorkDraft(
+    workKey,
+    "validThrough",
+    offer?.validThrough?.slice(0, 10) ?? "",
+  );
+
   const [recentCustomers, setRecentCustomers] = useWorkDraft<
     OfferContext["customers"]
   >(workKey, "recentCustomers", []);
@@ -300,12 +331,16 @@ function OfferEditorForm({
   const defaults = useResource<CustomerOfferDefaults>(defaultsPath);
   const currentDefaults =
     defaults.path === defaultsPath && !defaults.error ? defaults.data : null;
-  const previousRecordPath = offer ? `${base}/records/offer/${offer.id}` : null;
+  const previousRecordPath =
+    offer && offer.deliveryDetails === undefined
+      ? `${base}/records/offer/${offer.id}`
+      : null;
   const previousRecord = useResource<SalesRecord>(previousRecordPath);
   const inheritedDeliveryDetails = offer
-    ? previousRecord.path === previousRecordPath && !previousRecord.error
-      ? previousRecord.data?.deliveryDetails
-      : undefined
+    ? (offer.deliveryDetails ??
+      (previousRecord.path === previousRecordPath && !previousRecord.error
+        ? previousRecord.data?.deliveryDetails
+        : undefined))
     : currentDefaults?.deliveryDefaults;
   const addressPath = reference
     ? `${base}/offer-addresses?${referenceQuery}`
@@ -438,15 +473,17 @@ function OfferEditorForm({
         offer ? L("Angebotsentwurf bearbeiten", "Edit offer draft") : "offer"
       }
       submit={
-        offer
-          ? L("Neue Angebotsfassung speichern", "Save new offer revision")
-          : L("Angebot speichern", "Save offer")
+        managed && !managed.legacySurface
+          ? L("Entwurf speichern", "Save draft")
+          : offer
+            ? L("Neue Angebotsfassung speichern", "Save new offer revision")
+            : L("Angebot speichern", "Save offer")
       }
       fields={[]}
       onSubmit={async (form) => {
         if (staleReason) throw new Error(staleReason);
         if (studio.loading) {
-          continueAfterSave.current?.(false);
+          continueAfterSave.current?.resolve(false);
           continueAfterSave.current = null;
           throw new Error(
             L("Positionen werden geladen …", "Loading line items…"),
@@ -572,6 +609,11 @@ function OfferEditorForm({
               ...(!businessTypeOverride && inheritedBusinessType
                 ? { expectedDefaultBusinessType: inheritedBusinessType }
                 : {}),
+              ...(managed && {
+                lifecycle: "draft",
+                previousOfferId: offer?.id,
+                validThrough: validThrough || null,
+              }),
               externalKey: offer?.externalKey ?? workId,
               revision: offer ? offer.revision + 1 : 1,
               snapshot: {
@@ -615,9 +657,26 @@ function OfferEditorForm({
             if (
               offer &&
               error instanceof ApiError &&
-              ["RETRY_CONFLICT", "OFFER_ALREADY_ACCEPTED"].includes(error.code)
+              [
+                "RETRY_CONFLICT",
+                "OFFER_ALREADY_ACCEPTED",
+                "OFFER_SUPERSEDED",
+                "OFFER_REVISION_CONFLICT",
+              ].includes(error.code)
             ) {
               setConflicted(true);
+              if (managed)
+                throw new Error(
+                  error.code === "OFFER_ALREADY_ACCEPTED"
+                    ? L(
+                        "Diese Angebotsfassung wurde bereits angenommen.",
+                        "This offer revision has already been accepted.",
+                      )
+                    : L(
+                        "Diese Fassung wurde inzwischen ersetzt. Prüfe die aktuelle Fassung.",
+                        "This revision has been replaced. Review the current revision.",
+                      ),
+                );
             }
             throw error;
           }
@@ -627,7 +686,12 @@ function OfferEditorForm({
           continueAfterSave.current = null;
           if (committed) {
             work.close(workKey);
-            onComplete();
+            if (
+              !managed ||
+              !continuation ||
+              continuation.purpose === "in-place"
+            )
+              onComplete();
           } else {
             setSaving(false);
             work.remember({
@@ -638,7 +702,7 @@ function OfferEditorForm({
               saving: false,
             });
           }
-          continuation?.(committed);
+          continuation?.resolve(committed);
         }
       }}
     >
@@ -648,7 +712,7 @@ function OfferEditorForm({
             <ErpStudioLayoutTools
               projectId={project.id}
               locale={locale}
-              viewKey={salesOfferDetailStudioView.key}
+              viewKey={studioView.key}
               returnTo={search ? `${pathname}?${search}` : pathname}
               active={studio.active}
             />
@@ -946,15 +1010,42 @@ function OfferEditorForm({
         <StudioLayoutRuntime
           key={layoutKey}
           layout={activeLayout}
-          view={salesOfferDetailStudioView}
+          view={studioView}
           mode={offer ? "edit" : "create"}
           locale={locale}
-          canRead={() => false}
-          canWrite={() => false}
+          canRead={(field) =>
+            Boolean(
+              managed && field.id === salesOfferStudioFieldIds.validThrough,
+            )
+          }
+          canWrite={(field) =>
+            Boolean(
+              managed &&
+              !stale &&
+              field.id === salesOfferStudioFieldIds.validThrough,
+            )
+          }
           canReadComponent={(component) =>
             component.permission === "sales.write"
           }
-          renderField={() => null}
+          renderField={(node, field) =>
+            managed && field.id === salesOfferStudioFieldIds.validThrough ? (
+              <label>
+                {node.label ?? field.label[locale]}
+                <Input
+                  name="validThrough"
+                  type="date"
+                  value={validThrough}
+                  disabled={saving}
+                  onChange={(event) => {
+                    setValidThrough(event.currentTarget.value);
+                    setDirty(true);
+                  }}
+                />
+                {node.helpText && <p className="field-hint">{node.helpText}</p>}
+              </label>
+            ) : null
+          }
           renderComponent={(_node, component) => {
             if (component.id === salesOfferTotalsId)
               return (
@@ -1108,6 +1199,22 @@ function OfferEditorForm({
         </fieldset>
       ) : (
         form
+      )}
+      {onCancel && !staleReason && (
+        <Button
+          className="mt-2"
+          type="button"
+          variant="ghost"
+          disabled={saving}
+          onClick={() =>
+            transition.run(() => {
+              work.close(workKey);
+              onCancel();
+            })
+          }
+        >
+          {L("Abbrechen", "Cancel")}
+        </Button>
       )}
       {transition.dialog}
     </div>

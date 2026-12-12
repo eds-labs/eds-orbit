@@ -165,10 +165,12 @@ export function SalesWorkTabs({
   activeKey,
   onCloseActive,
   showNewOrder = true,
+  fallbackHref,
 }: {
   activeKey?: string;
   onCloseActive?: () => void;
   showNewOrder?: boolean;
+  fallbackHref?: string;
 }) {
   const work = useSalesWork();
   const { locale } = useWorkspace();
@@ -205,7 +207,9 @@ export function SalesWorkTabs({
       const neighbor = tabs[index + 1] ?? tabs[index - 1];
       if (tab.key === activeKey) {
         onCloseActive?.();
-        router.push(neighbor?.href ?? `${orderList}?resumeOrders=1`);
+        router.push(
+          neighbor?.href ?? fallbackHref ?? `${orderList}?resumeOrders=1`,
+        );
       }
       work.close(tab.key);
       if (tab.key !== activeKey)

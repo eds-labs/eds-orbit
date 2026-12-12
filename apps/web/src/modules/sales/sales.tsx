@@ -55,6 +55,8 @@ import {
 } from "./sales-position-unit";
 import { salesUnitError } from "./sales-position-totals";
 import { SalesWorkTabs, useSalesWork } from "./work-tabs";
+import { offerRecordHref } from "./offer-links";
+import { OfferActions, OfferStatus } from "./offer-record";
 import {
   DestinationFields,
   destinationFromForm,
@@ -422,6 +424,11 @@ export function SalesView() {
         )}
       >
         <Button asChild size="sm" variant="outline">
+          <AppLink href={shell.hrefOf("sales-offers")}>
+            {L("Angebotsliste", "Offers")}
+          </AppLink>
+        </Button>
+        <Button asChild size="sm" variant="outline">
           <AppLink href={shell.hrefOf("sales-orders")}>
             {L("Auftragsliste", "Orders")}
           </AppLink>
@@ -480,6 +487,7 @@ export function SalesView() {
                 initialCustomerId={initialCustomerId}
                 workId={offerDraftId}
                 workHref={offerHref("create", offerDraftId)}
+                managed={{ presentation: "detail", legacySurface: true }}
                 onComplete={() => finishOffer("create", offerDraftId)}
                 save={(body) => act("/offers", body)}
               />
@@ -491,8 +499,12 @@ export function SalesView() {
         {visibleOffers.map((o) => {
           const current =
             o !== recoveredOffer &&
-            o.revision === latestRevisions.get(o.externalKey);
-          const canEditRevision = current && !o.acceptedAt;
+            (o.isCurrentRevision ??
+              o.revision === latestRevisions.get(o.externalKey));
+          const status =
+            o.status ??
+            (o.acceptedAt ? "accepted" : current ? "released" : "superseded");
+          const canEditRevision = current && status !== "accepted";
           return (
             <article className="panel work-stack" key={o.id}>
               <h3>
@@ -523,16 +535,21 @@ export function SalesView() {
                   />
                 </dl>
               )}
-              <p>
-                {o.acceptedAt
-                  ? L("Angenommen", "Accepted")
-                  : current
-                    ? L("Entwurf", "Draft")
-                    : L("Ersetzt", "Superseded")}
-                {o.snapshot.contentLanguage
-                  ? ` · ${o.snapshot.contentLanguage}`
-                  : ""}
-              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <OfferStatus state={status} locale={locale} />
+                {o.snapshot.contentLanguage && (
+                  <span>{o.snapshot.contentLanguage}</span>
+                )}
+                <Button asChild size="sm" variant="outline">
+                  <AppLink
+                    href={offerRecordHref(shell.hrefOf("sales-record"), {
+                      id: o.id,
+                    })}
+                  >
+                    {L("Angebot öffnen", "Open offer")}
+                  </AppLink>
+                </Button>
+              </div>
               <ul>
                 {o.snapshot.lines.map((line, position) => (
                   <li key={position} lang={o.snapshot.contentLanguage}>
@@ -558,6 +575,7 @@ export function SalesView() {
                   context={context.data}
                   workId={o.id}
                   workHref={offerHref("edit", o.id)}
+                  managed={{ presentation: "detail", legacySurface: true }}
                   active={offerRevisionId === o.id}
                   readOnly={!canEditRevision}
                   onActiveChange={(active) =>
@@ -568,7 +586,15 @@ export function SalesView() {
                   save={(body) => act("/offers", body)}
                 />
               )}
-              {write && current && !o.acceptedAt && (
+              {write && current && (
+                <OfferActions
+                  base={base}
+                  offer={{ id: o.id, status, orderId: null }}
+                  commands={["release", "reject"]}
+                  changed={data.refresh}
+                />
+              )}
+              {write && current && status === "released" && (
                 <ActionForm
                   title="accept"
                   fields={[
@@ -582,7 +608,9 @@ export function SalesView() {
                     },
                   ]}
                   submit={L("Annahme festhalten", "Record acceptance")}
-                  onSubmit={() => act(`/offers/${o.id}/accept`)}
+                  onSubmit={() =>
+                    act(`/offers/${o.id}/accept`, { confirmed: true })
+                  }
                 />
               )}{" "}
               {write &&

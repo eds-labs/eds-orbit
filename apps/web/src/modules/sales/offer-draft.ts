@@ -8,8 +8,10 @@ import {
 } from "./sales-position-values";
 import { formText as t } from "@/platform/ui/action-form";
 import type { selectedPaymentConditions } from "../../../../../packages/schemas/src/payment-conditions";
+import type { SalesDeliveryDetails } from "../../../../../packages/schemas/src/sales-delivery-details";
 import type { SalesDocumentAddresses } from "../../../../../packages/schemas/src/sales-document-addresses";
 import type { OfferContext } from "../../../../../packages/schemas/src/sales-offer-context";
+import type { SalesOfferStatus } from "../../../../../packages/schemas/src/sales-offer-list";
 import type { z } from "zod";
 import {
   offerReference,
@@ -51,6 +53,10 @@ export type Offer = {
   externalKey: string;
   revision: number;
   acceptedAt: string | null;
+  validThrough?: string | null;
+  deliveryDetails?: SalesDeliveryDetails | null;
+  status?: SalesOfferStatus;
+  isCurrentRevision?: boolean;
   snapshot: {
     recipient: { name: string; address: string; country: string };
     destination?: Destination;

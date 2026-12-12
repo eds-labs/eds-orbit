@@ -184,6 +184,13 @@ test("uses carton amounts in native Offer, Order, two deliveries and invoices", 
       exact: true,
     }),
   });
+  await offerCard
+    .getByRole("button", { name: "Release offer", exact: true })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Release offer", exact: true })
+    .getByRole("button", { name: "Confirm", exact: true })
+    .click();
   const accept = offerCard.getByRole("form", { name: "accept", exact: true });
   await accept.getByRole("checkbox").check();
   await accept

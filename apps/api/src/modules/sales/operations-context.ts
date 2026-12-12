@@ -6,6 +6,7 @@ import { isErpCountryCode } from "../../../../../packages/module-contracts/src/c
 import type { SetSnapshot } from "../../../../../packages/schemas/src/inventory-bundles.ts";
 import { DomainError } from "../../shared.ts";
 import { salesDocumentAddresses } from "../../../../../packages/schemas/src/sales-document-addresses.ts";
+import { selectedPaymentConditions } from "../../../../../packages/schemas/src/payment-conditions.ts";
 import {
   fulfilmentPositions,
   shipmentLineQuantity,
@@ -45,6 +46,14 @@ export async function orderDestination(
   return offeredDestination.parse(offer.snapshot).destination ?? null;
 }
 
+const offeredOrderContext = offeredDestination.extend({
+  recipient: z
+    .object({ name: z.string(), address: z.string(), country: z.string() })
+    .optional()
+    .catch(undefined),
+  paymentConditions: selectedPaymentConditions.optional().catch(undefined),
+});
+
 export async function orderDocumentContext(
   tx: DbTx,
   s: Scope,
@@ -56,16 +65,19 @@ export async function orderDocumentContext(
       projectId: s.projectId,
       id: order.offerId,
     },
-    select: { snapshot: true },
+    select: { snapshot: true, revision: true },
   });
   if (!offer) throw new DomainError("NOT_FOUND", 404);
-  const original = offeredDestination.parse(offer.snapshot);
+  const original = offeredOrderContext.parse(offer.snapshot);
   return {
     destination:
       order.destination == null
         ? (original.destination ?? null)
         : saleDestination.parse(order.destination),
     documentAddresses: original.documentAddresses,
+    recipient: original.recipient,
+    paymentConditions: original.paymentConditions,
+    offerRevision: offer.revision,
   };
 }
 

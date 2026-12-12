@@ -19,6 +19,7 @@ import { requireModule as requireFinance } from "./gate.ts";
 import { inModule as inFinance } from "./http.ts";
 import { READ as FINANCE_READ, WRITE as FINANCE_WRITE } from "./permissions.ts";
 import * as sales from "./service.ts";
+import { offerPhaseConfirmation } from "./offer-lifecycle.ts";
 import { offerContextView } from "../../../../../packages/schemas/src/sales-offer-context.ts";
 import {
   offerCustomerDirectory,
@@ -58,6 +59,15 @@ import {
 } from "../../../../../packages/schemas/src/sales-line.ts";
 import { previewSalesLines } from "./line-preview.ts";
 import { listSalesOrders } from "./order-list.ts";
+import {
+  salesOfferListQuery,
+  salesOfferListView,
+} from "../../../../../packages/schemas/src/sales-offer-list.ts";
+import {
+  listSalesOffers,
+  readSalesOffer,
+  salesOfferDetailView,
+} from "./offer-workspace.ts";
 export const routes: RoutesContribution = ({ app, auth }) => {
   const b = "/api/projects/:projectId/finance";
   const id = (p: { id?: string }) => z.uuid().parse(p.id);
@@ -83,6 +93,45 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       reply.header("Cache-Control", "private, no-store");
       return inFinance(auth, req, FINANCE_READ, (tx, s) =>
         listSalesOrders(tx, s, req.query),
+      );
+    },
+  );
+  const { $schema: _offersQuery, ...offersQuery } = z.toJSONSchema(
+    salesOfferListQuery,
+    { target: "draft-7", io: "input" },
+  );
+  const { $schema: _offersView, ...offersView } = z.toJSONSchema(
+    salesOfferListView,
+    { target: "draft-7" },
+  );
+  const { $schema: _offerView, ...offerView } = z.toJSONSchema(
+    salesOfferDetailView,
+    { target: "draft-7" },
+  );
+  app.get(
+    b + "/sales/offers",
+    {
+      config: { openApiResponse: "declared" },
+      schema: { querystring: offersQuery, response: { 200: offersView } },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s) =>
+        listSalesOffers(tx, s, req.query),
+      );
+    },
+  );
+  app.get(
+    b + "/sales/offers/:id",
+    {
+      config: { openApiResponse: "declared" },
+      schema: { response: { 200: offerView } },
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
+        readSalesOffer(tx, s, id(p)),
       );
     },
   );
@@ -229,10 +278,35 @@ export const routes: RoutesContribution = ({ app, auth }) => {
         sales.createOffer(tx, s, req.body),
       ),
   );
-  app.post(b + "/sales/offers/:id/accept", (req) =>
-    inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
-      sales.acceptOffer(tx, s, id(p)),
-    ),
+  const { $schema: _offerPhase, ...offerPhase } = z.toJSONSchema(
+    offerPhaseConfirmation,
+    { target: "draft-7", io: "input" },
+  );
+  for (const action of ["release", "reject"] as const) {
+    app.post(
+      b + `/sales/offers/:id/${action}`,
+      {
+        schema: { body: offerPhase },
+        validatorCompiler: () => (value) => ({ value }),
+      },
+      (req) =>
+        inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+          sales.advanceOffer(tx, s, id(p), req.body, action),
+        ),
+    );
+  }
+  app.post(
+    b + "/sales/offers/:id/accept",
+    {
+      schema: {
+        description:
+          'For a managed revision send the JSON body {"confirmed":true}. A legacy revision accepts an empty request body.',
+      },
+    },
+    (req) =>
+      inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        sales.acceptOffer(tx, s, id(p), req.body),
+      ),
   );
   app.post(b + "/sales/offers/:id/order", (req) =>
     inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>

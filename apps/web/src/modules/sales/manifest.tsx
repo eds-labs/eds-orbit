@@ -4,6 +4,7 @@ import { SalesView } from "./sales";
 import { SalesRecordView } from "./sales-record";
 import { CustomerWorkspace } from "./customer-workspace";
 import { SalesOrdersView } from "./order-workspace";
+import { SalesOffersView } from "./offer-workspace";
 export const salesWeb: WebModule = {
   id: "sales",
   optIn: true,
@@ -18,6 +19,13 @@ export const salesWeb: WebModule = {
       component: SalesView,
       legacyPaths: ["/finance/sales"],
       nav: { label: { en: "Sales", de: "Vertrieb" }, icon: Receipt, order: 0 },
+    },
+    {
+      key: "sales-offers",
+      path: "offers",
+      component: SalesOffersView,
+      navKey: "sales",
+      title: { en: "Offers", de: "Angebote" },
     },
     {
       key: "sales-orders",

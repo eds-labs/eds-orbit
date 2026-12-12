@@ -63,13 +63,16 @@ export const salesRecordView = z.object({
   currency: z.string().optional(),
   total: z.string().optional(),
   pdfAvailable: z.boolean().optional(),
-  source: salesRecordParams.extend({ reference: z.string() }).optional(),
+  source: salesRecordParams
+    .extend({ reference: z.string(), revision: z.int().positive().optional() })
+    .optional(),
   relatedDocuments: z.array(salesRelatedDocument).optional(),
   lines: z
     .array(
       line.extend({
         id: z.uuid().optional(),
         position: z.int().positive().optional(),
+        sourceOfferLineId: z.uuid().optional(),
         articleName: z.string().optional(),
         unit: z.string().optional(),
         taxBasisPoints: z.int().min(0).max(10_000).optional(),

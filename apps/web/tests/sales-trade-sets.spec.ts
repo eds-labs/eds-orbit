@@ -168,6 +168,13 @@ test("sells, picks, delivers and partially cancels a whole trade set", async ({
     quote.getByText("3 × " + bundleName, { exact: true }),
   ).toBeVisible();
   await expect(quote.getByText(partName, { exact: true })).toHaveCount(0);
+  await quote
+    .getByRole("button", { name: "Release offer", exact: true })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Release offer", exact: true })
+    .getByRole("button", { name: "Confirm", exact: true })
+    .click();
   await quote.getByRole("checkbox").check();
   await quote
     .getByRole("button", { name: "Record acceptance", exact: true })

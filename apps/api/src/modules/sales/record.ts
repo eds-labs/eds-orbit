@@ -224,7 +224,12 @@ export async function readSalesRecord(
       const offer = found(
         await tx.financeSaleOffer.findFirst({
           where: { ...tenant, id: offerId },
-          select: { id: true, externalKey: true, snapshot: true },
+          select: {
+            id: true,
+            externalKey: true,
+            snapshot: true,
+            revision: true,
+          },
         }),
       );
       const positions = await tx.financeSaleLine.findMany({
@@ -232,6 +237,7 @@ export async function readSalesRecord(
         select: {
           id: true,
           position: true,
+          sourceOfferLineId: true,
           articleName: true,
           description: true,
           quantity: true,
@@ -256,7 +262,12 @@ export async function readSalesRecord(
           order.status === "open" || order.status === "closed"
             ? order.status
             : undefined,
-        source: { kind: "offer", id: offer.id, reference: offer.externalKey },
+        source: {
+          kind: "offer",
+          id: offer.id,
+          reference: offer.externalKey,
+          revision: offer.revision,
+        },
         currency,
         earlyPaymentDiscount: paymentConditions?.term?.discount ?? undefined,
         documentAddresses,
@@ -264,10 +275,17 @@ export async function readSalesRecord(
           (await offerDeliveryDetails(tx, s, offer.id)) ?? undefined,
         relatedDocuments: await orderDocuments(tx, s, id),
         lines: positions.map(
-          ({ position, articleName, unitSnapshot, ...line }) => ({
+          ({
+            position,
+            articleName,
+            unitSnapshot,
+            sourceOfferLineId,
+            ...line
+          }) => ({
             ...line,
             ...(position >= 0 ? { position: position + 1 } : {}),
             articleName: articleName ?? undefined,
+            ...(sourceOfferLineId && { sourceOfferLineId }),
             quantity: normalizeSalesQuantity(line.quantity),
             reserved: normalizeSalesQuantity(line.reserved),
             delivered: normalizeSalesQuantity(line.delivered),

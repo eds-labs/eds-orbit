@@ -1,5 +1,13 @@
 import { requireModule } from "./gate.ts";
 import {
+  assertCurrentOffer,
+  offerIsExpired,
+  offerLifecycleStatus,
+  offerPhaseConfirmation,
+  offerScope,
+  privateOfferFields,
+} from "./offer-lifecycle.ts";
+import {
   companyReference,
   offerCompanyForPartner,
   requireCommercialPartner,
@@ -89,12 +97,14 @@ import {
   salesLineQuantity,
   salesLineUnitCode,
   salesQuantitySnapshot,
+  salesLineTotalsView,
   salesLineUnit,
 } from "../../../../../packages/schemas/src/sales-line.ts";
 import {
   salesLineAmounts,
   salesLineNet,
   salesLineTax,
+  salesLineTotals,
 } from "./line-amounts.ts";
 import { mergeSalesLineTexts } from "./line-texts.ts";
 import { salesBusinessType } from "../../../../../packages/schemas/src/sales-customer-conditions.ts";
@@ -117,7 +127,7 @@ const text = z.string().trim().min(1).max(500);
 const key = z.string().trim().min(1).max(160);
 const wholeQty = z.int().positive().max(1_000_000);
 const offerSetSnapshots = z.array(setSnapshot.nullable()).min(1).max(100);
-const omittedOfferFields = { requestHash: true, setSnapshots: true } as const;
+const omittedOfferFields = privateOfferFields;
 
 function readOfferSets(setSnapshots: unknown, lineCount: number) {
   if (setSnapshots == null) return null;
@@ -197,6 +207,7 @@ const offerDraft = offerHeader.extend({
     .max(100),
 });
 export const offerSnapshot = offerHeader.extend({
+  amounts: salesLineTotalsView.optional(),
   paymentConditions: selectedPaymentConditions.optional(),
   documentAddresses: salesDocumentAddresses.optional(),
   lines: z
@@ -355,6 +366,15 @@ export async function releaseIssuer(tx: DbTx, s: Scope, raw: unknown) {
   return row;
 }
 const offerRequestFields = {
+  lifecycle: z.literal("draft").optional(),
+  previousOfferId: z.uuid().toLowerCase().optional(),
+  validThrough: day
+    .refine(
+      (value) => !value.startsWith("0000-"),
+      "Expected a calendar year from 0001",
+    )
+    .nullable()
+    .optional(),
   externalKey: key,
   revision: z.number().int().positive(),
   paymentConditions: paymentConditionSelection.nullable().optional(),
@@ -381,6 +401,13 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
       })),
     },
   };
+  const managed = i.lifecycle === "draft";
+  if (
+    !managed &&
+    (i.previousOfferId !== undefined || i.validThrough !== undefined)
+  )
+    throw new DomainError("OFFER_WORKFLOW_REQUIRED", 422);
+  const scope = offerScope(s);
   const company =
     "customerId" in i
       ? await offerCompanyForPartner(
@@ -389,18 +416,18 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
           await nativeOfferPartnerId(tx, s, i.customerId),
         )
       : await companyReference(tx, s, i.companyId);
+  const revisionScope = {
+    ...scope,
+    externalKey: i.externalKey,
+  };
   const previous = await tx.financeSaleOffer.findFirst({
-    where: {
-      projectId: s.projectId,
-      externalKey: i.externalKey,
-      revision: i.revision,
-    },
+    where: { ...revisionScope, revision: i.revision },
   });
-  const requestHash = hash(
+  const legacyHashPayload =
     i.paymentConditions === undefined &&
-      i.expectedDefaultBusinessType === undefined &&
-      i.addressSelection === undefined &&
-      i.deliverySelection === undefined
+    i.expectedDefaultBusinessType === undefined &&
+    i.addressSelection === undefined &&
+    i.deliverySelection === undefined
       ? i.snapshot
       : {
           snapshot: i.snapshot,
@@ -412,13 +439,30 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
           ...(i.deliverySelection === undefined
             ? {}
             : { deliverySelection: i.deliverySelection }),
-        },
+        };
+  const requestHash = hash(
+    managed
+      ? {
+          content: legacyHashPayload,
+          lifecycle: i.lifecycle,
+          previousOfferId: i.previousOfferId,
+          validThrough: i.validThrough,
+        }
+      : legacyHashPayload,
   );
   if (previous) {
-    if (previous.companyId !== company.id) fail("RETRY_CONFLICT");
+    if (
+      previous.companyId !== company.id ||
+      previous.managedLifecycle !== managed
+    )
+      fail("RETRY_CONFLICT");
     if (previous.requestHash !== requestHash) {
       const previousInput = offerDraft.safeParse(previous.snapshot);
-      if (!previousInput.success || hash(previousInput.data) !== requestHash)
+      if (
+        managed ||
+        !previousInput.success ||
+        hash(previousInput.data) !== requestHash
+      )
         fail("RETRY_CONFLICT");
     }
     const {
@@ -428,27 +472,47 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
     } = previous;
     return view;
   }
+  const latest = await tx.financeSaleOffer.findFirst({
+    where: revisionScope,
+    orderBy: { revision: "desc" },
+    select: {
+      id: true,
+      companyId: true,
+      revision: true,
+      managedLifecycle: true,
+      setSnapshots: true,
+      snapshot: true,
+      validThrough: true,
+    },
+  });
   if (
     await tx.financeSaleOffer.findFirst({
-      where: {
-        projectId: s.projectId,
-        externalKey: i.externalKey,
-        acceptedAt: { not: null },
-      },
+      where: { ...revisionScope, acceptedAt: { not: null } },
+      select: { id: true },
     })
   )
     fail("OFFER_ALREADY_ACCEPTED");
+  if (managed) {
+    if (
+      i.revision !== (latest?.revision ?? 0) + 1 ||
+      i.previousOfferId !== latest?.id ||
+      (latest && latest.companyId !== company.id)
+    )
+      fail("OFFER_REVISION_CONFLICT");
+  } else if (latest?.managedLifecycle) {
+    fail("OFFER_WORKFLOW_REQUIRED");
+  }
   await requireCommercialPartner(tx, s, company.counterpartyId);
   const profile = await customerSalesProfile(tx, s, company.counterpartyId);
   if (profile?.active === false) fail("CUSTOMER_PROFILE_ARCHIVED");
   const references = offerReferences(i.snapshot.lines);
   const articleTypes = await assertOfferReferences(tx, s, references, "new");
-  const previousRevision =
-    i.revision > 1
+  const previousRevision = managed
+    ? latest
+    : i.revision > 1
       ? await tx.financeSaleOffer.findFirst({
           where: {
-            projectId: s.projectId,
-            externalKey: i.externalKey,
+            ...revisionScope,
             companyId: company.id,
             revision: { lt: i.revision },
           },
@@ -643,7 +707,11 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
       );
       const unit = line.unitCode ?? line.unit ?? prior?.unit;
       const metadata = {
-        ...(line.id && { id: line.id.toLowerCase() }),
+        ...(line.id
+          ? { id: line.id.toLowerCase() }
+          : managed
+            ? { id: randomUUID() }
+            : {}),
         ...(unit && { unit }),
         ...(discountBasisPoints !== undefined && { discountBasisPoints }),
         ...(priceSource && { priceSource }),
@@ -693,6 +761,13 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
       };
     }),
   });
+  if (managed) snapshot.amounts = salesLineTotals(snapshot);
+  const validThrough =
+    i.validThrough === undefined
+      ? latest?.validThrough
+      : i.validThrough
+        ? new Date(`${i.validThrough}T00:00:00.000Z`)
+        : null;
   const row = await tx.financeSaleOffer.create({
     data: {
       ...ids(s),
@@ -700,6 +775,7 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
       externalKey: i.externalKey,
       revision: i.revision,
       requestHash,
+      ...(managed && { managedLifecycle: true, validThrough }),
       snapshot: json(snapshot),
       ...(sets.some(Boolean) ? { setSnapshots: json(sets) } : {}),
     },
@@ -716,30 +792,16 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
   await audit(tx, s, "sales.offer.created", row.id, { revision: i.revision });
   return row;
 }
-export async function acceptOffer(tx: DbTx, s: Scope, id: string) {
-  await requireModule(tx, s);
-  const offer = found(
-    await tx.financeSaleOffer.findFirst({
-      where: { id, projectId: s.projectId },
-      omit: { requestHash: true },
-    }),
-  );
-  const { setSnapshots, ...view } = offer;
-  if (offer.acceptedAt) return view;
-  const newer = await tx.financeSaleOffer.count({
-    where: {
-      projectId: s.projectId,
-      externalKey: offer.externalKey,
-      revision: { gt: offer.revision },
-    },
-  });
-  if (newer) fail("OFFER_SUPERSEDED");
+async function assertOfferSourceEligibility(
+  tx: DbTx,
+  s: Scope,
+  offer: { companyId: string; snapshot: unknown; setSnapshots: unknown },
+) {
   const { counterpartyId } = await companyReference(tx, s, offer.companyId);
   await requireCommercialPartner(tx, s, counterpartyId);
   const profile = await customerSalesProfile(tx, s, counterpartyId);
   if (profile?.active === false) fail("CUSTOMER_PROFILE_ARCHIVED");
-  // Acceptance converts an offer draft into a commitment. The portal already
-  // authorized its exact offer for external buyers without Inventory roles.
+  // Recheck the current customer and Sales eligibility without replacing any frozen terms.
   const { lines, destination } = offerSnapshot.parse(offer.snapshot);
   const articleTypes = await assertOfferReferences(
     tx,
@@ -747,7 +809,7 @@ export async function acceptOffer(tx: DbTx, s: Scope, id: string) {
     offerReferences(lines),
     "accept",
   );
-  const sets = readOfferSets(setSnapshots, lines.length);
+  const sets = readOfferSets(offer.setSnapshots, lines.length);
   let referenceIndex = 0;
   for (const [position, line] of lines.entries()) {
     const articleType = lineReference(line)
@@ -775,11 +837,90 @@ export async function acceptOffer(tx: DbTx, s: Scope, id: string) {
   } catch {
     throw new DomainError("OFFER_TEXT_PDF_UNSUPPORTED", 422);
   }
+  return { lines, sets, destination };
+}
+
+export async function advanceOffer(
+  tx: DbTx,
+  s: Scope,
+  id: string,
+  raw: unknown,
+  action: "release" | "reject",
+) {
+  await requireModule(tx, s);
+  const offer = await tx.financeSaleOffer.findFirst({
+    where: { ...offerScope(s), id },
+    omit: { requestHash: true },
+  });
+  if (!offer) throw new DomainError("NOT_FOUND", 404);
+  const { setSnapshots: _setSnapshots, ...view } = offer;
+  offerPhaseConfirmation.parse(raw);
+  if (action === "reject" && offer.rejectedAt) return view;
+  await assertCurrentOffer(tx, s, offer);
+  if (offer.acceptedAt) throw new DomainError("OFFER_ALREADY_ACCEPTED", 409);
+  if (offer.rejectedAt) throw new DomainError("OFFER_REJECTED", 409);
+
+  const recordedRelease = !offer.managedLifecycle || offer.releasedAt !== null;
+  if (action === "release" && recordedRelease) return view;
+  if (action === "reject" && !recordedRelease)
+    throw new DomainError("OFFER_NOT_RELEASED", 409);
+  const now = new Date();
+  if (offerIsExpired(offer, now)) throw new DomainError("OFFER_EXPIRED", 409);
+  if (action === "release") await assertOfferSourceEligibility(tx, s, offer);
+
+  const updated = await tx.financeSaleOffer.update({
+    where: { id, ...offerScope(s) },
+    data:
+      action === "release"
+        ? { releasedAt: now, releasedBy: s.userId }
+        : { rejectedAt: now, rejectedBy: s.userId },
+    omit: privateOfferFields,
+  });
+  await audit(
+    tx,
+    s,
+    `sales.offer.${action === "release" ? "released" : "rejected"}`,
+    id,
+    {
+      revision: offer.revision,
+    },
+  );
+  return updated;
+}
+
+export async function acceptOffer(
+  tx: DbTx,
+  s: Scope,
+  id: string,
+  raw?: unknown,
+) {
+  await requireModule(tx, s);
+  const offer = found(
+    await tx.financeSaleOffer.findFirst({
+      where: { ...offerScope(s), id },
+      omit: { requestHash: true },
+    }),
+  );
+  if (offer.managedLifecycle) offerPhaseConfirmation.parse(raw);
+  if (offer.acceptedAt) {
+    const { setSnapshots: _setSnapshots, ...view } = offer;
+    return view;
+  }
+  await assertCurrentOffer(tx, s, offer);
+  if (offer.rejectedAt) fail("OFFER_REJECTED");
+  if (offer.managedLifecycle && !offer.releasedAt) fail("OFFER_NOT_RELEASED");
+  const now = new Date();
+  if (offerIsExpired(offer, now)) fail("OFFER_EXPIRED");
+  const { lines, sets, destination } = await assertOfferSourceEligibility(
+    tx,
+    s,
+    offer,
+  );
   await assertOfferedRegulations(tx, s, "accept", id, lines, sets, destination);
   if (sets?.some(Boolean)) await enableSetSalesWrites(tx);
   const accepted = await tx.financeSaleOffer.update({
-    where: { id },
-    data: { acceptedAt: new Date(), acceptedBy: s.userId },
+    where: { id, ...offerScope(s) },
+    data: { acceptedAt: now, acceptedBy: s.userId },
     omit: omittedOfferFields,
   });
   await audit(tx, s, "sales.offer.accepted", id, { revision: offer.revision });
@@ -815,14 +956,15 @@ export async function createOrder(tx: DbTx, s: Scope, offerId: string) {
   await requireModule(tx, s);
   const offer = found(
     await tx.financeSaleOffer.findFirst({
-      where: { id: offerId, projectId: s.projectId },
+      where: { ...offerScope(s), id: offerId },
     }),
   );
   if (!offer.acceptedAt) fail("OFFER_NOT_ACCEPTED");
   const existing = await tx.financeSaleOrder.findFirst({
-    where: { projectId: s.projectId, offerId },
+    where: { ...offerScope(s), offerId },
   });
   if (existing) return orderView(tx, s, existing.id);
+  await assertCurrentOffer(tx, s, offer);
   const snapshot = offerSnapshot.parse(offer.snapshot);
   const sets = readOfferSets(offer.setSnapshots, snapshot.lines.length);
   await assertOfferedRegulations(
@@ -849,7 +991,7 @@ export async function createOrder(tx: DbTx, s: Scope, offerId: string) {
     data: snapshot.lines.map(
       (
         {
-          id: _sourceLineId,
+          id: sourceOfferLineId,
           unit: _sourceUnit,
           unitCode: _sourceUnitCode,
           unitSnapshot,
@@ -873,6 +1015,7 @@ export async function createOrder(tx: DbTx, s: Scope, offerId: string) {
             ? { setVersionId: set.versionId, setSnapshot: json(set) }
             : {}),
           orderId: order.id,
+          ...(sourceOfferLineId && { sourceOfferLineId }),
           position,
         };
       },
@@ -1611,16 +1754,38 @@ export async function offerLineCatalog(tx: DbTx, s: Scope) {
 }
 
 export async function salesOverview(tx: DbTx, s: Scope) {
-  const where = { projectId: s.projectId };
+  const where = offerScope(s);
   const catalog = await offerLineCatalog(tx, s);
+  const offers = await tx.financeSaleOffer.findMany({
+    where,
+    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+    take: 100,
+    omit: omittedOfferFields,
+  });
+  const latest = await tx.financeSaleOffer.groupBy({
+    by: ["externalKey"],
+    where: {
+      ...where,
+      externalKey: {
+        in: [...new Set(offers.map(({ externalKey }) => externalKey))],
+      },
+    },
+    _max: { revision: true },
+  });
+  const revisions = new Map(
+    latest.map(({ externalKey, _max }) => [externalKey, _max.revision]),
+  );
+  const asOf = new Date();
   return {
     ...catalog,
     contentLanguages: await offerContentLanguages(tx, s),
-    offers: await tx.financeSaleOffer.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      take: 100,
-      omit: omittedOfferFields,
+    offers: offers.map((offer) => {
+      const current = revisions.get(offer.externalKey) === offer.revision;
+      return {
+        ...offer,
+        status: offerLifecycleStatus(offer, !current, asOf),
+        isCurrentRevision: current,
+      };
     }),
     orders: await Promise.all(
       (

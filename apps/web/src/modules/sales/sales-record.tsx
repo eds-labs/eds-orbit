@@ -31,6 +31,8 @@ import { OrderDraftRoute } from "./order-draft";
 import { SalesQuantityBasis } from "./sales-position-unit";
 import { displaySalesQuantity } from "./sales-position-values";
 import { SalesWorkTabs } from "./work-tabs";
+import { SalesOfferDetailRoute } from "./offer-record";
+import { resumeOffers } from "./offer-links";
 
 const labels = {
   de: {
@@ -138,6 +140,19 @@ export function SalesRecordView() {
       document.removeEventListener("visibilitychange", updateVisibility);
   }, []);
 
+  const createOffer =
+    search.get("kind") === "offer" && mode === "create" && !search.has("id");
+  if (createOffer || (selected.success && selected.data.kind === "offer")) {
+    return (
+      <SalesOfferDetailRoute
+        id={selected.success ? selected.data.id : undefined}
+        workId={workId}
+        editing={createOffer || mode === "edit"}
+        resume={search.get(resumeOffers) === "1"}
+        allowed={Boolean(allowed && (!createOffer || write))}
+      />
+    );
+  }
   const copy = labels[locale];
   const returnToOrders =
     (draftEditor || (selected.success && selected.data.kind === "order")) &&

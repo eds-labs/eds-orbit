@@ -15,10 +15,15 @@ import { fullArticleStudioComponentIds } from "../../../packages/studio/src/inve
 import { changeStudioLayoutType, migrateStudioLayout, walkStudioNodes } from "../../../packages/studio/src/layout.ts";
 import {
   canUseSalesOfferDraftStudioLayout,
+  canUseSalesOfferRecordStudioLayout,
   salesOfferDetailStudioView,
+  salesOfferDraftStandardLayout,
   salesOfferLineEditorId,
+  salesOfferQuickStandardLayout,
+  salesOfferQuickStudioView,
   salesOfferTotalsId,
 } from "../../../packages/studio/src/sales-offer-editor.ts";
+import { salesOfferListTable } from "../../../packages/studio/src/sales-offer-list.ts";
 import {
   canUseSalesOrderDraftStudioLayout,
   salesOrderDraftAddressEditorId,
@@ -877,27 +882,30 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         const detail = `/studio/views/${salesOrderDetailStudioView.key}`;
         const quick = `/studio/views/${salesOrderQuickStudioView.key}`;
         const offer = `/studio/views/${salesOfferDetailStudioView.key}`;
+        const offerQuick = `/studio/views/${salesOfferQuickStudioView.key}`;
+        const offerTable = `/studio/tables/${salesOfferListTable.id}`;
         const list = await response(request("/studio/views"));
         expect(list.views.map(({ key }: { key: string }) => key).sort()).toEqual([
           salesOfferDetailStudioView.key,
+          salesOfferQuickStudioView.key,
           salesOrderDetailStudioView.key,
           salesOrderQuickStudioView.key,
         ]);
         expect(await response(request(offer))).toMatchObject({
           definition: {
-            modes: ["create", "edit"],
-            complexComponents: [
-              {
+            modes: [...salesOfferDetailStudioView.modes],
+            complexComponents: expect.arrayContaining([
+              expect.objectContaining({
                 id: salesOfferLineEditorId,
                 permission: "sales.write",
                 preview: "synthetic",
-              },
-              {
+              }),
+              expect.objectContaining({
                 id: salesOfferTotalsId,
                 permission: "sales.write",
                 preview: "synthetic",
-              },
-            ],
+              }),
+            ]),
           },
         });
         const offerStandard = salesOfferDetailStudioView.standardLayout;
@@ -909,9 +917,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         await response(active(offer, project, "outsider"), 404, "NOT_FOUND");
         await response(active(offer, foreign), 404, "NOT_FOUND");
         await response(active(offer, disabled), 404, "MODULE_DISABLED");
+        const historical = salesOfferDraftStandardLayout("en");
         const offerLayout = {
-          ...offerStandard,
-          nodes: [...offerStandard.nodes].reverse(),
+          ...historical,
+          nodes: [...historical.nodes]
+            .filter(({ kind }) => kind === "registered")
+            .reverse(),
         };
         const wrongDocument = structuredClone(offerLayout);
         const wrongComponent = wrongDocument.nodes[0];
@@ -943,6 +954,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         expect(canUseSalesOfferDraftStudioLayout(offerPublication.layout)).toBe(
           true,
         );
+        expect(canUseSalesOfferRecordStudioLayout(offerPublication.layout)).toBe(
+          false,
+        );
         expect(await response(active(offer, sibling))).toMatchObject({
           source: "standard",
           layout: offerStandard,
@@ -954,6 +968,52 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           source: "standard",
           layout: offerStandard,
         });
+
+        const offerQuickLayout = salesOfferQuickStandardLayout("en");
+        const offerQuickTabs = offerQuickLayout.nodes[0];
+        if (offerQuickTabs?.kind !== "tabs")
+          throw new Error("Missing Offer Quick tabs");
+        const offerQuickOverview = offerQuickTabs.children.find(
+          ({ id }) => id === "overview",
+        );
+        if (offerQuickOverview?.kind !== "tab")
+          throw new Error("Missing Offer Quick overview");
+        offerQuickOverview.title = "Synthetic offer quick overview";
+        const offerTableLayout = {
+          ...salesOfferListTable.standardLayout,
+          columns: salesOfferListTable.standardLayout.columns.map((column) =>
+            column.id === "validThrough" ? { ...column, visible: false } : column,
+          ),
+        };
+        expect(await response(active(offerQuick))).toMatchObject({
+          source: "standard",
+          layout: salesOfferQuickStudioView.standardLayout,
+        });
+        expect(await response(active(offerTable))).toMatchObject({
+          source: "standard",
+          layout: salesOfferListTable.standardLayout,
+        });
+        for (const [path, layout] of [
+          [offerQuick, offerQuickLayout],
+          [offerTable, offerTableLayout],
+        ] as const) {
+          await response(active(path, project, "viewer"), 403, "FORBIDDEN");
+          await response(active(path, foreign), 404, "NOT_FOUND");
+          await response(active(path, disabled), 404, "MODULE_DISABLED");
+          const draft = await response(
+            request(path + "/draft", "PUT", { expectedRevision: 0, layout }),
+          );
+          await response(
+            request(path + "/publish", "POST", { expectedRevision: draft.revision }),
+          );
+          expect(await response(active(path))).toMatchObject({
+            source: "published",
+            layout,
+          });
+          expect(await response(active(path, sibling))).toMatchObject({
+            source: "standard",
+          });
+        }
 
         const views = [
           { path: quick, view: salesOrderQuickStudioView, section: "positions" },
@@ -1173,6 +1233,18 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
                   source: "configuration",
                   configuration: offerLayout,
                 },
+                {
+                  viewKey: salesOfferQuickStudioView.key,
+                  kind: "form",
+                  source: "configuration",
+                  configuration: offerQuickLayout,
+                },
+                {
+                  viewKey: salesOfferListTable.viewKey,
+                  kind: "table",
+                  source: "configuration",
+                  configuration: offerTableLayout,
+                },
               ],
             },
           }),
@@ -1184,6 +1256,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         );
         expect(await response(active(offer, project, "editor"))).toMatchObject({
           layout: offerLayout,
+          profile: { level: "project-profile", profileId: managed.id },
+        });
+        expect(await response(active(offerQuick, project, "editor"))).toMatchObject({
+          layout: offerQuickLayout,
+          profile: { level: "project-profile", profileId: managed.id },
+        });
+        expect(await response(active(offerTable, project, "editor"))).toMatchObject({
+          layout: offerTableLayout,
           profile: { level: "project-profile", profileId: managed.id },
         });
         const activeDraft = await response(active(detail, project, "editor"));
@@ -1206,7 +1286,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             role: "none",
           },
         });
-        const salesPaths = [...views.map(({ path }) => path), offer];
+        const salesPaths = [...views.map(({ path }) => path), offer, offerQuick, offerTable];
         for (const path of salesPaths) {
           await response(
             active(path, project, "editor"),
@@ -1245,6 +1325,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           canEdit: false,
           layout: offerLayout,
         });
+        for (const path of [offerQuick, offerTable]) {
+          expect(await response(active(path))).toMatchObject({ canEdit: false });
+          await response(request(path), 403, "STUDIO_ENTITLEMENT_REQUIRED");
+        }
         expect(await response(request("/studio/views"))).toEqual({ views: [] });
         await response(request(offer), 403, "STUDIO_ENTITLEMENT_REQUIRED");
         await response(request(quick), 403, "STUDIO_ENTITLEMENT_REQUIRED");

@@ -3545,6 +3545,12 @@ setSnapshots Json?
 requestHash String?
 acceptedAt DateTime? @db.Timestamptz(3)
 acceptedBy String?
+managedLifecycle Boolean @default(false)
+releasedAt DateTime? @db.Timestamptz(3)
+releasedBy String?
+rejectedAt DateTime? @db.Timestamptz(3)
+rejectedBy String?
+validThrough DateTime? @db.Date
 @@unique([projectId, id])
 @@unique([projectId, externalKey, revision])
 }
@@ -4582,6 +4588,7 @@ workspaceId String @db.Uuid
 projectId String @db.Uuid
 createdAt DateTime @default(now()) @db.Timestamptz(3)
 orderId String @db.Uuid
+sourceOfferLineId String? @db.Uuid
 itemId String? @db.Uuid
 articleId String? @db.Uuid
 position Int

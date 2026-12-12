@@ -341,8 +341,8 @@ export function CustomerPortal({ projectId }: { projectId: string }) {
                 ) : !item.current ? (
                   <p>
                     {L(
-                      "Diese Angebotsfassung wurde ersetzt.",
-                      "This offer version has been replaced.",
+                      "Diese Angebotsfassung steht nicht mehr zur Annahme bereit.",
+                      "This offer version is no longer available for acceptance.",
                     )}
                   </p>
                 ) : (

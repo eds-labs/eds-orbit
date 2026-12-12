@@ -147,6 +147,15 @@ test("accepts five, delivers and invoices three, repeats Finance handoff and exe
   await expect(
     page.getByText("Superseded · fr", { exact: true }),
   ).toBeVisible();
+  await page
+    .getByRole("article")
+    .filter({ hasText: revisedText })
+    .getByRole("button", { name: "Release offer", exact: true })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Release offer", exact: true })
+    .getByRole("button", { name: "Confirm", exact: true })
+    .click();
   const acceptance = page
     .getByRole("form", { name: "accept", exact: true })
     .last();

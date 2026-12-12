@@ -10,6 +10,7 @@ import {
   articleStockTable,
   partnerListTable,
 } from "../../../packages/studio/src/table-references.ts";
+import { salesOfferListTable } from "../../../packages/studio/src/sales-offer-list.ts";
 import { salesOrderListTable } from "../../../packages/studio/src/sales-order-list.ts";
 import { makeAuth } from "../src/auth.ts";
 import {
@@ -528,8 +529,25 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             },
           });
 
-        expect(await response(call(studio))).toMatchObject({
-          tables: [{ id: definition.id, key: definition.viewKey }],
+        const discovered = await response(call(studio));
+        expect(discovered.tables).toHaveLength(2);
+        expect(discovered.tables).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              id: definition.id,
+              key: definition.viewKey,
+            }),
+            expect.objectContaining({
+              id: salesOfferListTable.id,
+              key: salesOfferListTable.viewKey,
+            }),
+          ]),
+        );
+        expect(
+          await response(call(`${studio}/${salesOfferListTable.id}/active`)),
+        ).toMatchObject({
+          source: "standard",
+          layout: salesOfferListTable.standardLayout,
         });
         expect(await response(call("/modules"))).toMatchObject({
           features: {

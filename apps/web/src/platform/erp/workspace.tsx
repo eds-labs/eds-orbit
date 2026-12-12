@@ -197,6 +197,7 @@ export function ErpRouteWorkspace({
   const localByDefault =
     route.key === "inventory-article" ||
     route.key === "sales-orders" ||
+    route.key === "sales-offers" ||
     (route.key === "inventory" && params.get("view") === "categories") ||
     (!params.get("erpView") && route.key !== erpDashboard.routeKey) ||
     [
