@@ -42,6 +42,18 @@ import {
   readInvoiceDraftContext,
 } from "./invoice-drafts.ts";
 import {
+  salesInvoiceIssueBookInput,
+  salesInvoiceIssueInput,
+  salesInvoiceIssueOptions,
+  salesInvoiceIssuePreview,
+  salesInvoiceIssueReceipt,
+} from "../../../../../packages/schemas/src/sales-invoice-issue.ts";
+import {
+  issueInvoiceDraft,
+  previewInvoiceIssue,
+  readInvoiceIssueOptions,
+} from "./invoice-issuance.ts";
+import {
   salesProcurementOptionsView,
   salesProcurementParams,
   salesProcurementReference,
@@ -1193,6 +1205,41 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     ),
   );
   const invoiceDrafts = b + "/sales/invoice-drafts";
+  app.get(
+    invoiceDrafts + "/:id/issue-options",
+    {
+      config: { openApiResponse: "declared" },
+      schema: { response: { 200: salesContract(salesInvoiceIssueOptions, "output") } },
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        readInvoiceIssueOptions(tx, s, id(p).toLowerCase()),
+      );
+    },
+  );
+  for (const [action, input, output, handle] of [
+    ["issue-preview", salesInvoiceIssueInput, salesInvoiceIssuePreview, previewInvoiceIssue],
+    ["issue", salesInvoiceIssueBookInput, salesInvoiceIssueReceipt, issueInvoiceDraft],
+  ] as const) {
+    app.post(
+      invoiceDrafts + "/:id/" + action,
+      {
+        config: { openApiResponse: "declared" },
+        schema: {
+          body: salesContract(input, "input"),
+          response: { 200: salesContract(output, "output") },
+        },
+        validatorCompiler: () => (value) => ({ value }),
+      },
+      (req, reply) => {
+        reply.header("Cache-Control", "private, no-store");
+        return inFinance<unknown>(auth, req, FINANCE_WRITE, (tx, s, p) =>
+          handle(tx, s, id(p).toLowerCase(), req.body),
+        );
+      },
+    );
+  }
   app.post(
     invoiceDrafts,
     {

@@ -6,6 +6,7 @@ import {
   salesInvoiceDetailDraftStandardLayout,
   salesInvoiceDetailStandardLayout,
   salesInvoiceDetailStudioView,
+  salesInvoiceFieldIds,
   salesInvoiceListTable,
   salesInvoiceQuickDraftStandardLayout,
   salesInvoiceQuickStandardLayout,
@@ -44,6 +45,22 @@ describe("Sales invoice Studio views", () => {
             field.readOnlyIn.includes("view"),
         ),
       ).toBe(true);
+      for (const id of [
+        salesInvoiceFieldIds.documentStatus,
+        salesInvoiceFieldIds.accountingStatus,
+      ]) {
+        expect(view.fields.find((field) => field.id === id)).toMatchObject({
+          modes: ["view"],
+          readOnlyIn: ["view"],
+          readPermission: "sales.read",
+          writePermission: null,
+        });
+        expect([...walkStudioNodes(view.standardLayout.nodes)]).toContainEqual(
+          expect.objectContaining({
+            node: expect.objectContaining({ fieldId: id }),
+          }),
+        );
+      }
       expect(
         view.complexComponents.find(
           ({ id }) => id === salesInvoiceComponentIds.allocations,
@@ -107,18 +124,21 @@ describe("Sales invoice Studio views", () => {
     },
   );
 
-  it("rejects a business action in an invoice layout", () => {
-    const layout = salesInvoiceDetailStandardLayout("en");
-    const component = [...walkStudioNodes(layout.nodes)].find(
-      ({ node }) => node.kind === "registered",
-    )?.node;
-    if (component?.kind !== "registered")
-      throw new Error("Missing registered invoice component");
-    component.componentId = "sales.invoice.issue";
-    expect(
-      validateStudioLayout(salesInvoiceDetailStudioView, layout, "publish").ok,
-    ).toBe(false);
-  });
+  it.each(["sales.invoice.issue", "sales.invoice.finance-handoff"])(
+    "rejects the native business action %s in an invoice layout",
+    (actionId) => {
+      const layout = salesInvoiceDetailStandardLayout("en");
+      const component = [...walkStudioNodes(layout.nodes)].find(
+        ({ node }) => node.kind === "registered",
+      )?.node;
+      if (component?.kind !== "registered")
+        throw new Error("Missing registered invoice component");
+      component.componentId = actionId;
+      expect(
+        validateStudioLayout(salesInvoiceDetailStudioView, layout, "publish").ok,
+      ).toBe(false);
+    },
+  );
 
   it("shares the authorized server filters and keeps the invoice reference visible", () => {
     expect(studioTableRegistry.get("sales.invoices")).toBe(

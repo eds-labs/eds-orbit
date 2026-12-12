@@ -1712,6 +1712,22 @@ function hasBillableAmount(
   );
 }
 
+export async function nextSalesInvoiceNumber(
+  tx: DbTx,
+  s: Scope,
+  issueDate: string,
+) {
+  const prefix = `INV-${issueDate.slice(0, 4)}-`;
+  const count = await tx.financeIssuedInvoice.count({
+    where: {
+      workspaceId: s.workspaceId,
+      projectId: s.projectId,
+      number: { startsWith: prefix },
+    },
+  });
+  return prefix + String(count + 1).padStart(6, "0");
+}
+
 export async function issueDelivery(
   tx: DbTx,
   s: Scope,
@@ -1840,7 +1856,7 @@ export async function issueDelivery(
       allocation: [],
     };
   });
-  const number = `INV-${i.issueDate.slice(0, 4)}-${String(1 + (await tx.financeIssuedInvoice.count({ where: { projectId: s.projectId, number: { startsWith: `INV-${i.issueDate.slice(0, 4)}-` } } }))).padStart(6, "0")}`;
+  const number = await nextSalesInvoiceNumber(tx, s, i.issueDate);
   const issuedId = randomUUID();
   const bookingInput = {
     kind: "invoice" as const,

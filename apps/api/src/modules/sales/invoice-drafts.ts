@@ -42,6 +42,7 @@ const draftSelect = {
   snapshot: true,
   version: true,
   status: true,
+  issuedInvoiceId: true,
   createdAt: true,
   updatedAt: true,
 } as const satisfies Prisma.SalesInvoiceDraftSelect;
@@ -67,6 +68,7 @@ async function resolveContext(tx: DbTx, s: Scope, deliveryId: string) {
       orderId: true,
       orderRevision: true,
       externalKey: true,
+      deliveredOn: true,
       lines: true,
     },
   });
@@ -167,7 +169,10 @@ async function resolveContext(tx: DbTx, s: Scope, deliveryId: string) {
       sourceDraftLineId: true,
       setSnapshot: true,
       unitSnapshot: true,
+      articleId: true,
       articleName: true,
+      salesDescription: true,
+      categoryId: true,
       description: true,
       delivered: true,
       unitNet: true,
@@ -313,7 +318,12 @@ async function resolveContext(tx: DbTx, s: Scope, deliveryId: string) {
     sourceStatus: unverified ? "historical_source_uncertain" : "ready",
     lines: lines.map(({ line }) => line),
   });
-  return { context, saleLines: byLine };
+  return {
+    context,
+    saleLines: byLine,
+    original: first.frozen,
+    deliveredOn: delivery.deliveredOn.toISOString().slice(0, 10),
+  };
 }
 
 export async function readInvoiceDraftContext(
@@ -325,13 +335,10 @@ export async function readInvoiceDraftContext(
   return (await resolveContext(tx, s, deliveryId)).context;
 }
 
-async function prepare(
-  tx: DbTx,
-  s: Scope,
-  deliveryId: string,
+function prepareSelection(
+  { context, saleLines }: Awaited<ReturnType<typeof resolveContext>>,
   input: SalesInvoiceDraftProposal,
-): Promise<SalesInvoiceDraftPreview> {
-  const { context, saleLines } = await resolveContext(tx, s, deliveryId);
+): SalesInvoiceDraftPreview {
   if (context.currency !== input.currency)
     throw new DomainError("SALES_INVOICE_DRAFT_CURRENCY_MISMATCH", 409);
   if (context.sourceStatus !== "ready")
@@ -397,6 +404,59 @@ async function prepare(
   return { context, lines, totals };
 }
 
+async function prepare(
+  tx: DbTx,
+  s: Scope,
+  deliveryId: string,
+  input: SalesInvoiceDraftProposal,
+) {
+  return prepareSelection(await resolveContext(tx, s, deliveryId), input);
+}
+
+export async function readInvoiceDraftIssuanceSource(
+  tx: DbTx,
+  s: Scope,
+  draft: Pick<DraftRow, "deliveryId" | "snapshot">,
+) {
+  const changed = () =>
+    new DomainError("SALES_INVOICE_ISSUE_SOURCE_CHANGED", 409);
+  const stored = salesInvoiceDraftSnapshot.safeParse(draft.snapshot);
+  if (!stored.success || stored.data.deliveryId !== draft.deliveryId)
+    throw changed();
+
+  try {
+    const source = await resolveContext(tx, s, draft.deliveryId);
+    const snapshot = freeze(
+      prepareSelection(source, {
+        currency: stored.data.currency,
+        lines: stored.data.lines.map(({ lineId, quantity }) => ({
+          lineId,
+          quantity,
+        })),
+      }),
+    );
+    if (hash(snapshot) !== hash(stored.data)) throw changed();
+    return { ...source, snapshot };
+  } catch (error) {
+    if (
+      error instanceof DomainError &&
+      [
+        "NOT_FOUND",
+        "SALES_INVOICE_DRAFT_SOURCE_UNAVAILABLE",
+        "SALES_INVOICE_DRAFT_SOURCE_UNVERIFIED",
+        "SALES_INVOICE_DRAFT_CURRENCY_MISMATCH",
+        "SALES_INVOICE_DRAFT_QUANTITY_UNAVAILABLE",
+        "ORDER_REVISION_NOT_FOUND",
+        "ORDER_REVISION_DOCUMENT_INVALID",
+        "NONREPRESENTABLE_INTEGER_BASE_QUANTITY",
+        "SET_STOCK_QUANTITY_EXCEEDED",
+      ].includes(error.code)
+    )
+      throw changed();
+    throw error;
+  }
+}
+
 export async function previewInvoiceDraft(
   tx: DbTx,
   s: Scope,
@@ -429,6 +489,7 @@ function view(row: DraftRow) {
     id: row.id,
     version: row.version,
     status: row.status,
+    ...(row.issuedInvoiceId && { issuedInvoiceId: row.issuedInvoiceId }),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   });
@@ -508,7 +569,9 @@ export async function readInvoiceDraft(tx: DbTx, s: Scope, id: string) {
 
 function assertEditable(row: DraftRow, expectedVersion: number) {
   if (row.version !== expectedVersion) throw conflict();
-  if (row.status !== "draft")
+  if (row.status === "issued")
+    throw new DomainError("SALES_INVOICE_DRAFT_ALREADY_ISSUED", 409);
+  if (row.status === "discarded")
     throw new DomainError("SALES_INVOICE_DRAFT_DISCARDED", 409);
   if (row.version >= 2_147_483_647) throw conflict();
 }

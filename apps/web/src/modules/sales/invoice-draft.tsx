@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, Save } from "lucide-react";
+import { ExternalLink, FileCheck2, Save } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -38,6 +38,10 @@ import {
   type SalesInvoiceDraftPreview,
   type SalesInvoiceDraftProposal,
 } from "../../../../../packages/schemas/src/sales-invoice-draft";
+import type {
+  SalesInvoiceIssueBookInput,
+  SalesInvoiceIssueReceipt,
+} from "../../../../../packages/schemas/src/sales-invoice-issue";
 import { walkStudioNodes } from "../../../../../packages/studio/src/layout";
 import {
   salesInvoiceComponentIds,
@@ -49,6 +53,12 @@ import {
 } from "../../../../../packages/studio/src/sales-invoices";
 import { useFinanceAccess } from "./access";
 import { financePath } from "./api";
+import {
+  InvoiceIssueDialog,
+  readInvoiceIssueAttempt,
+  storeInvoiceIssueAttempt,
+} from "./invoice-issue";
+import { invoiceRecordHref } from "./invoice-record";
 import {
   displaySalesQuantity,
   parsePositionQuantity,
@@ -210,7 +220,7 @@ function InvoiceDraftEditor({
   initial: SalesInvoiceDraft | null;
   base: string;
 }) {
-  const { locale, project } = useWorkspace();
+  const { identity, locale, project } = useWorkspace();
   const { features, hrefOf } = useShell();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -232,6 +242,19 @@ function InvoiceDraftEditor({
     undefined,
   );
   const [saving, setSaving] = useState(false);
+  const [issueOpen, setIssueOpen] = useState(false);
+  const [issueBusy, setIssueBusy] = useState(false);
+  const issueStorageKey = (draftId: string) =>
+    ["sales:invoice-issue", identity.user.id, project.id, draftId].join(":");
+  const [attempt, setAttempt] = useWorkDraft<SalesInvoiceIssueBookInput | null>(
+    workKey,
+    "issueAttempt",
+    () =>
+      initial?.status === "draft"
+        ? readInvoiceIssueAttempt(issueStorageKey(initial.id))
+        : null,
+  );
+  const busy = saving || issueBusy;
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [conflict, setConflict] = useState(false);
@@ -245,10 +268,15 @@ function InvoiceDraftEditor({
   const lock = useRef(false);
   const summary = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const closed = saved?.status === "discarded";
-  const canWrite = write && !closed;
+  const issued = saved?.status === "issued";
+  const closed = Boolean(saved && saved.status !== "draft");
+  const canWrite = write && !closed && !attempt;
   const recordHref = hrefOf("sales-record");
   const listHref = `${hrefOf("sales-invoices")}?resumeInvoices=1`;
+  const issuedHref =
+    issued && saved?.issuedInvoiceId
+      ? invoiceRecordHref(recordHref, saved.issuedInvoiceId, true)
+      : undefined;
   const activeHref = params.size ? `${pathname}?${params}` : pathname;
   const persistedHref = saved
     ? draftHref(recordHref, saved.id, true)
@@ -355,7 +383,7 @@ function InvoiceDraftEditor({
       href: persistedHref ?? activeHref,
       title,
       dirty,
-      saving,
+      saving: busy,
     });
   }, [
     activeHref,
@@ -363,7 +391,7 @@ function InvoiceDraftEditor({
     dirty,
     persistedHref,
     quick,
-    saving,
+    busy,
     title,
     work,
     workKey,
@@ -397,6 +425,7 @@ function InvoiceDraftEditor({
       !payload ||
       !canWrite ||
       conflict ||
+      issueOpen ||
       lock.current ||
       contextResource.loading
     )
@@ -448,7 +477,7 @@ function InvoiceDraftEditor({
 
   const transition = useRecordTransition({
     dirty: canWrite && dirty,
-    saving,
+    saving: busy,
     save: async () => Boolean(await save()),
     discard: discardLocal,
     locale,
@@ -505,6 +534,27 @@ function InvoiceDraftEditor({
     } finally {
       lock.current = false;
       setSaving(false);
+    }
+  }
+
+  function rememberIssue(request: SalesInvoiceIssueBookInput | null) {
+    if (!saved) return;
+    storeInvoiceIssueAttempt(issueStorageKey(saved.id), request);
+    setAttempt(request);
+  }
+
+  function openIssued(receipt: SalesInvoiceIssueReceipt) {
+    if (!saved || receipt.draftId !== saved.id) return;
+    setIssueOpen(false);
+    work.close(workKey);
+    accept({ ...saved, status: "issued", issuedInvoiceId: receipt.id });
+    onSaved?.();
+    const href = invoiceRecordHref(recordHref, receipt.id, true);
+    if (quick) {
+      beforeOpenFull?.();
+      router.push(href);
+    } else {
+      router.replace(href);
     }
   }
 
@@ -636,7 +686,7 @@ function InvoiceDraftEditor({
             error={contextResource.error}
             previewError={result?.error}
             readOnly={!canWrite}
-            saving={saving}
+            saving={busy}
             refreshSource={refreshSource}
             onChange={(lineId, value) => {
               setValues((current) => ({ ...current, [lineId]: value }));
@@ -649,7 +699,7 @@ function InvoiceDraftEditor({
     />
   );
 
-  return (
+  const editor = (
     <form
       className="work-stack min-w-0"
       data-testid="sales-invoice-draft"
@@ -686,7 +736,11 @@ function InvoiceDraftEditor({
           {title}
         </h2>
         <Badge>
-          {closed ? L("Verworfen", "Discarded") : L("Entwurf", "Draft")}
+          {issued
+            ? L("Ausgestellt", "Issued")
+            : closed
+              ? L("Verworfen", "Discarded")
+              : L("Entwurf", "Draft")}
         </Badge>
         {!closed && canWrite && (
           <>
@@ -725,12 +779,38 @@ function InvoiceDraftEditor({
             )}
           </>
         )}
-        {quick && persistedHref && (
-          <Button asChild size="sm" variant="outline" aria-disabled={saving}>
+        {saved?.status === "draft" && write && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy || (!attempt && (dirty || conflict))}
+            onClick={() => setIssueOpen(true)}
+          >
+            <FileCheck2 size={16} aria-hidden="true" />
+            {attempt
+              ? L("Ausgabe fortsetzen", "Resume issuance")
+              : L("Rechnung ausstellen", "Issue invoice")}
+          </Button>
+        )}
+        {issuedHref && (
+          <Button asChild size="sm" variant="outline">
+            <AppLink
+              href={issuedHref}
+              onNavigate={() => {
+                if (quick) beforeOpenFull?.();
+              }}
+            >
+              <ExternalLink size={16} aria-hidden="true" />
+              {L("Ausgestellte Rechnung öffnen", "Open issued invoice")}
+            </AppLink>
+          </Button>
+        )}
+        {quick && !closed && persistedHref && (
+          <Button asChild size="sm" variant="outline" aria-disabled={busy}>
             <AppLink
               href={persistedHref}
               onNavigate={(event) => {
-                if (saving) event.preventDefault();
+                if (busy) event.preventDefault();
                 else beforeOpenFull?.();
               }}
             >
@@ -750,6 +830,14 @@ function InvoiceDraftEditor({
           <StudioProfilePicker projectId={project.id} locale={locale} />
         )}
       </div>
+      {saved?.status === "draft" && canWrite && dirty && (
+        <p className="muted text-sm">
+          {L(
+            "Speichere oder verwirf deine Änderungen vor der Rechnungsausgabe.",
+            "Save or discard your changes before issuing the invoice.",
+          )}
+        </p>
+      )}
       {(error || conflict) && (
         <div ref={summary} tabIndex={-1}>
           {error && <Alert kind="error">{error}</Alert>}
@@ -835,6 +923,28 @@ function InvoiceDraftEditor({
       {transition.dialog}
     </form>
   );
+
+  return (
+    <>
+      {editor}
+      {issueOpen && saved?.status === "draft" && write && (
+        <InvoiceIssueDialog
+          path={base + "/invoice-drafts/" + saved.id}
+          draftId={saved.id}
+          version={saved.version}
+          attempt={attempt}
+          onAttempt={rememberIssue}
+          onBusy={setIssueBusy}
+          onClose={() => setIssueOpen(false)}
+          onReload={() => {
+            setIssueOpen(false);
+            void reload();
+          }}
+          onIssued={openIssued}
+        />
+      )}
+    </>
+  );
 }
 
 function DraftPositions({
@@ -889,7 +999,7 @@ function DraftPositions({
       data-testid="sales-invoice-draft-positions"
       aria-label={L("Abrechenbare Positionen", "Billable positions")}
     >
-      {saved?.status !== "discarded" && (
+      {(!saved || saved.status === "draft") && (
         <p className="muted text-sm">
           {L(
             "Die Vorschau ist unverbindlich. Der Entwurf reserviert keine abrechenbaren Mengen.",

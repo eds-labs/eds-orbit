@@ -110,6 +110,12 @@ export const salesRecordView = z.object({
   sources: z.array(deliveryOrderSource).min(2).max(25).optional(),
   promisedDeliveryOn: z.iso.date().optional(),
   invoiceSourceState: salesInvoiceSourceState.optional(),
+  accountingStatus: z.enum(["posted", "pending", "not_required"]).optional(),
+  financeHandoffAvailable: z.boolean().optional(),
+  invoiceFinanceCategoryNeeds: z
+    .array(z.strictObject({ id: z.uuid(), description: z.string() }))
+    .max(100)
+    .optional(),
   invoiceAllocations: z.array(invoiceAllocation).optional(),
   relatedDocuments: z.array(salesRelatedDocument).optional(),
   lines: z

@@ -196,30 +196,47 @@ export const salesInvoiceFieldIds = {
   issuedOn: "sales.invoice.issuedOn",
   customerName: "sales.invoice.customerName",
   total: "sales.invoice.total",
+  documentStatus: "sales.invoice.documentStatus",
+  accountingStatus: "sales.invoice.accountingStatus",
+} as const;
+
+const recordFields = {
+  issuedOn: [metadata.issuedOn[0], metadata.issuedOn[2], issueModes],
+  customerName: [metadata.customerName[0], metadata.customerName[2], modes],
+  total: [metadata.total[0], metadata.total[2], modes],
+  documentStatus: [metadata.documentStatus[0], "Issued", issueModes],
+  accountingStatus: [
+    text("Buchungsstatus", "Accounting status"),
+    "Posted to Finance",
+    issueModes,
+  ],
 } as const;
 
 const fields: readonly StudioField[] = (
-  ["issuedOn", "customerName", "total"] as const
-).map((binding) => ({
-  id: salesInvoiceFieldIds[binding],
-  module: "sales",
-  entity: "invoice",
-  binding,
-  label: metadata[binding][0],
-  category,
-  sample: metadata[binding][2],
-  dataType: "string",
-  control: "text",
-  defaultSpan: 6,
-  allowedSpans: [4, 6, 8, 12],
-  requiredIn: [],
-  readOnlyIn: binding === "issuedOn" ? issueModes : modes,
-  modes: binding === "issuedOn" ? issueModes : modes,
-  readPermission: salesRead,
-  writePermission: null,
-  introducedIn: 1,
-  status: "active",
-}));
+  Object.keys(recordFields) as Array<keyof typeof recordFields>
+).map((binding) => {
+  const [label, sample, fieldModes] = recordFields[binding];
+  return {
+    id: salesInvoiceFieldIds[binding],
+    module: "sales",
+    entity: "invoice",
+    binding,
+    label,
+    category,
+    sample,
+    dataType: "string",
+    control: "text",
+    defaultSpan: 6,
+    allowedSpans: [4, 6, 8, 12],
+    requiredIn: [],
+    readOnlyIn: fieldModes,
+    modes: fieldModes,
+    readPermission: salesRead,
+    writePermission: null,
+    introducedIn: 1,
+    status: "active",
+  };
+});
 
 export const salesInvoiceComponentIds = {
   overview: "sales.invoice.overview",

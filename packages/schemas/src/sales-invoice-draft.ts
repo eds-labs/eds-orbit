@@ -108,7 +108,8 @@ export const salesInvoiceDraftPreviewView = z.strictObject({
 export const salesInvoiceDraftView = salesInvoiceDraftSnapshot.extend({
   id: uuid,
   version,
-  status: z.enum(["draft", "discarded"]),
+  status: z.enum(["draft", "discarded", "issued"]),
+  issuedInvoiceId: uuid.nullable().optional(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });

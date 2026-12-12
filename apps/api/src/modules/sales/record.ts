@@ -17,7 +17,11 @@ import {
   salesOrderDraftAddress,
   salesOrderDraftSnapshot,
 } from "../../../../../packages/schemas/src/sales-order-draft.ts";
-import { readIssuedPaymentStates } from "../finance/contract.ts";
+import {
+  canPostIssuedDocument,
+  CURRENCY_DECIMALS,
+  readIssuedPaymentStates,
+} from "../finance/contract.ts";
 import { offerDeliveryDetails } from "./delivery-details.ts";
 import { orderOutstanding } from "./service.ts";
 import {
@@ -55,6 +59,17 @@ const frozenInvoiceLines = z
           positionId: z.uuid().toLowerCase().optional().catch(undefined),
           unitCode: z.string().optional().catch(undefined),
           articleName: z.string().optional().catch(undefined),
+          amount: z
+            .string()
+            .regex(/^[0-9]+(?:\.[0-9]+)?$/u)
+            .optional()
+            .catch(undefined),
+          tax: z
+            .string()
+            .regex(/^[0-9]+(?:\.[0-9]+)?$/u)
+            .optional()
+            .catch(undefined),
+          categoryId: z.uuid().optional().catch(undefined),
           taxBasisPoints: z
             .int()
             .min(0)
@@ -657,11 +672,12 @@ export async function readSalesRecord(
           number: string;
           createdAt: Date;
           deliveryId: string | null;
+          invoiceId: string | null;
           snapshot: unknown;
           pdfAvailable: boolean;
         }>
       >`
-        SELECT number, "createdAt", "deliveryId", snapshot, octet_length(pdf) > 0 AS "pdfAvailable"
+        SELECT number, "createdAt", "deliveryId", "invoiceId", snapshot, octet_length(pdf) > 0 AS "pdfAvailable"
         FROM "FinanceIssuedInvoice"
         WHERE "workspaceId" = ${s.workspaceId}::uuid AND "projectId" = ${s.projectId}::uuid AND id = ${id}::uuid
       `;
@@ -691,6 +707,38 @@ export async function readSalesRecord(
         documentAddresses,
       } = snapshot.parse(invoice.snapshot);
       const discount = paymentConditions?.term?.discount;
+      const sourceState = finding
+        ? "legacy_unverified"
+        : allocations.length
+          ? "verified"
+          : invoice.deliveryId
+            ? "legacy_unverified"
+            : "unavailable";
+      const accountingStatus = invoice.invoiceId
+        ? "posted"
+        : total && /^-?0+(?:\.0+)?$/u.test(total)
+          ? "not_required"
+          : "pending";
+      const frozenLines = frozenInvoiceLines.parse(invoice.snapshot).lines;
+      const billable = frozenLines.filter(
+        ({ amount, tax }) => amount && tax && /[1-9]/u.test(amount + tax),
+      );
+      const financeHandoffAvailable = Boolean(
+        accountingStatus === "pending" &&
+        sourceState === "verified" &&
+        currency &&
+        Object.hasOwn(CURRENCY_DECIMALS, currency) &&
+        issueDate &&
+        dueDate &&
+        billable.length &&
+        (await canPostIssuedDocument(tx, s)),
+      );
+      const categoryNeeds = billable.flatMap(
+        ({ description, lineId, positionId, categoryId }) => {
+          const id = positionId ?? lineId;
+          return id && !categoryId ? [{ id, description }] : [];
+        },
+      );
       return {
         kind,
         id,
@@ -714,22 +762,32 @@ export async function readSalesRecord(
               reference: delivery.externalKey,
             }
           : undefined,
-        invoiceSourceState: finding
-          ? "legacy_unverified"
-          : allocations.length
-            ? "verified"
-            : invoice.deliveryId
-              ? "legacy_unverified"
-              : "unavailable",
+        invoiceSourceState: sourceState,
         invoiceAllocations: finding ? [] : allocations,
-        lines: frozenInvoiceLines
-          .parse(invoice.snapshot)
-          .lines.map(({ positionId, lineId, unitCode, ...line }, index) => ({
+        accountingStatus,
+        financeHandoffAvailable,
+        invoiceFinanceCategoryNeeds: financeHandoffAvailable
+          ? categoryNeeds
+          : undefined,
+        lines: frozenLines.map(
+          (
+            {
+              positionId,
+              lineId,
+              unitCode,
+              amount: _amount,
+              tax: _tax,
+              categoryId: _categoryId,
+              ...line
+            },
+            index,
+          ) => ({
             ...line,
             id: positionId ?? lineId,
             position: index + 1,
             unit: unitCode ?? line.unitSnapshot?.unitCode ?? line.unit,
-          })),
+          }),
+        ),
       };
     }
   }

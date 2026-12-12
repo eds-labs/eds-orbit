@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Alert,
   Badge,
@@ -40,6 +40,10 @@ import {
 } from "../../../../../packages/studio/src/sales-invoices";
 import { financePath } from "./api";
 import { DocumentAddressDetails } from "./document-address-fields";
+import {
+  InvoiceFinanceHandoff,
+  invoiceAccountingStatusLabel,
+} from "./invoice-finance-handoff";
 import { SalesQuantityBasis } from "./sales-position-unit";
 import { displaySalesQuantity } from "./sales-position-values";
 import { SalesWorkTabs } from "./work-tabs";
@@ -160,6 +164,7 @@ export function InvoiceRecord({
   }
   return (
     <InvoiceLayout
+      key={path}
       record={resource.data}
       quick={quick}
       returnTo={returnTo}
@@ -184,6 +189,7 @@ function InvoiceLayout({
   const pathname = usePathname();
   const params = useSearchParams();
   const heading = useRef<HTMLHeadingElement>(null);
+  const [handoffCompleted, setHandoffCompleted] = useState(false);
   const L: Localize = (de, en) => (locale === "de" ? de : en);
   const view = quick
     ? salesInvoiceQuickStudioView
@@ -226,7 +232,16 @@ function InvoiceLayout({
   const sourceState = record.invoiceSourceState ?? "unavailable";
   const invoicesHref = `${hrefOf("sales-invoices")}?${resumeInvoices}=1`;
   const recordHref = hrefOf("sales-record");
+  const documentStatus = L("Ausgestellt", "Issued");
+  const accountingStatus = handoffCompleted
+    ? "posted"
+    : record.accountingStatus;
+  const accountingLabel = accountingStatus
+    ? invoiceAccountingStatusLabel(accountingStatus, locale)
+    : undefined;
   const values = {
+    [salesInvoiceFieldIds.documentStatus]: documentStatus,
+    [salesInvoiceFieldIds.accountingStatus]: accountingLabel,
     [salesInvoiceFieldIds.issuedOn]: record.documentDate && (
       <InvoiceDate value={record.documentDate} locale={locale} />
     ),
@@ -243,8 +258,8 @@ function InvoiceLayout({
   );
 
   useEffect(() => {
-    if (!quick) heading.current?.focus();
-  }, [quick, record.id]);
+    if (!quick || handoffCompleted) heading.current?.focus();
+  }, [quick, record.id, handoffCompleted]);
 
   const content = (
     <div
@@ -274,6 +289,16 @@ function InvoiceLayout({
         >
           {record.reference}
         </h2>
+        <Badge tone="success">{documentStatus}</Badge>
+        {accountingLabel && (
+          <span role="status">
+            <Badge
+              tone={accountingStatus === "pending" ? "warning" : "neutral"}
+            >
+              {accountingLabel}
+            </Badge>
+          </span>
+        )}
         <Badge
           tone={
             sourceState === "verified"
@@ -314,6 +339,18 @@ function InvoiceLayout({
             </a>
           </Button>
         )}
+        {accountingStatus === "pending" &&
+          record.financeHandoffAvailable &&
+          record.invoiceFinanceCategoryNeeds && (
+            <InvoiceFinanceHandoff
+              base={financePath(project.id)}
+              invoiceId={record.id}
+              reference={record.reference}
+              categoryNeeds={record.invoiceFinanceCategoryNeeds}
+              locale={locale}
+              onPosted={() => setHandoffCompleted(true)}
+            />
+          )}
         <ErpStudioLayoutTools
           projectId={project.id}
           locale={locale}
