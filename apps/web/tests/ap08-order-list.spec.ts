@@ -269,6 +269,11 @@ test("discovers, publishes and restores the Sales-only table layout", async ({
   ).toBeVisible();
   await page.goto(`${fixture.project}/studio/tables/${tableId}`);
   await page.getByRole("button", { name: "Versions", exact: true }).click();
+  await expect(
+    page
+      .getByRole("dialog", { name: "Layout versions", exact: true })
+      .getByText("AP08 Orders acceptance layout", { exact: true }),
+  ).toBeVisible();
   const restore = page.getByRole("button", {
     name: "Restore standard layout",
     exact: true,

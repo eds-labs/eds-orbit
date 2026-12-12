@@ -4650,6 +4650,20 @@ lines Json
 @@unique([projectId, externalKey])
 }
 
+/// Actor-private Sales batch previews and retained delivery outcomes.
+model FinanceDeliveryBatch {
+  id          String   @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  actorId     String
+  entries     Json
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@id([projectId, actorId, id])
+  @@index([projectId, actorId, updatedAt(sort: Desc), id], map: "finance_delivery_batch_recent_idx")
+}
+
 model FinanceIssuedInvoice {
 id String @id @db.Uuid
 workspaceId String @db.Uuid

@@ -28,12 +28,14 @@ import { studioVisibleColumns } from "@/platform/studio/table-columns";
 import { AppLink } from "@/platform/ui/app-link";
 import { PageHead } from "@/platform/ui/collection";
 import { MasterDetailWorkspace } from "@/platform/ui/master-detail-workspace";
+import { SALES_DELIVERY_BATCH_LIMIT } from "../../../../../packages/schemas/src/sales-delivery-batch";
 import { salesOrderQuickStudioView } from "../../../../../packages/studio/src/sales-order-record";
 import { OrderRecordContent } from "./order-record";
 import { DeliveryAssistantAction } from "./delivery-assistant";
+import { DeliveryBatchAction } from "./delivery-batch";
 import { salesOrderDraftParams } from "../../../../../packages/schemas/src/sales-order-draft";
 import { OrderDraftRoute } from "./order-draft";
-import { SalesWorkTabs } from "./work-tabs";
+import { SalesWorkTabs, useWorkDraft } from "./work-tabs";
 import {
   ConfigurableTable,
   RecordWorkspace,
@@ -82,7 +84,6 @@ type OrderVisit = {
   context: ListContext;
   sort: OrderSort;
   orderId?: string;
-  selected: string[];
   scroll: { x: number; y: number; masterTop: number };
 };
 
@@ -94,6 +95,8 @@ const statuses = ["all", ...salesOrderStatuses] as const;
 const workGroups = ["all", ...salesOrderWorkGroups] as const;
 const pageSizes = [10, salesOrderListTable.pagination.pageSize, 50, 100];
 const selectableColumn = { id: "selection", width: 84, visible: true } as const;
+const emptySelection: readonly string[] = [];
+const selectionLimitId = "sales-order-selection-limit";
 
 const isSort = (value: string): value is SalesOrderSort => sorts.has(value);
 const isOrderColumn = (value: string): value is OrderColumn =>
@@ -434,9 +437,12 @@ function OrderWorklist({
   const [selectedId, setSelectedId] = useState<string | null>(
     quickEditId ?? restored?.orderId ?? null,
   );
-  const [marked, setMarked] = useState<readonly string[]>(
-    restored?.selected ?? [],
+  const [marked, setMarked] = useWorkDraft(
+    `order-list:${scope}`,
+    "selection",
+    emptySelection,
   );
+  const atSelectionLimit = marked.length >= SALES_DELIVERY_BATCH_LIMIT;
   const [missing, setMissing] = useState(false);
   const tableRegion = useRef<HTMLDivElement>(null);
   const masterRef = useRef<HTMLDivElement>(null);
@@ -449,7 +455,6 @@ function OrderWorklist({
     setPreviousSort(sort);
     setContext((previous) => ({ ...previous, page: 1 }));
     setSelectedId(null);
-    setMarked([]);
     setMissing(false);
   }
 
@@ -489,7 +494,6 @@ function OrderWorklist({
     if (!pageOutOfRange) return;
     setContext((previous) => ({ ...previous, page: lastPage }));
     setSelectedId(null);
-    setMarked([]);
   }, [pageOutOfRange, lastPage]);
 
   useEffect(() => {
@@ -525,12 +529,15 @@ function OrderWorklist({
 
   const items = !pending && list ? list.items : [];
   const active = items.find(({ id }) => id === selectedId);
-  const visibleMarked = items.filter(({ id }) => marked.includes(id));
+  const visibleMarkedCount = items.filter(({ id }) =>
+    marked.includes(id),
+  ).length;
+  const outsideViewCount =
+    pending || error ? 0 : marked.length - visibleMarkedCount;
 
   function changeQuery(changes: Partial<ListContext>) {
     setContext((previous) => ({ ...previous, page: 1, ...changes }));
     setSelectedId(null);
-    setMarked([]);
     setMissing(false);
   }
 
@@ -605,7 +612,6 @@ function OrderWorklist({
       context,
       sort,
       orderId,
-      selected: visibleMarked.map(({ id }) => id),
       scroll: {
         x: window.scrollX,
         y: window.scrollY,
@@ -733,13 +739,19 @@ function OrderWorklist({
               `Select order ${row.orderNumber}`,
             )}
             checked={marked.includes(row.id)}
+            disabled={atSelectionLimit && !marked.includes(row.id)}
+            aria-describedby={atSelectionLimit ? selectionLimitId : undefined}
             onChange={(event) => {
               const checked = event.currentTarget.checked;
-              setMarked((previous) =>
-                checked
-                  ? [...previous, row.id]
-                  : previous.filter((id) => id !== row.id),
-              );
+              setMarked((previous) => {
+                if (!checked) return previous.filter((id) => id !== row.id);
+                if (
+                  previous.length >= SALES_DELIVERY_BATCH_LIMIT ||
+                  previous.includes(row.id)
+                )
+                  return previous;
+                return [...previous, row.id];
+              });
             }}
           />
         </label>
@@ -1002,27 +1014,53 @@ function OrderWorklist({
             )}
           </Alert>
         )}
-        {visibleMarked.length > 0 && (
-          <div className={styles.actions}>
-            <span role="status">
-              {visibleMarked.length > 0 &&
-                L(
-                  `${number.format(visibleMarked.length)} ausgewählt`,
-                  `${number.format(visibleMarked.length)} selected`,
+        <div className={styles.actions} data-testid="sales-order-selection">
+          {marked.length > 0 && (
+            <>
+              <span role="status">
+                <span>
+                  {L(
+                    `${number.format(marked.length)} ausgewählt`,
+                    `${number.format(marked.length)} selected`,
+                  )}
+                </span>
+                {outsideViewCount > 0 && (
+                  <>
+                    {" · "}
+                    <span>
+                      {L(
+                        `${number.format(outsideViewCount)} außerhalb dieser Ansicht`,
+                        `${number.format(outsideViewCount)} outside this view`,
+                      )}
+                    </span>
+                  </>
                 )}
-            </span>
-            {visibleMarked.length > 0 && (
+              </span>
+              {atSelectionLimit && (
+                <span id={selectionLimitId}>
+                  {L(
+                    `Maximal ${SALES_DELIVERY_BATCH_LIMIT} Aufträge pro Stapel.`,
+                    `Up to ${SALES_DELIVERY_BATCH_LIMIT} orders per batch.`,
+                  )}
+                </span>
+              )}
               <Button
                 type="button"
                 size="sm"
                 variant="ghost"
-                onClick={() => setMarked([])}
+                onClick={() => setMarked(emptySelection)}
               >
                 {L("Auswahl aufheben", "Clear selection")}
               </Button>
-            )}
-          </div>
-        )}
+            </>
+          )}
+          {write && (
+            <DeliveryBatchAction
+              orderIds={marked}
+              onChange={resource.refresh}
+            />
+          )}
+        </div>
         <MasterDetailWorkspace
           scope={{
             userId: identity.user.id,

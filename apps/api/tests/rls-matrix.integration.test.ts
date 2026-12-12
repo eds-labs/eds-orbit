@@ -259,8 +259,9 @@ const PROJECT_TABLES = [
   "SeoSnapshot",
   "SeoRecommendation",
 ];
-// Project scope plus the chat owner (app.user_id).
+// Project scope plus the owner of the record (app.user_id).
 const CHAT_TABLES = [
+  "FinanceDeliveryBatch",
   "ChatConversation",
   "ChatMessage",
   "ChatProposal",
@@ -339,6 +340,7 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
   {
     // Append-only audit log.
     AuditEvent: [true, true, false, false],
+    FinanceDeliveryBatch: [true, true, false, false],
     ProjectCompanyData: [true, true, true, false],
     BusinessPartnerAddress: [true, true, false, true],
     BusinessPartnerContact: [true, true, false, true],
@@ -1326,6 +1328,18 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       });
       await tx.notificationPreference.create({
         data: { ...owner, kind: "rls_seed", inApp: true, email: false },
+      });
+      await tx.financeDeliveryBatch.create({
+        data: {
+          id: randomUUID(),
+          workspaceId: s.workspaceId,
+          projectId: s.projectId,
+          actorId: s.userId,
+          entries: [
+            { orderId: randomUUID(), status: "skipped" },
+            { orderId: randomUUID(), status: "skipped" },
+          ],
+        },
       });
       const conversation = await tx.chatConversation.create({ data: owner });
       const conversationId = conversation.id;
@@ -2471,6 +2485,40 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
     expect(grants).toEqual({ selectable: true, insertable: true, mutable: false, deletable: false });
   });
 
+  it("allows Sales batch outcome updates without changing ownership or deleting receipts", async () => {
+    const [grants] = await db.$queryRaw<{
+      entries: boolean;
+      updated: boolean;
+      actor: boolean;
+      project: boolean;
+      deletion: boolean;
+    }[]>`
+      SELECT has_column_privilege(current_user, '"FinanceDeliveryBatch"', 'entries', 'UPDATE') AS entries,
+             has_column_privilege(current_user, '"FinanceDeliveryBatch"', 'updatedAt', 'UPDATE') AS updated,
+             has_column_privilege(current_user, '"FinanceDeliveryBatch"', 'actorId', 'UPDATE') AS actor,
+             has_column_privilege(current_user, '"FinanceDeliveryBatch"', 'projectId', 'UPDATE') AS project,
+             has_table_privilege(current_user, '"FinanceDeliveryBatch"', 'DELETE') AS deletion
+    `;
+    expect(grants).toEqual({
+      entries: true,
+      updated: true,
+      actor: false,
+      project: false,
+      deletion: false,
+    });
+    expect(
+      await attempt(
+        a,
+        `INSERT INTO "FinanceDeliveryBatch" (id, "workspaceId", "projectId", "actorId", entries)
+         VALUES ($1::uuid, $2::uuid, $3::uuid, $4, '[{},{}]'::jsonb)`,
+        randomUUID(),
+        a.workspaceId,
+        a.projectId,
+        b.userId,
+      ),
+    ).toMatchObject({ error: expect.stringMatching(/row-level security/i) });
+  });
+
   it("limits profile revision, pin and organization template grants to immutable reads and inserts", async () => {
     for (const name of ["StudioProfile", "StudioProfileRevision", "StudioProfileLayoutReference", "StudioOrganizationTemplate"]) {
       const t = tables.find((row) => row.relname === name)!;
@@ -2851,7 +2899,7 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
     expect(projects).toBe(0);
   });
 
-  it("hides chat rows from another user of the same project", async () => {
+  it("hides actor-private rows from another user of the same project", async () => {
     const stranger = { ...a, userId: randomUUID() };
     for (const table of CHAT_TABLES)
       expect({ table, rows: await visible(stranger, table, a) }).toEqual({

@@ -124,6 +124,24 @@ import {
   salesDeliveryPreviewInput,
   salesDeliveryPreviewView,
 } from "../../../../../packages/schemas/src/sales-delivery-assistant.ts";
+import {
+  salesDeliveryBatchBookInput,
+  salesDeliveryBatchCreateInput,
+  salesDeliveryBatchListView,
+  salesDeliveryBatchReconcileInput,
+  salesDeliveryBatchRetryInput,
+  salesDeliveryBatchView,
+} from "../../../../../packages/schemas/src/sales-delivery-batch.ts";
+import {
+  claimDeliveryBatchEntry,
+  createDeliveryBatch,
+  listDeliveryBatches,
+  postDeliveryBatchEntry,
+  readDeliveryBatch,
+  reconcileDeliveryBatchEntry,
+  recordDeliveryBatchFailure,
+  retryDeliveryBatchEntry,
+} from "./delivery-batches.ts";
 import { listSalesOrders } from "./order-list.ts";
 import {
   salesOfferListQuery,
@@ -763,6 +781,135 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
         bookDelivery(tx, s, id(p).toLowerCase(), req.body),
       );
+    },
+  );
+  const deliveryBatches = b + "/sales/delivery-batches";
+  const personalBatch = { personal: true } as const;
+  const batchId = z.object({ batchId: z.uuid().toLowerCase() });
+  const batchOrder = batchId.extend({ orderId: z.uuid().toLowerCase() });
+  const batchSchema = (body?: z.ZodType) => ({
+    config: { openApiResponse: "declared" as const },
+    schema: {
+      ...(body && { body: salesContract(body, "input") }),
+      response: { 200: salesContract(salesDeliveryBatchView, "output") },
+    },
+    validatorCompiler: () => (value: unknown) => ({ value }),
+  });
+  const inDeliveryBatch = <T,>(
+    req: Parameters<typeof inFinance>[1],
+    fn: Parameters<typeof inFinance<T>>[3],
+  ) => inFinance(auth, req, FINANCE_WRITE, fn, personalBatch);
+  app.get(
+    deliveryBatches,
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        response: { 200: salesContract(salesDeliveryBatchListView, "output") },
+      },
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inDeliveryBatch(req, listDeliveryBatches);
+    },
+  );
+  app.post(
+    deliveryBatches,
+    batchSchema(salesDeliveryBatchCreateInput),
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inDeliveryBatch(req, (tx, s) =>
+        createDeliveryBatch(
+          tx,
+          s,
+          salesDeliveryBatchCreateInput.parse(req.body),
+        ),
+      );
+    },
+  );
+  app.get(deliveryBatches + "/:batchId", batchSchema(), (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inDeliveryBatch(req, (tx, s) =>
+      readDeliveryBatch(tx, s, batchId.parse(req.params).batchId),
+    );
+  });
+  const batchOrderPath = deliveryBatches + "/:batchId/orders/:orderId";
+  app.post(
+    batchOrderPath + "/book",
+    batchSchema(salesDeliveryBatchBookInput),
+    async (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      const claim = await inDeliveryBatch(req, async (tx, s) => {
+        const ids = batchOrder.parse(req.params);
+        const attempt = salesDeliveryBatchBookInput.parse(req.body);
+        const claimed = await claimDeliveryBatchEntry(
+          tx,
+          s,
+          ids.batchId,
+          ids.orderId,
+          attempt,
+        );
+        return { ...claimed, ...ids, attempt };
+      });
+      const {
+        batch,
+        claimed,
+        batchId: id,
+        orderId,
+        attempt,
+      } = z
+        .object({
+          batch: salesDeliveryBatchView,
+          claimed: z.boolean(),
+          batchId: z.uuid(),
+          orderId: z.uuid(),
+          attempt: salesDeliveryBatchBookInput,
+        })
+        .parse(claim);
+      if (!claimed) return batch;
+      try {
+        return await inDeliveryBatch(req, (tx, s) =>
+          postDeliveryBatchEntry(tx, s, id, orderId, attempt),
+        );
+      } catch (error) {
+        if (
+          !(error instanceof DomainError) ||
+          error.status < 400 ||
+          error.status >= 500
+        )
+          throw error;
+        return inDeliveryBatch(req, (tx, s) =>
+          recordDeliveryBatchFailure(tx, s, id, orderId, attempt, error.code),
+        );
+      }
+    },
+  );
+  app.post(
+    batchOrderPath + "/reconcile",
+    batchSchema(salesDeliveryBatchReconcileInput),
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inDeliveryBatch(req, (tx, s) => {
+        const { batchId: id, orderId } = batchOrder.parse(req.params);
+        return reconcileDeliveryBatchEntry(
+          tx,
+          s,
+          id,
+          orderId,
+          salesDeliveryBatchReconcileInput.parse(req.body),
+        );
+      });
+    },
+  );
+  app.post(
+    batchOrderPath + "/retry-preview",
+    batchSchema(salesDeliveryBatchRetryInput),
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inDeliveryBatch(req, (tx, s) => {
+        const { batchId: id, orderId } = batchOrder.parse(req.params);
+        const { attemptId } = salesDeliveryBatchRetryInput.parse(req.body);
+        return retryDeliveryBatchEntry(tx, s, id, orderId, attemptId);
+      });
     },
   );
   const reservationsPath = b + "/sales/orders/:id/reservations";
