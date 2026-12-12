@@ -8,11 +8,16 @@ import { accessReaches, moduleUsable } from "@/platform/shell/routes";
 import { useShell } from "@/platform/shell/shell-context";
 import { AppLink } from "@/platform/ui/app-link";
 import { PageHead } from "@/platform/ui/collection";
+import { salesInvoiceDraftGroupInput } from "../../../../../packages/schemas/src/sales-invoice-draft";
 import { salesRecordParams } from "../../../../../packages/schemas/src/sales-record";
 import { salesOrderDraftParams } from "../../../../../packages/schemas/src/sales-order-draft";
 import { useFinanceAccess } from "./access";
 import { salesBacklogResume, salesOrdersResume } from "./api";
-import { DeliveryRecord, deliveryRecordHref } from "./delivery-record";
+import {
+  DeliveryRecord,
+  deliveryRecordHref,
+  resumeDeliveries,
+} from "./delivery-record";
 import { InvoiceDraftRecord } from "./invoice-draft";
 import { InvoiceRecord, resumeInvoices } from "./invoice-record";
 import { OrderRecordContent } from "./order-record";
@@ -59,6 +64,10 @@ export function SalesRecordView() {
     kind: search.get("kind"),
   });
   const mode = search.get("mode");
+  const deliveryListHref =
+    search.get(resumeDeliveries) === "1"
+      ? `${hrefOf("sales-deliveries")}?${resumeDeliveries}=1`
+      : undefined;
   const requestedWork = salesOrderDraftParams.safeParse({
     id: search.get("work")?.toLowerCase(),
   });
@@ -117,19 +126,33 @@ export function SalesRecordView() {
     const delivery = salesOrderDraftParams.safeParse({
       id: search.get("delivery")?.toLowerCase(),
     });
+    const deliveryIdsParam = search.get("deliveryIds");
+    const group = salesInvoiceDraftGroupInput.safeParse({
+      deliveryIds: deliveryIdsParam?.split(","),
+    });
     const deliveryId =
-      !search.has("id") && delivery.success ? delivery.data.id : undefined;
+      !search.has("id") &&
+      delivery.success &&
+      (deliveryIdsParam === null ||
+        (group.success && group.data.deliveryIds.includes(delivery.data.id)))
+        ? delivery.data.id
+        : undefined;
+    const deliveryIds =
+      deliveryId && group.success ? group.data.deliveryIds : undefined;
     return (
       <InvoiceDraftRecord
-        key={`${identity.user.id}:${project.workspaceId}:${project.id}:${sales?.access}:${id ?? deliveryId}`}
+        key={`${identity.user.id}:${project.workspaceId}:${project.id}:${sales?.access}:${id ?? deliveryId}:${deliveryIds?.join(",") ?? ""}`}
         id={id}
         deliveryId={deliveryId}
+        deliveryIds={deliveryIds}
         mode="detail"
         allowed={Boolean(allowed && (id || (deliveryId && write)))}
+        returnToDeliveryList={Boolean(deliveryListHref)}
         returnTo={
-          deliveryId
+          deliveryListHref ??
+          (deliveryId
             ? deliveryRecordHref(hrefOf("sales-record"), deliveryId, true)
-            : `${hrefOf("sales-invoices")}?${resumeInvoices}=1`
+            : `${hrefOf("sales-invoices")}?${resumeInvoices}=1`)
         }
       />
     );
@@ -140,6 +163,7 @@ export function SalesRecordView() {
         key={`${identity.user.id}:${project.workspaceId}:${project.id}:${sales?.access}:${revision}:${selected.data.id}`}
         id={selected.data.id}
         allowed={Boolean(allowed)}
+        deliveryListHref={deliveryListHref}
       />
     ) : null;
   }

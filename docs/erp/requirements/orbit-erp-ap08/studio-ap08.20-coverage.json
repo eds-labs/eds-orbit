@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.20",
+  "module": "sales",
+  "flag": "ORBIT_STUDIO_SALES_WORKSPACES",
+  "profileFlag": "ORBIT_STUDIO_PROFILES",
+  "views": [
+    {
+      "viewKey": "sales.delivery.list",
+      "tableId": "sales.delivery-notes",
+      "schemaVersion": 1,
+      "permission": "sales.read",
+      "writePermission": "sales.write",
+      "nativeActions": ["deliveryInvoiceGroupSelection"]
+    },
+    {
+      "viewKey": "sales.invoice.list",
+      "tableId": "sales.invoices",
+      "schemaVersion": 1,
+      "permission": "sales.read",
+      "columns": ["orderReferences", "deliveryReferences", "documentStatus"],
+      "filters": ["q", "documentStatus"]
+    },
+    {
+      "viewKey": "sales.invoice.quick",
+      "layoutType": "tabs",
+      "permission": "sales.read",
+      "modes": ["view", "edit"],
+      "components": ["sales.invoice.draft-sources", "sales.invoice.draft-positions", "sales.invoice.allocations"]
+    },
+    {
+      "viewKey": "sales.invoice.detail",
+      "layoutType": "tree",
+      "permission": "sales.read",
+      "modes": ["view", "create", "edit"],
+      "components": ["sales.invoice.draft-sources", "sales.invoice.draft-positions", "sales.invoice.allocations"]
+    }
+  ],
+  "bindings": [
+    {
+      "id": "deliveryInvoiceGroupSelection",
+      "status": "native",
+      "owner": "Sales",
+      "permission": "sales.write",
+      "source": "Scoped delivery worklist selection and compatibility review. The group chooser opens the existing native draft."
+    },
+    {
+      "id": "sales.invoice.draft-sources",
+      "status": "read-only",
+      "owner": "Sales",
+      "permission": "sales.read",
+      "source": "Scoped delivered notes and frozen source identities in the retained invoice draft."
+    },
+    {
+      "id": "sales.invoice.draft-positions",
+      "status": "editable",
+      "owner": "Sales",
+      "permission": "sales.write",
+      "source": "Shared editor with composite delivery and order-line identity, authorized server preview and exact quantity and amount validation."
+    },
+    {
+      "id": "sales.invoice.allocations",
+      "status": "read-only",
+      "owner": "Sales",
+      "permission": "sales.read",
+      "source": "Recorded allocation IDs, order and effective revision, delivery, quantity and unit, net and tax. Delivery summary derives from those same scoped records."
+    },
+    {
+      "id": "invoiceDraftIssue",
+      "status": "protected",
+      "owner": "Sales",
+      "permission": "sales.write",
+      "source": "The existing confirmation checks all pinned sources under the project transaction lock; the generated PDF and Finance handoff remain native."
+    }
+  ],
+  "compatibility": {
+    "registry": "Keeps all stable list, Quick, detail, table and column keys. The draft source component has a new stable ID and synthetic designer data. Register queries keep the same authorized columns.",
+    "fallback": "Native selection, draft sources and quantities, issued allocations and protected actions stay reachable without Studio, designer entitlement or the new source component in an older layout.",
+    "unchanged": "The delivery list selection is transient native action state. Studio sorting, filters, profiles and saved table layout continue to use existing preferences."
+  },
+  "tests": [
+    "apps/api/tests/sales-consolidated-invoice.integration.test.ts",
+    "apps/api/tests/sales-invoice-issuance.integration.test.ts",
+    "apps/api/tests/orbit-studio-tables.integration.test.ts",
+    "packages/studio/src/sales-invoices.test.ts",
+    "apps/web/tests/ap08-consolidated-invoice.spec.ts"
+  ]
+}

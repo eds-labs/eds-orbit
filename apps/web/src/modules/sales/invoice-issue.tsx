@@ -499,9 +499,26 @@ function InvoiceIssueReview({
           </dd>
         </div>
         <div>
-          <dt>{L("Quelllieferung", "Source delivery")}</dt>
+          <dt>
+            {review.deliverySources
+              ? L("Quelllieferungen", "Source deliveries")
+              : L("Quelllieferung", "Source delivery")}
+          </dt>
           <dd className="[overflow-wrap:anywhere]">
-            {review.deliveryReference}
+            {review.deliverySources ? (
+              <ul>
+                {review.deliverySources.map(
+                  ({ deliveryId, deliveryReference, deliveredOn }) => (
+                    <li key={deliveryId}>
+                      {deliveryReference} ·{" "}
+                      <time dateTime={deliveredOn}>{deliveredOn}</time>
+                    </li>
+                  ),
+                )}
+              </ul>
+            ) : (
+              review.deliveryReference
+            )}
           </dd>
         </div>
         <div>
@@ -535,12 +552,17 @@ function InvoiceIssueReview({
           </thead>
           <tbody>
             {review.lines.map((line) => (
-              <tr key={line.lineId}>
+              <tr
+                key={[line.deliveryId, line.lineId].join(":")}
+                data-invoice-source-line={line.lineId}
+                data-invoice-source-delivery={line.deliveryId}
+              >
                 <th scope="row">
                   <div className="[overflow-wrap:anywhere]">
                     {line.description}
                   </div>
                   <small className="muted block [overflow-wrap:anywhere]">
+                    {line.deliveryReference && line.deliveryReference + " · "}
                     {line.orderReference}
                     {line.orderRevision !== null
                       ? " · r" + line.orderRevision

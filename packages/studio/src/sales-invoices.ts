@@ -243,6 +243,7 @@ export const salesInvoiceComponentIds = {
   positions: "sales.invoice.positions",
   allocations: "sales.invoice.allocations",
   draftPositions: "sales.invoice.draft-positions",
+  draftSources: "sales.invoice.draft-sources",
 } as const;
 
 const sections = {
@@ -271,6 +272,23 @@ const components: readonly StudioComplexComponent[] = [
     preview: "synthetic",
     version: 1,
   })),
+  {
+    id: salesInvoiceComponentIds.draftSources,
+    label: text("Quelllieferungen", "Source deliveries"),
+    category: "information",
+    entities: ["invoice"],
+    views: [salesInvoiceQuickStudioKey, salesInvoiceDetailStudioKey],
+    modes: draftModes,
+    permission: salesRead,
+    minSpan: 12,
+    defaultSpan: 12,
+    properties: {},
+    repeatable: false,
+    dataNeeds: ["sales.invoice.draft"],
+    state: "none",
+    preview: "synthetic",
+    version: 1,
+  },
   {
     id: salesInvoiceComponentIds.draftPositions,
     label: text("Abrechenbare Positionen", "Billable positions"),
@@ -308,6 +326,12 @@ function sectionContent(section: Section): StudioNode[] {
     },
     ...(section === "positions"
       ? [
+          {
+            id: "panel-draft-sources",
+            kind: "registered",
+            componentId: salesInvoiceComponentIds.draftSources,
+            span: 12,
+          } satisfies StudioNode,
           {
             id: "panel-draft-positions",
             kind: "registered",

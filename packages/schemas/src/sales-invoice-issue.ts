@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  salesInvoiceDraftDeliverySources,
   salesInvoiceDraftLine,
   salesInvoiceDraftTotals,
 } from "./sales-invoice-draft.ts";
@@ -43,6 +44,7 @@ export const salesInvoiceIssuePreview = z.strictObject({
   dueDate: day,
   currency: salesCurrencies,
   deliveryReference: z.string(),
+  deliverySources: salesInvoiceDraftDeliverySources.optional(),
   customerName: z.string().nullable(),
   totals: salesInvoiceDraftTotals,
   lines: z.array(salesInvoiceDraftLine).min(1).max(100),

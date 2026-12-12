@@ -51,7 +51,12 @@ import {
   type StudioTableFilterState,
   type StudioTableLayout,
 } from "../../../../../packages/studio/src/table";
+import { useFinanceAccess } from "./access";
 import { financePath } from "./api";
+import {
+  DeliveryInvoiceGroups,
+  type InvoiceGroupDelivery,
+} from "./delivery-invoice-groups";
 import {
   DeliveryRecord,
   deliveryKindLabel,
@@ -60,7 +65,7 @@ import {
 import { SalesWorkTabs } from "./work-tabs";
 import styles from "./order-workspace.module.css";
 
-type Column = SalesDeliveryColumn;
+type Column = SalesDeliveryColumn | "selection";
 type Sort = { id: SalesDeliverySort; direction: "asc" | "desc" };
 type Kind = (typeof kinds)[number];
 type Query = { q: string; kind: Kind; page: number; pageSize: number };
@@ -71,11 +76,15 @@ type Visit = {
   id: string | null;
   windowTop: number;
   masterTop: number;
+  invoiceSelection: InvoiceGroupDelivery[];
 };
 
 const visits = new Map<string, Visit>();
 const kinds = ["all", ...salesDeliveryKinds] as const;
-const isColumn = (id: string): id is Column =>
+const selectableColumn = { id: "selection", width: 84, visible: true } as const;
+const maxInvoiceDeliveries = 25;
+const selectionLimitId = "sales-delivery-selection-limit";
+const isColumn = (id: string): id is SalesDeliveryColumn =>
   salesDeliveryColumns.some((column) => column === id);
 const isSort = (id: string): id is SalesDeliverySort =>
   salesDeliverySorts.some((sort) => sort === id);
@@ -189,6 +198,7 @@ function DeliveryWorklist({
 }) {
   const { identity, locale, project, revision } = useWorkspace();
   const { hrefOf } = useShell();
+  const { write } = useFinanceAccess();
   const params = useSearchParams();
   const remembered =
     params.get(resumeDeliveries) === "1" ? visits.get(scope) : undefined;
@@ -200,6 +210,16 @@ function DeliveryWorklist({
   );
   const [searchText, setSearchText] = useState(query.q);
   const [selectedId, setSelectedId] = useState(restored?.id ?? null);
+  const [invoiceSelection, setInvoiceSelection] = useState<
+    InvoiceGroupDelivery[]
+  >(() => restored?.invoiceSelection ?? []);
+  const [selectingInvoices, setSelectingInvoices] = useState(
+    () => invoiceSelection.length > 0,
+  );
+  const [invoiceGroupsOpen, setInvoiceGroupsOpen] = useState(false);
+  const invoiceSelectionActive = selectingInvoices && write;
+  const invoiceSelectionAtLimit =
+    invoiceSelection.length >= maxInvoiceDeliveries;
   const [presentationKey, setPresentationKey] = useState(layoutKey);
   const [localSort, setLocalSort] = useState(
     () => restored?.sort ?? initialSort(layout),
@@ -324,19 +344,71 @@ function DeliveryWorklist({
       id: selectedId,
       windowTop: window.scrollY,
       masterTop: masterRef.current?.scrollTop ?? 0,
+      invoiceSelection: write ? invoiceSelection : [],
     });
     const url = new URL(window.location.href);
     url.searchParams.set(resumeDeliveries, "1");
     window.history.replaceState(null, "", url);
   }
 
+  function changeInvoiceSelection(
+    row: SalesDeliveryListItem,
+    checked: boolean,
+  ) {
+    setInvoiceSelection((previous) => {
+      if (!checked) return previous.filter(({ id }) => id !== row.id);
+      if (
+        previous.length >= maxInvoiceDeliveries ||
+        previous.some(({ id }) => id === row.id)
+      )
+        return previous;
+      return [...previous, { id: row.id, reference: row.reference }];
+    });
+  }
+
+  const invoiceSelectionIds = new Set(invoiceSelection.map(({ id }) => id));
+  const selectedOutsidePage =
+    invoiceSelection.length -
+    rows.filter(({ id }) => invoiceSelectionIds.has(id)).length;
   const visible = studioVisibleColumns(layout);
   const byId = new Map(visible.map((column) => [column.id, column]));
   const view: TableView<Column> = {
-    columns: visible.flatMap((column) =>
-      isColumn(column.id) ? [{ ...column, id: column.id }] : [],
-    ),
+    columns: [
+      ...(invoiceSelectionActive ? [selectableColumn] : []),
+      ...visible.flatMap((column) =>
+        isColumn(column.id) ? [{ ...column, id: column.id }] : [],
+      ),
+    ],
     sort,
+  };
+  const selectionColumn: TableColumn<SalesDeliveryListItem, Column> = {
+    id: "selection",
+    label: L("Auswahl", "Select"),
+    render: (row) => {
+      const checked = invoiceSelectionIds.has(row.id);
+      return (
+        <label
+          className={styles.rowCheck}
+          onClick={(event) => event.stopPropagation()}
+        >
+          <input
+            type="checkbox"
+            aria-label={L(
+              `Lieferschein ${row.reference} auswählen`,
+              `Select delivery ${row.reference}`,
+            )}
+            checked={checked}
+            disabled={!checked && invoiceSelectionAtLimit}
+            aria-describedby={
+              invoiceSelectionAtLimit ? selectionLimitId : undefined
+            }
+            onChange={(event) =>
+              changeInvoiceSelection(row, event.currentTarget.checked)
+            }
+          />
+        </label>
+      );
+    },
   };
   const cellColumns: TableColumn<SalesDeliveryListItem, Column>[] =
     salesDeliveryListTable.columns.flatMap(({ id, label }) => {
@@ -432,7 +504,11 @@ function DeliveryWorklist({
           <ConfigurableTable
             label={title}
             rows={rows}
-            columns={cellColumns}
+            columns={
+              invoiceSelectionActive
+                ? [selectionColumn, ...cellColumns]
+                : cellColumns
+            }
             view={view}
             defaults={view}
             presentation={{
@@ -626,6 +702,81 @@ function DeliveryWorklist({
             />
             <StudioProfilePicker projectId={project.id} locale={locale} />
           </div>
+        )}
+        {write && (
+          <div
+            className={styles.actions}
+            data-testid="sales-delivery-invoice-selection"
+          >
+            {invoiceSelectionActive ? (
+              <>
+                <Button
+                  type="button"
+                  size="sm"
+                  className="min-h-11 sm:min-h-9"
+                  disabled={invoiceSelection.length < 2}
+                  onClick={() => setInvoiceGroupsOpen(true)}
+                >
+                  {L("Rechnungsgruppen prüfen", "Review invoice groups")}
+                </Button>
+                <span role="status">
+                  {L(
+                    `${invoiceSelection.length} ausgewählt`,
+                    `${invoiceSelection.length} selected`,
+                  )}
+                  {list &&
+                    selectedOutsidePage > 0 &&
+                    ` · ${L(
+                      `${selectedOutsidePage} außerhalb dieser Seite`,
+                      `${selectedOutsidePage} outside this page`,
+                    )}`}
+                </span>
+                {invoiceSelectionAtLimit && (
+                  <span id={selectionLimitId}>
+                    {L(
+                      `Maximal ${maxInvoiceDeliveries} Lieferbelege pro Auswahl.`,
+                      `Up to ${maxInvoiceDeliveries} delivery notes per selection.`,
+                    )}
+                  </span>
+                )}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="min-h-11 sm:min-h-9"
+                  onClick={() => {
+                    setSelectingInvoices(false);
+                    setInvoiceSelection([]);
+                  }}
+                >
+                  {L("Auswahl abbrechen", "Cancel selection")}
+                </Button>
+              </>
+            ) : (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="min-h-11 sm:min-h-9"
+                onClick={() => setSelectingInvoices(true)}
+              >
+                {L(
+                  "Lieferbelege zur Abrechnung auswählen",
+                  "Select deliveries for invoicing",
+                )}
+              </Button>
+            )}
+          </div>
+        )}
+        {invoiceSelectionActive && invoiceGroupsOpen && (
+          <DeliveryInvoiceGroups
+            base={financePath(project.id)}
+            recordHref={hrefOf("sales-record")}
+            deliveries={invoiceSelection}
+            locale={locale}
+            onOpenDraft={rememberOpen}
+            onClose={() => setInvoiceGroupsOpen(false)}
+          />
         )}
         {missing && (
           <Alert>

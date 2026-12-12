@@ -42,6 +42,16 @@ export function mutate(
 }
 
 export async function createDelivery(page: Page, quantity = 6) {
+  const { deliveries, ...source } = await createDeliveries(page, [quantity]);
+  return { ...source, delivery: deliveries[0]! };
+}
+
+export async function createDeliveries(
+  page: Page,
+  quantities: readonly number[],
+  options: { currency?: "EUR" | "USD" } = {},
+) {
+  const quantity = quantities.reduce((total, batch) => total + batch, 0);
   const { api, customerId } = fixture();
   const projectApi = api.replace(/\/finance\/sales$/u, "");
   const article = "Invoice draft position " + randomUUID().slice(0, 8);
@@ -65,7 +75,7 @@ export async function createDelivery(page: Page, quantity = 6) {
     await mutate(page, `${api}/order-drafts`, {
       id: randomUUID(),
       customerId,
-      currency: "EUR",
+      currency: options.currency ?? "EUR",
       address: {
         street: "18 Draft Lane",
         postalCode: "10115",
@@ -108,14 +118,20 @@ export async function createDelivery(page: Page, quantity = 6) {
       lines,
     }),
   );
-  const delivery = await body<{ id: string; externalKey: string }>(
-    await mutate(page, `${orderPath}/deliver`, {
-      externalKey: randomUUID(),
-      deliveredOn: "2026-12-11",
-      lines,
-    }),
-  );
-  return { delivery, article, lineId, order };
+  const deliveries = [];
+  for (const [index, batch] of quantities.entries()) {
+    deliveries.push(
+      await body<{ id: string; externalKey: string }>(
+        await mutate(page, `${orderPath}/deliver`, {
+          externalKey: randomUUID(),
+          deliveredOn:
+            index === 0 && quantities.length > 1 ? "2026-12-10" : "2026-12-11",
+          lines: [{ lineId, quantity: batch }],
+        }),
+      ),
+    );
+  }
+  return { deliveries, article, lineId, order };
 }
 
 export function responseFor(page: Page, path: string, method: string) {

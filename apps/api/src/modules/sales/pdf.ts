@@ -91,11 +91,14 @@ export function invoicePdf(snapshot: {
   discountUntil?: string | null;
   installments?: { dueOn: string; amount: string }[];
   deliveredOn: string;
+  deliverySources?: Array<{ deliveryReference: string; deliveredOn: string }>;
   total: string;
   lines: Array<{
     description: string;
     articleName?: string;
     salesDescription?: string | null;
+    deliveryReference?: string;
+    orderReference?: string;
     quantity: SalesQuantity;
     unitCode?: string;
     unitNet: string;
@@ -135,7 +138,10 @@ export function invoicePdf(snapshot: {
     `Issued ${snapshot.issueDate} | Due ${snapshot.dueDate}`,
     ...discountRows,
     ...installments,
-    `Delivery ${snapshot.deliveredOn}`,
+    ...(snapshot.deliverySources?.map(
+      ({ deliveryReference, deliveredOn }) =>
+        `Delivery ${deliveryReference} | ${deliveredOn}`,
+    ) ?? [`Delivery ${snapshot.deliveredOn}`]),
     "Issuer",
     ...flatten(snapshot.issuer),
     "Recipient",
@@ -143,6 +149,11 @@ export function invoicePdf(snapshot: {
     ...snapshot.lines.flatMap((l) => [
       l.articleName ?? l.description,
       ...(l.articleName && l.salesDescription ? [l.salesDescription] : []),
+      ...(l.deliveryReference
+        ? [
+            `Delivery ${l.deliveryReference}${l.orderReference ? ` | Sales order ${l.orderReference}` : ""}`,
+          ]
+        : []),
       `${l.quantity}${pdfUnitLabel(l.unitCode)} x ${l.unitNet} | net ${l.amount} | tax ${l.tax} (${l.taxBasisPoints / 100}%)`,
     ]),
     `Total ${snapshot.total} ${snapshot.currency}`,

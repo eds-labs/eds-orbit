@@ -8,6 +8,7 @@ import { salesDeliveryDetails } from "./sales-delivery-details.ts";
 import { salesDeliveryDestination } from "./sales-delivery-assistant.ts";
 import { salesDeliveryKinds } from "./sales-delivery-list.ts";
 import { salesDocumentAddresses } from "./sales-document-addresses.ts";
+import { salesInvoiceDraftDeliverySources } from "./sales-invoice-draft.ts";
 import { salesOrderDraftAddress } from "./sales-order-draft.ts";
 import { salesInvoiceSourceState } from "./sales-invoice-list.ts";
 import {
@@ -110,6 +111,7 @@ export const salesRecordView = z.object({
   sources: z.array(deliveryOrderSource).min(2).max(25).optional(),
   promisedDeliveryOn: z.iso.date().optional(),
   invoiceSourceState: salesInvoiceSourceState.optional(),
+  invoiceDeliverySources: salesInvoiceDraftDeliverySources.optional(),
   accountingStatus: z.enum(["posted", "pending", "not_required"]).optional(),
   financeHandoffAvailable: z.boolean().optional(),
   invoiceFinanceCategoryNeeds: z

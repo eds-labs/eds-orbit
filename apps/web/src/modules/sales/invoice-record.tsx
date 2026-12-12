@@ -58,12 +58,19 @@ export function invoiceRecordHref(base: string, id: string, resume = false) {
   })}`;
 }
 
-export function newInvoiceDraftHref(base: string, deliveryId: string) {
-  return `${base}?${new URLSearchParams({
+export function newInvoiceDraftHref(
+  base: string,
+  deliveryId: string,
+  deliveryIds?: readonly string[],
+) {
+  const params = new URLSearchParams({
     kind: "invoice",
     mode: "draft",
     delivery: deliveryId,
-  })}`;
+  });
+  if (deliveryIds && deliveryIds.length > 1)
+    params.set("deliveryIds", deliveryIds.join(","));
+  return `${base}?${params}`;
 }
 
 export function invoiceSourceLabel(
@@ -117,12 +124,14 @@ export function InvoiceRecord({
   allowed,
   quick = false,
   returnTo,
+  deliveryListHref,
   beforeOpenFull,
 }: {
   id: string;
   allowed: boolean;
   quick?: boolean;
   returnTo?: string;
+  deliveryListHref?: string;
   beforeOpenFull?: () => void;
 }) {
   const { project, locale } = useWorkspace();
@@ -168,6 +177,7 @@ export function InvoiceRecord({
       record={resource.data}
       quick={quick}
       returnTo={returnTo}
+      deliveryListHref={deliveryListHref}
       beforeOpenFull={beforeOpenFull}
     />
   );
@@ -177,11 +187,13 @@ function InvoiceLayout({
   record,
   quick,
   returnTo,
+  deliveryListHref,
   beforeOpenFull,
 }: {
   record: SalesRecord;
   quick: boolean;
   returnTo?: string;
+  deliveryListHref?: string;
   beforeOpenFull?: () => void;
 }) {
   const { locale, project } = useWorkspace();
@@ -248,13 +260,43 @@ function InvoiceLayout({
     [salesInvoiceFieldIds.customerName]: record.customerName,
     [salesInvoiceFieldIds.total]: money(record.total, record.currency, locale),
   };
+  const deliverySources = record.invoiceDeliverySources ?? [];
   const allocations = (
-    <InvoiceAllocations
-      record={record}
-      recordHref={recordHref}
-      locale={locale}
-      L={L}
-    />
+    <div className="work-stack min-w-0">
+      {deliverySources.length > 1 && (
+        <section
+          aria-label={L("Quelllieferungen", "Source deliveries")}
+          data-testid="sales-invoice-delivery-sources"
+          className="work-stack min-w-0"
+        >
+          <h3 className="font-semibold">
+            {L("Quelllieferungen", "Source deliveries")}
+          </h3>
+          <ul className="list-disc space-y-1 pl-5">
+            {deliverySources.map(
+              ({ deliveryId, deliveryReference, deliveredOn }) => (
+                <li key={deliveryId} className="[overflow-wrap:anywhere]">
+                  <AppLink
+                    className="text-link"
+                    href={sourceHref(recordHref, "delivery", deliveryId)}
+                  >
+                    {deliveryReference}
+                  </AppLink>
+                  {" · "}
+                  <InvoiceDate value={deliveredOn} locale={locale} />
+                </li>
+              ),
+            )}
+          </ul>
+        </section>
+      )}
+      <InvoiceAllocations
+        record={record}
+        recordHref={recordHref}
+        locale={locale}
+        L={L}
+      />
+    </div>
   );
 
   useEffect(() => {
@@ -274,8 +316,10 @@ function InvoiceLayout({
             variant="outline"
             className="min-h-11 sm:min-h-9"
           >
-            <AppLink href={invoicesHref}>
-              {L("Zurück zu Rechnungen", "Back to invoices")}
+            <AppLink href={deliveryListHref ?? invoicesHref}>
+              {deliveryListHref
+                ? L("Zurück zu Lieferscheinen", "Back to delivery notes")
+                : L("Zurück zu Rechnungen", "Back to invoices")}
             </AppLink>
           </Button>
         </PageHead>
@@ -641,6 +685,7 @@ function InvoiceAllocations({
             <tr
               key={allocation.id}
               data-invoice-line-id={allocation.invoiceLineId}
+              data-delivery-id={allocation.deliveryId ?? undefined}
             >
               <th scope="row" className="[overflow-wrap:anywhere]">
                 {positions.get(allocation.invoiceLineId) ??

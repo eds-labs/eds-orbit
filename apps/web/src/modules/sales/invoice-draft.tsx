@@ -35,6 +35,7 @@ import { compareSalesQuantities } from "../../../../../packages/module-contracts
 import {
   type SalesInvoiceDraft,
   type SalesInvoiceDraftContext,
+  type SalesInvoiceDraftGroups,
   type SalesInvoiceDraftPreview,
   type SalesInvoiceDraftProposal,
 } from "../../../../../packages/schemas/src/sales-invoice-draft";
@@ -53,12 +54,13 @@ import {
 } from "../../../../../packages/studio/src/sales-invoices";
 import { useFinanceAccess } from "./access";
 import { financePath } from "./api";
+import { resumeDeliveries } from "./delivery-record";
 import {
   InvoiceIssueDialog,
   readInvoiceIssueAttempt,
   storeInvoiceIssueAttempt,
 } from "./invoice-issue";
-import { invoiceRecordHref } from "./invoice-record";
+import { invoiceRecordHref, resumeInvoices } from "./invoice-record";
 import {
   displaySalesQuantity,
   parsePositionQuantity,
@@ -71,19 +73,35 @@ type QuantityInputs = Record<string, string>;
 type DraftProps = {
   id?: string;
   deliveryId?: string;
+  deliveryIds?: string[];
   mode: "quick" | "detail";
   allowed: boolean;
   returnTo?: string;
+  returnToDeliveryList?: boolean;
   beforeOpenFull?: () => void;
   onSaved?: () => void;
   onDiscarded?: () => void;
 };
 
+function sourcePositionKey({
+  lineId,
+  deliveryId,
+}: {
+  lineId: string;
+  deliveryId?: string;
+}) {
+  return deliveryId ? deliveryId + ":" + lineId : lineId;
+}
+
+function sourceGroupKey(deliveryIds: readonly string[]) {
+  return [...deliveryIds].sort().join(",");
+}
+
 function inputs(draft: SalesInvoiceDraft | null): QuantityInputs {
   return Object.fromEntries(
-    (draft?.lines ?? []).map(({ lineId, quantity }) => [
-      lineId,
-      String(quantity),
+    (draft?.lines ?? []).map((line) => [
+      sourcePositionKey(line),
+      String(line.quantity),
     ]),
   );
 }
@@ -117,19 +135,28 @@ function draftTitle(id: string | undefined, L: Localize) {
     : L("Neuer Rechnungsentwurf", "New invoice draft");
 }
 
-function draftHref(base: string, id: string, resume: boolean) {
+function draftHref(
+  base: string,
+  id: string,
+  resume?: typeof resumeDeliveries | typeof resumeInvoices,
+) {
   return `${base}?${new URLSearchParams({
     kind: "invoice",
     mode: "draft",
     id,
-    ...(resume ? { resumeInvoices: "1" } : {}),
+    ...(resume ? { [resume]: "1" } : {}),
   })}`;
 }
 
 function versionConflict(error: unknown) {
   return (
     error instanceof ApiError &&
-    ["VERSION_CONFLICT", "SALES_INVOICE_DRAFT_CONFLICT"].includes(error.code)
+    [
+      "VERSION_CONFLICT",
+      "SALES_INVOICE_DRAFT_CONFLICT",
+      "SALES_INVOICE_DRAFT_ALREADY_ISSUED",
+      "SALES_INVOICE_DRAFT_DISCARDED",
+    ].includes(error.code)
   );
 }
 
@@ -149,6 +176,16 @@ function describeError(error: unknown, L: Localize) {
       return L(
         "Prüfe die Rechnungsliste, ob der letzte Speicherversuch einen Entwurf angelegt hat.",
         "Check the invoice list to see whether the last save created a draft.",
+      );
+    if (error.code === "SALES_INVOICE_DRAFT_GROUP_INCOMPATIBLE")
+      return L(
+        "Diese Quelllieferungen können nicht mehr gemeinsam berechnet werden.",
+        "These source deliveries can no longer be invoiced together.",
+      );
+    if (error.code === "SALES_INVOICE_DRAFT_GROUP_SELECTION_REQUIRED")
+      return L(
+        "Wähle mindestens eine Rechnungsmenge je Lieferung.",
+        "Set at least one invoice quantity for each delivery.",
       );
     if (error.status === 409)
       return L(
@@ -180,7 +217,9 @@ export function InvoiceDraftRecord(props: DraftProps) {
   const error = path && resource.errorPath === path ? resource.error : null;
   const L: Localize = (de, en) => (locale === "de" ? de : en);
 
-  if (!props.allowed || (!props.id && !props.deliveryId))
+  const sourceId =
+    loaded?.deliveryId ?? props.deliveryId ?? props.deliveryIds?.[0];
+  if (!props.allowed || (!props.id && !sourceId))
     return (
       <Alert>
         {L(
@@ -194,13 +233,15 @@ export function InvoiceDraftRecord(props: DraftProps) {
     return (
       <Loading label={L("Entwurf wird geladen …", "Loading invoice draft…")} />
     );
-  const sourceId = loaded?.deliveryId ?? props.deliveryId!;
+  if (!sourceId) return null;
+  const sourceKey = sourceGroupKey(props.deliveryIds ?? [sourceId]);
   return (
     <InvoiceDraftEditor
-      key={loaded?.id ?? sourceId}
+      key={loaded?.id ?? sourceKey}
       {...props}
       base={base}
       sourceId={sourceId}
+      sourceKey={sourceKey}
       initial={loaded}
     />
   );
@@ -208,15 +249,19 @@ export function InvoiceDraftRecord(props: DraftProps) {
 
 function InvoiceDraftEditor({
   mode,
+  deliveryIds,
   sourceId,
+  sourceKey,
   initial,
   base,
   returnTo,
+  returnToDeliveryList,
   beforeOpenFull,
   onSaved,
   onDiscarded,
 }: DraftProps & {
   sourceId: string;
+  sourceKey: string;
   initial: SalesInvoiceDraft | null;
   base: string;
 }) {
@@ -231,7 +276,7 @@ function InvoiceDraftEditor({
   const work = useSalesWork();
   const workKey = initial
     ? `invoice-draft:${initial.id}`
-    : `invoice-draft:new:${sourceId}`;
+    : `invoice-draft:new:${sourceKey}`;
   const [saved, setSaved] = useWorkDraft(workKey, "saved", initial);
   const [values, setValues] = useWorkDraft(workKey, "quantities", () =>
     inputs(initial),
@@ -273,40 +318,66 @@ function InvoiceDraftEditor({
   const canWrite = write && !closed && !attempt;
   const recordHref = hrefOf("sales-record");
   const listHref = `${hrefOf("sales-invoices")}?resumeInvoices=1`;
+  const fallbackHref = returnToDeliveryList && returnTo ? returnTo : listHref;
+  const resume = returnToDeliveryList ? resumeDeliveries : resumeInvoices;
+  const issuedHrefOf = (id: string) =>
+    invoiceRecordHref(recordHref, id, !returnToDeliveryList) +
+    (returnToDeliveryList ? "&" + resumeDeliveries + "=1" : "");
   const issuedHref =
     issued && saved?.issuedInvoiceId
-      ? invoiceRecordHref(recordHref, saved.issuedInvoiceId, true)
+      ? issuedHrefOf(saved.issuedInvoiceId)
       : undefined;
   const activeHref = params.size ? `${pathname}?${params}` : pathname;
   const persistedHref = saved
-    ? draftHref(recordHref, saved.id, true)
+    ? draftHref(recordHref, saved.id, resume)
     : undefined;
   const title = draftTitle(saved?.id, L);
   const sourcePath = `${base}/deliveries/${sourceId}`;
-  const contextResource = useResource<SalesInvoiceDraftContext>(
-    closed ? null : `${sourcePath}/invoice-draft-context`,
+  const groupDeliveryIds =
+    saved?.deliverySources?.map((row) => row.deliveryId) ?? deliveryIds ?? [];
+  const grouped = groupDeliveryIds.length > 1;
+  const groupKey = sourceGroupKey(groupDeliveryIds);
+  const contextPath = grouped
+    ? base +
+      "/invoice-drafts/group-context?" +
+      new URLSearchParams({ deliveryIds: groupKey })
+    : sourcePath + "/invoice-draft-context";
+  const contextResource = useResource<
+    SalesInvoiceDraftContext | SalesInvoiceDraftGroups
+  >(closed ? null : contextPath);
+  const currentContext =
+    contextResource.path === contextPath ? contextResource.data : null;
+  const groups =
+    currentContext && "groups" in currentContext ? currentContext : null;
+  const compatible = groups?.groups.find(
+    (group) => sourceGroupKey(group.deliveryIds) === groupKey,
   );
-  const fallbackContext =
-    contextResource.path === `${sourcePath}/invoice-draft-context`
-      ? contextResource.data
+  const fallbackContext = grouped
+    ? (compatible?.context ?? null)
+    : currentContext && "lines" in currentContext
+      ? currentContext
       : null;
+  const groupUnavailable = Boolean(
+    groups && (!compatible || groups.unavailable.length),
+  );
   const baseline = inputs(saved);
   const dirty = Object.keys({ ...values, ...baseline }).some(
-    (lineId) => (values[lineId] ?? "") !== (baseline[lineId] ?? ""),
+    (key) => (values[key] ?? "") !== (baseline[key] ?? ""),
   );
 
+  const sourceRows = new Map(
+    fallbackContext?.lines.map((line) => [sourcePositionKey(line), line]),
+  );
   const invalid = new Map<string, string>();
   const selections: SalesInvoiceDraftProposal["lines"] = [];
-  for (const [lineId, raw] of Object.entries(values)) {
+  for (const [key, raw] of Object.entries(values)) {
     const value = raw.trim();
     if (!value || /^0+(?:[.,]0{1,6})?$/u.test(value)) continue;
-    const source = fallbackContext?.lines.find(
-      (line) => line.lineId === lineId,
-    );
+    const source = sourceRows.get(key);
     const quantity = parsePositionQuantity(value);
     if (quantity === undefined) {
       invalid.set(
-        lineId,
+        key,
         L("Gib eine gültige Menge ein.", "Enter a valid quantity."),
       );
     } else if (
@@ -314,16 +385,32 @@ function InvoiceDraftEditor({
       compareSalesQuantities(quantity, source.available) > 0
     ) {
       invalid.set(
-        lineId,
+        key,
         L(
           "Die Menge ist größer als der verfügbare Rest.",
           "The quantity exceeds the available remainder.",
         ),
       );
+    } else if (grouped && !source?.deliveryId) {
+      invalid.set(
+        key,
+        L(
+          "Die Quellposition ist nicht verfügbar.",
+          "This source position is unavailable.",
+        ),
+      );
     } else {
-      selections.push({ lineId, quantity });
+      selections.push({
+        lineId: source?.lineId ?? key,
+        ...(grouped && source?.deliveryId && { deliveryId: source.deliveryId }),
+        quantity,
+      });
     }
   }
+  const selectedSources = new Set(selections.map((line) => line.deliveryId));
+  const allSourcesSelected =
+    !grouped || groupDeliveryIds.every((id) => selectedSources.has(id));
+
   // A reopened quick or full view can receive a new version while the shared draft is still in memory.
   useEffect(() => {
     if (!initial || !saved || initial.version <= saved.version || lock.current)
@@ -341,8 +428,15 @@ function InvoiceDraftEditor({
     currency &&
     !invalid.size &&
     selections.length &&
+    selections.length <= 100 &&
+    allSourcesSelected &&
+    !groupUnavailable &&
     fallbackContext?.sourceStatus === "ready"
-      ? { currency, lines: selections }
+      ? {
+          currency,
+          lines: selections,
+          ...(grouped && { deliveryIds: groupDeliveryIds }),
+        }
       : null;
   const previewBody = payload && canWrite ? JSON.stringify(payload) : null;
   const previewKey = previewBody ? `${previewRevision}:${previewBody}` : null;
@@ -501,7 +595,11 @@ function InvoiceDraftEditor({
     const origin = window.location.pathname + window.location.search;
     const draft = await save();
     if (!draft || saved || quick) return;
-    const href = draftHref(recordHref, draft.id, params.has("resumeInvoices"));
+    const href = draftHref(
+      recordHref,
+      draft.id,
+      returnToDeliveryList || params.has(resumeInvoices) ? resume : undefined,
+    );
     work.close(workKey);
     work.remember({
       key: `invoice-draft:${draft.id}`,
@@ -549,7 +647,7 @@ function InvoiceDraftEditor({
     work.close(workKey);
     accept({ ...saved, status: "issued", issuedInvoiceId: receipt.id });
     onSaved?.();
-    const href = invoiceRecordHref(recordHref, receipt.id, true);
+    const href = issuedHrefOf(receipt.id);
     if (quick) {
       beforeOpenFull?.();
       router.push(href);
@@ -574,7 +672,7 @@ function InvoiceDraftEditor({
       setConfirmDiscard(false);
       work.close(workKey);
       if (onDiscarded) onDiscarded();
-      else if (!quick) router.replace(listHref);
+      else if (!quick) router.replace(fallbackHref);
     } catch (failure) {
       setConfirmDiscard(false);
       report(failure);
@@ -606,17 +704,24 @@ function InvoiceDraftEditor({
       component.permission === "sales.write",
   };
   const effective = studio.layout;
-  const hasEditor =
-    effective &&
-    [...walkStudioNodes(effective.nodes)].some(
-      ({ node, ancestors }) =>
+  const reachableComponents = effective
+    ? [...walkStudioNodes(effective.nodes)].flatMap(({ node, ancestors }) =>
         node.kind === "registered" &&
-        node.componentId === salesInvoiceComponentIds.draftPositions &&
         [node, ...ancestors].every((placement) =>
           studioNodeReachable(placement, access),
-        ),
-    );
-  const layout = hasEditor ? effective : standard(locale);
+        )
+          ? [node.componentId]
+          : [],
+      )
+    : [];
+  const layout =
+    effective &&
+    reachableComponents.includes(salesInvoiceComponentIds.draftPositions)
+      ? effective
+      : standard(locale);
+  const fallbackSources =
+    layout === effective &&
+    !reachableComponents.includes(salesInvoiceComponentIds.draftSources);
   const navigation = useStudioNavigation({
     layout,
     locale,
@@ -628,6 +733,10 @@ function InvoiceDraftEditor({
     result?.data?.totals ?? (!dirty ? saved?.totals : undefined);
   const source = context?.deliveryReference ?? saved?.deliveryReference;
   const customer = context?.customerName ?? saved?.customerName;
+  const deliverySources = context?.deliverySources ?? saved?.deliverySources;
+  const sources = deliverySources && (
+    <DraftSources sources={deliverySources} recordHref={recordHref} L={L} />
+  );
   const sourceHref = `${recordHref}?${new URLSearchParams({ kind: "delivery", id: sourceId })}`;
   const runtime = (
     <StudioLayoutRuntime
@@ -653,17 +762,19 @@ function InvoiceDraftEditor({
           return (
             source && (
               <dl className="record-detail min-w-0">
-                <div>
-                  <dt>{L("Quelllieferung", "Source delivery")}</dt>
-                  <dd>
-                    <AppLink
-                      className="text-link [overflow-wrap:anywhere]"
-                      href={sourceHref}
-                    >
-                      {source}
-                    </AppLink>
-                  </dd>
-                </div>
+                {!grouped && (
+                  <div>
+                    <dt>{L("Quelllieferung", "Source delivery")}</dt>
+                    <dd>
+                      <AppLink
+                        className="text-link [overflow-wrap:anywhere]"
+                        href={sourceHref}
+                      >
+                        {source}
+                      </AppLink>
+                    </dd>
+                  </div>
+                )}
                 <div>
                   <dt>{L("Währung", "Currency")}</dt>
                   <dd>{currency}</dd>
@@ -671,6 +782,8 @@ function InvoiceDraftEditor({
               </dl>
             )
           );
+        if (component.id === salesInvoiceComponentIds.draftSources)
+          return sources;
         if (component.id !== salesInvoiceComponentIds.draftPositions)
           return null;
         return (
@@ -683,13 +796,19 @@ function InvoiceDraftEditor({
             invalid={invalid}
             preview={result?.data}
             loading={contextResource.loading}
-            error={contextResource.error}
+            error={
+              contextResource.errorPath === contextPath
+                ? contextResource.error
+                : null
+            }
             previewError={result?.error}
-            readOnly={!canWrite}
+            readOnly={
+              !canWrite || (grouped && (!fallbackContext || groupUnavailable))
+            }
             saving={busy}
             refreshSource={refreshSource}
-            onChange={(lineId, value) => {
-              setValues((current) => ({ ...current, [lineId]: value }));
+            onChange={(key, value) => {
+              setValues((current) => ({ ...current, [key]: value }));
               if (!conflict) setError("");
               setNotice("");
             }}
@@ -713,9 +832,11 @@ function InvoiceDraftEditor({
         <PageHead title={L("Rechnungsentwurf", "Invoice draft")} description="">
           <Button asChild size="sm" variant="outline">
             <AppLink href={returnTo ?? listHref}>
-              {saved
-                ? L("Zurück zu Rechnungen", "Back to invoices")
-                : L("Zurück zum Lieferschein", "Back to delivery note")}
+              {returnToDeliveryList
+                ? L("Zurück zu Lieferscheinen", "Back to delivery notes")
+                : saved
+                  ? L("Zurück zu Rechnungen", "Back to invoices")
+                  : L("Zurück zum Lieferschein", "Back to delivery note")}
             </AppLink>
           </Button>
         </PageHead>
@@ -724,7 +845,7 @@ function InvoiceDraftEditor({
         <SalesWorkTabs
           activeKey={workKey}
           showNewOrder={false}
-          fallbackHref={listHref}
+          fallbackHref={fallbackHref}
         />
       )}
       <div className="work-inline min-w-0">
@@ -783,7 +904,13 @@ function InvoiceDraftEditor({
           <Button
             type="button"
             variant="outline"
-            disabled={busy || (!attempt && (dirty || conflict))}
+            disabled={
+              busy ||
+              (!attempt &&
+                (dirty ||
+                  conflict ||
+                  (grouped && (!payload || contextResource.loading))))
+            }
             onClick={() => setIssueOpen(true)}
           >
             <FileCheck2 size={16} aria-hidden="true" />
@@ -855,6 +982,52 @@ function InvoiceDraftEditor({
         </div>
       )}
       {notice && <p role="status">{notice}</p>}
+      {groupUnavailable && (
+        <Alert kind="warning">
+          <p>
+            {groups?.unavailable.some(
+              ({ reason }) => reason === "fully_invoiced",
+            )
+              ? L(
+                  "Mindestens eine Quelllieferung wurde inzwischen vollständig berechnet.",
+                  "At least one source delivery has already been fully invoiced.",
+                )
+              : L(
+                  "Diese Quelllieferungen können nicht mehr gemeinsam berechnet werden.",
+                  "These source deliveries can no longer be invoiced together.",
+                )}
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={refreshSource}
+          >
+            {L("Quellen aktualisieren", "Refresh sources")}
+          </Button>
+        </Alert>
+      )}
+      {grouped &&
+        canWrite &&
+        !groupUnavailable &&
+        fallbackContext &&
+        !allSourcesSelected && (
+          <p className="muted text-sm">
+            {L(
+              "Wähle mindestens eine Rechnungsmenge je Lieferung.",
+              "Set at least one invoice quantity for each delivery.",
+            )}
+          </p>
+        )}
+      {selections.length > 100 && (
+        <Alert kind="warning">
+          {L(
+            "Wähle höchstens 100 Rechnungspositionen je Entwurf.",
+            "Select up to 100 invoice positions per draft.",
+          )}
+        </Alert>
+      )}
+      {grouped && fallbackSources && sources}
       {quick ? (
         runtime
       ) : (
@@ -947,6 +1120,47 @@ function InvoiceDraftEditor({
   );
 }
 
+function DraftSources({
+  sources,
+  recordHref,
+  L,
+}: {
+  sources: NonNullable<SalesInvoiceDraft["deliverySources"]>;
+  recordHref: string;
+  L: Localize;
+}) {
+  return (
+    <section
+      className="work-stack min-w-0"
+      aria-label={L("Quelllieferungen", "Source deliveries")}
+      data-testid="sales-invoice-draft-sources"
+    >
+      <h3 className="font-semibold">
+        {L("Quelllieferungen", "Source deliveries")}
+      </h3>
+      <ul className="work-stack min-w-0">
+        {sources.map(({ deliveryId, deliveryReference, deliveredOn }) => (
+          <li className="work-inline min-w-0" key={deliveryId}>
+            <AppLink
+              className="text-link [overflow-wrap:anywhere]"
+              href={
+                recordHref +
+                "?" +
+                new URLSearchParams({ kind: "delivery", id: deliveryId })
+              }
+            >
+              {deliveryReference}
+            </AppLink>
+            <time className="muted text-sm" dateTime={deliveredOn}>
+              {deliveredOn}
+            </time>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function DraftPositions({
   locale,
   L,
@@ -976,11 +1190,15 @@ function DraftPositions({
   readOnly: boolean;
   saving: boolean;
   refreshSource: () => void;
-  onChange: (lineId: string, value: string) => void;
+  onChange: (key: string, value: string) => void;
 }) {
   const rows = context?.lines ?? saved?.lines ?? [];
-  const proposals = new Map(preview?.lines.map((row) => [row.lineId, row]));
-  const snapshots = new Map(saved?.lines.map((row) => [row.lineId, row]));
+  const proposals = new Map(
+    preview?.lines.map((row) => [sourcePositionKey(row), row]),
+  );
+  const snapshots = new Map(
+    saved?.lines.map((row) => [sourcePositionKey(row), row]),
+  );
   const blocked = context?.sourceStatus === "historical_source_uncertain";
   const labels = [
     L("Quellposition", "Source position"),
@@ -1066,6 +1284,8 @@ function DraftPositions({
               {rows.map((row) => {
                 const {
                   lineId,
+                  deliveryId,
+                  deliveryReference,
                   orderReference,
                   orderRevision,
                   description,
@@ -1076,27 +1296,42 @@ function DraftPositions({
                 const invoiced = "invoiced" in row ? row.invoiced : undefined;
                 const available =
                   "available" in row ? row.available : undefined;
-                const proposed = proposals.get(lineId);
-                const raw = values[lineId] ?? "";
+                const positionKey = sourcePositionKey(row);
+                const proposed = proposals.get(positionKey);
+                const raw = values[positionKey] ?? "";
                 const empty =
                   !raw.trim() || /^0+(?:[.,]0{1,6})?$/u.test(raw.trim());
                 const remaining =
                   proposed?.remaining ?? (empty ? available : undefined);
-                const rowError = invalid.get(lineId);
-                const snapshot = snapshots.get(lineId);
+                const rowError = invalid.get(positionKey);
+                const snapshot = snapshots.get(positionKey);
                 const amount =
                   proposed?.amount ??
                   (snapshot && raw === String(snapshot.quantity)
                     ? snapshot.amount
                     : undefined);
-                const errorId = `invoice-quantity-error-${lineId}`;
+                const errorId = "invoice-quantity-error-" + positionKey;
+                const quantityLabel = deliveryReference
+                  ? L(
+                      `Rechnungsmenge für ${description} aus ${deliveryReference}`,
+                      `Invoice quantity for ${description} from ${deliveryReference}`,
+                    )
+                  : L(
+                      `Rechnungsmenge für ${description}`,
+                      `Invoice quantity for ${description}`,
+                    );
                 return (
-                  <tr key={lineId} data-invoice-source-line={lineId}>
+                  <tr
+                    key={positionKey}
+                    data-invoice-source-line={lineId}
+                    data-invoice-source-delivery={deliveryId}
+                  >
                     <th scope="row">
                       <div className="[overflow-wrap:anywhere]">
                         {row.articleName || description}
                       </div>
                       <small className="muted block [overflow-wrap:anywhere]">
+                        {deliveryReference && deliveryReference + " · "}
                         {orderReference}
                         {orderRevision !== null ? ` · r${orderRevision}` : ""}
                       </small>
@@ -1121,16 +1356,13 @@ function DraftPositions({
                             className="min-h-11 w-24 sm:min-h-9"
                             inputMode="decimal"
                             disabled={saving}
-                            aria-label={L(
-                              `Rechnungsmenge für ${description}`,
-                              `Invoice quantity for ${description}`,
-                            )}
+                            aria-label={quantityLabel}
                             aria-invalid={Boolean(rowError) || undefined}
                             aria-describedby={rowError ? errorId : undefined}
                             value={raw}
                             maxLength={14}
                             onChange={(event) =>
-                              onChange(lineId, event.currentTarget.value)
+                              onChange(positionKey, event.currentTarget.value)
                             }
                           />
                           {rowError && (

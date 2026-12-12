@@ -100,6 +100,27 @@ describe("Sales invoice Studio views", () => {
         preview: "synthetic",
         repeatable: false,
       });
+      expect(
+        view.complexComponents.find(
+          ({ id }) => id === salesInvoiceComponentIds.draftSources,
+        ),
+      ).toMatchObject({
+        permission: "sales.read",
+        modes: ["edit", "create"],
+        state: "none",
+        preview: "synthetic",
+      });
+      const draftSources = [...walkStudioNodes(draft.nodes)].filter(
+        ({ node }) =>
+          node.kind === "registered" &&
+          node.componentId === salesInvoiceComponentIds.draftSources,
+      );
+      expect(draftSources).toHaveLength(1);
+      expect(
+        draftSources[0]?.ancestors.find(({ id }) => id === "positions"),
+      ).toMatchObject({
+        isDefault: true,
+      });
       const nativeEditor = [...walkStudioNodes(draft.nodes)].filter(
         ({ node }) =>
           node.kind === "registered" &&
@@ -117,7 +138,8 @@ describe("Sales invoice Studio views", () => {
       for (const { node } of walkStudioNodes(existing.nodes)) {
         if ("children" in node)
           node.children = node.children.filter(
-            ({ id }) => id !== "panel-draft-positions",
+            ({ id }) =>
+              id !== "panel-draft-positions" && id !== "panel-draft-sources",
           );
       }
       expect(validateStudioLayout(view, existing, "publish").ok).toBe(true);
@@ -135,7 +157,8 @@ describe("Sales invoice Studio views", () => {
         throw new Error("Missing registered invoice component");
       component.componentId = actionId;
       expect(
-        validateStudioLayout(salesInvoiceDetailStudioView, layout, "publish").ok,
+        validateStudioLayout(salesInvoiceDetailStudioView, layout, "publish")
+          .ok,
       ).toBe(false);
     },
   );

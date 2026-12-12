@@ -28,6 +28,8 @@ import {
   salesInvoiceDraftContextView,
   salesInvoiceDraftCreateInput,
   salesInvoiceDraftDiscardInput,
+  salesInvoiceDraftGroupQuery,
+  salesInvoiceDraftGroupView,
   salesInvoiceDraftPatchInput,
   salesInvoiceDraftPreviewView,
   salesInvoiceDraftProposal,
@@ -40,6 +42,7 @@ import {
   previewInvoiceDraft,
   readInvoiceDraft,
   readInvoiceDraftContext,
+  readInvoiceDraftGroups,
 } from "./invoice-drafts.ts";
 import {
   salesInvoiceIssueBookInput,
@@ -1205,6 +1208,26 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     ),
   );
   const invoiceDrafts = b + "/sales/invoice-drafts";
+  app.get(
+    invoiceDrafts + "/group-context",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        querystring: salesContract(salesInvoiceDraftGroupQuery, "input"),
+        response: { 200: salesContract(salesInvoiceDraftGroupView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s) => {
+        const { deliveryIds } = salesInvoiceDraftGroupQuery.parse(req.query);
+        return readInvoiceDraftGroups(tx, s, {
+          deliveryIds: deliveryIds.split(","),
+        });
+      });
+    },
+  );
   app.get(
     invoiceDrafts + "/:id/issue-options",
     {

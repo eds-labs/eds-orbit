@@ -10584,6 +10584,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/finance/sales/invoice-drafts/group-context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/sales/invoice-drafts/group-context */
+        get: operations["GET__api_projects__projectId_finance_sales_invoice_drafts_group_context"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/finance/sales/invoice-drafts/{id}/discard": {
         parameters: {
             query?: never;
@@ -129455,11 +129472,14 @@ export interface operations {
                         /** Format: uuid */
                         lineId: string;
                         quantity: number | string;
+                        /** Format: uuid */
+                        deliveryId?: string;
                     }[];
                     /** Format: uuid */
                     requestId: string;
                     /** Format: uuid */
                     deliveryId: string;
+                    deliveryIds?: string[];
                 };
             };
         };
@@ -129499,6 +129519,9 @@ export interface operations {
                             quantity: number | string;
                             amount: string;
                             tax: string;
+                            /** Format: uuid */
+                            deliveryId?: string;
+                            deliveryReference?: string;
                         }[];
                         totals: {
                             net: string;
@@ -129515,6 +129538,13 @@ export interface operations {
                         /** Format: date-time */
                         updatedAt: string;
                         issuedInvoiceId?: string | null;
+                        deliverySources?: {
+                            /** Format: uuid */
+                            deliveryId: string;
+                            deliveryReference: string;
+                            /** Format: date */
+                            deliveredOn: string;
+                        }[];
                     };
                 };
             };
@@ -129553,6 +129583,9 @@ export interface operations {
                             quantity: number | string;
                             amount: string;
                             tax: string;
+                            /** Format: uuid */
+                            deliveryId?: string;
+                            deliveryReference?: string;
                         }[];
                         totals: {
                             net: string;
@@ -129569,6 +129602,13 @@ export interface operations {
                         /** Format: date-time */
                         updatedAt: string;
                         issuedInvoiceId?: string | null;
+                        deliverySources?: {
+                            /** Format: uuid */
+                            deliveryId: string;
+                            deliveryReference: string;
+                            /** Format: date */
+                            deliveredOn: string;
+                        }[];
                     };
                 };
             };
@@ -129705,6 +129745,9 @@ export interface operations {
                             quantity: number | string;
                             amount: string;
                             tax: string;
+                            /** Format: uuid */
+                            deliveryId?: string;
+                            deliveryReference?: string;
                         }[];
                         totals: {
                             net: string;
@@ -129721,6 +129764,13 @@ export interface operations {
                         /** Format: date-time */
                         updatedAt: string;
                         issuedInvoiceId?: string | null;
+                        deliverySources?: {
+                            /** Format: uuid */
+                            deliveryId: string;
+                            deliveryReference: string;
+                            /** Format: date */
+                            deliveredOn: string;
+                        }[];
                     };
                 };
             };
@@ -129759,6 +129809,9 @@ export interface operations {
                             quantity: number | string;
                             amount: string;
                             tax: string;
+                            /** Format: uuid */
+                            deliveryId?: string;
+                            deliveryReference?: string;
                         }[];
                         totals: {
                             net: string;
@@ -129775,6 +129828,13 @@ export interface operations {
                         /** Format: date-time */
                         updatedAt: string;
                         issuedInvoiceId?: string | null;
+                        deliverySources?: {
+                            /** Format: uuid */
+                            deliveryId: string;
+                            deliveryReference: string;
+                            /** Format: date */
+                            deliveredOn: string;
+                        }[];
                     };
                 };
             };
@@ -129883,8 +129943,11 @@ export interface operations {
                         /** Format: uuid */
                         lineId: string;
                         quantity: number | string;
+                        /** Format: uuid */
+                        deliveryId?: string;
                     }[];
                     expectedVersion: number;
+                    deliveryIds?: string[];
                 };
             };
         };
@@ -129924,6 +129987,9 @@ export interface operations {
                             quantity: number | string;
                             amount: string;
                             tax: string;
+                            /** Format: uuid */
+                            deliveryId?: string;
+                            deliveryReference?: string;
                         }[];
                         totals: {
                             net: string;
@@ -129940,6 +130006,13 @@ export interface operations {
                         /** Format: date-time */
                         updatedAt: string;
                         issuedInvoiceId?: string | null;
+                        deliverySources?: {
+                            /** Format: uuid */
+                            deliveryId: string;
+                            deliveryReference: string;
+                            /** Format: date */
+                            deliveredOn: string;
+                        }[];
                     };
                 };
             };
@@ -129978,6 +130051,9 @@ export interface operations {
                             quantity: number | string;
                             amount: string;
                             tax: string;
+                            /** Format: uuid */
+                            deliveryId?: string;
+                            deliveryReference?: string;
                         }[];
                         totals: {
                             net: string;
@@ -129994,6 +130070,13 @@ export interface operations {
                         /** Format: date-time */
                         updatedAt: string;
                         issuedInvoiceId?: string | null;
+                        deliverySources?: {
+                            /** Format: uuid */
+                            deliveryId: string;
+                            deliveryReference: string;
+                            /** Format: date */
+                            deliveredOn: string;
+                        }[];
                     };
                 };
             };
@@ -130296,6 +130379,16 @@ export interface operations {
                             quantity: number | string;
                             amount: string;
                             tax: string;
+                            /** Format: uuid */
+                            deliveryId?: string;
+                            deliveryReference?: string;
+                        }[];
+                        deliverySources?: {
+                            /** Format: uuid */
+                            deliveryId: string;
+                            deliveryReference: string;
+                            /** Format: date */
+                            deliveredOn: string;
                         }[];
                     };
                 };
@@ -130351,6 +130444,16 @@ export interface operations {
                             quantity: number | string;
                             amount: string;
                             tax: string;
+                            /** Format: uuid */
+                            deliveryId?: string;
+                            deliveryReference?: string;
+                        }[];
+                        deliverySources?: {
+                            /** Format: uuid */
+                            deliveryId: string;
+                            deliveryReference: string;
+                            /** Format: date */
+                            deliveredOn: string;
                         }[];
                     };
                 };
@@ -130592,6 +130695,233 @@ export interface operations {
             };
         };
     };
+    GET__api_projects__projectId_finance_sales_invoice_drafts_group_context: {
+        parameters: {
+            query: {
+                deliveryIds: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        groups: {
+                            id: string;
+                            deliveryIds: string[];
+                            reasons: ("customer" | "recipient" | "address" | "issuer" | "currency" | "taxProfile" | "accountingProfile" | "paymentConditions" | "deliveryTerms" | "language")[];
+                            context: {
+                                /** Format: uuid */
+                                deliveryId: string;
+                                deliveryReference: string;
+                                /** @enum {string} */
+                                currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                                customerName: null | string;
+                                deliverySources?: {
+                                    /** Format: uuid */
+                                    deliveryId: string;
+                                    deliveryReference: string;
+                                    /** Format: date */
+                                    deliveredOn: string;
+                                }[];
+                                /** @enum {string} */
+                                sourceStatus: "ready" | "historical_source_uncertain";
+                                lines: {
+                                    /** Format: uuid */
+                                    lineId: string;
+                                    /** Format: uuid */
+                                    deliveryId?: string;
+                                    deliveryReference?: string;
+                                    /** Format: uuid */
+                                    orderId: string;
+                                    orderReference: string;
+                                    orderRevision: number | null;
+                                    description: string;
+                                    articleName?: string;
+                                    unitCode: null | string;
+                                    unitSnapshot?: {
+                                        unitCode: string;
+                                        baseUnitCode: string;
+                                        numerator: string;
+                                        denominator: string;
+                                        baseQuantity: number | null;
+                                    };
+                                    unitNet: string;
+                                    taxBasisPoints: number;
+                                    delivered: number | string;
+                                    invoiced: (number | string) | null;
+                                    available: number | string;
+                                }[];
+                            };
+                        }[];
+                        unavailable: {
+                            /** Format: uuid */
+                            deliveryId: string;
+                            /** @enum {string} */
+                            reason: "unavailable" | "historical_source_uncertain" | "fully_invoiced";
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        groups: {
+                            id: string;
+                            deliveryIds: string[];
+                            reasons: ("customer" | "recipient" | "address" | "issuer" | "currency" | "taxProfile" | "accountingProfile" | "paymentConditions" | "deliveryTerms" | "language")[];
+                            context: {
+                                /** Format: uuid */
+                                deliveryId: string;
+                                deliveryReference: string;
+                                /** @enum {string} */
+                                currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                                customerName: null | string;
+                                deliverySources?: {
+                                    /** Format: uuid */
+                                    deliveryId: string;
+                                    deliveryReference: string;
+                                    /** Format: date */
+                                    deliveredOn: string;
+                                }[];
+                                /** @enum {string} */
+                                sourceStatus: "ready" | "historical_source_uncertain";
+                                lines: {
+                                    /** Format: uuid */
+                                    lineId: string;
+                                    /** Format: uuid */
+                                    deliveryId?: string;
+                                    deliveryReference?: string;
+                                    /** Format: uuid */
+                                    orderId: string;
+                                    orderReference: string;
+                                    orderRevision: number | null;
+                                    description: string;
+                                    articleName?: string;
+                                    unitCode: null | string;
+                                    unitSnapshot?: {
+                                        unitCode: string;
+                                        baseUnitCode: string;
+                                        numerator: string;
+                                        denominator: string;
+                                        baseQuantity: number | null;
+                                    };
+                                    unitNet: string;
+                                    taxBasisPoints: number;
+                                    delivered: number | string;
+                                    invoiced: (number | string) | null;
+                                    available: number | string;
+                                }[];
+                            };
+                        }[];
+                        unavailable: {
+                            /** Format: uuid */
+                            deliveryId: string;
+                            /** @enum {string} */
+                            reason: "unavailable" | "historical_source_uncertain" | "fully_invoiced";
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
     POST__api_projects__projectId_finance_sales_invoice_drafts__id_discard: {
         parameters: {
             query?: never;
@@ -130645,6 +130975,9 @@ export interface operations {
                             quantity: number | string;
                             amount: string;
                             tax: string;
+                            /** Format: uuid */
+                            deliveryId?: string;
+                            deliveryReference?: string;
                         }[];
                         totals: {
                             net: string;
@@ -130661,6 +130994,13 @@ export interface operations {
                         /** Format: date-time */
                         updatedAt: string;
                         issuedInvoiceId?: string | null;
+                        deliverySources?: {
+                            /** Format: uuid */
+                            deliveryId: string;
+                            deliveryReference: string;
+                            /** Format: date */
+                            deliveredOn: string;
+                        }[];
                     };
                 };
             };
@@ -130699,6 +131039,9 @@ export interface operations {
                             quantity: number | string;
                             amount: string;
                             tax: string;
+                            /** Format: uuid */
+                            deliveryId?: string;
+                            deliveryReference?: string;
                         }[];
                         totals: {
                             net: string;
@@ -130715,6 +131058,13 @@ export interface operations {
                         /** Format: date-time */
                         updatedAt: string;
                         issuedInvoiceId?: string | null;
+                        deliverySources?: {
+                            /** Format: uuid */
+                            deliveryId: string;
+                            deliveryReference: string;
+                            /** Format: date */
+                            deliveredOn: string;
+                        }[];
                     };
                 };
             };
@@ -130853,6 +131203,16 @@ export interface operations {
                             delivered: number | string;
                             invoiced: (number | string) | null;
                             available: number | string;
+                            /** Format: uuid */
+                            deliveryId?: string;
+                            deliveryReference?: string;
+                        }[];
+                        deliverySources?: {
+                            /** Format: uuid */
+                            deliveryId: string;
+                            deliveryReference: string;
+                            /** Format: date */
+                            deliveredOn: string;
                         }[];
                     };
                 };
@@ -130894,6 +131254,16 @@ export interface operations {
                             delivered: number | string;
                             invoiced: (number | string) | null;
                             available: number | string;
+                            /** Format: uuid */
+                            deliveryId?: string;
+                            deliveryReference?: string;
+                        }[];
+                        deliverySources?: {
+                            /** Format: uuid */
+                            deliveryId: string;
+                            deliveryReference: string;
+                            /** Format: date */
+                            deliveredOn: string;
                         }[];
                     };
                 };
@@ -131003,7 +131373,10 @@ export interface operations {
                         /** Format: uuid */
                         lineId: string;
                         quantity: number | string;
+                        /** Format: uuid */
+                        deliveryId?: string;
                     }[];
+                    deliveryIds?: string[];
                 };
             };
         };
@@ -131046,6 +131419,16 @@ export interface operations {
                                 delivered: number | string;
                                 invoiced: (number | string) | null;
                                 available: number | string;
+                                /** Format: uuid */
+                                deliveryId?: string;
+                                deliveryReference?: string;
+                            }[];
+                            deliverySources?: {
+                                /** Format: uuid */
+                                deliveryId: string;
+                                deliveryReference: string;
+                                /** Format: date */
+                                deliveredOn: string;
                             }[];
                         };
                         lines: {
@@ -131071,6 +131454,9 @@ export interface operations {
                             amount: string;
                             tax: string;
                             remaining: number | string;
+                            /** Format: uuid */
+                            deliveryId?: string;
+                            deliveryReference?: string;
                         }[];
                         totals: {
                             net: string;
@@ -131118,6 +131504,16 @@ export interface operations {
                                 delivered: number | string;
                                 invoiced: (number | string) | null;
                                 available: number | string;
+                                /** Format: uuid */
+                                deliveryId?: string;
+                                deliveryReference?: string;
+                            }[];
+                            deliverySources?: {
+                                /** Format: uuid */
+                                deliveryId: string;
+                                deliveryReference: string;
+                                /** Format: date */
+                                deliveredOn: string;
                             }[];
                         };
                         lines: {
@@ -131143,6 +131539,9 @@ export interface operations {
                             amount: string;
                             tax: string;
                             remaining: number | string;
+                            /** Format: uuid */
+                            deliveryId?: string;
+                            deliveryReference?: string;
                         }[];
                         totals: {
                             net: string;
@@ -185072,6 +185471,13 @@ export interface operations {
                             id: string;
                             description: string;
                         }[];
+                        invoiceDeliverySources?: {
+                            /** Format: uuid */
+                            deliveryId: string;
+                            deliveryReference: string;
+                            /** Format: date */
+                            deliveredOn: string;
+                        }[];
                     };
                 };
             };
@@ -185304,6 +185710,13 @@ export interface operations {
                             /** Format: uuid */
                             id: string;
                             description: string;
+                        }[];
+                        invoiceDeliverySources?: {
+                            /** Format: uuid */
+                            deliveryId: string;
+                            deliveryReference: string;
+                            /** Format: date */
+                            deliveredOn: string;
                         }[];
                     };
                 };

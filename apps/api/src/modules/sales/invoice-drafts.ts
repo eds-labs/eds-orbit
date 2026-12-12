@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { z } from "zod";
 import type { DbTx, Prisma } from "../../../../../packages/db/src/index.ts";
 import { json } from "../../../../../packages/module-contracts/src/domain-values.ts";
 import {
@@ -13,12 +14,16 @@ import {
   salesInvoiceDraftCreateInput,
   salesInvoiceDraftPatchInput,
   salesInvoiceDraftDiscardInput,
+  salesInvoiceDraftGroupInput,
+  salesInvoiceDraftGroupView,
   salesInvoiceDraftSnapshot,
   salesInvoiceDraftView,
+  type SalesInvoiceDraftGroups,
   type SalesInvoiceDraftPreview,
   type SalesInvoiceDraftProposal,
   type SalesInvoiceDraftSnapshot,
 } from "../../../../../packages/schemas/src/sales-invoice-draft.ts";
+import { salesOrderDraftAddress } from "../../../../../packages/schemas/src/sales-order-draft.ts";
 import { audit, DomainError, hash } from "../../shared.ts";
 import { formatMicros, parseAmount } from "../finance/contract.ts";
 import {
@@ -28,7 +33,7 @@ import {
 } from "./delivery-sources.ts";
 import { requireModule } from "./gate.ts";
 import { salesLineNet, salesLineTax } from "./line-amounts.ts";
-import { orderSource } from "./operations-context.ts";
+import { orderSource, saleDestination } from "./operations-context.ts";
 import { offerSnapshot } from "./service.ts";
 import {
   shipmentLineQuantity,
@@ -59,7 +64,81 @@ const unavailable = () =>
   new DomainError("SALES_INVOICE_DRAFT_SOURCE_UNAVAILABLE", 409);
 const conflict = () => new DomainError("SALES_INVOICE_DRAFT_CONFLICT", 409);
 
-async function resolveContext(tx: DbTx, s: Scope, deliveryId: string) {
+const groupIncompatible = () =>
+  new DomainError("SALES_INVOICE_DRAFT_GROUP_INCOMPATIBLE", 409);
+const groupSelectionRequired = () =>
+  new DomainError("SALES_INVOICE_DRAFT_GROUP_SELECTION_REQUIRED", 422);
+const manualAddress = z.object({ address: salesOrderDraftAddress.optional() });
+
+function conditionTerms<T extends { on: string }>(condition: T | undefined) {
+  if (!condition) return null;
+  const { on: _selectedOn, ...terms } = condition;
+  return terms;
+}
+
+async function compatibility(
+  tx: DbTx,
+  s: Scope,
+  orderId: string,
+  source: Awaited<ReturnType<typeof orderSource>>,
+  frozen: z.output<typeof offerSnapshot>,
+  deliveryDestination: unknown,
+) {
+  const { recipient, documentAddresses, paymentConditions } = frozen;
+  const shipping =
+    documentAddresses?.shipping ??
+    manualAddress.safeParse(source.snapshot).data?.address ??
+    recipient.address;
+  const destination = saleDestination.safeParse(
+    deliveryDestination ??
+      frozen.destination ?? {
+        kind: "delivery",
+        country: recipient.country,
+      },
+  );
+  if (!destination.success) throw unavailable();
+
+  const confirmation = await tx.salesOrderConfirmation.findFirst({
+    where: { ...tenant(s), orderId, orderRevision: source.orderRevision },
+    select: { issuerReleaseId: true },
+  });
+  return {
+    customer: source.companyId,
+    recipient: { name: recipient.name, country: recipient.country },
+    address: {
+      recipient: recipient.address,
+      billing: documentAddresses?.billing ?? null,
+      shipping,
+      destination: destination.data,
+    },
+    issuer: confirmation?.issuerReleaseId ?? null,
+    currency: frozen.currency,
+    taxProfile: {
+      businessType: frozen.businessType,
+      rates: [
+        ...new Set(frozen.lines.map(({ taxBasisPoints }) => taxBasisPoints)),
+      ].sort((a, b) => a - b),
+    },
+    accountingProfile: [
+      ...new Set(frozen.lines.map(({ categoryId }) => categoryId ?? "")),
+    ].sort(),
+    paymentConditions: {
+      method: conditionTerms(paymentConditions?.method),
+      term: conditionTerms(paymentConditions?.term),
+    },
+    deliveryTerms: source.deliveryDetails?.deliveryTerms ?? null,
+    language: frozen.contentLanguage ?? null,
+  };
+}
+
+type Criteria = Awaited<ReturnType<typeof compatibility>>;
+
+async function resolveContext(
+  tx: DbTx,
+  s: Scope,
+  deliveryId: string,
+  includeCriteria = false,
+) {
   const scope = tenant(s);
   const delivery = await tx.financeDelivery.findFirst({
     where: { ...scope, id: deliveryId },
@@ -69,6 +148,7 @@ async function resolveContext(tx: DbTx, s: Scope, deliveryId: string) {
       orderRevision: true,
       externalKey: true,
       deliveredOn: true,
+      destination: true,
       lines: true,
     },
   });
@@ -318,12 +398,126 @@ async function resolveContext(tx: DbTx, s: Scope, deliveryId: string) {
     sourceStatus: unverified ? "historical_source_uncertain" : "ready",
     lines: lines.map(({ line }) => line),
   });
+  let criteria: Criteria | null = null;
+  if (includeCriteria && context.sourceStatus === "ready") {
+    for (const { order, source, frozen } of documents.values()) {
+      const current = await compatibility(
+        tx,
+        s,
+        order.id,
+        source,
+        frozen,
+        delivery.destination,
+      );
+      if (criteria && hash(criteria) !== hash(current))
+        throw groupIncompatible();
+      criteria = current;
+    }
+  }
   return {
     context,
     saleLines: byLine,
+    criteria,
     original: first.frozen,
     deliveredOn: delivery.deliveredOn.toISOString().slice(0, 10),
   };
+}
+
+type DeliveryContext = Awaited<ReturnType<typeof resolveContext>>;
+
+function groupContext(anchor: DeliveryContext, deliveries: DeliveryContext[]) {
+  if (deliveries.length < 2) return anchor;
+  const deliverySources = deliveries.map(({ context, deliveredOn }) => ({
+    deliveryId: context.deliveryId,
+    deliveryReference: context.deliveryReference,
+    deliveredOn,
+  }));
+  return {
+    ...anchor,
+    deliveredOn: deliverySources.reduce(
+      (latest, source) =>
+        source.deliveredOn > latest ? source.deliveredOn : latest,
+      anchor.deliveredOn,
+    ),
+    saleLines: new Map(deliveries.flatMap(({ saleLines }) => [...saleLines])),
+    context: salesInvoiceDraftContextView.parse({
+      ...anchor.context,
+      deliverySources,
+      sourceStatus: deliveries.some(
+        ({ context }) => context.sourceStatus !== "ready",
+      )
+        ? "historical_source_uncertain"
+        : "ready",
+      lines: deliveries.flatMap(({ context }) =>
+        context.lines.map((line) => ({
+          ...line,
+          deliveryId: context.deliveryId,
+          deliveryReference: context.deliveryReference,
+        })),
+      ),
+    }),
+  };
+}
+
+export async function readInvoiceDraftGroups(
+  tx: DbTx,
+  s: Scope,
+  raw: unknown,
+): Promise<SalesInvoiceDraftGroups> {
+  await requireModule(tx, s);
+  const { deliveryIds } = salesInvoiceDraftGroupInput.parse(raw);
+  const grouped = new Map<
+    string,
+    { criteria: Criteria; deliveries: DeliveryContext[] }
+  >();
+  const unavailable: SalesInvoiceDraftGroups["unavailable"] = [];
+  for (const deliveryId of [...deliveryIds].sort()) {
+    let source: DeliveryContext;
+    try {
+      source = await resolveContext(tx, s, deliveryId, true);
+    } catch (error) {
+      if (
+        !(error instanceof z.ZodError) &&
+        !(
+          error instanceof DomainError && unavailableSourceCodes.has(error.code)
+        )
+      )
+        throw error;
+      unavailable.push({ deliveryId, reason: "unavailable" });
+      continue;
+    }
+    const { context, criteria } = source;
+    if (context.sourceStatus === "historical_source_uncertain") {
+      unavailable.push({ deliveryId, reason: "historical_source_uncertain" });
+      continue;
+    }
+    if (
+      !context.lines.some(
+        ({ available }) => compareSalesQuantities(available, 0) > 0,
+      )
+    )
+      unavailable.push({ deliveryId, reason: "fully_invoiced" });
+    if (!criteria) throw groupIncompatible();
+
+    const id = hash(criteria);
+    const group = grouped.get(id) ?? { criteria, deliveries: [] };
+    group.deliveries.push(source);
+    grouped.set(id, group);
+  }
+
+  return salesInvoiceDraftGroupView.parse({
+    groups: [...grouped].map(([id, { criteria, deliveries }]) => ({
+      id,
+      deliveryIds: deliveries.map(({ context }) => context.deliveryId),
+      reasons: (Object.keys(criteria) as (keyof Criteria)[]).filter((key) =>
+        [...grouped.values()].some(
+          (group) => hash(group.criteria[key]) !== hash(criteria[key]),
+        ),
+      ),
+      context: groupContext(deliveries[0]!, deliveries).context,
+    })),
+    unavailable,
+  });
 }
 
 export async function readInvoiceDraftContext(
@@ -335,27 +529,77 @@ export async function readInvoiceDraftContext(
   return (await resolveContext(tx, s, deliveryId)).context;
 }
 
+function sourceKey(
+  anchor: string,
+  line: { deliveryId?: string; lineId: string },
+) {
+  return `${line.deliveryId ?? anchor}:${line.lineId}`;
+}
+
+function pinnedDeliveryIds(anchor: string, deliveryIds?: string[]) {
+  if (!deliveryIds) return [anchor];
+  if (
+    !deliveryIds.includes(anchor) ||
+    new Set(deliveryIds).size !== deliveryIds.length
+  )
+    throw groupSelectionRequired();
+  return [anchor, ...deliveryIds.filter((id) => id !== anchor).sort()];
+}
+
+async function resolveProposalSource(
+  tx: DbTx,
+  s: Scope,
+  anchor: string,
+  deliveryIds?: string[],
+) {
+  if (!deliveryIds) return resolveContext(tx, s, anchor);
+  const deliveries = [];
+  for (const deliveryId of pinnedDeliveryIds(anchor, deliveryIds))
+    deliveries.push(await resolveContext(tx, s, deliveryId, true));
+  const first = deliveries[0]!;
+  if (deliveries.some(({ context }) => context.sourceStatus !== "ready"))
+    throw new DomainError("SALES_INVOICE_DRAFT_SOURCE_UNVERIFIED", 409);
+  if (
+    deliveries.some(({ criteria }) => hash(criteria) !== hash(first.criteria))
+  )
+    throw groupIncompatible();
+  return groupContext(first, deliveries);
+}
+
 function prepareSelection(
-  { context, saleLines }: Awaited<ReturnType<typeof resolveContext>>,
+  { context, saleLines }: DeliveryContext,
   input: SalesInvoiceDraftProposal,
 ): SalesInvoiceDraftPreview {
   if (context.currency !== input.currency)
     throw new DomainError("SALES_INVOICE_DRAFT_CURRENCY_MISMATCH", 409);
   if (context.sourceStatus !== "ready")
     throw new DomainError("SALES_INVOICE_DRAFT_SOURCE_UNVERIFIED", 409);
+  const { deliveryId: anchor, deliverySources } = context;
+  if (deliverySources) {
+    const selected = new Set(input.lines.map(({ deliveryId }) => deliveryId));
+    if (
+      selected.has(undefined) ||
+      selected.size !== deliverySources.length ||
+      deliverySources.some(({ deliveryId }) => !selected.has(deliveryId))
+    )
+      throw groupSelectionRequired();
+  }
+  const availableKeys = new Set(
+    context.lines.map((line) => sourceKey(anchor, line)),
+  );
   const requested = new Map(
-    input.lines.map(({ lineId, quantity }) => [lineId, quantity]),
+    input.lines.map((line) => [sourceKey(anchor, line), line.quantity]),
   );
   if (
     requested.size !== input.lines.length ||
-    input.lines.some(({ lineId }) => !saleLines.has(lineId))
+    [...requested.keys()].some((key) => !availableKeys.has(key))
   )
     throw unavailable();
 
   let totalNet = 0n;
   let totalTax = 0n;
   const lines = context.lines.flatMap((source) => {
-    const quantity = requested.get(source.lineId);
+    const quantity = requested.get(sourceKey(anchor, source));
     if (quantity === undefined) return [];
     if (compareSalesQuantities(quantity, source.available) > 0)
       throw new DomainError("SALES_INVOICE_DRAFT_QUANTITY_UNAVAILABLE", 409);
@@ -410,8 +654,28 @@ async function prepare(
   deliveryId: string,
   input: SalesInvoiceDraftProposal,
 ) {
-  return prepareSelection(await resolveContext(tx, s, deliveryId), input);
+  return prepareSelection(
+    await resolveProposalSource(tx, s, deliveryId, input.deliveryIds),
+    input,
+  );
 }
+
+const unavailableSourceCodes = new Set([
+  "NOT_FOUND",
+  "SALES_INVOICE_DRAFT_SOURCE_UNAVAILABLE",
+  "SALES_INVOICE_DRAFT_SOURCE_UNVERIFIED",
+  "SALES_INVOICE_DRAFT_CURRENCY_MISMATCH",
+  "SALES_INVOICE_DRAFT_QUANTITY_UNAVAILABLE",
+  "SALES_INVOICE_DRAFT_GROUP_INCOMPATIBLE",
+  "SALES_INVOICE_DRAFT_GROUP_SELECTION_REQUIRED",
+  "SALES_ORDER_DRAFT_NOT_RELEASED",
+  "ORDER_REVISION_NOT_FOUND",
+  "ORDER_REVISION_DOCUMENT_INVALID",
+  "NONREPRESENTABLE_INTEGER_BASE_QUANTITY",
+  "SET_STOCK_QUANTITY_EXCEEDED",
+  "AMOUNT_INVALID",
+  "AMOUNT_NOT_REPRESENTABLE",
+]);
 
 export async function readInvoiceDraftIssuanceSource(
   tx: DbTx,
@@ -425,12 +689,22 @@ export async function readInvoiceDraftIssuanceSource(
     throw changed();
 
   try {
-    const source = await resolveContext(tx, s, draft.deliveryId);
+    const deliveryIds = stored.data.deliverySources?.map(
+      ({ deliveryId }) => deliveryId,
+    );
+    const source = await resolveProposalSource(
+      tx,
+      s,
+      draft.deliveryId,
+      deliveryIds,
+    );
     const snapshot = freeze(
       prepareSelection(source, {
         currency: stored.data.currency,
-        lines: stored.data.lines.map(({ lineId, quantity }) => ({
+        deliveryIds,
+        lines: stored.data.lines.map(({ lineId, deliveryId, quantity }) => ({
           lineId,
+          deliveryId,
           quantity,
         })),
       }),
@@ -439,18 +713,8 @@ export async function readInvoiceDraftIssuanceSource(
     return { ...source, snapshot };
   } catch (error) {
     if (
-      error instanceof DomainError &&
-      [
-        "NOT_FOUND",
-        "SALES_INVOICE_DRAFT_SOURCE_UNAVAILABLE",
-        "SALES_INVOICE_DRAFT_SOURCE_UNVERIFIED",
-        "SALES_INVOICE_DRAFT_CURRENCY_MISMATCH",
-        "SALES_INVOICE_DRAFT_QUANTITY_UNAVAILABLE",
-        "ORDER_REVISION_NOT_FOUND",
-        "ORDER_REVISION_DOCUMENT_INVALID",
-        "NONREPRESENTABLE_INTEGER_BASE_QUANTITY",
-        "SET_STOCK_QUANTITY_EXCEEDED",
-      ].includes(error.code)
+      error instanceof z.ZodError ||
+      (error instanceof DomainError && unavailableSourceCodes.has(error.code))
     )
       throw changed();
     throw error;
@@ -472,10 +736,17 @@ function freeze({
   lines,
   totals,
 }: Awaited<ReturnType<typeof prepare>>): SalesInvoiceDraftSnapshot {
-  const { deliveryId, deliveryReference, currency, customerName } = context;
+  const {
+    deliveryId,
+    deliveryReference,
+    deliverySources,
+    currency,
+    customerName,
+  } = context;
   return salesInvoiceDraftSnapshot.parse({
     deliveryId,
     deliveryReference,
+    ...(deliverySources && { deliverySources }),
     currency,
     customerName,
     lines: lines.map(({ remaining: _remaining, ...line }) => line),
@@ -506,17 +777,26 @@ async function findDraft(tx: DbTx, s: Scope, id: string) {
 
 export async function createInvoiceDraft(tx: DbTx, s: Scope, raw: unknown) {
   await requireModule(tx, s);
-  const { requestId, deliveryId, currency, lines } =
+  const { requestId, deliveryId, ...proposal } =
     salesInvoiceDraftCreateInput.parse(raw);
+  const { currency, deliveryIds, lines } = proposal;
   const requestHash = hash({
     deliveryId,
     currency,
+    ...(deliveryIds && {
+      deliveryIds: pinnedDeliveryIds(deliveryId, deliveryIds),
+    }),
     lines: lines
-      .map(({ lineId, quantity }) => ({
-        lineId,
-        quantity: normalizeSalesQuantity(quantity),
+      .map((line) => ({
+        lineId: line.lineId,
+        quantity: normalizeSalesQuantity(line.quantity),
+        ...(line.deliveryId && (deliveryIds || line.deliveryId !== deliveryId)
+          ? { deliveryId: line.deliveryId }
+          : {}),
       }))
-      .sort((a, b) => a.lineId.localeCompare(b.lineId)),
+      .sort((a, b) =>
+        sourceKey(deliveryId, a).localeCompare(sourceKey(deliveryId, b)),
+      ),
   });
   const scopedRequest = { ...tenant(s), requestId };
   function replay(row: DraftRow) {
@@ -529,9 +809,7 @@ export async function createInvoiceDraft(tx: DbTx, s: Scope, raw: unknown) {
     select: draftSelect,
   });
   if (prior) return replay(prior);
-  const snapshot = freeze(
-    await prepare(tx, s, deliveryId, { currency, lines }),
-  );
+  const snapshot = freeze(await prepare(tx, s, deliveryId, proposal));
 
   const [created] = await tx.salesInvoiceDraft.createManyAndReturn({
     data: [
@@ -586,7 +864,19 @@ export async function patchInvoiceDraft(
   const { expectedVersion, ...input } = salesInvoiceDraftPatchInput.parse(raw);
   const row = await findDraft(tx, s, id);
   assertEditable(row, expectedVersion);
-  const snapshot = freeze(await prepare(tx, s, row.deliveryId, input));
+  const stored = salesInvoiceDraftSnapshot.parse(row.snapshot);
+  const deliveryIds = stored.deliverySources?.map(
+    ({ deliveryId }) => deliveryId,
+  );
+  if (
+    input.deliveryIds &&
+    hash(pinnedDeliveryIds(row.deliveryId, input.deliveryIds)) !==
+      hash(pinnedDeliveryIds(row.deliveryId, deliveryIds))
+  )
+    throw groupSelectionRequired();
+  const snapshot = freeze(
+    await prepare(tx, s, row.deliveryId, { ...input, deliveryIds }),
+  );
   if (hash(snapshot) === hash(row.snapshot)) return view(row);
   const [updated] = await tx.salesInvoiceDraft.updateManyAndReturn({
     where: { ...tenant(s), id, version: expectedVersion, status: "draft" },

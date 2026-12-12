@@ -92,16 +92,13 @@ function approvedIssuer(row: {
 export async function readInvoiceIssueOptions(tx: DbTx, s: Scope, id: string) {
   await requireModule(tx, s);
   const draft = await findEditableDraft(tx, s, id);
-  const { deliveredOn, original } = await readInvoiceDraftIssuanceSource(
-    tx,
-    s,
-    draft,
-  );
+  const { deliveredOn, original, criteria } =
+    await readInvoiceDraftIssuanceSource(tx, s, draft);
   const today = new Date().toISOString().slice(0, 10);
   const issueDate = deliveredOn > today ? deliveredOn : today;
   const term = original.paymentConditions?.term;
   const rows = await tx.financeIssuerRelease.findMany({
-    where: tenant(s),
+    where: { ...tenant(s), ...(criteria?.issuer && { id: criteria.issuer }) },
     select: issuerSelect,
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
     take: 100,
@@ -131,7 +128,11 @@ async function prepare(
     select: issuerSelect,
   });
   const issuerName = release && approvedIssuer(release);
-  if (!release || !issuerName)
+  if (
+    !release ||
+    !issuerName ||
+    (source.criteria?.issuer && release.id !== source.criteria.issuer)
+  )
     throw new DomainError("SALES_INVOICE_ISSUE_ISSUER_UNAVAILABLE", 409);
 
   const { issueDate } = input;
@@ -190,12 +191,17 @@ async function prepare(
     }),
     deliveryId: snapshot.deliveryId,
     deliveryReference: snapshot.deliveryReference,
+    ...(snapshot.deliverySources && {
+      deliverySources: snapshot.deliverySources,
+    }),
     deliveredOn,
     lines: snapshot.lines.map(({ unitCode, ...line }) => {
       const sold = source.saleLines.get(line.lineId)!;
       return {
         ...line,
-        positionId: line.lineId,
+        positionId: line.deliveryId
+          ? allocationPositionId(line.deliveryId, line.lineId)
+          : line.lineId,
         ...(unitCode && { unitCode }),
         ...(sold.articleId && { articleId: sold.articleId }),
         ...(line.articleName &&
@@ -207,14 +213,22 @@ async function prepare(
     total: snapshot.totals.gross,
     ...(installments && { installments }),
   };
-  const reviewedLines = new Set(snapshot.lines.map(({ lineId }) => lineId));
+  const sourceKey = ({
+    deliveryId,
+    lineId,
+  }: {
+    deliveryId?: string;
+    lineId: string;
+  }) => `${deliveryId ?? snapshot.deliveryId}:${lineId}`;
+  const reviewedLines = new Set(snapshot.lines.map(sourceKey));
   const approvalHash = hash({
     scope: tenant(s),
     actor: s.userId,
     issuerReleaseId: release.id,
-    source: source.context.lines.filter(({ lineId }) =>
-      reviewedLines.has(lineId),
+    source: source.context.lines.filter((line) =>
+      reviewedLines.has(sourceKey(line)),
     ),
+    ...(source.criteria && { criteria: source.criteria }),
     document,
   });
   return {
@@ -228,11 +242,22 @@ async function prepare(
       dueDate,
       currency,
       deliveryReference: snapshot.deliveryReference,
+      ...(snapshot.deliverySources && {
+        deliverySources: snapshot.deliverySources,
+      }),
       customerName: snapshot.customerName,
       totals: snapshot.totals,
       lines: snapshot.lines,
     },
   };
+}
+
+// Scoped delivery/line pairs identify distinct output rows even when the same
+// order position was delivered twice. The database retains the original IDs.
+function allocationPositionId(deliveryId: string, lineId: string) {
+  const digest = hash({ document: "sales.invoice", deliveryId, lineId });
+  const variant = ((Number.parseInt(digest[16]!, 16) & 3) | 8).toString(16);
+  return `${digest.slice(0, 8)}-${digest.slice(8, 12)}-8${digest.slice(13, 16)}-${variant}${digest.slice(17, 20)}-${digest.slice(20, 32)}`;
 }
 
 function renderDocument(snapshot: Parameters<typeof invoicePdf>[0]) {
@@ -342,7 +367,7 @@ export async function issueInvoiceDraft(
       orderId: line.orderId,
       orderLineId: line.lineId,
       orderRevision: line.orderRevision,
-      deliveryId: snapshot.deliveryId,
+      deliveryId: line.deliveryId ?? snapshot.deliveryId,
       quantity: salesQuantityDecimal(line.quantity),
       unitCode: line.unitCode ?? null,
       amount: line.amount,
@@ -363,6 +388,9 @@ export async function issueInvoiceDraft(
   await audit(tx, s, "sales.invoice.issued", issued.id, {
     draftId: id,
     deliveryId: snapshot.deliveryId,
+    ...(snapshot.deliverySources && {
+      deliveryIds: snapshot.deliverySources.map(({ deliveryId }) => deliveryId),
+    }),
     issuerReleaseId: input.issuerReleaseId,
   });
   return receipt(id, issued);

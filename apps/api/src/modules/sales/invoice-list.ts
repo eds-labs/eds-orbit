@@ -96,7 +96,20 @@ export async function listSalesInvoices(
           FROM jsonb_array_elements(draft.snapshot->'lines') entry
           ORDER BY reference
         ) AS "orderReferences",
-        ARRAY[delivery."externalKey"] AS "deliveryReferences",
+        CASE WHEN jsonb_typeof(draft.snapshot->'deliverySources') = 'array'
+          THEN ARRAY(
+            SELECT DISTINCT source."externalKey"
+            FROM "FinanceDelivery" source
+            WHERE (source."workspaceId", source."projectId") =
+                  (draft."workspaceId", draft."projectId")
+              AND source.id::text IN (
+                SELECT entry->>'deliveryId'
+                FROM jsonb_array_elements(draft.snapshot->'deliverySources') entry
+              )
+            ORDER BY source."externalKey"
+          )
+          ELSE ARRAY[delivery."externalKey"]
+        END AS "deliveryReferences",
         'draft' AS "documentStatus"
       FROM "SalesInvoiceDraft" draft
       JOIN "FinanceDelivery" delivery

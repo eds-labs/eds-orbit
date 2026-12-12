@@ -241,6 +241,7 @@ async function invoiceAllocations(tx: DbTx, s: Scope, invoiceId: string) {
       orderRevision: number | null;
       deliveryId: string | null;
       deliveryReference: string | null;
+      deliveredOn: Date | null;
       quantity: string;
       unitCode: string | null;
       amount: string;
@@ -249,7 +250,7 @@ async function invoiceAllocations(tx: DbTx, s: Scope, invoiceId: string) {
   >`
     SELECT source.id, source."invoiceLineId", source."orderId", sale."externalKey" AS "orderReference",
            source."orderLineId", source."orderRevision", source."deliveryId",
-           delivery."externalKey" AS "deliveryReference", source.quantity::text,
+           delivery."externalKey" AS "deliveryReference", delivery."deliveredOn", source.quantity::text,
            source."unitCode", source.amount, source.tax
     FROM "SalesInvoiceAllocation" source
     JOIN "FinanceSaleOrder" sale
@@ -263,9 +264,9 @@ async function invoiceAllocations(tx: DbTx, s: Scope, invoiceId: string) {
       AND source."invoiceId" = ${invoiceId}::uuid
     ORDER BY source."invoiceLineId", source."orderId", source."deliveryId", source.id
   `;
-  return rows.map((row) => ({
-    ...row,
-    quantity: normalizeSalesQuantity(row.quantity),
+  return rows.map(({ deliveredOn, ...row }) => ({
+    allocation: { ...row, quantity: normalizeSalesQuantity(row.quantity) },
+    deliveredOn,
   }));
 }
 
@@ -682,7 +683,7 @@ export async function readSalesRecord(
         WHERE "workspaceId" = ${s.workspaceId}::uuid AND "projectId" = ${s.projectId}::uuid AND id = ${id}::uuid
       `;
       if (!invoice) throw new DomainError("NOT_FOUND", 404);
-      const [delivery, allocations, finding] = await Promise.all([
+      const [delivery, sourceRows, finding] = await Promise.all([
         invoice.deliveryId
           ? tx.financeDelivery.findFirst({
               where: { ...tenant, id: invoice.deliveryId },
@@ -707,6 +708,20 @@ export async function readSalesRecord(
         documentAddresses,
       } = snapshot.parse(invoice.snapshot);
       const discount = paymentConditions?.term?.discount;
+      const allocations = sourceRows.map(({ allocation }) => allocation);
+      const deliverySources = new Map<
+        string,
+        NonNullable<SalesRecord["invoiceDeliverySources"]>[number]
+      >();
+      for (const { allocation, deliveredOn } of sourceRows) {
+        const { deliveryId, deliveryReference } = allocation;
+        if (deliveryId && deliveryReference && deliveredOn)
+          deliverySources.set(deliveryId, {
+            deliveryId,
+            deliveryReference,
+            deliveredOn: deliveredOn.toISOString().slice(0, 10),
+          });
+      }
       const sourceState = finding
         ? "legacy_unverified"
         : allocations.length
@@ -763,6 +778,14 @@ export async function readSalesRecord(
             }
           : undefined,
         invoiceSourceState: sourceState,
+        invoiceDeliverySources:
+          !finding && deliverySources.size >= 2 && deliverySources.size <= 25
+            ? [...deliverySources.values()].sort(
+                (left, right) =>
+                  left.deliveredOn.localeCompare(right.deliveredOn) ||
+                  left.deliveryReference.localeCompare(right.deliveryReference),
+              )
+            : undefined,
         invoiceAllocations: finding ? [] : allocations,
         accountingStatus,
         financeHandoffAvailable,

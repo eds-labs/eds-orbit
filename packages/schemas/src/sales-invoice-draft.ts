@@ -13,18 +13,32 @@ const amount = z.string().regex(/^[0-9]{1,90}(?:\.[0-9]{1,6})?$/u);
 
 export const salesInvoiceDraftSelection = z.strictObject({
   lineId: uuid,
+  deliveryId: uuid.optional(),
   quantity: salesLineQuantity,
 });
 
+const deliveryIds = z
+  .array(uuid)
+  .min(2)
+  .max(25)
+  .refine((ids) => new Set(ids).size === ids.length, {
+    message: "Duplicate invoice source deliveries",
+  });
+
 export const salesInvoiceDraftProposal = z.strictObject({
   currency: salesCurrencies,
+  deliveryIds: deliveryIds.optional(),
   lines: z
     .array(salesInvoiceDraftSelection)
     .min(1)
     .max(100)
     .refine(
       (lines) =>
-        new Set(lines.map(({ lineId }) => lineId)).size === lines.length,
+        new Set(
+          lines.map(
+            ({ deliveryId, lineId }) => `${deliveryId ?? ""}:${lineId}`,
+          ),
+        ).size === lines.length,
       {
         message: "Duplicate invoice source positions",
       },
@@ -46,6 +60,8 @@ export const salesInvoiceDraftDiscardInput = z.strictObject({
 
 export const salesInvoiceDraftSource = z.strictObject({
   lineId: uuid,
+  deliveryId: uuid.optional(),
+  deliveryReference: z.string().optional(),
   orderId: uuid,
   orderReference: z.string(),
   orderRevision: version.nullable(),
@@ -57,11 +73,23 @@ export const salesInvoiceDraftSource = z.strictObject({
   taxBasisPoints: salesLineTax,
 });
 
+export const salesInvoiceDraftDeliverySource = z.strictObject({
+  deliveryId: uuid,
+  deliveryReference: z.string(),
+  deliveredOn: z.iso.date(),
+});
+
+export const salesInvoiceDraftDeliverySources = z
+  .array(salesInvoiceDraftDeliverySource)
+  .min(2)
+  .max(25);
+
 const contextHeader = {
   deliveryId: uuid,
   deliveryReference: z.string(),
   currency: salesCurrencies,
   customerName: z.string().nullable(),
+  deliverySources: salesInvoiceDraftDeliverySources.optional(),
 };
 
 export const salesInvoiceDraftContextView = z.strictObject({
@@ -75,7 +103,50 @@ export const salesInvoiceDraftContextView = z.strictObject({
         available: salesQuantityValue,
       }),
     )
-    .max(100),
+    .max(2_500),
+});
+
+export const salesInvoiceDraftGroupInput = z.strictObject({ deliveryIds });
+export const salesInvoiceDraftGroupQuery = z.strictObject({
+  deliveryIds: z.string().min(73).max(924),
+});
+
+export const salesInvoiceDraftGroupReason = z.enum([
+  "customer",
+  "recipient",
+  "address",
+  "issuer",
+  "currency",
+  "taxProfile",
+  "accountingProfile",
+  "paymentConditions",
+  "deliveryTerms",
+  "language",
+]);
+
+export const salesInvoiceDraftGroupView = z.strictObject({
+  groups: z
+    .array(
+      z.strictObject({
+        id: z.string().regex(/^[0-9a-f]{64}$/u),
+        deliveryIds: z.array(uuid).min(1).max(25),
+        reasons: z.array(salesInvoiceDraftGroupReason),
+        context: salesInvoiceDraftContextView,
+      }),
+    )
+    .max(25),
+  unavailable: z
+    .array(
+      z.strictObject({
+        deliveryId: uuid,
+        reason: z.enum([
+          "unavailable",
+          "historical_source_uncertain",
+          "fully_invoiced",
+        ]),
+      }),
+    )
+    .max(25),
 });
 
 export const salesInvoiceDraftLine = salesInvoiceDraftSource.extend({
@@ -131,3 +202,6 @@ export type SalesInvoiceDraftPreview = z.output<
 >;
 export type SalesInvoiceDraft = z.output<typeof salesInvoiceDraftView>;
 export type SalesInvoiceDraftLine = z.output<typeof salesInvoiceDraftLine>;
+export type SalesInvoiceDraftGroups = z.output<
+  typeof salesInvoiceDraftGroupView
+>;
