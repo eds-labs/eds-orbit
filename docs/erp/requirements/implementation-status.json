@@ -6944,12 +6944,14 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.29.md",
         "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-060"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.29 local review — A posted Sales correction can retain a separate Finance customer credit. The authorized refund confirmation consumes the payment allocation while preserving the original issued document and posting lineage.",
         "Observed — Finance credit notes retain receivable partner/origin and reduce the invoice balance; Finance lists credit documents. Accounting replay is tested.",
         "Gap or follow-up — CRM-facing link and native Sales credit issuance are absent; define legal source over accounting record.",
         "Audit dependencies — KUN-058, finance",
@@ -7310,12 +7312,14 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.29.md",
         "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-076"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.29 local review — Finance retains preparation, approval, uncertain and confirmed outcomes with a scoped evidence path. Sales projects the authorized status without the external proof.",
         "Observed — FinancePayment and Allocation support durable per-invoice payments with void handling and customer via invoices.",
         "Gap or follow-up — Customer drill-down and partner-scoped feed absent; test covers per-invoice payment updates only.",
         "Audit dependencies — KUN-040, finance",
@@ -13286,11 +13290,13 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.29.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#arc-005"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.29 local review — Customer refund confirmation reuses the native Finance payment rail. The scoped ledger and retained external reference are linked atomically with the refund outcome.",
         "Observed — Module, role, project and released-object access is supported. Inventory fields are allowed by authored schema with no distinct field rights by role.",
         "Gap or follow-up — Define server-readable and editable field ACLs for future standard and configurable fields and prove no disclosure through lists or exports.",
         "Audit dependencies — CF-019, UX-015, ARC-003"
