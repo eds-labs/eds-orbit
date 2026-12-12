@@ -448,7 +448,6 @@ function OrderWorklist({
     "selection",
     emptySelection,
   );
-  const atSelectionLimit = marked.length >= SALES_DELIVERY_BATCH_LIMIT;
   const [missing, setMissing] = useState(false);
   const tableRegion = useRef<HTMLDivElement>(null);
   const masterRef = useRef<HTMLDivElement>(null);
@@ -535,11 +534,18 @@ function OrderWorklist({
 
   const items = !pending && list ? list.items : [];
   const active = items.find(({ id }) => id === selectedId);
+  const serviceOnlyIds = new Set(
+    items.filter((row) => row.serviceOnly === true).map(({ id }) => id),
+  );
+  const batchMarked = marked.filter((id) => !serviceOnlyIds.has(id));
+  const atSelectionLimit = batchMarked.length >= SALES_DELIVERY_BATCH_LIMIT;
+  const allRowsServiceOnly =
+    items.length > 0 && serviceOnlyIds.size === items.length;
   const visibleMarkedCount = items.filter(({ id }) =>
-    marked.includes(id),
+    batchMarked.includes(id),
   ).length;
   const outsideViewCount =
-    pending || error ? 0 : marked.length - visibleMarkedCount;
+    pending || error ? 0 : batchMarked.length - visibleMarkedCount;
 
   function changeQuery(changes: Partial<ListContext>) {
     setContext((previous) => ({ ...previous, page: 1, ...changes }));
@@ -697,7 +703,7 @@ function OrderWorklist({
     isOrderColumn(column.id) ? [{ ...column, id: column.id }] : [],
   );
   const view: TableView<Column> = {
-    columns: [selectableColumn, ...settings],
+    columns: allRowsServiceOnly ? settings : [selectableColumn, ...settings],
     sort,
   };
 
@@ -733,7 +739,7 @@ function OrderWorklist({
     {
       id: "selection",
       label: L("Auswahl", "Select"),
-      render: (row) => (
+      render: (row) => row.serviceOnly ? null : (
         <label
           className={styles.rowCheck}
           onClick={(event) => event.stopPropagation()}
@@ -744,19 +750,20 @@ function OrderWorklist({
               `Auftrag ${row.orderNumber} auswählen`,
               `Select order ${row.orderNumber}`,
             )}
-            checked={marked.includes(row.id)}
-            disabled={atSelectionLimit && !marked.includes(row.id)}
+            checked={batchMarked.includes(row.id)}
+            disabled={atSelectionLimit && !batchMarked.includes(row.id)}
             aria-describedby={atSelectionLimit ? selectionLimitId : undefined}
             onChange={(event) => {
               const checked = event.currentTarget.checked;
               setMarked((previous) => {
-                if (!checked) return previous.filter((id) => id !== row.id);
+                const eligible = previous.filter((id) => !serviceOnlyIds.has(id));
+                if (!checked) return eligible.filter((id) => id !== row.id);
                 if (
-                  previous.length >= SALES_DELIVERY_BATCH_LIMIT ||
-                  previous.includes(row.id)
+                  eligible.length >= SALES_DELIVERY_BATCH_LIMIT ||
+                  eligible.includes(row.id)
                 )
-                  return previous;
-                return [...previous, row.id];
+                  return eligible;
+                return [...eligible, row.id];
               });
             }}
           />
@@ -1002,7 +1009,7 @@ function OrderWorklist({
             <StudioProfilePicker projectId={project.id} locale={locale} />
           </div>
         )}
-        {active && (
+        {active && !active.serviceOnly && (
           <DeliveryAssistantAction
             key={active.id}
             orderId={active.id}
@@ -1021,13 +1028,13 @@ function OrderWorklist({
           </Alert>
         )}
         <div className={styles.actions} data-testid="sales-order-selection">
-          {marked.length > 0 && (
+          {batchMarked.length > 0 && (
             <>
               <span role="status">
                 <span>
                   {L(
-                    `${number.format(marked.length)} ausgewählt`,
-                    `${number.format(marked.length)} selected`,
+                    `${number.format(batchMarked.length)} ausgewählt`,
+                    `${number.format(batchMarked.length)} selected`,
                   )}
                 </span>
                 {outsideViewCount > 0 && (
@@ -1060,13 +1067,13 @@ function OrderWorklist({
               </Button>
             </>
           )}
-          {write && (
+          {write && (!allRowsServiceOnly || batchMarked.length > 0) && (
             <>
               <DeliveryBatchAction
-                orderIds={marked}
+                orderIds={batchMarked}
                 onChange={resource.refresh}
               />
-              <ConsolidatedDeliveryAction orderIds={marked} onChange={refresh} />
+              <ConsolidatedDeliveryAction orderIds={batchMarked} onChange={refresh} />
             </>
           )}
         </div>

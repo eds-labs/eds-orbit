@@ -18,6 +18,7 @@ const directory = ".runtime/ap08";
 const fixtureFile = `${directory}/browser-user.json`;
 const mode = process.env.E2E_AP08_MODE ?? "studio";
 const procurement = process.env.E2E_AP08_PROCUREMENT === "1";
+const serviceBilling = process.env.E2E_AP08_SERVICE_BILLING === "1";
 const invoiceIssuance = process.env.E2E_AP08_INVOICE_ISSUANCE === "1";
 const procurementModules = procurement ? ["purchasing", "logistics"] : [];
 if (!["studio", "native", "unlicensed"].includes(mode))
@@ -182,7 +183,13 @@ if (operation === "seed") {
       positionProject.id,
       async (tx) => {
         await tx.projectModule.createMany({
-          data: ["sales", "inventory", "crm", ...procurementModules, ...(invoiceIssuance ? ["finance"] : [])].map((moduleId) => ({
+          data: [
+            "sales",
+            "crm",
+            ...(serviceBilling ? [] : ["inventory"]),
+            ...procurementModules,
+            ...(invoiceIssuance ? ["finance"] : []),
+          ].map((moduleId) => ({
             ...positionTenant,
             moduleId,
             moduleVersion: "1.0.0",

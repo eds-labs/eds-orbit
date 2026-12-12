@@ -74,6 +74,10 @@ const messages: Record<string, [string, string]> = {
     "Das Rechnungsdatum liegt vor dem Liefertag.",
     "The issue date is before the delivery date.",
   ],
+  SALES_INVOICE_ISSUE_DATE_BEFORE_SERVICE: [
+    "Das Rechnungsdatum liegt vor dem Tag der Leistungserbringung.",
+    "The issue date is before the service was performed.",
+  ],
   INVOICE_PDF_CHARACTER_UNSUPPORTED: [
     "Ein Zeichen im Rechnungsinhalt kann nicht im PDF dargestellt werden. Prüfe den Aussteller und die Belegdaten.",
     "The invoice contains a character the PDF cannot display. Review the issuer and invoice details.",
@@ -86,7 +90,7 @@ const termsCodes = new Set([
   "PAYMENT_DISCOUNT_AFTER_DUE",
 ]);
 
-function describeError(error: unknown, L: Localize) {
+function describeError(error: unknown, L: Localize, service: boolean) {
   if (error instanceof ApiError) {
     if ([401, 403, 404].includes(error.status))
       return L(
@@ -103,6 +107,11 @@ function describeError(error: unknown, L: Localize) {
         "Prüfe das Fälligkeitsdatum und die vereinbarten Zahlungsbedingungen.",
         "Check the due date and the agreed payment terms.",
       );
+    if (service && error.code === "SALES_INVOICE_ISSUE_SOURCE_CHANGED")
+      return L(
+        "Der Leistungsnachweis oder die abrechenbare Menge hat sich geändert. Prüfe den Entwurf erneut.",
+        "The service proof or billable quantity has changed. Review the draft.",
+      );
     const message = messages[error.code];
     if (message) return L(...message);
   }
@@ -115,6 +124,7 @@ function describeError(error: unknown, L: Localize) {
 export function InvoiceIssueDialog({
   path,
   draftId,
+  serviceProofId,
   version,
   attempt,
   onAttempt,
@@ -125,6 +135,7 @@ export function InvoiceIssueDialog({
 }: {
   path: string;
   draftId: string;
+  serviceProofId?: string;
   version: number;
   attempt: SalesInvoiceIssueBookInput | null;
   onAttempt: (attempt: SalesInvoiceIssueBookInput | null) => void;
@@ -158,7 +169,7 @@ export function InvoiceIssueDialog({
     Boolean(optionsError && reloadCodes.has(optionsError.code));
 
   function failure(cause: unknown) {
-    setError(describeError(cause, L));
+    setError(describeError(cause, L, Boolean(serviceProofId)));
     if (cause instanceof ApiError) {
       if (reloadCodes.has(cause.code)) setReloadRequired(true);
       if (cause.code === "SALES_INVOICE_ISSUE_ISSUER_UNAVAILABLE")
@@ -209,6 +220,7 @@ export function InvoiceIssueDialog({
         );
         if (
           approval.draftId !== draftId ||
+          approval.serviceProof?.id !== serviceProofId ||
           approval.draftVersion !== selection.expectedVersion ||
           approval.issuer.id !== selection.issuerReleaseId ||
           approval.issueDate !== selection.issueDate ||
@@ -299,7 +311,7 @@ export function InvoiceIssueDialog({
             {!error && (
               <Alert kind="error">
                 {optionsError
-                  ? describeError(optionsError, L)
+                  ? describeError(optionsError, L, Boolean(serviceProofId))
                   : L(
                       "Der Entwurf hat inzwischen einen neuen Stand. Lade die aktuelle Fassung.",
                       "This draft has changed. Load the latest version.",
@@ -366,7 +378,7 @@ export function InvoiceIssueDialog({
           </>
         ) : optionsError ? (
           <Alert kind="error">
-            <p>{describeError(optionsError, L)}</p>
+            <p>{describeError(optionsError, L, Boolean(serviceProofId))}</p>
             <Button
               type="button"
               size="sm"
@@ -500,12 +512,21 @@ function InvoiceIssueReview({
         </div>
         <div>
           <dt>
-            {review.deliverySources
-              ? L("Quelllieferungen", "Source deliveries")
-              : L("Quelllieferung", "Source delivery")}
+            {review.serviceProof
+              ? L("Leistungsnachweis", "Service proof")
+              : review.deliverySources
+                ? L("Quelllieferungen", "Source deliveries")
+                : L("Quelllieferung", "Source delivery")}
           </dt>
           <dd className="[overflow-wrap:anywhere]">
-            {review.deliverySources ? (
+            {review.serviceProof ? (
+              <>
+                {review.serviceProof.reference} ·{" "}
+                <time dateTime={review.serviceProof.performedOn}>
+                  {review.serviceProof.performedOn}
+                </time>
+              </>
+            ) : review.deliverySources ? (
               <ul>
                 {review.deliverySources.map(
                   ({ deliveryId, deliveryReference, deliveredOn }) => (
@@ -556,6 +577,7 @@ function InvoiceIssueReview({
                 key={[line.deliveryId, line.lineId].join(":")}
                 data-invoice-source-line={line.lineId}
                 data-invoice-source-delivery={line.deliveryId}
+                data-service-proof-id={review.serviceProof?.id}
               >
                 <th scope="row">
                   <div className="[overflow-wrap:anywhere]">

@@ -1,0 +1,122 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.21",
+  "module": "sales",
+  "flag": "ORBIT_STUDIO_SALES_WORKSPACES",
+  "profileFlag": "ORBIT_STUDIO_PROFILES",
+  "views": [
+    {
+      "viewKey": "sales.order.list",
+      "tableId": "sales.orders",
+      "permission": "sales.read",
+      "nativeActions": ["deliveryAssistant", "deliveryBatch"]
+    },
+    {
+      "viewKey": "sales.order.quick",
+      "layoutType": "tabs",
+      "permission": "sales.read",
+      "modes": ["view", "edit"],
+      "components": ["sales.order.positions", "sales.order.service-proofs"]
+    },
+    {
+      "viewKey": "sales.order.detail",
+      "layoutType": "tree",
+      "permission": "sales.read",
+      "modes": ["view", "edit"],
+      "components": ["sales.order.positions", "sales.order.service-proofs"]
+    },
+    {
+      "viewKey": "sales.invoice.list",
+      "tableId": "sales.invoices",
+      "schemaVersion": 1,
+      "permission": "sales.read",
+      "columns": ["orderReferences", "deliveryReferences", "serviceProofReferences"],
+      "filters": ["q"]
+    },
+    {
+      "viewKey": "sales.invoice.quick",
+      "layoutType": "tabs",
+      "permission": "sales.read",
+      "modes": ["view", "edit"],
+      "components": ["sales.invoice.draft-sources", "sales.invoice.draft-positions", "sales.invoice.allocations"]
+    },
+    {
+      "viewKey": "sales.invoice.detail",
+      "layoutType": "tree",
+      "permission": "sales.read",
+      "modes": ["view", "create", "edit"],
+      "components": ["sales.invoice.draft-sources", "sales.invoice.draft-positions", "sales.invoice.allocations"]
+    }
+  ],
+  "bindings": [
+    {
+      "id": "sales.order.positions",
+      "status": "read-only",
+      "owner": "Sales",
+      "permission": "sales.read",
+      "source": "Existing authorized order positions project performed quantity separately from delivered quantity."
+    },
+    {
+      "id": "sales.order.service-proofs",
+      "status": "read-only",
+      "owner": "Sales",
+      "permission": "sales.read",
+      "source": "Scoped released positions with performed, invoiced, canceled and outstanding quantities, proof dates and source revisions."
+    },
+    {
+      "id": "recordServiceProof",
+      "status": "protected",
+      "owner": "Sales",
+      "permission": "sales.write",
+      "source": "Explicit native quantity and date confirmation, scoped replay, no warehouse movement."
+    },
+    {
+      "id": "sales.invoice.draft-sources",
+      "status": "read-only",
+      "owner": "Sales",
+      "permission": "sales.read",
+      "source": "Existing source placement displays a service proof with its date and order link in service-backed drafts."
+    },
+    {
+      "id": "sales.invoice.draft-positions",
+      "status": "editable",
+      "owner": "Sales",
+      "permission": "sales.write",
+      "source": "Shared invoice editor proposes exact quantities against the proved amount."
+    },
+    {
+      "id": "sales.invoice.allocations",
+      "status": "read-only",
+      "owner": "Sales",
+      "permission": "sales.read",
+      "source": "Issued positions link to the immutable proof, order line, revision, unit and allocated quantity."
+    },
+    {
+      "id": "serviceProofReferences",
+      "status": "read-only",
+      "owner": "Sales",
+      "permission": "sales.read",
+      "source": "Invoice list column and existing authorized search include verified service proof references."
+    },
+    {
+      "id": "invoiceDraftIssue",
+      "status": "protected",
+      "owner": "Sales",
+      "permission": "sales.write",
+      "source": "Existing explicit approval, exact source and date checks, stable receipt and immutable invoice PDF."
+    }
+  ],
+  "compatibility": {
+    "registry": "Keeps existing view, position and allocation IDs. Order proof and invoice list additions are optional for older layouts.",
+    "fallback": "The native proof disclosure and recording action remain available under older custom publications or with Studio disabled. Invoice source and required quantity and issue controls stay reachable in their standard fallback.",
+    "moduleDependencies": "Service recording and issuance depend on Sales. Inventory stays optional and Finance handoff retains its own existing authorization and activation.",
+    "unchanged": "The invoice list uses existing q search and pagination. The order list has a protected warehouse eligibility projection and no new configurable column."
+  },
+  "tests": [
+    "apps/api/tests/sales-service-billing.integration.test.ts",
+    "apps/api/tests/access-matrix.integration.test.ts",
+    "packages/studio/src/sales-order-record.test.ts",
+    "packages/studio/src/sales-invoices.test.ts",
+    "apps/web/tests/ap08-service-billing.spec.ts"
+  ]
+}

@@ -5,6 +5,7 @@ import {
   salesInvoiceDraftTotals,
 } from "./sales-invoice-draft.ts";
 import { salesCurrencies } from "./sales-line.ts";
+import { salesServiceProofReference } from "./sales-service-proof.ts";
 
 const uuid = z.uuid().toLowerCase();
 const day = z.iso.date().refine((value) => !value.startsWith("0000-"));
@@ -43,7 +44,8 @@ export const salesInvoiceIssuePreview = z.strictObject({
   issueDate: day,
   dueDate: day,
   currency: salesCurrencies,
-  deliveryReference: z.string(),
+  deliveryReference: z.string().optional(),
+  serviceProof: salesServiceProofReference.optional(),
   deliverySources: salesInvoiceDraftDeliverySources.optional(),
   customerName: z.string().nullable(),
   totals: salesInvoiceDraftTotals,

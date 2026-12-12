@@ -13,6 +13,7 @@ import {
   salesOrderFulfillmentPlacement,
   hasSalesOrderReservationPlacement,
   hasSalesOrderRevisionHistoryPlacement,
+  hasSalesOrderServiceProofPlacement,
   salesOrderDraftAddressEditorId,
   salesOrderDraftLineEditorId,
   salesOrderDraftStandardLayout,
@@ -65,6 +66,7 @@ describe("AP08.02 Sales order Studio registry", () => {
           "revisionHistory",
           "reservations",
           "fulfillmentReferences",
+          "serviceProofs",
         ]);
         expect(
           navigation.filter(
@@ -124,6 +126,32 @@ describe("AP08.02 Sales order Studio registry", () => {
         ok: true,
         layout: { schemaVersion: 2, layoutType: "form", nodes },
       });
+    },
+  );
+
+  it.each(variants)(
+    "registers Sales-only service proof readout and recognizes the native fallback for $view.key",
+    ({ view }) => {
+      expect(
+        view.complexComponents.find(
+          ({ id }) => id === salesOrderStudioComponentIds.serviceProofs,
+        ),
+      ).toMatchObject({
+        modes: ["view"],
+        permission: "sales.read",
+        preview: "synthetic",
+        state: "none",
+      });
+      const legacy = structuredClone(view.standardLayout);
+      expect(hasSalesOrderServiceProofPlacement(legacy)).toBe(true);
+      for (const { node } of walkStudioNodes(legacy.nodes)) {
+        if ("children" in node)
+          node.children = node.children.filter(
+            ({ id }) => id !== "serviceProofs",
+          );
+      }
+      expect(hasSalesOrderServiceProofPlacement(legacy)).toBe(false);
+      expect(validateStudioLayout(view, legacy, "publish").ok).toBe(true);
     },
   );
 
@@ -220,7 +248,8 @@ describe("AP08.02 Sales order Studio registry", () => {
       ({ id }) =>
         id !== salesOrderStudioComponentIds.revisionHistory &&
         id !== salesOrderStudioComponentIds.reservations &&
-        id !== salesOrderStudioComponentIds.fulfillmentReferences,
+        id !== salesOrderStudioComponentIds.fulfillmentReferences &&
+        id !== salesOrderStudioComponentIds.serviceProofs,
     );
     expect(coverage.components.map(({ id }: { id: string }) => id)).toEqual(
       originalReadComponents.map(({ id }) => id),

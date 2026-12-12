@@ -10601,6 +10601,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/finance/sales/orders/{id}/service-proofs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/sales/orders/:id/service-proofs */
+        get: operations["GET__api_projects__projectId_finance_sales_orders__id_service_proofs"];
+        put?: never;
+        /** /api/projects/:projectId/finance/sales/orders/:id/service-proofs */
+        post: operations["POST__api_projects__projectId_finance_sales_orders__id_service_proofs"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/sales/service-proofs/{id}/invoice-draft-context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/sales/service-proofs/:id/invoice-draft-context */
+        get: operations["GET__api_projects__projectId_finance_sales_service_proofs__id_invoice_draft_context"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/sales/service-proofs/{id}/invoice-draft-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/sales/service-proofs/:id/invoice-draft-preview */
+        post: operations["POST__api_projects__projectId_finance_sales_service_proofs__id_invoice_draft_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/finance/sales/invoice-drafts/{id}/discard": {
         parameters: {
             query?: never;
@@ -124351,6 +124403,7 @@ export interface operations {
                             invoiceStatus: "not_issued" | "partially_issued" | "issued";
                             /** @enum {string} */
                             paymentStatus: "unavailable" | "not_invoiced" | "not_required" | "not_posted" | "open" | "partially_paid" | "settled";
+                            serviceOnly?: boolean;
                         }[];
                         total: number;
                         page: number;
@@ -124393,6 +124446,7 @@ export interface operations {
                             invoiceStatus: "not_issued" | "partially_issued" | "issued";
                             /** @enum {string} */
                             paymentStatus: "unavailable" | "not_invoiced" | "not_required" | "not_posted" | "open" | "partially_paid" | "settled";
+                            serviceOnly?: boolean;
                         }[];
                         total: number;
                         page: number;
@@ -126812,6 +126866,7 @@ export interface operations {
                             available: (number | string) | null;
                             recommended: number | string;
                             physical: boolean;
+                            requiresServiceProof?: boolean;
                         }[];
                     };
                 };
@@ -126843,6 +126898,7 @@ export interface operations {
                             available: (number | string) | null;
                             recommended: number | string;
                             physical: boolean;
+                            requiresServiceProof?: boolean;
                         }[];
                     };
                 };
@@ -127005,6 +127061,7 @@ export interface operations {
                             quantity: number | string;
                             additionalReservation: number | string;
                             remaining: number | string;
+                            requiresServiceProof?: boolean;
                         }[];
                         approvalHash: string;
                     };
@@ -127040,6 +127097,7 @@ export interface operations {
                             quantity: number | string;
                             additionalReservation: number | string;
                             remaining: number | string;
+                            requiresServiceProof?: boolean;
                         }[];
                         approvalHash: string;
                     };
@@ -129468,18 +129526,32 @@ export interface operations {
                 "application/json": {
                     /** @enum {string} */
                     currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                    deliveryIds?: string[];
                     lines: {
                         /** Format: uuid */
                         lineId: string;
-                        quantity: number | string;
                         /** Format: uuid */
                         deliveryId?: string;
+                        quantity: number | string;
                     }[];
                     /** Format: uuid */
                     requestId: string;
                     /** Format: uuid */
                     deliveryId: string;
-                    deliveryIds?: string[];
+                } | {
+                    /** @enum {string} */
+                    currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                    lines: {
+                        /** Format: uuid */
+                        lineId: string;
+                        /** Format: uuid */
+                        deliveryId?: string;
+                        quantity: number | string;
+                    }[];
+                    /** Format: uuid */
+                    requestId: string;
+                    /** Format: uuid */
+                    serviceProofId: string;
                 };
             };
         };
@@ -129492,8 +129564,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         /** Format: uuid */
-                        deliveryId: string;
-                        deliveryReference: string;
+                        deliveryId?: string;
+                        deliveryReference?: string;
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         customerName: null | string;
@@ -129545,6 +129617,16 @@ export interface operations {
                             /** Format: date */
                             deliveredOn: string;
                         }[];
+                        serviceProof?: {
+                            /** Format: uuid */
+                            id: string;
+                            reference: string;
+                            /** Format: uuid */
+                            orderId: string;
+                            orderReference: string;
+                            /** Format: date */
+                            performedOn: string;
+                        };
                     };
                 };
             };
@@ -129556,8 +129638,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         /** Format: uuid */
-                        deliveryId: string;
-                        deliveryReference: string;
+                        deliveryId?: string;
+                        deliveryReference?: string;
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         customerName: null | string;
@@ -129609,6 +129691,16 @@ export interface operations {
                             /** Format: date */
                             deliveredOn: string;
                         }[];
+                        serviceProof?: {
+                            /** Format: uuid */
+                            id: string;
+                            reference: string;
+                            /** Format: uuid */
+                            orderId: string;
+                            orderReference: string;
+                            /** Format: date */
+                            performedOn: string;
+                        };
                     };
                 };
             };
@@ -129718,8 +129810,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         /** Format: uuid */
-                        deliveryId: string;
-                        deliveryReference: string;
+                        deliveryId?: string;
+                        deliveryReference?: string;
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         customerName: null | string;
@@ -129771,6 +129863,16 @@ export interface operations {
                             /** Format: date */
                             deliveredOn: string;
                         }[];
+                        serviceProof?: {
+                            /** Format: uuid */
+                            id: string;
+                            reference: string;
+                            /** Format: uuid */
+                            orderId: string;
+                            orderReference: string;
+                            /** Format: date */
+                            performedOn: string;
+                        };
                     };
                 };
             };
@@ -129782,8 +129884,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         /** Format: uuid */
-                        deliveryId: string;
-                        deliveryReference: string;
+                        deliveryId?: string;
+                        deliveryReference?: string;
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         customerName: null | string;
@@ -129835,6 +129937,16 @@ export interface operations {
                             /** Format: date */
                             deliveredOn: string;
                         }[];
+                        serviceProof?: {
+                            /** Format: uuid */
+                            id: string;
+                            reference: string;
+                            /** Format: uuid */
+                            orderId: string;
+                            orderReference: string;
+                            /** Format: date */
+                            performedOn: string;
+                        };
                     };
                 };
             };
@@ -129960,8 +130072,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         /** Format: uuid */
-                        deliveryId: string;
-                        deliveryReference: string;
+                        deliveryId?: string;
+                        deliveryReference?: string;
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         customerName: null | string;
@@ -130013,6 +130125,16 @@ export interface operations {
                             /** Format: date */
                             deliveredOn: string;
                         }[];
+                        serviceProof?: {
+                            /** Format: uuid */
+                            id: string;
+                            reference: string;
+                            /** Format: uuid */
+                            orderId: string;
+                            orderReference: string;
+                            /** Format: date */
+                            performedOn: string;
+                        };
                     };
                 };
             };
@@ -130024,8 +130146,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         /** Format: uuid */
-                        deliveryId: string;
-                        deliveryReference: string;
+                        deliveryId?: string;
+                        deliveryReference?: string;
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         customerName: null | string;
@@ -130077,6 +130199,16 @@ export interface operations {
                             /** Format: date */
                             deliveredOn: string;
                         }[];
+                        serviceProof?: {
+                            /** Format: uuid */
+                            id: string;
+                            reference: string;
+                            /** Format: uuid */
+                            orderId: string;
+                            orderReference: string;
+                            /** Format: date */
+                            performedOn: string;
+                        };
                     };
                 };
             };
@@ -130350,7 +130482,7 @@ export interface operations {
                         dueDate: string;
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
-                        deliveryReference: string;
+                        deliveryReference?: string;
                         customerName: null | string;
                         totals: {
                             net: string;
@@ -130390,6 +130522,16 @@ export interface operations {
                             /** Format: date */
                             deliveredOn: string;
                         }[];
+                        serviceProof?: {
+                            /** Format: uuid */
+                            id: string;
+                            reference: string;
+                            /** Format: uuid */
+                            orderId: string;
+                            orderReference: string;
+                            /** Format: date */
+                            performedOn: string;
+                        };
                     };
                 };
             };
@@ -130415,7 +130557,7 @@ export interface operations {
                         dueDate: string;
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
-                        deliveryReference: string;
+                        deliveryReference?: string;
                         customerName: null | string;
                         totals: {
                             net: string;
@@ -130455,6 +130597,16 @@ export interface operations {
                             /** Format: date */
                             deliveredOn: string;
                         }[];
+                        serviceProof?: {
+                            /** Format: uuid */
+                            id: string;
+                            reference: string;
+                            /** Format: uuid */
+                            orderId: string;
+                            orderReference: string;
+                            /** Format: date */
+                            performedOn: string;
+                        };
                     };
                 };
             };
@@ -130721,8 +130873,8 @@ export interface operations {
                             reasons: ("customer" | "recipient" | "address" | "issuer" | "currency" | "taxProfile" | "accountingProfile" | "paymentConditions" | "deliveryTerms" | "language")[];
                             context: {
                                 /** Format: uuid */
-                                deliveryId: string;
-                                deliveryReference: string;
+                                deliveryId?: string;
+                                deliveryReference?: string;
                                 /** @enum {string} */
                                 currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                                 customerName: null | string;
@@ -130761,6 +130913,16 @@ export interface operations {
                                     invoiced: (number | string) | null;
                                     available: number | string;
                                 }[];
+                                serviceProof?: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    reference: string;
+                                    /** Format: uuid */
+                                    orderId: string;
+                                    orderReference: string;
+                                    /** Format: date */
+                                    performedOn: string;
+                                };
                             };
                         }[];
                         unavailable: {
@@ -130785,8 +130947,8 @@ export interface operations {
                             reasons: ("customer" | "recipient" | "address" | "issuer" | "currency" | "taxProfile" | "accountingProfile" | "paymentConditions" | "deliveryTerms" | "language")[];
                             context: {
                                 /** Format: uuid */
-                                deliveryId: string;
-                                deliveryReference: string;
+                                deliveryId?: string;
+                                deliveryReference?: string;
                                 /** @enum {string} */
                                 currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                                 customerName: null | string;
@@ -130825,6 +130987,16 @@ export interface operations {
                                     invoiced: (number | string) | null;
                                     available: number | string;
                                 }[];
+                                serviceProof?: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    reference: string;
+                                    /** Format: uuid */
+                                    orderId: string;
+                                    orderReference: string;
+                                    /** Format: date */
+                                    performedOn: string;
+                                };
                             };
                         }[];
                         unavailable: {
@@ -130833,6 +131005,865 @@ export interface operations {
                             /** @enum {string} */
                             reason: "unavailable" | "historical_source_uncertain" | "fully_invoiced";
                         }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_sales_orders__id_service_proofs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        lines: {
+                            /** Format: uuid */
+                            lineId: string;
+                            description: string;
+                            unitCode: string;
+                            ordered: number | string;
+                            performed: number | string;
+                            availableToPerform: number | string;
+                            invoiced: number | string;
+                            canceled: number | string;
+                        }[];
+                        proofs: {
+                            /** Format: uuid */
+                            id: string;
+                            reference: string;
+                            /** Format: uuid */
+                            orderId: string;
+                            orderReference: string;
+                            /** Format: date */
+                            performedOn: string;
+                            /** Format: uuid */
+                            orderLineId: string;
+                            orderRevision: number;
+                            quantity: number | string;
+                            unitCode: string;
+                            invoiced: number | string;
+                            availableToInvoice: number | string;
+                        }[];
+                        canRecord: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        lines: {
+                            /** Format: uuid */
+                            lineId: string;
+                            description: string;
+                            unitCode: string;
+                            ordered: number | string;
+                            performed: number | string;
+                            availableToPerform: number | string;
+                            invoiced: number | string;
+                            canceled: number | string;
+                        }[];
+                        proofs: {
+                            /** Format: uuid */
+                            id: string;
+                            reference: string;
+                            /** Format: uuid */
+                            orderId: string;
+                            orderReference: string;
+                            /** Format: date */
+                            performedOn: string;
+                            /** Format: uuid */
+                            orderLineId: string;
+                            orderRevision: number;
+                            quantity: number | string;
+                            unitCode: string;
+                            invoiced: number | string;
+                            availableToInvoice: number | string;
+                        }[];
+                        canRecord: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_sales_orders__id_service_proofs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    requestId: string;
+                    /** Format: uuid */
+                    lineId: string;
+                    /** Format: date */
+                    performedOn: string;
+                    quantity: number | string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        reference: string;
+                        /** Format: uuid */
+                        orderId: string;
+                        orderReference: string;
+                        /** Format: date */
+                        performedOn: string;
+                        /** Format: uuid */
+                        orderLineId: string;
+                        orderRevision: number;
+                        quantity: number | string;
+                        unitCode: string;
+                        invoiced: number | string;
+                        availableToInvoice: number | string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        reference: string;
+                        /** Format: uuid */
+                        orderId: string;
+                        orderReference: string;
+                        /** Format: date */
+                        performedOn: string;
+                        /** Format: uuid */
+                        orderLineId: string;
+                        orderRevision: number;
+                        quantity: number | string;
+                        unitCode: string;
+                        invoiced: number | string;
+                        availableToInvoice: number | string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_sales_service_proofs__id_invoice_draft_context: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        deliveryId?: string;
+                        deliveryReference?: string;
+                        serviceProof?: {
+                            /** Format: uuid */
+                            id: string;
+                            reference: string;
+                            /** Format: uuid */
+                            orderId: string;
+                            orderReference: string;
+                            /** Format: date */
+                            performedOn: string;
+                        };
+                        /** @enum {string} */
+                        currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                        customerName: null | string;
+                        deliverySources?: {
+                            /** Format: uuid */
+                            deliveryId: string;
+                            deliveryReference: string;
+                            /** Format: date */
+                            deliveredOn: string;
+                        }[];
+                        /** @enum {string} */
+                        sourceStatus: "ready" | "historical_source_uncertain";
+                        lines: {
+                            /** Format: uuid */
+                            lineId: string;
+                            /** Format: uuid */
+                            deliveryId?: string;
+                            deliveryReference?: string;
+                            /** Format: uuid */
+                            orderId: string;
+                            orderReference: string;
+                            orderRevision: number | null;
+                            description: string;
+                            articleName?: string;
+                            unitCode: null | string;
+                            unitSnapshot?: {
+                                unitCode: string;
+                                baseUnitCode: string;
+                                numerator: string;
+                                denominator: string;
+                                baseQuantity: number | null;
+                            };
+                            unitNet: string;
+                            taxBasisPoints: number;
+                            delivered: number | string;
+                            invoiced: (number | string) | null;
+                            available: number | string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        deliveryId?: string;
+                        deliveryReference?: string;
+                        serviceProof?: {
+                            /** Format: uuid */
+                            id: string;
+                            reference: string;
+                            /** Format: uuid */
+                            orderId: string;
+                            orderReference: string;
+                            /** Format: date */
+                            performedOn: string;
+                        };
+                        /** @enum {string} */
+                        currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                        customerName: null | string;
+                        deliverySources?: {
+                            /** Format: uuid */
+                            deliveryId: string;
+                            deliveryReference: string;
+                            /** Format: date */
+                            deliveredOn: string;
+                        }[];
+                        /** @enum {string} */
+                        sourceStatus: "ready" | "historical_source_uncertain";
+                        lines: {
+                            /** Format: uuid */
+                            lineId: string;
+                            /** Format: uuid */
+                            deliveryId?: string;
+                            deliveryReference?: string;
+                            /** Format: uuid */
+                            orderId: string;
+                            orderReference: string;
+                            orderRevision: number | null;
+                            description: string;
+                            articleName?: string;
+                            unitCode: null | string;
+                            unitSnapshot?: {
+                                unitCode: string;
+                                baseUnitCode: string;
+                                numerator: string;
+                                denominator: string;
+                                baseQuantity: number | null;
+                            };
+                            unitNet: string;
+                            taxBasisPoints: number;
+                            delivered: number | string;
+                            invoiced: (number | string) | null;
+                            available: number | string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_sales_service_proofs__id_invoice_draft_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                    deliveryIds?: string[];
+                    lines: {
+                        /** Format: uuid */
+                        lineId: string;
+                        /** Format: uuid */
+                        deliveryId?: string;
+                        quantity: number | string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        context: {
+                            /** Format: uuid */
+                            deliveryId?: string;
+                            deliveryReference?: string;
+                            serviceProof?: {
+                                /** Format: uuid */
+                                id: string;
+                                reference: string;
+                                /** Format: uuid */
+                                orderId: string;
+                                orderReference: string;
+                                /** Format: date */
+                                performedOn: string;
+                            };
+                            /** @enum {string} */
+                            currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                            customerName: null | string;
+                            deliverySources?: {
+                                /** Format: uuid */
+                                deliveryId: string;
+                                deliveryReference: string;
+                                /** Format: date */
+                                deliveredOn: string;
+                            }[];
+                            /** @enum {string} */
+                            sourceStatus: "ready" | "historical_source_uncertain";
+                            lines: {
+                                /** Format: uuid */
+                                lineId: string;
+                                /** Format: uuid */
+                                deliveryId?: string;
+                                deliveryReference?: string;
+                                /** Format: uuid */
+                                orderId: string;
+                                orderReference: string;
+                                orderRevision: number | null;
+                                description: string;
+                                articleName?: string;
+                                unitCode: null | string;
+                                unitSnapshot?: {
+                                    unitCode: string;
+                                    baseUnitCode: string;
+                                    numerator: string;
+                                    denominator: string;
+                                    baseQuantity: number | null;
+                                };
+                                unitNet: string;
+                                taxBasisPoints: number;
+                                delivered: number | string;
+                                invoiced: (number | string) | null;
+                                available: number | string;
+                            }[];
+                        };
+                        lines: {
+                            /** Format: uuid */
+                            lineId: string;
+                            /** Format: uuid */
+                            deliveryId?: string;
+                            deliveryReference?: string;
+                            /** Format: uuid */
+                            orderId: string;
+                            orderReference: string;
+                            orderRevision: number | null;
+                            description: string;
+                            articleName?: string;
+                            unitCode: null | string;
+                            unitSnapshot?: {
+                                unitCode: string;
+                                baseUnitCode: string;
+                                numerator: string;
+                                denominator: string;
+                                baseQuantity: number | null;
+                            };
+                            unitNet: string;
+                            taxBasisPoints: number;
+                            quantity: number | string;
+                            amount: string;
+                            tax: string;
+                            remaining: number | string;
+                        }[];
+                        totals: {
+                            net: string;
+                            tax: string;
+                            gross: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        context: {
+                            /** Format: uuid */
+                            deliveryId?: string;
+                            deliveryReference?: string;
+                            serviceProof?: {
+                                /** Format: uuid */
+                                id: string;
+                                reference: string;
+                                /** Format: uuid */
+                                orderId: string;
+                                orderReference: string;
+                                /** Format: date */
+                                performedOn: string;
+                            };
+                            /** @enum {string} */
+                            currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                            customerName: null | string;
+                            deliverySources?: {
+                                /** Format: uuid */
+                                deliveryId: string;
+                                deliveryReference: string;
+                                /** Format: date */
+                                deliveredOn: string;
+                            }[];
+                            /** @enum {string} */
+                            sourceStatus: "ready" | "historical_source_uncertain";
+                            lines: {
+                                /** Format: uuid */
+                                lineId: string;
+                                /** Format: uuid */
+                                deliveryId?: string;
+                                deliveryReference?: string;
+                                /** Format: uuid */
+                                orderId: string;
+                                orderReference: string;
+                                orderRevision: number | null;
+                                description: string;
+                                articleName?: string;
+                                unitCode: null | string;
+                                unitSnapshot?: {
+                                    unitCode: string;
+                                    baseUnitCode: string;
+                                    numerator: string;
+                                    denominator: string;
+                                    baseQuantity: number | null;
+                                };
+                                unitNet: string;
+                                taxBasisPoints: number;
+                                delivered: number | string;
+                                invoiced: (number | string) | null;
+                                available: number | string;
+                            }[];
+                        };
+                        lines: {
+                            /** Format: uuid */
+                            lineId: string;
+                            /** Format: uuid */
+                            deliveryId?: string;
+                            deliveryReference?: string;
+                            /** Format: uuid */
+                            orderId: string;
+                            orderReference: string;
+                            orderRevision: number | null;
+                            description: string;
+                            articleName?: string;
+                            unitCode: null | string;
+                            unitSnapshot?: {
+                                unitCode: string;
+                                baseUnitCode: string;
+                                numerator: string;
+                                denominator: string;
+                                baseQuantity: number | null;
+                            };
+                            unitNet: string;
+                            taxBasisPoints: number;
+                            quantity: number | string;
+                            amount: string;
+                            tax: string;
+                            remaining: number | string;
+                        }[];
+                        totals: {
+                            net: string;
+                            tax: string;
+                            gross: string;
+                        };
                     };
                 };
             };
@@ -130948,8 +131979,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         /** Format: uuid */
-                        deliveryId: string;
-                        deliveryReference: string;
+                        deliveryId?: string;
+                        deliveryReference?: string;
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         customerName: null | string;
@@ -131001,6 +132032,16 @@ export interface operations {
                             /** Format: date */
                             deliveredOn: string;
                         }[];
+                        serviceProof?: {
+                            /** Format: uuid */
+                            id: string;
+                            reference: string;
+                            /** Format: uuid */
+                            orderId: string;
+                            orderReference: string;
+                            /** Format: date */
+                            performedOn: string;
+                        };
                     };
                 };
             };
@@ -131012,8 +132053,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         /** Format: uuid */
-                        deliveryId: string;
-                        deliveryReference: string;
+                        deliveryId?: string;
+                        deliveryReference?: string;
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         customerName: null | string;
@@ -131065,6 +132106,16 @@ export interface operations {
                             /** Format: date */
                             deliveredOn: string;
                         }[];
+                        serviceProof?: {
+                            /** Format: uuid */
+                            id: string;
+                            reference: string;
+                            /** Format: uuid */
+                            orderId: string;
+                            orderReference: string;
+                            /** Format: date */
+                            performedOn: string;
+                        };
                     };
                 };
             };
@@ -131174,8 +132225,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         /** Format: uuid */
-                        deliveryId: string;
-                        deliveryReference: string;
+                        deliveryId?: string;
+                        deliveryReference?: string;
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         customerName: null | string;
@@ -131214,6 +132265,16 @@ export interface operations {
                             /** Format: date */
                             deliveredOn: string;
                         }[];
+                        serviceProof?: {
+                            /** Format: uuid */
+                            id: string;
+                            reference: string;
+                            /** Format: uuid */
+                            orderId: string;
+                            orderReference: string;
+                            /** Format: date */
+                            performedOn: string;
+                        };
                     };
                 };
             };
@@ -131225,8 +132286,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         /** Format: uuid */
-                        deliveryId: string;
-                        deliveryReference: string;
+                        deliveryId?: string;
+                        deliveryReference?: string;
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         customerName: null | string;
@@ -131265,6 +132326,16 @@ export interface operations {
                             /** Format: date */
                             deliveredOn: string;
                         }[];
+                        serviceProof?: {
+                            /** Format: uuid */
+                            id: string;
+                            reference: string;
+                            /** Format: uuid */
+                            orderId: string;
+                            orderReference: string;
+                            /** Format: date */
+                            performedOn: string;
+                        };
                     };
                 };
             };
@@ -131390,8 +132461,8 @@ export interface operations {
                     "application/json": {
                         context: {
                             /** Format: uuid */
-                            deliveryId: string;
-                            deliveryReference: string;
+                            deliveryId?: string;
+                            deliveryReference?: string;
                             /** @enum {string} */
                             currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                             customerName: null | string;
@@ -131430,6 +132501,16 @@ export interface operations {
                                 /** Format: date */
                                 deliveredOn: string;
                             }[];
+                            serviceProof?: {
+                                /** Format: uuid */
+                                id: string;
+                                reference: string;
+                                /** Format: uuid */
+                                orderId: string;
+                                orderReference: string;
+                                /** Format: date */
+                                performedOn: string;
+                            };
                         };
                         lines: {
                             /** Format: uuid */
@@ -131475,8 +132556,8 @@ export interface operations {
                     "application/json": {
                         context: {
                             /** Format: uuid */
-                            deliveryId: string;
-                            deliveryReference: string;
+                            deliveryId?: string;
+                            deliveryReference?: string;
                             /** @enum {string} */
                             currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                             customerName: null | string;
@@ -131515,6 +132596,16 @@ export interface operations {
                                 /** Format: date */
                                 deliveredOn: string;
                             }[];
+                            serviceProof?: {
+                                /** Format: uuid */
+                                id: string;
+                                reference: string;
+                                /** Format: uuid */
+                                orderId: string;
+                                orderReference: string;
+                                /** Format: date */
+                                performedOn: string;
+                            };
                         };
                         lines: {
                             /** Format: uuid */
@@ -131677,6 +132768,7 @@ export interface operations {
                             documentStatus: "issued" | "draft";
                             orderReferences: string[];
                             deliveryReferences: string[];
+                            serviceProofReferences?: string[];
                         }[];
                         total: number;
                         page: number;
@@ -131705,6 +132797,7 @@ export interface operations {
                             documentStatus: "issued" | "draft";
                             orderReferences: string[];
                             deliveryReferences: string[];
+                            serviceProofReferences?: string[];
                         }[];
                         total: number;
                         page: number;
@@ -185440,6 +186533,9 @@ export interface operations {
                             outstanding?: number | string;
                             /** Format: uuid */
                             positionId?: string;
+                            performed?: number | string;
+                            serviceEligible?: boolean;
+                            requiresServiceProof?: boolean;
                         }[];
                         /** Format: date */
                         promisedDeliveryOn?: string;
@@ -185462,6 +186558,11 @@ export interface operations {
                             unitCode: null | string;
                             amount: string;
                             tax: string;
+                            /** Format: uuid */
+                            serviceProofId?: string;
+                            serviceProofReference?: string;
+                            /** Format: date */
+                            performedOn?: string;
                         }[];
                         /** @enum {string} */
                         accountingStatus?: "posted" | "pending" | "not_required";
@@ -185478,6 +186579,7 @@ export interface operations {
                             /** Format: date */
                             deliveredOn: string;
                         }[];
+                        serviceOnly?: boolean;
                     };
                 };
             };
@@ -185680,6 +186782,9 @@ export interface operations {
                             outstanding?: number | string;
                             /** Format: uuid */
                             positionId?: string;
+                            performed?: number | string;
+                            serviceEligible?: boolean;
+                            requiresServiceProof?: boolean;
                         }[];
                         /** Format: date */
                         promisedDeliveryOn?: string;
@@ -185702,6 +186807,11 @@ export interface operations {
                             unitCode: null | string;
                             amount: string;
                             tax: string;
+                            /** Format: uuid */
+                            serviceProofId?: string;
+                            serviceProofReference?: string;
+                            /** Format: date */
+                            performedOn?: string;
                         }[];
                         /** @enum {string} */
                         accountingStatus?: "posted" | "pending" | "not_required";
@@ -185718,6 +186828,7 @@ export interface operations {
                             /** Format: date */
                             deliveredOn: string;
                         }[];
+                        serviceOnly?: boolean;
                     };
                 };
             };

@@ -40,10 +40,18 @@ import {
   discardInvoiceDraft,
   patchInvoiceDraft,
   previewInvoiceDraft,
+  previewServiceInvoiceDraft,
   readInvoiceDraft,
   readInvoiceDraftContext,
   readInvoiceDraftGroups,
+  readServiceInvoiceDraftContext,
 } from "./invoice-drafts.ts";
+import {
+  salesServiceProofInput,
+  salesServiceProofsView,
+  salesServiceProofView,
+} from "../../../../../packages/schemas/src/sales-service-proof.ts";
+import { readServiceProofs, recordServiceProof } from "./service-proofs.ts";
 import {
   salesInvoiceIssueBookInput,
   salesInvoiceIssueInput,
@@ -1207,6 +1215,37 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       sales.issueDelivery(tx, s, id(p), req.body),
     ),
   );
+  const serviceProofs = b + "/sales/orders/:id/service-proofs";
+  app.get(
+    serviceProofs,
+    {
+      config: { openApiResponse: "declared" },
+      schema: { response: { 200: salesContract(salesServiceProofsView, "output") } },
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
+        readServiceProofs(tx, s, id(p).toLowerCase()),
+      );
+    },
+  );
+  app.post(
+    serviceProofs,
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        body: salesContract(salesServiceProofInput, "input"),
+        response: { 200: salesContract(salesServiceProofView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        recordServiceProof(tx, s, id(p).toLowerCase(), req.body),
+      );
+    },
+  );
   const invoiceDrafts = b + "/sales/invoice-drafts";
   app.get(
     invoiceDrafts + "/group-context",
@@ -1287,6 +1326,11 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       salesInvoiceDraftContextView,
       readInvoiceDraftContext,
     ],
+    [
+      b + "/sales/service-proofs/:id/invoice-draft-context",
+      salesInvoiceDraftContextView,
+      readServiceInvoiceDraftContext,
+    ],
   ] as const) {
     app.get(
       path,
@@ -1306,6 +1350,13 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     ["PATCH", invoiceDrafts + "/:id", salesInvoiceDraftPatchInput, salesInvoiceDraftView, patchInvoiceDraft],
     ["POST", invoiceDrafts + "/:id/discard", salesInvoiceDraftDiscardInput, salesInvoiceDraftView, discardInvoiceDraft],
     ["POST", b + "/sales/deliveries/:id/invoice-draft-preview", salesInvoiceDraftProposal, salesInvoiceDraftPreviewView, previewInvoiceDraft],
+    [
+      "POST",
+      b + "/sales/service-proofs/:id/invoice-draft-preview",
+      salesInvoiceDraftProposal,
+      salesInvoiceDraftPreviewView,
+      previewServiceInvoiceDraft,
+    ],
   ] as const) {
     app.route({
       method,

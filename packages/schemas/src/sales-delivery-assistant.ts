@@ -50,6 +50,7 @@ const assistantLine = z.strictObject({
   available: salesQuantityValue.nullable(),
   recommended: salesQuantityValue,
   physical: z.boolean(),
+  requiresServiceProof: z.boolean().optional(),
 });
 
 export const salesDeliveryAssistantView = z.strictObject({

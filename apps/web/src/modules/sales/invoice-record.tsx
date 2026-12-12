@@ -38,7 +38,7 @@ import {
   salesInvoiceQuickStandardLayout,
   salesInvoiceQuickStudioView,
 } from "../../../../../packages/studio/src/sales-invoices";
-import { financePath } from "./api";
+import { financePath, salesOrdersResume } from "./api";
 import { DocumentAddressDetails } from "./document-address-fields";
 import {
   InvoiceFinanceHandoff,
@@ -71,6 +71,42 @@ export function newInvoiceDraftHref(
   if (deliveryIds && deliveryIds.length > 1)
     params.set("deliveryIds", deliveryIds.join(","));
   return `${base}?${params}`;
+}
+
+export function newServiceInvoiceDraftHref(
+  base: string,
+  serviceProofId: string,
+  orderId: string,
+  resume = false,
+) {
+  return (
+    base +
+    "?" +
+    new URLSearchParams({
+      kind: "invoice",
+      mode: "draft",
+      serviceProof: serviceProofId,
+      order: orderId,
+      ...(resume ? { [salesOrdersResume]: "1" } : {}),
+    })
+  );
+}
+
+export function serviceProofOrderHref(
+  base: string,
+  orderId: string,
+  resume = false,
+) {
+  return (
+    base +
+    "?" +
+    new URLSearchParams({
+      kind: "order",
+      id: orderId,
+      studioSection: "serviceProofs",
+      ...(resume ? { [salesOrdersResume]: "1" } : {}),
+    })
+  );
 }
 
 export function invoiceSourceLabel(
@@ -125,6 +161,7 @@ export function InvoiceRecord({
   quick = false,
   returnTo,
   deliveryListHref,
+  orderHref,
   beforeOpenFull,
 }: {
   id: string;
@@ -132,6 +169,7 @@ export function InvoiceRecord({
   quick?: boolean;
   returnTo?: string;
   deliveryListHref?: string;
+  orderHref?: string;
   beforeOpenFull?: () => void;
 }) {
   const { project, locale } = useWorkspace();
@@ -178,6 +216,7 @@ export function InvoiceRecord({
       quick={quick}
       returnTo={returnTo}
       deliveryListHref={deliveryListHref}
+      orderHref={orderHref}
       beforeOpenFull={beforeOpenFull}
     />
   );
@@ -188,12 +227,14 @@ function InvoiceLayout({
   quick,
   returnTo,
   deliveryListHref,
+  orderHref,
   beforeOpenFull,
 }: {
   record: SalesRecord;
   quick: boolean;
   returnTo?: string;
   deliveryListHref?: string;
+  orderHref?: string;
   beforeOpenFull?: () => void;
 }) {
   const { locale, project } = useWorkspace();
@@ -261,6 +302,23 @@ function InvoiceLayout({
     [salesInvoiceFieldIds.total]: money(record.total, record.currency, locale),
   };
   const deliverySources = record.invoiceDeliverySources ?? [];
+  const serviceProofs = new Map(
+    record.invoiceAllocations?.flatMap((allocation) => {
+      const { serviceProofId, serviceProofReference, performedOn } = allocation;
+      return serviceProofId && serviceProofReference && performedOn
+        ? [
+            [
+              serviceProofId,
+              {
+                orderId: allocation.orderId,
+                reference: serviceProofReference,
+                performedOn,
+              },
+            ] as const,
+          ]
+        : [];
+    }),
+  );
   const allocations = (
     <div className="work-stack min-w-0">
       {deliverySources.length > 1 && (
@@ -284,6 +342,33 @@ function InvoiceLayout({
                   </AppLink>
                   {" · "}
                   <InvoiceDate value={deliveredOn} locale={locale} />
+                </li>
+              ),
+            )}
+          </ul>
+        </section>
+      )}
+      {serviceProofs.size > 0 && (
+        <section
+          aria-label={L("Leistungsnachweise", "Service proofs")}
+          data-testid="sales-invoice-service-proofs"
+          className="work-stack min-w-0"
+        >
+          <h3 className="font-semibold">
+            {L("Leistungsnachweise", "Service proofs")}
+          </h3>
+          <ul className="list-disc space-y-1 pl-5">
+            {[...serviceProofs].map(
+              ([id, { orderId, performedOn, reference }]) => (
+                <li key={id} className="[overflow-wrap:anywhere]">
+                  <AppLink
+                    className="text-link"
+                    href={serviceProofOrderHref(recordHref, orderId)}
+                  >
+                    {reference}
+                  </AppLink>
+                  {" · "}
+                  <InvoiceDate value={performedOn} locale={locale} />
                 </li>
               ),
             )}
@@ -316,10 +401,12 @@ function InvoiceLayout({
             variant="outline"
             className="min-h-11 sm:min-h-9"
           >
-            <AppLink href={deliveryListHref ?? invoicesHref}>
-              {deliveryListHref
-                ? L("Zurück zu Lieferscheinen", "Back to delivery notes")
-                : L("Zurück zu Rechnungen", "Back to invoices")}
+            <AppLink href={orderHref ?? deliveryListHref ?? invoicesHref}>
+              {orderHref
+                ? L("Zurück zum Auftrag", "Back to order")
+                : deliveryListHref
+                  ? L("Zurück zu Lieferscheinen", "Back to delivery notes")
+                  : L("Zurück zu Rechnungen", "Back to invoices")}
             </AppLink>
           </Button>
         </PageHead>
@@ -674,7 +761,11 @@ function InvoiceAllocations({
             <th scope="col">
               {L("Auftrag und Quellposition", "Order and source line")}
             </th>
-            <th scope="col">{L("Lieferschein", "Delivery note")}</th>
+            <th scope="col">
+              {items.some(({ serviceProofId }) => serviceProofId)
+                ? L("Leistungsnachweis", "Service proof")
+                : L("Lieferschein", "Delivery note")}
+            </th>
             <th scope="col">{L("Zugeordnete Menge", "Allocated quantity")}</th>
             <th scope="col">{L("Netto", "Net amount")}</th>
             <th scope="col">{L("Steuer", "Tax")}</th>
@@ -686,6 +777,7 @@ function InvoiceAllocations({
               key={allocation.id}
               data-invoice-line-id={allocation.invoiceLineId}
               data-delivery-id={allocation.deliveryId ?? undefined}
+              data-service-proof-id={allocation.serviceProofId}
             >
               <th scope="row" className="[overflow-wrap:anywhere]">
                 {positions.get(allocation.invoiceLineId) ??
@@ -708,7 +800,15 @@ function InvoiceAllocations({
                 </span>
               </td>
               <td className="[overflow-wrap:anywhere]">
-                {allocation.deliveryId && allocation.deliveryReference ? (
+                {allocation.serviceProofId &&
+                allocation.serviceProofReference ? (
+                  <AppLink
+                    className="text-link"
+                    href={serviceProofOrderHref(recordHref, allocation.orderId)}
+                  >
+                    {allocation.serviceProofReference}
+                  </AppLink>
+                ) : allocation.deliveryId && allocation.deliveryReference ? (
                   <AppLink
                     className="text-link"
                     href={sourceHref(

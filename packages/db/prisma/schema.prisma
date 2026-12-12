@@ -4601,6 +4601,7 @@ position Int
 quantity Decimal @db.Decimal(16, 6)
 reserved Decimal @default(0) @db.Decimal(16, 6)
 delivered Decimal @default(0) @db.Decimal(16, 6)
+performed Decimal @default(0) @db.Decimal(16, 6)
 canceled Decimal @default(0) @db.Decimal(16, 6)
 unitSnapshot Json?
 unitNet String
@@ -4698,6 +4699,26 @@ sha256 String
 }
 
 /// Immutable positions consumed by an issued Sales invoice.
+model SalesServiceProof {
+  id            String   @id @db.Uuid
+  workspaceId   String   @db.Uuid
+  projectId     String   @db.Uuid
+  orderId       String   @db.Uuid
+  orderLineId   String   @db.Uuid
+  orderRevision Int
+  quantity      Decimal  @db.Decimal(16, 6)
+  unitCode      String
+  performedOn   DateTime @db.Date
+  requestId     String   @db.Uuid
+  requestHash   String
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  createdBy     String
+
+  @@unique([workspaceId, projectId, id], map: "sales_service_proof_scope_key")
+  @@unique([projectId, requestId], map: "sales_service_proof_request_key")
+  @@index([projectId, orderId, performedOn(sort: Desc), id], map: "sales_service_proof_order_idx")
+}
+
 model SalesInvoiceAllocation {
   id            String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   workspaceId   String  @db.Uuid
@@ -4707,6 +4728,7 @@ model SalesInvoiceAllocation {
   orderId       String  @db.Uuid
   orderLineId   String  @db.Uuid
   deliveryId    String? @db.Uuid
+  serviceProofId String? @db.Uuid
   quantity      Decimal @db.Decimal(16, 6)
   unitCode      String?
   orderRevision Int?
@@ -4724,7 +4746,8 @@ model SalesInvoiceDraft {
   id          String   @id @db.Uuid
   workspaceId String   @db.Uuid
   projectId   String   @db.Uuid
-  deliveryId  String   @db.Uuid
+  deliveryId  String?  @db.Uuid
+  serviceProofId String? @db.Uuid
   requestId   String   @db.Uuid
   requestHash String
   version     Int      @default(1)

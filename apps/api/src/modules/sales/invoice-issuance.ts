@@ -55,6 +55,7 @@ async function findEditableDraft(
       status: true,
       version: true,
       deliveryId: true,
+      serviceProofId: true,
       snapshot: true,
     },
   });
@@ -92,10 +93,10 @@ function approvedIssuer(row: {
 export async function readInvoiceIssueOptions(tx: DbTx, s: Scope, id: string) {
   await requireModule(tx, s);
   const draft = await findEditableDraft(tx, s, id);
-  const { deliveredOn, original, criteria } =
+  const { sourceDate, original, criteria } =
     await readInvoiceDraftIssuanceSource(tx, s, draft);
   const today = new Date().toISOString().slice(0, 10);
-  const issueDate = deliveredOn > today ? deliveredOn : today;
+  const issueDate = sourceDate > today ? sourceDate : today;
   const term = original.paymentConditions?.term;
   const rows = await tx.financeIssuerRelease.findMany({
     where: { ...tenant(s), ...(criteria?.issuer && { id: criteria.issuer }) },
@@ -136,9 +137,14 @@ async function prepare(
     throw new DomainError("SALES_INVOICE_ISSUE_ISSUER_UNAVAILABLE", 409);
 
   const { issueDate } = input;
-  const { snapshot, original, deliveredOn } = source;
-  if (issueDate < deliveredOn)
-    throw new DomainError("SALES_INVOICE_ISSUE_DATE_BEFORE_DELIVERY", 422);
+  const { snapshot, original, sourceDate } = source;
+  if (issueDate < sourceDate)
+    throw new DomainError(
+      snapshot.serviceProof
+        ? "SALES_INVOICE_ISSUE_DATE_BEFORE_SERVICE"
+        : "SALES_INVOICE_ISSUE_DATE_BEFORE_DELIVERY",
+      422,
+    );
   const term = original.paymentConditions?.term;
   const termDeadline = term
     ? paymentCalendarDeadline(issueDate, term.dueDays)
@@ -189,12 +195,15 @@ async function prepare(
       paymentConditions: original.paymentConditions,
       discountUntil,
     }),
-    deliveryId: snapshot.deliveryId,
-    deliveryReference: snapshot.deliveryReference,
+    ...(snapshot.deliveryId && {
+      deliveryId: snapshot.deliveryId,
+      deliveryReference: snapshot.deliveryReference,
+      deliveredOn: sourceDate,
+    }),
+    ...(snapshot.serviceProof && { serviceProof: snapshot.serviceProof }),
     ...(snapshot.deliverySources && {
       deliverySources: snapshot.deliverySources,
     }),
-    deliveredOn,
     lines: snapshot.lines.map(({ unitCode, ...line }) => {
       const sold = source.saleLines.get(line.lineId)!;
       return {
@@ -219,7 +228,8 @@ async function prepare(
   }: {
     deliveryId?: string;
     lineId: string;
-  }) => `${deliveryId ?? snapshot.deliveryId}:${lineId}`;
+  }) =>
+    `${deliveryId ?? snapshot.deliveryId ?? snapshot.serviceProof?.id}:${lineId}`;
   const reviewedLines = new Set(snapshot.lines.map(sourceKey));
   const approvalHash = hash({
     scope: tenant(s),
@@ -241,7 +251,10 @@ async function prepare(
       issueDate,
       dueDate,
       currency,
-      deliveryReference: snapshot.deliveryReference,
+      ...(snapshot.deliveryReference && {
+        deliveryReference: snapshot.deliveryReference,
+      }),
+      ...(snapshot.serviceProof && { serviceProof: snapshot.serviceProof }),
       ...(snapshot.deliverySources && {
         deliverySources: snapshot.deliverySources,
       }),
@@ -367,7 +380,10 @@ export async function issueInvoiceDraft(
       orderId: line.orderId,
       orderLineId: line.lineId,
       orderRevision: line.orderRevision,
-      deliveryId: line.deliveryId ?? snapshot.deliveryId,
+      deliveryId: line.deliveryId ?? snapshot.deliveryId ?? null,
+      ...(snapshot.serviceProof && {
+        serviceProofId: snapshot.serviceProof.id,
+      }),
       quantity: salesQuantityDecimal(line.quantity),
       unitCode: line.unitCode ?? null,
       amount: line.amount,
@@ -387,7 +403,8 @@ export async function issueInvoiceDraft(
   if (!updated.count) throw draftConflict();
   await audit(tx, s, "sales.invoice.issued", issued.id, {
     draftId: id,
-    deliveryId: snapshot.deliveryId,
+    ...(snapshot.deliveryId && { deliveryId: snapshot.deliveryId }),
+    ...(snapshot.serviceProof && { serviceProofId: snapshot.serviceProof.id }),
     ...(snapshot.deliverySources && {
       deliveryIds: snapshot.deliverySources.map(({ deliveryId }) => deliveryId),
     }),

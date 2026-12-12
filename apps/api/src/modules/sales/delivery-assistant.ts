@@ -131,6 +131,7 @@ function lineOverview(
   return {
     lineId: line.id,
     description: line.articleName ?? line.description,
+    ...(line.requiresServiceProof && { requiresServiceProof: true }),
     ...(unit && { unit }),
     outstanding: line.outstanding,
     reserved: line.reserved,
@@ -247,6 +248,12 @@ export async function prepareDeliveryPlan(
   const selected = input.lines.map(({ lineId, quantity }) => {
     const line = byId.get(lineId);
     if (!line) throw new DomainError("NOT_FOUND", 404);
+    if (
+      positive(line.performed) ||
+      (line.serviceEligible &&
+        (order.destination?.kind === "service" || destination?.kind === "service"))
+    )
+      throw new DomainError("SALES_SERVICE_PROOF_REQUIRED", 409);
     if (compareSalesQuantities(quantity, line.outstanding) > 0)
       throw new DomainError("DELIVERY_QUANTITY_EXCEEDS_OUTSTANDING", 409);
     if (physicalLine(line) && destination?.kind === "service")

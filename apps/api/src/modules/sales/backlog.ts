@@ -69,7 +69,7 @@ async function backlogCandidates(tx: DbTx, s: Scope, q: string | undefined) {
       END AS "promisedOn",
       COALESCE(NULLIF(line."articleName", ''), line.description) AS article,
       line."unitSnapshot", line."setSnapshot",
-      line.quantity - line.delivered - line.canceled AS open,
+      line.quantity - line.delivered - line.performed - line.canceled AS open,
       line.reserved
     FROM "FinanceSaleLine" line
     JOIN "FinanceSaleOrder" sale
@@ -84,7 +84,7 @@ async function backlogCandidates(tx: DbTx, s: Scope, q: string | undefined) {
       AND NOT sale."directFulfillment"
       AND (sale."releaseVersion" IS NOT NULL OR offer."acceptedAt" IS NOT NULL)
       AND (line."itemId" IS NOT NULL OR line."setSnapshot" IS NOT NULL)
-      AND line.quantity > line.delivered + line.canceled + line.reserved
+      AND line.quantity > line.delivered + line.performed + line.canceled + line.reserved
       ${
         text
           ? Prisma.sql`AND (

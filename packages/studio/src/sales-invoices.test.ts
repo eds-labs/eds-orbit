@@ -163,6 +163,33 @@ describe("Sales invoice Studio views", () => {
     },
   );
 
+  it("registers searchable proof references as a readable, wrappable invoice column", () => {
+    const standard = salesInvoiceListTable.standardLayout;
+    expect(
+      salesInvoiceListTable.columns.find(
+        ({ id }) => id === "serviceProofReferences",
+      ),
+    ).toMatchObject({
+      renderer: "reference",
+      protected: false,
+      sortable: false,
+      filterable: false,
+      exportable: false,
+      formats: ["default", "truncate", "wrap"],
+    });
+    expect(
+      standard.columns.find(({ id }) => id === "serviceProofReferences"),
+    ).toMatchObject({ visible: true, format: "wrap" });
+    expect(
+      validateStudioTableLayout(salesInvoiceListTable, {
+        ...standard,
+        columns: standard.columns.filter(
+          ({ id }) => id !== "serviceProofReferences",
+        ),
+      }).ok,
+    ).toBe(true);
+  });
+
   it("shares the authorized server filters and keeps the invoice reference visible", () => {
     expect(studioTableRegistry.get("sales.invoices")).toBe(
       salesInvoiceListTable,

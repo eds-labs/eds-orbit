@@ -44,6 +44,7 @@ export const salesInvoiceColumns = [
   "orderReferences",
   "deliveryReferences",
   "documentStatus",
+  "serviceProofReferences",
 ] as const;
 export type SalesInvoiceColumn = (typeof salesInvoiceColumns)[number];
 
@@ -76,6 +77,12 @@ const metadata = {
     "LS-2026-001042",
     175,
   ],
+  serviceProofReferences: [
+    text("Leistungsnachweise", "Service proofs"),
+    "reference",
+    "SVC-00000000-0000-4000-8000-000000000021",
+    220,
+  ],
 } satisfies Record<
   SalesInvoiceColumn,
   [StudioText, StudioTableRenderer, string, number]
@@ -100,7 +107,8 @@ const columns: StudioTableColumn[] = salesInvoiceColumns.map(
       defaultVisible: id !== "deliveryReferences",
       protected: id === "reference",
       sortable: salesInvoiceListSorts.some((sort) => sort === id),
-      filterable: id !== "issuedOn" && id !== "total",
+      filterable:
+        id !== "issuedOn" && id !== "total" && id !== "serviceProofReferences",
       fixable: true,
       exportable: false,
       formats:
@@ -109,7 +117,8 @@ const columns: StudioTableColumn[] = salesInvoiceColumns.map(
           : renderer === "reference"
             ? ["default", "truncate", "wrap"]
             : ["default"],
-      introducedIn: id === "documentStatus" ? 2 : 1,
+      introducedIn:
+        id === "serviceProofReferences" ? 3 : id === "documentStatus" ? 2 : 1,
       status: "active",
     };
   },
@@ -182,6 +191,7 @@ export const salesInvoiceListTable = {
       id,
       visible: defaultVisible,
       width: defaultWidth,
+      ...(id === "serviceProofReferences" ? { format: "wrap" } : {}),
     })),
     sorting: [{ id: "issuedOn", direction: "desc" }],
     filters: filters.map(({ id, standardVisible }) => ({

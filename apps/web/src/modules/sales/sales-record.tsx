@@ -19,7 +19,11 @@ import {
   resumeDeliveries,
 } from "./delivery-record";
 import { InvoiceDraftRecord } from "./invoice-draft";
-import { InvoiceRecord, resumeInvoices } from "./invoice-record";
+import {
+  InvoiceRecord,
+  resumeInvoices,
+  serviceProofOrderHref,
+} from "./invoice-record";
 import { OrderRecordContent } from "./order-record";
 import { OrderConfirmationRecord } from "./order-confirmation-record";
 import { OrderDraftRoute } from "./order-draft";
@@ -68,6 +72,16 @@ export function SalesRecordView() {
     search.get(resumeDeliveries) === "1"
       ? `${hrefOf("sales-deliveries")}?${resumeDeliveries}=1`
       : undefined;
+  const invoiceOrder = salesOrderDraftParams.safeParse({
+    id: search.get("order")?.toLowerCase(),
+  });
+  const invoiceOrderHref = invoiceOrder.success
+    ? serviceProofOrderHref(
+        hrefOf("sales-record"),
+        invoiceOrder.data.id,
+        search.get(salesOrdersResume) === "1",
+      )
+    : undefined;
   const requestedWork = salesOrderDraftParams.safeParse({
     id: search.get("work")?.toLowerCase(),
   });
@@ -132,6 +146,7 @@ export function SalesRecordView() {
     });
     const deliveryId =
       !search.has("id") &&
+      !search.has("serviceProof") &&
       delivery.success &&
       (deliveryIdsParam === null ||
         (group.success && group.data.deliveryIds.includes(delivery.data.id)))
@@ -139,16 +154,33 @@ export function SalesRecordView() {
         : undefined;
     const deliveryIds =
       deliveryId && group.success ? group.data.deliveryIds : undefined;
+    const serviceProof = salesOrderDraftParams.safeParse({
+      id: search.get("serviceProof")?.toLowerCase(),
+    });
+    const serviceProofId =
+      !search.has("id") &&
+      !search.has("delivery") &&
+      deliveryIdsParam === null &&
+      serviceProof.success
+        ? serviceProof.data.id
+        : undefined;
     return (
       <InvoiceDraftRecord
-        key={`${identity.user.id}:${project.workspaceId}:${project.id}:${sales?.access}:${id ?? deliveryId}:${deliveryIds?.join(",") ?? ""}`}
+        key={`${identity.user.id}:${project.workspaceId}:${project.id}:${sales?.access}:${id ?? deliveryId ?? serviceProofId}:${deliveryIds?.join(",") ?? ""}`}
         id={id}
         deliveryId={deliveryId}
         deliveryIds={deliveryIds}
+        serviceProofId={serviceProofId}
         mode="detail"
-        allowed={Boolean(allowed && (id || (deliveryId && write)))}
+        allowed={Boolean(
+          allowed && (id || ((deliveryId || serviceProofId) && write)),
+        )}
         returnToDeliveryList={Boolean(deliveryListHref)}
+        returnToOrderId={
+          invoiceOrder.success ? invoiceOrder.data.id : undefined
+        }
         returnTo={
+          invoiceOrderHref ??
           deliveryListHref ??
           (deliveryId
             ? deliveryRecordHref(hrefOf("sales-record"), deliveryId, true)
@@ -164,6 +196,7 @@ export function SalesRecordView() {
         id={selected.data.id}
         allowed={Boolean(allowed)}
         deliveryListHref={deliveryListHref}
+        orderHref={invoiceOrderHref}
       />
     ) : null;
   }

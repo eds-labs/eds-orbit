@@ -86,9 +86,9 @@ export function DeliveryInvoiceGroups({
       const deliveryIds = group.deliveryIds.filter(
         (id) => !unavailable.has(id),
       );
-      const deliveryId = deliveryIds.includes(group.context.deliveryId)
-        ? group.context.deliveryId
-        : deliveryIds[0];
+      const anchor = group.context.deliveryId;
+      const deliveryId =
+        anchor && deliveryIds.includes(anchor) ? anchor : deliveryIds[0];
       return deliveryId ? [{ ...group, deliveryId, deliveryIds }] : [];
     }) ?? [];
   const listFormat = new Intl.ListFormat(locale);

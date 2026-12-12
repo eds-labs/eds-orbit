@@ -31,6 +31,7 @@ export const salesOrderListQuery = z.strictObject({
 
 const count = z.int().nonnegative();
 export const salesOrderListItem = z.object({
+  serviceOnly: z.boolean().optional(),
   id: z.uuid(),
   orderNumber: z.string(),
   customerName: z.string().nullable(),

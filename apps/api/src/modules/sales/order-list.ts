@@ -13,6 +13,7 @@ import {
   type IssuedPaymentState,
 } from "../finance/contract.ts";
 import { DomainError } from "../../shared.ts";
+import { serviceProofTimeUnitCodes } from "./service-proofs.ts";
 
 type OrderRow = Omit<
   SalesOrderListItem,
@@ -25,6 +26,8 @@ type OrderRow = Omit<
   createdAt: Date;
   offerAccepted: boolean;
   explicitlyReleased: boolean;
+  directFulfillment: boolean;
+  serviceDestination: boolean;
 };
 
 type DeliverySummary = {
@@ -40,6 +43,7 @@ type PageRow = DeliverySummary & {
   groupCounts: SalesOrderList["groupCounts"];
   hasOutstanding: boolean;
   partiallyDelivered: boolean;
+  serviceUnbilled: boolean;
 } & (OrderRow | { [Property in keyof OrderRow]: null });
 
 const sortColumns = {
@@ -91,7 +95,14 @@ function matchingOrders(
     SELECT sale.id, sale."externalKey" AS "orderNumber",
            ${customerName} AS "customerName", sale."createdAt",
            sale.status AS "orderStatus", (offer."acceptedAt" IS NOT NULL) AS "offerAccepted",
-           (sale."releaseVersion" IS NOT NULL) AS "explicitlyReleased"
+           (sale."releaseVersion" IS NOT NULL) AS "explicitlyReleased",
+           sale."directFulfillment",
+           COALESCE(
+             sale.destination->>'kind',
+             sale."releaseSnapshot"#>>'{destination,kind}',
+             offer.snapshot#>>'{destination,kind}',
+             ''
+           ) = 'service' AS "serviceDestination"
     FROM "FinanceSaleOrder" sale
     LEFT JOIN "FinanceSaleOffer" offer
       ON (offer."workspaceId", offer."projectId", offer.id) =
@@ -181,13 +192,44 @@ export async function listSalesOrders(
   // Facets and page membership share one statement snapshot of Sales-owned facts.
   const rows = await tx.$queryRaw<PageRow[]>`
     WITH matching AS (${matchingOrders(s, q, customerId, companyId)}),
-    outstanding AS (
-      SELECT DISTINCT line."orderId"
+    line_state AS (
+      SELECT line."orderId",
+        line.quantity > line.delivered + line.performed + line.canceled AS pending,
+        line."itemId" IS NULL AND line."setSnapshot" IS NULL
+          AND line.reserved = 0 AND line.delivered = 0
+          AND (
+            line.performed > 0 OR (
+              nullif(line."unitSnapshot"->>'unitCode', '') IS NOT NULL
+              AND line."unitSnapshot"->>'baseQuantity' IS NULL
+              AND (
+                matching."serviceDestination" OR
+                lower(line."unitSnapshot"->>'unitCode') IN (${Prisma.join(serviceProofTimeUnitCodes)})
+              )
+            )
+          ) AS service
       FROM "FinanceSaleLine" line
       JOIN matching ON matching.id = line."orderId"
       WHERE line."workspaceId" = ${s.workspaceId}::uuid
         AND line."projectId" = ${s.projectId}::uuid
-        AND line.quantity > line.delivered + line.canceled
+    ),
+    line_totals AS (
+      SELECT "orderId", bool_or(pending) AS outstanding,
+             bool_or(pending AND NOT service) AS warehouse,
+             bool_and(service) AS "serviceOnly"
+      FROM line_state GROUP BY "orderId"
+    ),
+    service_unbilled AS (
+      SELECT DISTINCT proof."orderId"
+      FROM "SalesServiceProof" proof
+      JOIN matching ON matching.id = proof."orderId"
+      WHERE proof."workspaceId" = ${s.workspaceId}::uuid
+        AND proof."projectId" = ${s.projectId}::uuid
+        AND proof.quantity > (
+          SELECT coalesce(sum(allocation.quantity), 0)
+          FROM "SalesInvoiceAllocation" allocation
+          WHERE (allocation."workspaceId", allocation."projectId", allocation."serviceProofId") =
+                (proof."workspaceId", proof."projectId", proof.id)
+        )
     ),
     delivery_references AS (
       SELECT delivery.id, delivery."orderId"
@@ -292,12 +334,18 @@ export async function listSalesOrders(
              COALESCE(delivery."invoicedDeliveryCount", 0) AS "invoicedDeliveryCount",
              COALESCE(invoices."issuedCount", 0) AS "issuedCount",
              COALESCE(invoices."payableCount", 0) AS "payableCount",
-             outstanding."orderId" IS NOT NULL AS "hasOutstanding",
-             matching."orderStatus" = 'open' AND outstanding."orderId" IS NOT NULL AS "awaitingDelivery",
-             matching."orderStatus" <> 'draft' AND delivery."orderId" IS NOT NULL AND outstanding."orderId" IS NOT NULL AS "partiallyDelivered",
-             matching."orderStatus" <> 'draft' AND (delivery."deliveredCount" > delivery."invoicedDeliveryCount") IS TRUE AS "awaitingInvoice"
+             COALESCE(line_totals.outstanding, FALSE) AS "hasOutstanding",
+             COALESCE(line_totals."serviceOnly", FALSE) AND NOT matching."directFulfillment" AS "serviceOnly",
+             service_unbilled."orderId" IS NOT NULL AS "serviceUnbilled",
+             matching."orderStatus" = 'open' AND COALESCE(line_totals.warehouse, FALSE) AS "awaitingDelivery",
+             matching."orderStatus" <> 'draft' AND delivery."orderId" IS NOT NULL AND COALESCE(line_totals.warehouse, FALSE) AS "partiallyDelivered",
+             matching."orderStatus" <> 'draft' AND (
+               service_unbilled."orderId" IS NOT NULL OR
+               (delivery."deliveredCount" > delivery."invoicedDeliveryCount") IS TRUE
+             ) AS "awaitingInvoice"
       FROM matching
-      LEFT JOIN outstanding ON outstanding."orderId" = matching.id
+      LEFT JOIN line_totals ON line_totals."orderId" = matching.id
+      LEFT JOIN service_unbilled ON service_unbilled."orderId" = matching.id
       LEFT JOIN delivery_counts delivery ON delivery."orderId" = matching.id
       LEFT JOIN invoice_counts invoices ON invoices."orderId" = matching.id
     ),
@@ -361,6 +409,8 @@ export async function listSalesOrders(
       issuedCount,
       hasOutstanding,
       partiallyDelivered,
+      serviceOnly,
+      serviceUnbilled,
     } = row;
     const deliveryStatus = !deliveredCount
       ? "not_delivered"
@@ -369,7 +419,7 @@ export async function listSalesOrders(
         : "delivered";
     const invoiceStatus = !issuedCount
       ? "not_issued"
-      : hasOutstanding || invoicedDeliveryCount < deliveredCount
+      : hasOutstanding || serviceUnbilled || invoicedDeliveryCount < deliveredCount
         ? "partially_issued"
         : "issued";
     return {
@@ -378,6 +428,7 @@ export async function listSalesOrders(
       customerName,
       createdAt: createdAt.toISOString(),
       orderStatus,
+      ...(serviceOnly && { serviceOnly }),
       releaseStatus:
         orderStatus === "draft"
           ? "not_released"

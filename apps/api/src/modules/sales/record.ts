@@ -23,13 +23,19 @@ import {
   readIssuedPaymentStates,
 } from "../finance/contract.ts";
 import { offerDeliveryDetails } from "./delivery-details.ts";
-import { orderOutstanding } from "./service.ts";
+import { offerSnapshot, orderOutstanding } from "./service.ts";
+import {
+  canRecordServiceLine,
+  releasedLineUnit,
+  requiresServiceProof,
+  serviceProofReference,
+} from "./service-proofs.ts";
 import {
   deliveryPositionOrderId,
   readDeliverySourceGroups,
   recordedDeliveryPositions,
 } from "./delivery-sources.ts";
-import { orderSource } from "./operations-context.ts";
+import { orderSource, saleDestination } from "./operations-context.ts";
 import { readOrderConfirmation } from "./order-confirmations.ts";
 import {
   salesLineQuantity,
@@ -242,6 +248,8 @@ async function invoiceAllocations(tx: DbTx, s: Scope, invoiceId: string) {
       deliveryId: string | null;
       deliveryReference: string | null;
       deliveredOn: Date | null;
+      serviceProofId: string | null;
+      performedOn: Date | null;
       quantity: string;
       unitCode: string | null;
       amount: string;
@@ -251,6 +259,7 @@ async function invoiceAllocations(tx: DbTx, s: Scope, invoiceId: string) {
     SELECT source.id, source."invoiceLineId", source."orderId", sale."externalKey" AS "orderReference",
            source."orderLineId", source."orderRevision", source."deliveryId",
            delivery."externalKey" AS "deliveryReference", delivery."deliveredOn", source.quantity::text,
+           proof.id AS "serviceProofId", proof."performedOn",
            source."unitCode", source.amount, source.tax
     FROM "SalesInvoiceAllocation" source
     JOIN "FinanceSaleOrder" sale
@@ -259,13 +268,24 @@ async function invoiceAllocations(tx: DbTx, s: Scope, invoiceId: string) {
     LEFT JOIN "FinanceDelivery" delivery
       ON (delivery."workspaceId", delivery."projectId", delivery.id) =
          (source."workspaceId", source."projectId", source."deliveryId")
+    LEFT JOIN "SalesServiceProof" proof
+      ON (proof."workspaceId", proof."projectId", proof.id) =
+         (source."workspaceId", source."projectId", source."serviceProofId")
     WHERE source."workspaceId" = ${s.workspaceId}::uuid
       AND source."projectId" = ${s.projectId}::uuid
       AND source."invoiceId" = ${invoiceId}::uuid
     ORDER BY source."invoiceLineId", source."orderId", source."deliveryId", source.id
   `;
-  return rows.map(({ deliveredOn, ...row }) => ({
-    allocation: { ...row, quantity: normalizeSalesQuantity(row.quantity) },
+  return rows.map(({ deliveredOn, serviceProofId, performedOn, ...row }) => ({
+    allocation: {
+      ...row,
+      quantity: normalizeSalesQuantity(row.quantity),
+      ...(serviceProofId && performedOn && {
+        serviceProofId,
+        serviceProofReference: serviceProofReference(serviceProofId),
+        performedOn: performedOn.toISOString().slice(0, 10),
+      }),
+    },
     deliveredOn,
   }));
 }
@@ -324,6 +344,7 @@ export async function readSalesRecord(
             ...orderSourceSelect,
             releasedAt: true,
             directFulfillment: true,
+            destination: true,
             version: true,
             draftSnapshot: true,
           },
@@ -381,6 +402,8 @@ export async function readSalesRecord(
           unitSnapshot: true,
           reserved: true,
           delivered: true,
+          performed: true,
+          setSnapshot: true,
           canceled: true,
         },
         orderBy: { position: "asc" },
@@ -388,6 +411,20 @@ export async function readSalesRecord(
       });
       const { recipient, currency, paymentConditions, documentAddresses, promisedDeliveryOn } =
         snapshot.parse(source.snapshot);
+      const frozenOrder = offerSnapshot.safeParse(source.snapshot).data;
+      const serviceDestination = saleDestination.safeParse(
+        order.destination ?? frozenOrder?.destination,
+      ).data?.kind === "service";
+      const proofEligible = new Map(positions.map((line) => [
+        line.id,
+        canRecordServiceLine(line, releasedLineUnit(source, frozenOrder, line)),
+      ]));
+      const proofOnly = new Set(positions.filter((line) =>
+        requiresServiceProof(line.performed, proofEligible.get(line.id), serviceDestination),
+      ).map(({ id }) => id));
+      const serviceOnly = !order.directFulfillment &&
+        positions.length > 0 &&
+        positions.every(({ id }) => proofOnly.has(id));
       return {
         kind,
         id,
@@ -407,6 +444,7 @@ export async function readSalesRecord(
           },
         }),
         orderVersion: order.version,
+        ...(serviceOnly && { serviceOnly }),
         promisedDeliveryOn,
         reservationAvailable: !order.directFulfillment &&
           positions.some((line) => line.itemId !== null || line.setVersionId !== null),
@@ -438,6 +476,7 @@ export async function readSalesRecord(
             sourceDraftLineId,
             itemId: _itemId,
             setVersionId: _setVersionId,
+            setSnapshot: _setSnapshot,
             ...line
           }) => {
             const frozen = salesQuantitySnapshot.safeParse(unitSnapshot).data;
@@ -459,6 +498,11 @@ export async function readSalesRecord(
               quantity,
               reserved: normalizeSalesQuantity(line.reserved),
               delivered: normalizeSalesQuantity(line.delivered),
+              performed: proofEligible.get(line.id)
+                ? normalizeSalesQuantity(line.performed)
+                : undefined,
+              serviceEligible: Boolean(proofEligible.get(line.id)) || undefined,
+              requiresServiceProof: proofOnly.has(line.id) || undefined,
               canceled: normalizeSalesQuantity(line.canceled),
               unitSnapshot: currentUnit,
               outstanding: orderOutstanding(line),

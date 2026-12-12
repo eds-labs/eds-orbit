@@ -29,6 +29,7 @@ export const salesOrderStudioFieldIds = {
 export const salesOrderStudioComponentIds = {
   overview: "sales.order.overview",
   positions: "sales.order.positions",
+  serviceProofs: "sales.order.service-proofs",
   documents: "sales.order.documents",
   payments: "sales.order.payments",
   revisionHistory: "sales.order.revision-history",
@@ -167,12 +168,23 @@ const sectionMetadata = {
     label: text("Positionen", "Line items"),
     icon: "details",
     description: text(
-      "Auftragspositionen mit eingefrorener Verkaufseinheit, exaktem Faktor und Basismenge sowie reservierten, gelieferten und offenen Verkaufsmengen.",
-      "Order lines with frozen sales unit, exact factor and base quantity, plus reserved, delivered and outstanding sales quantities.",
+      "Auftragspositionen mit eingefrorener Verkaufseinheit, exaktem Faktor und Basismenge sowie reservierten, gelieferten, erbrachten und offenen Verkaufsmengen.",
+      "Order lines with frozen sales unit, exact factor and base quantity, plus reserved, delivered, performed and outstanding sales quantities.",
     ),
     category: "table",
     permission: salesRead,
     dataNeeds: ["sales.order.lines"],
+  },
+  serviceProofs: {
+    label: text("Leistungsnachweise", "Service proofs"),
+    icon: "documents",
+    description: text(
+      "Erbrachte Leistungen mit Menge, Einheit, Datum, Auftragsrevision und Abrechnungsstand.",
+      "Performed services with quantity, unit, date, order revision and invoicing status.",
+    ),
+    category: "table",
+    permission: salesRead,
+    dataNeeds: ["sales.order.serviceProofs"],
   },
   documents: {
     label: text("Belege", "Documents"),
@@ -366,7 +378,13 @@ function orderSections(
   includeReadSections: boolean,
 ): readonly Section[] {
   return includeReadSections
-    ? [...sections, "revisionHistory", "reservations", "fulfillmentReferences"]
+    ? [
+        ...sections,
+        "revisionHistory",
+        "reservations",
+        "fulfillmentReferences",
+        "serviceProofs",
+      ]
     : sections;
 }
 
@@ -392,6 +410,13 @@ export function hasSalesOrderReservationPlacement(layout: StudioLayout) {
   return hasUnconditionalPlacement(
     layout,
     salesOrderStudioComponentIds.reservations,
+  );
+}
+
+export function hasSalesOrderServiceProofPlacement(layout: StudioLayout) {
+  return hasUnconditionalPlacement(
+    layout,
+    salesOrderStudioComponentIds.serviceProofs,
   );
 }
 

@@ -53,14 +53,18 @@ import {
   salesInvoiceQuickStudioView,
 } from "../../../../../packages/studio/src/sales-invoices";
 import { useFinanceAccess } from "./access";
-import { financePath } from "./api";
+import { financePath, salesOrdersResume } from "./api";
 import { resumeDeliveries } from "./delivery-record";
 import {
   InvoiceIssueDialog,
   readInvoiceIssueAttempt,
   storeInvoiceIssueAttempt,
 } from "./invoice-issue";
-import { invoiceRecordHref, resumeInvoices } from "./invoice-record";
+import {
+  invoiceRecordHref,
+  resumeInvoices,
+  serviceProofOrderHref,
+} from "./invoice-record";
 import {
   displaySalesQuantity,
   parsePositionQuantity,
@@ -74,10 +78,12 @@ type DraftProps = {
   id?: string;
   deliveryId?: string;
   deliveryIds?: string[];
+  serviceProofId?: string;
   mode: "quick" | "detail";
   allowed: boolean;
   returnTo?: string;
   returnToDeliveryList?: boolean;
+  returnToOrderId?: string;
   beforeOpenFull?: () => void;
   onSaved?: () => void;
   onDiscarded?: () => void;
@@ -135,17 +141,12 @@ function draftTitle(id: string | undefined, L: Localize) {
     : L("Neuer Rechnungsentwurf", "New invoice draft");
 }
 
-function draftHref(
-  base: string,
-  id: string,
-  resume?: typeof resumeDeliveries | typeof resumeInvoices,
-) {
-  return `${base}?${new URLSearchParams({
-    kind: "invoice",
-    mode: "draft",
-    id,
-    ...(resume ? { [resume]: "1" } : {}),
-  })}`;
+function draftHref(base: string, id: string, origin?: URLSearchParams) {
+  const params = new URLSearchParams(origin);
+  params.set("kind", "invoice");
+  params.set("mode", "draft");
+  params.set("id", id);
+  return base + "?" + params;
 }
 
 function versionConflict(error: unknown) {
@@ -217,8 +218,12 @@ export function InvoiceDraftRecord(props: DraftProps) {
   const error = path && resource.errorPath === path ? resource.error : null;
   const L: Localize = (de, en) => (locale === "de" ? de : en);
 
+  const serviceProofId = loaded?.serviceProof?.id ?? props.serviceProofId;
   const sourceId =
-    loaded?.deliveryId ?? props.deliveryId ?? props.deliveryIds?.[0];
+    serviceProofId ??
+    loaded?.deliveryId ??
+    props.deliveryId ??
+    props.deliveryIds?.[0];
   if (!props.allowed || (!props.id && !sourceId))
     return (
       <Alert>
@@ -234,7 +239,9 @@ export function InvoiceDraftRecord(props: DraftProps) {
       <Loading label={L("Entwurf wird geladen …", "Loading invoice draft…")} />
     );
   if (!sourceId) return null;
-  const sourceKey = sourceGroupKey(props.deliveryIds ?? [sourceId]);
+  const sourceKey = serviceProofId
+    ? "service:" + serviceProofId
+    : sourceGroupKey(props.deliveryIds ?? [sourceId]);
   return (
     <InvoiceDraftEditor
       key={loaded?.id ?? sourceKey}
@@ -242,6 +249,7 @@ export function InvoiceDraftRecord(props: DraftProps) {
       base={base}
       sourceId={sourceId}
       sourceKey={sourceKey}
+      serviceProofId={serviceProofId}
       initial={loaded}
     />
   );
@@ -250,12 +258,14 @@ export function InvoiceDraftRecord(props: DraftProps) {
 function InvoiceDraftEditor({
   mode,
   deliveryIds,
+  serviceProofId,
   sourceId,
   sourceKey,
   initial,
   base,
   returnTo,
   returnToDeliveryList,
+  returnToOrderId,
   beforeOpenFull,
   onSaved,
   onDiscarded,
@@ -318,21 +328,28 @@ function InvoiceDraftEditor({
   const canWrite = write && !closed && !attempt;
   const recordHref = hrefOf("sales-record");
   const listHref = `${hrefOf("sales-invoices")}?resumeInvoices=1`;
-  const fallbackHref = returnToDeliveryList && returnTo ? returnTo : listHref;
-  const resume = returnToDeliveryList ? resumeDeliveries : resumeInvoices;
+  const fallbackHref =
+    (returnToOrderId || returnToDeliveryList) && returnTo ? returnTo : listHref;
+  const origin = new URLSearchParams(
+    returnToOrderId
+      ? {
+          order: returnToOrderId,
+          ...(params.has(salesOrdersResume) && { [salesOrdersResume]: "1" }),
+        }
+      : { [returnToDeliveryList ? resumeDeliveries : resumeInvoices]: "1" },
+  );
   const issuedHrefOf = (id: string) =>
-    invoiceRecordHref(recordHref, id, !returnToDeliveryList) +
-    (returnToDeliveryList ? "&" + resumeDeliveries + "=1" : "");
+    invoiceRecordHref(recordHref, id) + "&" + origin;
   const issuedHref =
     issued && saved?.issuedInvoiceId
       ? issuedHrefOf(saved.issuedInvoiceId)
       : undefined;
   const activeHref = params.size ? `${pathname}?${params}` : pathname;
   const persistedHref = saved
-    ? draftHref(recordHref, saved.id, resume)
+    ? draftHref(recordHref, saved.id, origin)
     : undefined;
   const title = draftTitle(saved?.id, L);
-  const sourcePath = `${base}/deliveries/${sourceId}`;
+  const sourcePath = `${base}/${serviceProofId ? "service-proofs" : "deliveries"}/${sourceId}`;
   const groupDeliveryIds =
     saved?.deliverySources?.map((row) => row.deliveryId) ?? deliveryIds ?? [];
   const grouped = groupDeliveryIds.length > 1;
@@ -538,7 +555,7 @@ function InvoiceDraftEditor({
           })
         : await post<SalesInvoiceDraft>(`${base}/invoice-drafts`, {
             ...payload,
-            deliveryId: sourceId,
+            ...(serviceProofId ? { serviceProofId } : { deliveryId: sourceId }),
             requestId: createRequest,
           });
       accept(draft);
@@ -592,13 +609,15 @@ function InvoiceDraftEditor({
   });
 
   async function submit() {
-    const origin = window.location.pathname + window.location.search;
+    const originPath = window.location.pathname + window.location.search;
     const draft = await save();
     if (!draft || saved || quick) return;
     const href = draftHref(
       recordHref,
       draft.id,
-      returnToDeliveryList || params.has(resumeInvoices) ? resume : undefined,
+      returnToOrderId || returnToDeliveryList || params.has(resumeInvoices)
+        ? origin
+        : undefined,
     );
     work.close(workKey);
     work.remember({
@@ -606,7 +625,7 @@ function InvoiceDraftEditor({
       href,
       title: draftTitle(draft.id, L),
     });
-    if (window.location.pathname + window.location.search === origin)
+    if (window.location.pathname + window.location.search === originPath)
       router.replace(href);
   }
 
@@ -734,9 +753,12 @@ function InvoiceDraftEditor({
   const source = context?.deliveryReference ?? saved?.deliveryReference;
   const customer = context?.customerName ?? saved?.customerName;
   const deliverySources = context?.deliverySources ?? saved?.deliverySources;
-  const sources = deliverySources && (
+  const serviceProof = context?.serviceProof ?? saved?.serviceProof;
+  const sources = serviceProof ? (
+    <DraftServiceProof proof={serviceProof} recordHref={recordHref} L={L} />
+  ) : deliverySources ? (
     <DraftSources sources={deliverySources} recordHref={recordHref} L={L} />
-  );
+  ) : null;
   const sourceHref = `${recordHref}?${new URLSearchParams({ kind: "delivery", id: sourceId })}`;
   const runtime = (
     <StudioLayoutRuntime
@@ -760,9 +782,9 @@ function InvoiceDraftEditor({
       renderComponent={(_node, component) => {
         if (component.id === salesInvoiceComponentIds.overview)
           return (
-            source && (
+            (source || serviceProof) && (
               <dl className="record-detail min-w-0">
-                {!grouped && (
+                {source && !grouped && !serviceProof && (
                   <div>
                     <dt>{L("Quelllieferung", "Source delivery")}</dt>
                     <dd>
@@ -791,6 +813,7 @@ function InvoiceDraftEditor({
             locale={locale}
             L={L}
             context={context}
+            serviceProofId={serviceProofId}
             saved={saved}
             values={values}
             invalid={invalid}
@@ -832,11 +855,13 @@ function InvoiceDraftEditor({
         <PageHead title={L("Rechnungsentwurf", "Invoice draft")} description="">
           <Button asChild size="sm" variant="outline">
             <AppLink href={returnTo ?? listHref}>
-              {returnToDeliveryList
-                ? L("Zurück zu Lieferscheinen", "Back to delivery notes")
-                : saved
-                  ? L("Zurück zu Rechnungen", "Back to invoices")
-                  : L("Zurück zum Lieferschein", "Back to delivery note")}
+              {returnToOrderId
+                ? L("Zurück zum Auftrag", "Back to order")
+                : returnToDeliveryList
+                  ? L("Zurück zu Lieferscheinen", "Back to delivery notes")
+                  : saved || serviceProofId
+                    ? L("Zurück zu Rechnungen", "Back to invoices")
+                    : L("Zurück zum Lieferschein", "Back to delivery note")}
             </AppLink>
           </Button>
         </PageHead>
@@ -909,7 +934,8 @@ function InvoiceDraftEditor({
               (!attempt &&
                 (dirty ||
                   conflict ||
-                  (grouped && (!payload || contextResource.loading))))
+                  ((grouped || Boolean(serviceProofId)) &&
+                    (!payload || contextResource.loading))))
             }
             onClick={() => setIssueOpen(true)}
           >
@@ -1027,7 +1053,7 @@ function InvoiceDraftEditor({
           )}
         </Alert>
       )}
-      {grouped && fallbackSources && sources}
+      {(grouped || serviceProofId) && fallbackSources && sources}
       {quick ? (
         runtime
       ) : (
@@ -1104,6 +1130,7 @@ function InvoiceDraftEditor({
         <InvoiceIssueDialog
           path={base + "/invoice-drafts/" + saved.id}
           draftId={saved.id}
+          serviceProofId={serviceProofId}
           version={saved.version}
           attempt={attempt}
           onAttempt={rememberIssue}
@@ -1161,10 +1188,56 @@ function DraftSources({
   );
 }
 
+function DraftServiceProof({
+  proof,
+  recordHref,
+  L,
+}: {
+  proof: NonNullable<SalesInvoiceDraft["serviceProof"]>;
+  recordHref: string;
+  L: Localize;
+}) {
+  return (
+    <section
+      className="work-stack min-w-0"
+      aria-label={L("Leistungsnachweis", "Service proof")}
+      data-testid="sales-invoice-draft-service-proof"
+    >
+      <h3 className="font-semibold">
+        {L("Leistungsnachweis", "Service proof")}
+      </h3>
+      <dl className="record-detail min-w-0">
+        <div>
+          <dt>{L("Nachweis", "Proof reference")}</dt>
+          <dd className="[overflow-wrap:anywhere]">{proof.reference}</dd>
+        </div>
+        <div>
+          <dt>{L("Auftrag", "Order")}</dt>
+          <dd>
+            <AppLink
+              className="text-link [overflow-wrap:anywhere]"
+              href={serviceProofOrderHref(recordHref, proof.orderId)}
+            >
+              {proof.orderReference}
+            </AppLink>
+          </dd>
+        </div>
+        <div>
+          <dt>{L("Erbracht am", "Performed on")}</dt>
+          <dd>
+            <time dateTime={proof.performedOn}>{proof.performedOn}</time>
+          </dd>
+        </div>
+      </dl>
+    </section>
+  );
+}
+
 function DraftPositions({
   locale,
   L,
   context,
+  serviceProofId,
   saved,
   values,
   invalid,
@@ -1180,6 +1253,7 @@ function DraftPositions({
   locale: Locale;
   L: Localize;
   context: SalesInvoiceDraftContext | null;
+  serviceProofId?: string;
   saved: SalesInvoiceDraft | null;
   values: QuantityInputs;
   invalid: ReadonlyMap<string, string>;
@@ -1202,7 +1276,7 @@ function DraftPositions({
   const blocked = context?.sourceStatus === "historical_source_uncertain";
   const labels = [
     L("Quellposition", "Source position"),
-    L("Geliefert", "Delivered"),
+    serviceProofId ? L("Erbracht", "Performed") : L("Geliefert", "Delivered"),
     L("Berechnet", "Invoiced"),
     L("Verfügbar", "Available"),
     L("Entwurfsmenge", "Draft quantity"),
@@ -1325,6 +1399,7 @@ function DraftPositions({
                     key={positionKey}
                     data-invoice-source-line={lineId}
                     data-invoice-source-delivery={deliveryId}
+                    data-service-proof-id={serviceProofId}
                   >
                     <th scope="row">
                       <div className="[overflow-wrap:anywhere]">

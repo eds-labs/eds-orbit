@@ -32,7 +32,7 @@ export async function listSalesInvoices(
         strpos(lower(reference), ${needle}) > 0
         OR strpos(lower("customerName"), ${needle}) > 0
         OR EXISTS (
-          SELECT 1 FROM unnest("orderReferences" || "deliveryReferences") ref
+          SELECT 1 FROM unnest("orderReferences" || "deliveryReferences" || "serviceProofReferences") ref
           WHERE strpos(lower(ref), ${needle}) > 0
         )
       )`
@@ -61,6 +61,9 @@ export async function listSalesInvoices(
           WHEN legacy.id IS NOT NULL THEN ARRAY[legacy."externalKey"]
           ELSE ARRAY[]::text[]
         END AS "deliveryReferences",
+        CASE WHEN finding."invoiceId" IS NULL THEN COALESCE(sources.services, ARRAY[]::text[])
+          ELSE ARRAY[]::text[]
+        END AS "serviceProofReferences",
         'issued' AS "documentStatus"
       FROM "FinanceIssuedInvoice" invoice
       LEFT JOIN "SalesInvoiceSourceFinding" finding
@@ -73,7 +76,9 @@ export async function listSalesInvoices(
         SELECT count(*) > 0 AS "hasAllocations",
           array_agg(DISTINCT source_order."externalKey" ORDER BY source_order."externalKey") AS orders,
           array_agg(DISTINCT delivery."externalKey" ORDER BY delivery."externalKey")
-            FILTER (WHERE delivery.id IS NOT NULL) AS deliveries
+            FILTER (WHERE delivery.id IS NOT NULL) AS deliveries,
+          array_agg(DISTINCT 'SVC-' || upper(proof.id::text) ORDER BY 'SVC-' || upper(proof.id::text))
+            FILTER (WHERE proof.id IS NOT NULL) AS services
         FROM "SalesInvoiceAllocation" allocation
         JOIN "FinanceSaleOrder" source_order
           ON (source_order."workspaceId", source_order."projectId", source_order.id) =
@@ -81,6 +86,9 @@ export async function listSalesInvoices(
         LEFT JOIN "FinanceDelivery" delivery
           ON (delivery."workspaceId", delivery."projectId", delivery.id) =
              (allocation."workspaceId", allocation."projectId", allocation."deliveryId")
+        LEFT JOIN "SalesServiceProof" proof
+          ON (proof."workspaceId", proof."projectId", proof.id) =
+             (allocation."workspaceId", allocation."projectId", allocation."serviceProofId")
         WHERE (allocation."workspaceId", allocation."projectId", allocation."invoiceId") =
               (invoice."workspaceId", invoice."projectId", invoice.id)
       ) sources
@@ -108,13 +116,19 @@ export async function listSalesInvoices(
               )
             ORDER BY source."externalKey"
           )
-          ELSE ARRAY[delivery."externalKey"]
+          WHEN delivery.id IS NOT NULL THEN ARRAY[delivery."externalKey"]
+          ELSE ARRAY[]::text[]
         END AS "deliveryReferences",
+        CASE WHEN proof.id IS NOT NULL THEN ARRAY['SVC-' || upper(proof.id::text)]
+          ELSE ARRAY[]::text[] END AS "serviceProofReferences",
         'draft' AS "documentStatus"
       FROM "SalesInvoiceDraft" draft
-      JOIN "FinanceDelivery" delivery
+      LEFT JOIN "FinanceDelivery" delivery
         ON (delivery."workspaceId", delivery."projectId", delivery.id) =
            (draft."workspaceId", draft."projectId", draft."deliveryId")
+      LEFT JOIN "SalesServiceProof" proof
+        ON (proof."workspaceId", proof."projectId", proof.id) =
+           (draft."workspaceId", draft."projectId", draft."serviceProofId")
       WHERE draft."workspaceId" = ${scope.workspaceId}::uuid
         AND draft."projectId" = ${scope.projectId}::uuid AND draft.status = 'draft'
     ), matching AS (
@@ -134,9 +148,10 @@ export async function listSalesInvoices(
       ), '[]'::jsonb) AS items
   `;
   return {
-    items: (result?.items ?? []).map((item) => ({
+    items: (result?.items ?? []).map(({ serviceProofReferences, ...item }) => ({
       ...item,
       issuedOn: day.safeParse(item.issuedOn).data ?? null,
+      ...(serviceProofReferences?.length && { serviceProofReferences }),
     })),
     total: result?.total ?? 0,
     page,

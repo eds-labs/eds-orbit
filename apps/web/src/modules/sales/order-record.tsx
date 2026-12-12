@@ -34,6 +34,7 @@ import {
   salesOrderFulfillmentPlacement,
   hasSalesOrderReservationPlacement,
   hasSalesOrderRevisionHistoryPlacement,
+  hasSalesOrderServiceProofPlacement,
   salesOrderDetailStandardLayout,
   salesOrderDetailStudioView,
   salesOrderPaymentsAvailableId,
@@ -59,6 +60,11 @@ import { OrderRevisionHistory } from "./order-revision-history";
 import { OrderReservationActions } from "./order-reservation-actions";
 import { OrderReservationPanel } from "./order-reservation-panel";
 import { DeliveryAssistantAction } from "./delivery-assistant";
+import {
+  OrderServiceProofs,
+  OrderServiceRecording,
+  useOrderServiceProofs,
+} from "./order-service-proofs";
 import {
   directFulfillmentBlockLabel,
   SalesDirectFulfillmentAction,
@@ -102,6 +108,7 @@ const copy = {
     quantity: "Bestellt",
     reserved: "Reserviert",
     delivered: "Geliefert",
+    performed: "Erbracht",
     canceled: "Storniert",
     outstanding: "Offen",
     unitNet: "Nettostückpreis",
@@ -143,6 +150,7 @@ const copy = {
     quantity: "Ordered",
     reserved: "Reserved",
     delivered: "Delivered",
+    performed: "Performed",
     canceled: "Canceled",
     outstanding: "Outstanding",
     unitNet: "Net unit price",
@@ -170,6 +178,7 @@ const columns = [
   "quantity",
   "reserved",
   "delivered",
+  "performed",
   "canceled",
   "outstanding",
   "unitNet",
@@ -302,7 +311,7 @@ function OrderLayout({
   const detail = mode === "detail";
   const requestedLine = detail ? params.get("procurementLine") : null;
   const selectedLine = record.lines.find(
-    (line) => line.id === requestedLine,
+    (line) => line.id === requestedLine && !line.requiresServiceProof,
   )?.id;
   const purchasing = modules.find((module) => module.id === "purchasing");
   const logistics = modules.find((module) => module.id === "logistics");
@@ -313,9 +322,17 @@ function OrderLayout({
     accessReaches(logistics.access, "editor"),
   );
   const releasedOrder = record.state === "open" || record.state === "closed";
-  const direct = useSalesDirectFulfillment(record.id, releasedOrder);
+  const goodsFulfillment = record.serviceOnly !== true;
+  const hasServiceProofs =
+    releasedOrder && record.lines.some((line) => line.serviceEligible === true);
+  const serviceProofs = useOrderServiceProofs(record.id, hasServiceProofs);
+  const direct = useSalesDirectFulfillment(
+    record.id,
+    releasedOrder && goodsFulfillment,
+  );
   const hasFulfillment =
     releasedOrder &&
+    goodsFulfillment &&
     Boolean(
       purchaseRead ||
       logisticsRead ||
@@ -379,7 +396,8 @@ function OrderLayout({
     record.earlyPaymentDiscount,
   );
   const hasDocuments = Boolean(documents.length || release);
-  const hasReservations = inventoryRead && record.reservationAvailable === true;
+  const hasReservations =
+    goodsFulfillment && inventoryRead && record.reservationAvailable === true;
   const access = useMemo<StudioAccess>(
     () => ({
       view,
@@ -407,6 +425,8 @@ function OrderLayout({
             return hasReservations;
           case salesOrderStudioComponentIds.fulfillmentReferences:
             return hasFulfillment;
+          case salesOrderStudioComponentIds.serviceProofs:
+            return hasServiceProofs;
           default:
             return false;
         }
@@ -424,6 +444,7 @@ function OrderLayout({
       release,
       hasReservations,
       hasFulfillment,
+      hasServiceProofs,
       inventoryRead,
     ],
   );
@@ -537,6 +558,13 @@ function OrderLayout({
       />
     </div>
   );
+  const serviceProofContent = hasServiceProofs && (
+    <OrderServiceProofs
+      resource={serviceProofs}
+      allowDraft={write}
+      resumeOrders={detail && params.get(salesOrdersResume) === "1"}
+    />
+  );
   const runtime = (
     <StudioLayoutRuntime
       {...access}
@@ -628,6 +656,7 @@ function OrderLayout({
                 lines={record.lines}
                 currency={record.currency}
                 locale={locale}
+                serviceOnly={record.serviceOnly === true}
               />
             );
           case salesOrderStudioComponentIds.documents:
@@ -649,6 +678,8 @@ function OrderLayout({
             return <OrderReservationPanel orderId={record.id} />;
           case salesOrderStudioComponentIds.fulfillmentReferences:
             return fulfillment;
+          case salesOrderStudioComponentIds.serviceProofs:
+            return serviceProofContent;
           default:
             return null;
         }
@@ -699,18 +730,30 @@ function OrderLayout({
           canWrite={write}
           onChange={onUpdated ?? (() => undefined)}
         />
-        <DeliveryAssistantAction
-          orderId={record.id}
-          eligible={record.orderChangeAvailable === true}
-          canWrite={write}
-          onChange={onUpdated ?? (() => undefined)}
-        />
-        <OrderReservationActions
-          orderId={record.id}
-          canAccess={write && inventoryRead}
-          canStart={hasReservations && record.state === "open"}
-          onChange={onUpdated ?? (() => undefined)}
-        />
+        {hasServiceProofs && (
+          <OrderServiceRecording
+            orderId={record.id}
+            resource={serviceProofs}
+            canWrite={write}
+            onRecorded={onUpdated ?? serviceProofs.refresh}
+          />
+        )}
+        {goodsFulfillment && (
+          <>
+            <DeliveryAssistantAction
+              orderId={record.id}
+              eligible={record.orderChangeAvailable === true}
+              canWrite={write}
+              onChange={onUpdated ?? (() => undefined)}
+            />
+            <OrderReservationActions
+              orderId={record.id}
+              canAccess={write && inventoryRead}
+              canStart={hasReservations && record.state === "open"}
+              onChange={onUpdated ?? (() => undefined)}
+            />
+          </>
+        )}
         {hasFulfillment && write && (
           <OrderProcurementAction
             path={procurement.path}
@@ -761,6 +804,17 @@ function OrderLayout({
       {hasReservations && !hasSalesOrderReservationPlacement(layout) && (
         <OrderReservationPanel orderId={record.id} fallback />
       )}
+      {serviceProofContent && !hasSalesOrderServiceProofPlacement(layout) && (
+        <details
+          className="work-stack min-w-0"
+          open={params.get("studioSection") === "serviceProofs" || undefined}
+        >
+          <summary className="min-h-11 cursor-pointer py-2">
+            {L("Leistungsnachweise", "Service proofs")}
+          </summary>
+          {serviceProofContent}
+        </details>
+      )}
       {hasFulfillment && !fulfillmentPlacement && (
         <section
           className="work-stack min-w-0"
@@ -782,12 +836,19 @@ function OrderPositions({
   lines,
   currency,
   locale,
+  serviceOnly,
 }: {
   lines: SalesRecord["lines"];
   currency?: string;
   locale: Locale;
+  serviceOnly: boolean;
 }) {
   const labels = copy[locale];
+  const hasPerformed = lines.some(({ performed }) => performed !== undefined);
+  const visibleColumns = columns.filter((column) => {
+    if (column === "performed") return hasPerformed;
+    return !serviceOnly || (column !== "reserved" && column !== "delivered");
+  });
   const showTaxRate = lines.some(
     ({ taxBasisPoints }) => taxBasisPoints !== undefined,
   );
@@ -808,7 +869,7 @@ function OrderPositions({
           <tr>
             <th scope="col">{labels.position}</th>
             <th scope="col">{labels.description}</th>
-            {columns.map((column) => (
+            {visibleColumns.map((column) => (
               <th scope="col" className="text-right" key={column}>
                 {labels[column]}
               </th>
@@ -837,17 +898,19 @@ function OrderPositions({
                     locale={locale}
                   />
                 </td>
-                {columns.map((column) => (
+                {visibleColumns.map((column) => (
                   <td
                     key={column}
                     className="whitespace-nowrap text-right tabular-nums"
                   >
-                    {line[column] === undefined
+                    {line[column] === undefined ||
+                    (line.requiresServiceProof && (column === "reserved" || column === "delivered"))
                       ? "—"
                       : column === "unitNet"
                         ? line[column]
                         : displaySalesQuantity(line[column], locale)}
-                    {column === "quantity" && unit ? ` ${unit}` : null}
+                    {(column === "quantity" || (column === "performed" && line.performed !== undefined)) &&
+                    unit ? ` ${unit}` : null}
                     {column === "unitNet" &&
                     line.unitNet !== undefined &&
                     currency

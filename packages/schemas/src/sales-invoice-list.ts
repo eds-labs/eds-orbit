@@ -42,6 +42,7 @@ export const salesInvoiceListItem = z.strictObject({
   documentStatus: salesInvoiceDocumentStatus,
   orderReferences: z.array(recordReference),
   deliveryReferences: z.array(recordReference),
+  serviceProofReferences: z.array(recordReference).optional(),
 });
 
 export const salesInvoiceListView = z.strictObject({

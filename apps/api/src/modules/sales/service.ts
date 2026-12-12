@@ -1,3 +1,4 @@
+import { canRecordServiceLine, requiresServiceProof } from "./service-proofs.ts";
 import { requireModule } from "./gate.ts";
 import {
   assertCurrentOffer,
@@ -1038,10 +1039,14 @@ type Quantity = SalesQuantity | { toString(): string };
 export function orderOutstanding(line: {
   quantity: Quantity;
   delivered: Quantity;
+  performed?: Quantity;
   canceled: Quantity;
 }) {
   return subtractSalesQuantities(
-    subtractSalesQuantities(line.quantity, line.delivered),
+    subtractSalesQuantities(
+      line.quantity,
+      addSalesQuantities(line.delivered, line.performed ?? 0),
+    ),
     line.canceled,
   );
 }
@@ -1097,18 +1102,27 @@ export async function orderView(tx: DbTx, s: Scope, id: string) {
     select: { id: true, deliveryId: true, invoiceId: true, number: true },
   });
   const linesForOrder = new Set(lines.map(({ id }) => id));
+  const documentContext = await orderDocumentContext(tx, s, row);
   return {
     ...order,
-    ...(await orderDocumentContext(tx, s, row)),
+    ...documentContext,
     lines: lines.map((line) => {
       const { unitSnapshot: _unitSnapshot, ...stored } = line;
       const unitSnapshot = storedSalesUnitSnapshot(line);
+      const serviceUnit = canRecordServiceLine(line);
       return {
         ...stored,
         quantity: normalizeSalesQuantity(line.quantity),
         reserved: normalizeSalesQuantity(line.reserved),
         delivered: normalizeSalesQuantity(line.delivered),
+        performed: normalizeSalesQuantity(line.performed),
         canceled: normalizeSalesQuantity(line.canceled),
+        serviceEligible: Boolean(serviceUnit),
+        requiresServiceProof: requiresServiceProof(
+          line.performed,
+          serviceUnit,
+          documentContext.destination?.kind === "service",
+        ),
         outstanding: orderOutstanding(line),
         ...(unitSnapshot && {
           unitSnapshot: {
@@ -1378,6 +1392,12 @@ export async function planReservedDeliveryPositions(
     );
     const isPhysical = physicalLine(line);
     if (
+      compareSalesQuantities(line.performed, 0) > 0 ||
+      (line.serviceEligible &&
+        (order.destination?.kind === "service" || destination?.kind === "service"))
+    )
+      fail("SALES_SERVICE_PROOF_REQUIRED");
+    if (
       compareSalesQuantities(
         p.quantity,
         isPhysical ? line.reserved : line.outstanding,
@@ -1534,7 +1554,10 @@ export function projectOpenOrderLineAdjustment(
     fulfilmentPositions(line, quantity);
   }
   if (unitNet !== line.unitNet) {
-    if (compareSalesQuantities(line.delivered, 0) > 0)
+    if (
+      compareSalesQuantities(line.delivered, 0) > 0 ||
+      compareSalesQuantities(line.performed, 0) > 0
+    )
       fail("ORDER_CHANGE_PRICE_DELIVERED");
     if (compareSalesQuantities(line.outstanding, 0) <= 0)
       fail("ORDER_CHANGE_LINE_CLOSED");
@@ -1542,6 +1565,7 @@ export function projectOpenOrderLineAdjustment(
   const remaining = orderOutstanding({
     quantity,
     delivered: line.delivered,
+    performed: line.performed,
     canceled: line.canceled,
   });
   if (compareSalesQuantities(remaining, 0) < 0)

@@ -68,6 +68,9 @@ const invoiceAllocation = z.strictObject({
   orderRevision: z.int().positive().nullable(),
   deliveryId: z.uuid().nullable(),
   deliveryReference: z.string().nullable(),
+  serviceProofId: z.uuid().optional(),
+  serviceProofReference: z.string().optional(),
+  performedOn: z.iso.date().optional(),
   quantity: salesQuantityValue,
   unitCode: z.string().nullable(),
   amount: z.string(),
@@ -84,6 +87,7 @@ export const salesRecordView = z.object({
   orderVersion: z.int().positive().optional(),
   orderChangeAvailable: z.boolean().optional(),
   reservationAvailable: z.boolean().optional(),
+  serviceOnly: z.boolean().optional(),
   paymentConditions: selectedPaymentConditions.optional(),
   release: z
     .object({
@@ -134,6 +138,9 @@ export const salesRecordView = z.object({
         taxBasisPoints: z.int().min(0).max(10_000).optional(),
         reserved: salesQuantityValue.optional(),
         delivered: salesQuantityValue.optional(),
+        performed: salesQuantityValue.optional(),
+        serviceEligible: z.boolean().optional(),
+        requiresServiceProof: z.boolean().optional(),
         canceled: salesQuantityValue.optional(),
         outstanding: salesQuantityValue.optional(),
       }),

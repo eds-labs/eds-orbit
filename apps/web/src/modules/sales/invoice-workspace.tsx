@@ -417,6 +417,10 @@ function InvoiceWorklist({
                     .join(" ");
             if (id === "orderReferences" || id === "deliveryReferences")
               return row[id].length ? row[id].join(", ") : "—";
+            if (id === "serviceProofReferences")
+              return row.serviceProofReferences?.length
+                ? row.serviceProofReferences.join(", ")
+                : "—";
             if (id !== "issuedOn") return row[id] ?? "—";
             if (!row.issuedOn) return "—";
             const format = byId.get(id)?.format;

@@ -194,7 +194,12 @@ function DeliveryAssistant({
   const path = `${financePath(project.id)}/sales/orders/${orderId}/delivery-assistant`;
   const resource = useResource<SalesDeliveryAssistant>(path);
   const overview =
-    resource.path === path && !resource.loading ? resource.data : null;
+    resource.path === path && !resource.loading && resource.data
+      ? {
+          ...resource.data,
+          lines: resource.data.lines.filter((line) => !line.requiresServiceProof),
+        }
+      : null;
   const currentAttempt = () =>
     work.read<Attempt | undefined>(workKey, "attempt", undefined);
   const attempt = useSyncExternalStore(

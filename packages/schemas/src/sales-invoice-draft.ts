@@ -7,6 +7,8 @@ import {
   salesQuantityValue,
 } from "./sales-line.ts";
 
+import { salesServiceProofReference } from "./sales-service-proof.ts";
+
 const uuid = z.uuid().toLowerCase();
 const version = z.int().positive().max(2_147_483_647);
 const amount = z.string().regex(/^[0-9]{1,90}(?:\.[0-9]{1,6})?$/u);
@@ -45,10 +47,16 @@ export const salesInvoiceDraftProposal = z.strictObject({
     ),
 });
 
-export const salesInvoiceDraftCreateInput = salesInvoiceDraftProposal.extend({
-  requestId: uuid,
-  deliveryId: uuid,
-});
+export const salesInvoiceDraftCreateInput = z.union([
+  salesInvoiceDraftProposal.extend({
+    requestId: uuid,
+    deliveryId: uuid,
+  }),
+  salesInvoiceDraftProposal.omit({ deliveryIds: true }).extend({
+    requestId: uuid,
+    serviceProofId: uuid,
+  }),
+]);
 
 export const salesInvoiceDraftPatchInput = salesInvoiceDraftProposal.extend({
   expectedVersion: version,
@@ -85,8 +93,9 @@ export const salesInvoiceDraftDeliverySources = z
   .max(25);
 
 const contextHeader = {
-  deliveryId: uuid,
-  deliveryReference: z.string(),
+  deliveryId: uuid.optional(),
+  deliveryReference: z.string().optional(),
+  serviceProof: salesServiceProofReference.optional(),
   currency: salesCurrencies,
   customerName: z.string().nullable(),
   deliverySources: salesInvoiceDraftDeliverySources.optional(),
