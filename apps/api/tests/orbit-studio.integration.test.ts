@@ -25,6 +25,10 @@ import {
 } from "../../../packages/studio/src/sales-offer-editor.ts";
 import { salesOfferListTable } from "../../../packages/studio/src/sales-offer-list.ts";
 import {
+  salesOrderConfirmationStudioView,
+  salesOrderConfirmationTable,
+} from "../../../packages/studio/src/sales-order-confirmation.ts";
+import {
   canUseSalesOrderDraftStudioLayout,
   salesOrderDraftAddressEditorId,
   salesOrderDraftLineEditorId,
@@ -884,13 +888,20 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         const offer = `/studio/views/${salesOfferDetailStudioView.key}`;
         const offerQuick = `/studio/views/${salesOfferQuickStudioView.key}`;
         const offerTable = `/studio/tables/${salesOfferListTable.id}`;
+        const confirmation = `/studio/views/${salesOrderConfirmationStudioView.key}`;
+        const confirmationTable = `/studio/tables/${salesOrderConfirmationTable.id}`;
         const list = await response(request("/studio/views"));
         expect(list.views.map(({ key }: { key: string }) => key).sort()).toEqual([
           salesOfferDetailStudioView.key,
           salesOfferQuickStudioView.key,
+          salesOrderConfirmationStudioView.key,
           salesOrderDetailStudioView.key,
           salesOrderQuickStudioView.key,
         ]);
+        expect(await response(active(confirmation))).toMatchObject({
+          source: "standard",
+          layout: salesOrderConfirmationStudioView.standardLayout,
+        });
         expect(await response(request(offer))).toMatchObject({
           definition: {
             modes: [...salesOfferDetailStudioView.modes],
@@ -1286,7 +1297,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             role: "none",
           },
         });
-        const salesPaths = [...views.map(({ path }) => path), offer, offerQuick, offerTable];
+        const salesPaths = [
+          ...views.map(({ path }) => path),
+          offer,
+          offerQuick,
+          offerTable,
+          confirmation,
+          confirmationTable,
+        ];
         for (const path of salesPaths) {
           await response(
             active(path, project, "editor"),
@@ -1325,7 +1343,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           canEdit: false,
           layout: offerLayout,
         });
-        for (const path of [offerQuick, offerTable]) {
+        for (const path of [
+          offerQuick,
+          offerTable,
+          confirmation,
+          confirmationTable,
+        ]) {
           expect(await response(active(path))).toMatchObject({ canEdit: false });
           await response(request(path), 403, "STUDIO_ENTITLEMENT_REQUIRED");
         }

@@ -17,6 +17,7 @@ export const salesRecordKind = z.enum([
   "order",
   "delivery",
   "invoice",
+  "confirmation",
 ]);
 export type SalesRecordKind = z.output<typeof salesRecordKind>;
 
@@ -53,6 +54,14 @@ export const salesRecordView = z.object({
   createdAt: z.iso.datetime(),
   state: z.enum(["accepted", "open", "closed", "draft"]).optional(),
   revision: z.int().positive().optional(),
+  release: z
+    .object({
+      source: z.enum(["direct", "offer"]),
+      revision: z.int().positive(),
+      releasedAt: z.iso.datetime().optional(),
+      confirmationId: z.uuid().optional(),
+    })
+    .optional(),
   documentDate: z.iso.date().optional(),
   dueDate: z.iso.date().optional(),
   earlyPaymentDiscount: earlyPaymentDiscount.optional(),
@@ -73,6 +82,7 @@ export const salesRecordView = z.object({
         id: z.uuid().optional(),
         position: z.int().positive().optional(),
         sourceOfferLineId: z.uuid().optional(),
+        sourceDraftLineId: z.uuid().optional(),
         articleName: z.string().optional(),
         unit: z.string().optional(),
         taxBasisPoints: z.int().min(0).max(10_000).optional(),

@@ -44,6 +44,9 @@ import { useFinanceAccess } from "./access";
 import { financePath, orderDraftHref, salesOrdersResume } from "./api";
 import { DeliveryDetailsReadout, deliveryFields } from "./delivery-details";
 import { DocumentAddressDetails } from "./document-address-fields";
+import { walkStudioNodes } from "../../../../../packages/studio/src/layout";
+import { OrderConfirmationActions } from "./order-confirmation-actions";
+import { OrderConfirmationHistory } from "./order-confirmation-history";
 
 const copy = {
   de: {
@@ -62,6 +65,7 @@ const copy = {
       order: "Auftrag",
       delivery: "Lieferschein",
       invoice: "Rechnung",
+      confirmation: "Auftragsbestätigung",
     },
     payment: {
       open: "Offen",
@@ -102,6 +106,7 @@ const copy = {
       order: "Order",
       delivery: "Delivery note",
       invoice: "Invoice",
+      confirmation: "Order confirmation",
     },
     payment: {
       open: "Open",
@@ -132,6 +137,7 @@ type OrderRecordProps = {
   id: string;
   mode: "quick" | "detail";
   returnTo?: string;
+  onUpdated?: () => void;
 };
 type OrderDocument = NonNullable<SalesRecord["relatedDocuments"]>[number];
 type DocumentReference = Omit<OrderDocument, "kind"> & {
@@ -146,7 +152,12 @@ const columns = [
   "unitNet",
 ] as const;
 
-export function OrderRecordContent({ id, mode, returnTo }: OrderRecordProps) {
+export function OrderRecordContent({
+  id,
+  mode,
+  returnTo,
+  onUpdated,
+}: OrderRecordProps) {
   const { identity, project, revision, locale } = useWorkspace();
   const { modules } = useShell();
   const sales = modules.find((module) => module.id === "sales");
@@ -168,6 +179,7 @@ export function OrderRecordContent({ id, mode, returnTo }: OrderRecordProps) {
           id={id}
           mode={mode}
           returnTo={returnTo}
+          onUpdated={onUpdated}
           financeRead={financeRead}
         />
       ) : (
@@ -182,6 +194,7 @@ function LoadedOrderRecord({
   mode,
   returnTo,
   financeRead,
+  onUpdated,
 }: OrderRecordProps & { financeRead: boolean }) {
   const { project, locale } = useWorkspace();
   const { hrefOf } = useShell();
@@ -212,6 +225,10 @@ function LoadedOrderRecord({
         returnTo ?? (mode === "quick" ? hrefOf("sales-orders") : undefined)
       }
       financeRead={financeRead}
+      onUpdated={() => {
+        result.refresh();
+        onUpdated?.();
+      }}
     />
   );
 }
@@ -240,6 +257,7 @@ function OrderLayout({
   mode,
   returnTo,
   financeRead,
+  onUpdated,
 }: Omit<OrderRecordProps, "id"> & {
   record: SalesRecord;
   financeRead: boolean;
@@ -252,6 +270,7 @@ function OrderLayout({
   const search = params.toString();
   const heading = useRef<HTMLHeadingElement>(null);
   const detail = mode === "detail";
+  const release = record.release;
   const labels = copy[locale];
   const view = detail ? salesOrderDetailStudioView : salesOrderQuickStudioView;
   const standardLayout = detail
@@ -291,12 +310,18 @@ function OrderLayout({
     deliveryFields.some(([key]) => record.deliveryDetails?.[key]) ||
     record.earlyPaymentDiscount,
   );
+  const hasDocuments = Boolean(documents.length || release);
   const access = useMemo<StudioAccess>(
     () => ({
       view,
       mode: "view",
       conditionValues: { [salesOrderPaymentsAvailableId]: payments.length > 0 },
-      canRead: (field) => field.readPermission === "sales.read",
+      canRead: (field) =>
+        field.readPermission === "sales.read" &&
+        (field.id !== salesOrderStudioFieldIds.releaseRevision ||
+          Boolean(release)) &&
+        (field.id !== salesOrderStudioFieldIds.releasedAt ||
+          Boolean(release?.releasedAt)),
       canReadComponent: (component) => {
         switch (component.id) {
           case salesOrderStudioComponentIds.overview:
@@ -304,7 +329,7 @@ function OrderLayout({
           case salesOrderStudioComponentIds.positions:
             return true;
           case salesOrderStudioComponentIds.documents:
-            return documents.length > 0;
+            return hasDocuments;
           case salesOrderStudioComponentIds.payments:
             return payments.length > 0;
           default:
@@ -313,7 +338,7 @@ function OrderLayout({
       },
       hasComponentLicense: (key) => key === "module:finance" && financeRead,
     }),
-    [view, hasTerms, documents.length, payments.length, financeRead],
+    [view, hasTerms, hasDocuments, payments.length, financeRead, release],
   );
   const activeLayout = studio.layout;
   const layout = activeLayout?.nodes.some((node) =>
@@ -321,6 +346,25 @@ function OrderLayout({
   )
     ? activeLayout
     : standard;
+  const hasHistoryPlacement = [...walkStudioNodes(layout.nodes)].some(
+    ({ node, ancestors }) =>
+      node.kind === "registered" &&
+      node.componentId === salesOrderStudioComponentIds.documents &&
+      !node.rule &&
+      !ancestors.some((ancestor) => ancestor.rule),
+  );
+  const recordReturnTo =
+    returnTo ?? (search ? `${pathname}?${search}` : pathname);
+  const L = (de: string, en: string) => (locale === "de" ? de : en);
+  const releaseLabel =
+    release?.source === "offer"
+      ? L("Aus angenommenem Angebot", "From accepted offer")
+      : release
+        ? L("Freigegeben", "Released")
+        : L("Nicht freigegeben", "Not released");
+  const history = release && (
+    <OrderConfirmationHistory orderId={record.id} returnTo={recordReturnTo} />
+  );
   const navigation = useStudioNavigation({
     layout,
     locale,
@@ -347,8 +391,16 @@ function OrderLayout({
     [salesOrderStudioFieldIds.orderStatus]:
       record.state && labels.states[record.state],
     [salesOrderStudioFieldIds.currency]: record.currency,
+    [salesOrderStudioFieldIds.releaseStatus]: releaseLabel,
+    [salesOrderStudioFieldIds.releaseRevision]: release?.revision,
+    [salesOrderStudioFieldIds.releasedAt]: release?.releasedAt && (
+      <RecordDate
+        value={release.releasedAt}
+        locale={locale}
+        timezone={project.timezone}
+      />
+    ),
   };
-  const L = (de: string, en: string) => (locale === "de" ? de : en);
   const runtime = (
     <StudioLayoutRuntime
       {...access}
@@ -375,7 +427,14 @@ function OrderLayout({
                 {record.draftAddress && (
                   <dl className="record-detail">
                     <div className="min-w-0">
-                      <dt>{labels.draftAddress}</dt>
+                      <dt>
+                        {release?.source === "direct"
+                          ? L(
+                              "Bestätigte Auftragsadresse",
+                              "Released order address",
+                            )
+                          : labels.draftAddress}
+                      </dt>
                       <dd className="whitespace-pre-line [overflow-wrap:anywhere]">
                         {formattedSalesDocumentAddress({
                           ...record.draftAddress,
@@ -416,7 +475,14 @@ function OrderLayout({
               />
             );
           case salesOrderStudioComponentIds.documents:
-            return <OrderDocuments documents={documents} locale={locale} />;
+            return (
+              <div className="work-stack min-w-0">
+                {documents.length > 0 && (
+                  <OrderDocuments documents={documents} locale={locale} />
+                )}
+                {history}
+              </div>
+            );
           case salesOrderStudioComponentIds.payments:
             return (
               <OrderDocuments documents={payments} locale={locale} payment />
@@ -444,6 +510,7 @@ function OrderLayout({
             </span>
           )}
           {record.state && <Badge>{labels.states[record.state]}</Badge>}
+          {release && <Badge tone="success">{releaseLabel}</Badge>}
         </div>
         {detail && write && record.state === "draft" && (
           <Button asChild size="sm">
@@ -459,11 +526,17 @@ function OrderLayout({
             </AppLink>
           </Button>
         )}
+        <OrderConfirmationActions
+          key={record.id}
+          record={record}
+          canWrite={write}
+          onChange={onUpdated ?? (() => undefined)}
+        />
         <ErpStudioLayoutTools
           projectId={project.id}
           locale={locale}
           viewKey={view.key}
-          returnTo={returnTo ?? (search ? `${pathname}?${search}` : pathname)}
+          returnTo={recordReturnTo}
           active={studio.active}
         />
       </div>
@@ -474,6 +547,7 @@ function OrderLayout({
       ) : (
         runtime
       )}
+      {!hasHistoryPlacement && history}
     </div>
   );
 }

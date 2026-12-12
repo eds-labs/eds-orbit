@@ -4573,6 +4573,11 @@ draftPartnerId String? @db.Uuid
 draftRequestId String? @db.Uuid
 draftRequestHash String?
 draftSnapshot Json?
+releasedAt DateTime? @db.Timestamptz(3)
+releasedBy String?
+releaseVersion Int?
+releaseSnapshot Json?
+releaseCompanyId String? @db.Uuid
 externalKey String
 version Int @default(1)
 status String @default("open")
@@ -4589,6 +4594,7 @@ projectId String @db.Uuid
 createdAt DateTime @default(now()) @db.Timestamptz(3)
 orderId String @db.Uuid
 sourceOfferLineId String? @db.Uuid
+sourceDraftLineId String? @db.Uuid
 itemId String? @db.Uuid
 articleId String? @db.Uuid
 position Int
@@ -4658,6 +4664,26 @@ sha256 String
 @@unique([projectId, deliveryId])
 @@unique([projectId, invoiceId])
 @@unique([projectId, number])
+}
+
+/// Retained output for the exact released Sales order revision.
+model SalesOrderConfirmation {
+  id              String   @id @db.Uuid
+  workspaceId     String   @db.Uuid
+  projectId       String   @db.Uuid
+  orderId         String   @db.Uuid
+  orderRevision   Int
+  issuedAt        DateTime @default(now()) @db.Timestamptz(3)
+  issuedBy        String
+  issuerReleaseId String   @db.Uuid
+  number          String
+  snapshot        Json
+  pdf             Bytes
+  sha256          String
+
+  @@unique([projectId, id])
+  @@unique([projectId, orderId, orderRevision])
+  @@unique([projectId, number])
 }
 
 model FinanceContract {

@@ -42,7 +42,7 @@ import {
 } from "./set-fulfilment.ts";
 import { salesLineQuantity } from "../../../../../packages/schemas/src/sales-line.ts";
 import { wholeSalesQuantity } from "../../../../../packages/module-contracts/src/sales-quantities.ts";
-import { regulatoryItems } from "./operations-context.ts";
+import { orderSource, regulatoryItems } from "./operations-context.ts";
 export { fulfilmentPositions, shipmentLineQuantity } from "./set-fulfilment.ts";
 
 /** Logistics has already stored physical quantity for stock and whole sets for bundles. */
@@ -138,16 +138,12 @@ export async function fulfilmentReference(tx: DbTx, s: Scope, id: string) {
     (await tx.financeSaleOrder.findFirst({
       where: { projectId: s.projectId, id: delivery.orderId },
     }));
-  const offer =
-    order?.offerId &&
-    (await tx.financeSaleOffer.findFirst({
-      where: { projectId: s.projectId, id: order.offerId },
-    }));
-  if (!delivery || !order || !offer) throw new DomainError("NOT_FOUND", 404);
+  if (!delivery || !order) throw new DomainError("NOT_FOUND", 404);
   if (delivery.directFulfillment)
     throw new DomainError("DELIVERY_DIRECT_FULFILLMENT", 409);
+  const { companyId } = await orderSource(tx, s, order);
   const [physical] = await physicalPositions(tx, s, [delivery]);
-  return { delivery, order, offer, ...physical! };
+  return { delivery, order, companyId, ...physical! };
 }
 /** An authorized Logistics action needs item identity, not access to Sales records. */
 export async function shipmentRegulatoryItems(

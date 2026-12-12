@@ -27,6 +27,7 @@ import { financePath, salesOrdersResume } from "./api";
 import { DeliveryDetailsReadout } from "./delivery-details";
 import { DocumentAddressDetails } from "./document-address-fields";
 import { OrderRecordContent } from "./order-record";
+import { OrderConfirmationRecord } from "./order-confirmation-record";
 import { OrderDraftRoute } from "./order-draft";
 import { SalesQuantityBasis } from "./sales-position-unit";
 import { displaySalesQuantity } from "./sales-position-values";
@@ -45,6 +46,7 @@ const labels = {
       order: "Auftrag",
       delivery: "Lieferschein",
       invoice: "Rechnung",
+      confirmation: "Auftragsbestätigung",
     },
     state: {
       draft: "Entwurf",
@@ -80,6 +82,7 @@ const labels = {
       order: "Order",
       delivery: "Delivery note",
       invoice: "Invoice",
+      confirmation: "Order confirmation",
     },
     state: {
       draft: "Draft",
@@ -150,6 +153,14 @@ export function SalesRecordView() {
         editing={createOffer || mode === "edit"}
         resume={search.get(resumeOffers) === "1"}
         allowed={Boolean(allowed && (!createOffer || write))}
+      />
+    );
+  }
+  if (selected.success && selected.data.kind === "confirmation") {
+    return (
+      <OrderConfirmationRecord
+        id={selected.data.id}
+        allowed={Boolean(allowed && visible)}
       />
     );
   }

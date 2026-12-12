@@ -58,6 +58,29 @@ import {
   salesLineTotalsView,
 } from "../../../../../packages/schemas/src/sales-line.ts";
 import { previewSalesLines } from "./line-preview.ts";
+import {
+  issueSalesOrderConfirmationInput,
+  salesOrderConfirmationIssuersView,
+  salesOrderConfirmationListQuery,
+  salesOrderConfirmationListView,
+  salesOrderConfirmationView,
+} from "../../../../../packages/schemas/src/sales-order-confirmation.ts";
+import {
+  issueOrderConfirmation,
+  listConfirmationIssuers,
+  listOrderConfirmations,
+  readOrderConfirmation,
+  readOrderConfirmationPdf,
+} from "./order-confirmations.ts";
+import {
+  salesOrderReleasePreviewQuery,
+  salesOrderReleasePreviewView,
+} from "../../../../../packages/schemas/src/sales-order-release.ts";
+import {
+  previewOrderRelease,
+  releaseOrderDraft,
+  releaseOrderInput,
+} from "./release-order.ts";
 import { listSalesOrders } from "./order-list.ts";
 import {
   salesOfferListQuery,
@@ -424,6 +447,145 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       sales.orderView(tx, s, id(p)),
     ),
   );
+  const { $schema: _releasePreviewQuery, ...releasePreviewQuery } =
+    z.toJSONSchema(salesOrderReleasePreviewQuery, {
+      target: "draft-7",
+      io: "input",
+    });
+  const { $schema: _releasePreview, ...releasePreview } = z.toJSONSchema(
+    salesOrderReleasePreviewView,
+    { target: "draft-7" },
+  );
+  app.get(
+    b + "/sales/orders/:id/release-preview",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        querystring: releasePreviewQuery,
+        response: { 200: releasePreview },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        previewOrderRelease(tx, s, id(p), req.query),
+      );
+    },
+  );
+
+  const { $schema: _releaseOrder, ...releaseOrderBody } = z.toJSONSchema(
+    releaseOrderInput,
+    { target: "draft-7", io: "input" },
+  );
+  app.post(
+    b + "/sales/orders/:id/release",
+    {
+      schema: { body: releaseOrderBody },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req) =>
+      inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        releaseOrderDraft(tx, s, id(p), req.body),
+      ),
+  );
+
+  const { $schema: _confirmationIssue, ...confirmationIssue } = z.toJSONSchema(
+    issueSalesOrderConfirmationInput,
+    { target: "draft-7", io: "input" },
+  );
+  const { $schema: _confirmationQuery, ...confirmationQuery } = z.toJSONSchema(
+    salesOrderConfirmationListQuery,
+    { target: "draft-7", io: "input" },
+  );
+  const { $schema: _confirmationList, ...confirmationList } = z.toJSONSchema(
+    salesOrderConfirmationListView,
+    { target: "draft-7" },
+  );
+  const { $schema: _confirmation, ...confirmation } = z.toJSONSchema(
+    salesOrderConfirmationView,
+    { target: "draft-7" },
+  );
+  const { $schema: _confirmationIssuers, ...confirmationIssuers } =
+    z.toJSONSchema(salesOrderConfirmationIssuersView, { target: "draft-7" });
+  app.get(
+    b + "/sales/confirmation-issuers",
+    {
+      config: { openApiResponse: "declared" },
+      schema: { response: { 200: confirmationIssuers } },
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, listConfirmationIssuers);
+    },
+  );
+  app.get(
+    b + "/sales/orders/:id/confirmations",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        querystring: confirmationQuery,
+        response: { 200: confirmationList },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
+        listOrderConfirmations(tx, s, id(p), req.query),
+      );
+    },
+  );
+  app.post(
+    b + "/sales/orders/:id/confirmations",
+    {
+      config: { openApiResponse: "declared" },
+      schema: { body: confirmationIssue, response: { 200: confirmation } },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req) =>
+      inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        issueOrderConfirmation(tx, s, id(p), req.body),
+      ),
+  );
+  app.get(
+    b + "/sales/order-confirmations/:id",
+    {
+      config: { openApiResponse: "declared" },
+      schema: { response: { 200: confirmation } },
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
+        readOrderConfirmation(tx, s, id(p)),
+      );
+    },
+  );
+  app.get(
+    b + "/sales/order-confirmations/:id/pdf",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        produces: ["application/pdf"],
+        response: { 200: { type: "string", format: "binary" } },
+      },
+    },
+    async (req, reply) => {
+      const p = req.params as { projectId: string; id: string };
+      const s = await scopeFor(auth, req, p.projectId, FINANCE_READ);
+      const row = await scoped(s.workspaceId, s.projectId, (tx) =>
+        readOrderConfirmationPdf(tx, s, id(p)),
+      );
+      const filename = row.number.replace(/[^A-Z0-9-]/gu, "_");
+      return reply
+        .header("Cache-Control", "private, no-store")
+        .header("Content-Disposition", `attachment; filename="${filename}.pdf"`)
+        .header("ETag", `"${row.sha256}"`)
+        .type("application/pdf")
+        .send(row.pdf);
+    },
+  );
+
   app.put(b + "/sales/orders/:id/destination", (req) =>
     inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
       sales.changeOrderDestination(tx, s, id(p), req.body),

@@ -1,0 +1,369 @@
+import { z } from "zod";
+import { randomUUID } from "node:crypto";
+import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
+import { json } from "../../../../../packages/module-contracts/src/domain-values.ts";
+import { salesQuantityDecimal } from "../../../../../packages/module-contracts/src/sales-quantities.ts";
+import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import { salesDeliveryDetails } from "../../../../../packages/schemas/src/sales-delivery-details.ts";
+import { formattedSalesDocumentAddress } from "../../../../../packages/schemas/src/sales-document-addresses.ts";
+import {
+  salesOrderDraftAddress,
+  salesOrderDraftSnapshot,
+} from "../../../../../packages/schemas/src/sales-order-draft.ts";
+import {
+  salesOrderReleaseApprovalHash,
+  salesOrderReleaseInput,
+  salesOrderReleasePreviewQuery,
+  type SalesOrderReleasePreview,
+} from "../../../../../packages/schemas/src/sales-order-release.ts";
+import { audit, DomainError, hash } from "../../shared.ts";
+import {
+  offerCompanyForPartner,
+  requireCommercialPartner,
+} from "../crm/contract.ts";
+import {
+  assertOfferReferences,
+  assertProductOperation,
+  offerContentLanguages,
+  validateSetOfferSnapshot,
+} from "../inventory/contract.ts";
+import { selectOfferPaymentConditions } from "./customer-conditions.ts";
+import { configuredDeliveryDefaults } from "./delivery-details.ts";
+import { requireModule } from "./gate.ts";
+import { salesLineTotals } from "./line-amounts.ts";
+import { offerScope } from "./offer-lifecycle.ts";
+import { regulatoryItems, saleDestination } from "./operations-context.ts";
+import { legacyDraftUnit } from "./order-drafts.ts";
+import { assertPdfLineText } from "./pdf.ts";
+import { offerSnapshot, orderView } from "./service.ts";
+import { enableSetSalesWrites, fulfilmentPositions } from "./set-fulfilment.ts";
+
+export { salesOrderReleaseInput as releaseOrderInput };
+
+export const releasedOrderSnapshot = offerSnapshot.extend({
+  schemaVersion: z.literal(1),
+  customerId: z.uuid(),
+  partnerId: z.uuid(),
+  address: salesOrderDraftAddress,
+  deliveryDetails: salesDeliveryDetails.optional(),
+  destination: saleDestination,
+  approvalHash: salesOrderReleaseApprovalHash.optional(),
+});
+
+const orderReleaseSelect = {
+  id: true,
+  status: true,
+  version: true,
+  draftSnapshot: true,
+  draftPartnerId: true,
+  releaseSnapshot: true,
+  releaseVersion: true,
+} satisfies Prisma.FinanceSaleOrderSelect;
+type ReleaseOrder = Prisma.FinanceSaleOrderGetPayload<{
+  select: typeof orderReleaseSelect;
+}>;
+
+async function findOrder(tx: DbTx, s: Scope, id: string) {
+  const order = await tx.financeSaleOrder.findFirst({
+    where: { ...offerScope(s), id },
+    select: orderReleaseSelect,
+  });
+  if (!order) throw new DomainError("NOT_FOUND", 404);
+  return order;
+}
+
+/** Resolve exactly the source the approver sees, while leaving history and stock untouched. */
+async function prepareOrderRelease(
+  tx: DbTx,
+  s: Scope,
+  order: ReleaseOrder,
+  destinationKind: z.infer<typeof saleDestination>["kind"] | undefined,
+) {
+  const scope = offerScope(s);
+  if (order.version >= 2_147_483_647)
+    throw new DomainError("SALES_ORDER_DRAFT_CONFLICT", 409);
+  const parsed = salesOrderDraftSnapshot.safeParse(order.draftSnapshot);
+  if (!parsed.success) throw new DomainError("SALES_ORDER_DRAFT_INVALID", 409);
+  const draft = parsed.data;
+
+  const profile = await tx.salesCustomerProfile.findFirst({
+    where: { ...scope, id: draft.customerId },
+    select: {
+      active: true,
+      partnerId: true,
+      defaultBusinessType: true,
+      defaultPaymentMethodId: true,
+      defaultPaymentTermId: true,
+      deliveryTerms: true,
+      dispatchInstructions: true,
+      version: true,
+    },
+  });
+  if (!profile || profile.partnerId !== order.draftPartnerId) {
+    throw new DomainError("ORDER_CUSTOMER_CHANGED", 409);
+  }
+  if (!profile.active) throw new DomainError("CUSTOMER_PROFILE_ARCHIVED", 409);
+  await requireCommercialPartner(tx, s, profile.partnerId);
+
+  const references = draft.lines.flatMap<
+    { itemId: string } | { articleId: string }
+  >(({ itemId, articleId }) =>
+    itemId ? [{ itemId }] : articleId ? [{ articleId }] : [],
+  );
+  const articleTypes = await assertOfferReferences(tx, s, references, "accept");
+  let nextReference = 0;
+  for (const line of draft.lines) {
+    const type =
+      line.itemId || line.articleId ? articleTypes[nextReference++] : undefined;
+    const set = line.setSnapshot;
+    if (type === "bundle") {
+      if (
+        !set ||
+        line.itemId ||
+        set.articleId !== line.articleId ||
+        set.location !== line.setLocation
+      )
+        throw new DomainError("SET_OFFER_SNAPSHOT_INVALID", 409);
+      await validateSetOfferSnapshot(tx, s, set, true);
+    } else if (set) {
+      throw new DomainError("SET_OFFER_SNAPSHOT_INVALID", 409);
+    }
+  }
+  const quantityLines = draft.lines.map((line, position) => {
+    const row = {
+      ...scope,
+      orderId: order.id,
+      sourceDraftLineId: line.id,
+      itemId: line.itemId ?? null,
+      articleId: line.articleId ?? null,
+      position,
+      quantity: line.quantity,
+      taxBasisPoints: line.taxBasisPoints,
+      unitNet: line.unitNet,
+      description: line.description,
+      articleName: line.articleName ?? null,
+      salesDescription: line.salesDescription ?? null,
+      unitSnapshot: line.unitSnapshot ?? legacyDraftUnit(line),
+      setVersionId: line.setSnapshot?.versionId ?? null,
+      setSnapshot: line.setSnapshot ?? null,
+    };
+    fulfilmentPositions({ ...row, id: line.id }, line.quantity);
+    return row;
+  });
+
+  const physical = quantityLines.some(
+    ({ itemId, setVersionId }) => itemId || setVersionId,
+  );
+  const destination = saleDestination.parse({
+    kind: destinationKind ?? (physical ? "delivery" : "service"),
+    country: draft.address.countryCode,
+  });
+  if (physical && destination.kind === "service")
+    throw new DomainError("ORDER_PHYSICAL_DESTINATION_REQUIRED", 409);
+  const amounts = salesLineTotals({
+    currency: draft.currency,
+    lines: draft.lines,
+  });
+  const paymentConditions =
+    profile.defaultPaymentMethodId || profile.defaultPaymentTermId
+      ? await selectOfferPaymentConditions(tx, s, {
+          methodId: profile.defaultPaymentMethodId ?? undefined,
+          termId: profile.defaultPaymentTermId ?? undefined,
+        })
+      : undefined;
+  const defaults = configuredDeliveryDefaults(profile);
+  const recipient = {
+    name: draft.customerName,
+    address: formattedSalesDocumentAddress({
+      ...draft.address,
+      houseNumber: draft.address.houseNumber ?? null,
+      extra: draft.address.extra ?? null,
+      region: draft.address.region ?? null,
+    }),
+    country: draft.address.countryCode,
+  };
+  const lines = draft.lines.map((line, position) => ({
+    ...line,
+    articleName: line.articleName ?? undefined,
+    effectiveUnitNet: amounts.lines[position]!.effectiveUnitNet,
+    unitSnapshot: quantityLines[position]!.unitSnapshot,
+  }));
+  try {
+    assertPdfLineText(recipient.name, recipient.address);
+    const publicTerms = [
+      paymentConditions?.method?.name,
+      paymentConditions?.term?.name,
+      defaults?.deliveryTerms,
+    ];
+    for (const term of publicTerms) if (term) assertPdfLineText(term);
+    for (const line of lines) {
+      assertPdfLineText(
+        line.articleName ?? line.description,
+        line.salesDescription,
+      );
+      assertPdfLineText(line.unitSnapshot.unitCode);
+    }
+  } catch {
+    throw new DomainError("ORDER_TEXT_PDF_UNSUPPORTED", 422);
+  }
+  const { defaultLanguage } = await offerContentLanguages(tx, s);
+  const snapshot = releasedOrderSnapshot.parse({
+    schemaVersion: 1,
+    customerId: draft.customerId,
+    partnerId: profile.partnerId,
+    businessType: profile.defaultBusinessType ?? "B2B",
+    currency: draft.currency,
+    contentLanguage: defaultLanguage,
+    address: draft.address,
+    recipient,
+    destination,
+    amounts,
+    paymentConditions,
+    ...(defaults && {
+      deliveryDetails: {
+        deliveryTerms: defaults.deliveryTerms,
+        dispatchInstructions: defaults.dispatchInstructions,
+      },
+    }),
+    lines,
+  });
+
+  const approvalHash = hash({
+    ...scope,
+    userId: s.userId,
+    orderId: order.id,
+    expectedVersion: order.version,
+    snapshot,
+    setSnapshots: quantityLines.map((line) => line.setSnapshot),
+  });
+  return { snapshot, approvalHash, quantityLines, amounts };
+}
+
+export async function previewOrderRelease(
+  tx: DbTx,
+  s: Scope,
+  id: string,
+  raw: unknown,
+): Promise<SalesOrderReleasePreview> {
+  await requireModule(tx, s);
+  const order = await findOrder(tx, s, id);
+  const { destinationKind } = salesOrderReleasePreviewQuery.parse(raw);
+  if (order.status !== "draft")
+    throw new DomainError("ORDER_ALREADY_RELEASED", 409);
+  const { snapshot, approvalHash, amounts } = await prepareOrderRelease(
+    tx,
+    s,
+    order,
+    destinationKind,
+  );
+  return {
+    expectedVersion: order.version,
+    approvalHash,
+    businessType: snapshot.businessType,
+    currency: snapshot.currency,
+    recipient: snapshot.recipient,
+    destination: snapshot.destination,
+    ...(snapshot.paymentConditions && {
+      paymentConditions: snapshot.paymentConditions,
+    }),
+    ...(snapshot.deliveryDetails && {
+      deliveryDetails: snapshot.deliveryDetails,
+    }),
+    amounts,
+  };
+}
+
+export async function releaseOrderDraft(
+  tx: DbTx,
+  s: Scope,
+  id: string,
+  raw: unknown,
+) {
+  await requireModule(tx, s);
+  const scope = offerScope(s);
+  const order = await findOrder(tx, s, id);
+  const input = salesOrderReleaseInput.parse(raw);
+  if (order.releaseVersion !== null) {
+    const released = releasedOrderSnapshot.parse(order.releaseSnapshot);
+    if (
+      order.releaseVersion !== input.expectedVersion + 1 ||
+      input.approvalHash !== released.approvalHash ||
+      (input.destinationKind &&
+        input.destinationKind !== released.destination.kind)
+    )
+      throw new DomainError("ORDER_RELEASE_RETRY_CONFLICT", 409);
+    return orderView(tx, s, order.id);
+  }
+  if (order.status !== "draft")
+    throw new DomainError("ORDER_ALREADY_RELEASED", 409);
+  if (order.version !== input.expectedVersion)
+    throw new DomainError("SALES_ORDER_DRAFT_CONFLICT", 409);
+  const { snapshot, approvalHash, quantityLines, amounts } =
+    await prepareOrderRelease(tx, s, order, input.destinationKind);
+  if (input.approvalHash !== approvalHash)
+    throw new DomainError("ORDER_RELEASE_APPROVAL_CHANGED", 409);
+
+  const items = await regulatoryItems(
+    tx,
+    s,
+    quantityLines.map((line) => ({
+      line: { ...line, id: line.sourceDraftLineId },
+      quantity: line.quantity,
+    })),
+  );
+  if (items.length) {
+    await assertProductOperation(tx, s, {
+      action: "order",
+      items,
+      destinationCountry: snapshot.destination.country,
+      reference: { kind: "order", id: order.id },
+    });
+  }
+
+  // Company identity is the existing Logistics and Finance bridge for this same partner.
+  const company = await offerCompanyForPartner(tx, s, snapshot.partnerId);
+  const releaseVersion = order.version + 1;
+  const { count } = await tx.financeSaleOrder.updateMany({
+    where: {
+      ...scope,
+      id: order.id,
+      status: "draft",
+      version: input.expectedVersion,
+    },
+    data: {
+      status: "open",
+      externalKey: `ORD-${order.id.toUpperCase()}`,
+      version: releaseVersion,
+      releaseVersion,
+      releaseCompanyId: company.id,
+      releasedAt: new Date(),
+      releasedBy: s.userId,
+      releaseSnapshot: json({ ...snapshot, approvalHash }),
+      draftPartnerId: null,
+      draftSnapshot: Prisma.DbNull,
+      destination: json(snapshot.destination),
+    },
+  });
+  if (count !== 1) throw new DomainError("SALES_ORDER_DRAFT_CONFLICT", 409);
+  if (quantityLines.some(({ setSnapshot }) => setSnapshot))
+    await enableSetSalesWrites(tx);
+  await tx.financeSaleLine.createMany({
+    data: quantityLines.map(
+      ({ unitSnapshot, setSnapshot, ...line }, position) => ({
+        ...line,
+        id: randomUUID(),
+        quantity: salesQuantityDecimal(line.quantity),
+        unitNet: amounts.lines[position]!.effectiveUnitNet,
+        unitSnapshot: json(unitSnapshot),
+        ...(setSnapshot && { setSnapshot: json(setSnapshot) }),
+      }),
+    ),
+  });
+  await audit(tx, s, "sales.order.released", order.id, {
+    draftVersion: input.expectedVersion,
+    releaseVersion,
+    destination: snapshot.destination.kind,
+    lineCount: quantityLines.length,
+  });
+  return orderView(tx, s, order.id);
+}

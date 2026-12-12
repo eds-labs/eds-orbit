@@ -71,6 +71,7 @@ import {
 import { saleTransportContext } from "../../../../../packages/schemas/src/customer-shipping.ts";
 import {
   orderDocumentContext,
+  readOrderSource,
   regulatoryItems,
   saleDestination,
 } from "./operations-context.ts";
@@ -963,7 +964,8 @@ export async function createOrder(tx: DbTx, s: Scope, offerId: string) {
   const existing = await tx.financeSaleOrder.findFirst({
     where: { ...offerScope(s), offerId },
   });
-  if (existing) return orderView(tx, s, existing.id);
+  if (existing)
+    return { ...(await orderView(tx, s, existing.id)), offerId: offer.id };
   await assertCurrentOffer(tx, s, offer);
   const snapshot = offerSnapshot.parse(offer.snapshot);
   const sets = readOfferSets(offer.setSnapshots, snapshot.lines.length);
@@ -1022,7 +1024,7 @@ export async function createOrder(tx: DbTx, s: Scope, offerId: string) {
     ),
   });
   await audit(tx, s, "sales.order.created", order.id, { offerId });
-  return orderView(tx, s, order.id);
+  return { ...(await orderView(tx, s, order.id)), offerId: offer.id };
 }
 type Quantity = SalesQuantity | { toString(): string };
 
@@ -1039,7 +1041,7 @@ export function orderOutstanding(line: {
 
 export async function orderView(tx: DbTx, s: Scope, id: string) {
   await requireModule(tx, s);
-  const { offerId, ...base } = found(
+  const row = found(
     await tx.financeSaleOrder.findFirst({
       where: { id, workspaceId: s.workspaceId, projectId: s.projectId },
       omit: {
@@ -1050,9 +1052,14 @@ export async function orderView(tx: DbTx, s: Scope, id: string) {
       },
     }),
   );
-  if (base.status === "draft" || !offerId)
+  if (row.status === "draft" || (!row.offerId && !row.releaseVersion))
     throw new DomainError("SALES_ORDER_DRAFT_NOT_RELEASED", 409);
-  const order = { ...base, offerId };
+  const {
+    releaseSnapshot: _releaseSnapshot,
+    releaseCompanyId: _releaseCompanyId,
+    releasedBy: _releasedBy,
+    ...order
+  } = row;
   const lines = await tx.financeSaleLine.findMany({
     where: { orderId: id, projectId: s.projectId },
     orderBy: { position: "asc" },
@@ -1069,7 +1076,7 @@ export async function orderView(tx: DbTx, s: Scope, id: string) {
   });
   return {
     ...order,
-    ...(await orderDocumentContext(tx, s, order)),
+    ...(await orderDocumentContext(tx, s, row)),
     lines: lines.map(({ unitSnapshot, ...line }) => ({
       ...line,
       quantity: normalizeSalesQuantity(line.quantity),
@@ -1527,18 +1534,14 @@ export async function issueDelivery(
     }),
   );
   const order = await orderView(tx, s, delivery.orderId);
-  const offer = found(
-    await tx.financeSaleOffer.findFirst({
-      where: { projectId: s.projectId, id: order.offerId },
-    }),
-  );
-  const company = await companyReference(tx, s, offer.companyId);
+  const source = await readOrderSource(tx, s, order.id);
+  const company = await companyReference(tx, s, source.companyId);
   const issuer = found(
     await tx.financeIssuerRelease.findFirst({
       where: { projectId: s.projectId, id: i.issuerReleaseId },
     }),
   );
-  const original = offerSnapshot.parse(offer.snapshot);
+  const original = offerSnapshot.parse(source.snapshot);
   const term = original.paymentConditions?.term;
   const dueDate =
     i.dueDate ??
@@ -1671,8 +1674,9 @@ export async function issueDelivery(
         }
       : {}),
     deliveredOn: delivery.deliveredOn.toISOString().slice(0, 10),
-    offerId: offer.id,
-    offerRevision: offer.revision,
+    ...(source.offer
+      ? { offerId: source.offer.id, offerRevision: source.offer.revision }
+      : { orderId: order.id, orderRevision: order.releaseVersion }),
     deliveryId,
     lines: lines.map((line) => {
       const articleId = order.lines.find(
@@ -1828,12 +1832,8 @@ export async function handoffIssuedInvoice(
     }),
   );
   const order = await orderView(tx, s, delivery.orderId);
-  const offer = found(
-    await tx.financeSaleOffer.findFirst({
-      where: { projectId: s.projectId, id: order.offerId },
-    }),
-  );
-  const company = await companyReference(tx, s, offer.companyId);
+  const source = await readOrderSource(tx, s, order.id);
+  const company = await companyReference(tx, s, source.companyId);
   const snapshot = row.snapshot as {
     currency: string;
     issueDate: string;

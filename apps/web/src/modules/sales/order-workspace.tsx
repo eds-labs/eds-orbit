@@ -115,6 +115,7 @@ const statusNames = {
   open: { de: "Offen", en: "Open" },
   closed: { de: "Geschlossen", en: "Closed" },
   offer_accepted: { de: "Angebot angenommen", en: "Offer accepted" },
+  released: { de: "Freigegeben", en: "Released" },
   not_released: { de: "Nicht freigegeben", en: "Not released" },
   unavailable: { de: "Nicht verfügbar", en: "Unavailable" },
   not_delivered: { de: "Nicht geliefert", en: "Not delivered" },
@@ -148,6 +149,7 @@ function stageTone(value: OrderStage) {
     case "not_posted":
       return "warning";
     case "offer_accepted":
+    case "released":
     case "issued":
       return "blue";
     default:
@@ -1036,6 +1038,7 @@ function OrderWorklist({
                 id={active.id}
                 mode="quick"
                 returnTo={orderHref}
+                onUpdated={resource.refresh}
               />
             ) : null
           }

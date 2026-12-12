@@ -42,7 +42,8 @@ const offerReference = Prisma.sql`
   "FinanceSaleOffer" offer
     ON (offer."workspaceId", offer."projectId", offer.id) =
        (sale_order."workspaceId", sale_order."projectId", sale_order."offerId")`;
-const offerJoin = Prisma.sql`JOIN ${offerReference}`;
+const offerJoin = Prisma.sql`LEFT JOIN ${offerReference}`;
+const orderCompany = Prisma.sql`COALESCE(sale_order."releaseCompanyId", offer."companyId")`;
 
 const orderJoin = Prisma.sql`
   JOIN "FinanceSaleOrder" sale_order
@@ -58,18 +59,18 @@ const records = {
   order: Prisma.sql`
     SELECT sale_order.id, sale_order."externalKey" AS reference,
            sale_order."createdAt", sale_order.status AS state,
-           CASE WHEN sale_order.status = 'draft' THEN sale_order.version END AS revision,
-           sale_order."workspaceId", sale_order."projectId", offer."companyId", sale_order."draftPartnerId"
+           CASE WHEN sale_order.status = 'draft' THEN sale_order.version ELSE sale_order."releaseVersion" END AS revision,
+           sale_order."workspaceId", sale_order."projectId", ${orderCompany} AS "companyId", sale_order."draftPartnerId"
     FROM "FinanceSaleOrder" sale_order LEFT JOIN ${offerReference}`,
   delivery: Prisma.sql`
     SELECT delivery.id, delivery."externalKey" AS reference,
            delivery."createdAt", NULL::text AS state,
-           NULL::int AS revision, delivery."workspaceId", delivery."projectId", offer."companyId"
+           NULL::int AS revision, delivery."workspaceId", delivery."projectId", ${orderCompany} AS "companyId"
     FROM "FinanceDelivery" delivery ${orderJoin} ${offerJoin}`,
   invoice: Prisma.sql`
     SELECT invoice.id, invoice.number AS reference, invoice."createdAt",
            NULL::text AS state, NULL::int AS revision, invoice."workspaceId", invoice."projectId",
-           offer."companyId"
+           ${orderCompany} AS "companyId"
     FROM "FinanceIssuedInvoice" invoice
     JOIN "FinanceDelivery" delivery
       ON (delivery."workspaceId", delivery."projectId", delivery.id) =

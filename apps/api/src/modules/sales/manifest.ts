@@ -20,5 +20,6 @@ export const salesModule: ServerModule = {
     "FinanceSaleLine",
     "FinanceDelivery",
     "FinanceIssuedInvoice",
+    "SalesOrderConfirmation",
   ],
 };

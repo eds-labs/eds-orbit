@@ -21,7 +21,7 @@ import {
   requirePurchasableArticle,
 } from "../inventory/contract.ts";
 import { requireModule } from "./gate.ts";
-import { orderDestination } from "./operations-context.ts";
+import { orderDestination, orderSource } from "./operations-context.ts";
 import { WRITE } from "./permissions.ts";
 import { shipmentLineQuantity } from "./set-fulfilment.ts";
 
@@ -36,6 +36,8 @@ async function directOrder(tx: DbTx, scope: Scope, orderId: string) {
     select: {
       id: true,
       offerId: true,
+      releaseCompanyId: true,
+      releaseSnapshot: true,
       version: true,
       status: true,
       destination: true,
@@ -43,9 +45,9 @@ async function directOrder(tx: DbTx, scope: Scope, orderId: string) {
     },
   });
   if (!order) throw new DomainError("NOT_FOUND", 404);
-  if (!order.offerId || order.status === "draft")
+  if (order.status === "draft" || (!order.offerId && !order.releaseCompanyId))
     throw new DomainError("SALES_ORDER_DRAFT_NOT_RELEASED", 409);
-  return { ...order, offerId: order.offerId };
+  return order;
 }
 
 async function untouchedLines(tx: DbTx, scope: Scope, orderId: string) {
@@ -94,17 +96,12 @@ async function untouchedLines(tx: DbTx, scope: Scope, orderId: string) {
   return lines;
 }
 
-async function orderCompany(tx: DbTx, scope: Scope, offerId: string) {
-  const offer = await tx.financeSaleOffer.findFirst({
-    where: { ...tenant(scope), id: offerId },
-    select: { companyId: true },
-  });
-  if (!offer) throw new DomainError("NOT_FOUND", 404);
-  return offer.companyId;
-}
-
-async function requireDirectCompany(tx: DbTx, scope: Scope, offerId: string) {
-  const companyId = await orderCompany(tx, scope, offerId);
+async function requireDirectCompany(
+  tx: DbTx,
+  scope: Scope,
+  order: Awaited<ReturnType<typeof directOrder>>,
+) {
+  const { companyId } = await orderSource(tx, scope, order);
   const { counterpartyId } = await companyReference(tx, scope, companyId);
   await requireCommercialPartner(tx, scope, counterpartyId);
   return companyId;
@@ -117,7 +114,7 @@ export async function assertDirectOrderPartnerMayCommit(
   orderId: string,
 ) {
   const order = await directOrder(tx, scope, orderId);
-  await requireDirectCompany(tx, scope, order.offerId);
+  await requireDirectCompany(tx, scope, order);
 }
 
 /** Use the existing project transaction. The caller creates the procurement handoff in that transaction. */
@@ -143,7 +140,7 @@ export async function claimDirectOrder(
     throw new DomainError("ORDER_DIRECT_FULFILLMENT", 409);
   if (order.status !== "open")
     throw new DomainError("ORDER_NOT_ELIGIBLE_FOR_DIRECT_FULFILLMENT", 409);
-  const companyId = await requireDirectCompany(tx, scope, order.offerId);
+  const companyId = await requireDirectCompany(tx, scope, order);
   const destination = await orderDestination(tx, scope, order);
   if (destination?.kind !== "delivery")
     throw new DomainError("ORDER_DIRECT_DESTINATION_REQUIRED", 409);
@@ -262,7 +259,7 @@ export async function completeDirectOrder(
     lineId: line.id,
     quantity: shipmentLineQuantity(line, line.quantity),
   }));
-  const companyId = await orderCompany(tx, scope, order.offerId);
+  const { companyId } = await orderSource(tx, scope, order);
   const deliveryId = randomUUID();
   const deliveredOn = new Date(day.parse(dispatchedOn));
   for (const { lineId, quantity } of lines) {

@@ -144,6 +144,15 @@ test("uses carton amounts in native Offer, Order, two deliveries and invoices", 
   const { root, api, cartonItemId, issuerId } = fixture();
   const base = `${api}/finance/sales`;
   await signIn(page);
+  async function cartonStock() {
+    const stock = await body<{
+      items: Array<{ id: string; onHand: number; reserved: number }>;
+    }>(await page.request.get(`${api}/inventory/items`));
+    const carton = stock.items.find(({ id }) => id === cartonItemId);
+    if (!carton) throw new Error("Missing isolated carton fixture");
+    return carton;
+  }
+  const startingStock = await cartonStock();
   await page.goto(root);
   await page.getByText("Create offer", { exact: true }).click();
   const offer = page.getByRole("form", { name: "offer", exact: true });
@@ -208,7 +217,10 @@ test("uses carton amounts in native Offer, Order, two deliveries and invoices", 
     unitNet: "100.00",
     unitSnapshot: { unitCode: "carton", baseQuantity: 15 },
   });
-  const work = page.getByRole("form", {
+  const orderCard = page.locator("section").filter({
+    has: page.getByRole("heading", { name: `Order · ${recipient}`, exact: true }),
+  });
+  const work = orderCard.getByRole("form", {
     name: "Synthetic carton test stock",
     exact: true,
   });
@@ -229,7 +241,7 @@ test("uses carton amounts in native Offer, Order, two deliveries and invoices", 
     const dispatching = postTo(page, `${base}/orders/${order.id}/deliver`);
     await work.getByRole("button", { name: "Record", exact: true }).click();
     const delivery = await body<{ id: string }>(await dispatching);
-    const issue = page.getByRole("form", { name: "issue", exact: true });
+    const issue = orderCard.getByRole("form", { name: "issue", exact: true });
     await issue
       .getByRole("combobox", { name: "Released issuer", exact: true })
       .selectOption(issuerId);
@@ -264,11 +276,8 @@ test("uses carton amounts in native Offer, Order, two deliveries and invoices", 
     outstanding: 0,
     reserved: 0,
   });
-  const stock = await body<{
-    items: Array<{ id: string; onHand: number; reserved: number }>;
-  }>(await page.request.get(`${api}/inventory/items`));
-  expect(stock.items.find(({ id }) => id === cartonItemId)).toMatchObject({
-    onHand: 85,
-    reserved: 0,
+  expect(await cartonStock()).toMatchObject({
+    onHand: startingStock.onHand - 15,
+    reserved: startingStock.reserved,
   });
 });

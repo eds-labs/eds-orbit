@@ -200,13 +200,18 @@ describe("AP08.02 Sales order Studio registry", () => {
         modes.includes("view"),
       ),
     ).toEqual(quickReadComponents);
+    // AP08.09 separately records the optional release fields introduced in
+    // version 2. Keep the original coverage catalog tied to version 1 fields.
+    const originalReadFields = quickReadFields.filter(
+      ({ introducedIn }) => introducedIn === 1,
+    );
     expect(coverage.fields.map(({ id }: { id: string }) => id)).toEqual(
-      Object.values(salesOrderStudioFieldIds),
+      originalReadFields.map(({ id }) => id),
     );
     expect(coverage.components.map(({ id }: { id: string }) => id)).toEqual(
       Object.values(salesOrderStudioComponentIds),
     );
-    expect(quickReadFields).toMatchObject(
+    expect(originalReadFields).toMatchObject(
       coverage.fields.map(
         ({ id, binding }: { id: string; binding: string }) => ({
           id,

@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.09",
+  "module": "sales",
+  "flag": "ORBIT_STUDIO_SALES_WORKSPACES",
+  "views": [
+    {
+      "viewKey": "sales.order.detail",
+      "modes": ["view", "create", "edit"],
+      "layoutVersion": 2,
+      "standardLayout": "Existing order detail with release fields in the overview and the confirmation table in Documents"
+    },
+    {
+      "viewKey": "sales.order.quick",
+      "modes": ["view", "edit"],
+      "layoutVersion": 2,
+      "standardLayout": "Existing quick order view with authorized confirmation history inside Documents"
+    },
+    {
+      "viewKey": "sales.order.confirmations",
+      "tableId": "sales.order.confirmations",
+      "schemaVersion": 1,
+      "permission": "sales.read",
+      "columns": ["number", "orderRevision", "issuedAt"],
+      "filters": ["q"],
+      "sorts": ["number", "orderRevision", "issuedAt"],
+      "pagination": "server",
+      "status": "native"
+    },
+    {
+      "viewKey": "sales.order.confirmation.detail",
+      "modes": ["view"],
+      "layoutVersion": 2,
+      "standardLayout": "Read-only archive with order reference, frozen recipient and issuer, positions, terms and totals",
+      "components": [
+        "sales.order.confirmation.parties",
+        "sales.order.confirmation.terms",
+        "sales.order.confirmation.positions",
+        "sales.order.confirmation.totals"
+      ]
+    }
+  ],
+  "bindings": [
+    {
+      "id": "orderReleaseStatus",
+      "status": "read-only",
+      "fields": [
+        "sales.order.releaseStatus",
+        "sales.order.releaseRevision",
+        "sales.order.releasedAt"
+      ],
+      "source": "Existing Sales Order record, with its stored release fact or accepted-offer origin."
+    },
+    {
+      "id": "releaseOrder",
+      "status": "protected",
+      "source": "Native Sales action in the full and Quick order header. The action binds the exact persisted draft revision and the fingerprint of the previewed release data. Changed defaults require a fresh review and explicit confirmation. A dirty or saving draft cannot be released from the read surface."
+    },
+    {
+      "id": "issueConfirmation",
+      "status": "protected",
+      "source": "Native Sales action after release. The authorized actor selects the issuer release and confirms issuance for the fixed order revision."
+    },
+    {
+      "id": "confirmationHistory",
+      "status": "native",
+      "source": "Order-local, Sales-authorized list of immutable outputs with server paging and allowlisted sort and search. A fallback keeps this history reachable when a publication omits Documents."
+    },
+    {
+      "id": "confirmationSnapshot",
+      "status": "read-only",
+      "source": "Archived Sales confirmation. Recipient, issuer, terms, positions and totals read the stored revision snapshot."
+    },
+    {
+      "id": "confirmationPdf",
+      "status": "protected",
+      "source": "Native Sales read link outside the configurable detail layout. The endpoint returns the stored PDF."
+    },
+    {
+      "id": "issuerRelease",
+      "status": "dependency",
+      "source": "Existing project issuer-release records, offered through a scoped Sales write-authorized choice list."
+    }
+  ],
+  "compatibility": {
+    "existingOrderViews": "Existing component IDs and custom publications remain compatible. Optional registered overview fields and the native order header distinguish release facts and offer-based legacy orders.",
+    "nativeAndProfiles": "The existing Sales gate controls central table and form registration. Native release, history, issuance and the archived detail remain available under Sales permissions without Studio."
+  },
+  "tests": [
+    "packages/studio/src/sales-order-confirmation.test.ts",
+    "apps/api/tests/orbit-studio-tables.integration.test.ts",
+    "apps/api/tests/orbit-studio.integration.test.ts",
+    "apps/web/tests/ap08-order-confirmation.spec.ts"
+  ]
+}

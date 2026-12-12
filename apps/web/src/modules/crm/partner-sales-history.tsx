@@ -16,12 +16,8 @@ import { useShell } from "@/platform/shell/shell-context";
 import { AppLink } from "@/platform/ui/app-link";
 import { ResourceError } from "@/platform/ui/collection";
 
-import {
-  salesRecordKind,
-  type SalesRecordKind as Kind,
-} from "../../../../../packages/schemas/src/sales-record";
-
-const kinds = salesRecordKind.options;
+const kinds = ["offer", "order", "delivery", "invoice"] as const;
+type Kind = (typeof kinds)[number];
 type Cursor = { createdAt: string; id: string };
 type History = {
   items: Array<

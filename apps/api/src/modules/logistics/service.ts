@@ -85,7 +85,7 @@ async function insertShipment(
     if (old.requestHash !== requestHash) conflict("RETRY_CONFLICT");
     return old;
   }
-  const { delivery, offer, shippable } = await fulfilmentReference(
+  const { delivery, companyId, shippable } = await fulfilmentReference(
     tx,
     s,
     i.deliveryId,
@@ -123,7 +123,7 @@ async function insertShipment(
     if (
       origin.originShipmentId ||
       origin.deliveryId !== delivery.id ||
-      origin.companyId !== offer.companyId ||
+      origin.companyId !== companyId ||
       hash(origin.lines) !== hash(i.lines)
     )
       conflict("RETURN_ORIGIN_INVALID");
@@ -136,7 +136,7 @@ async function insertShipment(
       ...i,
       parcel: json(i.parcel),
       lines: json(i.lines),
-      companyId: offer.companyId,
+      companyId,
       requestHash,
       originShipmentId,
       providerReference: `orbit:${s.projectId}:${id}`,

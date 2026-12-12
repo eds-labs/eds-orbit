@@ -66,7 +66,9 @@ import {
 } from "./operation-fields";
 type Order = {
   id: string;
-  offerId: string;
+  offerId: string | null;
+  recipient?: { name: string };
+  contentLanguage?: string;
   version: number;
   status: string;
   directFulfillment?: boolean;
@@ -631,7 +633,10 @@ export function SalesView() {
         <section className="panel work-stack" key={o.id}>
           <h2>
             {L("Auftrag", "Order")} ·{" "}
-            {offersById.get(o.offerId)?.recipient.name}
+            {o.recipient?.name ??
+              (o.offerId
+                ? offersById.get(o.offerId)?.recipient.name
+                : undefined)}
           </h2>
           <p>
             {L("Bestimmungsland", "Destination country")} ·{" "}
@@ -770,7 +775,12 @@ export function SalesView() {
                 <h3>{l.articleName ?? l.description}</h3>
                 <SalesLineDescription
                   line={l}
-                  language={offersById.get(o.offerId)?.contentLanguage}
+                  language={
+                    o.contentLanguage ??
+                    (o.offerId
+                      ? offersById.get(o.offerId)?.contentLanguage
+                      : undefined)
+                  }
                 />
                 <p>
                   {L("Bestellt", "Ordered")}: {quantityText(l.quantity)} ·{" "}

@@ -36,7 +36,12 @@ export const salesOrderListItem = z.object({
   customerName: z.string().nullable(),
   createdAt: z.iso.datetime(),
   orderStatus: z.enum(salesOrderStatuses),
-  releaseStatus: z.enum(["offer_accepted", "unavailable", "not_released"]),
+  releaseStatus: z.enum([
+    "offer_accepted",
+    "released",
+    "unavailable",
+    "not_released",
+  ]),
   deliveryStatus: z.enum(["not_delivered", "partially_delivered", "delivered"]),
   invoiceStatus: z.enum(["not_issued", "partially_issued", "issued"]),
   paymentStatus: z.enum([

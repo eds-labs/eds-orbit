@@ -20,6 +20,9 @@ export const salesOrderStudioFieldIds = {
   createdAt: "sales.order.createdAt",
   orderStatus: "sales.order.orderStatus",
   currency: "sales.order.currency",
+  releaseStatus: "sales.order.releaseStatus",
+  releaseRevision: "sales.order.releaseRevision",
+  releasedAt: "sales.order.releasedAt",
 } as const;
 
 export const salesOrderStudioComponentIds = {
@@ -56,6 +59,9 @@ const fieldMetadata = {
   createdAt: [text("Auftragsdatum", "Order date"), "2026-12-03"],
   orderStatus: [text("Auftragsstatus", "Order status"), "open"],
   currency: [text("Währung", "Currency"), "EUR"],
+  releaseStatus: [text("Freigabestand", "Release status"), "Released"],
+  releaseRevision: [text("Freigaberevision", "Release revision"), "2"],
+  releasedAt: [text("Freigegeben am", "Released on"), "2026-12-03"],
 } as const;
 
 type Field = keyof typeof fieldMetadata;
@@ -80,7 +86,11 @@ const fields: readonly StudioField[] = (
     modes,
     readPermission: salesRead,
     writePermission: null,
-    introducedIn: 1,
+    introducedIn: ["releaseStatus", "releaseRevision", "releasedAt"].includes(
+      binding,
+    )
+      ? 2
+      : 1,
     status: "active",
   };
 });

@@ -24,6 +24,7 @@ type OrderRow = Omit<
 > & {
   createdAt: Date;
   offerAccepted: boolean;
+  explicitlyReleased: boolean;
 };
 
 type DeliverySummary = {
@@ -63,6 +64,9 @@ const emptyGroupCounts = {
 const customerName = Prisma.sql`
   CASE
     WHEN sale.status = 'draft' THEN sale."draftSnapshot" ->> 'customerName'
+    WHEN sale."releaseVersion" IS NOT NULL
+      AND jsonb_typeof(sale."releaseSnapshot" #> '{recipient,name}') = 'string'
+      THEN NULLIF(sale."releaseSnapshot" #>> '{recipient,name}', '')
     WHEN jsonb_typeof(offer.snapshot #> '{recipient,name}') = 'string'
       THEN NULLIF(offer.snapshot #>> '{recipient,name}', '')
   END`;
@@ -78,20 +82,22 @@ function matchingOrders(
   const customerFilter = customerId
     ? Prisma.sql`AND (
         sale."draftPartnerId" = ${customerId}::uuid
+        OR sale."releaseSnapshot" ->> 'partnerId' = ${customerId.toLowerCase()}
         ${companyId ? Prisma.sql`OR offer."companyId" = ${companyId}::uuid` : Prisma.empty}
       )`
     : Prisma.empty;
   return Prisma.sql`
     SELECT sale.id, sale."externalKey" AS "orderNumber",
            ${customerName} AS "customerName", sale."createdAt",
-           sale.status AS "orderStatus", (offer."acceptedAt" IS NOT NULL) AS "offerAccepted"
+           sale.status AS "orderStatus", (offer."acceptedAt" IS NOT NULL) AS "offerAccepted",
+           (sale."releaseVersion" IS NOT NULL) AS "explicitlyReleased"
     FROM "FinanceSaleOrder" sale
     LEFT JOIN "FinanceSaleOffer" offer
       ON (offer."workspaceId", offer."projectId", offer.id) =
          (sale."workspaceId", sale."projectId", sale."offerId")
     WHERE sale."workspaceId" = ${s.workspaceId}::uuid
       AND sale."projectId" = ${s.projectId}::uuid
-      AND (offer.id IS NOT NULL OR sale.status = 'draft')
+      AND (offer.id IS NOT NULL OR sale.status = 'draft' OR sale."releaseVersion" IS NOT NULL)
       ${customerFilter}
       ${
         text
@@ -268,6 +274,7 @@ export async function listSalesOrders(
       createdAt,
       orderStatus,
       offerAccepted,
+      explicitlyReleased,
       deliveredCount,
       issuedCount,
       hasOutstanding,
@@ -292,9 +299,11 @@ export async function listSalesOrders(
       releaseStatus:
         orderStatus === "draft"
           ? "not_released"
-          : offerAccepted
-            ? "offer_accepted"
-            : "unavailable",
+          : explicitlyReleased
+            ? "released"
+            : offerAccepted
+              ? "offer_accepted"
+              : "unavailable",
       deliveryStatus,
       invoiceStatus,
       paymentStatus: paymentStatus(row, states),

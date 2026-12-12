@@ -65,6 +65,7 @@ import { registerStudioTableRoutes, type StudioTableRegistration } from "../plat
 import { salesOfferDetailStudioView, salesOfferQuickStudioView } from "../../../../packages/studio/src/sales-offer-editor.ts";
 import { salesOfferListTable } from "../../../../packages/studio/src/sales-offer-list.ts";
 import { salesOrderListTable } from "../../../../packages/studio/src/sales-order-list.ts";
+import { salesOrderConfirmationStudioView, salesOrderConfirmationTable } from "../../../../packages/studio/src/sales-order-confirmation.ts";
 import {
   salesOrderDetailStudioView,
   salesOrderQuickStudioView,
@@ -207,6 +208,7 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
           { view: salesOrderDetailStudioView, runtimeRead: salesRead, runtimeWrite: salesWrite },
           { view: salesOfferDetailStudioView, runtimeRead: salesRead, runtimeWrite: salesWrite },
           { view: salesOfferQuickStudioView, runtimeRead: salesRead, runtimeWrite: salesWrite },
+          { view: salesOrderConfirmationStudioView, runtimeRead: salesRead, runtimeWrite: salesWrite },
         ]
       : []),
     ...(ORBIT_STUDIO_SUPPLIERS === "true"
@@ -237,6 +239,7 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
     salesOrderDetailStudioView.key,
     salesOfferDetailStudioView.key,
     salesOfferQuickStudioView.key,
+    salesOrderConfirmationStudioView.key,
     supplierDetailStudioView.key,
     supplierQuickStudioView.key,
   ]);
@@ -244,7 +247,7 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
   const supplierTables = new Set(supplierStudioTables);
   const tables: StudioTableRegistration[] = studioTableDefinitions.filter((definition) => {
     if (supplierTables.has(definition)) return ORBIT_STUDIO_SUPPLIERS === "true";
-    if (definition === salesOrderListTable || definition === salesOfferListTable) return ORBIT_STUDIO_SALES_WORKSPACES === "true";
+    if (definition === salesOrderListTable || definition === salesOfferListTable || definition === salesOrderConfirmationTable) return ORBIT_STUDIO_SALES_WORKSPACES === "true";
     if (definition === customerListTable) return ORBIT_STUDIO_CUSTOMERS === "true";
     if (childTables.has(definition)) return ORBIT_STUDIO_PARTNER_FULL === "true";
     return ORBIT_STUDIO_TABLES === "true" ||
