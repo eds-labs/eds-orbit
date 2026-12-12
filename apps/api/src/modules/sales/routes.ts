@@ -95,6 +95,18 @@ import {
   listOrderRevisions,
   previewOrderRevision,
 } from "./order-revisions.ts";
+import {
+  salesOrderReservationInput,
+  salesOrderReservationKey,
+  salesOrderReservationReceiptView,
+  salesOrderReservationRequestView,
+  salesOrderReservationsView,
+} from "../../../../../packages/schemas/src/sales-order-reservation.ts";
+import {
+  readOrderReservationRequest,
+  readOrderReservations,
+  setOrderReservation,
+} from "./order-reservations.ts";
 import { listSalesOrders } from "./order-list.ts";
 import {
   salesOfferListQuery,
@@ -505,7 +517,7 @@ export const routes: RoutesContribution = ({ app, auth }) => {
   );
 
   const revisionPath = b + "/sales/orders/:id/revisions";
-  const revisionContract = (contract: z.ZodType, io: "input" | "output") => {
+  const salesContract = (contract: z.ZodType, io: "input" | "output") => {
     const { $schema: _document, ...schema } = z.toJSONSchema(contract, {
       target: "draft-7",
       io,
@@ -518,8 +530,8 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     {
       config: declaredRevision,
       schema: {
-        body: revisionContract(salesOrderRevisionInput, "input"),
-        response: { 200: revisionContract(salesOrderRevisionPreviewView, "output") },
+        body: salesContract(salesOrderRevisionInput, "input"),
+        response: { 200: salesContract(salesOrderRevisionPreviewView, "output") },
       },
       validatorCompiler: () => (value) => ({ value }),
     },
@@ -535,8 +547,8 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     {
       config: declaredRevision,
       schema: {
-        body: revisionContract(salesOrderRevisionApproval, "input"),
-        response: { 200: revisionContract(salesOrderRevisionView, "output") },
+        body: salesContract(salesOrderRevisionApproval, "input"),
+        response: { 200: salesContract(salesOrderRevisionView, "output") },
       },
       validatorCompiler: () => (value) => ({ value }),
     },
@@ -552,8 +564,8 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     {
       config: declaredRevision,
       schema: {
-        querystring: revisionContract(salesOrderRevisionListQuery, "input"),
-        response: { 200: revisionContract(salesOrderRevisionListView, "output") },
+        querystring: salesContract(salesOrderRevisionListQuery, "input"),
+        response: { 200: salesContract(salesOrderRevisionListView, "output") },
       },
       validatorCompiler: () => (value) => ({ value }),
     },
@@ -671,6 +683,67 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       sales.previewOrderOperations(tx, s, id(p)),
     );
   });
+  const reservationsPath = b + "/sales/orders/:id/reservations";
+  app.get(
+    reservationsPath,
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        response: { 200: salesContract(salesOrderReservationsView, "output") },
+      },
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
+        readOrderReservations(tx, s, id(p).toLowerCase()),
+      );
+    },
+  );
+  app.post(
+    reservationsPath,
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        body: salesContract(salesOrderReservationInput, "input"),
+        response: { 200: salesContract(salesOrderReservationReceiptView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        setOrderReservation(tx, s, id(p).toLowerCase(), req.body),
+      );
+    },
+  );
+  app.get(
+    reservationsPath + "/requests/:externalKey",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        params: salesContract(z.object({
+          projectId: z.uuid(),
+          id: z.uuid(),
+          externalKey: salesOrderReservationKey,
+        }), "input"),
+        response: {
+          200: salesContract(salesOrderReservationRequestView, "output"),
+        },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        readOrderReservationRequest(
+          tx,
+          s,
+          id(p).toLowerCase(),
+          (req.params as { externalKey?: unknown }).externalKey,
+        ),
+      );
+    },
+  );
   const { $schema: _reserve, ...reserveBody } = z.toJSONSchema(
     sales.reserveInput,
     { target: "draft-7", io: "input" },

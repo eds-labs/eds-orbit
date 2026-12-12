@@ -10,6 +10,7 @@ import {
 } from "./layout.ts";
 import {
   canUseSalesOrderDraftStudioLayout,
+  hasSalesOrderReservationPlacement,
   hasSalesOrderRevisionHistoryPlacement,
   salesOrderDraftAddressEditorId,
   salesOrderDraftLineEditorId,
@@ -61,6 +62,7 @@ describe("AP08.02 Sales order Studio registry", () => {
         expect(navigation.map(({ id }) => id)).toEqual([
           ...sections,
           "revisionHistory",
+          "reservations",
         ]);
         expect(
           navigation.filter(
@@ -213,7 +215,9 @@ describe("AP08.02 Sales order Studio registry", () => {
       originalReadFields.map(({ id }) => id),
     );
     const originalReadComponents = quickReadComponents.filter(
-      ({ id }) => id !== salesOrderStudioComponentIds.revisionHistory,
+      ({ id }) =>
+        id !== salesOrderStudioComponentIds.revisionHistory &&
+        id !== salesOrderStudioComponentIds.reservations,
     );
     expect(coverage.components.map(({ id }: { id: string }) => id)).toEqual(
       originalReadComponents.map(({ id }) => id),
@@ -615,5 +619,91 @@ describe("AP08.10 Sales order revision history Studio registry", () => {
         ),
       ]),
     );
+  });
+});
+
+describe("AP08.11 Sales order Reservations Studio registry", () => {
+  it.each(variants)(
+    "registers stock disclosure separately from protected booking in $view.key",
+    ({ view }) => {
+      expect(view.complexComponents).toContainEqual(
+        expect.objectContaining({
+          id: salesOrderStudioComponentIds.reservations,
+          modes: ["view"],
+          permission: "inventory.read",
+          license: "module:inventory",
+          preview: "synthetic",
+          state: "none",
+          dataNeeds: ["sales.order.reservations"],
+        }),
+      );
+      expect(hasSalesOrderReservationPlacement(view.standardLayout)).toBe(true);
+      const conditional = structuredClone(view.standardLayout);
+      const section = [...walkStudioNodes(conditional.nodes)].find(
+        ({ node }) => node.id === "reservations",
+      );
+      if (!section) throw new Error("Missing Reservations layout section");
+      section.node.rule = {
+        op: "eq",
+        sourceId: salesOrderPaymentsAvailableId,
+        value: true,
+      };
+      expect(validateStudioLayout(view, conditional, "publish").ok).toBe(true);
+      expect(hasSalesOrderReservationPlacement(conditional)).toBe(false);
+
+      const historic: StudioLayout = {
+        schemaVersion: 2,
+        layoutType: "form",
+        nodes: [
+          {
+            id: "order-number",
+            kind: "field",
+            fieldId: salesOrderStudioFieldIds.orderNumber,
+            span: 6,
+          },
+        ],
+      };
+      expect(validateStudioLayout(view, historic, "publish").ok).toBe(true);
+      expect(hasSalesOrderReservationPlacement(historic)).toBe(false);
+    },
+  );
+
+  it("keeps reservation controls outside the draft and layout registries", () => {
+    for (const draft of [
+      salesOrderDraftStandardLayout("en"),
+      salesOrderQuickDraftStandardLayout("en"),
+    ]) {
+      expect(hasSalesOrderReservationPlacement(draft)).toBe(false);
+    }
+    const coverage = JSON.parse(
+      readFileSync(
+        new URL(
+          "../../../docs/erp/requirements/orbit-erp-ap08/studio-ap08.11-coverage.json",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    );
+    expect(coverage.bindings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: salesOrderStudioComponentIds.reservations,
+          status: "native",
+          requiredPermissions: ["sales.read", "inventory.read"],
+        }),
+        expect.objectContaining({
+          id: "orderReservationBooking",
+          status: "protected",
+          requiredPermissions: ["sales.write", "inventory.write"],
+        }),
+      ]),
+    );
+    for (const { view } of variants) {
+      expect(
+        view.complexComponents.some(
+          ({ id }) => id === "orderReservationBooking",
+        ),
+      ).toBe(false);
+    }
   });
 });

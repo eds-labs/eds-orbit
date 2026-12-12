@@ -31,6 +31,7 @@ export const salesOrderStudioComponentIds = {
   documents: "sales.order.documents",
   payments: "sales.order.payments",
   revisionHistory: "sales.order.revision-history",
+  reservations: "sales.order.reservations",
 } as const;
 
 export const salesOrderDraftStudioFieldIds = {
@@ -182,6 +183,18 @@ const sectionMetadata = {
     permission: salesRead,
     dataNeeds: ["sales.order.revisions"],
   },
+  reservations: {
+    label: text("Reservierungen", "Reservations"),
+    icon: "details",
+    description: text(
+      "Offene, aktuell gebundene und durch Lieferungen verbrauchte Mengen sowie zulässiger Lagerbestand je Ort und Einheit.",
+      "Outstanding, currently held and delivery-consumed quantities, with authorized stock by location and unit.",
+    ),
+    category: "table",
+    permission: "inventory.read",
+    license: "module:inventory",
+    dataNeeds: ["sales.order.reservations"],
+  },
   payments: {
     label: text("Zahlungen", "Payments"),
     icon: "documents",
@@ -324,25 +337,44 @@ const quickSections: readonly Section[] = [
   "payments",
 ];
 
-function orderSections(sections: readonly Section[], includeHistory: boolean) {
-  return includeHistory ? [...sections, "revisionHistory" as const] : sections;
+function orderSections(
+  sections: readonly Section[],
+  includeReadSections: boolean,
+): readonly Section[] {
+  return includeReadSections
+    ? [...sections, "revisionHistory", "reservations"]
+    : sections;
 }
 
-/** Preserve a reachable native history when an older or conditional publication hides it. */
-export function hasSalesOrderRevisionHistoryPlacement(layout: StudioLayout) {
+function hasUnconditionalPlacement(layout: StudioLayout, componentId: string) {
   return [...walkStudioNodes(layout.nodes)].some(
     ({ node, ancestors }) =>
       node.kind === "registered" &&
-      node.componentId === salesOrderStudioComponentIds.revisionHistory &&
+      node.componentId === componentId &&
       !node.rule &&
       !ancestors.some(({ rule }) => rule),
+  );
+}
+
+/** Preserve reachable native disclosures when a publication hides their sections. */
+export function hasSalesOrderRevisionHistoryPlacement(layout: StudioLayout) {
+  return hasUnconditionalPlacement(
+    layout,
+    salesOrderStudioComponentIds.revisionHistory,
+  );
+}
+
+export function hasSalesOrderReservationPlacement(layout: StudioLayout) {
+  return hasUnconditionalPlacement(
+    layout,
+    salesOrderStudioComponentIds.reservations,
   );
 }
 
 function orderQuickLayout(
   locale: "de" | "en",
   defaultSection: Section,
-  includeHistory = false,
+  includeReadSections = false,
 ): StudioLayout {
   return {
     schemaVersion: 2,
@@ -352,7 +384,7 @@ function orderQuickLayout(
         id: "quick-order-tabs",
         kind: "tabs",
         span: 12,
-        children: orderSections(quickSections, includeHistory).map(
+        children: orderSections(quickSections, includeReadSections).map(
           (section) => ({
             id: section,
             kind: "tab",
@@ -391,7 +423,7 @@ const detailSections: readonly Section[] = [
 function orderStandardLayout(
   locale: "de" | "en",
   defaultSection: Section,
-  includeHistory = false,
+  includeReadSections = false,
 ): StudioLayout {
   return {
     schemaVersion: 2,
@@ -401,7 +433,7 @@ function orderStandardLayout(
         id: "order-navigation",
         kind: "navigation",
         span: 12,
-        children: orderSections(detailSections, includeHistory).map(
+        children: orderSections(detailSections, includeReadSections).map(
           (section) => ({
             id: section,
             kind: "navItem",

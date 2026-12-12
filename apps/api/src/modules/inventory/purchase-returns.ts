@@ -58,6 +58,7 @@ export async function postCommittedSupplierReturn(
   const requestHash = hash({ id, ...origin });
   const prior = await tx.financeStockMovement.findFirst({
     where: { ...where, externalKey },
+    omit: { reservationReceipt: true },
   });
   if (prior) {
     if (

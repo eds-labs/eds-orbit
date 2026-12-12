@@ -1,6 +1,6 @@
 import { actorScope } from "../../platform/tenancy/member-scope.ts";
 import { z } from "zod";
-import type { DbTx } from "../../../../../packages/db/src/index.ts";
+import type { DbTx, Prisma } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
   ids,
@@ -11,7 +11,7 @@ import { audit, DomainError, hash } from "../../shared.ts";
 import { requireModule } from "./gate.ts";
 import { requireFreeSku } from "./identifiers.ts";
 import { inventoryCode } from "./identity-schemas.ts";
-import { authorize } from "../../platform/tenancy/permissions.ts";
+import { authorize, can } from "../../platform/tenancy/permissions.ts";
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
 import { READ, WRITE } from "./permissions.ts";
 import { salesUnitOptions } from "./units.ts";
@@ -24,6 +24,8 @@ const fail = (code: string): never => {
   throw new DomainError(code, 409);
 };
 const legacyStock = { articleId: true } as const;
+const reservationReceiptKeyPrefix = "reserve-target:";
+const omitReceipt = { reservationReceipt: true } as const;
 const scopeWhere = ({ workspaceId, projectId }: Scope) => ({
   workspaceId,
   projectId,
@@ -39,15 +41,53 @@ const found = <T>(v: T | null): T => {
   if (!v) throw new DomainError("NOT_FOUND", 404);
   return v;
 };
+async function inventoryActor(tx: DbTx, s: Scope) {
+  await requireModule(tx, s);
+  const actor = await actorScope(s.workspaceId, s.projectId, s.userId);
+  if (!actor) throw new DomainError("NOT_FOUND", 404);
+  return moduleScope(actor, "inventory");
+}
+
 export async function requireInventoryAccess(
   tx: DbTx,
   s: Scope,
   write = false,
 ) {
-  await requireModule(tx, s);
-  const actor = await actorScope(s.workspaceId, s.projectId, s.userId);
-  if (!actor) throw new DomainError("NOT_FOUND", 404);
-  authorize(moduleScope(actor, "inventory"), write ? WRITE : READ);
+  authorize(await inventoryActor(tx, s), write ? WRITE : READ);
+}
+
+/** Balances limited to the exact positions of an authorized Sales order. */
+export async function reservationStockPositions(
+  tx: DbTx,
+  s: Scope,
+  positionIds: readonly string[],
+  write = false,
+) {
+  const actor = await inventoryActor(tx, s);
+  authorize(actor, write ? WRITE : READ);
+  const ids = [...new Set(positionIds)];
+  const positions = ids.length
+    ? await tx.financeStockItem.findMany({
+        where: { ...scopeWhere(s), id: { in: ids } },
+        select: {
+          id: true,
+          sku: true,
+          location: true,
+          unit: true,
+          onHand: true,
+          reserved: true,
+          version: true,
+        },
+      })
+    : [];
+  if (positions.length !== ids.length) fail("RESERVATION_POSITION_UNAVAILABLE");
+  return {
+    canWrite: can(actor, WRITE),
+    positions: positions.map((position) => ({
+      ...position,
+      available: position.onHand - position.reserved,
+    })),
+  };
 }
 export async function createStockItem(tx: DbTx, s: Scope, raw: unknown) {
   await requireInventoryAccess(tx, s, true);
@@ -133,14 +173,21 @@ async function recordStockMovement(
   purpose: "manual" | "committed",
 ) {
   const requestHash = hash({ itemId, ...i });
+  const reservationKey = i.externalKey.startsWith(reservationReceiptKeyPrefix);
   const old = await tx.financeStockMovement.findFirst({
-    where: { projectId: s.projectId, externalKey: i.externalKey },
+    where: {
+      ...scopeWhere(s),
+      externalKey: i.externalKey,
+      ...(reservationKey && { kind: { in: stockMovement.shape.kind.options } }),
+    },
+    omit: omitReceipt,
   });
   if (old) {
     if (old.requestHash !== requestHash) fail("RETRY_CONFLICT");
     return old;
   }
-  // Reserve the namespace for new writes while retaining legacy exact replays.
+  // Reserve the namespaces for new writes while retaining legacy exact replays.
+  if (reservationKey) fail("STOCK_MOVEMENT_KEY_RESERVED");
   if (
     purpose === "manual" &&
     (i.externalKey.startsWith(purchaseReceiptKeyPrefix) ||
@@ -196,6 +243,7 @@ export async function appendPhysicalStockMovement(
       itemId: item.id,
       reservedDelta: 0,
     },
+    omit: omitReceipt,
   });
   await audit(tx, scope, auditAction, row.id, {
     itemId: item.id,
@@ -402,7 +450,14 @@ export async function movementStatus(
     }),
   );
   const movement = await tx.financeStockMovement.findFirst({
-    where: { ...where, itemId, externalKey },
+    where: {
+      ...where,
+      itemId,
+      externalKey,
+      ...(externalKey.startsWith(reservationReceiptKeyPrefix) && {
+        kind: { in: stockMovement.shape.kind.options },
+      }),
+    },
     select: {
       id: true,
       itemId: true,
@@ -422,11 +477,34 @@ export async function reservationReplay(
 ) {
   await requireInventoryAccess(tx, s, true);
   const old = await tx.financeStockMovement.findFirst({
-    where: { projectId: s.projectId, externalKey: { startsWith: prefix } },
+    where: { ...scopeWhere(s), externalKey: { startsWith: prefix } },
+    select: { requestHash: true },
   });
   if (old && old.requestHash !== requestHash) fail("RETRY_CONFLICT");
   return !!old;
 }
+export function reservationReceiptKeys(externalKey: string) {
+  const prefix = `${reservationReceiptKeyPrefix}${hash(externalKey)}:`;
+  return { prefix, key: prefix + "receipt" };
+}
+
+/** Read the receipt marker in the same journal as the corresponding movements. */
+export async function readReservationReceipt(
+  tx: DbTx,
+  s: Scope,
+  externalKey: string,
+) {
+  await requireInventoryAccess(tx, s, true);
+  return tx.financeStockMovement.findFirst({
+    where: {
+      ...scopeWhere(s),
+      externalKey,
+      kind: { in: ["reservation", "cancellation"] },
+    },
+    select: { reason: true, requestHash: true, reservationReceipt: true },
+  });
+}
+
 export async function applyStockDelta(
   tx: DbTx,
   s: Scope,
@@ -438,11 +516,13 @@ export async function applyStockDelta(
     delta: number;
     reservedDelta: number;
     reason: string;
+    reservationReceipt?: Prisma.InputJsonValue;
   },
 ) {
   await requireInventoryAccess(tx, s, true);
   const old = await tx.financeStockMovement.findFirst({
-    where: { projectId: s.projectId, externalKey: input.externalKey },
+    where: { ...scopeWhere(s), externalKey: input.externalKey },
+    omit: omitReceipt,
   });
   if (old) {
     if (old.requestHash !== input.requestHash) fail("RETRY_CONFLICT");
@@ -474,6 +554,7 @@ export async function applyStockDelta(
   }
   const row = await tx.financeStockMovement.create({
     data: { ...ids(s), ...input },
+    omit: omitReceipt,
   });
   if (input.delta || input.reservedDelta) {
     await publishSetComponentStockChange(tx, s, {

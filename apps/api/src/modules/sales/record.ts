@@ -250,6 +250,8 @@ export async function readSalesRecord(
           position: true,
           sourceOfferLineId: true,
           sourceDraftLineId: true,
+          itemId: true,
+          setVersionId: true,
           articleName: true,
           description: true,
           quantity: true,
@@ -284,6 +286,8 @@ export async function readSalesRecord(
           },
         }),
         orderVersion: order.version,
+        reservationAvailable: !order.directFulfillment &&
+          positions.some((line) => line.itemId !== null || line.setVersionId !== null),
         orderChangeAvailable:
           order.status === "open" && !order.directFulfillment &&
           positions.some((line) => compareSalesQuantities(orderOutstanding(line), 0) > 0),
@@ -310,6 +314,8 @@ export async function readSalesRecord(
             unitSnapshot,
             sourceOfferLineId,
             sourceDraftLineId,
+            itemId: _itemId,
+            setVersionId: _setVersionId,
             ...line
           }) => {
             const frozen = salesQuantitySnapshot.safeParse(unitSnapshot).data;

@@ -31,6 +31,7 @@ import { EarlyPaymentDiscountFields } from "@/platform/ui/early-payment-discount
 import { RecordWorkspace } from "@/platform/ui/record-workspace";
 import type { SalesRecord } from "../../../../../packages/schemas/src/sales-record";
 import {
+  hasSalesOrderReservationPlacement,
   hasSalesOrderRevisionHistoryPlacement,
   salesOrderDetailStandardLayout,
   salesOrderDetailStudioView,
@@ -54,6 +55,8 @@ import {
   orderPaymentTermLabel,
 } from "./order-revision-details";
 import { OrderRevisionHistory } from "./order-revision-history";
+import { OrderReservationActions } from "./order-reservation-actions";
+import { OrderReservationPanel } from "./order-reservation-panel";
 
 const copy = {
   de: {
@@ -270,7 +273,13 @@ function OrderLayout({
   financeRead: boolean;
 }) {
   const { locale, project } = useWorkspace();
-  const { features, hrefOf } = useShell();
+  const { features, hrefOf, modules } = useShell();
+  const inventory = modules.find((module) => module.id === "inventory");
+  const inventoryRead = Boolean(
+    inventory &&
+    moduleUsable(inventory) &&
+    accessReaches(inventory.access, "editor"),
+  );
   const { write } = useFinanceAccess();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -322,6 +331,7 @@ function OrderLayout({
     record.earlyPaymentDiscount,
   );
   const hasDocuments = Boolean(documents.length || release);
+  const hasReservations = inventoryRead && record.reservationAvailable === true;
   const access = useMemo<StudioAccess>(
     () => ({
       view,
@@ -345,13 +355,26 @@ function OrderLayout({
             return payments.length > 0;
           case salesOrderStudioComponentIds.revisionHistory:
             return Boolean(release);
+          case salesOrderStudioComponentIds.reservations:
+            return hasReservations;
           default:
             return false;
         }
       },
-      hasComponentLicense: (key) => key === "module:finance" && financeRead,
+      hasComponentLicense: (key) =>
+        (key === "module:finance" && financeRead) ||
+        (key === "module:inventory" && inventoryRead),
     }),
-    [view, hasTerms, hasDocuments, payments.length, financeRead, release],
+    [
+      view,
+      hasTerms,
+      hasDocuments,
+      payments.length,
+      financeRead,
+      release,
+      hasReservations,
+      inventoryRead,
+    ],
   );
   const activeLayout = studio.layout;
   const layout = activeLayout?.nodes.some((node) =>
@@ -522,6 +545,8 @@ function OrderLayout({
             );
           case salesOrderStudioComponentIds.revisionHistory:
             return <OrderRevisionHistory orderId={record.id} />;
+          case salesOrderStudioComponentIds.reservations:
+            return <OrderReservationPanel orderId={record.id} />;
           default:
             return null;
         }
@@ -572,6 +597,12 @@ function OrderLayout({
           canWrite={write}
           onChange={onUpdated ?? (() => undefined)}
         />
+        <OrderReservationActions
+          orderId={record.id}
+          canAccess={write && inventoryRead}
+          canStart={hasReservations && record.state === "open"}
+          onChange={onUpdated ?? (() => undefined)}
+        />
         <ErpStudioLayoutTools
           projectId={project.id}
           locale={locale}
@@ -590,6 +621,9 @@ function OrderLayout({
       {!hasHistoryPlacement && history}
       {release && !hasSalesOrderRevisionHistoryPlacement(layout) && (
         <OrderRevisionHistory orderId={record.id} fallback />
+      )}
+      {hasReservations && !hasSalesOrderReservationPlacement(layout) && (
+        <OrderReservationPanel orderId={record.id} fallback />
       )}
     </div>
   );

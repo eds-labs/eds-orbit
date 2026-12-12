@@ -4628,6 +4628,7 @@ delta Int
 reservedDelta Int
 reason String
 requestHash String
+reservationReceipt Json?
 @@unique([projectId, id])
 @@unique([projectId, externalKey])
 }

@@ -57,6 +57,7 @@ export const salesRecordView = z.object({
   revision: z.int().positive().optional(),
   orderVersion: z.int().positive().optional(),
   orderChangeAvailable: z.boolean().optional(),
+  reservationAvailable: z.boolean().optional(),
   paymentConditions: selectedPaymentConditions.optional(),
   release: z
     .object({

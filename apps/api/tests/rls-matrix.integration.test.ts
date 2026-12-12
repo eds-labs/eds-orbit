@@ -2459,6 +2459,18 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
     }
   });
 
+  it("retains append-only access for Inventory reservation receipts", async () => {
+    const [grants] = await db.$queryRaw<{
+      selectable: boolean; insertable: boolean; mutable: boolean; deletable: boolean;
+    }[]>`
+      SELECT has_column_privilege(current_user, '"FinanceStockMovement"', 'reservationReceipt', 'SELECT') AS selectable,
+             has_column_privilege(current_user, '"FinanceStockMovement"', 'reservationReceipt', 'INSERT') AS insertable,
+             has_column_privilege(current_user, '"FinanceStockMovement"', 'reservationReceipt', 'UPDATE') AS mutable,
+             has_table_privilege(current_user, '"FinanceStockMovement"', 'DELETE') AS deletable
+    `;
+    expect(grants).toEqual({ selectable: true, insertable: true, mutable: false, deletable: false });
+  });
+
   it("limits profile revision, pin and organization template grants to immutable reads and inserts", async () => {
     for (const name of ["StudioProfile", "StudioProfileRevision", "StudioProfileLayoutReference", "StudioOrganizationTemplate"]) {
       const t = tables.find((row) => row.relname === name)!;

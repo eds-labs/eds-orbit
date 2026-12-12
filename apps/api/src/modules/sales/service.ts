@@ -49,6 +49,7 @@ import {
 import { randomUUID, createHash } from "node:crypto";
 import { z } from "zod";
 import { salesDeliverySelection } from "../../../../../packages/schemas/src/sales-delivery-details.ts";
+import { salesReservationTarget } from "../../../../../packages/schemas/src/sales-order-reservation.ts";
 import { pinOfferDeliveryDetails } from "./delivery-details.ts";
 import type { DbTx, Prisma } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
@@ -1202,8 +1203,8 @@ export const reserveInput = z.union([
       .array(
         z.strictObject({
           lineId: z.uuid(),
-          quantity: z.int().min(0).max(1_000_000),
-          expectedReserved: z.int().min(0).max(1_000_000),
+          quantity: salesReservationTarget.transform(normalizeSalesQuantity),
+          expectedReserved: salesReservationTarget.transform(normalizeSalesQuantity),
         }),
       )
       .min(1)
@@ -1211,6 +1212,78 @@ export const reserveInput = z.union([
       .refine(uniqueLines),
   }),
 ]);
+
+export function planOrderReservation(line: OrderLine, delta: SalesQuantity) {
+  if (!physicalLine(line)) fail("SERVICE_RESERVATION_NOT_REQUIRED");
+  const target = addSalesQuantities(line.reserved, delta);
+  if (
+    compareSalesQuantities(target, 0) < 0 ||
+    compareSalesQuantities(target, line.outstanding) > 0
+  )
+    fail("STOCK_UNAVAILABLE");
+  return { line, delta, components: fulfilmentPositions(line, delta) };
+}
+
+export async function bookOrderReservations(
+  tx: DbTx,
+  s: Scope,
+  order: Pick<Awaited<ReturnType<typeof orderView>>, "id" | "destination">,
+  changes: ReturnType<typeof planOrderReservation>[],
+  operation: {
+    prefix: string;
+    requestHash: string;
+    receipt?: { key: string; value: Prisma.InputJsonValue };
+  },
+) {
+  const items = await regulatoryItems(
+    tx,
+    s,
+    changes
+      .filter(({ delta }) => compareSalesQuantities(delta, 0) > 0)
+      .map(({ line, delta }) => ({ line, quantity: delta })),
+  );
+  if (items.length)
+    await assertProductOperation(tx, s, {
+      action: "reserve",
+      items,
+      destinationCountry: order.destination?.country ?? null,
+      reference: { kind: "order", id: order.id },
+    });
+  if (changes.some(({ line }) => line.setSnapshot))
+    await enableSetSalesWrites(tx);
+
+  // The project transaction serializes the whole booking. Apply decreases
+  // first so existing batch callers can reallocate stock between their lines.
+  changes.sort(
+    (a, b) =>
+      compareSalesQuantities(a.delta, b.delta) ||
+      a.line.id.localeCompare(b.line.id),
+  );
+  let receipt = operation.receipt;
+  for (const { line, delta, components } of changes) {
+    // Even a no-op consumes the request key in the Inventory journal.
+    for (const component of delta ? components : components.slice(0, 1)) {
+      await applyStockDelta(tx, s, {
+        itemId: component.itemId,
+        externalKey: receipt?.key ?? operation.prefix + component.key,
+        requestHash: operation.requestHash,
+        kind:
+          compareSalesQuantities(delta, 0) > 0 ? "reservation" : "cancellation",
+        delta: 0,
+        reservedDelta: component.quantity,
+        reason: order.id,
+        ...(receipt && { reservationReceipt: receipt.value }),
+      });
+      receipt = undefined;
+    }
+    if (delta) {
+      await tx.financeSaleLine.update({
+        where: { id: line.id },
+        data: { reserved: { increment: salesQuantityDecimal(delta) } },
+      });
+    }
+  }
+}
 
 export async function reserve(
   tx: DbTx,
@@ -1231,68 +1304,15 @@ export async function reserve(
       order.lines.find(({ id }) => id === p.lineId.toLowerCase()) ?? null,
     );
     if (!physicalLine(line)) fail("SERVICE_RESERVATION_NOT_REQUIRED");
-    let delta = p.quantity;
-    if ("expectedReserved" in p) {
-      if (!line.setSnapshot) fail("SET_RESERVATION_REQUIRED");
-      if (compareSalesQuantities(line.reserved, p.expectedReserved) !== 0)
-        fail("SET_RESERVATION_CHANGED");
-      delta = subtractSalesQuantities(delta, line.reserved);
-    }
-    if (
-      compareSalesQuantities(
-        delta,
-        subtractSalesQuantities(line.outstanding, line.reserved),
-      ) > 0
-    )
-      fail("STOCK_UNAVAILABLE");
-    return { line, delta, components: fulfilmentPositions(line, delta) };
+    if (!("expectedReserved" in p)) return planOrderReservation(line, p.quantity);
+    if (compareSalesQuantities(line.reserved, p.expectedReserved) !== 0)
+      fail(line.setSnapshot ? "SET_RESERVATION_CHANGED" : "RESERVATION_CHANGED");
+    return planOrderReservation(line, subtractSalesQuantities(p.quantity, line.reserved));
   });
-  const items = await regulatoryItems(
-    tx,
-    s,
-    changes
-      .filter(({ delta }) => compareSalesQuantities(delta, 0) > 0)
-      .map(({ line, delta }) => ({ line, quantity: delta })),
-  );
-  if (items.length)
-    await assertProductOperation(tx, s, {
-      action: "reserve",
-      items,
-      destinationCountry: order.destination?.country ?? null,
-      reference: { kind: "order", id: orderId },
-    });
-  if (changes.some(({ line }) => line.setSnapshot))
-    await enableSetSalesWrites(tx);
-  // Release first so an amendment can move units between lines of the same
-  // order. The project lock already serializes this complete stock transaction.
-  changes.sort(
-    (a, b) =>
-      compareSalesQuantities(a.delta, b.delta) ||
-      a.line.id.localeCompare(b.line.id),
-  );
-  for (const { line, delta, components } of changes) {
-    // A no-op target still consumes its idempotency key in the stock ledger.
-    for (const component of delta ? components : components.slice(0, 1)) {
-      await applyStockDelta(tx, s, {
-        itemId: component.itemId,
-        externalKey: prefix + component.key,
-        requestHash,
-        kind:
-          compareSalesQuantities(delta, 0) > 0 ? "reservation" : "cancellation",
-        delta: 0,
-        reservedDelta: component.quantity,
-        reason: orderId,
-      });
-    }
-    if (delta) {
-      await tx.financeSaleLine.update({
-        where: { id: line.id },
-        data: { reserved: { increment: salesQuantityDecimal(delta) } },
-      });
-    }
-  }
+  await bookOrderReservations(tx, s, order, changes, { prefix, requestHash });
   return orderView(tx, s, orderId);
 }
+
 export const deliveryInput = z.strictObject({
   externalKey: key,
   deliveredOn: day,
