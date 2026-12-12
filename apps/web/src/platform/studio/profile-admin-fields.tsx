@@ -347,6 +347,12 @@ const policyLabels: Record<
   tabOrder: ["Tabs verschieben", "Reorder tabs"],
   customGroups: ["Eigene Gruppen und Tabs", "Personal groups and tabs"],
   profileChoice: ["Profil wechseln", "Change profile"],
+  widgetPosition: ["Widgets positionieren", "Reorder widgets"],
+  widgetSize: ["Widget-Größe ändern", "Resize widgets"],
+  widgetSelection: ["Widgets auswählen", "Choose widgets"],
+  widgetConfig: ["Widgets konfigurieren", "Configure widgets"],
+  dashboardSections: ["Dashboard-Abschnitte bearbeiten", "Edit dashboard sections"],
+  globalPlacement: ["Widgets auf der Startseite platzieren", "Place widgets on project home"],
 };
 
 export function profilePolicyLabel(
@@ -372,12 +378,15 @@ export function ProfilePolicyFields({
   const id = useId();
   const l: Translator = (de, en) => (locale === "de" ? de : en);
   const [locks, setLocks] = useState((policy.lockedNodeIds ?? []).join(", "));
+  const dashboardSetting = (key: string) =>
+    key.startsWith("widget") || key === "dashboardSections" || key === "globalPlacement";
   const keys = studioProfilePolicyKeys.filter(
     (key) =>
       !kind ||
       (kind === "table"
         ? key.startsWith("table")
-        : !key.startsWith("table") && key !== "profileChoice"),
+        : kind === "dashboard" ? dashboardSetting(key)
+          : !key.startsWith("table") && !dashboardSetting(key) && key !== "profileChoice"),
   );
   return (
     <fieldset className={styles.form} disabled={!editable}>

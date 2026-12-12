@@ -9,6 +9,7 @@ import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
   studioProfileDocumentSchema,
   studioProfileViewSchema,
+  studioProfileViewKindSchema,
   type StudioProfileView,
 } from "../../../../../packages/studio/src/profile.ts";
 import { workspaceOwnerFor } from "../administration/authz.ts";
@@ -17,6 +18,8 @@ import { enabledModules } from "../modules/enforcement.ts";
 import { DomainError } from "../shared.ts";
 import { scopeFor } from "../tenancy/auth.ts";
 import { STUDIO_ADMIN } from "../tenancy/permissions.ts";
+import { dashboardAccess } from "./dashboard-access.ts";
+import { checkedDashboardLayout, projectDashboardLayout } from "./dashboard-projection.ts";
 import { studioDesignerEntitled } from "./access.ts";
 import {
   contract,
@@ -40,24 +43,21 @@ import {
   readStudioProfile,
   readStudioProfileMembers,
   readStudioProfilePinnedLayout,
+  type ValidateProfileView,
 } from "./profile-store.ts";
 
 export type StudioProfileCatalogView = {
   key: string;
   /** Stable table ID for the existing designer when different from its view key. */
   id?: string;
-  kind: "form" | "table";
+  kind: StudioProfileView["kind"];
   module: string;
   label: { en: string; de: string };
 };
 
 type ProfileRegistry = {
   readableCatalog(tx: DbTx, scope: Scope): Promise<StudioProfileCatalogView[]>;
-  validateProfileView(
-    tx: DbTx,
-    scope: Scope,
-    entry: StudioProfileView,
-  ): Promise<void>;
+  validateProfileView: ValidateProfileView;
 };
 
 const prefix = "/api/projects/:projectId/studio/profiles";
@@ -101,7 +101,7 @@ const catalogShape = z.object({
     z.object({
       key: z.string(),
       id: z.string().optional(),
-      kind: z.enum(["form", "table"]),
+      kind: studioProfileViewKindSchema,
       module: z.string(),
       label: z.object({ en: z.string(), de: z.string() }),
       layoutId: z.uuid().nullable(),
@@ -130,7 +130,7 @@ const exportInput = z.strictObject({
 const applyInput = z.strictObject({ name: nameInput.optional() });
 const candidateInput = z.strictObject({
   viewKey: z.string(),
-  kind: z.enum(["form", "table"]),
+  kind: studioProfileViewKindSchema,
   layoutId: z.uuid(),
   revision: z.coerce.number().int().positive().max(2147483647),
 });
@@ -268,6 +268,15 @@ export function registerStudioProfileAdminRoutes(
         const stored = await readStudioProfilePinnedLayout(tx, scope, entry);
         if (!stored) throw new DomainError("NOT_FOUND", 404);
         await validateProfileView(tx, scope, entry);
+        if (entry.kind === "dashboard" && stored.configuration !== null) {
+          const access = await dashboardAccess(tx, scope, config);
+          return {
+            layout: projectDashboardLayout(
+              checkedDashboardLayout(entry.viewKey, stored.configuration, "stored"),
+              access.widgetsFor(entry.viewKey),
+            ),
+          };
+        }
         return { layout: stored.configuration };
       }),
   );

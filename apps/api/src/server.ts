@@ -590,7 +590,7 @@ export async function buildServer(
   registerEmailRoutes(app, auth);
   // What needs the member's attention in the project (UI restructure §4.1).
   registerAttentionRoutes(app, auth);
-  registerHomeLayoutRoutes(app, auth, config.ORBIT_HOME_WIDGETS === "true");
+  registerHomeLayoutRoutes(app, auth, config);
   registerErpFavoriteRoutes(app, auth);
   registerTaskRoutes(app, auth);
   // System administration, organization settings, invitations and the
@@ -888,6 +888,7 @@ export async function buildServer(
         studioArticle: config.ORBIT_STUDIO_ARTICLE === "true",
         studioArticleFull: config.ORBIT_STUDIO_ARTICLE_FULL === "true",
         studioTables: config.ORBIT_STUDIO_TABLES === "true",
+        studioDashboards: config.ORBIT_STUDIO_DASHBOARDS === "true",
         studioProfiles: config.ORBIT_STUDIO_PROFILES === "true",
         studioQuickEdit: config.ORBIT_STUDIO_QUICK_EDIT === "true",
         studioArticleAdvanced: config.ORBIT_STUDIO_ARTICLE === "true" && config.ORBIT_STUDIO_ADVANCED === "true",

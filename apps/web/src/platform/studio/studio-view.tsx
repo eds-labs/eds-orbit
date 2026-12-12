@@ -13,6 +13,7 @@ import {
   type StudioDetail,
   type StudioPersonalDetail,
 } from "./api";
+import { dashboardProjectStudioHref } from "../dashboard/api";
 import { studioProjectHref, studioReturnHref, studioTitle } from "./paths";
 import { StudioViewList } from "./view-list";
 import { StudioTableList } from "./table-list";
@@ -30,6 +31,11 @@ const StudioDesigner = dynamic(
 
 const StudioTableDesigner = dynamic(
   () => import("./table-designer").then((module) => module.StudioTableDesigner),
+  { ssr: false, loading: () => <Loading /> },
+);
+
+const StudioDashboardAdmin = dynamic(
+  () => import("./dashboard-admin").then((module) => module.StudioDashboardAdmin),
   { ssr: false, loading: () => <Loading /> },
 );
 
@@ -54,8 +60,9 @@ export function StudioView() {
   const parts = suffix.split("/");
   const profilesEnabled = features?.studioProfiles === true;
   const profilesRoute = profilesEnabled && parts[0] === "profiles";
+  const dashboardsRoute = features?.studioDashboards === true && parts[0] === "dashboards";
   const viewKey =
-    !profilesRoute &&
+    !profilesRoute && !dashboardsRoute &&
     parts.length === 1 &&
     /^[a-z][a-z0-9.-]{0,99}$/.test(parts[0])
       ? parts[0]
@@ -79,6 +86,13 @@ export function StudioView() {
   const table = useResource<StudioTableDetail>(tablePath);
   const de = locale === "de";
   const returnTo = studioReturnHref(project.id, search.get("returnTo"));
+
+  if (dashboardsRoute && parts.length <= 2) {
+    return <StudioDashboardAdmin
+      key={project.id + ":" + suffix} projectId={project.id}
+      dashboardId={parts[1]} locale={locale} system={false}
+    />;
+  }
 
   if (
     profilesRoute &&
@@ -137,6 +151,9 @@ export function StudioView() {
   return (
     <>
       <PageHead title={studioTitle[locale]} description={project.name}>
+        {features?.studioDashboards && !suffix && <Button variant="outline" asChild>
+          <Link href={dashboardProjectStudioHref(project.id)}>Dashboards</Link>
+        </Button>}
         {profilesEnabled && project.role === "owner" && !suffix && (
           <Button variant="outline" asChild>
             <Link href={profileAdminHref(project.id)}>

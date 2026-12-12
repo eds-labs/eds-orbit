@@ -28,6 +28,7 @@ export const widgetText = (locale: Locale) =>
         unavailable: "Dieses Widget konnte nicht geladen werden.",
         saveError:
           "Das Dashboard konnte nicht gespeichert werden. Dein Entwurf bleibt geöffnet.",
+        studioConflict: "Dieses Layout wird in Orbit Studio gespeichert. Diese Ansicht kann es nicht bearbeiten.",
         conflict:
           "Das Dashboard wurde inzwischen auf einem anderen Gerät oder Tab geändert.",
         reload: "Aktuelles Layout laden und Entwurf verwerfen",
@@ -65,6 +66,7 @@ export const widgetText = (locale: Locale) =>
         unavailable: "This widget could not be loaded.",
         saveError:
           "The dashboard could not be saved. Your draft is still open.",
+        studioConflict: "This layout is stored in Orbit Studio and cannot be edited from this view.",
         conflict:
           "The dashboard has changed in another tab or on another device.",
         reload: "Load current layout and discard draft",

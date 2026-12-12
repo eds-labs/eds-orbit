@@ -196,9 +196,11 @@ export async function managementCapabilities(
       config.ORBIT_STUDIO_SUPPLIERS === "true" ||
       config.ORBIT_STUDIO_TABLES === "true" ||
       config.ORBIT_STUDIO_QUICK_EDIT === "true" ||
-      config.ORBIT_STUDIO_PROFILES === "true"
+      config.ORBIT_STUDIO_PROFILES === "true" ||
+      config.ORBIT_STUDIO_DASHBOARDS === "true"
         ? { studio: true }
         : {}),
+      ...(config.ORBIT_STUDIO_DASHBOARDS === "true" ? { studioDashboards: true } : {}),
       ...(config.ORBIT_STUDIO_PROFILES === "true" ? { studioProfiles: true } : {}),
       ...(config.ORBIT_STUDIO_TABLES === "true" ? { studioTables: true } : {}),
     },

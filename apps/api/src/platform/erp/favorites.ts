@@ -5,7 +5,6 @@ import type {
   RouteShorthandOptions,
 } from "fastify";
 import { z } from "zod";
-import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import { erpTargets } from "../../../../../packages/module-contracts/src/erp-navigation.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { registeredPermission } from "../modules/contributions.ts";
@@ -73,8 +72,7 @@ function routeOptions(body?: typeof mutation): RouteShorthandOptions {
   };
 }
 
-async function resolveAvailableTargets(tx: DbTx, scope: Scope) {
-  const modules = await enabledModules(tx, scope);
+export function availableErpTargets(scope: Scope, modules: ReadonlySet<string>) {
   return new Set<string>(
     erpTargets
       .filter(({ requirements }) =>
@@ -179,7 +177,7 @@ export function registerErpFavoriteRoutes(app: FastifyInstance, auth: Auth) {
           where,
           select: { preferences: true },
         }),
-        resolveAvailableTargets(tx, scope),
+        enabledModules(tx, scope).then((active) => availableErpTargets(scope, active)),
       ]);
       const parsed = row && stored.safeParse(row.preferences);
       if (parsed && !parsed.success)

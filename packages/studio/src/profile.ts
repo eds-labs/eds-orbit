@@ -14,6 +14,12 @@ export const studioProfilePolicyKeys = [
   "tabOrder",
   "customGroups",
   "profileChoice",
+  "widgetPosition",
+  "widgetSize",
+  "widgetSelection",
+  "widgetConfig",
+  "dashboardSections",
+  "globalPlacement",
 ] as const;
 
 const profileId = z.uuid();
@@ -32,13 +38,15 @@ export const studioProfilePolicySchema = z.strictObject({
   lockedNodeIds: lockedNodeIds.optional(),
 });
 export type StudioProfilePolicy = z.infer<typeof studioProfilePolicySchema>;
+export const studioProfileViewKindSchema = z.enum(["form", "table", "dashboard"]);
+
 export type EffectiveStudioProfilePolicy = {
   [Key in (typeof studioProfilePolicyKeys)[number]]: boolean;
 } & { lockedNodeIds: string[] };
 
 const viewFields = {
   viewKey: registryKey,
-  kind: z.enum(["form", "table"]),
+  kind: studioProfileViewKindSchema,
   policy: studioProfilePolicySchema.optional(),
 } as const;
 

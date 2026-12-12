@@ -26,13 +26,15 @@ function subscribe(listener: () => void) {
 
 const serverRevision = () => 0;
 
+export function useProfiledStudioPath(projectId: string, path: string): string;
+export function useProfiledStudioPath(projectId: string, path: string | null): string | null;
 export function useProfiledStudioPath(projectId: string, path: string | null) {
   const change = useSyncExternalStore(
     subscribe,
     () => changes.get(projectId) ?? 0,
     serverRevision,
   );
-  return path && change ? path + "?profileChange=" + change : path;
+  return path && change ? path + (path.includes("?") ? "&" : "?") + "profileChange=" + change : path;
 }
 
 export function refreshStudioProfile(projectId: string) {

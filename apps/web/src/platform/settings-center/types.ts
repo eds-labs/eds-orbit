@@ -46,6 +46,7 @@ export type ManagementFlags = {
   studio?: boolean;
   studioTables?: boolean;
   studioProfiles?: boolean;
+  studioDashboards?: boolean;
 };
 
 export type ManagementCapabilities = {

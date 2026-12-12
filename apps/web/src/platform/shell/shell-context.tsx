@@ -57,6 +57,8 @@ export type ShellContextValue = {
   modules: readonly ShellModule[];
   /** Sections of the project home contributed by enabled modules. */
   homeSections: ReadonlyArray<{ moduleId: string; component: ComponentType }>;
+  /** Only server-authorized placements are passed to this renderer lookup. */
+  dashboardRenderer?: (id: string) => ComponentType | undefined;
   /** Project Home can supply capabilities resolved by its scoped UI providers. */
   homeWidgets?: (scopedFeatures: Record<string, boolean>) => readonly HomeWidget[];
   partnerOverview?: ComponentType<{

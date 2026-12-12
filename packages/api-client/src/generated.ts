@@ -17071,6 +17071,193 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/studio/dashboards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/studio/dashboards */
+        get: operations["GET__api_projects__projectId_studio_dashboards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/dashboards/{dashboardId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/studio/dashboards/:dashboardId */
+        get: operations["GET__api_projects__projectId_studio_dashboards__dashboardId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/dashboards/{dashboardId}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/studio/dashboards/:dashboardId/versions */
+        get: operations["GET__api_projects__projectId_studio_dashboards__dashboardId_versions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/dashboards/{dashboardId}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** /api/projects/:projectId/studio/dashboards/:dashboardId/draft */
+        put: operations["PUT__api_projects__projectId_studio_dashboards__dashboardId_draft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/dashboards/{dashboardId}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/studio/dashboards/:dashboardId/publish */
+        post: operations["POST__api_projects__projectId_studio_dashboards__dashboardId_publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/dashboards/{dashboardId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/studio/dashboards/:dashboardId/restore */
+        post: operations["POST__api_projects__projectId_studio_dashboards__dashboardId_restore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/dashboards/{dashboardId}/restore-standard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/studio/dashboards/:dashboardId/restore-standard */
+        post: operations["POST__api_projects__projectId_studio_dashboards__dashboardId_restore_standard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/dashboards/{dashboardId}/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/studio/dashboards/:dashboardId/active */
+        get: operations["GET__api_projects__projectId_studio_dashboards__dashboardId_active"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/dashboards/{dashboardId}/personal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** /api/projects/:projectId/studio/dashboards/:dashboardId/personal */
+        put: operations["PUT__api_projects__projectId_studio_dashboards__dashboardId_personal"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/dashboards/{dashboardId}/personal/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/studio/dashboards/:dashboardId/personal/reset */
+        post: operations["POST__api_projects__projectId_studio_dashboards__dashboardId_personal_reset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/dashboards/{dashboardId}/personal/place": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/studio/dashboards/:dashboardId/personal/place */
+        post: operations["POST__api_projects__projectId_studio_dashboards__dashboardId_personal_place"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -192727,13 +192914,19 @@ export interface operations {
                                     tabOrder?: boolean;
                                     customGroups?: boolean;
                                     profileChoice?: boolean;
+                                    widgetPosition?: boolean;
+                                    widgetSize?: boolean;
+                                    widgetSelection?: boolean;
+                                    widgetConfig?: boolean;
+                                    dashboardSections?: boolean;
+                                    globalPlacement?: boolean;
                                     lockedNodeIds?: string[];
                                 };
                                 /** @default [] */
                                 views: ({
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -192748,6 +192941,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -192755,7 +192954,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -192770,6 +192969,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -192780,7 +192985,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -192795,6 +193000,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -192870,13 +193081,19 @@ export interface operations {
                                     tabOrder?: boolean;
                                     customGroups?: boolean;
                                     profileChoice?: boolean;
+                                    widgetPosition?: boolean;
+                                    widgetSize?: boolean;
+                                    widgetSelection?: boolean;
+                                    widgetConfig?: boolean;
+                                    dashboardSections?: boolean;
+                                    globalPlacement?: boolean;
                                     lockedNodeIds?: string[];
                                 };
                                 /** @default [] */
                                 views: ({
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -192891,6 +193108,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -192898,7 +193121,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -192913,6 +193136,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -192923,7 +193152,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -192938,6 +193167,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -193095,13 +193330,19 @@ export interface operations {
                             tabOrder?: boolean;
                             customGroups?: boolean;
                             profileChoice?: boolean;
+                            widgetPosition?: boolean;
+                            widgetSize?: boolean;
+                            widgetSelection?: boolean;
+                            widgetConfig?: boolean;
+                            dashboardSections?: boolean;
+                            globalPlacement?: boolean;
                             lockedNodeIds?: string[];
                         };
                         /** @default [] */
                         views?: ({
                             viewKey: string;
                             /** @enum {string} */
-                            kind: "form" | "table";
+                            kind: "form" | "table" | "dashboard";
                             policy?: {
                                 tableColumns?: boolean;
                                 tableOrder?: boolean;
@@ -193116,6 +193357,12 @@ export interface operations {
                                 tabOrder?: boolean;
                                 customGroups?: boolean;
                                 profileChoice?: boolean;
+                                widgetPosition?: boolean;
+                                widgetSize?: boolean;
+                                widgetSelection?: boolean;
+                                widgetConfig?: boolean;
+                                dashboardSections?: boolean;
+                                globalPlacement?: boolean;
                                 lockedNodeIds?: string[];
                             };
                             /** @enum {string} */
@@ -193123,7 +193370,7 @@ export interface operations {
                         } | {
                             viewKey: string;
                             /** @enum {string} */
-                            kind: "form" | "table";
+                            kind: "form" | "table" | "dashboard";
                             policy?: {
                                 tableColumns?: boolean;
                                 tableOrder?: boolean;
@@ -193138,6 +193385,12 @@ export interface operations {
                                 tabOrder?: boolean;
                                 customGroups?: boolean;
                                 profileChoice?: boolean;
+                                widgetPosition?: boolean;
+                                widgetSize?: boolean;
+                                widgetSelection?: boolean;
+                                widgetConfig?: boolean;
+                                dashboardSections?: boolean;
+                                globalPlacement?: boolean;
                                 lockedNodeIds?: string[];
                             };
                             /** @enum {string} */
@@ -193148,7 +193401,7 @@ export interface operations {
                         } | {
                             viewKey: string;
                             /** @enum {string} */
-                            kind: "form" | "table";
+                            kind: "form" | "table" | "dashboard";
                             policy?: {
                                 tableColumns?: boolean;
                                 tableOrder?: boolean;
@@ -193163,6 +193416,12 @@ export interface operations {
                                 tabOrder?: boolean;
                                 customGroups?: boolean;
                                 profileChoice?: boolean;
+                                widgetPosition?: boolean;
+                                widgetSize?: boolean;
+                                widgetSelection?: boolean;
+                                widgetConfig?: boolean;
+                                dashboardSections?: boolean;
+                                globalPlacement?: boolean;
                                 lockedNodeIds?: string[];
                             };
                             /** @enum {string} */
@@ -193239,13 +193498,19 @@ export interface operations {
                                     tabOrder?: boolean;
                                     customGroups?: boolean;
                                     profileChoice?: boolean;
+                                    widgetPosition?: boolean;
+                                    widgetSize?: boolean;
+                                    widgetSelection?: boolean;
+                                    widgetConfig?: boolean;
+                                    dashboardSections?: boolean;
+                                    globalPlacement?: boolean;
                                     lockedNodeIds?: string[];
                                 };
                                 /** @default [] */
                                 views: ({
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -193260,6 +193525,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -193267,7 +193538,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -193282,6 +193553,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -193292,7 +193569,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -193307,6 +193584,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -193365,13 +193648,19 @@ export interface operations {
                                     tabOrder?: boolean;
                                     customGroups?: boolean;
                                     profileChoice?: boolean;
+                                    widgetPosition?: boolean;
+                                    widgetSize?: boolean;
+                                    widgetSelection?: boolean;
+                                    widgetConfig?: boolean;
+                                    dashboardSections?: boolean;
+                                    globalPlacement?: boolean;
                                     lockedNodeIds?: string[];
                                 };
                                 /** @default [] */
                                 views: ({
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -193386,6 +193675,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -193393,7 +193688,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -193408,6 +193703,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -193418,7 +193719,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -193433,6 +193734,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -193509,13 +193816,19 @@ export interface operations {
                                     tabOrder?: boolean;
                                     customGroups?: boolean;
                                     profileChoice?: boolean;
+                                    widgetPosition?: boolean;
+                                    widgetSize?: boolean;
+                                    widgetSelection?: boolean;
+                                    widgetConfig?: boolean;
+                                    dashboardSections?: boolean;
+                                    globalPlacement?: boolean;
                                     lockedNodeIds?: string[];
                                 };
                                 /** @default [] */
                                 views: ({
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -193530,6 +193843,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -193537,7 +193856,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -193552,6 +193871,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -193562,7 +193887,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -193577,6 +193902,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -193635,13 +193966,19 @@ export interface operations {
                                     tabOrder?: boolean;
                                     customGroups?: boolean;
                                     profileChoice?: boolean;
+                                    widgetPosition?: boolean;
+                                    widgetSize?: boolean;
+                                    widgetSelection?: boolean;
+                                    widgetConfig?: boolean;
+                                    dashboardSections?: boolean;
+                                    globalPlacement?: boolean;
                                     lockedNodeIds?: string[];
                                 };
                                 /** @default [] */
                                 views: ({
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -193656,6 +193993,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -193663,7 +194006,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -193678,6 +194021,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -193688,7 +194037,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -193703,6 +194052,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -193824,7 +194179,7 @@ export interface operations {
                             key: string;
                             id?: string;
                             /** @enum {string} */
-                            kind: "form" | "table";
+                            kind: "form" | "table" | "dashboard";
                             module: string;
                             label: {
                                 en: string;
@@ -193860,7 +194215,7 @@ export interface operations {
                             key: string;
                             id?: string;
                             /** @enum {string} */
-                            kind: "form" | "table";
+                            kind: "form" | "table" | "dashboard";
                             module: string;
                             label: {
                                 en: string;
@@ -193975,7 +194330,7 @@ export interface operations {
         parameters: {
             query: {
                 viewKey: string;
-                kind: "form" | "table";
+                kind: "form" | "table" | "dashboard";
                 layoutId: string;
                 revision: number;
             };
@@ -194174,13 +194529,19 @@ export interface operations {
                                     tabOrder?: boolean;
                                     customGroups?: boolean;
                                     profileChoice?: boolean;
+                                    widgetPosition?: boolean;
+                                    widgetSize?: boolean;
+                                    widgetSelection?: boolean;
+                                    widgetConfig?: boolean;
+                                    dashboardSections?: boolean;
+                                    globalPlacement?: boolean;
                                     lockedNodeIds?: string[];
                                 };
                                 /** @default [] */
                                 views: ({
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -194195,6 +194556,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -194202,7 +194569,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -194217,6 +194584,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -194227,7 +194600,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -194242,6 +194615,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -194300,13 +194679,19 @@ export interface operations {
                                     tabOrder?: boolean;
                                     customGroups?: boolean;
                                     profileChoice?: boolean;
+                                    widgetPosition?: boolean;
+                                    widgetSize?: boolean;
+                                    widgetSelection?: boolean;
+                                    widgetConfig?: boolean;
+                                    dashboardSections?: boolean;
+                                    globalPlacement?: boolean;
                                     lockedNodeIds?: string[];
                                 };
                                 /** @default [] */
                                 views: ({
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -194321,6 +194706,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -194328,7 +194719,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -194343,6 +194734,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -194353,7 +194750,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -194368,6 +194765,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -194444,13 +194847,19 @@ export interface operations {
                                     tabOrder?: boolean;
                                     customGroups?: boolean;
                                     profileChoice?: boolean;
+                                    widgetPosition?: boolean;
+                                    widgetSize?: boolean;
+                                    widgetSelection?: boolean;
+                                    widgetConfig?: boolean;
+                                    dashboardSections?: boolean;
+                                    globalPlacement?: boolean;
                                     lockedNodeIds?: string[];
                                 };
                                 /** @default [] */
                                 views: ({
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -194465,6 +194874,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -194472,7 +194887,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -194487,6 +194902,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -194497,7 +194918,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -194512,6 +194933,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -194570,13 +194997,19 @@ export interface operations {
                                     tabOrder?: boolean;
                                     customGroups?: boolean;
                                     profileChoice?: boolean;
+                                    widgetPosition?: boolean;
+                                    widgetSize?: boolean;
+                                    widgetSelection?: boolean;
+                                    widgetConfig?: boolean;
+                                    dashboardSections?: boolean;
+                                    globalPlacement?: boolean;
                                     lockedNodeIds?: string[];
                                 };
                                 /** @default [] */
                                 views: ({
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -194591,6 +195024,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -194598,7 +195037,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -194613,6 +195052,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -194623,7 +195068,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -194638,6 +195083,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -194806,13 +195257,19 @@ export interface operations {
                                     tabOrder?: boolean;
                                     customGroups?: boolean;
                                     profileChoice?: boolean;
+                                    widgetPosition?: boolean;
+                                    widgetSize?: boolean;
+                                    widgetSelection?: boolean;
+                                    widgetConfig?: boolean;
+                                    dashboardSections?: boolean;
+                                    globalPlacement?: boolean;
                                     lockedNodeIds?: string[];
                                 };
                                 /** @default [] */
                                 views: ({
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -194827,6 +195284,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -194834,7 +195297,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -194849,6 +195312,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -194859,7 +195328,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -194874,6 +195343,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -194943,13 +195418,19 @@ export interface operations {
                                     tabOrder?: boolean;
                                     customGroups?: boolean;
                                     profileChoice?: boolean;
+                                    widgetPosition?: boolean;
+                                    widgetSize?: boolean;
+                                    widgetSelection?: boolean;
+                                    widgetConfig?: boolean;
+                                    dashboardSections?: boolean;
+                                    globalPlacement?: boolean;
                                     lockedNodeIds?: string[];
                                 };
                                 /** @default [] */
                                 views: ({
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -194964,6 +195445,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -194971,7 +195458,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -194986,6 +195473,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -194996,7 +195489,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -195011,6 +195504,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -195165,13 +195664,19 @@ export interface operations {
                             tabOrder?: boolean;
                             customGroups?: boolean;
                             profileChoice?: boolean;
+                            widgetPosition?: boolean;
+                            widgetSize?: boolean;
+                            widgetSelection?: boolean;
+                            widgetConfig?: boolean;
+                            dashboardSections?: boolean;
+                            globalPlacement?: boolean;
                             lockedNodeIds?: string[];
                         };
                         /** @default [] */
                         views?: ({
                             viewKey: string;
                             /** @enum {string} */
-                            kind: "form" | "table";
+                            kind: "form" | "table" | "dashboard";
                             policy?: {
                                 tableColumns?: boolean;
                                 tableOrder?: boolean;
@@ -195186,6 +195691,12 @@ export interface operations {
                                 tabOrder?: boolean;
                                 customGroups?: boolean;
                                 profileChoice?: boolean;
+                                widgetPosition?: boolean;
+                                widgetSize?: boolean;
+                                widgetSelection?: boolean;
+                                widgetConfig?: boolean;
+                                dashboardSections?: boolean;
+                                globalPlacement?: boolean;
                                 lockedNodeIds?: string[];
                             };
                             /** @enum {string} */
@@ -195193,7 +195704,7 @@ export interface operations {
                         } | {
                             viewKey: string;
                             /** @enum {string} */
-                            kind: "form" | "table";
+                            kind: "form" | "table" | "dashboard";
                             policy?: {
                                 tableColumns?: boolean;
                                 tableOrder?: boolean;
@@ -195208,6 +195719,12 @@ export interface operations {
                                 tabOrder?: boolean;
                                 customGroups?: boolean;
                                 profileChoice?: boolean;
+                                widgetPosition?: boolean;
+                                widgetSize?: boolean;
+                                widgetSelection?: boolean;
+                                widgetConfig?: boolean;
+                                dashboardSections?: boolean;
+                                globalPlacement?: boolean;
                                 lockedNodeIds?: string[];
                             };
                             /** @enum {string} */
@@ -195218,7 +195735,7 @@ export interface operations {
                         } | {
                             viewKey: string;
                             /** @enum {string} */
-                            kind: "form" | "table";
+                            kind: "form" | "table" | "dashboard";
                             policy?: {
                                 tableColumns?: boolean;
                                 tableOrder?: boolean;
@@ -195233,6 +195750,12 @@ export interface operations {
                                 tabOrder?: boolean;
                                 customGroups?: boolean;
                                 profileChoice?: boolean;
+                                widgetPosition?: boolean;
+                                widgetSize?: boolean;
+                                widgetSelection?: boolean;
+                                widgetConfig?: boolean;
+                                dashboardSections?: boolean;
+                                globalPlacement?: boolean;
                                 lockedNodeIds?: string[];
                             };
                             /** @enum {string} */
@@ -195310,13 +195833,19 @@ export interface operations {
                                     tabOrder?: boolean;
                                     customGroups?: boolean;
                                     profileChoice?: boolean;
+                                    widgetPosition?: boolean;
+                                    widgetSize?: boolean;
+                                    widgetSelection?: boolean;
+                                    widgetConfig?: boolean;
+                                    dashboardSections?: boolean;
+                                    globalPlacement?: boolean;
                                     lockedNodeIds?: string[];
                                 };
                                 /** @default [] */
                                 views: ({
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -195331,6 +195860,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -195338,7 +195873,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -195353,6 +195888,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -195363,7 +195904,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -195378,6 +195919,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -195436,13 +195983,19 @@ export interface operations {
                                     tabOrder?: boolean;
                                     customGroups?: boolean;
                                     profileChoice?: boolean;
+                                    widgetPosition?: boolean;
+                                    widgetSize?: boolean;
+                                    widgetSelection?: boolean;
+                                    widgetConfig?: boolean;
+                                    dashboardSections?: boolean;
+                                    globalPlacement?: boolean;
                                     lockedNodeIds?: string[];
                                 };
                                 /** @default [] */
                                 views: ({
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -195457,6 +196010,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -195464,7 +196023,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -195479,6 +196038,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -195489,7 +196054,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -195504,6 +196069,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -195580,13 +196151,19 @@ export interface operations {
                                     tabOrder?: boolean;
                                     customGroups?: boolean;
                                     profileChoice?: boolean;
+                                    widgetPosition?: boolean;
+                                    widgetSize?: boolean;
+                                    widgetSelection?: boolean;
+                                    widgetConfig?: boolean;
+                                    dashboardSections?: boolean;
+                                    globalPlacement?: boolean;
                                     lockedNodeIds?: string[];
                                 };
                                 /** @default [] */
                                 views: ({
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -195601,6 +196178,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -195608,7 +196191,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -195623,6 +196206,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -195633,7 +196222,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -195648,6 +196237,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -195706,13 +196301,19 @@ export interface operations {
                                     tabOrder?: boolean;
                                     customGroups?: boolean;
                                     profileChoice?: boolean;
+                                    widgetPosition?: boolean;
+                                    widgetSize?: boolean;
+                                    widgetSelection?: boolean;
+                                    widgetConfig?: boolean;
+                                    dashboardSections?: boolean;
+                                    globalPlacement?: boolean;
                                     lockedNodeIds?: string[];
                                 };
                                 /** @default [] */
                                 views: ({
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -195727,6 +196328,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -195734,7 +196341,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -195749,6 +196356,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -195759,7 +196372,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -195774,6 +196387,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -195954,13 +196573,19 @@ export interface operations {
                                     tabOrder?: boolean;
                                     customGroups?: boolean;
                                     profileChoice?: boolean;
+                                    widgetPosition?: boolean;
+                                    widgetSize?: boolean;
+                                    widgetSelection?: boolean;
+                                    widgetConfig?: boolean;
+                                    dashboardSections?: boolean;
+                                    globalPlacement?: boolean;
                                     lockedNodeIds?: string[];
                                 };
                                 /** @default [] */
                                 views: ({
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -195975,6 +196600,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -195982,7 +196613,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -195997,6 +196628,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -196007,7 +196644,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -196022,6 +196659,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -196080,13 +196723,19 @@ export interface operations {
                                     tabOrder?: boolean;
                                     customGroups?: boolean;
                                     profileChoice?: boolean;
+                                    widgetPosition?: boolean;
+                                    widgetSize?: boolean;
+                                    widgetSelection?: boolean;
+                                    widgetConfig?: boolean;
+                                    dashboardSections?: boolean;
+                                    globalPlacement?: boolean;
                                     lockedNodeIds?: string[];
                                 };
                                 /** @default [] */
                                 views: ({
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -196101,6 +196750,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -196108,7 +196763,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -196123,6 +196778,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -196133,7 +196794,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -196148,6 +196809,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -196224,13 +196891,19 @@ export interface operations {
                                     tabOrder?: boolean;
                                     customGroups?: boolean;
                                     profileChoice?: boolean;
+                                    widgetPosition?: boolean;
+                                    widgetSize?: boolean;
+                                    widgetSelection?: boolean;
+                                    widgetConfig?: boolean;
+                                    dashboardSections?: boolean;
+                                    globalPlacement?: boolean;
                                     lockedNodeIds?: string[];
                                 };
                                 /** @default [] */
                                 views: ({
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -196245,6 +196918,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -196252,7 +196931,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -196267,6 +196946,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -196277,7 +196962,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -196292,6 +196977,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -196350,13 +197041,19 @@ export interface operations {
                                     tabOrder?: boolean;
                                     customGroups?: boolean;
                                     profileChoice?: boolean;
+                                    widgetPosition?: boolean;
+                                    widgetSize?: boolean;
+                                    widgetSelection?: boolean;
+                                    widgetConfig?: boolean;
+                                    dashboardSections?: boolean;
+                                    globalPlacement?: boolean;
                                     lockedNodeIds?: string[];
                                 };
                                 /** @default [] */
                                 views: ({
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -196371,6 +197068,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -196378,7 +197081,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -196393,6 +197096,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -196403,7 +197112,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -196418,6 +197127,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -196598,13 +197313,19 @@ export interface operations {
                                     tabOrder?: boolean;
                                     customGroups?: boolean;
                                     profileChoice?: boolean;
+                                    widgetPosition?: boolean;
+                                    widgetSize?: boolean;
+                                    widgetSelection?: boolean;
+                                    widgetConfig?: boolean;
+                                    dashboardSections?: boolean;
+                                    globalPlacement?: boolean;
                                     lockedNodeIds?: string[];
                                 };
                                 /** @default [] */
                                 views: ({
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -196619,6 +197340,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -196626,7 +197353,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -196641,6 +197368,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -196651,7 +197384,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -196666,6 +197399,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -196724,13 +197463,19 @@ export interface operations {
                                     tabOrder?: boolean;
                                     customGroups?: boolean;
                                     profileChoice?: boolean;
+                                    widgetPosition?: boolean;
+                                    widgetSize?: boolean;
+                                    widgetSelection?: boolean;
+                                    widgetConfig?: boolean;
+                                    dashboardSections?: boolean;
+                                    globalPlacement?: boolean;
                                     lockedNodeIds?: string[];
                                 };
                                 /** @default [] */
                                 views: ({
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -196745,6 +197490,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -196752,7 +197503,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -196767,6 +197518,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -196777,7 +197534,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -196792,6 +197549,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -196868,13 +197631,19 @@ export interface operations {
                                     tabOrder?: boolean;
                                     customGroups?: boolean;
                                     profileChoice?: boolean;
+                                    widgetPosition?: boolean;
+                                    widgetSize?: boolean;
+                                    widgetSelection?: boolean;
+                                    widgetConfig?: boolean;
+                                    dashboardSections?: boolean;
+                                    globalPlacement?: boolean;
                                     lockedNodeIds?: string[];
                                 };
                                 /** @default [] */
                                 views: ({
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -196889,6 +197658,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -196896,7 +197671,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -196911,6 +197686,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -196921,7 +197702,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -196936,6 +197717,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -196994,13 +197781,19 @@ export interface operations {
                                     tabOrder?: boolean;
                                     customGroups?: boolean;
                                     profileChoice?: boolean;
+                                    widgetPosition?: boolean;
+                                    widgetSize?: boolean;
+                                    widgetSelection?: boolean;
+                                    widgetConfig?: boolean;
+                                    dashboardSections?: boolean;
+                                    globalPlacement?: boolean;
                                     lockedNodeIds?: string[];
                                 };
                                 /** @default [] */
                                 views: ({
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -197015,6 +197808,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -197022,7 +197821,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -197037,6 +197836,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -197047,7 +197852,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -197062,6 +197867,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -197243,13 +198054,19 @@ export interface operations {
                                     tabOrder?: boolean;
                                     customGroups?: boolean;
                                     profileChoice?: boolean;
+                                    widgetPosition?: boolean;
+                                    widgetSize?: boolean;
+                                    widgetSelection?: boolean;
+                                    widgetConfig?: boolean;
+                                    dashboardSections?: boolean;
+                                    globalPlacement?: boolean;
                                     lockedNodeIds?: string[];
                                 };
                                 /** @default [] */
                                 views: ({
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -197264,6 +198081,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -197271,7 +198094,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -197286,6 +198109,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -197296,7 +198125,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -197311,6 +198140,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -197369,13 +198204,19 @@ export interface operations {
                                     tabOrder?: boolean;
                                     customGroups?: boolean;
                                     profileChoice?: boolean;
+                                    widgetPosition?: boolean;
+                                    widgetSize?: boolean;
+                                    widgetSelection?: boolean;
+                                    widgetConfig?: boolean;
+                                    dashboardSections?: boolean;
+                                    globalPlacement?: boolean;
                                     lockedNodeIds?: string[];
                                 };
                                 /** @default [] */
                                 views: ({
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -197390,6 +198231,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -197397,7 +198244,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -197412,6 +198259,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -197422,7 +198275,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -197437,6 +198290,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -197513,13 +198372,19 @@ export interface operations {
                                     tabOrder?: boolean;
                                     customGroups?: boolean;
                                     profileChoice?: boolean;
+                                    widgetPosition?: boolean;
+                                    widgetSize?: boolean;
+                                    widgetSelection?: boolean;
+                                    widgetConfig?: boolean;
+                                    dashboardSections?: boolean;
+                                    globalPlacement?: boolean;
                                     lockedNodeIds?: string[];
                                 };
                                 /** @default [] */
                                 views: ({
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -197534,6 +198399,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -197541,7 +198412,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -197556,6 +198427,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -197566,7 +198443,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -197581,6 +198458,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -197639,13 +198522,19 @@ export interface operations {
                                     tabOrder?: boolean;
                                     customGroups?: boolean;
                                     profileChoice?: boolean;
+                                    widgetPosition?: boolean;
+                                    widgetSize?: boolean;
+                                    widgetSelection?: boolean;
+                                    widgetConfig?: boolean;
+                                    dashboardSections?: boolean;
+                                    globalPlacement?: boolean;
                                     lockedNodeIds?: string[];
                                 };
                                 /** @default [] */
                                 views: ({
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -197660,6 +198549,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -197667,7 +198562,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -197682,6 +198577,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -197692,7 +198593,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -197707,6 +198608,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -197888,13 +198795,19 @@ export interface operations {
                                     tabOrder?: boolean;
                                     customGroups?: boolean;
                                     profileChoice?: boolean;
+                                    widgetPosition?: boolean;
+                                    widgetSize?: boolean;
+                                    widgetSelection?: boolean;
+                                    widgetConfig?: boolean;
+                                    dashboardSections?: boolean;
+                                    globalPlacement?: boolean;
                                     lockedNodeIds?: string[];
                                 };
                                 /** @default [] */
                                 views: ({
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -197909,6 +198822,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -197916,7 +198835,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -197931,6 +198850,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -197941,7 +198866,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -197956,6 +198881,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -198014,13 +198945,19 @@ export interface operations {
                                     tabOrder?: boolean;
                                     customGroups?: boolean;
                                     profileChoice?: boolean;
+                                    widgetPosition?: boolean;
+                                    widgetSize?: boolean;
+                                    widgetSelection?: boolean;
+                                    widgetConfig?: boolean;
+                                    dashboardSections?: boolean;
+                                    globalPlacement?: boolean;
                                     lockedNodeIds?: string[];
                                 };
                                 /** @default [] */
                                 views: ({
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -198035,6 +198972,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -198042,7 +198985,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -198057,6 +199000,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -198067,7 +199016,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -198082,6 +199031,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -198158,13 +199113,19 @@ export interface operations {
                                     tabOrder?: boolean;
                                     customGroups?: boolean;
                                     profileChoice?: boolean;
+                                    widgetPosition?: boolean;
+                                    widgetSize?: boolean;
+                                    widgetSelection?: boolean;
+                                    widgetConfig?: boolean;
+                                    dashboardSections?: boolean;
+                                    globalPlacement?: boolean;
                                     lockedNodeIds?: string[];
                                 };
                                 /** @default [] */
                                 views: ({
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -198179,6 +199140,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -198186,7 +199153,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -198201,6 +199168,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -198211,7 +199184,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -198226,6 +199199,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -198284,13 +199263,19 @@ export interface operations {
                                     tabOrder?: boolean;
                                     customGroups?: boolean;
                                     profileChoice?: boolean;
+                                    widgetPosition?: boolean;
+                                    widgetSize?: boolean;
+                                    widgetSelection?: boolean;
+                                    widgetConfig?: boolean;
+                                    dashboardSections?: boolean;
+                                    globalPlacement?: boolean;
                                     lockedNodeIds?: string[];
                                 };
                                 /** @default [] */
                                 views: ({
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -198305,6 +199290,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -198312,7 +199303,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -198327,6 +199318,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -198337,7 +199334,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -198352,6 +199349,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -198799,13 +199802,19 @@ export interface operations {
                                     tabOrder?: boolean;
                                     customGroups?: boolean;
                                     profileChoice?: boolean;
+                                    widgetPosition?: boolean;
+                                    widgetSize?: boolean;
+                                    widgetSelection?: boolean;
+                                    widgetConfig?: boolean;
+                                    dashboardSections?: boolean;
+                                    globalPlacement?: boolean;
                                     lockedNodeIds?: string[];
                                 };
                                 /** @default [] */
                                 views: ({
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -198820,6 +199829,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -198827,7 +199842,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -198842,6 +199857,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -198852,7 +199873,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -198867,6 +199888,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -198925,13 +199952,19 @@ export interface operations {
                                     tabOrder?: boolean;
                                     customGroups?: boolean;
                                     profileChoice?: boolean;
+                                    widgetPosition?: boolean;
+                                    widgetSize?: boolean;
+                                    widgetSelection?: boolean;
+                                    widgetConfig?: boolean;
+                                    dashboardSections?: boolean;
+                                    globalPlacement?: boolean;
                                     lockedNodeIds?: string[];
                                 };
                                 /** @default [] */
                                 views: ({
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -198946,6 +199979,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -198953,7 +199992,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -198968,6 +200007,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -198978,7 +200023,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -198993,6 +200038,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -199069,13 +200120,19 @@ export interface operations {
                                     tabOrder?: boolean;
                                     customGroups?: boolean;
                                     profileChoice?: boolean;
+                                    widgetPosition?: boolean;
+                                    widgetSize?: boolean;
+                                    widgetSelection?: boolean;
+                                    widgetConfig?: boolean;
+                                    dashboardSections?: boolean;
+                                    globalPlacement?: boolean;
                                     lockedNodeIds?: string[];
                                 };
                                 /** @default [] */
                                 views: ({
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -199090,6 +200147,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -199097,7 +200160,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -199112,6 +200175,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -199122,7 +200191,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -199137,6 +200206,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -199195,13 +200270,19 @@ export interface operations {
                                     tabOrder?: boolean;
                                     customGroups?: boolean;
                                     profileChoice?: boolean;
+                                    widgetPosition?: boolean;
+                                    widgetSize?: boolean;
+                                    widgetSelection?: boolean;
+                                    widgetConfig?: boolean;
+                                    dashboardSections?: boolean;
+                                    globalPlacement?: boolean;
                                     lockedNodeIds?: string[];
                                 };
                                 /** @default [] */
                                 views: ({
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -199216,6 +200297,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -199223,7 +200310,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -199238,6 +200325,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -199248,7 +200341,7 @@ export interface operations {
                                 } | {
                                     viewKey: string;
                                     /** @enum {string} */
-                                    kind: "form" | "table";
+                                    kind: "form" | "table" | "dashboard";
                                     policy?: {
                                         tableColumns?: boolean;
                                         tableOrder?: boolean;
@@ -199263,6 +200356,12 @@ export interface operations {
                                         tabOrder?: boolean;
                                         customGroups?: boolean;
                                         profileChoice?: boolean;
+                                        widgetPosition?: boolean;
+                                        widgetSize?: boolean;
+                                        widgetSelection?: boolean;
+                                        widgetConfig?: boolean;
+                                        dashboardSections?: boolean;
+                                        globalPlacement?: boolean;
                                         lockedNodeIds?: string[];
                                     };
                                     /** @enum {string} */
@@ -199541,6 +200640,2366 @@ export interface operations {
                             name: string;
                         }[];
                         selected: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_studio_dashboards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        dashboards: {
+                            id: string;
+                            permissions: {
+                                view: boolean;
+                                edit: boolean;
+                                publish: boolean;
+                                restore: boolean;
+                                admin: boolean;
+                            };
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        dashboards: {
+                            id: string;
+                            permissions: {
+                                view: boolean;
+                                edit: boolean;
+                                publish: boolean;
+                                restore: boolean;
+                                admin: boolean;
+                            };
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_studio_dashboards__dashboardId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                dashboardId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        dashboardId: string;
+                        permissions: {
+                            view: boolean;
+                            edit: boolean;
+                            publish: boolean;
+                            restore: boolean;
+                            admin: boolean;
+                        };
+                        standardLayout: {
+                            [key: string]: unknown;
+                        };
+                        availableWidgetIds: string[];
+                        layoutId: string | null;
+                        revision: number;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        dashboardId: string;
+                        permissions: {
+                            view: boolean;
+                            edit: boolean;
+                            publish: boolean;
+                            restore: boolean;
+                            admin: boolean;
+                        };
+                        standardLayout: {
+                            [key: string]: unknown;
+                        };
+                        availableWidgetIds: string[];
+                        layoutId: string | null;
+                        revision: number;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_studio_dashboards__dashboardId_versions: {
+        parameters: {
+            query?: {
+                beforeRevision?: number;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                dashboardId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        versions: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: null | string;
+                            publishedAt: string | null;
+                        }[];
+                        nextBeforeRevision: number | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        versions: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: null | string;
+                            publishedAt: string | null;
+                        }[];
+                        nextBeforeRevision: number | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PUT__api_projects__projectId_studio_dashboards__dashboardId_draft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                dashboardId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    layout: {
+                        [key: string]: unknown;
+                    };
+                    expectedRevision: number;
+                    name?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        dashboardId: string;
+                        permissions: {
+                            view: boolean;
+                            edit: boolean;
+                            publish: boolean;
+                            restore: boolean;
+                            admin: boolean;
+                        };
+                        standardLayout: {
+                            [key: string]: unknown;
+                        };
+                        availableWidgetIds: string[];
+                        layoutId: string | null;
+                        revision: number;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        dashboardId: string;
+                        permissions: {
+                            view: boolean;
+                            edit: boolean;
+                            publish: boolean;
+                            restore: boolean;
+                            admin: boolean;
+                        };
+                        standardLayout: {
+                            [key: string]: unknown;
+                        };
+                        availableWidgetIds: string[];
+                        layoutId: string | null;
+                        revision: number;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_studio_dashboards__dashboardId_publish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                dashboardId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedRevision: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        dashboardId: string;
+                        permissions: {
+                            view: boolean;
+                            edit: boolean;
+                            publish: boolean;
+                            restore: boolean;
+                            admin: boolean;
+                        };
+                        standardLayout: {
+                            [key: string]: unknown;
+                        };
+                        availableWidgetIds: string[];
+                        layoutId: string | null;
+                        revision: number;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        dashboardId: string;
+                        permissions: {
+                            view: boolean;
+                            edit: boolean;
+                            publish: boolean;
+                            restore: boolean;
+                            admin: boolean;
+                        };
+                        standardLayout: {
+                            [key: string]: unknown;
+                        };
+                        availableWidgetIds: string[];
+                        layoutId: string | null;
+                        revision: number;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_studio_dashboards__dashboardId_restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                dashboardId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedRevision: number;
+                    revision: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        dashboardId: string;
+                        permissions: {
+                            view: boolean;
+                            edit: boolean;
+                            publish: boolean;
+                            restore: boolean;
+                            admin: boolean;
+                        };
+                        standardLayout: {
+                            [key: string]: unknown;
+                        };
+                        availableWidgetIds: string[];
+                        layoutId: string | null;
+                        revision: number;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        dashboardId: string;
+                        permissions: {
+                            view: boolean;
+                            edit: boolean;
+                            publish: boolean;
+                            restore: boolean;
+                            admin: boolean;
+                        };
+                        standardLayout: {
+                            [key: string]: unknown;
+                        };
+                        availableWidgetIds: string[];
+                        layoutId: string | null;
+                        revision: number;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_studio_dashboards__dashboardId_restore_standard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                dashboardId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedRevision: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        dashboardId: string;
+                        permissions: {
+                            view: boolean;
+                            edit: boolean;
+                            publish: boolean;
+                            restore: boolean;
+                            admin: boolean;
+                        };
+                        standardLayout: {
+                            [key: string]: unknown;
+                        };
+                        availableWidgetIds: string[];
+                        layoutId: string | null;
+                        revision: number;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        dashboardId: string;
+                        permissions: {
+                            view: boolean;
+                            edit: boolean;
+                            publish: boolean;
+                            restore: boolean;
+                            admin: boolean;
+                        };
+                        standardLayout: {
+                            [key: string]: unknown;
+                        };
+                        availableWidgetIds: string[];
+                        layoutId: string | null;
+                        revision: number;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_studio_dashboards__dashboardId_active: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                dashboardId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        layout: {
+                            [key: string]: unknown;
+                        };
+                        availableWidgetIds: string[];
+                        canEdit: boolean;
+                        canEditPersonal: boolean;
+                        policy: {
+                            widgetPosition: boolean;
+                            widgetSize: boolean;
+                            widgetSelection: boolean;
+                            widgetConfig: boolean;
+                            dashboardSections: boolean;
+                            globalPlacement: boolean;
+                        };
+                        profile?: {
+                            /** @enum {string} */
+                            level: "personal" | "user" | "choice" | "role" | "project-profile" | "project" | "organization" | "standard";
+                            profileId: string | null;
+                            profileName: null | string;
+                            profileRevision: number | null;
+                            layoutId: string | null;
+                            layoutRevision: number | null;
+                            policy: {
+                                tableColumns?: boolean;
+                                tableOrder?: boolean;
+                                tableWidths?: boolean;
+                                tablePinning?: boolean;
+                                tableFilters?: boolean;
+                                tableSorting?: boolean;
+                                tableViews?: boolean;
+                                personalForm?: boolean;
+                                fieldOrder?: boolean;
+                                optionalVisibility?: boolean;
+                                tabOrder?: boolean;
+                                customGroups?: boolean;
+                                profileChoice?: boolean;
+                                widgetPosition?: boolean;
+                                widgetSize?: boolean;
+                                widgetSelection?: boolean;
+                                widgetConfig?: boolean;
+                                dashboardSections?: boolean;
+                                globalPlacement?: boolean;
+                                lockedNodeIds?: string[];
+                            };
+                            diagnostics: ("conflict" | "incompatible" | "personal-incompatible" | "personal-paused")[];
+                        };
+                        personal: {
+                            revision: number;
+                            legacyRevision: number | null;
+                            baseToken: string;
+                            hasSaved: boolean;
+                            /** @enum {string} */
+                            status: "standard" | "applied" | "locked" | "incompatible";
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        layout: {
+                            [key: string]: unknown;
+                        };
+                        availableWidgetIds: string[];
+                        canEdit: boolean;
+                        canEditPersonal: boolean;
+                        policy: {
+                            widgetPosition: boolean;
+                            widgetSize: boolean;
+                            widgetSelection: boolean;
+                            widgetConfig: boolean;
+                            dashboardSections: boolean;
+                            globalPlacement: boolean;
+                        };
+                        profile?: {
+                            /** @enum {string} */
+                            level: "personal" | "user" | "choice" | "role" | "project-profile" | "project" | "organization" | "standard";
+                            profileId: string | null;
+                            profileName: null | string;
+                            profileRevision: number | null;
+                            layoutId: string | null;
+                            layoutRevision: number | null;
+                            policy: {
+                                tableColumns?: boolean;
+                                tableOrder?: boolean;
+                                tableWidths?: boolean;
+                                tablePinning?: boolean;
+                                tableFilters?: boolean;
+                                tableSorting?: boolean;
+                                tableViews?: boolean;
+                                personalForm?: boolean;
+                                fieldOrder?: boolean;
+                                optionalVisibility?: boolean;
+                                tabOrder?: boolean;
+                                customGroups?: boolean;
+                                profileChoice?: boolean;
+                                widgetPosition?: boolean;
+                                widgetSize?: boolean;
+                                widgetSelection?: boolean;
+                                widgetConfig?: boolean;
+                                dashboardSections?: boolean;
+                                globalPlacement?: boolean;
+                                lockedNodeIds?: string[];
+                            };
+                            diagnostics: ("conflict" | "incompatible" | "personal-incompatible" | "personal-paused")[];
+                        };
+                        personal: {
+                            revision: number;
+                            legacyRevision: number | null;
+                            baseToken: string;
+                            hasSaved: boolean;
+                            /** @enum {string} */
+                            status: "standard" | "applied" | "locked" | "incompatible";
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PUT__api_projects__projectId_studio_dashboards__dashboardId_personal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                dashboardId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedRevision: number;
+                    baseToken: string;
+                    layout: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        layout: {
+                            [key: string]: unknown;
+                        };
+                        availableWidgetIds: string[];
+                        canEdit: boolean;
+                        canEditPersonal: boolean;
+                        policy: {
+                            widgetPosition: boolean;
+                            widgetSize: boolean;
+                            widgetSelection: boolean;
+                            widgetConfig: boolean;
+                            dashboardSections: boolean;
+                            globalPlacement: boolean;
+                        };
+                        profile?: {
+                            /** @enum {string} */
+                            level: "personal" | "user" | "choice" | "role" | "project-profile" | "project" | "organization" | "standard";
+                            profileId: string | null;
+                            profileName: null | string;
+                            profileRevision: number | null;
+                            layoutId: string | null;
+                            layoutRevision: number | null;
+                            policy: {
+                                tableColumns?: boolean;
+                                tableOrder?: boolean;
+                                tableWidths?: boolean;
+                                tablePinning?: boolean;
+                                tableFilters?: boolean;
+                                tableSorting?: boolean;
+                                tableViews?: boolean;
+                                personalForm?: boolean;
+                                fieldOrder?: boolean;
+                                optionalVisibility?: boolean;
+                                tabOrder?: boolean;
+                                customGroups?: boolean;
+                                profileChoice?: boolean;
+                                widgetPosition?: boolean;
+                                widgetSize?: boolean;
+                                widgetSelection?: boolean;
+                                widgetConfig?: boolean;
+                                dashboardSections?: boolean;
+                                globalPlacement?: boolean;
+                                lockedNodeIds?: string[];
+                            };
+                            diagnostics: ("conflict" | "incompatible" | "personal-incompatible" | "personal-paused")[];
+                        };
+                        personal: {
+                            revision: number;
+                            legacyRevision: number | null;
+                            baseToken: string;
+                            hasSaved: boolean;
+                            /** @enum {string} */
+                            status: "standard" | "applied" | "locked" | "incompatible";
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        layout: {
+                            [key: string]: unknown;
+                        };
+                        availableWidgetIds: string[];
+                        canEdit: boolean;
+                        canEditPersonal: boolean;
+                        policy: {
+                            widgetPosition: boolean;
+                            widgetSize: boolean;
+                            widgetSelection: boolean;
+                            widgetConfig: boolean;
+                            dashboardSections: boolean;
+                            globalPlacement: boolean;
+                        };
+                        profile?: {
+                            /** @enum {string} */
+                            level: "personal" | "user" | "choice" | "role" | "project-profile" | "project" | "organization" | "standard";
+                            profileId: string | null;
+                            profileName: null | string;
+                            profileRevision: number | null;
+                            layoutId: string | null;
+                            layoutRevision: number | null;
+                            policy: {
+                                tableColumns?: boolean;
+                                tableOrder?: boolean;
+                                tableWidths?: boolean;
+                                tablePinning?: boolean;
+                                tableFilters?: boolean;
+                                tableSorting?: boolean;
+                                tableViews?: boolean;
+                                personalForm?: boolean;
+                                fieldOrder?: boolean;
+                                optionalVisibility?: boolean;
+                                tabOrder?: boolean;
+                                customGroups?: boolean;
+                                profileChoice?: boolean;
+                                widgetPosition?: boolean;
+                                widgetSize?: boolean;
+                                widgetSelection?: boolean;
+                                widgetConfig?: boolean;
+                                dashboardSections?: boolean;
+                                globalPlacement?: boolean;
+                                lockedNodeIds?: string[];
+                            };
+                            diagnostics: ("conflict" | "incompatible" | "personal-incompatible" | "personal-paused")[];
+                        };
+                        personal: {
+                            revision: number;
+                            legacyRevision: number | null;
+                            baseToken: string;
+                            hasSaved: boolean;
+                            /** @enum {string} */
+                            status: "standard" | "applied" | "locked" | "incompatible";
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_studio_dashboards__dashboardId_personal_reset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                dashboardId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedRevision: number;
+                    baseToken: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        layout: {
+                            [key: string]: unknown;
+                        };
+                        availableWidgetIds: string[];
+                        canEdit: boolean;
+                        canEditPersonal: boolean;
+                        policy: {
+                            widgetPosition: boolean;
+                            widgetSize: boolean;
+                            widgetSelection: boolean;
+                            widgetConfig: boolean;
+                            dashboardSections: boolean;
+                            globalPlacement: boolean;
+                        };
+                        profile?: {
+                            /** @enum {string} */
+                            level: "personal" | "user" | "choice" | "role" | "project-profile" | "project" | "organization" | "standard";
+                            profileId: string | null;
+                            profileName: null | string;
+                            profileRevision: number | null;
+                            layoutId: string | null;
+                            layoutRevision: number | null;
+                            policy: {
+                                tableColumns?: boolean;
+                                tableOrder?: boolean;
+                                tableWidths?: boolean;
+                                tablePinning?: boolean;
+                                tableFilters?: boolean;
+                                tableSorting?: boolean;
+                                tableViews?: boolean;
+                                personalForm?: boolean;
+                                fieldOrder?: boolean;
+                                optionalVisibility?: boolean;
+                                tabOrder?: boolean;
+                                customGroups?: boolean;
+                                profileChoice?: boolean;
+                                widgetPosition?: boolean;
+                                widgetSize?: boolean;
+                                widgetSelection?: boolean;
+                                widgetConfig?: boolean;
+                                dashboardSections?: boolean;
+                                globalPlacement?: boolean;
+                                lockedNodeIds?: string[];
+                            };
+                            diagnostics: ("conflict" | "incompatible" | "personal-incompatible" | "personal-paused")[];
+                        };
+                        personal: {
+                            revision: number;
+                            legacyRevision: number | null;
+                            baseToken: string;
+                            hasSaved: boolean;
+                            /** @enum {string} */
+                            status: "standard" | "applied" | "locked" | "incompatible";
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        layout: {
+                            [key: string]: unknown;
+                        };
+                        availableWidgetIds: string[];
+                        canEdit: boolean;
+                        canEditPersonal: boolean;
+                        policy: {
+                            widgetPosition: boolean;
+                            widgetSize: boolean;
+                            widgetSelection: boolean;
+                            widgetConfig: boolean;
+                            dashboardSections: boolean;
+                            globalPlacement: boolean;
+                        };
+                        profile?: {
+                            /** @enum {string} */
+                            level: "personal" | "user" | "choice" | "role" | "project-profile" | "project" | "organization" | "standard";
+                            profileId: string | null;
+                            profileName: null | string;
+                            profileRevision: number | null;
+                            layoutId: string | null;
+                            layoutRevision: number | null;
+                            policy: {
+                                tableColumns?: boolean;
+                                tableOrder?: boolean;
+                                tableWidths?: boolean;
+                                tablePinning?: boolean;
+                                tableFilters?: boolean;
+                                tableSorting?: boolean;
+                                tableViews?: boolean;
+                                personalForm?: boolean;
+                                fieldOrder?: boolean;
+                                optionalVisibility?: boolean;
+                                tabOrder?: boolean;
+                                customGroups?: boolean;
+                                profileChoice?: boolean;
+                                widgetPosition?: boolean;
+                                widgetSize?: boolean;
+                                widgetSelection?: boolean;
+                                widgetConfig?: boolean;
+                                dashboardSections?: boolean;
+                                globalPlacement?: boolean;
+                                lockedNodeIds?: string[];
+                            };
+                            diagnostics: ("conflict" | "incompatible" | "personal-incompatible" | "personal-paused")[];
+                        };
+                        personal: {
+                            revision: number;
+                            legacyRevision: number | null;
+                            baseToken: string;
+                            hasSaved: boolean;
+                            /** @enum {string} */
+                            status: "standard" | "applied" | "locked" | "incompatible";
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_studio_dashboards__dashboardId_personal_place: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                dashboardId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedRevision: number;
+                    baseToken: string;
+                    sourceDashboardId: string;
+                    sourceInstanceId: string;
+                    sourceBaseToken: string;
+                    sourceRevision: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        layout: {
+                            [key: string]: unknown;
+                        };
+                        availableWidgetIds: string[];
+                        canEdit: boolean;
+                        canEditPersonal: boolean;
+                        policy: {
+                            widgetPosition: boolean;
+                            widgetSize: boolean;
+                            widgetSelection: boolean;
+                            widgetConfig: boolean;
+                            dashboardSections: boolean;
+                            globalPlacement: boolean;
+                        };
+                        profile?: {
+                            /** @enum {string} */
+                            level: "personal" | "user" | "choice" | "role" | "project-profile" | "project" | "organization" | "standard";
+                            profileId: string | null;
+                            profileName: null | string;
+                            profileRevision: number | null;
+                            layoutId: string | null;
+                            layoutRevision: number | null;
+                            policy: {
+                                tableColumns?: boolean;
+                                tableOrder?: boolean;
+                                tableWidths?: boolean;
+                                tablePinning?: boolean;
+                                tableFilters?: boolean;
+                                tableSorting?: boolean;
+                                tableViews?: boolean;
+                                personalForm?: boolean;
+                                fieldOrder?: boolean;
+                                optionalVisibility?: boolean;
+                                tabOrder?: boolean;
+                                customGroups?: boolean;
+                                profileChoice?: boolean;
+                                widgetPosition?: boolean;
+                                widgetSize?: boolean;
+                                widgetSelection?: boolean;
+                                widgetConfig?: boolean;
+                                dashboardSections?: boolean;
+                                globalPlacement?: boolean;
+                                lockedNodeIds?: string[];
+                            };
+                            diagnostics: ("conflict" | "incompatible" | "personal-incompatible" | "personal-paused")[];
+                        };
+                        personal: {
+                            revision: number;
+                            legacyRevision: number | null;
+                            baseToken: string;
+                            hasSaved: boolean;
+                            /** @enum {string} */
+                            status: "standard" | "applied" | "locked" | "incompatible";
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        layout: {
+                            [key: string]: unknown;
+                        };
+                        availableWidgetIds: string[];
+                        canEdit: boolean;
+                        canEditPersonal: boolean;
+                        policy: {
+                            widgetPosition: boolean;
+                            widgetSize: boolean;
+                            widgetSelection: boolean;
+                            widgetConfig: boolean;
+                            dashboardSections: boolean;
+                            globalPlacement: boolean;
+                        };
+                        profile?: {
+                            /** @enum {string} */
+                            level: "personal" | "user" | "choice" | "role" | "project-profile" | "project" | "organization" | "standard";
+                            profileId: string | null;
+                            profileName: null | string;
+                            profileRevision: number | null;
+                            layoutId: string | null;
+                            layoutRevision: number | null;
+                            policy: {
+                                tableColumns?: boolean;
+                                tableOrder?: boolean;
+                                tableWidths?: boolean;
+                                tablePinning?: boolean;
+                                tableFilters?: boolean;
+                                tableSorting?: boolean;
+                                tableViews?: boolean;
+                                personalForm?: boolean;
+                                fieldOrder?: boolean;
+                                optionalVisibility?: boolean;
+                                tabOrder?: boolean;
+                                customGroups?: boolean;
+                                profileChoice?: boolean;
+                                widgetPosition?: boolean;
+                                widgetSize?: boolean;
+                                widgetSelection?: boolean;
+                                widgetConfig?: boolean;
+                                dashboardSections?: boolean;
+                                globalPlacement?: boolean;
+                                lockedNodeIds?: string[];
+                            };
+                            diagnostics: ("conflict" | "incompatible" | "personal-incompatible" | "personal-paused")[];
+                        };
+                        personal: {
+                            revision: number;
+                            legacyRevision: number | null;
+                            baseToken: string;
+                            hasSaved: boolean;
+                            /** @enum {string} */
+                            status: "standard" | "applied" | "locked" | "incompatible";
+                        };
                     };
                 };
             };

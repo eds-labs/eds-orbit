@@ -244,7 +244,7 @@ export function HomeWidgets({ widgets }: { widgets: readonly HomeWidget[] }) {
   const [draft, setDraft] = useState<WidgetPlacement[] | null>();
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<"save" | "conflict">();
+  const [failure, setFailure] = useState<"save" | "conflict" | "studio">();
   const [notice, setNotice] = useState("");
   const [keyboardMove, setKeyboardMove] = useState<{
     id: string;
@@ -290,7 +290,9 @@ export function HomeWidgets({ widgets }: { widgets: readonly HomeWidget[] }) {
       if (!reload) setNotice(text.saved);
     } catch (error) {
       setFailure(
-        reload || (error instanceof ApiError && error.status === 409)
+        error instanceof ApiError && error.code === "HOME_LAYOUT_STUDIO_CONFLICT"
+          ? "studio"
+          : reload || (error instanceof ApiError && error.status === 409)
           ? "conflict"
           : "save",
       );
@@ -402,7 +404,7 @@ export function HomeWidgets({ widgets }: { widgets: readonly HomeWidget[] }) {
               {text.cancel}
             </Button>
             <Button
-              disabled={busy || failure === "conflict"}
+              disabled={busy || failure === "conflict" || failure === "studio"}
               onClick={() => void submit()}
             >
               {busy ? text.saving : text.save}
@@ -421,7 +423,7 @@ export function HomeWidgets({ widgets }: { widgets: readonly HomeWidget[] }) {
       {failure && (
         <div className={styles.feedback}>
           <Alert kind="error">
-            {failure === "conflict" ? text.conflict : text.saveError}
+            {failure === "studio" ? text.studioConflict : failure === "conflict" ? text.conflict : text.saveError}
           </Alert>
           {failure === "conflict" && (
             <Button

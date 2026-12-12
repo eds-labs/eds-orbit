@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/primitives";
 import type { SectionProps } from "@/platform/settings-center/types";
 import { PageHead } from "@/platform/ui/collection";
+import { dashboardStudioHref } from "../dashboard/api";
 import { studioTitle } from "./paths";
 import { StudioViewList } from "./view-list";
 import { StudioTableList } from "./table-list";
@@ -28,6 +29,11 @@ const StudioProfileAdmin = dynamic(
   { ssr: false, loading: () => <Loading /> },
 );
 
+const StudioDashboardAdmin = dynamic(
+  () => import("./dashboard-admin").then((module) => module.StudioDashboardAdmin),
+  { ssr: false, loading: () => <Loading /> },
+);
+
 export const studioDescription = {
   de: "Layouts für ein Projekt bearbeiten und veröffentlichen.",
   en: "Design and publish layouts for a project.",
@@ -38,9 +44,11 @@ export function StudioSystemEntry({ caps, locale }: SectionProps) {
   const params = useSearchParams();
   const router = useRouter();
   const profilesEnabled = caps?.flags.studioProfiles === true;
+  const dashboardsEnabled = caps?.flags.studioDashboards === true;
+  const dashboardsPanel = dashboardsEnabled && params.get("panel") === "dashboards";
   const profilesPanel = profilesEnabled && params.get("panel") === "profiles";
   const profile = profilesPanel ? params.get("profile") : null;
-  const currentProject = profilesEnabled
+  const currentProject = profilesEnabled || dashboardsEnabled
     ? (params.get("project") ?? picked)
     : picked;
   const projects = caps?.projects ?? [];
@@ -54,6 +62,13 @@ export function StudioSystemEntry({ caps, locale }: SectionProps) {
         title={studioTitle[locale]}
         description={studioDescription[locale]}
       >
+        {dashboardsEnabled && selected && (
+          <Button asChild variant="outline"><Link href={dashboardsPanel
+            ? `/manage/system/studio?${new URLSearchParams({ project: selected.id })}`
+            : dashboardStudioHref(selected.id)}>
+            {dashboardsPanel ? (de ? "Einzellayouts" : "Individual layouts") : "Dashboards"}
+          </Link></Button>
+        )}
         {profilesEnabled && selected && (
           <Button asChild variant="outline">
             <Link
@@ -84,10 +99,10 @@ export function StudioSystemEntry({ caps, locale }: SectionProps) {
               value={selected.id}
               onChange={(event) => {
                 const value = event.target.value;
-                if (profilesEnabled) {
+                if (profilesEnabled || dashboardsEnabled) {
                   requestRecordNavigation(() =>
                     router.push(
-                      profilesPanel
+                      dashboardsPanel ? dashboardStudioHref(value) : profilesPanel
                         ? profileAdminHref(value, undefined, true)
                         : `/manage/system/studio?${new URLSearchParams({ project: value })}`,
                     ),
@@ -109,7 +124,10 @@ export function StudioSystemEntry({ caps, locale }: SectionProps) {
               })}
             </select>
           </Field>
-          {profilesPanel ? (
+          {dashboardsPanel ? <StudioDashboardAdmin
+            key={selected.id + ":" + (params.get("dashboard") ?? "")}
+            projectId={selected.id} dashboardId={params.get("dashboard")} locale={locale}
+          /> : profilesPanel ? (
             <StudioProfileAdmin
               key={selected.id + ":" + (profile ?? "")}
               projectId={selected.id}

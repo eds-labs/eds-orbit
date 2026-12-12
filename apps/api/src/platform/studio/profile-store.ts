@@ -11,6 +11,7 @@ import {
   type StudioProfileDocument,
   type StudioProfileView,
 } from "../../../../../packages/studio/src/profile.ts";
+import { validateDashboardLayout } from "../../../../../packages/studio/src/dashboard.ts";
 import { studioTableLayoutSchema } from "../../../../../packages/studio/src/table.ts";
 import { enabledModules } from "../modules/enforcement.ts";
 import { audit, DomainError } from "../shared.ts";
@@ -22,11 +23,16 @@ const templateLimit = 60;
 type ScopeIds = Pick<Scope, "workspaceId" | "projectId">;
 type Origin = StudioProfileCandidate["origin"];
 type RevisionPin = Extract<StudioProfileView, { source: "revision" }>;
-type ValidateView = (
+export type ProfileViewValidation = {
+  stored?: boolean;
+  previous?: StudioProfileView;
+};
+export type ValidateProfileView = (
   tx: DbTx,
   scope: Scope,
   view: StudioProfileView,
-) => Promise<void>;
+  context?: ProfileViewValidation,
+) => Promise<void | StudioProfileView>;
 type ProfileChange =
   | { kind: "draft"; document: StudioProfileDocument }
   | { kind: "publish" }
@@ -273,7 +279,9 @@ async function validateDocument(
   scope: Scope,
   document: StudioProfileDocument,
   origin: Origin,
-  validateView: ValidateView,
+  validateView: ValidateProfileView,
+  previous?: StudioProfileDocument,
+  stored = false,
 ) {
   if (Buffer.byteLength(JSON.stringify(document), "utf8") > 262144)
     throw new DomainError("STUDIO_PROFILE_TOO_LARGE", 400);
@@ -308,15 +316,25 @@ async function validateDocument(
     )
       throw new DomainError("STUDIO_PROFILE_ROLE_INVALID", 400);
   }
+  const previousViews = new Map(previous?.views.map((view) => [view.viewKey, view]));
+  const views: StudioProfileView[] = [];
   for (const entry of document.views) {
-    await validateView(tx, scope, entry);
+    const checked = await validateView(tx, scope, entry, {
+      stored,
+      previous: previousViews.get(entry.viewKey),
+    }) ?? entry;
     if (
-      entry.source === "revision" &&
-      !(await readStudioProfilePinnedLayout(tx, scope, entry))
+      checked.source === "revision" &&
+      !(await readStudioProfilePinnedLayout(tx, scope, checked))
     )
       throw new DomainError("STUDIO_PROFILE_LAYOUT_REFERENCE_INVALID", 400);
-    if (origin === "organization") assertPortableEntry(entry);
+    if (origin === "organization") assertPortableEntry(checked);
+    views.push(checked);
   }
+  const normalized = { ...document, views };
+  if (Buffer.byteLength(JSON.stringify(normalized), "utf8") > 262144)
+    throw new DomainError("STUDIO_PROFILE_TOO_LARGE", 400);
+  return normalized;
 }
 
 function rolesOverlap(
@@ -410,19 +428,19 @@ export async function createStudioProfile(
   tx: DbTx,
   scope: Scope,
   document: StudioProfileDocument,
-  validateView: ValidateView,
+  validateView: ValidateProfileView,
   origin: Origin = "project",
 ) {
   if (
     (await tx.studioProfile.count({ where: scopeIds(scope) })) >= profileLimit
   )
     throw new DomainError("STUDIO_PROFILE_LIMIT", 409);
-  await validateDocument(tx, scope, document, origin, validateView);
+  const normalized = await validateDocument(tx, scope, document, origin, validateView);
   const { id } = await tx.studioProfile.create({
     data: { ...scopeIds(scope), revision: 1, origin, createdBy: scope.userId },
     select: { id: true },
   });
-  await writeRevision(tx, scope, id, 1, "draft", document);
+  await writeRevision(tx, scope, id, 1, "draft", normalized);
   await tx.studioProfile.update({
     where: { id },
     data: { draftRevision: 1 },
@@ -437,11 +455,11 @@ export async function changeStudioProfile(
   id: string,
   expectedRevision: number,
   change: ProfileChange,
-  validateView: ValidateView,
+  validateView: ValidateProfileView,
 ) {
   const head = await findHead(tx, scope, id);
   requireCurrentRevision(head, expectedRevision);
-  const { origin, draft, archived } = readHead(head);
+  const { origin, draft, published, archived } = readHead(head);
   const revision = head.revision + 1;
   if (archived && change.kind !== "restore")
     throw new DomainError("STUDIO_PROFILE_ARCHIVED", 409);
@@ -471,7 +489,11 @@ export async function changeStudioProfile(
       if (!draft) throw new DomainError("STUDIO_PROFILE_DRAFT_REQUIRED", 409);
       document = draft.document;
     }
-    await validateDocument(tx, scope, document, origin, validateView);
+    document = await validateDocument(
+      tx, scope, document, origin, validateView,
+      draft?.document ?? published?.document,
+      change.kind !== "draft",
+    );
     const state = change.kind === "draft" ? "draft" : "published";
     if (state === "published") {
       await checkPublicationConflicts(tx, scope, id, origin, document);
@@ -505,7 +527,7 @@ export async function duplicateStudioProfile(
   id: string,
   expectedRevision: number,
   name: string | undefined,
-  validateView: ValidateView,
+  validateView: ValidateProfileView,
 ) {
   const head = await findHead(tx, scope, id);
   requireCurrentRevision(head, expectedRevision);
@@ -536,6 +558,11 @@ function assertPortableEntry(view: StudioProfileView) {
       throw new DomainError("STUDIO_PROFILE_TEMPLATE_HAS_CONTEXT", 400);
     return;
   }
+  if (view.kind === "dashboard") {
+    const parsed = validateDashboardLayout(view.viewKey, view.configuration);
+    if (!parsed.ok) throw new DomainError("STUDIO_PROFILE_TEMPLATE_HAS_CONTEXT", 400);
+    return;
+  }
   const visit = (nodes: unknown): void => {
     if (!Array.isArray(nodes))
       throw new DomainError("STUDIO_PROFILE_TEMPLATE_HAS_CONTEXT", 400);
@@ -559,6 +586,26 @@ function anonymizePortableEntry(view: StudioProfileView): StudioProfileView {
         columns: layout.columns.map(
           ({ label: _localLabel, ...column }) => column,
         ),
+      },
+    };
+  }
+  if (view.kind === "dashboard") {
+    const validated = validateDashboardLayout(view.viewKey, view.configuration);
+    if (!validated.ok) throw new DomainError("STUDIO_PROFILE_TEMPLATE_HAS_CONTEXT", 400);
+    const { layout } = validated;
+    return {
+      ...view,
+      configuration: {
+        ...layout,
+        filters: {},
+        sections: layout.sections.map((section, index) => ({
+          ...section,
+          title: section.title ? "Section " + (index + 1) : "",
+          widgets: section.widgets.map(({ config, ...widget }) => {
+            const { title: _title, description: _description, ...registeredOptions } = config;
+            return { ...widget, config: registeredOptions };
+          }),
+        })),
       },
     };
   }
@@ -608,7 +655,7 @@ export async function exportOrganizationStudioTemplate(
   id: string,
   revision: number,
   name: string,
-  validateView: ValidateView,
+  validateView: ValidateProfileView,
 ) {
   // Organization template quota spans projects. Acquire this lock after the
   // ordinary project lock. Template operations never acquire a second project lock.
@@ -684,7 +731,7 @@ export async function applyOrganizationStudioTemplate(
   scope: Scope,
   id: string,
   name: string | undefined,
-  validateView: ValidateView,
+  validateView: ValidateProfileView,
 ) {
   const row = await tx.studioOrganizationTemplate.findFirst({
     where: { id, workspaceId: scope.workspaceId },

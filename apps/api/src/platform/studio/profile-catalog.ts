@@ -1,10 +1,28 @@
+import type { Config } from "../../../../../packages/config/src/index.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import { getDashboard } from "../../../../../packages/studio/src/dashboard.ts";
 import type { StudioProfileView } from "../../../../../packages/studio/src/profile.ts";
 import { enabledModules } from "../modules/enforcement.ts";
 import { DomainError } from "../shared.ts";
 import { studioPermissions, type StudioViewRegistration } from "./access.ts";
+import {
+  dashboardAccess,
+  dashboardLayoutContract,
+  dashboardStudioPermissions,
+  type Dashboard,
+} from "./dashboard-access.ts";
+import {
+  checkedDashboardLayout,
+  onlyAvailablePlacements,
+  preserveUnavailablePlacements,
+  projectDashboardLayout,
+} from "./dashboard-projection.ts";
 import { formStudioLayout, StudioLayoutError } from "./layouts.ts";
+import {
+  readStudioProfilePinnedLayout,
+  type ProfileViewValidation,
+} from "./profile-store.ts";
 import {
   allowedDefinition,
   tableLayout,
@@ -14,6 +32,7 @@ import {
 export function studioProfileCatalog(
   forms: readonly StudioViewRegistration[],
   tables: readonly StudioTableRegistration[],
+  config: Config,
 ) {
   async function readableCatalog(tx: DbTx, scope: Scope) {
     const active = await enabledModules(tx, scope);
@@ -51,15 +70,122 @@ export function studioProfileCatalog(
           : [];
       }),
     );
-    return [...availableForms, ...availableTables.flat()];
+    const availableDashboards =
+      config.ORBIT_STUDIO_DASHBOARDS === "true"
+        ? (await dashboardAccess(tx, scope, config, active)).dashboards.flatMap(
+            (dashboard) =>
+              dashboardStudioPermissions(scope, dashboard).view
+                ? [
+                    {
+                      key: dashboard.id,
+                      kind: "dashboard" as const,
+                      module: dashboard.module,
+                      label: dashboard.title,
+                    },
+                  ]
+                : [],
+          )
+        : [];
+    return [
+      ...availableForms,
+      ...availableTables.flat(),
+      ...availableDashboards,
+    ];
   }
 
   async function validateProfileView(
     tx: DbTx,
     scope: Scope,
     entry: StudioProfileView,
+    context?: ProfileViewValidation,
   ) {
-    const active = await enabledModules(tx, scope);
+    let dashboard: Dashboard | undefined;
+    if (entry.kind === "dashboard") {
+      const wasSaved =
+        context?.stored ||
+        JSON.stringify(context?.previous) === JSON.stringify(entry);
+      if (config.ORBIT_STUDIO_DASHBOARDS !== "true" && !wasSaved)
+        throw new DomainError("STUDIO_PROFILE_VIEW_UNAVAILABLE", 400);
+      if (wasSaved) {
+        dashboard = getDashboard(entry.viewKey);
+        if (!dashboard)
+          throw new DomainError("STUDIO_PROFILE_VIEW_UNAVAILABLE", 400);
+        if (entry.source === "configuration") {
+          checkedDashboardLayout(dashboard.id, entry.configuration, "stored");
+          return;
+        }
+      } else {
+        const access = await dashboardAccess(tx, scope, config);
+        dashboard = access.dashboards.find(({ id }) => id === entry.viewKey);
+        if (!dashboard || !dashboardStudioPermissions(scope, dashboard).edit)
+          throw new DomainError("STUDIO_PROFILE_VIEW_UNAVAILABLE", 400);
+        if (entry.source === "configuration") {
+          const available = access.widgetsFor(dashboard.id);
+          const previous = context?.previous;
+          const previousConfiguration =
+            previous?.kind === "dashboard" &&
+            (previous.source === "configuration"
+              ? previous.configuration
+              : previous.source === "revision"
+                ? (await readStudioProfilePinnedLayout(tx, scope, previous))
+                    ?.configuration
+                : undefined);
+          if (!previousConfiguration) {
+            onlyAvailablePlacements(
+              checkedDashboardLayout(dashboard.id, entry.configuration),
+              available,
+            );
+            return;
+          }
+          const old = checkedDashboardLayout(
+            dashboard.id,
+            previousConfiguration,
+            "stored",
+          );
+          const submitted = checkedDashboardLayout(
+            dashboard.id,
+            entry.configuration,
+            "stored",
+          );
+          // Profile clients may submit a projected layout or keep the complete
+          // document. Existing unavailable placements are carried forward
+          // without accepting modifications to those instances.
+          const protectedById = new Map(
+            old.sections.flatMap(({ widgets }) =>
+              widgets
+                .filter(({ widgetId }) => !available.has(widgetId))
+                .map((item) => [item.id, item]),
+            ),
+          );
+          for (const { widgets } of submitted.sections)
+            for (const item of widgets)
+              if (
+                !available.has(item.widgetId) &&
+                JSON.stringify(protectedById.get(item.id)) !==
+                  JSON.stringify(item)
+              )
+                throw new DomainError(
+                  "STUDIO_DASHBOARD_WIDGET_UNAVAILABLE",
+                  403,
+                );
+          const projected = checkedDashboardLayout(
+            dashboard.id,
+            projectDashboardLayout(submitted, available),
+          );
+          return {
+            ...entry,
+            configuration: preserveUnavailablePlacements(
+              projected,
+              old,
+              available,
+            ),
+          };
+        }
+      }
+    }
+    const active = dashboard
+      ? new Set<string>()
+      : await enabledModules(tx, scope);
     const form =
       entry.kind === "form"
         ? forms.find(({ view }) => view.key === entry.viewKey)
@@ -97,6 +223,7 @@ export function studioProfileCatalog(
         if (definition) validate = tableLayout(definition).validate;
       }
     }
+    if (dashboard) validate = dashboardLayoutContract(dashboard).validate;
     if (!validate)
       throw new DomainError("STUDIO_PROFILE_VIEW_UNAVAILABLE", 400);
     if (entry.source === "standard") return;

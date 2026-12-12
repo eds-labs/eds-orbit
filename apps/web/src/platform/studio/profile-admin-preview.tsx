@@ -28,6 +28,12 @@ import {
   validateStudioTableLayout,
   type StudioTableLayout,
 } from "../../../../../packages/studio/src/table";
+import {
+  getDashboardWidget,
+  validateDashboardLayout,
+  type DashboardLayout,
+} from "../../../../../packages/studio/src/dashboard";
+import { dashboardPath, type DashboardDetail } from "../dashboard/api";
 import { studioDetailPath, type StudioDetail } from "./api";
 import {
   profileCandidatePath,
@@ -51,6 +57,11 @@ const TableWorkbench = dynamic(
   { ssr: false, loading: () => <Loading /> },
 );
 
+const DashboardWorkbench = dynamic(
+  () => import("./dashboard-designer").then(({ DashboardDesigner }) => DashboardDesigner),
+  { ssr: false, loading: () => <Loading /> },
+);
+
 export type ProfileLayoutSelection = {
   choice: ProfileViewChoice;
   reference?: StudioProfileView;
@@ -60,15 +71,7 @@ export type ProfileLayoutSelection = {
 
 type ProfileLayout = StudioLayout | StudioTableLayout;
 
-export function ProfileLayoutWorkspace({
-  projectId,
-  selection,
-  policy,
-  locale,
-  onClose,
-  onAccept,
-  onEditState,
-}: {
+type WorkspaceProps = {
   projectId: string;
   selection: ProfileLayoutSelection;
   policy: StudioProfilePolicy;
@@ -76,7 +79,23 @@ export function ProfileLayoutWorkspace({
   onClose: () => void;
   onAccept: (layout: Record<string, unknown>) => void;
   onEditState: (dirty: boolean) => void;
-}) {
+};
+
+export function ProfileLayoutWorkspace(props: WorkspaceProps) {
+  return props.selection.choice.kind === "dashboard"
+    ? <DashboardProfileWorkspace {...props} />
+    : <FormOrTableProfileWorkspace {...props} />;
+}
+
+function FormOrTableProfileWorkspace({
+  projectId,
+  selection,
+  policy,
+  locale,
+  onClose,
+  onAccept,
+  onEditState,
+}: WorkspaceProps) {
   const { choice, reference, edit } = selection;
   const l = (de: string, en: string) => (locale === "de" ? de : en);
   const formPath =
@@ -444,4 +463,61 @@ function ProfileLoadedLayout({
       )}
     </section>
   );
+}
+
+
+function DashboardProfileWorkspace({
+  projectId, selection, locale, onClose, onAccept, onEditState,
+}: WorkspaceProps) {
+  const { choice, reference, edit } = selection;
+  const path = dashboardPath(projectId, choice.key);
+  const detail = useResource<DashboardDetail>(path);
+  const candidatePath = reference?.source === "revision" ? profileCandidatePath(projectId, reference) : null;
+  const candidate = useResource<{ layout: unknown }>(candidatePath);
+  const de = locale === "de";
+  if (detail.error || (candidate.error && candidate.errorPath === candidatePath))
+    return <Alert kind="error">
+      <p>{de ? "Dashboard-Layout nicht verfügbar." : "Dashboard layout unavailable."}</p>
+      <Button variant="outline" onClick={onClose}>{de ? "Zurück zum Profil" : "Back to profile"}</Button>
+    </Alert>;
+  const state = detail.path === path && detail.data;
+  if (!state || (candidatePath && (candidate.path !== candidatePath || !candidate.data))) return <Loading />;
+  const standard = state.standardLayout;
+  const current = state.published?.layout ?? standard;
+  const value = reference?.source === "standard" ? standard
+    : reference?.source === "revision" ? candidate.data?.layout ?? standard
+    : reference?.source === "configuration" ? reference.configuration : current;
+  const parsed = validateDashboardLayout(choice.key, value, "stored");
+  const available = new Set(state.availableWidgetIds);
+  const initial = parsed.ok ? { ...parsed.layout, sections: parsed.layout.sections.map((group) => ({
+    ...group, widgets: group.widgets.filter(({ widgetId }) => available.has(widgetId)),
+  })) } : current;
+  return <DashboardProfileEditor
+    initial={initial} available={state.availableWidgetIds} editable={edit && state.permissions.edit}
+    choice={choice} locale={locale} onClose={onClose} onAccept={onAccept} onEditState={onEditState}
+  />;
+}
+
+function DashboardProfileEditor({
+  initial, available, choice, locale, editable, onClose, onAccept, onEditState,
+}: Pick<WorkspaceProps, "locale" | "onClose" | "onAccept" | "onEditState"> & {
+  initial: DashboardLayout; available: string[]; choice: ProfileViewChoice; editable: boolean;
+}) {
+  const [layout, setLayout] = useState(initial);
+  const de = locale === "de";
+  return <section className={styles.page}>
+    <PageHead title={choice.label[locale]} description={de ? "Profillayout mit Beispieldaten" : "Profile layout with sample data"}>
+      <Button variant="outline" onClick={onClose}>{de ? "Zurück zum Profil" : "Back to profile"}</Button>
+      {editable && <Button onClick={() => onAccept(layout)}>
+        {de ? "Layout in Entwurf übernehmen" : "Apply layout to draft"}
+      </Button>}
+    </PageHead>
+    <DashboardWorkbench layout={layout} widgets={available.flatMap((id) => getDashboardWidget(id) ?? [])}
+      onChange={(next) => {
+        setLayout(next);
+        onEditState(JSON.stringify(next) !== JSON.stringify(initial));
+      }}
+      locale={locale} busy={!editable}
+    />
+  </section>;
 }

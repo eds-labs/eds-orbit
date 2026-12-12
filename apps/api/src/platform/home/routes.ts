@@ -1,22 +1,21 @@
 import { z } from "zod";
 import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { Config } from "../../../../../packages/config/src/index.ts";
 import { Prisma } from "../../../../../packages/db/src/index.ts";
 import type { Auth } from "../tenancy/auth.ts";
 import { scopeFor } from "../tenancy/auth.ts";
 import { userScoped } from "../tenancy/scope.ts";
 import { DomainError } from "../shared.ts";
+import { dashboardAccess } from "../studio/dashboard-access.ts";
+import { readDashboardPersonal } from "../studio/dashboard-personal.ts";
+import {
+  dashboardPreferenceKey,
+  legacyHomeWidgets,
+} from "../studio/dashboard-preferences.ts";
 
-const widget = z.strictObject({
-  id: z
-    .string()
-    .max(80)
-    .regex(/^[a-z][a-z0-9_]*\.[a-z][a-z0-9_-]*$/),
-  size: z.enum(["compact", "wide"]),
-});
-const widgets = z.array(widget).max(100).nullable();
 const layout = z.strictObject({
   revision: z.int().min(0).max(2147483647),
-  widgets,
+  widgets: legacyHomeWidgets,
 });
 const layoutInput = layout.refine(
   ({ widgets }) =>
@@ -31,12 +30,13 @@ const selection = { revision: true, widgets: true } as const;
 export function registerHomeLayoutRoutes(
   app: FastifyInstance,
   auth: Auth,
-  enabled: boolean,
+  config: Config,
 ) {
   async function member(req: FastifyRequest) {
     const { projectId } = pathParams.parse(req.params);
     const scope = await scopeFor(auth, req, projectId);
-    if (!enabled) throw new DomainError("NOT_FOUND", 404);
+    if (config.ORBIT_HOME_WIDGETS !== "true")
+      throw new DomainError("NOT_FOUND", 404);
     return scope;
   }
 
@@ -81,12 +81,52 @@ export function registerHomeLayoutRoutes(
         // userScoped takes the project transaction lock before comparing the
         // revision, including when two devices try to create the first layout.
         const where = { projectId_userId: key };
-        const current = await tx.projectHomeLayout.findUnique({
-          where,
-          select: { revision: true },
-        });
+        const [current, studio] = await Promise.all([
+          tx.projectHomeLayout.findUnique({
+            where,
+            select: { revision: true },
+          }),
+          tx.projectListPreference.findUnique({
+            where: {
+              projectId_userId_listId: dashboardPreferenceKey(
+                scope,
+                "orbit.home",
+              ),
+            },
+            select: { listId: true },
+          }),
+        ]);
+        if (studio) throw new DomainError("HOME_LAYOUT_STUDIO_CONFLICT", 409);
         if ((current?.revision ?? 0) !== input.revision)
           throw new DomainError("HOME_LAYOUT_CONFLICT", 409);
+        if (
+          config.ORBIT_STUDIO_DASHBOARDS === "true" &&
+          config.ORBIT_STUDIO_PROFILES === "true"
+        ) {
+          const access = await dashboardAccess(tx, scope, config);
+          const dashboard = access.dashboards.find(
+            ({ id }) => id === "orbit.home",
+          );
+          if (dashboard) {
+            const { effective: policy } = await readDashboardPersonal(
+              tx,
+              scope,
+              config,
+              dashboard,
+              access.widgetsFor(dashboard.id),
+            );
+            if (
+              !policy.widgetPosition ||
+              !policy.widgetSize ||
+              !policy.widgetSelection ||
+              !policy.dashboardSections ||
+              !policy.widgetConfig ||
+              !policy.globalPlacement ||
+              policy.lockedNodeIds.length
+            )
+              throw new DomainError("HOME_LAYOUT_STUDIO_CONFLICT", 409);
+          }
+        }
         const data = {
           revision: input.revision + 1,
           widgets: input.widgets ?? Prisma.DbNull,

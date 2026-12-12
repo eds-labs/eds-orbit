@@ -77,6 +77,7 @@ Object.assign(process.env, {
   ORBIT_STUDIO_TABLES: "true",
   ORBIT_STUDIO_QUICK_EDIT: "true",
   ORBIT_STUDIO_PROFILES: "true",
+  ORBIT_STUDIO_DASHBOARDS: "true",
   ORBIT_STUDIO_PARTNER_FULL: "true",
   ORBIT_STUDIO_CUSTOMERS: "true",
   ORBIT_STUDIO_SUPPLIERS: "true",
@@ -240,6 +241,7 @@ describe.skipIf(!enabled)("Route × role access matrix", () => {
         .replaceAll("{caseId}", "missing-case")
         .replaceAll("{viewKey}", "inventory.article.general")
         .replaceAll("{tableId}", "inventory.article.list")
+        .replaceAll("{dashboardId}", "orbit.home")
         .replace(/\{[A-Za-z]+Id\}|\{id\}/g, () => randomUUID());
     if (template.endsWith("/{collection}"))
       return [...collections, "unknown_collection"].map((name) => ({

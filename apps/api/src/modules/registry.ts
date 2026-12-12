@@ -60,6 +60,7 @@ import { studioProfileCatalog } from "../platform/studio/profile-catalog.ts";
 import { registerStudioProfileAdminRoutes } from "../platform/studio/profile-admin-routes.ts";
 import { registerStudioProfileRuntimeRoutes } from "../platform/studio/profile-runtime-routes.ts";
 import type { StudioViewRegistration } from "../platform/studio/access.ts";
+import { registerStudioDashboardRoutes } from "../platform/studio/dashboard-routes.ts";
 import { registerStudioRoutes } from "../platform/studio/routes.ts";
 import { registerStudioTableRoutes, type StudioTableRegistration } from "../platform/studio/table-routes.ts";
 import { partnerChildStudioTables, partnerListTable, studioTableDefinitions } from "../../../../packages/studio/src/table-references.ts";
@@ -240,7 +241,8 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
   });
   registerStudioRoutes(context, forms);
   registerStudioTableRoutes(context, tables);
-  registerStudioProfileAdminRoutes(context, studioProfileCatalog(forms, tables));
+  registerStudioDashboardRoutes(context);
+  registerStudioProfileAdminRoutes(context, studioProfileCatalog(forms, tables, context.config));
   registerStudioProfileRuntimeRoutes(context);
 };
 
