@@ -17,6 +17,8 @@ for (const key of testUrlKeys) process.env[key.slice(5)] = process.env[key];
 const directory = ".runtime/ap08";
 const fixtureFile = `${directory}/browser-user.json`;
 const mode = process.env.E2E_AP08_MODE ?? "studio";
+const procurement = process.env.E2E_AP08_PROCUREMENT === "1";
+const procurementModules = procurement ? ["purchasing", "logistics"] : [];
 if (!["studio", "native", "unlicensed"].includes(mode))
   throw new Error("Use studio, native or unlicensed");
 Object.assign(process.env, {
@@ -36,6 +38,8 @@ Object.assign(process.env, {
   ORBIT_CRM: "true",
   ORBIT_INVENTORY: "true",
   ORBIT_FINANCE: "true",
+  ORBIT_PURCHASING: String(procurement),
+  ORBIT_LOGISTICS: String(procurement),
   ORBIT_STUDIO_SALES_WORKSPACES: String(mode !== "native"),
   ORBIT_STUDIO_ARTICLE: "false",
   ORBIT_STUDIO_ARTICLE_FULL: "false",
@@ -177,7 +181,7 @@ if (operation === "seed") {
       positionProject.id,
       async (tx) => {
         await tx.projectModule.createMany({
-          data: ["sales", "inventory", "crm"].map((moduleId) => ({
+          data: ["sales", "inventory", "crm", ...procurementModules].map((moduleId) => ({
             ...positionTenant,
             moduleId,
             moduleVersion: "1.0.0",
@@ -305,13 +309,53 @@ if (operation === "seed") {
       },
     );
     await authDb.organizationModule.createMany({
-      data: ["sales", "finance", "inventory", "crm"].map((moduleId) => ({
+      data: ["sales", "finance", "inventory", "crm", ...procurementModules].map((moduleId) => ({
         workspaceId: workspace.id,
         moduleId,
         enabled: true,
         changedBy: user.id,
       })),
     });
+    const procurementSeed = procurement
+      ? await scoped(workspace.id, positionProject.id, async (tx) => {
+          const label = "AP08 Procurement Part";
+          const sku = "AP08-STOCK-PURCHASE";
+          const article = await tx.inventoryArticle.create({
+            data: {
+              ...positionTenant,
+              id: randomUUID(),
+              sku,
+              name: label,
+              unit: "piece",
+              articleType: "stock",
+              lifecycle: "active",
+              stockMode: "tracked",
+              releasedAt: new Date(),
+            },
+          });
+          const item = await tx.financeStockItem.create({
+            data: {
+              ...positionTenant,
+              id: randomUUID(),
+              articleId: article.id,
+              sku,
+              variant: label,
+              unit: "piece",
+              location: "AP08 Receiving",
+            },
+          });
+          const supplier = await tx.financeCounterparty.create({
+            data: {
+              ...positionTenant,
+              id: randomUUID(),
+              name: "Synthetic procurement supplier",
+              normalizedName: "synthetic procurement supplier",
+              roles: ["supplier"],
+            },
+          });
+          return { label, articleId: article.id, itemId: item.id, partnerId: supplier.id };
+        })
+      : undefined;
     await scoped(workspace.id, sibling.id, (tx) =>
       tx.projectModule.createMany({
         data: ["sales", "finance"].map((moduleId) => ({
@@ -525,6 +569,7 @@ if (operation === "seed") {
         draftCustomer,
         positionProjectId: positionProject.id,
         positions,
+        procurement: procurementSeed,
         editor: { id: editor.id, email: editorEmail, password: editorPassword },
         orderRecord,
       }),
@@ -539,7 +584,7 @@ if (operation === "seed") {
     await closeDatabase();
   }
 } else {
-  if (mode === "unlicensed") {
+  if (mode === "unlicensed" || procurement) {
     const { defaultEntitlements, setEntitlementsResolver } =
       await import("../apps/api/src/platform/entitlements/entitlements.ts");
     const { workspaceId } = JSON.parse(readFileSync(fixtureFile, "utf8")) as {
@@ -550,7 +595,7 @@ if (operation === "seed") {
         throw new Error(
           "Only the synthetic orders workspace is licensed in this fixture",
         );
-      return defaultEntitlements();
+      return defaultEntitlements(procurement);
     });
   }
   const { buildServer } = await import("../apps/api/src/server.ts");

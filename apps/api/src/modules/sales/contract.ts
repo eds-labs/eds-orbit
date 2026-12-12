@@ -21,6 +21,7 @@ export {
   assertDirectOrderPartnerMayCommit,
   claimDirectOrder,
   completeDirectOrder,
+  readDirectOrderRequest,
   releaseDirectOrder,
 } from "./direct-fulfillment.ts";
 export { READ as SALES_READ, WRITE as SALES_WRITE } from "./permissions.ts";

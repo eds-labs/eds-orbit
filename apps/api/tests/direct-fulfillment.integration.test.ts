@@ -9,6 +9,8 @@ import type {
   DirectPurchaseReleasePreview,
   DirectSalesView,
 } from "../../../packages/schemas/src/direct-fulfillment.ts";
+import type { SalesOrderDraftView } from "../../../packages/schemas/src/sales-order-draft.ts";
+import type { SalesOrderReleasePreview } from "../../../packages/schemas/src/sales-order-release.ts";
 import type { SupplierOrderMinimumView } from "../../../packages/schemas/src/purchasing-order-minimum.ts";
 import type { SupplierFreightView } from "../../../packages/schemas/src/purchasing-freight.ts";
 import type { SupplierDropshippingFeeView as FeeView } from "../../../packages/schemas/src/purchasing-dropshipping-fee.ts";
@@ -21,6 +23,8 @@ import {
   acceptOffer,
   createOffer,
   createOrder,
+  deliver,
+  reserve,
 } from "../src/modules/sales/contract.ts";
 import { shippingFixture } from "./fixtures/customer-shipping.ts";
 
@@ -40,6 +44,7 @@ describe.skipIf(
   let supplierId: string;
   let sourceId: string;
   let articleId: string;
+  let customerId: string;
   const cookies = new Map<string, string>();
   const root = "/fulfillment/dropshipping";
   function call(
@@ -93,6 +98,60 @@ describe.skipIf(
     });
   }
   const sales = (id: string) => `${root}/sales/${id}`;
+  async function draft(mixed = false) {
+    const line = {
+      id: randomUUID(),
+      itemId: fixture.itemId,
+      description: "Synthetic dispatch product",
+      quantity: 2,
+      unit: "piece",
+      unitNet: "30.00",
+      taxBasisPoints: 1900,
+    };
+    return okay<SalesOrderDraftView>(
+      call("owner", "POST", "/finance/sales/order-drafts", {
+        id: randomUUID(),
+        customerId,
+        currency: "EUR",
+        address: {
+          street: "742 Test Street",
+          houseNumber: "16a",
+          extra: "Receiving gate 2",
+          postalCode: address.postalCode,
+          city: address.city,
+          countryCode: address.country,
+        },
+        lines: mixed
+          ? [
+              line,
+              {
+                id: randomUUID(),
+                description: "Synthetic installation service",
+                quantity: 1,
+                unit: "hour",
+                unitNet: "5.00",
+                taxBasisPoints: 1900,
+              },
+            ]
+          : [line],
+      }),
+    );
+  }
+  async function releaseDraft(id: string) {
+    const path = `/finance/sales/orders/${id}`;
+    const { expectedVersion, approvalHash } =
+      await okay<SalesOrderReleasePreview>(
+        call("owner", "GET", `${path}/release-preview`),
+      );
+    return okay<Awaited<ReturnType<typeof order>>>(
+      call("owner", "POST", `${path}/release`, {
+        expectedVersion,
+        approvalHash,
+        confirmed: true,
+      }),
+    );
+  }
+
   const purchasing = (id: string) => `${root}/purchasing/${id}`;
   const logistics = (id: string) => `${root}/logistics/${id}`;
   function request(order: { version: number }) {
@@ -161,7 +220,7 @@ describe.skipIf(
           }
         : grants,
     );
-    ({ articleId } = await fixture.run(async (tx, scope) => {
+    ({ articleId, customerId } = await fixture.run(async (tx, scope) => {
       for (const moduleId of [
         "sales",
         "purchasing",
@@ -185,7 +244,25 @@ describe.skipIf(
         where: { id: item.articleId! },
         data: { purchasingEnabled: true },
       });
-      return { articleId: item.articleId! };
+      const company = await tx.crmCompany.findUniqueOrThrow({
+        where: { id: fixture.companies.customerA!.id },
+        select: { counterpartyId: true },
+      });
+      const customer = await tx.salesCustomerProfile.upsert({
+        where: {
+          projectId_partnerId: {
+            projectId: scope.projectId,
+            partnerId: company.counterpartyId!,
+          },
+        },
+        create: {
+          ...ids(scope),
+          partnerId: company.counterpartyId!,
+          number: 913,
+        },
+        update: {},
+      });
+      return { articleId: item.articleId!, customerId: customer.id };
     }));
     for (const who of ["owner", "editor", "viewer", "outsider"]) {
       const account = fixture.people[who]!;
@@ -476,6 +553,240 @@ describe.skipIf(
         }),
       ).toEqual([{ action: "order" }, { action: "dispatch" }]);
     });
+  });
+
+  it("carries the frozen Sales draft recipient into one direct fulfillment and one native delivery", async () => {
+    const saved = await draft();
+    const before = await okay<DirectSalesView>(
+      call("editor", "GET", sales(saved.id)),
+    );
+    expect(before).toMatchObject({
+      fulfillment: null,
+      requestContext: {
+        canRequest: false,
+        blockReason: "not_released",
+        address: null,
+      },
+    });
+    const released = await releaseDraft(saved.id);
+    const frozen = {
+      name: saved.customerName,
+      street: "742 Test Street 16a\nReceiving gate 2",
+      postalCode: address.postalCode,
+      city: address.city,
+      country: address.country,
+    };
+    const read = () =>
+      okay<DirectSalesView>(call("editor", "GET", sales(saved.id)));
+    expect(await read()).toEqual({
+      fulfillment: null,
+      requestContext: {
+        expectedVersion: released.version,
+        country: frozen.country,
+        address: frozen,
+        canRequest: true,
+        blockReason: null,
+      },
+    });
+    await denied(call("outsider", "GET", sales(saved.id)), 404, "NOT_FOUND");
+    const body = { ...request(released), address: frozen };
+    await denied(
+      call("editor", "POST", sales(saved.id), {
+        ...body,
+        address: { ...frozen, city: "Hamburg" },
+      }),
+      409,
+      "SHIPMENT_DESTINATION_MISMATCH",
+    );
+    expect((await read()).requestContext?.canRequest).toBe(true);
+    const sameDestination = {
+      ...body,
+      address: { ...frozen, street: frozen.street.replace("\n", " ") },
+    };
+    const submitted = await okay<DirectSalesView>(
+      call("editor", "POST", sales(saved.id), sameDestination),
+    );
+    const row = submitted.fulfillment!;
+    expect(
+      await okay(call("editor", "POST", sales(saved.id), sameDestination)),
+    ).toEqual(submitted);
+    await denied(
+      call("editor", "POST", sales(saved.id), {
+        ...body,
+        requestId: randomUUID(),
+        expectedVersion: released.version + 1,
+      }),
+      409,
+      "ORDER_DIRECT_FULFILLMENT",
+    );
+    const ordered = await okay<DirectFulfillmentSummary>(
+      call(
+        "owner",
+        "POST",
+        purchasing(row.id) + "/release",
+        selection(row, released.lines),
+      ),
+    );
+    expect(
+      (
+        await okay<DirectPurchasingDetail>(
+          call("owner", "GET", purchasing(row.id)),
+        )
+      ).released?.address,
+    ).toEqual(frozen);
+    const stockBefore = await fixture.run(async (tx) => ({
+      moves: await tx.financeStockMovement.count(),
+      receipts: await tx.purchasingReceipt.count(),
+      balance: await tx.financeStockItem.findUniqueOrThrow({
+        where: { id: fixture.itemId },
+      }),
+    }));
+    const shipmentBody = dispatch(ordered.version);
+    const sent = await okay<DirectFulfillmentSummary>(
+      call("viewer", "POST", logistics(row.id) + "/dispatch", shipmentBody),
+    );
+    expect(await read()).toMatchObject({
+      fulfillment: {
+        id: row.id,
+        state: "dispatched",
+        deliveryId: sent.deliveryId,
+      },
+      requestContext: {
+        canRequest: false,
+        blockReason: "already_claimed",
+        address: null,
+      },
+    });
+    expect(
+      await okay(
+        call(
+          "editor",
+          "GET",
+          `/finance/sales/records/delivery/${sent.deliveryId}`,
+        ),
+      ),
+    ).toMatchObject({
+      id: sent.deliveryId,
+      kind: "delivery",
+      deliveryKind: "direct",
+    });
+    await fixture.run(async (tx) => {
+      expect(
+        await tx.logisticsDirectFulfillment.count({
+          where: { salesOrderId: saved.id },
+        }),
+      ).toBe(1);
+      expect(
+        await tx.financeDelivery.findMany({ where: { orderId: saved.id } }),
+      ).toMatchObject([
+        {
+          id: sent.deliveryId,
+          lines: [{ lineId: released.lines[0]!.id, quantity: 2 }],
+          directFulfillment: true,
+        },
+      ]);
+      expect(await tx.financeStockMovement.count()).toBe(stockBefore.moves);
+      expect(await tx.purchasingReceipt.count()).toBe(stockBefore.receipts);
+      expect(
+        await tx.financeStockItem.findUniqueOrThrow({
+          where: { id: fixture.itemId },
+        }),
+      ).toEqual(stockBefore.balance);
+    });
+  });
+
+  it("explains whole-order limits and preserves a warehouse reservation or partial delivery", async () => {
+    const mixedDraft = await draft(true);
+    const mixed = await releaseDraft(mixedDraft.id);
+    const read = (id: string) =>
+      okay<DirectSalesView>(call("editor", "GET", sales(id)));
+    expect((await read(mixed.id)).requestContext).toMatchObject({
+      canRequest: false,
+      blockReason: "mixed_order",
+    });
+    await denied(
+      call("editor", "POST", sales(mixed.id), {
+        ...request(mixed),
+        address: {
+          ...address,
+          name: mixedDraft.customerName,
+          street: "742 Test Street 16a\nReceiving gate 2",
+        },
+      }),
+      409,
+      "ORDER_NOT_ELIGIBLE_FOR_DIRECT_FULFILLMENT",
+    );
+
+    const warehouse = await order();
+    const positions = [{ lineId: warehouse.lines[0]!.id, quantity: 1 }];
+    await fixture.run((tx, scope) =>
+      reserve(tx, scope, warehouse.id, {
+        externalKey: randomUUID(),
+        lines: positions,
+      }),
+    );
+    const reject = async () => {
+      const current = await read(warehouse.id);
+      expect(current).toMatchObject({
+        fulfillment: null,
+        requestContext: { canRequest: false, blockReason: "warehouse_touched" },
+      });
+      await denied(
+        call("editor", "POST", sales(warehouse.id), {
+          ...request(warehouse),
+          expectedVersion: current.requestContext!.expectedVersion,
+        }),
+        409,
+        "ORDER_NOT_ELIGIBLE_FOR_DIRECT_FULFILLMENT",
+      );
+    };
+    await reject();
+    await fixture.run((tx, scope) =>
+      deliver(tx, scope, warehouse.id, {
+        externalKey: randomUUID(),
+        deliveredOn: "2026-03-06",
+        lines: positions,
+      }),
+    );
+    await reject();
+    await fixture.run(async (tx) => {
+      expect(
+        await tx.logisticsDirectFulfillment.count({
+          where: { salesOrderId: { in: [warehouse.id, mixed.id] } },
+        }),
+      ).toBe(0);
+    });
+  });
+
+  it("keeps historical fulfillment visible while an optional module blocks new submissions", async () => {
+    const existing = await submit(await order());
+    const outstanding = await order();
+    await okay(call("owner", "PUT", "/modules/purchasing", { enabled: false }));
+    try {
+      expect(
+        await okay(call("editor", "GET", sales(existing.salesOrderId))),
+      ).toMatchObject({
+        fulfillment: { id: existing.id, state: "requested" },
+      });
+      expect(
+        await okay(call("editor", "GET", sales(outstanding.id))),
+      ).toMatchObject({
+        fulfillment: null,
+        requestContext: {
+          canRequest: false,
+          blockReason: "module_unavailable",
+        },
+      });
+      await denied(
+        call("editor", "POST", sales(outstanding.id), request(outstanding)),
+        404,
+        "MODULE_DISABLED",
+      );
+    } finally {
+      await okay(
+        call("owner", "PUT", "/modules/purchasing", { enabled: true }),
+      );
+    }
   });
 
   it("rolls back a mismatched claim and blocks revoked suppliers before any books are made", async () => {

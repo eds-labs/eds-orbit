@@ -10,6 +10,7 @@ import {
 } from "./layout.ts";
 import {
   canUseSalesOrderDraftStudioLayout,
+  salesOrderFulfillmentPlacement,
   hasSalesOrderReservationPlacement,
   hasSalesOrderRevisionHistoryPlacement,
   salesOrderDraftAddressEditorId,
@@ -63,6 +64,7 @@ describe("AP08.02 Sales order Studio registry", () => {
           ...sections,
           "revisionHistory",
           "reservations",
+          "fulfillmentReferences",
         ]);
         expect(
           navigation.filter(
@@ -217,7 +219,8 @@ describe("AP08.02 Sales order Studio registry", () => {
     const originalReadComponents = quickReadComponents.filter(
       ({ id }) =>
         id !== salesOrderStudioComponentIds.revisionHistory &&
-        id !== salesOrderStudioComponentIds.reservations,
+        id !== salesOrderStudioComponentIds.reservations &&
+        id !== salesOrderStudioComponentIds.fulfillmentReferences,
     );
     expect(coverage.components.map(({ id }: { id: string }) => id)).toEqual(
       originalReadComponents.map(({ id }) => id),
@@ -745,4 +748,49 @@ describe("AP08.15 promised delivery date", () => {
       expect(canUseSalesOrderDraftStudioLayout(layout, mode)).toBe(true);
     },
   );
+});
+
+describe("AP08.16 purchasing and dropshipping reference layouts", () => {
+  it.each(variants)(
+    "registers a read-only native disclosure for $view.key",
+    ({ view }) => {
+      expect(view.complexComponents).toContainEqual(
+        expect.objectContaining({
+          id: salesOrderStudioComponentIds.fulfillmentReferences,
+          modes: ["view"],
+          permission: "sales.read",
+          state: "none",
+          properties: {},
+          preview: "synthetic",
+          dataNeeds: ["sales.order.fulfillmentReferences"],
+        }),
+      );
+      expect(salesOrderFulfillmentPlacement(view.standardLayout)).toBeDefined();
+      const layout = structuredClone(view.standardLayout);
+      const section = [...walkStudioNodes(layout.nodes)].find(
+        ({ node }) => node.id === "fulfillmentReferences",
+      );
+      if (!section) throw new Error("Missing fulfillment references section");
+      section.node.rule = {
+        op: "eq",
+        sourceId: salesOrderPaymentsAvailableId,
+        value: true,
+      };
+      expect(validateStudioLayout(view, layout, "publish").ok).toBe(true);
+      expect(salesOrderFulfillmentPlacement(layout)).toBeUndefined();
+      expect(salesOrderFulfillmentPlacement(layout, () => true)).toBeDefined();
+      expect(
+        view.complexComponents.map(({ category }) => category),
+      ).not.toContain("action");
+    },
+  );
+
+  it("keeps the reference display outside the draft layouts", () => {
+    expect(
+      salesOrderFulfillmentPlacement(salesOrderDraftStandardLayout("en")),
+    ).toBeUndefined();
+    expect(
+      salesOrderFulfillmentPlacement(salesOrderQuickDraftStandardLayout("en")),
+    ).toBeUndefined();
+  });
 });

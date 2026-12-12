@@ -31,6 +31,7 @@ import { EarlyPaymentDiscountFields } from "@/platform/ui/early-payment-discount
 import { RecordWorkspace } from "@/platform/ui/record-workspace";
 import type { SalesRecord } from "../../../../../packages/schemas/src/sales-record";
 import {
+  salesOrderFulfillmentPlacement,
   hasSalesOrderReservationPlacement,
   hasSalesOrderRevisionHistoryPlacement,
   salesOrderDetailStandardLayout,
@@ -58,6 +59,17 @@ import { OrderRevisionHistory } from "./order-revision-history";
 import { OrderReservationActions } from "./order-reservation-actions";
 import { OrderReservationPanel } from "./order-reservation-panel";
 import { DeliveryAssistantAction } from "./delivery-assistant";
+import {
+  directFulfillmentBlockLabel,
+  SalesDirectFulfillmentAction,
+  SalesDirectFulfillmentStatus,
+  useSalesDirectFulfillment,
+} from "./direct-fulfillment";
+import {
+  OrderProcurementAction,
+  OrderProcurementStatus,
+  useOrderProcurement,
+} from "./order-procurement";
 
 const copy = {
   de: {
@@ -286,7 +298,42 @@ function OrderLayout({
   const params = useSearchParams();
   const search = params.toString();
   const heading = useRef<HTMLHeadingElement>(null);
+  const fallbackFulfillment = useRef<HTMLElement>(null);
   const detail = mode === "detail";
+  const requestedLine = detail ? params.get("procurementLine") : null;
+  const selectedLine = record.lines.find(
+    (line) => line.id === requestedLine,
+  )?.id;
+  const purchasing = modules.find((module) => module.id === "purchasing");
+  const logistics = modules.find((module) => module.id === "logistics");
+  const purchaseRead = Boolean(purchasing && moduleUsable(purchasing));
+  const logisticsRead = Boolean(
+    logistics &&
+    moduleUsable(logistics) &&
+    accessReaches(logistics.access, "editor"),
+  );
+  const releasedOrder = record.state === "open" || record.state === "closed";
+  const direct = useSalesDirectFulfillment(record.id, releasedOrder);
+  const hasFulfillment =
+    releasedOrder &&
+    Boolean(
+      purchaseRead ||
+      logisticsRead ||
+      direct.status.data?.fulfillment ||
+      selectedLine,
+    );
+  const procurement = useOrderProcurement(record.id, hasFulfillment);
+  const procurementView =
+    procurement.status.path === procurement.path && !procurement.status.loading
+      ? procurement.status.data
+      : null;
+  const purchaseQueue =
+    purchaseRead && purchasing && accessReaches(purchasing.access, "editor")
+      ? hrefOf("purchasing-orders")
+      : undefined;
+  const directContext = direct.status.loading
+    ? undefined
+    : direct.status.data?.requestContext;
   const release = record.release;
   const labels = copy[locale];
   const view = detail ? salesOrderDetailStudioView : salesOrderQuickStudioView;
@@ -358,6 +405,8 @@ function OrderLayout({
             return Boolean(release);
           case salesOrderStudioComponentIds.reservations:
             return hasReservations;
+          case salesOrderStudioComponentIds.fulfillmentReferences:
+            return hasFulfillment;
           default:
             return false;
         }
@@ -374,6 +423,7 @@ function OrderLayout({
       financeRead,
       release,
       hasReservations,
+      hasFulfillment,
       inventoryRead,
     ],
   );
@@ -390,6 +440,14 @@ function OrderLayout({
       !node.rule &&
       !ancestors.some((ancestor) => ancestor.rule),
   );
+  const fulfillmentPlacement = salesOrderFulfillmentPlacement(layout, (node) =>
+    studioNodeReachable(node, access),
+  );
+  const fulfillmentEntry = selectedLine
+    ? fulfillmentPlacement?.ancestors.findLast(
+        (node) => node.kind === "navItem",
+      )?.id
+    : undefined;
   const recordReturnTo =
     returnTo ?? (search ? `${pathname}?${search}` : pathname);
   const L = (de: string, en: string) => (locale === "de" ? de : en);
@@ -409,11 +467,17 @@ function OrderLayout({
     conditionSources: view.conditionSources,
     canOpen: (node) => studioNodeReachable(node, access),
     syncUrl: detail,
+    initialEntryId: fulfillmentEntry,
   });
 
   useEffect(() => {
     if (detail) heading.current?.focus();
   }, [detail, record.id]);
+
+  useEffect(() => {
+    if (detail && selectedLine && !fulfillmentPlacement)
+      fallbackFulfillment.current?.focus();
+  }, [detail, selectedLine, fulfillmentPlacement]);
 
   const fields = {
     [salesOrderStudioFieldIds.orderNumber]: record.reference,
@@ -446,6 +510,33 @@ function OrderLayout({
       />
     ),
   };
+  const fulfillment = (
+    <div className="work-stack min-w-0" data-testid="sales-order-fulfillment">
+      <OrderProcurementStatus
+        status={procurement.status}
+        selectedLine={selectedLine}
+        purchaseQueue={purchaseQueue}
+      />
+      <SalesDirectFulfillmentStatus
+        status={direct.status}
+        blocked={
+          directContext
+            ? directFulfillmentBlockLabel(directContext.blockReason, L)
+            : null
+        }
+        purchaseQueue={
+          purchaseRead ? hrefOf("purchasing-direct-fulfillment") : undefined
+        }
+        purchaseDetail={purchasing?.access === "owner"}
+        logisticsQueue={
+          logisticsRead ? hrefOf("logistics-direct-fulfillment") : undefined
+        }
+        deliveryHref={(id) =>
+          `${hrefOf("sales-record")}?kind=delivery&id=${encodeURIComponent(id)}`
+        }
+      />
+    </div>
+  );
   const runtime = (
     <StudioLayoutRuntime
       {...access}
@@ -556,6 +647,8 @@ function OrderLayout({
             return <OrderRevisionHistory orderId={record.id} />;
           case salesOrderStudioComponentIds.reservations:
             return <OrderReservationPanel orderId={record.id} />;
+          case salesOrderStudioComponentIds.fulfillmentReferences:
+            return fulfillment;
           default:
             return null;
         }
@@ -618,6 +711,34 @@ function OrderLayout({
           canStart={hasReservations && record.state === "open"}
           onChange={onUpdated ?? (() => undefined)}
         />
+        {hasFulfillment && write && (
+          <OrderProcurementAction
+            path={procurement.path}
+            view={procurementView}
+            selectedLine={selectedLine}
+            purchaseQueue={purchaseQueue}
+            onBooked={() => {
+              procurement.status.refresh();
+              direct.status.refresh();
+            }}
+          />
+        )}
+        {hasFulfillment &&
+          write &&
+          directContext?.canRequest &&
+          directContext.country && (
+            <SalesDirectFulfillmentAction
+              path={direct.path}
+              expectedVersion={directContext.expectedVersion}
+              country={directContext.country}
+              address={directContext.address}
+              locale={locale}
+              refreshOrder={() => {
+                direct.status.refresh();
+                onUpdated?.();
+              }}
+            />
+          )}
         <ErpStudioLayoutTools
           projectId={project.id}
           locale={locale}
@@ -639,6 +760,19 @@ function OrderLayout({
       )}
       {hasReservations && !hasSalesOrderReservationPlacement(layout) && (
         <OrderReservationPanel orderId={record.id} fallback />
+      )}
+      {hasFulfillment && !fulfillmentPlacement && (
+        <section
+          className="work-stack min-w-0"
+          ref={fallbackFulfillment}
+          tabIndex={-1}
+          aria-label={L(
+            "Beschaffung und Direktversand",
+            "Purchasing and dropshipping",
+          )}
+        >
+          {fulfillment}
+        </section>
       )}
     </div>
   );

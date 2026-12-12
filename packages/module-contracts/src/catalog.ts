@@ -114,7 +114,8 @@ export const moduleCatalog: readonly ModuleDefinition[] = [
     "optionalIntegrations": [
       "crm",
       "inventory",
-      "finance"
+      "finance",
+      "purchasing"
     ],
     "status": "implemented",
     "projectScoped": true,

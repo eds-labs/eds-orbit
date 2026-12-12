@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { z } from "zod";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import {
   day,
@@ -11,9 +12,17 @@ import {
   salesQuantityDecimal,
 } from "../../../../../packages/module-contracts/src/sales-quantities.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import {
+  directOrderLines,
+  requestDirectFulfillment,
+  type DirectSalesRequestContext,
+} from "../../../../../packages/schemas/src/direct-fulfillment.ts";
+import { dropshippingCountry } from "../../../../../packages/schemas/src/purchasing-dropshipping.ts";
+import { salesDocumentAddresses } from "../../../../../packages/schemas/src/sales-document-addresses.ts";
+import { salesOrderDraftAddress } from "../../../../../packages/schemas/src/sales-order-draft.ts";
 import { actorScope } from "../../platform/tenancy/member-scope.ts";
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
-import { authorize } from "../../platform/tenancy/permissions.ts";
+import { authorize, can } from "../../platform/tenancy/permissions.ts";
 import { audit, DomainError, hash } from "../../shared.ts";
 import { companyReference, requireCommercialPartner } from "../crm/contract.ts";
 import {
@@ -22,7 +31,7 @@ import {
 } from "../inventory/contract.ts";
 import { requireModule } from "./gate.ts";
 import { orderDestination, orderSource } from "./operations-context.ts";
-import { WRITE } from "./permissions.ts";
+import { READ, WRITE } from "./permissions.ts";
 import { shipmentLineQuantity } from "./set-fulfilment.ts";
 
 const tenant = ({ workspaceId, projectId }: Scope) => ({
@@ -46,9 +55,27 @@ async function directOrder(tx: DbTx, scope: Scope, orderId: string) {
     },
   });
   if (!order) throw new DomainError("NOT_FOUND", 404);
-  if (order.status === "draft" || (!order.offerId && !order.releaseCompanyId))
-    throw new DomainError("SALES_ORDER_DRAFT_NOT_RELEASED", 409);
   return order;
+}
+
+type DirectOrder = Awaited<ReturnType<typeof directOrder>>;
+type BlockReason = NonNullable<DirectSalesRequestContext["blockReason"]>;
+
+function isReleased(order: DirectOrder) {
+  return (
+    order.status !== "draft" && Boolean(order.offerId || order.releaseCompanyId)
+  );
+}
+
+function requireReleased(order: DirectOrder) {
+  if (!isReleased(order))
+    throw new DomainError("SALES_ORDER_DRAFT_NOT_RELEASED", 409);
+}
+
+class IneligibleDirectOrder extends DomainError {
+  constructor(public readonly reason: "warehouse_touched" | "mixed_order") {
+    super("ORDER_NOT_ELIGIBLE_FOR_DIRECT_FULFILLMENT", 409);
+  }
 }
 
 async function untouchedLines(tx: DbTx, scope: Scope, orderId: string) {
@@ -73,39 +100,46 @@ async function untouchedLines(tx: DbTx, scope: Scope, orderId: string) {
     where,
     select: { id: true },
   });
+  const consolidated = await tx.salesDeliverySource.findFirst({
+    where,
+    select: { deliveryId: true },
+  });
   if (
     delivery ||
+    consolidated ||
+    lines.some(({ reserved, delivered, canceled }) =>
+      [reserved, delivered, canceled].some(
+        (quantity) => compareSalesQuantities(quantity, 0) !== 0,
+      ),
+    )
+  )
+    throw new IneligibleDirectOrder("warehouse_touched");
+  if (
     !lines.length ||
     lines.some(
-      ({
-        quantity,
-        reserved,
-        delivered,
-        canceled,
-        setVersionId,
-        setSnapshot,
-      }) =>
+      ({ quantity, setVersionId, setSnapshot }) =>
         compareSalesQuantities(quantity, 0) <= 0 ||
-        compareSalesQuantities(reserved, 0) !== 0 ||
-        compareSalesQuantities(delivered, 0) !== 0 ||
-        compareSalesQuantities(canceled, 0) !== 0 ||
         setVersionId !== null ||
         setSnapshot !== null,
     )
   )
-    throw new DomainError("ORDER_NOT_ELIGIBLE_FOR_DIRECT_FULFILLMENT", 409);
+    throw new IneligibleDirectOrder("mixed_order");
   return lines;
 }
 
 async function requireDirectCompany(
   tx: DbTx,
   scope: Scope,
-  order: Awaited<ReturnType<typeof directOrder>>,
+  order: DirectOrder,
 ) {
-  const { companyId } = await orderSource(tx, scope, order);
-  const { counterpartyId } = await companyReference(tx, scope, companyId);
+  const source = await orderSource(tx, scope, order);
+  const { counterpartyId } = await companyReference(
+    tx,
+    scope,
+    source.companyId,
+  );
   await requireCommercialPartner(tx, scope, counterpartyId);
-  return companyId;
+  return source;
 }
 
 /** A trusted fulfillment caller already authorized the exact order. */
@@ -115,7 +149,58 @@ export async function assertDirectOrderPartnerMayCommit(
   orderId: string,
 ) {
   const order = await directOrder(tx, scope, orderId);
+  requireReleased(order);
   await requireDirectCompany(tx, scope, order);
+}
+
+const storedAddress = z.object({
+  recipient: z.object({ name: z.string() }),
+  address: salesOrderDraftAddress.optional(),
+  documentAddresses: salesDocumentAddresses.optional(),
+});
+const shippingAddress = requestDirectFulfillment.shape.address;
+
+async function directDestination(
+  tx: DbTx,
+  scope: Scope,
+  order: DirectOrder,
+  snapshot: unknown,
+) {
+  const destination = await orderDestination(tx, scope, order);
+  const country = dropshippingCountry.safeParse(destination?.country);
+  if (!country.success || destination?.kind !== "delivery")
+    throw new DomainError("ORDER_DIRECT_DESTINATION_REQUIRED", 409);
+  const document = storedAddress.parse(snapshot);
+  const shipping = document.documentAddresses?.shipping;
+  const structured = shipping ?? document.address;
+  const address = structured
+    ? shippingAddress.safeParse({
+        name: shipping?.name ?? document.recipient.name,
+        street: [
+          [structured.street, structured.houseNumber].filter(Boolean).join(" "),
+          structured.extra,
+        ]
+          .filter(Boolean)
+          .join("\n"),
+        postalCode: structured.postalCode,
+        city: structured.city,
+        country: structured.countryCode,
+      })
+    : null;
+  if (address && (!address.success || address.data.country !== country.data))
+    throw new DomainError("ORDER_DIRECT_DESTINATION_REQUIRED", 409);
+  return { country: country.data, address: address?.data ?? null };
+}
+
+function sameDestination(
+  stored: z.output<typeof shippingAddress>,
+  submitted: z.output<typeof shippingAddress>,
+) {
+  const normalized = (value: string) =>
+    value.trim().normalize("NFC").replace(/\s+/gu, " ");
+  return (["name", "street", "postalCode", "city", "country"] as const).every(
+    (field) => normalized(stored[field]) === normalized(submitted[field]),
+  );
 }
 
 /** Use the existing project transaction. The caller creates the procurement handoff in that transaction. */
@@ -124,6 +209,7 @@ export async function claimDirectOrder(
   scope: Scope,
   orderId: string,
   expectedVersion: number,
+  deliveryAddress?: z.output<typeof shippingAddress>,
 ) {
   await requireModule(tx, scope);
   const actor = await actorScope(
@@ -135,58 +221,23 @@ export async function claimDirectOrder(
   authorize(moduleScope(actor, "sales"), WRITE);
 
   const order = await directOrder(tx, scope, orderId);
+  requireReleased(order);
   if (order.version !== expectedVersion)
     throw new DomainError("ORDER_VERSION_CONFLICT", 409);
   if (order.directFulfillment)
     throw new DomainError("ORDER_DIRECT_FULFILLMENT", 409);
   if (order.status !== "open")
     throw new DomainError("ORDER_NOT_ELIGIBLE_FOR_DIRECT_FULFILLMENT", 409);
-  const companyId = await requireDirectCompany(tx, scope, order);
-  const destination = await orderDestination(tx, scope, order);
-  if (destination?.kind !== "delivery")
-    throw new DomainError("ORDER_DIRECT_DESTINATION_REQUIRED", 409);
-
-  const lines = await untouchedLines(tx, scope, order.id);
-  const references = lines.map(({ articleId, itemId }) => {
-    if (itemId) return { itemId };
-    if (articleId) return { articleId };
-    throw new DomainError("ORDER_NOT_ELIGIBLE_FOR_DIRECT_FULFILLMENT", 409);
-  });
-  const articleTypes = await assertOfferReferences(
-    tx,
-    scope,
-    references,
-    "new",
-  );
-  if (articleTypes.some((type) => type !== "stock" && type !== "packaging"))
-    throw new DomainError("ORDER_NOT_ELIGIBLE_FOR_DIRECT_FULFILLMENT", 409);
-
-  const stockIds = [
-    ...new Set(lines.flatMap(({ itemId }) => (itemId ? [itemId] : []))),
-  ];
-  const stock = stockIds.length
-    ? await tx.financeStockItem.findMany({
-        where: { ...tenant(scope), id: { in: stockIds } },
-        select: { id: true, articleId: true },
-      })
-    : [];
-  const stockArticles = new Map(
-    stock.map(({ id, articleId }) => [id, articleId]),
-  );
-  const selections = lines.map((line) => {
-    const concreteArticle = line.itemId
-      ? stockArticles.get(line.itemId)
-      : line.articleId;
-    if (!concreteArticle)
-      throw new DomainError("ORDER_NOT_ELIGIBLE_FOR_DIRECT_FULFILLMENT", 409);
-    return {
-      lineId: line.id,
-      articleId: concreteArticle,
-      quantity: shipmentLineQuantity(line, line.quantity),
-    };
-  });
-  for (const articleId of new Set(selections.map(({ articleId }) => articleId)))
-    await requirePurchasableArticle(tx, scope, articleId);
+  const { companyId, snapshot } = await requireDirectCompany(tx, scope, order);
+  const destination = await directDestination(tx, scope, order, snapshot);
+  if (
+    deliveryAddress &&
+    (deliveryAddress.country !== destination.country ||
+      (destination.address &&
+        !sameDestination(destination.address, deliveryAddress)))
+  )
+    throw new DomainError("SHIPMENT_DESTINATION_MISMATCH", 409);
+  const selections = await directSelections(tx, scope, order.id);
   const { count } = await tx.financeSaleOrder.updateMany({
     where: {
       ...tenant(scope),
@@ -206,7 +257,118 @@ export async function claimDirectOrder(
     companyId,
     country: destination.country,
     lines: selections,
+    ...(destination.address && { address: destination.address }),
   };
+}
+
+async function directSelections(tx: DbTx, scope: Scope, orderId: string) {
+  const lines = await untouchedLines(tx, scope, orderId);
+  const references = lines.map(({ articleId, itemId }) => {
+    if (itemId) return { itemId };
+    if (articleId) return { articleId };
+    throw new IneligibleDirectOrder("mixed_order");
+  });
+  const articleTypes = await assertOfferReferences(
+    tx,
+    scope,
+    references,
+    "new",
+  );
+  if (articleTypes.some((type) => type !== "stock" && type !== "packaging"))
+    throw new IneligibleDirectOrder("mixed_order");
+
+  const stockIds = [
+    ...new Set(lines.flatMap(({ itemId }) => (itemId ? [itemId] : []))),
+  ];
+  const stock = stockIds.length
+    ? await tx.financeStockItem.findMany({
+        where: { ...tenant(scope), id: { in: stockIds } },
+        select: { id: true, articleId: true },
+      })
+    : [];
+  const stockArticles = new Map(
+    stock.map(({ id, articleId }) => [id, articleId]),
+  );
+  const selections = lines.map((line) => {
+    const concreteArticle = line.itemId
+      ? stockArticles.get(line.itemId)
+      : line.articleId;
+    if (!concreteArticle) throw new IneligibleDirectOrder("mixed_order");
+    return {
+      lineId: line.id,
+      articleId: concreteArticle,
+      quantity: shipmentLineQuantity(line, line.quantity),
+    };
+  });
+  const prepared = directOrderLines.safeParse(selections);
+  if (!prepared.success) throw new IneligibleDirectOrder("mixed_order");
+  for (const articleId of new Set(
+    prepared.data.map(({ articleId }) => articleId),
+  ))
+    await requirePurchasableArticle(tx, scope, articleId);
+  return prepared.data;
+}
+
+function requestBlock(error: unknown): BlockReason {
+  if (error instanceof IneligibleDirectOrder) return error.reason;
+  if (!(error instanceof DomainError)) throw error;
+  if (error.code === "ORDER_DIRECT_DESTINATION_REQUIRED")
+    return "destination_required";
+  if (["FORBIDDEN", "MODULE_NOT_AVAILABLE"].includes(error.code))
+    return "permission_required";
+  if (
+    error.code.startsWith("MODULE_") ||
+    error.code === "ORGANIZATION_MODULE_DISABLED" ||
+    error.code === "INVENTORY_DISABLED"
+  )
+    return "module_unavailable";
+  if ([403, 404, 409, 422].includes(error.status)) return "mixed_order";
+  throw error;
+}
+
+/** Read-only request state for the native Sales record. Foreign queue details stay with their owners. */
+export async function readDirectOrderRequest(
+  tx: DbTx,
+  scope: Scope,
+  orderId: string,
+): Promise<DirectSalesRequestContext> {
+  await requireModule(tx, scope);
+  const actor = await actorScope(
+    scope.workspaceId,
+    scope.projectId,
+    scope.userId,
+  );
+  if (!actor) throw new DomainError("NOT_FOUND", 404);
+  const authorized = moduleScope(actor, "sales");
+  authorize(authorized, READ);
+  const order = await directOrder(tx, scope, orderId);
+  const base = {
+    expectedVersion: order.version,
+    country: null,
+    address: null,
+  };
+  if (!can(authorized, WRITE))
+    return { ...base, canRequest: false, blockReason: "permission_required" };
+  if (order.directFulfillment)
+    return { ...base, canRequest: false, blockReason: "already_claimed" };
+  if (!isReleased(order))
+    return { ...base, canRequest: false, blockReason: "not_released" };
+  if (order.status !== "open")
+    return { ...base, canRequest: false, blockReason: "order_closed" };
+
+  try {
+    const { snapshot } = await requireDirectCompany(tx, scope, order);
+    const destination = await directDestination(tx, scope, order, snapshot);
+    await directSelections(tx, scope, order.id);
+    return {
+      expectedVersion: order.version,
+      ...destination,
+      canRequest: true,
+      blockReason: null,
+    };
+  } catch (error) {
+    return { ...base, canRequest: false, blockReason: requestBlock(error) };
+  }
 }
 
 /** Purchasing may release only an untouched order from its committed, undispatched handoff. */
@@ -217,6 +379,7 @@ export async function releaseDirectOrder(
 ) {
   await requireModule(tx, scope);
   const order = await directOrder(tx, scope, orderId);
+  requireReleased(order);
   if (!order.directFulfillment || order.status !== "open")
     throw new DomainError("ORDER_NOT_ELIGIBLE_FOR_DIRECT_FULFILLMENT", 409);
   await untouchedLines(tx, scope, order.id);
@@ -243,6 +406,7 @@ export async function completeDirectOrder(
 ) {
   await requireModule(tx, scope);
   const order = await directOrder(tx, scope, orderId);
+  requireReleased(order);
   if (!order.directFulfillment || order.status !== "open")
     throw new DomainError("ORDER_NOT_ELIGIBLE_FOR_DIRECT_FULFILLMENT", 409);
   const destination = await orderDestination(tx, scope, order);

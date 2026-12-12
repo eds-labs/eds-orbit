@@ -24,11 +24,16 @@ import {
   type TableColumn,
   type TableView,
 } from "@/platform/ui/record-workspace";
+import type { output } from "zod";
+import type { orderDraft } from "../../../../../packages/schemas/src/purchasing-order-drafts";
 import type {
   PurchaseOrder,
   PurchaseOrderPage,
 } from "../../../../../packages/schemas/src/purchasing-orders";
-import { IssuedOrder } from "./purchase-order-operations";
+import {
+  IssuedOrder,
+  PurchaseOrderOperations,
+} from "./purchase-order-operations";
 import {
   orderDate,
   orderStatusLabel,
@@ -265,6 +270,16 @@ function OrderFilters({
 export function PurchaseOrderWorkspace() {
   const { identity, project, locale } = useWorkspace();
   const purchasing = useModuleAccess("purchasing");
+  const params = useSearchParams();
+  const draftId = scopedId(params?.get("draft") ?? null);
+
+  if (purchasing.write && draftId)
+    return (
+      <LinkedPurchaseOrderDraft
+        key={`${identity.user.id}:${project.id}:${draftId}`}
+        draftId={draftId}
+      />
+    );
 
   return purchasing.write ? (
     <Workspace
@@ -295,6 +310,77 @@ export function PurchaseOrderWorkspace() {
   );
 }
 
+function LinkedPurchaseOrderDraft({ draftId }: { draftId: string }) {
+  const { project, locale } = useWorkspace();
+  const L = label(locale);
+  const base = `/projects/${project.id}/purchasing`;
+  const orders = `/p/${project.id}/purchasing/orders`;
+  const resource = useScopedResource<output<typeof orderDraft>>(
+    `${base}/order-drafts/${draftId}`,
+  );
+  const [pending, setPending] = useState(false);
+  const draft = resource.data;
+  return (
+    <div className="support-page">
+      <div className={styles.stack}>
+        <PageHead
+          title={L("Bestellentwurf", "Purchase order draft")}
+          description={draft?.supplierName ?? ""}
+        >
+          <Button asChild size="sm" variant="outline" aria-disabled={pending}>
+            <Link
+              href={orders}
+              onClick={(event) => {
+                if (pending) event.preventDefault();
+              }}
+            >
+              {L("Zurück zu Bestellungen", "Back to purchase orders")}
+            </Link>
+          </Button>
+        </PageHead>
+        {resource.loading && <Loading label={L("Lädt …", "Loading…")} />}
+        {resource.error && (
+          <Alert kind="error">{purchasingError(resource.error, locale)}</Alert>
+        )}
+        {draft && !resource.error && (
+          <>
+            <div className="table-wrap">
+              <table className="table-plain-head">
+                <caption className="sr-only">
+                  {L("Entwurfspositionen", "Draft items")}
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{L("Artikel", "Article")}</th>
+                    <th scope="col">{L("Menge", "Quantity")}</th>
+                    <th scope="col">
+                      {L("Nettostückpreis", "Net unit price")}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {draft.lines.map((line) => (
+                    <tr key={line.id}>
+                      <td>{line.articleName}</td>
+                      <td>
+                        {line.quantity} {line.price.unitCode}
+                      </td>
+                      <td>
+                        {line.price.net} {line.price.currency}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <PurchaseOrderOperations draftId={draftId} onPending={setPending} />
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function Workspace({ owner }: { owner: boolean }) {
   const { project, identity, locale } = useWorkspace();
   const inventory = useModuleAccess("inventory");
@@ -306,7 +392,8 @@ function Workspace({ owner }: { owner: boolean }) {
   const fullOrder = scopedId(params?.get("order") ?? null);
   const [selected, setSelected] = useState<string | null>(null);
   const activeId = fullOrder ?? selected;
-  const status = statuses.find((value) => value === params?.get("status")) ?? "";
+  const status =
+    statuses.find((value) => value === params?.get("status")) ?? "";
   const [filterInputs, setFilterInputs] = useState(initialFilters);
   const filters: Filters = { ...filterInputs, status };
   const [outstanding, setOutstanding] = useState<Outstanding>("");

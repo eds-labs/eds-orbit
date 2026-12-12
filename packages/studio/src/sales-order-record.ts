@@ -33,6 +33,7 @@ export const salesOrderStudioComponentIds = {
   payments: "sales.order.payments",
   revisionHistory: "sales.order.revision-history",
   reservations: "sales.order.reservations",
+  fulfillmentReferences: "sales.order.fulfillment-references",
 } as const;
 
 export const salesOrderDraftStudioFieldIds = {
@@ -207,6 +208,17 @@ const sectionMetadata = {
     license: "module:inventory",
     dataNeeds: ["sales.order.reservations"],
   },
+  fulfillmentReferences: {
+    label: text("Beschaffung und Direktversand", "Purchasing and dropshipping"),
+    icon: "documents",
+    description: text(
+      "Freigegebene Beschaffungsreferenzen und Rückmeldungen zum Direktversand.",
+      "Authorized purchasing references and dropshipping progress.",
+    ),
+    category: "information",
+    permission: salesRead,
+    dataNeeds: ["sales.order.fulfillmentReferences"],
+  },
   payments: {
     label: text("Zahlungen", "Payments"),
     icon: "documents",
@@ -354,7 +366,7 @@ function orderSections(
   includeReadSections: boolean,
 ): readonly Section[] {
   return includeReadSections
-    ? [...sections, "revisionHistory", "reservations"]
+    ? [...sections, "revisionHistory", "reservations", "fulfillmentReferences"]
     : sections;
 }
 
@@ -380,6 +392,19 @@ export function hasSalesOrderReservationPlacement(layout: StudioLayout) {
   return hasUnconditionalPlacement(
     layout,
     salesOrderStudioComponentIds.reservations,
+  );
+}
+
+export function salesOrderFulfillmentPlacement(
+  layout: StudioLayout,
+  reachable: (node: StudioNode) => boolean = (node) => !node.rule,
+) {
+  return [...walkStudioNodes(layout.nodes)].find(
+    ({ node, ancestors }) =>
+      node.kind === "registered" &&
+      node.componentId === salesOrderStudioComponentIds.fulfillmentReferences &&
+      reachable(node) &&
+      ancestors.every(reachable),
   );
 }
 

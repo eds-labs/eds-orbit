@@ -19,6 +19,18 @@ import { requireModule as requireFinance } from "./gate.ts";
 import { inModule as inFinance } from "./http.ts";
 import { READ as FINANCE_READ, WRITE as FINANCE_WRITE } from "./permissions.ts";
 import * as sales from "./service.ts";
+import {
+  salesProcurementOptionsView,
+  salesProcurementParams,
+  salesProcurementReference,
+  salesProcurementRequest,
+  salesProcurementView,
+} from "../../../../../packages/schemas/src/sales-procurement.ts";
+import {
+  handoffOrderProcurement,
+  readOrderProcurement,
+  readOrderProcurementOptions,
+} from "./procurement.ts";
 import { offerPhaseConfirmation } from "./offer-lifecycle.ts";
 import { offerContextView } from "../../../../../packages/schemas/src/sales-offer-context.ts";
 import {
@@ -744,6 +756,45 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       sales.previewOrderOperations(tx, s, id(p)),
     );
   });
+  const procurement = b + "/sales/orders/:id/procurement";
+  app.get(
+    procurement,
+    {
+      config: { openApiResponse: "declared" },
+      schema: { response: { 200: salesContract(salesProcurementView, "output") } },
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
+        readOrderProcurement(tx, s, id(p).toLowerCase()),
+      );
+    },
+  );
+  for (const [method, path, output] of [
+    ["GET", procurement + "/:lineId/options", salesProcurementOptionsView],
+    ["POST", procurement + "/:lineId", salesProcurementReference],
+  ] as const) {
+    app.route({
+      method,
+      url: path,
+      config: { openApiResponse: "declared" },
+      schema: {
+        params: salesContract(salesProcurementParams, "input"),
+        ...(method === "POST" && { body: salesContract(salesProcurementRequest, "input") }),
+        response: { 200: salesContract(output, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+      handler(req, reply) {
+        reply.header("Cache-Control", "private, no-store");
+        return inFinance<unknown>(auth, req, FINANCE_WRITE, (tx, s) => {
+          const { id, lineId } = salesProcurementParams.parse(req.params);
+          return method === "GET"
+            ? readOrderProcurementOptions(tx, s, id, lineId)
+            : handoffOrderProcurement(tx, s, id, lineId, req.body);
+        });
+      },
+    });
+  }
   const backlog = b + "/sales/backlog";
   app.get(
     backlog,

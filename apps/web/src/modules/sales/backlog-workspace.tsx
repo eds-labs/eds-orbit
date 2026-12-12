@@ -405,8 +405,14 @@ function BacklogWorklist({
     window.history.replaceState(null, "", url);
   }
 
-  function orderLink(row: SalesBacklogRow) {
-    return `${hrefOf("sales-record")}?${new URLSearchParams({ kind: "order", id: row.orderId, [salesBacklogResume]: "1" })}`;
+  function orderLink(row: SalesBacklogRow, procurement = false) {
+    const query = new URLSearchParams({
+      kind: "order",
+      id: row.orderId,
+      [salesBacklogResume]: "1",
+      ...(procurement && { procurementLine: row.lineId }),
+    });
+    return `${hrefOf("sales-record")}?${query}`;
   }
 
   const visible = studioVisibleColumns(layout);
@@ -853,17 +859,29 @@ function BacklogWorklist({
                   {L("Nächste Aktion", "Next action")}:{" "}
                   {actionLabel(selected, L)}
                 </p>
-                <Button asChild variant="outline" size="sm">
-                  <AppLink
-                    href={orderLink(selected)}
-                    onNavigate={() => rememberOpen(selected)}
-                  >
-                    {L(
-                      `Auftrag ${selected.orderReference} öffnen`,
-                      `Open order ${selected.orderReference}`,
-                    )}
-                  </AppLink>
-                </Button>
+                <div className={styles.actions}>
+                  <Button asChild variant="outline" size="sm">
+                    <AppLink
+                      href={orderLink(selected)}
+                      onNavigate={() => rememberOpen(selected)}
+                    >
+                      {L(
+                        `Auftrag ${selected.orderReference} öffnen`,
+                        `Open order ${selected.orderReference}`,
+                      )}
+                    </AppLink>
+                  </Button>
+                  {selected.cause === "stock_shortage" && (
+                    <Button asChild variant="outline" size="sm">
+                      <AppLink
+                        href={orderLink(selected, true)}
+                        onNavigate={() => rememberOpen(selected)}
+                      >
+                        {L("Beschaffung prüfen", "Review purchasing")}
+                      </AppLink>
+                    </Button>
+                  )}
+                </div>
               </div>
             )
           }

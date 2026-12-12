@@ -4613,6 +4613,7 @@ setVersionId String? @db.Uuid
 setSnapshot Json?
 @@unique([projectId, id])
 @@unique([projectId, orderId, position])
+@@unique([workspaceId, projectId, orderId, id], map: "finance_sale_line_order_source_key")
 @@index([projectId, articleId], map: "finance_sale_line_project_article_idx")
 }
 
@@ -5595,6 +5596,9 @@ model PurchasingOrderDraft {
   currency            String
   defaultCurrencySupplierVersion Int?
   contentLanguage     String
+  salesOrderId        String?  @db.Uuid
+  salesOrderLineId    String?  @db.Uuid
+  salesDemand         Json?
   priceOn             DateTime @db.Date
   requestedDeliveryOn DateTime? @db.Date
   paymentTermSnapshot Json?
@@ -5605,6 +5609,8 @@ model PurchasingOrderDraft {
 
   @@unique([workspaceId, projectId, id])
   @@unique([projectId, requestId], map: "purchasing_draft_request_key")
+  @@unique([projectId, salesOrderLineId], map: "purchasing_draft_sales_demand_key")
+  @@index([projectId, salesOrderId], map: "purchasing_draft_sales_order_idx")
   @@index([projectId, supplierId, createdAt, id], map: "purchasing_draft_supplier_idx")
 }
 
