@@ -429,7 +429,10 @@ test("groups incompatible addresses, books one delivery and retains its exact so
           .getByRole("link", { name: "Open delivery note", exact: true })
           .click();
         await page
-          .getByText(`${prefix}Document source positions`, { exact: true })
+          .getByRole("button", {
+            name: `${prefix}Document source positions`,
+            exact: true,
+          })
           .click();
         await expectSourceLinks(full.getByTestId("sales-delivery-sources"));
         await expectSourcePositions(full);
