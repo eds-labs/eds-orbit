@@ -10088,6 +10088,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/finance/sales/backlog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/sales/backlog */
+        get: operations["GET__api_projects__projectId_finance_sales_backlog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/sales/backlog/allocation/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/sales/backlog/allocation/preview */
+        post: operations["POST__api_projects__projectId_finance_sales_backlog_allocation_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/sales/backlog/allocation/book": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/sales/backlog/allocation/book */
+        post: operations["POST__api_projects__projectId_finance_sales_backlog_allocation_book"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/finance/sales/orders/{id}/reserve": {
         parameters: {
             query?: never;
@@ -123168,6 +123219,7 @@ export interface operations {
                      * @description Project-scoped key for replaying this create request
                      */
                     id: string;
+                    promisedDeliveryOn?: string | null;
                 };
             };
         };
@@ -123256,6 +123308,7 @@ export interface operations {
                             };
                         };
                         customerName: string;
+                        promisedDeliveryOn?: string | null;
                     };
                 };
             };
@@ -123343,6 +123396,7 @@ export interface operations {
                             };
                         };
                         customerName: string;
+                        promisedDeliveryOn?: string | null;
                     };
                 };
             };
@@ -123528,6 +123582,7 @@ export interface operations {
                             };
                         };
                         customerName: string;
+                        promisedDeliveryOn?: string | null;
                     };
                 };
             };
@@ -123615,6 +123670,7 @@ export interface operations {
                             };
                         };
                         customerName: string;
+                        promisedDeliveryOn?: string | null;
                     };
                 };
             };
@@ -123762,6 +123818,7 @@ export interface operations {
                         };
                     }[];
                     expectedVersion: number;
+                    promisedDeliveryOn?: string | null;
                 };
             };
         };
@@ -123850,6 +123907,7 @@ export interface operations {
                             };
                         };
                         customerName: string;
+                        promisedDeliveryOn?: string | null;
                     };
                 };
             };
@@ -123937,6 +123995,7 @@ export interface operations {
                             };
                         };
                         customerName: string;
+                        promisedDeliveryOn?: string | null;
                     };
                 };
             };
@@ -124487,6 +124546,509 @@ export interface operations {
                 content: {
                     "application/json": {
                         [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_sales_backlog: {
+        parameters: {
+            query?: {
+                q?: string;
+                groupBy?: "order" | "article";
+                cause?: "stock_shortage" | "stock_available" | "availability_unknown";
+                sort?: "priority" | "need" | "order" | "article";
+                direction?: "asc" | "desc";
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            orderId: string;
+                            orderReference: string;
+                            /** Format: uuid */
+                            lineId: string;
+                            article: string;
+                            unit: null | string;
+                            open: number | string;
+                            reserved: number | string;
+                            articleId: string | null;
+                            groupKey: string;
+                            need: number | string;
+                            available: (number | string) | null;
+                            promisedOn: string | null;
+                            /** Format: date */
+                            orderedOn: string;
+                            /** @enum {string} */
+                            cause: "stock_shortage" | "stock_available" | "availability_unknown";
+                            /** @enum {string} */
+                            owner: "sales" | "warehouse";
+                            /** @enum {string} */
+                            action: "allocate" | "review";
+                        }[];
+                        total: number;
+                        page: number;
+                        pageSize: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            orderId: string;
+                            orderReference: string;
+                            /** Format: uuid */
+                            lineId: string;
+                            article: string;
+                            unit: null | string;
+                            open: number | string;
+                            reserved: number | string;
+                            articleId: string | null;
+                            groupKey: string;
+                            need: number | string;
+                            available: (number | string) | null;
+                            promisedOn: string | null;
+                            /** Format: date */
+                            orderedOn: string;
+                            /** @enum {string} */
+                            cause: "stock_shortage" | "stock_available" | "availability_unknown";
+                            /** @enum {string} */
+                            owner: "sales" | "warehouse";
+                            /** @enum {string} */
+                            action: "allocate" | "review";
+                        }[];
+                        total: number;
+                        page: number;
+                        pageSize: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_sales_backlog_allocation_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    lines: {
+                        /** Format: uuid */
+                        orderId: string;
+                        /** Format: uuid */
+                        lineId: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: sha256_hex */
+                        approvalHash: string;
+                        items: {
+                            /** Format: uuid */
+                            orderId: string;
+                            orderReference: string;
+                            /** Format: uuid */
+                            lineId: string;
+                            article: string;
+                            unit: null | string;
+                            open: number | string;
+                            reserved: number | string;
+                            allocate: number | string;
+                            target: number | string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: sha256_hex */
+                        approvalHash: string;
+                        items: {
+                            /** Format: uuid */
+                            orderId: string;
+                            orderReference: string;
+                            /** Format: uuid */
+                            lineId: string;
+                            article: string;
+                            unit: null | string;
+                            open: number | string;
+                            reserved: number | string;
+                            allocate: number | string;
+                            target: number | string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_sales_backlog_allocation_book: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    lines: {
+                        /** Format: uuid */
+                        orderId: string;
+                        /** Format: uuid */
+                        lineId: string;
+                    }[];
+                    /** Format: uuid */
+                    externalKey: string;
+                    /** Format: sha256_hex */
+                    approvalHash: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: sha256_hex */
+                        approvalHash: string;
+                        items: {
+                            /** Format: uuid */
+                            orderId: string;
+                            orderReference: string;
+                            /** Format: uuid */
+                            lineId: string;
+                            article: string;
+                            unit: null | string;
+                            open: number | string;
+                            reserved: number | string;
+                            allocate: number | string;
+                            target: number | string;
+                        }[];
+                        /** Format: uuid */
+                        externalKey: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: sha256_hex */
+                        approvalHash: string;
+                        items: {
+                            /** Format: uuid */
+                            orderId: string;
+                            orderReference: string;
+                            /** Format: uuid */
+                            lineId: string;
+                            article: string;
+                            unit: null | string;
+                            open: number | string;
+                            reserved: number | string;
+                            allocate: number | string;
+                            target: number | string;
+                        }[];
+                        /** Format: uuid */
+                        externalKey: string;
                     };
                 };
             };
@@ -181836,6 +182398,8 @@ export interface operations {
                             canceled?: number | string;
                             outstanding?: number | string;
                         }[];
+                        /** Format: date */
+                        promisedDeliveryOn?: string;
                     };
                 };
             };
@@ -182037,6 +182601,8 @@ export interface operations {
                             canceled?: number | string;
                             outstanding?: number | string;
                         }[];
+                        /** Format: date */
+                        promisedDeliveryOn?: string;
                     };
                 };
             };
@@ -207600,6 +208166,8 @@ export interface operations {
                                 discount: string;
                             };
                         };
+                        /** Format: date */
+                        promisedDeliveryOn?: string;
                     };
                 };
             };
@@ -207691,6 +208259,8 @@ export interface operations {
                                 discount: string;
                             };
                         };
+                        /** Format: date */
+                        promisedDeliveryOn?: string;
                     };
                 };
             };

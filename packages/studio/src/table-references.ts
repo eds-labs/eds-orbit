@@ -2,6 +2,7 @@ import { supplierStudioTables } from "./purchasing-supplier.ts";
 import { salesOrderListTable } from "./sales-order-list.ts";
 import { salesOfferListTable } from "./sales-offer-list.ts";
 import { salesDeliveryListTable } from "./sales-deliveries.ts";
+import { salesBacklogTable } from "./sales-backlog.ts";
 import { salesOrderConfirmationTable } from "./sales-order-confirmation.ts";
 import { customerListTable } from "./sales-customer.ts";
 import type { StudioText } from "./layout.ts";
@@ -1067,6 +1068,7 @@ export const studioTableDefinitions = [
   salesOfferListTable,
   salesOrderConfirmationTable,
   salesDeliveryListTable,
+  salesBacklogTable,
   ...supplierStudioTables,
   articleStockTable,
 ] as const;

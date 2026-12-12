@@ -146,6 +146,11 @@ test("creates, closes and reopens a direct order draft and keeps concurrent edit
     editor(page).getByRole("combobox", { name: "Customer", exact: true }),
   ).toBeFocused();
   await fillHeader(page);
+  const promisedDeliveryOn = "2026-12-29";
+  const promisedDate = editor(page).getByLabel("Promised delivery date", {
+    exact: true,
+  });
+  await promisedDate.fill(promisedDeliveryOn);
   await lineSection(page).click();
   const description = "AP08 drafting service " + randomUUID().slice(0, 8);
   await fillLine(page, description);
@@ -167,6 +172,7 @@ test("creates, closes and reopens a direct order draft and keeps concurrent edit
     version: 1,
     status: "draft",
     customerId: draftCustomer.id,
+    promisedDeliveryOn,
     address: {
       street: "Synthetic Commerce Lane",
       houseNumber: "7A",
@@ -196,6 +202,7 @@ test("creates, closes and reopens a direct order draft and keeps concurrent edit
     state: "draft",
     revision: 1,
     draftAddress: created.address,
+    promisedDeliveryOn,
     lines: [
       { id: created.lines[0]?.id, description, unit: "h", taxBasisPoints: 810 },
     ],
@@ -234,6 +241,7 @@ test("creates, closes and reopens a direct order draft and keeps concurrent edit
   await expect(
     form.getByRole("combobox", { name: "Currency", exact: true }),
   ).toHaveValue("CHF");
+  await expect(promisedDate).toHaveValue(promisedDeliveryOn);
   await lineSection(page).click();
   await expect(form.getByLabel("Net unit price", { exact: true })).toHaveValue(
     "92.50",
@@ -246,9 +254,14 @@ test("creates, closes and reopens a direct order draft and keeps concurrent edit
   await form.getByRole("button", { name: "Save draft", exact: true }).click();
   const saved = await update;
   expect(saved.status()).toBe(200);
+  const { unitSnapshot, ...editableLine } = created.lines[0]!;
   expect(saved.request().postDataJSON()).toEqual({
     expectedVersion: 1,
-    lines: [{ ...created.lines[0], quantity: 4 }],
+    lines: [{ ...editableLine, quantity: 4 }],
+  });
+  expect(await saved.json()).toMatchObject({
+    promisedDeliveryOn,
+    lines: [{ quantity: 4, unitSnapshot }],
   });
   await expect(form.getByText("Draft saved.", { exact: true })).toBeVisible();
 

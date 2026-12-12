@@ -155,6 +155,19 @@ import {
   previewConsolidatedDelivery,
   readConsolidatedDelivery,
 } from "./consolidated-delivery.ts";
+import {
+  salesBacklogAllocationReceiptView,
+  salesBacklogAllocationView,
+  salesBacklogBookInput,
+  salesBacklogListView,
+  salesBacklogQuery,
+  salesBacklogSelectionInput,
+} from "../../../../../packages/schemas/src/sales-backlog.ts";
+import { readSalesBacklog } from "./backlog.ts";
+import {
+  bookBacklogAllocation,
+  previewBacklogAllocation,
+} from "./backlog-allocation.ts";
 import { listSalesOrders } from "./order-list.ts";
 import {
   salesOfferListQuery,
@@ -731,6 +744,46 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       sales.previewOrderOperations(tx, s, id(p)),
     );
   });
+  const backlog = b + "/sales/backlog";
+  app.get(
+    backlog,
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        querystring: salesContract(salesBacklogQuery, "input"),
+        response: { 200: salesContract(salesBacklogListView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s) =>
+        readSalesBacklog(tx, s, req.query),
+      );
+    },
+  );
+  for (const [action, input, output, handle] of [
+    ["preview", salesBacklogSelectionInput, salesBacklogAllocationView, previewBacklogAllocation],
+    ["book", salesBacklogBookInput, salesBacklogAllocationReceiptView, bookBacklogAllocation],
+  ] as const) {
+    app.post(
+      `${backlog}/allocation/${action}`,
+      {
+        config: { openApiResponse: "declared" },
+        schema: {
+          body: salesContract(input, "input"),
+          response: { 200: salesContract(output, "output") },
+        },
+        validatorCompiler: () => (value) => ({ value }),
+      },
+      (req, reply) => {
+        reply.header("Cache-Control", "private, no-store");
+        return inFinance<unknown>(auth, req, FINANCE_WRITE, (tx, s) =>
+          handle(tx, s, req.body),
+        );
+      },
+    );
+  }
   const deliveryAssistant = b + "/sales/orders/:id/delivery-assistant";
   app.get(
     b + "/sales/deliveries",

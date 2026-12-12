@@ -10,6 +10,7 @@ import {
   articleStockTable,
   partnerListTable,
 } from "../../../packages/studio/src/table-references.ts";
+import { salesBacklogTable } from "../../../packages/studio/src/sales-backlog.ts";
 import { salesDeliveryListTable } from "../../../packages/studio/src/sales-deliveries.ts";
 import { salesOfferListTable } from "../../../packages/studio/src/sales-offer-list.ts";
 import { salesOrderConfirmationTable } from "../../../packages/studio/src/sales-order-confirmation.ts";
@@ -532,7 +533,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           });
 
         const discovered = await response(call(studio));
-        expect(discovered.tables).toHaveLength(4);
+        expect(discovered.tables).toHaveLength(5);
         expect(discovered.tables).toEqual(
           expect.arrayContaining([
             expect.objectContaining({
@@ -550,6 +551,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             expect.objectContaining({
               id: salesDeliveryListTable.id,
               key: salesDeliveryListTable.viewKey,
+            }),
+            expect.objectContaining({
+              id: salesBacklogTable.id,
+              key: salesBacklogTable.viewKey,
             }),
           ]),
         );
@@ -572,6 +577,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         ).toMatchObject({
           source: "standard",
           layout: salesDeliveryListTable.standardLayout,
+        });
+        expect(
+          await response(call(`${studio}/${salesBacklogTable.id}/active`)),
+        ).toMatchObject({
+          source: "standard",
+          layout: salesBacklogTable.standardLayout,
         });
         expect(await response(call("/modules"))).toMatchObject({
           features: {

@@ -707,3 +707,42 @@ describe("AP08.11 Sales order Reservations Studio registry", () => {
     }
   });
 });
+
+describe("AP08.15 promised delivery date", () => {
+  it.each([
+    {
+      view: salesOrderDetailStudioView,
+      layout: salesOrderDraftStandardLayout("en"),
+      mode: "create",
+    },
+    {
+      view: salesOrderQuickStudioView,
+      layout: salesOrderQuickDraftStandardLayout("en"),
+      mode: "edit",
+    },
+  ] as const)(
+    "registers the optional promised day and preserves earlier $mode layouts",
+    ({ view, layout, mode }) => {
+      const id = salesOrderStudioFieldIds.promisedDeliveryOn;
+      expect(view.fields.find((field) => field.id === id)).toMatchObject({
+        binding: "promisedDeliveryOn",
+        readPermission: "sales.read",
+        writePermission: "sales.write",
+        readOnlyIn: ["view"],
+        requiredIn: [],
+      });
+      const placement = [...walkStudioNodes(layout.nodes)].find(
+        ({ node }) => node.kind === "field" && node.fieldId === id,
+      );
+      expect(placement).toBeDefined();
+      const parent = placement?.ancestors.at(-1);
+      if (!parent || !("children" in parent))
+        throw new Error("Missing delivery date container");
+      parent.children = parent.children.filter(
+        (node) => node.id !== placement?.node.id,
+      );
+      expect(validateStudioLayout(view, layout, "publish").ok).toBe(true);
+      expect(canUseSalesOrderDraftStudioLayout(layout, mode)).toBe(true);
+    },
+  );
+});

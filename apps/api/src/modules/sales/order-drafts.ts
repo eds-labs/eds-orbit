@@ -87,12 +87,14 @@ function normalized({
   customerId,
   address,
   currency,
+  promisedDeliveryOn,
   lines,
 }: DraftContent): DraftContent {
   return {
     customerId: customerId.toLowerCase(),
     address,
     currency,
+    ...(promisedDeliveryOn && { promisedDeliveryOn }),
     lines: lines.map((line) => ({
       ...line,
       id: line.id.toLowerCase(),

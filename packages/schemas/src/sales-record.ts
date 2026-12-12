@@ -92,6 +92,7 @@ export const salesRecordView = z.object({
     .extend({ reference: z.string(), revision: z.int().positive().optional() })
     .optional(),
   sources: z.array(deliveryOrderSource).min(2).max(25).optional(),
+  promisedDeliveryOn: z.iso.date().optional(),
   relatedDocuments: z.array(salesRelatedDocument).optional(),
   lines: z
     .array(

@@ -26,6 +26,7 @@ export const salesOrderReleasePreviewView = z.strictObject({
   approvalHash: salesOrderReleaseApprovalHash,
   businessType: salesBusinessType,
   currency: salesCurrencies,
+  promisedDeliveryOn: z.iso.date().optional(),
   recipient: z.strictObject({
     name: z.string().min(1),
     country: z

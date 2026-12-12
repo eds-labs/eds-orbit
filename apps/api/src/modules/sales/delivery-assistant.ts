@@ -3,7 +3,6 @@ import {
   addSalesQuantities,
   compareSalesQuantities,
   normalizeSalesQuantity,
-  salesQuantityDecimal,
   subtractSalesQuantities,
   type SalesQuantity,
 } from "../../../../../packages/module-contracts/src/sales-quantities.ts";
@@ -35,20 +34,18 @@ import {
   planOrderReservation,
   type OrderLine,
 } from "./service.ts";
+import { fulfilmentPositions, physicalLine } from "./set-fulfilment.ts";
 import {
-  fulfilmentPositions,
-  physicalLine,
-  storedSalesUnitSnapshot,
-  storedSetSnapshot,
-} from "./set-fulfilment.ts";
+  availableWithin,
+  MAX_STOCK_SALES_QUANTITY,
+  stockPositionIds,
+} from "./stock-availability.ts";
 
 const positive = (qty: SalesQuantity) => compareSalesQuantities(qty, 0) > 0;
 const tenant = ({ workspaceId, projectId }: Scope) => ({
   workspaceId,
   projectId,
 });
-const MAX_ASSISTANT_QUANTITY = 1_000_000;
-const RESOLUTION = 1_000_000n;
 type Stock = Awaited<
   ReturnType<typeof reservationStockPositions>
 >["positions"][number];
@@ -56,53 +53,6 @@ type Order = Awaited<ReturnType<typeof orderView>>;
 
 function minimum(a: SalesQuantity, b: SalesQuantity) {
   return compareSalesQuantities(a, b) <= 0 ? a : b;
-}
-
-function stocksOf(line: OrderLine) {
-  const set = storedSetSnapshot(line);
-  return set
-    ? set.components.map(({ itemId }) => itemId)
-    : line.itemId
-      ? [line.itemId]
-      : [];
-}
-
-function gcd(a: bigint, b: bigint): bigint {
-  while (b !== 0n) [a, b] = [b, a % b];
-  return a;
-}
-
-/** Find the largest representable additional commercial quantity with enough
- * stock. No conversion quantizes a dispatch quantity into a partial stock unit. */
-function availableWithin(
-  line: OrderLine,
-  balances: ReadonlyMap<string, number>,
-  remaining: SalesQuantity = MAX_ASSISTANT_QUANTITY,
-): SalesQuantity {
-  if (!positive(remaining)) return 0;
-  const set = storedSetSnapshot(line);
-  if (set) {
-    return Math.min(
-      Math.floor(Number(remaining)),
-      ...set.components.map(({ itemId, quantityPerSet }) =>
-        Math.floor((balances.get(itemId) ?? 0) / quantityPerSet),
-      ),
-    );
-  }
-  if (!line.itemId) return 0;
-  const factor = storedSalesUnitSnapshot(line);
-  const numerator = BigInt(factor?.numerator ?? "1");
-  const divisor = RESOLUTION * BigInt(factor?.denominator ?? "1");
-  const step = divisor / gcd(numerator, divisor);
-  const parts = salesQuantityDecimal(remaining).split(".");
-  const limit =
-    BigInt(parts[0]!) * RESOLUTION + BigInt((parts[1] ?? "").padEnd(6, "0"));
-  const available =
-    (BigInt(balances.get(line.itemId) ?? 0) * divisor) / numerator;
-  const units = ((available < limit ? available : limit) / step) * step;
-  return normalizeSalesQuantity(
-    `${units / RESOLUTION}.${String(units % RESOLUTION).padStart(6, "0")}`,
-  );
 }
 
 function trackRequirement(
@@ -140,7 +90,7 @@ async function orderAndStock(
   const physical = lines.filter(
     (line) => physicalLine(line) && (!selected || selected.has(line.id)),
   );
-  const ids = physical.flatMap(stocksOf);
+  const ids = physical.flatMap(stockPositionIds);
   let rows: Stock[] | null = [];
   if (ids.length) {
     try {
@@ -230,7 +180,7 @@ export async function readDeliveryAssistant(
     deliveredOn: await projectDay(tx, s),
     destination: order.destination,
     lines: lines.map((line) => {
-      const bound = minimum(line.outstanding, MAX_ASSISTANT_QUANTITY);
+      const bound = minimum(line.outstanding, MAX_STOCK_SALES_QUANTITY);
       if (!physicalLine(line)) return lineOverview(line, stock, free, bound);
       if (stock === null) return lineOverview(line, stock, free, 0);
       const reserve = minimum(line.reserved, bound);

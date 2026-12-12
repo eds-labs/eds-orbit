@@ -428,6 +428,14 @@ function OrderLayout({
     [salesOrderStudioFieldIds.orderStatus]:
       record.state && labels.states[record.state],
     [salesOrderStudioFieldIds.currency]: record.currency,
+    [salesOrderStudioFieldIds.promisedDeliveryOn]:
+      record.promisedDeliveryOn && (
+        <RecordDate
+          value={record.promisedDeliveryOn}
+          locale={locale}
+          timezone="UTC"
+        />
+      ),
     [salesOrderStudioFieldIds.releaseStatus]: releaseLabel,
     [salesOrderStudioFieldIds.releaseRevision]: release?.revision,
     [salesOrderStudioFieldIds.releasedAt]: release?.releasedAt && (

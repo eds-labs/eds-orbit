@@ -491,6 +491,7 @@ function ReleasePreview({
     amounts,
     currency,
     businessType,
+    promisedDeliveryOn,
   } = preview;
   const [german, english] = destinationLabels[destination.kind];
   const method = paymentConditions?.method;
@@ -532,6 +533,14 @@ function ReleasePreview({
           <dt>{L("Geschäftsart", "Business type")}</dt>
           <dd>{businessType}</dd>
         </div>
+        {promisedDeliveryOn && (
+          <div>
+            <dt>{L("Zugesagter Liefertermin", "Promised delivery date")}</dt>
+            <dd>
+              <time dateTime={promisedDeliveryOn}>{promisedDeliveryOn}</time>
+            </dd>
+          </div>
+        )}
         {method && (
           <div>
             <dt>{L("Zahlungsmethode", "Payment method")}</dt>

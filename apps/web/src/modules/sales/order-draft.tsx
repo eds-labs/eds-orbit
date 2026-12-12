@@ -4,7 +4,13 @@ import { ExternalLink, Save } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useWorkspace } from "@/components/workspace-context";
-import { Alert, Badge, Button, Loading } from "@/components/ui/primitives";
+import {
+  Alert,
+  Badge,
+  Button,
+  Input,
+  Loading,
+} from "@/components/ui/primitives";
 import { ApiError, api, patch, post, useResource } from "@/lib/api";
 import { AppLink } from "@/platform/ui/app-link";
 import { useShell } from "@/platform/shell/shell-context";
@@ -41,6 +47,7 @@ import {
   salesOrderDraftTotalsId,
   salesOrderDraftStandardLayout,
   salesOrderDraftStudioFieldIds,
+  salesOrderStudioFieldIds,
 } from "../../../../../packages/studio/src/sales-order-record";
 import { financePath, orderDraftHref, salesOrdersResume } from "./api";
 import {
@@ -76,6 +83,7 @@ type DraftState = {
   customerId: string;
   address: DraftAddressFields;
   currency: SalesOrderDraftInput["currency"];
+  promisedDeliveryOn: string;
   lines: DraftLineFields[];
 };
 
@@ -93,6 +101,7 @@ function formValues(saved: SalesOrderDraftView | null): DraftState {
   return {
     customerId: saved?.customerId ?? "",
     currency: saved?.currency ?? "EUR",
+    promisedDeliveryOn: saved?.promisedDeliveryOn ?? "",
     address: Object.fromEntries(
       draftAddressFields.map(([key]) => [key, saved?.address[key] ?? ""]),
     ) as DraftAddressFields,
@@ -101,10 +110,11 @@ function formValues(saved: SalesOrderDraftView | null): DraftState {
 }
 
 function draftInput(id: string, values: DraftState) {
-  const { address, lines, ...header } = values;
+  const { address, lines, promisedDeliveryOn, ...header } = values;
   return salesOrderDraftInput.safeParse({
     id,
     ...header,
+    ...(promisedDeliveryOn && { promisedDeliveryOn }),
     address: {
       ...address,
       houseNumber: address.houseNumber.trim() || undefined,
@@ -173,6 +183,9 @@ function changes(
       customerId: input.customerId,
     }),
     ...(input.currency !== before.currency && { currency: input.currency }),
+    ...(input.promisedDeliveryOn !== before.promisedDeliveryOn && {
+      promisedDeliveryOn: input.promisedDeliveryOn ?? null,
+    }),
     ...(!sameValues(input.address, before.address) && {
       address: input.address,
     }),
@@ -194,6 +207,15 @@ function draftValidationIssue(path: PropertyKey[], L: Localize): Issue {
         message: L("Wähle eine Währung.", "Choose a currency."),
         fieldId: salesOrderDraftStudioFieldIds.currency,
         controlId: draftFieldInputId("currency"),
+      };
+    case "promisedDeliveryOn":
+      return {
+        message: L(
+          "Prüfe den zugesagten Liefertermin.",
+          "Check the promised delivery date.",
+        ),
+        fieldId: salesOrderStudioFieldIds.promisedDeliveryOn,
+        controlId: draftFieldInputId("promisedDeliveryOn"),
       };
     case "address":
       return {
@@ -671,6 +693,7 @@ function OrderDraftEditor({
   const title = tabTitle;
   const customerId = draftFieldInputId("customerId");
   const currencyId = draftFieldInputId("currency");
+  const promisedId = draftFieldInputId("promisedDeliveryOn");
   const runtime = (
     <StudioLayoutRuntime
       {...access}
@@ -683,6 +706,22 @@ function OrderDraftEditor({
       canWrite={(field) => canWrite && field.writePermission === "sales.write"}
       renderField={(node, field, editable) => {
         const label = node.label ?? field.label[locale];
+        if (field.id === salesOrderStudioFieldIds.promisedDeliveryOn)
+          return (
+            <label className={styles.field} htmlFor={promisedId}>
+              {label}
+              <Input
+                id={promisedId}
+                type="date"
+                disabled={saving || !editable}
+                value={values.promisedDeliveryOn}
+                aria-invalid={issue?.controlId === promisedId || undefined}
+                onChange={(event) =>
+                  change({ promisedDeliveryOn: event.currentTarget.value })
+                }
+              />
+            </label>
+          );
         const fieldId =
           field.id === salesOrderDraftStudioFieldIds.customerId
             ? customerId

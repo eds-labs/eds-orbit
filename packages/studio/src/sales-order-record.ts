@@ -18,6 +18,7 @@ export const salesOrderStudioFieldIds = {
   orderNumber: "sales.order.orderNumber",
   customerName: "sales.order.customerName",
   createdAt: "sales.order.createdAt",
+  promisedDeliveryOn: "sales.order.promisedDeliveryOn",
   orderStatus: "sales.order.orderStatus",
   currency: "sales.order.currency",
   releaseStatus: "sales.order.releaseStatus",
@@ -59,6 +60,10 @@ const fieldMetadata = {
   orderNumber: [text("Auftragsnummer", "Order number"), "AU-2026-1042"],
   customerName: [text("Kunde", "Customer"), "Nordlicht Technik GmbH"],
   createdAt: [text("Auftragsdatum", "Order date"), "2026-12-03"],
+  promisedDeliveryOn: [
+    text("Zugesagter Liefertermin", "Promised delivery date"),
+    "2026-12-10",
+  ],
   orderStatus: [text("Auftragsstatus", "Order status"), "open"],
   currency: [text("Währung", "Currency"), "EUR"],
   releaseStatus: [text("Freigabestand", "Release status"), "Released"],
@@ -88,11 +93,12 @@ const fields: readonly StudioField[] = (
     modes,
     readPermission: salesRead,
     writePermission: null,
-    introducedIn: ["releaseStatus", "releaseRevision", "releasedAt"].includes(
-      binding,
-    )
-      ? 2
-      : 1,
+    introducedIn:
+      binding === "promisedDeliveryOn"
+        ? 3
+        : ["releaseStatus", "releaseRevision", "releasedAt"].includes(binding)
+          ? 2
+          : 1,
     status: "active",
   };
 });
@@ -128,7 +134,13 @@ const detailFields: readonly StudioField[] = [
           modes: detailModes,
           writePermission: salesWrite,
         }
-      : field,
+      : field.id === salesOrderStudioFieldIds.promisedDeliveryOn
+        ? {
+            ...field,
+            modes: detailModes,
+            writePermission: salesWrite,
+          }
+        : field,
   ),
   draftCustomerField,
 ];

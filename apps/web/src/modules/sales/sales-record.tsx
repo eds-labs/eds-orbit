@@ -23,7 +23,7 @@ import {
 } from "../../../../../packages/schemas/src/sales-record";
 import { salesOrderDraftParams } from "../../../../../packages/schemas/src/sales-order-draft";
 import { useFinanceAccess } from "./access";
-import { financePath, salesOrdersResume } from "./api";
+import { financePath, salesBacklogResume, salesOrdersResume } from "./api";
 import { DeliveryDetailsReadout } from "./delivery-details";
 import { DeliveryRecord } from "./delivery-record";
 import { DocumentAddressDetails } from "./document-address-fields";
@@ -175,6 +175,11 @@ export function SalesRecordView() {
     );
   }
   const copy = labels[locale];
+  const returnToBacklog =
+    !draftEditor &&
+    selected.success &&
+    selected.data.kind === "order" &&
+    search.get(salesBacklogResume) === "1";
   const returnToOrders =
     (draftEditor || (selected.success && selected.data.kind === "order")) &&
     search.get(salesOrdersResume) === "1";
@@ -201,16 +206,22 @@ export function SalesRecordView() {
           <Button asChild size="sm" variant="outline">
             <AppLink
               href={
-                returnToOrders
-                  ? `${hrefOf("sales-orders")}?${salesOrdersResume}=1`
-                  : hrefOf("sales")
+                returnToBacklog
+                  ? `${hrefOf("sales-backlog")}?${salesBacklogResume}=1`
+                  : returnToOrders
+                    ? `${hrefOf("sales-orders")}?${salesOrdersResume}=1`
+                    : hrefOf("sales")
               }
             >
-              {returnToOrders
+              {returnToBacklog
                 ? locale === "de"
-                  ? "Zurück zu Aufträgen"
-                  : "Back to orders"
-                : copy.overview}
+                  ? "Zurück zu Rückständen"
+                  : "Back to backlog"
+                : returnToOrders
+                  ? locale === "de"
+                    ? "Zurück zu Aufträgen"
+                    : "Back to orders"
+                  : copy.overview}
             </AppLink>
           </Button>
         )}

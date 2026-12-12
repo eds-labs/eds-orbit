@@ -6,6 +6,7 @@ import { CustomerWorkspace } from "./customer-workspace";
 import { SalesOrdersView } from "./order-workspace";
 import { SalesOffersView } from "./offer-workspace";
 import { SalesDeliveriesView } from "./delivery-workspace";
+import { SalesBacklogView } from "./backlog-workspace";
 export const salesWeb: WebModule = {
   id: "sales",
   optIn: true,
@@ -41,6 +42,13 @@ export const salesWeb: WebModule = {
       component: SalesDeliveriesView,
       navKey: "sales",
       title: { en: "Delivery notes", de: "Lieferscheine" },
+    },
+    {
+      key: "sales-backlog",
+      path: "backlog",
+      component: SalesBacklogView,
+      navKey: "sales",
+      title: { en: "Backlog", de: "Rückstände" },
     },
     {
       key: "sales-record",

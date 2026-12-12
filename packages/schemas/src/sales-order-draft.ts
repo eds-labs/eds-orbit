@@ -92,6 +92,7 @@ const draftFields = z.strictObject({
   customerId: z.uuid(),
   address: salesOrderDraftAddress,
   currency: salesOrderDraftCurrency,
+  promisedDeliveryOn: z.iso.date().nullable().optional(),
   lines: draftLines(salesOrderDraftLine),
 });
 

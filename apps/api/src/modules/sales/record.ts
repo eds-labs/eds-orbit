@@ -57,6 +57,7 @@ const snapshot = z
       .optional()
       .catch(undefined),
     issueDate: z.iso.date().optional().catch(undefined),
+    promisedDeliveryOn: z.iso.date().optional().catch(undefined),
     installments: z
       .array(issuedInstallment)
       .min(2)
@@ -229,6 +230,7 @@ export async function readSalesRecord(
           revision: order.version,
           customerName,
           draftAddress: address,
+          promisedDeliveryOn: draft.data.promisedDeliveryOn ?? undefined,
           currency,
           lines: lines.map((line, index) => ({
             id: line.id,
@@ -271,7 +273,7 @@ export async function readSalesRecord(
         orderBy: { position: "asc" },
         take: 100,
       });
-      const { recipient, currency, paymentConditions, documentAddresses } =
+      const { recipient, currency, paymentConditions, documentAddresses, promisedDeliveryOn } =
         snapshot.parse(source.snapshot);
       return {
         kind,
@@ -292,6 +294,7 @@ export async function readSalesRecord(
           },
         }),
         orderVersion: order.version,
+        promisedDeliveryOn,
         reservationAvailable: !order.directFulfillment &&
           positions.some((line) => line.itemId !== null || line.setVersionId !== null),
         orderChangeAvailable:

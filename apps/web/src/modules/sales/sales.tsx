@@ -442,6 +442,11 @@ export function SalesView() {
             {L("Lieferscheine", "Delivery notes")}
           </AppLink>
         </Button>
+        <Button asChild size="sm" variant="outline">
+          <AppLink href={shell.hrefOf("sales-backlog")}>
+            {L("Rückstände", "Backlog")}
+          </AppLink>
+        </Button>
         <ErpPageStar />
       </PageHead>
       <SalesWorkTabs

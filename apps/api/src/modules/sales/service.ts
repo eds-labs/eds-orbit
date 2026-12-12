@@ -214,6 +214,7 @@ const offerDraft = offerHeader.extend({
     .max(100),
 });
 export const offerSnapshot = offerHeader.extend({
+  promisedDeliveryOn: z.iso.date().optional(),
   amounts: salesLineTotalsView.optional(),
   paymentConditions: selectedPaymentConditions.optional(),
   documentAddresses: salesDocumentAddresses.optional(),

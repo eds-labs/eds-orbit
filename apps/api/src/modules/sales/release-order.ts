@@ -215,6 +215,9 @@ async function prepareOrderRelease(
     currency: draft.currency,
     contentLanguage: defaultLanguage,
     address: draft.address,
+    ...(draft.promisedDeliveryOn && {
+      promisedDeliveryOn: draft.promisedDeliveryOn,
+    }),
     recipient,
     destination,
     amounts,
@@ -261,6 +264,9 @@ export async function previewOrderRelease(
     approvalHash,
     businessType: snapshot.businessType,
     currency: snapshot.currency,
+    ...(snapshot.promisedDeliveryOn && {
+      promisedDeliveryOn: snapshot.promisedDeliveryOn,
+    }),
     recipient: snapshot.recipient,
     destination: snapshot.destination,
     ...(snapshot.paymentConditions && {

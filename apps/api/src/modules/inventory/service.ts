@@ -62,6 +62,7 @@ export async function reservationStockPositions(
   s: Scope,
   positionIds: readonly string[],
   write = false,
+  options?: { includeArticleIdentity: true },
 ) {
   const actor = await inventoryActor(tx, s);
   authorize(actor, write ? WRITE : READ);
@@ -71,6 +72,7 @@ export async function reservationStockPositions(
         where: { ...scopeWhere(s), id: { in: ids } },
         select: {
           id: true,
+          ...(options?.includeArticleIdentity && { articleId: true }),
           sku: true,
           location: true,
           unit: true,
