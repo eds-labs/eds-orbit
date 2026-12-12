@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { Alert, Button, Skeleton } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { useResource } from "@/lib/api";
@@ -9,12 +9,17 @@ import { useDashboardWidgetResource } from "@/platform/dashboard/widget-loader";
 import { widgetText } from "@/platform/shell/home-widget-text";
 import { HomeCard } from "./home-card";
 
+type ResourceRead = {
+  refresh: () => void;
+  snapshot: symbol;
+};
+
 type Props<T> = {
   id: string;
   title: string;
   href: string;
   path: string;
-  children: (data: T) => ReactNode;
+  children: (data: T, read: ResourceRead) => ReactNode;
 };
 
 export function WidgetResource<T>(props: Props<T>) {
@@ -31,13 +36,14 @@ function DashboardResource<T>({ id, title, href, path, children }: Props<T>) {
   const text = widgetText(locale);
   const { data, error, denied, refresh, checkedAt } =
     useDashboardWidgetResource<T>(path);
+  const snapshot = useMemo(() => Symbol(), [data, checkedAt]);
   if (denied) return null;
   return (
     <HomeCard id={id} title={title} href={href}>
       {error ? (
         <Alert kind="error">{text.unavailable}</Alert>
       ) : data !== undefined ? (
-        children(data)
+        children(data, { refresh, snapshot })
       ) : (
         <Skeleton />
       )}
@@ -65,6 +71,7 @@ function LegacyResource<T>({ id, title, href, path, children }: Props<T>) {
   const { locale, revision } = useWorkspace();
   const text = widgetText(locale);
   const { data, error, refresh, path: loadedPath } = useResource<T>(path);
+  const snapshot = useMemo(() => Symbol(), [data]);
   const lastRevision = useRef(revision);
   useEffect(() => {
     if (lastRevision.current !== revision) {
@@ -87,7 +94,7 @@ function LegacyResource<T>({ id, title, href, path, children }: Props<T>) {
           </Button>
         </Alert>
       ) : data && loadedPath === path ? (
-        children(data)
+        children(data, { refresh, snapshot })
       ) : (
         <Skeleton />
       )}

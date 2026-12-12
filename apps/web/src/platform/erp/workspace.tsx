@@ -37,6 +37,7 @@ import {
   type NavCollapseScope,
 } from "../shell/nav-collapse";
 import type { Route } from "../shell/routes";
+import { DashboardLinks, DashboardSurface } from "@/platform/dashboard/runtime";
 import { useShell } from "../shell/shell-context";
 import { SidebarNav, type SidebarNavProps } from "../shell/sidebar-nav";
 import {
@@ -439,10 +440,10 @@ function ErpTree({
 }
 
 export function ErpDashboard() {
-  const { locale, t } = useWorkspace();
+  const { locale, t, project, identity } = useWorkspace();
   const favorites = useErpFavorites();
   const available = useErpAvailable();
-  const { hrefOf, homeSections } = useShell();
+  const { hrefOf, homeSections, features } = useShell();
   const FinanceSummary = favorites?.availableTargetIds.has("invoice-payments")
     ? homeSections.find(({ moduleId }) => moduleId === "finance")?.component
     : undefined;
@@ -463,10 +464,15 @@ export function ErpDashboard() {
   return (
     <>
       <PageHead title={erpDashboard.label[locale]} description="" />
-      <div className={styles.dashboardWidgets}>
+      {features?.studioDashboards ? (
+        <>
+          <DashboardLinks source="erp" />
+          <DashboardSurface key={identity.user.id + ":" + project.id} dashboardId="erp.overview" />
+        </>
+      ) : <div className={styles.dashboardWidgets}>
         <ErpFavoritesWidget />
         {FinanceSummary && <FinanceSummary />}
-      </div>
+      </div>}
     </>
   );
 }

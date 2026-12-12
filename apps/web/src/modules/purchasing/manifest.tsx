@@ -1,3 +1,5 @@
+import { PurchasingDashboardWidget } from "./dashboard-widget";
+import { studioWidgetContribution } from "@/platform/dashboard/widget-registration";
 import { ShoppingBasket } from "lucide-react";
 import type { WebModule } from "@/platform/shell/types";
 import { SupplierWorkspace } from "./supplier-workspace";
@@ -12,6 +14,7 @@ export const purchasingWeb: WebModule = {
     en: "Supplier profiles, sources and purchase orders.",
     de: "Lieferantenprofile, Bezugsquellen und Bestellungen.",
   },
+  homeWidgets: [studioWidgetContribution("purchasing.open-orders", PurchasingDashboardWidget)],
   views: [
     {
       key: "purchasing-suppliers",

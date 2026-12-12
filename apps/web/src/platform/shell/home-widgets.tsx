@@ -1,12 +1,10 @@
 "use client";
 
 import {
-  Component,
   useId,
   useRef,
   useState,
   type KeyboardEvent,
-  type ReactNode,
 } from "react";
 import {
   closestCenter,
@@ -30,6 +28,7 @@ import {
   Loading,
   Modal,
 } from "@/components/ui/primitives";
+import { WidgetBoundary } from "@/platform/ui/widget-boundary";
 import { useWorkspace } from "@/components/workspace-context";
 import { api, ApiError, put, useResource } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
@@ -44,34 +43,6 @@ import {
 import { widgetText } from "./home-widget-text";
 import styles from "./home-widgets.module.css";
 
-type WidgetWords = ReturnType<typeof widgetText>;
-
-class WidgetBoundary extends Component<
-  { children: ReactNode; text: WidgetWords },
-  { failed: boolean }
-> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  render() {
-    const { text, children } = this.props;
-    if (!this.state.failed) return children;
-    return (
-      <div className="panel">
-        <div className="home-card-body">
-          <Alert kind="error">{text.unavailable}</Alert>
-          <Button
-            variant="outline"
-            onClick={() => this.setState({ failed: false })}
-          >
-            {text.retry}
-          </Button>
-        </div>
-      </div>
-    );
-  }
-}
 
 function WidgetCell({
   widget,

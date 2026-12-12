@@ -73,3 +73,9 @@ baseline coverage catalog. Register fields, components, tables and stable
 view layouts in that slice. Keep business logic, document positions, computed
 totals and workflow transitions in the owning module. Apply this boundary
 to ERP AP08 sales and document processing.
+
+For ERP dashboards, register the dashboard and widgets in Orbit Studio.
+Keep the existing registered ERP targets and shared favorites provider.
+Use documented, authorized domain read APIs and bounded lists. Cover
+the project dashboard, appropriate ERP subdashboard, Studio preview and
+feature-off path in local acceptance. See [Studio dashboards](../../../docs/ORBIT_STUDIO.md#studio-09-dashboards).

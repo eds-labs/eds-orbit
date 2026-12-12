@@ -227,3 +227,14 @@ Mindestens zu prüfen sind `.agentic/quality-gates/definition-of-done.md`, `.age
   draft continuity in local verification.
 - Follow [the ERP Studio integration standard](docs/erp/requirements/orbit-studio-07-integration-guide.md)
   when building ERP AP08 and subsequent Studio-enabled workflows.
+
+## Dashboard and widget contributions
+
+Use the central Studio Dashboard and Widget Registries and the owning
+module's `homeWidgets` manifest contribution. Register the source,
+calculation and unit, existing permissions and licensing, supported
+layouts, sizes, filters and refresh behavior. Supply a synthetic Studio
+preview and exercise authorized reads, denied access, stale revisions
+and feature-off rendering. Retain stable IDs and preserve explicitly
+saved layouts. Regenerate the dashboard catalog with the guide in
+[Orbit Studio dashboards](docs/ORBIT_STUDIO.md#studio-09-dashboards).

@@ -367,7 +367,7 @@ export function availableHomeWidgets(
   features: Record<string, boolean>,
 ): HomeWidget[] {
   const offered = (widget: HomeWidget) =>
-    !widget.feature || features[widget.feature] === true;
+    !widget.studioOnly && (!widget.feature || features[widget.feature] === true);
   const byModule = new Map(states.map((state) => [state.id, state]));
   return [
     ...(registry.homeWidgets ?? []).filter(offered),

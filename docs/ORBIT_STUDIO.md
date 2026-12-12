@@ -706,3 +706,122 @@ cataloged with their exceptions.
 See the [AP07 plan](plans/ORBIT_STUDIO_07.md),
 [coverage and catalogs](erp/requirements/orbit-studio-07-coverage.json),
 and [integration standard for future ERP modules](erp/requirements/orbit-studio-07-integration-guide.md).
+
+## Studio 09 dashboards
+
+Open **System → Orbit Studio → Dashboards** and select a project and dashboard.
+The project layout editor supports draft, publish, version history, restore
+and restoration of the delivered default. The workspace links to the
+effective dashboard. Members use **Edit dashboard** on the dashboard for
+their own layouts. Profiles have dashboard entries and may point to a
+released revision, choose the delivered default, or contain an inline
+dashboard layout. Their rules cover widget selection, position, size,
+configuration, sections and adding widgets to the project home.
+
+The Dashboard Registry, Widget Registry and versioned layout contract live
+in [dashboard.ts](../packages/studio/src/dashboard.ts). The
+[machine-readable catalog](orbit-dashboard-catalog.json) contains the
+registered dashboards, standard layouts, placement targets and widget
+metadata. Schema v1 stores ordered sections and widget instances,
+with a stable definition reference and separate stable instance ID. It
+stores validated settings and width/height options. JSON contains no
+business records or arbitrary URLs. The same section and widget order
+flows into the 12-column desktop, 6-column tablet and 1-column mobile
+grids. CSS automatically places each card and prevents overlap.
+The editor supports drag handles, keyboard controls, direct size choices,
+undo and redo. Its preview renders sample data from the widget category.
+
+Shared drafts and publications use the existing Studio layout head,
+revision transactions and audit trail. Runtime uses the AP06 resolver
+for user assignments, profile choice, role, project and organization
+precedence. Personal layouts are separately revisioned in the
+per-member project preferences. The write requires both the personal
+revision and a token for the current authorized base. An incompatible or
+locked personal layout stays stored while the resolved base is shown.
+Project layout and runtime credentials keep their separate module,
+project and designer access checks.
+
+### How to register a dashboard
+
+Add a dashboard definition with a durable ID, localized name and
+description, area, project route, version and existing owner-module or
+ERP target gate. Supply a standard layout with known widgets eligible
+for that dashboard. The shell uses the shared area route and the
+authorized catalog. For ERP, use the existing registered target and
+its permission. Add the source to the acceptance fixture and test the
+off-flag path and direct link behavior.
+
+### How to register a widget
+
+1. Identify the existing read-only data source, owner module, tenant
+   boundary, entitlement, permission and allowable feature state.
+2. Document what each metric counts, its provenance and period, how
+   data freshness is communicated, and how the renderer represents
+   a missing value and a measured zero.
+3. Add a stable definition ID to the shared registry. Declare its type,
+   icon, sizes, filter/period options, visualization options, refresh
+   cadence, allowed dashboards, navigation target, repeat behavior
+   and version. Keep carried-forward Home IDs stable.
+4. Contribute the renderer via the owning web manifest's
+   `homeWidgets`. New Studio-only renderers use
+   [studioWidgetContribution](../apps/web/src/platform/dashboard/widget-registration.ts).
+   New definitions appear in authorized designers after registration.
+   Supply synthetic preview behavior for the appropriate type.
+5. Exercise authorization, placement, configuration, stale requests
+   and denied or missing data. Update this guide and regenerate the
+   machine-readable catalog with
+   `pnpm exec tsx scripts/export-dashboard-catalog.ts`.
+
+### How to configure widget instances
+
+Keep size, title, description and approved options on the instance.
+Only the registered option set passes the API validator. A repeated
+Matomo chart has its own instance ID and can use its own period and
+metric. Dashboard filters apply only to compatible, inheriting widgets.
+Customizations contain presentation settings. Refer the user to the
+source's authorized native workspace for account or entity selection.
+
+### How to expose a widget on the global dashboard
+
+Include `orbit.home` among its allowed dashboard IDs. The runtime
+action copies the authorized instance settings and saved effective
+supported filters into a separate personal Home placement.
+The server verifies both layouts, access, policy and the latest
+revisions. Section position and future settings are independently
+editable. Keep optional widgets out of the default unless they serve
+a project-wide workflow.
+
+### How to integrate a widget with layout profiles
+
+Create or select a layout profile in the current project. Add the
+dashboard as a view. Choose the delivered standard, a published revision
+or an inline dashboard layout. Assign an existing user or role or use an
+approved organization template. Set the applicable personal permissions
+before publishing. Retain the AP06 resolver and its inherited restrictions
+in new dashboard types.
+
+### How to protect widget data
+
+Resolve authorized widget IDs on the server before rendering. Keep the
+owning API's project and entity gates on each read and use only
+registered drill-down targets. Hidden and removed module placements
+stay in storage and are filtered from responses. Per-mailbox access
+stays with Webmail. Use a separate error boundary around each renderer.
+Studio previews should import only example components.
+
+### How to implement widget refresh and caching
+
+Use [WidgetResource](../apps/web/src/platform/ui/widget-resource.tsx)
+for new card-shaped data sources. Its Studio branch bounds concurrent
+reads to four per dashboard and shares identical in-flight results within
+the mounted project, user and access context. The request URL includes
+only registered query dimensions. It aborts obsolete work when the last
+subscriber leaves. Widgets wake when visible, refresh manually and upon
+workspace revision changes, and use periodic refresh only if enabled
+for that instance. Dashboard-wide filters update only the affected reads.
+Source response dates and retrieval timestamps describe different events.
+For external metrics, query previously synchronized data through the
+owning API. Legacy custom cards keep their source-specific loaders.
+
+See the [AP09 audit and local verification](plans/ORBIT_STUDIO_09.md)
+for compatibility, evidence and remaining source dependencies.

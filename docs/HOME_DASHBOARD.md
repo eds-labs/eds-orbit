@@ -97,3 +97,34 @@ synthetic browser account. Start the API and web app with
 `ORBIT_ADS` and `ORBIT_CMS` enabled in the API. Keep external writes disabled.
 Run `E2E_HOME_WIDGETS=1 pnpm test:e2e 'home-widgets\.spec\.ts$'` against that
 local base URL.
+
+## Studio dashboards
+
+With both `ORBIT_HOME_WIDGETS` and `ORBIT_STUDIO_DASHBOARDS` enabled, the
+project home uses the Studio runtime. The greeting, assistant prompt,
+project status and attention list remain above the grid. The delivered
+grid selects personal tasks, inbox, ERP quick access and system status
+when available. Existing personal placements take precedence where
+the effective profile allows them.
+
+Legacy Home stays in `ProjectHomeLayout`. Studio reads an explicit list in
+its original order, using stable IDs and mapping `compact` to 3/12 columns
+and `wide` to 6/12. Each maps to the compact height. Unavailable IDs
+survive. A legacy `null` follows the effective standard or shared layout.
+A legacy `[]` yields an empty personal grid. The first Studio save
+stores a separate preference. Reset stores a revised marker for the
+resolved default. The original Home row and revision remain available
+to the legacy read endpoint. If an old client attempts to write after a
+Studio personal save or reset, it receives `409 HOME_LAYOUT_STUDIO_CONFLICT`.
+This applies during feature rollback as well. If a Studio profile
+restricts legacy edits while the feature is active, the old endpoint uses
+the same conflict. Reactivating Studio restores the richer preference.
+
+The personal layout editor is available from **Edit dashboard**. Use
+**Show on project home** on an eligible area widget to add a separate Home
+instance. Existing ERP favorites share the same provider and API in the
+ERP tree, ERP dashboard and Home. Adding or removing a widget placement
+has no impact on the user's actual favorites.
+
+See the [Studio dashboard guide](ORBIT_STUDIO.md#studio-09-dashboards)
+and the [machine-readable catalog](orbit-dashboard-catalog.json).

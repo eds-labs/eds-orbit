@@ -63,9 +63,18 @@ export function DashboardSample({
       const applied = placement
         ? dashboardWidgetFilters(placement, filters ?? {})
         : {};
-      const period = applied.period ?? definition.periods[0];
-      const metric = applied.metric ?? definition.metrics[0];
-      const variant = config?.variant ?? definition.variants[0];
+      const period =
+        applied.period ??
+        definition.defaultConfig?.period ??
+        definition.periods[0];
+      const metric =
+        applied.metric ??
+        definition.defaultConfig?.metric ??
+        definition.metrics[0];
+      const variant =
+        config?.variant ??
+        definition.defaultConfig?.variant ??
+        definition.variants[0];
       const samples =
         period === "28d"
           ? [40, 55, 39, 68, 80, 77, 95]

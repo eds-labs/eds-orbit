@@ -14,3 +14,11 @@ For ERP views explicitly designated as Studio-enabled, follow the
 [ERP Studio integration standard](../../docs/erp/requirements/orbit-studio-07-integration-guide.md).
 Keep the owning native draft and permissions outside Studio layouts. Use
 versioned registry keys and test quick/full transitions in the product shell.
+
+## Dashboard widgets
+
+Keep domain reads and computations in their owning modules. Register
+each widget in the shared Studio Widget Registry and contribute its
+renderer in the module manifest. Follow the
+[Studio dashboard guide](../../docs/ORBIT_STUDIO.md#studio-09-dashboards)
+for sizes, filters, provenance, scope, refresh and synthetic preview.

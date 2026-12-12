@@ -200,3 +200,167 @@ and endpoint to the existing access matrix. Use the existing Playwright
 Home and ERP favorites scenarios for feature-off and compatibility coverage.
 Capture screenshots of the active product surfaces and the synthetic Studio
 preview for the final evidence.
+
+## Delivered references
+
+| Area | Layout | Sources in the delivered standard |
+| --- | --- | --- |
+| Project Home | `orbit.home` | Assigned work, authorized inbox, ERP quick access and project system status when available. Greeting, assistant, status and attention stay protected. |
+| ERP | `erp.overview` | Shared ERP favorites, Purchasing and authorized Finance review. |
+| Purchasing | `erp.purchasing` | Five newest authorized orders of status `open`, plus the source's full total for that filter. Links to the registered open order worklist. |
+| Inventory | `erp.inventory` | Registered authorized stock overview link. |
+| Marketing | `marketing.overview` | Stored Matomo trend, Marketing overview, scheduled Social posts, CMS summary and Ads account status where licensed. |
+| Support | `support.overview` | Existing ticket/SLA summary and recent ticket links. |
+| Work | `work.overview` | Existing personal task and project issue cards. |
+| Communication | `communication.overview` | Existing inbox and shared mailbox summaries subject to mailbox grants. |
+| Finance | `finance.overview` | Existing receipt/overdue invoice summary. |
+| Knowledge | `knowledge.overview` | Existing knowledge overview. |
+| System | `system.overview` | Existing project-level system status. |
+
+The registry has 11 dashboards and 16 widgets. It carries forward all
+13 Home widget definitions and adds three renderers. The supported pilot
+types are KPI, line and bar chart, list, status and navigation. Widths
+are 3/4/6/8/9/12 grid units and have compact and tall variants.
+Desktop positions are determined by section and placement order with
+CSS grid auto-placement. Tablet and phone follow the same reading order.
+
+The Matomo widget uses visits (`VisitsSummary.get` sessions) or page views
+(`Actions.get`) per completed day in the scheduled site's timezone. The
+chart shows the source date window, coverage and missing days. Collected
+zeroes remain distinct. Reports without a configured bounded site window
+have an unavailable state. Time presets are 7 and 28 days. The two
+registered dashboard filters are period and metric. Only widgets that
+support and inherit a filter respond. The browser's temporary filter
+choice is local to the current view. A global copy uses the saved source
+instance and saved effective filters.
+
+The Purchasing widget reads the existing price-gated order listing,
+bounded to five rows sorted by issue date descending. It stores no order
+records. It renders a separate failure state, known empty result or
+authorized total and list. Stock overview is a navigation contribution.
+Inventory threshold, forecast, total and warning definitions remain
+domain dependencies. Sales, Shipping, Returns, Payments, E-commerce
+and Administration retain their existing views and targets. New
+subdashboards can register when their source and permission contracts
+are ready.
+
+No additional schema migration or dependency is required. The flag is
+off by default. Published and archived layouts remain in the existing
+Studio tables. Personal layouts use the existing scoped preferences
+under `studio.dashboard:<dashboardId>`. Legacy Home records keep their
+revision and original payload. A modern save or reset protects the key
+from an old-client write. During a rollback, users see the existing
+Home and ERP presentation and can still use the common ERP favorites.
+
+The Studio request queue limits concurrent `WidgetResource` reads to
+four and deduplicates identical in-flight requests in the active scope.
+The context keeps no shared persistent result cache. Current dashboard
+metadata is rechecked on focus and every 60 seconds while visible.
+Unchanged responses preserve mounted widgets. Denied data is dropped
+when the API rejects a read or authorization metadata changes.
+Authorized visible widgets can refresh manually or on changes. Matomo
+and Purchasing can opt into a 5- or 15-minute interval. Legacy widgets
+with custom resource loaders keep their existing bounded source contracts.
+
+## Local manual acceptance
+
+Use Node from `.nvmrc` and the lockfile. Start only the local development
+infrastructure. The browser server requires the dedicated browser
+PostgreSQL database and Redis database 1 on loopback port 59609. Keep
+the integration runner on the separate worktree database and Redis
+database 0. No external provider connections are seeded.
+For a fresh fixture, start a loopback-only Redis container with
+`docker run -d --name eds-orbit-studio09-test-redis -p 127.0.0.1:59609:6379 redis:7.4.7-alpine`
+if the dedicated instance does not already exist. The production-style
+local acceptance uses the same API with `pnpm --dir apps/web build`
+and `ORBIT_API_ORIGIN=http://127.0.0.1:4391 pnpm --dir apps/web start --hostname 127.0.0.1 --port 4390`
+in place of the development server.
+
+1. Run `pnpm install --frozen-lockfile`, `pnpm db:generate` and
+   `node scripts/test-db-for-worktree.ts` with the local test database
+   environment available. Then run
+   `node --import tsx apps/web/tests/studio-dashboard-server.ts --prepare`.
+2. Run `node --import tsx apps/web/tests/studio-dashboard-server.ts`.
+   In a separate shell run
+   `ORBIT_API_ORIGIN=http://127.0.0.1:4391 pnpm --dir apps/web dev --hostname 127.0.0.1 --port 4390`.
+   The fixture writes temporary synthetic account credentials to
+   `.runtime/studio09-user.json`.
+3. With the synthetic owner, open Home, ERP and Purchasing, Marketing
+   and Support. Add a Marketing chart twice, change one width, give one
+   chart its own period and move a chart into another section. Publish a
+   standard or profile variation and open the runtime route. Use version
+   history to restore the previous publication.
+4. Save, discard and reset a personal change. Copy an eligible Support
+   or Marketing widget onto Home and remove only the Home instance.
+   Verify favorites in the tree and the ERP dashboard.
+5. Switch to the synthetic viewer for role resolution and inspect the
+   authorized registry. Check desktop, tablet and phone. Restart the
+   synthetic API with `ORBIT_STUDIO_DASHBOARDS=false` for fallback.
+6. Run `PLAYWRIGHT_BASE_URL=http://localhost:4390 E2E_STUDIO_DASHBOARDS=on pnpm test:e2e studio-dashboards.spec.ts`.
+   Set `PLAYWRIGHT_BROWSER=webkit` for the WebKit check and use
+   `E2E_STUDIO_DASHBOARDS=off` with the disabled synthetic API.
+
+## Local verification and performance
+
+Production-build Chromium passed seven enabled scenarios and two
+disabled scenarios, including the matching Home benchmark in both cases.
+Relevant WebKit coverage passed five scenarios in the local development
+build. The separate browser PostgreSQL and Redis context used synthetic
+project and organization accounts. Screenshots cover the five reference
+dashboards, editor controls, dashboard filters, personal and global
+placement, a role layout, tablet and phone. No production service was used.
+A focused production-build Chromium rerun passed the designer and two
+access-revocation scenarios. The dashboard closes drafts based on revoked
+widget metadata. The mail widget drops a denied mailbox and suppresses its
+polls until an explicit fresh access check. Three additional deterministic
+mailbox projection tests passed.
+
+Registry, designer, queue and Home compatibility unit checks passed
+17 tests. The targeted Dashboard, Home and AP06 API suites passed
+14 tests and the access matrix passed seven checks. It lists all 11
+Dashboard API operations. Lint, TypeScript, the production web build,
+Framework, both Compose definitions, the machine-readable dashboard
+catalog and the ERP catalog (598 source requirements) passed.
+
+The serial repository-wide Vitest run started during implementation and
+reported a failure in the dashboard AP06 role-profile scenario. That test
+passed when rerun individually on the final implementation, and all 14
+tests passed in the subsequent isolated Dashboard, Home and AP06 run.
+The serial run was interrupted before its final summary when the local
+volume fell to roughly 120 MiB free. A clean whole-suite run against the
+unchanged final revision remains an open release verification item.
+
+Single measurements on the local production build with stored synthetic
+data. Timing includes document load, the shell and the first visible
+widget with data. Request counts are browser API requests through
+that point.
+
+| Chart instances | First content | API requests | Matomo reads on open / filter | Filter to render |
+| ---: | ---: | ---: | ---: | ---: |
+| 5 | 2,766 ms | 13 | 1 / 1 | 144 ms |
+| 10 | 1,667 ms | 13 | 1 / 1 | 121 ms |
+| 20 | 1,654 ms | 13 | 1 / 1 | 116 ms |
+| 40 | 1,639 ms | 13 | 1 / 1 | 116 ms |
+
+The first sample includes a cold load. The benchmark makes zero external
+provider requests. A 6-to-8-unit designer resize reached the changed
+element bounds in 17 ms. Three SPA returns from Home to the 40-chart
+dashboard took 825, 215 and 833 ms. After-GC heap for those returns was
+13.38, 13.61 and 13.71 MB. This is a short retention sample.
+
+| Matched Home placements | Legacy first content / API requests | Studio first content / API requests |
+| ---: | ---: | ---: |
+| 5 | 444 ms / 21 | 443 ms / 22 |
+| 10 | 436 ms / 29 | 484 ms / 30 |
+
+Legacy Home allows distinct definitions only. The 20- and 40-instance
+cases therefore measure Studio's repeated-source behavior. The browser
+harness can repeat the measurements in an isolated installation.
+
+## Next dashboard work
+
+Define and test scoped business sources before adding finance,
+purchasing, sales, inventory and support entity filters. A future
+package can add source-approved comparison periods and chart formats.
+Move legacy card-specific loaders to the shared visibility-aware
+resource path where that preserves their existing source contracts.

@@ -247,6 +247,8 @@ export type HomeWidget = {
   title: Label;
   description: Label;
   defaultSize: HomeWidgetSize;
+  /** Catalog entry only for the Studio dashboard runtime. */
+  studioOnly?: true;
   /** Widgets with a default order also appear in the standard layout. */
   defaultOrder?: number;
   feature?: string;

@@ -16,6 +16,7 @@ import { useAttention } from "./attention";
 import { AttentionList } from "./attention-list";
 import { useShell } from "./shell-context";
 import { SystemStatusCard } from "./system-status";
+import { DashboardLinks, DashboardSurface } from "@/platform/dashboard/runtime";
 import { HomeWidgets } from "./home-widgets";
 
 // The project home (UI restructure §5.1): a greeting with what needs the
@@ -145,7 +146,12 @@ export function ProjectHome() {
           </ul>
         )}
       </section>
-      {widgets ? (
+      {shell.features?.studioDashboards === true && widgets ? (
+        <>
+          <DashboardLinks source="home" />
+          <DashboardSurface key={`${identity.user.id}:${project.id}`} dashboardId="orbit.home" />
+        </>
+      ) : widgets ? (
         <HomeWidgets key={`${identity.user.id}:${project.id}`} widgets={widgets} />
       ) : (
         <div className="home-cards">

@@ -3,17 +3,12 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  Component,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Button, Loading } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
-import { api, post, put, useMutation, useResource } from "@/lib/api";
+import { api, ApiError, post, put, useMutation, useResource } from "@/lib/api";
+import { WidgetBoundary } from "@/platform/ui/widget-boundary";
+import { widgetText } from "@/platform/shell/home-widget-text";
 import { useShell } from "@/platform/shell/shell-context";
 import { PageHead } from "@/platform/ui/collection";
 import { useRecordTransition } from "@/platform/ui/record-transition";
@@ -27,9 +22,11 @@ import {
 } from "../../../../../packages/studio/src/dashboard";
 import {
   StudioProfilePicker,
+  StudioProfileSource,
   useProfiledStudioPath,
 } from "../studio/profile-runtime";
 import {
+  canKeepDashboardDraft,
   dashboardPath,
   dashboardRuntimeHref,
   dashboardProjectStudioHref,
@@ -48,23 +45,6 @@ const DashboardDesigner = dynamic(
     ),
   { ssr: false, loading: () => <Loading /> },
 );
-
-class WidgetBoundary extends Component<
-  { children: ReactNode; message: string },
-  { error: boolean }
-> {
-  state = { error: false };
-  static getDerivedStateFromError() {
-    return { error: true };
-  }
-  render() {
-    return this.state.error ? (
-      <Alert kind="error">{this.props.message}</Alert>
-    ) : (
-      this.props.children
-    );
-  }
-}
 
 function WidgetSlot({
   instance,
@@ -112,13 +92,7 @@ function WidgetSlot({
       data-widget-id={instance.widgetId}
       data-widget-instance={instance.id}
     >
-      <WidgetBoundary
-        message={
-          locale === "de"
-            ? "Widget konnte nicht geladen werden."
-            : "Could not load widget."
-        }
-      >
+      <WidgetBoundary text={widgetText(locale)}>
         {intersecting ? (
           <DashboardWidgetContext.Provider
             value={{ instance, filters, requests, visible }}
@@ -214,30 +188,56 @@ function PersonalDashboard({
   const { locale } = useWorkspace();
   const [layout, setLayout] = useState(state.layout);
   const mutation = useMutation(onSaved);
+  const [conflict, setConflict] = useState(false);
   const de = locale === "de";
   const request = {
     expectedRevision: state.personal.revision,
     baseToken: state.personal.baseToken,
   };
-  const save = async () =>
-    Boolean(
-      await mutation.run(() =>
-        put<DashboardActive>(path + "/personal", { ...request, layout }),
-      ),
+  async function savePersonal(reset = false) {
+    return Boolean(
+      await mutation.run(async () => {
+        setConflict(false);
+        try {
+          return reset
+            ? await post<DashboardActive>(path + "/personal/reset", request)
+            : await put<DashboardActive>(path + "/personal", {
+                ...request,
+                layout,
+              });
+        } catch (error) {
+          setConflict(error instanceof ApiError && error.status === 409);
+          throw error;
+        }
+      }),
     );
+  }
   const guard = useRecordTransition({
     dirty: layout !== state.layout,
     saving: mutation.pending,
     locale,
-    save,
+    save: () => savePersonal(),
     discard: () => setLayout(state.layout),
   });
   return (
     <>
       {guard.dialog}
-      {mutation.error && <Alert kind="error">{mutation.error}</Alert>}
+      {mutation.error && (
+        <Alert kind="error">
+          {conflict
+            ? de
+              ? "Layout oder Berechtigung wurde inzwischen geändert."
+              : "The layout or permission has changed."
+            : mutation.error}
+          {conflict && (
+            <Button variant="outline" size="sm" onClick={onSaved}>
+              {de ? "Aktuellen Stand laden" : "Reload current version"}
+            </Button>
+          )}
+        </Alert>
+      )}
       <div className="settings-actions">
-        <Button disabled={mutation.pending} onClick={() => void save()}>
+        <Button disabled={mutation.pending} onClick={() => void savePersonal()}>
           {de ? "Persönliches Layout speichern" : "Save personal layout"}
         </Button>
         <Button variant="outline" disabled={mutation.pending} onClick={onClose}>
@@ -247,9 +247,7 @@ function PersonalDashboard({
           <Button
             variant="ghost"
             disabled={mutation.pending}
-            onClick={() =>
-              void mutation.run(() => post(path + "/personal/reset", request))
-            }
+            onClick={() => void savePersonal(true)}
           >
             {de ? "Persönliches Layout zurücksetzen" : "Reset personal layout"}
           </Button>
@@ -271,7 +269,13 @@ function PersonalDashboard({
   );
 }
 
-export function DashboardSurface({ dashboardId }: { dashboardId: string }) {
+export function DashboardSurface({
+  dashboardId,
+  ownHeading = false,
+}: {
+  dashboardId: string;
+  ownHeading?: boolean;
+}) {
   const { project, identity, locale, revision } = useWorkspace();
   const { features, modules } = useShell();
   const pathname = usePathname();
@@ -305,7 +309,21 @@ export function DashboardSurface({ dashboardId }: { dashboardId: string }) {
       new URLSearchParams({ revision: String(revision), access }),
   );
   const { refresh, data: state, error } = useDashboardActive(activePath);
-  const [edit, setEdit] = useState<DashboardActive | null>(null);
+  const [draftState, setEdit] = useState<DashboardActive | null>(null);
+  const [draftAccessChanged, setDraftAccessChanged] = useState(false);
+  const accessDenied =
+    error instanceof ApiError && [401, 403, 404].includes(error.status);
+  const draftRevoked = Boolean(
+    draftState &&
+    (accessDenied || (state && !canKeepDashboardDraft(draftState, state))),
+  );
+  const edit = draftRevoked ? null : draftState;
+  useEffect(() => {
+    if (draftRevoked) {
+      setEdit(null);
+      setDraftAccessChanged(true);
+    }
+  }, [draftRevoked]);
   const [overrides, setOverrides] = useState<DashboardFilters>({});
   const mutation = useMutation();
   const requests = useMemo(
@@ -368,9 +386,21 @@ export function DashboardSurface({ dashboardId }: { dashboardId: string }) {
     state.policy.globalPlacement;
   return (
     <div className={styles.surface} data-dashboard-id={dashboardId}>
+      {ownHeading && (
+        <PageHead
+          title={definition.title[locale]}
+          description={definition.description[locale]}
+        />
+      )}
       <div className={styles.toolbar}>
         {state.canEditPersonal && !edit && (
-          <Button variant="outline" onClick={() => setEdit(state)}>
+          <Button
+            variant="outline"
+            onClick={() => {
+              setEdit(state);
+              setDraftAccessChanged(false);
+            }}
+          >
             {de ? "Dashboard bearbeiten" : "Edit dashboard"}
           </Button>
         )}
@@ -382,21 +412,19 @@ export function DashboardSurface({ dashboardId }: { dashboardId: string }) {
           </Button>
         )}
         {state.profile && (
-          <span className="muted">
-            {state.profile.profileName ||
-              (state.profile.level === "project"
-                ? de
-                  ? "Projektlayout"
-                  : "Project layout"
-                : de
-                  ? "Standardlayout"
-                  : "Standard layout")}
-          </span>
+          <StudioProfileSource profile={state.profile} locale={locale} />
         )}
         {features?.studioProfiles && !edit && (
           <StudioProfilePicker projectId={project.id} locale={locale} />
         )}
       </div>
+      {draftAccessChanged && (
+        <Alert kind="warning">
+          {de
+            ? "Die Berechtigung hat sich geändert. Der persönliche Entwurf wurde geschlossen."
+            : "Access changed. The personal draft was closed."}
+        </Alert>
+      )}
       {edit && state.canEditPersonal ? (
         <PersonalDashboard
           key={edit.personal.baseToken + edit.personal.revision}
@@ -521,16 +549,11 @@ export function AreaDashboard() {
       </Alert>
     );
   return (
-    <>
-      <PageHead
-        title={definition.title[locale]}
-        description={definition.description[locale]}
-      />
-      <DashboardSurface
-        key={identity.user.id + ":" + project.id + ":" + definition.id}
-        dashboardId={definition.id}
-      />
-    </>
+    <DashboardSurface
+      key={identity.user.id + ":" + project.id + ":" + definition.id}
+      dashboardId={definition.id}
+      ownHeading
+    />
   );
 }
 

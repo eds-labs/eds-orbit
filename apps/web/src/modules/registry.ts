@@ -33,6 +33,7 @@ import type {
   Label,
   WebRegistry,
 } from "@/platform/shell/types";
+import { AreaDashboard } from "@/platform/dashboard/runtime";
 import { Decisions } from "@/platform/shell/decisions";
 import { StudioView } from "@/platform/studio/studio-view";
 import { studioTitle } from "@/platform/studio/paths";
@@ -190,6 +191,13 @@ export const webRegistry: WebRegistry = {
     ),
   },
   platform: [
+    {
+      key: "area-dashboard",
+      path: "dashboard",
+      subpaths: true,
+      title: { en: "Dashboard", de: "Dashboard" },
+      component: AreaDashboard,
+    },
     { key: "orbit-studio", path: "studio", subpaths: true, title: studioTitle, component: StudioView },
     {
       key: erpDashboard.routeKey,

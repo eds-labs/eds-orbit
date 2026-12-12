@@ -12,6 +12,7 @@ import {
 } from "@/lib/api";
 import { Badge, Empty, Skeleton, Status } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
+import { useDashboardWidget } from "@/platform/dashboard/widget-context";
 import { useAttention } from "@/platform/shell/attention";
 import { useShell } from "@/platform/shell/shell-context";
 import { ResourceError, useCollection } from "@/platform/ui/collection";
@@ -64,6 +65,7 @@ type PostRow = { id: string; at: string; title: string; status: string };
 export function MarketingHomeCard() {
   const { project, revision, t } = useWorkspace();
   const shell = useShell();
+  const dashboard = useDashboardWidget();
   const attention = useAttention();
   // One instant per load, so the post window stays put between renders.
   const now = useMemo(() => Date.now(), [project.id, revision]);
@@ -83,7 +85,8 @@ export function MarketingHomeCard() {
   }, [activity.data, activityPath]);
   const shown =
     activity.data ?? (kept?.path === activityPath ? kept.data : null);
-  const polling = pollsRun(shown);
+  const denied = dashboard && [401, 403, 404].includes(activity.error?.status ?? 0);
+  const polling = !denied && (dashboard?.visible ?? true) && pollsRun(shown);
   const { refresh } = activity;
   useEffect(() => {
     if (!polling) return;
@@ -111,7 +114,7 @@ export function MarketingHomeCard() {
     >
       <MarketingStart compact />
       {/* A 404 means Orbit Agents is off: no run to show. */}
-      {activity.error?.status !== 404 &&
+      {!denied && activity.error?.status !== 404 &&
         (shown ? (
           <CurrentRun run={shown.runs[0] ?? null} />
         ) : activity.loading ? (

@@ -1,4 +1,7 @@
 "use client";
+import { DashboardLinks } from "@/platform/dashboard/runtime";
+import { dashboardRuntimeHref } from "@/platform/dashboard/api";
+import { dashboardRegistry } from "../../../../packages/studio/src/dashboard";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -678,8 +681,14 @@ function OrbitSession({
     const active = registry.modules.filter((m) => enabled(m.id));
     const hrefOf = (key: string) => {
       const route = table.routes.find((r) => r.key === key);
-      return route ? projectHref(project.id, route) : "/";
+      if (route) return projectHref(project.id, route);
+      const dashboard = dashboardRegistry.find(({ routeKey }) => routeKey === key);
+      return dashboard ? dashboardRuntimeHref(project.id, dashboard.id) : "/";
     };
+    const dashboardRenderers = new Map([
+      ...(registry.homeWidgets ?? []),
+      ...registry.modules.flatMap((module) => module.homeWidgets ?? []),
+    ].map(({ id, component }) => [id, component]));
     return {
       features,
       table: {
@@ -701,6 +710,7 @@ function OrbitSession({
         }),
       })),
       homeSections: homeSections(registry.modules, enabled),
+      dashboardRenderer: (id) => dashboardRenderers.get(id),
       partnerOverview: active.find((module) => module.partnerOverview)?.partnerOverview,
       partnerHistories: registry.partnerHistories,
       homeWidgets:
@@ -1288,7 +1298,10 @@ function OrbitSession({
           </option>
         ));
   const label = (r: Route) => r.nav?.label[locale] ?? r.key;
-  const content = route?.component ? <route.component /> : null;
+  const content = route?.component ? <>
+    {!erpPage && route.moduleId && route.path === "" && <DashboardLinks source={route.moduleId} />}
+    <route.component />
+  </> : null;
   const availabilityRevision = JSON.stringify([
     revision,
     shell.modules.map(({ id, enabled, access }) => [id, enabled, access]),

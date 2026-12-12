@@ -91,3 +91,9 @@ Keep permitted table preferences and each quick and full presentation
 independent. Surface a native correction path when a custom layout hides
 the required control. Test keyboard and mobile behavior with authorized
 synthetic business records.
+
+For dashboard work, use the Studio grid, shared Widget Registry and
+module manifest contributions. Check explicit Home layouts, keyboard
+reordering, the phone order, scope-sensitive refresh and protected
+runtime states. Use synthetic Studio previews and existing authorized
+read APIs. Follow the [dashboard integration guide](../../../docs/ORBIT_STUDIO.md#studio-09-dashboards).

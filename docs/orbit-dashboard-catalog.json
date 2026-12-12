@@ -1,0 +1,1572 @@
+{
+  "schemaVersion": 1,
+  "dashboards": [
+    {
+      "module": "platform",
+      "id": "orbit.home",
+      "area": "home",
+      "routeKey": "home",
+      "title": {
+        "en": "Project home",
+        "de": "Projektstartseite"
+      },
+      "description": {
+        "en": "Personal work and project status.",
+        "de": "Persönliche Aufgaben und Projektstatus."
+      },
+      "defaultWidgets": [
+        "work.overview",
+        "webmail.inbox",
+        "erp.favorites",
+        "platform.system-status"
+      ],
+      "filters": true,
+      "translationKey": "dashboard.orbit.home",
+      "version": 1,
+      "licensing": "project",
+      "categories": [
+        "kpi",
+        "chart",
+        "list",
+        "navigation",
+        "status"
+      ],
+      "responsiveColumns": [
+        12,
+        6,
+        1
+      ],
+      "standardLayout": {
+        "schemaVersion": 1,
+        "dashboardId": "orbit.home",
+        "filters": {},
+        "sections": [
+          {
+            "id": "main",
+            "title": "",
+            "collapsible": false,
+            "widgets": [
+              {
+                "id": "work.overview",
+                "widgetId": "work.overview",
+                "width": 3,
+                "height": "compact",
+                "config": {}
+              },
+              {
+                "id": "webmail.inbox",
+                "widgetId": "webmail.inbox",
+                "width": 6,
+                "height": "compact",
+                "config": {}
+              },
+              {
+                "id": "erp.favorites",
+                "widgetId": "erp.favorites",
+                "width": 6,
+                "height": "compact",
+                "config": {}
+              },
+              {
+                "id": "platform.system-status",
+                "widgetId": "platform.system-status",
+                "width": 3,
+                "height": "compact",
+                "config": {}
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "module": "platform",
+      "feature": "erpFavorites",
+      "id": "erp.overview",
+      "area": "erp",
+      "routeKey": "erp-dashboard",
+      "title": {
+        "en": "ERP dashboard",
+        "de": "ERP-Dashboard"
+      },
+      "description": {
+        "en": "ERP favorites and operational summaries.",
+        "de": "ERP-Favoriten und operative Übersichten."
+      },
+      "defaultWidgets": [
+        "erp.favorites",
+        "purchasing.open-orders",
+        "finance.overview"
+      ],
+      "filters": false,
+      "translationKey": "dashboard.erp.overview",
+      "version": 1,
+      "licensing": "erp-target",
+      "categories": [
+        "kpi",
+        "chart",
+        "list",
+        "navigation",
+        "status"
+      ],
+      "responsiveColumns": [
+        12,
+        6,
+        1
+      ],
+      "standardLayout": {
+        "schemaVersion": 1,
+        "dashboardId": "erp.overview",
+        "filters": {},
+        "sections": [
+          {
+            "id": "main",
+            "title": "",
+            "collapsible": false,
+            "widgets": [
+              {
+                "id": "erp.favorites",
+                "widgetId": "erp.favorites",
+                "width": 6,
+                "height": "compact",
+                "config": {}
+              },
+              {
+                "id": "purchasing.open-orders",
+                "widgetId": "purchasing.open-orders",
+                "width": 6,
+                "height": "compact",
+                "config": {}
+              },
+              {
+                "id": "finance.overview",
+                "widgetId": "finance.overview",
+                "width": 3,
+                "height": "compact",
+                "config": {}
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "module": "inventory",
+      "erpTarget": "stock-overview",
+      "permission": "inventory.read",
+      "minAccess": "editor",
+      "id": "erp.inventory",
+      "area": "erp",
+      "routeKey": "dashboard-erp-inventory",
+      "title": {
+        "en": "Inventory dashboard",
+        "de": "Lagerdashboard"
+      },
+      "description": {
+        "en": "Quick access to stock.",
+        "de": "Schnellzugriff auf Lagerbestände."
+      },
+      "defaultWidgets": [
+        "inventory.stock-access"
+      ],
+      "filters": false,
+      "translationKey": "dashboard.erp.inventory",
+      "version": 1,
+      "licensing": "erp-target",
+      "categories": [
+        "kpi",
+        "chart",
+        "list",
+        "navigation",
+        "status"
+      ],
+      "responsiveColumns": [
+        12,
+        6,
+        1
+      ],
+      "standardLayout": {
+        "schemaVersion": 1,
+        "dashboardId": "erp.inventory",
+        "filters": {},
+        "sections": [
+          {
+            "id": "main",
+            "title": "",
+            "collapsible": false,
+            "widgets": [
+              {
+                "id": "inventory.stock-access",
+                "widgetId": "inventory.stock-access",
+                "width": 3,
+                "height": "compact",
+                "config": {}
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "module": "purchasing",
+      "erpTarget": "purchase-orders-open",
+      "permission": "purchasing.prices.read",
+      "id": "erp.purchasing",
+      "area": "erp",
+      "routeKey": "dashboard-erp-purchasing",
+      "title": {
+        "en": "Purchasing dashboard",
+        "de": "Einkaufsdashboard"
+      },
+      "description": {
+        "en": "Open purchase orders and their worklist.",
+        "de": "Offene Bestellungen und ihre Arbeitsliste."
+      },
+      "defaultWidgets": [
+        "purchasing.open-orders"
+      ],
+      "filters": false,
+      "translationKey": "dashboard.erp.purchasing",
+      "version": 1,
+      "licensing": "erp-target",
+      "categories": [
+        "kpi",
+        "chart",
+        "list",
+        "navigation",
+        "status"
+      ],
+      "responsiveColumns": [
+        12,
+        6,
+        1
+      ],
+      "standardLayout": {
+        "schemaVersion": 1,
+        "dashboardId": "erp.purchasing",
+        "filters": {},
+        "sections": [
+          {
+            "id": "main",
+            "title": "",
+            "collapsible": false,
+            "widgets": [
+              {
+                "id": "purchasing.open-orders",
+                "widgetId": "purchasing.open-orders",
+                "width": 6,
+                "height": "compact",
+                "config": {}
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "module": "marketing",
+      "id": "marketing.overview",
+      "area": "marketing",
+      "routeKey": "dashboard-marketing",
+      "title": {
+        "en": "Marketing dashboard",
+        "de": "Marketing-Dashboard"
+      },
+      "description": {
+        "en": "Website activity and upcoming marketing work.",
+        "de": "Website-Aktivität und anstehende Marketingaufgaben."
+      },
+      "defaultWidgets": [
+        "marketing.matomo",
+        "marketing.overview",
+        "social.upcoming",
+        "cms.publishing",
+        "ads.accounts"
+      ],
+      "filters": true,
+      "translationKey": "dashboard.marketing.overview",
+      "version": 1,
+      "licensing": "module",
+      "categories": [
+        "kpi",
+        "chart",
+        "list",
+        "navigation",
+        "status"
+      ],
+      "responsiveColumns": [
+        12,
+        6,
+        1
+      ],
+      "standardLayout": {
+        "schemaVersion": 1,
+        "dashboardId": "marketing.overview",
+        "filters": {},
+        "sections": [
+          {
+            "id": "main",
+            "title": "",
+            "collapsible": false,
+            "widgets": [
+              {
+                "id": "marketing.matomo",
+                "widgetId": "marketing.matomo",
+                "width": 6,
+                "height": "compact",
+                "config": {}
+              },
+              {
+                "id": "marketing.overview",
+                "widgetId": "marketing.overview",
+                "width": 3,
+                "height": "compact",
+                "config": {}
+              },
+              {
+                "id": "social.upcoming",
+                "widgetId": "social.upcoming",
+                "width": 3,
+                "height": "compact",
+                "config": {}
+              },
+              {
+                "id": "cms.publishing",
+                "widgetId": "cms.publishing",
+                "width": 3,
+                "height": "compact",
+                "config": {}
+              },
+              {
+                "id": "ads.accounts",
+                "widgetId": "ads.accounts",
+                "width": 3,
+                "height": "compact",
+                "config": {}
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "module": "support",
+      "permission": "support.tickets.read",
+      "id": "support.overview",
+      "area": "support",
+      "routeKey": "dashboard-support",
+      "title": {
+        "en": "Support dashboard",
+        "de": "Support-Dashboard"
+      },
+      "description": {
+        "en": "Tickets and service status.",
+        "de": "Tickets und Service-Status."
+      },
+      "defaultWidgets": [
+        "support.overview"
+      ],
+      "filters": false,
+      "translationKey": "dashboard.support.overview",
+      "version": 1,
+      "licensing": "module",
+      "categories": [
+        "kpi",
+        "chart",
+        "list",
+        "navigation",
+        "status"
+      ],
+      "responsiveColumns": [
+        12,
+        6,
+        1
+      ],
+      "standardLayout": {
+        "schemaVersion": 1,
+        "dashboardId": "support.overview",
+        "filters": {},
+        "sections": [
+          {
+            "id": "main",
+            "title": "",
+            "collapsible": false,
+            "widgets": [
+              {
+                "id": "support.overview",
+                "widgetId": "support.overview",
+                "width": 3,
+                "height": "compact",
+                "config": {}
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "module": "work",
+      "permission": "work.read",
+      "id": "work.overview",
+      "area": "work",
+      "routeKey": "dashboard-work",
+      "title": {
+        "en": "Work dashboard",
+        "de": "Projektmanagement-Dashboard"
+      },
+      "description": {
+        "en": "Assigned tasks and issues.",
+        "de": "Zugewiesene Aufgaben und Issues."
+      },
+      "defaultWidgets": [
+        "work.overview",
+        "issues.overview"
+      ],
+      "filters": false,
+      "translationKey": "dashboard.work.overview",
+      "version": 1,
+      "licensing": "module",
+      "categories": [
+        "kpi",
+        "chart",
+        "list",
+        "navigation",
+        "status"
+      ],
+      "responsiveColumns": [
+        12,
+        6,
+        1
+      ],
+      "standardLayout": {
+        "schemaVersion": 1,
+        "dashboardId": "work.overview",
+        "filters": {},
+        "sections": [
+          {
+            "id": "main",
+            "title": "",
+            "collapsible": false,
+            "widgets": [
+              {
+                "id": "work.overview",
+                "widgetId": "work.overview",
+                "width": 3,
+                "height": "compact",
+                "config": {}
+              },
+              {
+                "id": "issues.overview",
+                "widgetId": "issues.overview",
+                "width": 3,
+                "height": "compact",
+                "config": {}
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "module": "webmail",
+      "id": "communication.overview",
+      "area": "communication",
+      "routeKey": "dashboard-communication",
+      "title": {
+        "en": "Communication dashboard",
+        "de": "Kommunikations-Dashboard"
+      },
+      "description": {
+        "en": "Your authorized mailboxes.",
+        "de": "Deine freigegebenen Postfächer."
+      },
+      "defaultWidgets": [
+        "webmail.inbox",
+        "webmail.mailboxes"
+      ],
+      "filters": false,
+      "translationKey": "dashboard.communication.overview",
+      "version": 1,
+      "licensing": "module",
+      "categories": [
+        "kpi",
+        "chart",
+        "list",
+        "navigation",
+        "status"
+      ],
+      "responsiveColumns": [
+        12,
+        6,
+        1
+      ],
+      "standardLayout": {
+        "schemaVersion": 1,
+        "dashboardId": "communication.overview",
+        "filters": {},
+        "sections": [
+          {
+            "id": "main",
+            "title": "",
+            "collapsible": false,
+            "widgets": [
+              {
+                "id": "webmail.inbox",
+                "widgetId": "webmail.inbox",
+                "width": 6,
+                "height": "compact",
+                "config": {}
+              },
+              {
+                "id": "webmail.mailboxes",
+                "widgetId": "webmail.mailboxes",
+                "width": 3,
+                "height": "compact",
+                "config": {}
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "module": "finance",
+      "minAccess": "editor",
+      "permission": "finance.read",
+      "id": "finance.overview",
+      "area": "finance",
+      "routeKey": "dashboard-finance",
+      "title": {
+        "en": "Finance dashboard",
+        "de": "Finanzdashboard"
+      },
+      "description": {
+        "en": "Receipts and transactions in review.",
+        "de": "Belege und Buchungen in Prüfung."
+      },
+      "defaultWidgets": [
+        "finance.overview"
+      ],
+      "filters": false,
+      "translationKey": "dashboard.finance.overview",
+      "version": 1,
+      "licensing": "module",
+      "categories": [
+        "kpi",
+        "chart",
+        "list",
+        "navigation",
+        "status"
+      ],
+      "responsiveColumns": [
+        12,
+        6,
+        1
+      ],
+      "standardLayout": {
+        "schemaVersion": 1,
+        "dashboardId": "finance.overview",
+        "filters": {},
+        "sections": [
+          {
+            "id": "main",
+            "title": "",
+            "collapsible": false,
+            "widgets": [
+              {
+                "id": "finance.overview",
+                "widgetId": "finance.overview",
+                "width": 3,
+                "height": "compact",
+                "config": {}
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "module": "knowledge",
+      "id": "knowledge.overview",
+      "area": "knowledge",
+      "routeKey": "dashboard-knowledge",
+      "title": {
+        "en": "Knowledge dashboard",
+        "de": "Wissensdashboard"
+      },
+      "description": {
+        "en": "Sources, verified facts and conflicts.",
+        "de": "Quellen, verifizierte Fakten und Konflikte."
+      },
+      "defaultWidgets": [
+        "knowledge.overview"
+      ],
+      "filters": false,
+      "translationKey": "dashboard.knowledge.overview",
+      "version": 1,
+      "licensing": "module",
+      "categories": [
+        "kpi",
+        "chart",
+        "list",
+        "navigation",
+        "status"
+      ],
+      "responsiveColumns": [
+        12,
+        6,
+        1
+      ],
+      "standardLayout": {
+        "schemaVersion": 1,
+        "dashboardId": "knowledge.overview",
+        "filters": {},
+        "sections": [
+          {
+            "id": "main",
+            "title": "",
+            "collapsible": false,
+            "widgets": [
+              {
+                "id": "knowledge.overview",
+                "widgetId": "knowledge.overview",
+                "width": 3,
+                "height": "compact",
+                "config": {}
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "module": "platform",
+      "id": "system.overview",
+      "area": "system",
+      "routeKey": "dashboard-system",
+      "title": {
+        "en": "System dashboard",
+        "de": "Systemdashboard"
+      },
+      "description": {
+        "en": "Project infrastructure and integrations.",
+        "de": "Projektinfrastruktur und Integrationen."
+      },
+      "defaultWidgets": [
+        "platform.system-status"
+      ],
+      "filters": false,
+      "translationKey": "dashboard.system.overview",
+      "version": 1,
+      "licensing": "project",
+      "categories": [
+        "kpi",
+        "chart",
+        "list",
+        "navigation",
+        "status"
+      ],
+      "responsiveColumns": [
+        12,
+        6,
+        1
+      ],
+      "standardLayout": {
+        "schemaVersion": 1,
+        "dashboardId": "system.overview",
+        "filters": {},
+        "sections": [
+          {
+            "id": "main",
+            "title": "",
+            "collapsible": false,
+            "widgets": [
+              {
+                "id": "platform.system-status",
+                "widgetId": "platform.system-status",
+                "width": 3,
+                "height": "compact",
+                "config": {}
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "widgets": [
+    {
+      "id": "work.overview",
+      "module": "work",
+      "category": "list",
+      "title": {
+        "en": "My tasks",
+        "de": "Meine Aufgaben"
+      },
+      "description": {
+        "en": "Tasks assigned to you.",
+        "de": "Deine zugewiesenen Aufgaben."
+      },
+      "translationKey": "widget.work.overview",
+      "icon": "list",
+      "dashboards": [
+        "orbit.home",
+        "work.overview"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 3,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": false,
+      "periods": [],
+      "variants": [],
+      "metrics": [],
+      "refreshIntervals": [],
+      "routeKey": "work-my",
+      "dataSource": "Work task summary",
+      "renderer": "work.overview",
+      "refresh": "resource",
+      "version": 1,
+      "status": "active",
+      "permission": "work.read",
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "module",
+        "minimumRole": "viewer",
+        "permission": "work.read",
+        "feature": null,
+        "erpTarget": null
+      }
+    },
+    {
+      "id": "issues.overview",
+      "module": "issues",
+      "category": "kpi",
+      "title": {
+        "en": "Issues",
+        "de": "Issues"
+      },
+      "description": {
+        "en": "Open issues and the triage queue.",
+        "de": "Offene Issues und Triage."
+      },
+      "translationKey": "widget.issues.overview",
+      "icon": "kpi",
+      "dashboards": [
+        "orbit.home",
+        "work.overview"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 3,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": false,
+      "periods": [],
+      "variants": [],
+      "metrics": [],
+      "refreshIntervals": [],
+      "routeKey": "issues",
+      "dataSource": "Issues summary",
+      "renderer": "issues.overview",
+      "refresh": "resource",
+      "version": 1,
+      "status": "active",
+      "permission": "issues.read",
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "module",
+        "minimumRole": "viewer",
+        "permission": "issues.read",
+        "feature": null,
+        "erpTarget": null
+      }
+    },
+    {
+      "id": "support.overview",
+      "module": "support",
+      "category": "kpi",
+      "title": {
+        "en": "Support",
+        "de": "Support"
+      },
+      "description": {
+        "en": "Open tickets and SLA status.",
+        "de": "Offene Tickets und SLA-Status."
+      },
+      "translationKey": "widget.support.overview",
+      "icon": "kpi",
+      "dashboards": [
+        "orbit.home",
+        "support.overview"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 3,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": false,
+      "periods": [],
+      "variants": [],
+      "metrics": [],
+      "refreshIntervals": [],
+      "routeKey": "support-tickets",
+      "dataSource": "Support summary",
+      "renderer": "support.overview",
+      "refresh": "resource",
+      "version": 1,
+      "status": "active",
+      "permission": "support.tickets.read",
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "module",
+        "minimumRole": "viewer",
+        "permission": "support.tickets.read",
+        "feature": null,
+        "erpTarget": null
+      }
+    },
+    {
+      "id": "marketing.overview",
+      "module": "marketing",
+      "category": "kpi",
+      "title": {
+        "en": "Marketing",
+        "de": "Marketing"
+      },
+      "description": {
+        "en": "Upcoming posts, missions and approvals.",
+        "de": "Anstehende Beiträge, Missionen und Freigaben."
+      },
+      "translationKey": "widget.marketing.overview",
+      "icon": "kpi",
+      "dashboards": [
+        "orbit.home",
+        "marketing.overview"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 3,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": false,
+      "periods": [],
+      "variants": [],
+      "metrics": [],
+      "refreshIntervals": [],
+      "routeKey": "marketing-overview",
+      "dataSource": "Marketing collections",
+      "renderer": "marketing.overview",
+      "refresh": "resource",
+      "version": 1,
+      "status": "active",
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "module",
+        "minimumRole": "viewer",
+        "permission": null,
+        "feature": null,
+        "erpTarget": null
+      }
+    },
+    {
+      "id": "knowledge.overview",
+      "module": "knowledge",
+      "category": "status",
+      "title": {
+        "en": "Knowledge",
+        "de": "Wissen"
+      },
+      "description": {
+        "en": "Sources, verified facts and conflicts.",
+        "de": "Quellen, verifizierte Fakten und Konflikte."
+      },
+      "translationKey": "widget.knowledge.overview",
+      "icon": "status",
+      "dashboards": [
+        "orbit.home",
+        "knowledge.overview"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 3,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": false,
+      "periods": [],
+      "variants": [],
+      "metrics": [],
+      "refreshIntervals": [],
+      "routeKey": "knowledge",
+      "dataSource": "Knowledge collections",
+      "renderer": "knowledge.overview",
+      "refresh": "resource",
+      "version": 1,
+      "status": "active",
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "module",
+        "minimumRole": "viewer",
+        "permission": null,
+        "feature": null,
+        "erpTarget": null
+      }
+    },
+    {
+      "id": "finance.overview",
+      "module": "finance",
+      "category": "kpi",
+      "title": {
+        "en": "Finance",
+        "de": "Finanzen"
+      },
+      "description": {
+        "en": "Receipts and transactions that need review.",
+        "de": "Belege und Buchungen mit Prüfbedarf."
+      },
+      "translationKey": "widget.finance.overview",
+      "icon": "kpi",
+      "dashboards": [
+        "orbit.home",
+        "finance.overview",
+        "erp.overview"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 3,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": false,
+      "periods": [],
+      "variants": [],
+      "metrics": [],
+      "refreshIntervals": [],
+      "routeKey": "finance.review",
+      "dataSource": "Finance summary",
+      "renderer": "finance.overview",
+      "refresh": "resource",
+      "version": 1,
+      "status": "active",
+      "minAccess": "editor",
+      "permission": "finance.read",
+      "dashboardErpTargets": {
+        "erp.overview": "invoice-payments"
+      },
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "module",
+        "minimumRole": "editor",
+        "permission": "finance.read",
+        "feature": null,
+        "erpTarget": null
+      }
+    },
+    {
+      "id": "social.upcoming",
+      "module": "social",
+      "category": "list",
+      "title": {
+        "en": "Scheduled social posts",
+        "de": "Geplante Social-Beiträge"
+      },
+      "description": {
+        "en": "Next posts on the project calendar.",
+        "de": "Die nächsten Beiträge im Projektkalender."
+      },
+      "translationKey": "widget.social.upcoming",
+      "icon": "list",
+      "dashboards": [
+        "orbit.home",
+        "marketing.overview"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 3,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": false,
+      "periods": [],
+      "variants": [],
+      "metrics": [],
+      "refreshIntervals": [],
+      "routeKey": "social.calendar",
+      "dataSource": "Social calendar",
+      "renderer": "social.upcoming",
+      "refresh": "resource",
+      "version": 1,
+      "status": "active",
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "module",
+        "minimumRole": "viewer",
+        "permission": null,
+        "feature": null,
+        "erpTarget": null
+      }
+    },
+    {
+      "id": "webmail.mailboxes",
+      "module": "webmail",
+      "category": "status",
+      "title": {
+        "en": "Shared mailboxes",
+        "de": "Freigegebene Postfächer"
+      },
+      "description": {
+        "en": "Mailboxes shared with you.",
+        "de": "Für dich freigegebene Postfächer."
+      },
+      "translationKey": "widget.webmail.mailboxes",
+      "icon": "status",
+      "dashboards": [
+        "orbit.home",
+        "communication.overview"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 3,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": false,
+      "periods": [],
+      "variants": [],
+      "metrics": [],
+      "refreshIntervals": [],
+      "routeKey": "webmail",
+      "dataSource": "Authorized Webmail mailboxes",
+      "renderer": "webmail.mailboxes",
+      "refresh": "resource",
+      "version": 1,
+      "status": "active",
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "module",
+        "minimumRole": "viewer",
+        "permission": null,
+        "feature": null,
+        "erpTarget": null
+      }
+    },
+    {
+      "id": "webmail.inbox",
+      "module": "webmail",
+      "category": "list",
+      "title": {
+        "en": "Email inbox",
+        "de": "E-Mail-Posteingang"
+      },
+      "description": {
+        "en": "Unread count and recent mail.",
+        "de": "Ungelesene und neueste E-Mails."
+      },
+      "translationKey": "widget.webmail.inbox",
+      "icon": "list",
+      "dashboards": [
+        "orbit.home",
+        "communication.overview"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 6,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": false,
+      "periods": [],
+      "variants": [],
+      "metrics": [],
+      "refreshIntervals": [],
+      "routeKey": "webmail",
+      "dataSource": "Webmail unread and inbox summary",
+      "renderer": "webmail.inbox",
+      "refresh": "resource",
+      "version": 1,
+      "status": "active",
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "module",
+        "minimumRole": "viewer",
+        "permission": null,
+        "feature": null,
+        "erpTarget": null
+      }
+    },
+    {
+      "id": "ads.accounts",
+      "module": "ads",
+      "category": "status",
+      "title": {
+        "en": "Ad accounts",
+        "de": "Werbekonten"
+      },
+      "description": {
+        "en": "Linked ad accounts and their status.",
+        "de": "Verknüpfte Werbekonten und ihr Status."
+      },
+      "translationKey": "widget.ads.accounts",
+      "icon": "status",
+      "dashboards": [
+        "orbit.home",
+        "marketing.overview"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 3,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": false,
+      "periods": [],
+      "variants": [],
+      "metrics": [],
+      "refreshIntervals": [],
+      "routeKey": "ads.accounts",
+      "dataSource": "Ads account summary",
+      "renderer": "ads.accounts",
+      "refresh": "resource",
+      "version": 1,
+      "status": "active",
+      "minAccess": "editor",
+      "permission": "ads.read",
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "module",
+        "minimumRole": "editor",
+        "permission": "ads.read",
+        "feature": null,
+        "erpTarget": null
+      }
+    },
+    {
+      "id": "cms.publishing",
+      "module": "cms",
+      "category": "kpi",
+      "title": {
+        "en": "Content and publishing",
+        "de": "Inhalte und Veröffentlichungen"
+      },
+      "description": {
+        "en": "Drafts, pending approvals and scheduled publications.",
+        "de": "Entwürfe, offene Freigaben und geplante Veröffentlichungen."
+      },
+      "translationKey": "widget.cms.publishing",
+      "icon": "kpi",
+      "dashboards": [
+        "orbit.home",
+        "marketing.overview"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 3,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": false,
+      "periods": [],
+      "variants": [],
+      "metrics": [],
+      "refreshIntervals": [],
+      "routeKey": "cms.entries",
+      "dataSource": "CMS publishing summary",
+      "renderer": "cms.publishing",
+      "refresh": "resource",
+      "version": 1,
+      "status": "active",
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "module",
+        "minimumRole": "viewer",
+        "permission": null,
+        "feature": null,
+        "erpTarget": null
+      }
+    },
+    {
+      "id": "erp.favorites",
+      "module": "platform",
+      "category": "navigation",
+      "title": {
+        "en": "ERP quick access",
+        "de": "ERP-Schnellzugriff"
+      },
+      "description": {
+        "en": "Your ERP favorites in this project.",
+        "de": "Deine ERP-Favoriten in diesem Projekt."
+      },
+      "translationKey": "widget.erp.favorites",
+      "icon": "navigation",
+      "dashboards": [
+        "orbit.home",
+        "erp.overview"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 6,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": false,
+      "periods": [],
+      "variants": [],
+      "metrics": [],
+      "refreshIntervals": [],
+      "routeKey": "erp-dashboard",
+      "dataSource": "ERP favorites",
+      "renderer": "erp.favorites",
+      "refresh": "shell",
+      "version": 1,
+      "status": "active",
+      "feature": "erpFavorites",
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "project",
+        "minimumRole": "viewer",
+        "permission": null,
+        "feature": "erpFavorites",
+        "erpTarget": null
+      }
+    },
+    {
+      "id": "platform.system-status",
+      "module": "platform",
+      "category": "status",
+      "title": {
+        "en": "System status",
+        "de": "Systemstatus"
+      },
+      "description": {
+        "en": "Worker, connections and AI costs that need checking.",
+        "de": "Worker, Verbindungen und KI-Kosten mit Prüfbedarf."
+      },
+      "translationKey": "widget.platform.system-status",
+      "icon": "status",
+      "dashboards": [
+        "orbit.home",
+        "system.overview"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 3,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": false,
+      "periods": [],
+      "variants": [],
+      "metrics": [],
+      "refreshIntervals": [],
+      "routeKey": "operations",
+      "dataSource": "Project attention and connections",
+      "renderer": "platform.system-status",
+      "refresh": "shell",
+      "version": 1,
+      "status": "active",
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "project",
+        "minimumRole": "viewer",
+        "permission": null,
+        "feature": null,
+        "erpTarget": null
+      }
+    },
+    {
+      "id": "marketing.matomo",
+      "module": "marketing",
+      "category": "chart",
+      "title": {
+        "en": "Website activity",
+        "de": "Website-Aktivität"
+      },
+      "description": {
+        "en": "Daily visits or page views from stored Matomo reports.",
+        "de": "Tägliche Besuche oder Seitenaufrufe aus gespeicherten Matomo-Berichten."
+      },
+      "translationKey": "widget.marketing.matomo",
+      "icon": "chart",
+      "dashboards": [
+        "orbit.home",
+        "marketing.overview"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 6,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": true,
+      "periods": [
+        "7d",
+        "28d"
+      ],
+      "variants": [
+        "line",
+        "bar"
+      ],
+      "metrics": [
+        "visits",
+        "pageviews"
+      ],
+      "refreshIntervals": [
+        0,
+        300,
+        900
+      ],
+      "routeKey": "analytics",
+      "dataSource": "Marketing Matomo trend",
+      "renderer": "marketing.matomo",
+      "refresh": "resource",
+      "version": 1,
+      "status": "active",
+      "defaultConfig": {
+        "period": "28d",
+        "metric": "visits",
+        "variant": "line"
+      },
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "module",
+        "minimumRole": "viewer",
+        "permission": null,
+        "feature": null,
+        "erpTarget": null
+      }
+    },
+    {
+      "id": "purchasing.open-orders",
+      "module": "purchasing",
+      "category": "list",
+      "title": {
+        "en": "Open purchase orders",
+        "de": "Offene Bestellungen"
+      },
+      "description": {
+        "en": "Recently created open purchase orders.",
+        "de": "Zuletzt erstellte offene Bestellungen."
+      },
+      "translationKey": "widget.purchasing.open-orders",
+      "icon": "list",
+      "dashboards": [
+        "orbit.home",
+        "erp.overview",
+        "erp.purchasing"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 6,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": false,
+      "periods": [],
+      "variants": [],
+      "metrics": [],
+      "refreshIntervals": [
+        0,
+        300,
+        900
+      ],
+      "routeKey": "purchasing-orders",
+      "dataSource": "Purchasing order worklist",
+      "renderer": "purchasing.open-orders",
+      "refresh": "resource",
+      "version": 1,
+      "status": "active",
+      "permission": "purchasing.prices.read",
+      "erpTarget": "purchase-orders-open",
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "module",
+        "minimumRole": "viewer",
+        "permission": "purchasing.prices.read",
+        "feature": null,
+        "erpTarget": "purchase-orders-open"
+      }
+    },
+    {
+      "id": "inventory.stock-access",
+      "module": "inventory",
+      "category": "navigation",
+      "title": {
+        "en": "Stock overview",
+        "de": "Bestandsübersicht"
+      },
+      "description": {
+        "en": "Open the authorized stock overview.",
+        "de": "Die berechtigte Bestandsübersicht öffnen."
+      },
+      "translationKey": "widget.inventory.stock-access",
+      "icon": "navigation",
+      "dashboards": [
+        "orbit.home",
+        "erp.inventory",
+        "erp.overview"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 3,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": false,
+      "periods": [],
+      "variants": [],
+      "metrics": [],
+      "refreshIntervals": [],
+      "routeKey": "inventory",
+      "dataSource": "Registered ERP stock target",
+      "renderer": "inventory.stock-access",
+      "refresh": "navigation",
+      "version": 1,
+      "status": "active",
+      "permission": "inventory.read",
+      "erpTarget": "stock-overview",
+      "minAccess": "editor",
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "module",
+        "minimumRole": "editor",
+        "permission": "inventory.read",
+        "feature": null,
+        "erpTarget": "stock-overview"
+      }
+    }
+  ]
+}

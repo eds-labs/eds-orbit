@@ -1,5 +1,6 @@
 "use client";
 
+import { useDashboardWidget } from "@/platform/dashboard/widget-context";
 import Link from "next/link";
 import {
   ArrowDown,
@@ -459,13 +460,15 @@ export function ErpFavoritesWidget() {
   const favorites = useErpFavorites();
   const text = labels[useUiLocale()];
   const heading = useId();
+  const config = useDashboardWidget()?.instance.config;
   if (!favorites?.enabled) return null;
   return (
     <section className="panel home-card" aria-labelledby={heading}>
       <div className="panel-head">
-        <h2 id={heading}>{text.title}</h2>
+        <h2 id={heading}>{config?.title || text.title}</h2>
       </div>
       <div className="home-card-body">
+        {config?.description && <p className="muted">{config.description}</p>}
         <ErpFavoritesList variant="dashboard" />
       </div>
     </section>

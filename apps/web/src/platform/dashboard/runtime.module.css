@@ -89,3 +89,12 @@
     grid-column: 1;
   }
 }
+
+.slot :global(.home-card) > :global(.panel-head) {
+  flex-wrap: wrap;
+  row-gap: 0.35rem;
+}
+
+.slot :global(.home-card) > :global(.panel-head) > h2 {
+  overflow-wrap: break-word;
+}

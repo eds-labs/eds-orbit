@@ -25,6 +25,25 @@ export type DashboardActive = {
   };
 };
 
+/** Layout revisions can conflict without changing what the editor may display. */
+export function canKeepDashboardDraft(
+  previous: DashboardActive,
+  current: DashboardActive,
+) {
+  function permissions(state: DashboardActive) {
+    return JSON.stringify([
+      [...state.availableWidgetIds].sort(),
+      Object.entries(state.policy).sort(([left], [right]) =>
+        left.localeCompare(right),
+      ),
+      [...(state.profile?.policy.lockedNodeIds ?? [])].sort(),
+    ]);
+  }
+  return (
+    current.canEditPersonal && permissions(previous) === permissions(current)
+  );
+}
+
 export type DashboardDetail = {
   dashboardId: string;
   permissions: StudioPermissions;

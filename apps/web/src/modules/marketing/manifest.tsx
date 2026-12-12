@@ -1,3 +1,5 @@
+import { MarketingDashboardWidget } from "./dashboard-widget";
+import { studioWidgetContribution } from "@/platform/dashboard/widget-registration";
 import { MarketingPlansPage } from "./plans-page";
 import { planReviewRenderer, planActivationRenderer } from "./plan-card";
 import {
@@ -52,7 +54,7 @@ export const marketingWeb: WebModule = {
     en: "Missions, content, editorial plan, assets and results.",
     de: "Missionen, Inhalte, Redaktionsplan, Assets und Ergebnisse.",
   },
-  homeWidgets: [{
+  homeWidgets: [studioWidgetContribution("marketing.matomo", MarketingDashboardWidget), {
     id: "marketing.overview",
     title: { en: "Marketing", de: "Marketing" },
     description: { en: "Upcoming posts, missions and approvals.", de: "Anstehende Beiträge, Missionen und Freigaben." },
