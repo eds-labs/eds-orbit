@@ -5,6 +5,7 @@ import { displaySalesQuantity } from "./sales-position-values";
 import { useEffect, useMemo, useRef } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useWorkspace } from "@/components/workspace-context";
+import { logisticsReturnHref, useLogisticsReturnsHref } from "./logistics-return-link";
 import {
   Alert,
   Badge,
@@ -99,6 +100,7 @@ const copy = {
       order: "Auftrag",
       delivery: "Lieferschein",
       invoice: "Rechnung",
+      return: "Retoure",
       confirmation: "Auftragsbestätigung",
     },
     payment: {
@@ -141,6 +143,7 @@ const copy = {
       order: "Order",
       delivery: "Delivery note",
       invoice: "Invoice",
+      return: "Return",
       confirmation: "Order confirmation",
     },
     payment: {
@@ -177,7 +180,7 @@ type OrderRecordProps = {
 };
 type OrderDocument = NonNullable<SalesRecord["relatedDocuments"]>[number];
 type DocumentReference = Omit<OrderDocument, "kind"> & {
-  kind: SalesRecord["kind"];
+  kind: SalesRecord["kind"] | OrderDocument["kind"];
 };
 const columns = [
   "quantity",
@@ -973,6 +976,8 @@ function OrderDocuments({
 }) {
   const labels = copy[locale];
   const { hrefOf } = useShell();
+  const returnsHref = useLogisticsReturnsHref();
+  const visible = returnsHref ? documents : documents.filter(({ kind }) => kind !== "return");
   const title = payment ? labels.payments : labels.documents;
   return (
     <div
@@ -990,7 +995,7 @@ function OrderDocuments({
           </tr>
         </thead>
         <tbody>
-          {documents.map((document) => (
+          {visible.map((document) => (
             <tr key={`${document.kind}:${document.id}`}>
               <th
                 scope="row"
@@ -998,7 +1003,9 @@ function OrderDocuments({
               >
                 <AppLink
                   className="text-link"
-                  href={`${hrefOf("sales-record")}?${new URLSearchParams({ kind: document.kind, id: document.id })}`}
+                  href={document.kind === "return" && returnsHref
+                    ? logisticsReturnHref(returnsHref, document.id)
+                    : `${hrefOf("sales-record")}?${new URLSearchParams({ kind: document.kind, id: document.id })}`}
                 >
                   {labels.kinds[document.kind]} {document.reference}
                 </AppLink>

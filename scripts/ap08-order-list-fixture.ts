@@ -20,7 +20,11 @@ const mode = process.env.E2E_AP08_MODE ?? "studio";
 const procurement = process.env.E2E_AP08_PROCUREMENT === "1";
 const serviceBilling = process.env.E2E_AP08_SERVICE_BILLING === "1";
 const invoiceIssuance = process.env.E2E_AP08_INVOICE_ISSUANCE === "1";
-const procurementModules = procurement ? ["purchasing", "logistics"] : [];
+const returns = process.env.E2E_AP08_RETURNS === "1";
+const optionalModules = [
+  ...(procurement ? ["purchasing"] : []),
+  ...(procurement || returns ? ["logistics"] : []),
+];
 if (!["studio", "native", "unlicensed"].includes(mode))
   throw new Error("Use studio, native or unlicensed");
 Object.assign(process.env, {
@@ -41,7 +45,13 @@ Object.assign(process.env, {
   ORBIT_INVENTORY: "true",
   ORBIT_FINANCE: "true",
   ORBIT_PURCHASING: String(procurement),
-  ORBIT_LOGISTICS: String(procurement),
+  ORBIT_LOGISTICS: String(procurement || returns),
+  ...(returns && {
+    ORBIT_FILES: "true",
+    FILES_BACKEND: "database",
+    FILES_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
+    ORBIT_STUDIO_RETURNS: String(mode !== "native"),
+  }),
   ORBIT_STUDIO_SALES_WORKSPACES: String(mode !== "native"),
   ORBIT_STUDIO_ARTICLE: "false",
   ORBIT_STUDIO_ARTICLE_FULL: "false",
@@ -189,7 +199,7 @@ if (operation === "seed") {
             "sales",
             "crm",
             ...(serviceBilling ? [] : ["inventory"]),
-            ...procurementModules,
+            ...optionalModules,
             ...(invoiceIssuance ? ["finance"] : []),
           ].map((moduleId) => ({
             ...positionTenant,
@@ -319,7 +329,7 @@ if (operation === "seed") {
       },
     );
     await authDb.organizationModule.createMany({
-      data: ["sales", "finance", "inventory", "crm", ...procurementModules].map((moduleId) => ({
+      data: ["sales", "finance", "inventory", "crm", ...optionalModules].map((moduleId) => ({
         workspaceId: workspace.id,
         moduleId,
         enabled: true,
@@ -607,6 +617,18 @@ if (operation === "seed") {
         );
       return defaultEntitlements(procurement);
     });
+  }
+  if (returns) {
+    const { FixtureCarrier } = await import("../apps/api/tests/fixtures/customer-shipping.ts");
+    const { setShippingCarrierForTests } = await import("../apps/api/src/modules/logistics/carrier.ts");
+    const { workspaceId } = JSON.parse(readFileSync(fixtureFile, "utf8")) as { workspaceId: string };
+    const carrier = new FixtureCarrier(`${directory}/carrier-${workspaceId}.json`);
+    carrier.track = async () => [{
+      externalKey: "synthetic-delivery-confirmation",
+      state: "delivered",
+      occurredAt: "2026-12-12T12:00:00.000Z",
+    }];
+    setShippingCarrierForTests(carrier);
   }
   const { buildServer } = await import("../apps/api/src/server.ts");
   const api = await buildServer();

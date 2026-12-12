@@ -47,7 +47,7 @@ const earlyPaymentDiscount = paymentTermSnapshot.shape.discount
   });
 
 const salesRelatedDocument = z.object({
-  kind: z.enum(["delivery", "invoice"]),
+  kind: z.enum(["delivery", "invoice", "return"]),
   id: z.uuid(),
   reference: z.string(),
   documentDate: z.iso.date().optional(),

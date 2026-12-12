@@ -5219,12 +5219,62 @@ requestHash String
 reason String
 customerMessage String
 state String @default("requested")
+lineMode String @default("legacy")
 receivedAt DateTime? @db.Timestamptz(3)
 createdBy String
 @@unique([projectId, id])
 @@unique([projectId, externalKey])
-@@unique([projectId, originShipmentId])
+@@unique([workspaceId, projectId, id], map: "logistics_return_scope_key")
+@@index([workspaceId, projectId, originShipmentId], map: "logistics_return_origin_idx")
 @@unique([projectId, shipmentId])
+}
+
+/// Immutable promised quantities tied to the exact outbound shipment positions.
+model LogisticsReturnLine {
+  id               String @id @db.Uuid
+  workspaceId      String @db.Uuid
+  projectId        String @db.Uuid
+  returnCaseId     String @db.Uuid
+  originShipmentId String @db.Uuid
+  lineId           String @db.Uuid
+  quantity         Int
+  originalQuantity Int
+  reason           String
+  handling         String
+  unitCode         String?
+  description      String
+
+  @@unique([workspaceId, projectId, returnCaseId, id], map: "logistics_return_line_scope_key")
+  @@unique([projectId, returnCaseId, lineId], map: "logistics_return_line_position_key")
+  @@index([workspaceId, projectId, originShipmentId, lineId], map: "logistics_return_line_origin_idx")
+}
+
+/// Physical arrival evidence. Stock disposition is a separate operation.
+model LogisticsReturnReceipt {
+  id           String   @id @db.Uuid
+  workspaceId  String   @db.Uuid
+  projectId    String   @db.Uuid
+  returnCaseId String   @db.Uuid
+  requestId    String   @db.Uuid
+  requestHash  String
+  receivedAt   DateTime @default(now()) @db.Timestamptz(3)
+  receivedBy   String
+
+  @@unique([workspaceId, projectId, returnCaseId, id], map: "logistics_return_receipt_scope_key")
+  @@unique([projectId, requestId], map: "logistics_return_receipt_request_key")
+  @@index([workspaceId, projectId, returnCaseId, receivedAt], map: "logistics_return_receipt_case_idx")
+}
+
+model LogisticsReturnReceiptLine {
+  workspaceId  String @db.Uuid
+  projectId    String @db.Uuid
+  receiptId    String @db.Uuid
+  returnCaseId String @db.Uuid
+  returnLineId String @db.Uuid
+  quantity     Int
+
+  @@id([receiptId, returnLineId], map: "logistics_return_receipt_line_pkey")
+  @@index([workspaceId, projectId, returnLineId], map: "logistics_return_receipt_line_origin_idx")
 }
 
 model CustomerPortalMember {

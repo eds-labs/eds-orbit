@@ -300,6 +300,29 @@ export async function saleLineReference(tx: DbTx, s: Scope, id: string) {
   if (!line) throw new DomainError("NOT_FOUND", 404);
   return line;
 }
+
+/** Optional document labels for another owner's already verified positions. */
+export async function saleLineReferences(
+  tx: DbTx,
+  s: Scope,
+  ids: readonly string[],
+) {
+  await readReference(tx, s);
+  return tx.financeSaleLine.findMany({
+    where: {
+      workspaceId: s.workspaceId,
+      projectId: s.projectId,
+      id: { in: [...new Set(ids)] },
+    },
+    select: {
+      id: true,
+      description: true,
+      itemId: true,
+      unitSnapshot: true,
+    },
+  });
+}
+
 export async function orderProductReference(tx: DbTx, s: Scope, id: string) {
   const line = await saleLineReference(tx, s, id);
   const articleId =

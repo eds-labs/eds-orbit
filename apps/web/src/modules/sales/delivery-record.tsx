@@ -43,6 +43,7 @@ import type { SalesRecord } from "../../../../../packages/schemas/src/sales-reco
 import { financePath, salesOrdersResume } from "./api";
 import { useFinanceAccess } from "./access";
 import { invoiceRecordHref, newInvoiceDraftHref } from "./invoice-record";
+import { logisticsReturnHref, useLogisticsReturnsHref } from "./logistics-return-link";
 import { DeliveryDetailsReadout } from "./delivery-details";
 import { DocumentAddressDetails } from "./document-address-fields";
 import { SalesQuantityBasis } from "./sales-position-unit";
@@ -548,6 +549,11 @@ function DeliveryContext({
   recordHref: string;
 }) {
   const invoices = record.relatedDocuments?.filter(({ kind }) => kind === "invoice") ?? [];
+  const returnsHref = useLogisticsReturnsHref();
+  const returns = returnsHref
+    ? record.relatedDocuments?.filter(({ kind }) => kind === "return") ?? []
+    : [];
+
   const destination = record.deliveryDestination;
   const directAddress = record.draftAddress;
   const destinationLabels = {
@@ -560,7 +566,8 @@ function DeliveryContext({
     !record.documentAddresses &&
     !directAddress &&
     !record.deliveryDetails &&
-    !invoices.length
+    !invoices.length &&
+    !returns.length
   ) {
     return (
       <Empty
@@ -604,6 +611,23 @@ function DeliveryContext({
       )}
       <DocumentAddressDetails addresses={record.documentAddresses} L={L} />
       <DeliveryDetailsReadout details={record.deliveryDetails} L={L} />
+      {returnsHref && returns.length > 0 && (
+        <section>
+          <h3 className="font-semibold">{L("Zugeordnete Retouren", "Linked returns")}</h3>
+          <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+            {returns.map(({ id, reference }) => (
+              <li key={id} className="min-w-0 max-w-full">
+                <AppLink
+                  className="text-link inline-flex min-h-11 items-center sm:min-h-9 [overflow-wrap:anywhere]"
+                  href={logisticsReturnHref(returnsHref, id)}
+                >
+                  {reference}
+                </AppLink>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {invoices.length > 0 && (
         <section>
           <h3 className="font-semibold">{L("Zugeordnete Rechnungen", "Linked invoices")}</h3>

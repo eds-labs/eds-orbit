@@ -90,6 +90,12 @@ import {
   supplierQuickStudioView,
   supplierStudioTables,
 } from "../../../../packages/studio/src/purchasing-supplier.ts";
+import {
+  logisticsReturnDetailStudioView,
+  logisticsReturnListTable,
+  logisticsReturnQuickStudioView,
+} from "../../../../packages/studio/src/logistics-returns.ts";
+import { READ as logisticsRead, WRITE as logisticsWrite } from "./logistics/permissions.ts";
 import { READ as purchasingRead, WRITE as purchasingWrite } from "./purchasing/permissions.ts";
 import { READ as salesRead, WRITE as salesWrite } from "./sales/permissions.ts";
 import { partnerContactStudioView } from "../../../../packages/studio/src/crm.ts";
@@ -175,6 +181,7 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
     ORBIT_STUDIO_PARTNER_FULL,
     ORBIT_STUDIO_CUSTOMERS,
     ORBIT_STUDIO_SALES_WORKSPACES,
+    ORBIT_STUDIO_RETURNS,
     ORBIT_STUDIO_SUPPLIERS,
     ORBIT_STUDIO_TABLES,
     ORBIT_STUDIO_QUICK_EDIT,
@@ -218,6 +225,12 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
           { view: salesInvoiceDetailStudioView, runtimeRead: salesRead, runtimeWrite: salesWrite },
         ]
       : []),
+    ...(ORBIT_STUDIO_RETURNS === "true"
+      ? [
+          { view: logisticsReturnQuickStudioView, runtimeRead: logisticsRead, runtimeWrite: logisticsWrite },
+          { view: logisticsReturnDetailStudioView, runtimeRead: logisticsRead, runtimeWrite: logisticsWrite },
+        ]
+      : []),
     ...(ORBIT_STUDIO_SUPPLIERS === "true"
       ? [
           { view: supplierDetailStudioView, runtimeRead: purchasingRead, runtimeWrite: purchasingWrite },
@@ -251,6 +264,8 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
     salesDeliveryDetailStudioView.key,
     salesInvoiceQuickStudioView.key,
     salesInvoiceDetailStudioView.key,
+    logisticsReturnQuickStudioView.key,
+    logisticsReturnDetailStudioView.key,
     supplierDetailStudioView.key,
     supplierQuickStudioView.key,
   ]);
@@ -267,6 +282,7 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
       definition === salesInvoiceListTable
     )
       return ORBIT_STUDIO_SALES_WORKSPACES === "true";
+    if (definition === logisticsReturnListTable) return ORBIT_STUDIO_RETURNS === "true";
     if (definition === customerListTable) return ORBIT_STUDIO_CUSTOMERS === "true";
     if (childTables.has(definition)) return ORBIT_STUDIO_PARTNER_FULL === "true";
     return ORBIT_STUDIO_TABLES === "true" ||

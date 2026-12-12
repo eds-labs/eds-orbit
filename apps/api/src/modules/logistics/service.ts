@@ -60,7 +60,7 @@ export async function shipment(tx: DbTx, s: Scope, id: string) {
   return shipmentRecord(tx, s, id);
 }
 
-const positions = z.array(
+export const shipmentPositions = z.array(
   z.object({
     lineId: z.uuid().transform((id) => id.toLowerCase()),
     quantity: z.number().int().positive(),
@@ -133,9 +133,11 @@ async function insertShipment(
     if (old.requestHash !== requestHash) conflict("RETRY_CONFLICT");
     return old;
   }
-  const { delivery, companyId, shippable, recipient } =
-    await fulfilmentReference(tx, s, i.deliveryId);
+  let companyId: string;
   if (!originShipmentId) {
+    const reference = await fulfilmentReference(tx, s, i.deliveryId);
+    const { delivery, shippable, recipient } = reference;
+    companyId = reference.companyId;
     assertShipmentDestination(
       delivery.destination,
       i.parcel.recipient,
@@ -155,21 +157,31 @@ async function insertShipment(
       if (capacity === undefined)
         throw new DomainError("SHIPMENT_LINE_NOT_PHYSICAL", 409);
       const used = packages
-        .flatMap((p) => positions.parse(p.lines))
+        .flatMap((p) => shipmentPositions.parse(p.lines))
         .filter((p) => p.lineId === line.lineId)
         .reduce((n, p) => n + p.quantity, 0);
       if (line.quantity + used > capacity)
         conflict("SHIPMENT_QUANTITY_EXCEEDED");
     }
   } else {
-    const origin = await shipment(tx, s, originShipmentId);
+    const origin = await shipmentRecord(tx, s, originShipmentId);
+    const originPositions = new Map(
+      shipmentPositions
+        .parse(origin.lines)
+        .map(({ lineId, quantity }) => [lineId, quantity]),
+    );
     if (
       origin.originShipmentId ||
-      origin.deliveryId !== delivery.id ||
-      origin.companyId !== companyId ||
-      hash(origin.lines) !== hash(i.lines)
+      origin.bookingState !== "booked" ||
+      origin.deliveryId !== i.deliveryId ||
+      !i.lines.length ||
+      new Set(i.lines.map(({ lineId }) => lineId)).size !== i.lines.length ||
+      i.lines.some(
+        ({ lineId, quantity }) => quantity > (originPositions.get(lineId) ?? 0),
+      )
     )
       conflict("RETURN_ORIGIN_INVALID");
+    companyId = origin.companyId;
   }
   const id = randomUUID();
   const row = await tx.financeShipment.create({
@@ -186,7 +198,7 @@ async function insertShipment(
     },
   });
   await audit(tx, s, "shipping.created", row.id, {
-    deliveryId: delivery.id,
+    deliveryId: i.deliveryId,
     originShipmentId,
   });
   return row;
@@ -200,7 +212,7 @@ async function shipmentOperation(tx: DbTx, s: Scope, row: BookingRecord) {
     tx,
     s,
     row.deliveryId,
-    positions.parse(row.lines),
+    shipmentPositions.parse(row.lines),
   );
   if (!row.originShipmentId)
     assertShipmentDestination(destination, parcel.recipient, recipient);
@@ -490,18 +502,51 @@ export async function createReturn(
     })
   )
     conflict("RETURN_ALREADY_EXISTS");
+  const { returnTransport, ...request } = i;
+  const returned = await insertReturnShipment(
+    tx,
+    s,
+    origin,
+    i.externalKey,
+    returnTransport,
+    shipmentPositions.parse(origin.lines),
+  );
+  const result = await tx.financeReturnCase.create({
+    data: {
+      ...ids(s),
+      ...request,
+      requestHash,
+      companyId: origin.companyId,
+      originShipmentId: originId,
+      shipmentId: returned.id,
+      createdBy: s.userId,
+    },
+  });
+  await audit(tx, s, "shipping.return_created", result.id, {
+    originShipmentId: originId,
+    shipmentId: returned.id,
+  });
+  return result;
+}
+export async function insertReturnShipment(
+  tx: DbTx,
+  s: Scope,
+  origin: BookingRecord,
+  externalKey: string,
+  returnTransport: z.output<typeof returnInput>["returnTransport"],
+  lines: ShipmentInput["lines"],
+) {
   const { transport: _outboundContext, ...parcel } =
     shipmentInput.shape.parcel.parse(origin.parcel);
-  const { returnTransport, ...request } = i;
-  const returned = await insertShipment(
+  return insertShipment(
     tx,
     s,
     {
-      externalKey: `return:${i.externalKey}`,
+      externalKey: "return:" + externalKey,
       deliveryId: origin.deliveryId,
       carrier: returnTransport?.carrier ?? origin.carrier,
       service: returnTransport?.service ?? origin.service,
-      lines: positions.parse(origin.lines),
+      lines,
       parcel: {
         ...parcel,
         sender: parcel.recipient,
@@ -521,24 +566,8 @@ export async function createReturn(
           : {}),
       },
     },
-    originId,
+    origin.id,
   );
-  const result = await tx.financeReturnCase.create({
-    data: {
-      ...ids(s),
-      ...request,
-      requestHash,
-      companyId: origin.companyId,
-      originShipmentId: originId,
-      shipmentId: returned.id,
-      createdBy: s.userId,
-    },
-  });
-  await audit(tx, s, "shipping.return_created", result.id, {
-    originShipmentId: originId,
-    shipmentId: returned.id,
-  });
-  return result;
 }
 export async function receiveReturn(tx: DbTx, s: Scope, id: string) {
   await requireModule(tx, s);
@@ -546,9 +575,10 @@ export async function receiveReturn(tx: DbTx, s: Scope, id: string) {
     (await tx.financeReturnCase.findFirst({
       where: { projectId: s.projectId, id },
     })) ?? missing();
+  if (row.lineMode !== "legacy") conflict("RETURN_POSITION_RECEIPT_REQUIRED");
   if (row.receivedAt) return row;
   const original = await shipment(tx, s, row.originShipmentId);
-  for (const p of positions.parse(original.lines)) {
+  for (const p of shipmentPositions.parse(original.lines)) {
     const line = await saleLineReference(tx, s, p.lineId);
     const returned = shipmentStockMovements(line, p.quantity);
     if (!returned.length) conflict("RETURN_STOCK_ITEM_REQUIRED");

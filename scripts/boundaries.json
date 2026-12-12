@@ -272,7 +272,8 @@
       "module:crm",
       "module:finance",
       "module:inventory",
-      "module:purchasing"
+      "module:purchasing",
+      "module:logistics"
     ],
     "module:inventory": [
       "module:crm"

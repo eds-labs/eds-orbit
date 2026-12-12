@@ -13,6 +13,15 @@ import {
   logisticsPartnerHistoryQuery,
   logisticsPartnerHistoryView,
 } from "../../../../../packages/schemas/src/logistics-partner-history.ts";
+import {
+  logisticsReturnContext,
+  logisticsReturnCreateInput,
+  logisticsReturnDetail,
+  logisticsReturnListQuery,
+  logisticsReturnListView,
+  logisticsReturnReceipt,
+  logisticsReturnReceiptInput,
+} from "../../../../../packages/schemas/src/logistics-return.ts";
 import type { RoutesContribution } from "../../platform/http/routes.ts";
 import {
   scopeFor,
@@ -30,6 +39,13 @@ import {
   listLogisticsPartnerHistory,
 } from "./partner-history.ts";
 import * as ship from "./service.ts";
+import {
+  createPositionReturn,
+  listReturns,
+  readReturnContext,
+  readReturnDetail,
+  recordReturnReceipt,
+} from "./returns.ts";
 
 const historyDetailParams = z.object({ id: z.uuid(), recordId: z.uuid() });
 
@@ -44,6 +60,29 @@ function historyOptions(query: z.ZodType, view: z.ZodType) {
   return {
     config: { openApiResponse: "declared" as const },
     schema: { querystring, response: { 200: response } },
+    validatorCompiler: () => (value: unknown) => ({ value }),
+  };
+}
+
+function returnOptions(
+  view: z.ZodType,
+  options: { params?: z.ZodType; body?: z.ZodType; query?: z.ZodType } = {},
+) {
+  function contract(value: z.ZodType, io: "input" | "output") {
+    const { $schema: _draft, ...schema } = z.toJSONSchema(value, {
+      target: "draft-7",
+      io,
+    });
+    return schema;
+  }
+  return {
+    config: { openApiResponse: "declared" as const },
+    schema: {
+      ...(options.params && { params: contract(options.params, "input") }),
+      ...(options.body && { body: contract(options.body, "input") }),
+      ...(options.query && { querystring: contract(options.query, "input") }),
+      response: { 200: contract(view, "output") },
+    },
     validatorCompiler: () => (value: unknown) => ({ value }),
   };
 }
@@ -121,6 +160,60 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       )
       .send(Buffer.from(file.bytes));
   });
+  const returnId = z.object({ id: z.uuid() });
+  app.get(
+    b + "/shipping/:id/returns",
+    returnOptions(logisticsReturnContext, { params: returnId }),
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
+        readReturnContext(tx, s, id(p)),
+      );
+    },
+  );
+  app.get(
+    b + "/returns",
+    returnOptions(logisticsReturnListView, { query: logisticsReturnListQuery }),
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s) =>
+        listReturns(tx, s, req.query),
+      );
+    },
+  );
+  app.post(
+    b + "/returns",
+    returnOptions(logisticsReturnDetail, { body: logisticsReturnCreateInput }),
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s) =>
+        createPositionReturn(tx, s, req.body),
+      );
+    },
+  );
+  app.get(
+    b + "/returns/:id",
+    returnOptions(logisticsReturnDetail, { params: returnId }),
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
+        readReturnDetail(tx, s, id(p)),
+      );
+    },
+  );
+  app.post(
+    b + "/returns/:id/receipts",
+    returnOptions(logisticsReturnReceipt, {
+      params: returnId,
+      body: logisticsReturnReceiptInput,
+    }),
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        recordReturnReceipt(tx, s, id(p), req.body),
+      );
+    },
+  );
   app.post(b + "/shipping/:id/returns", (req) =>
     inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
       ship.createReturn(tx, s, id(p), req.body),

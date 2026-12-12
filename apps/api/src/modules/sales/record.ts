@@ -24,6 +24,7 @@ import {
   readIssuedInvoiceSettlements,
   readIssuedPaymentStates,
 } from "../finance/contract.ts";
+import { readSalesReturnReferences } from "../logistics/contract.ts";
 import { offerDeliveryDetails } from "./delivery-details.ts";
 import { offerSnapshot, orderOutstanding } from "./service.ts";
 import {
@@ -161,6 +162,7 @@ async function orderDocuments(
   tx: DbTx,
   s: Scope,
   orderId: string,
+  orderLineIds: readonly string[],
 ): Promise<OrderDocument[]> {
   const rows = await tx.$queryRaw<RelatedDocumentRow[]>`
     WITH deliveries AS (
@@ -196,7 +198,11 @@ async function orderDocuments(
       )
     ORDER BY "createdAt" DESC, kind, id
   `;
-  return relatedDocuments(tx, s, rows);
+  const deliveryIds = rows.flatMap(({ id, kind }) => kind === "delivery" ? [id] : []);
+  return [
+    ...await relatedDocuments(tx, s, rows),
+    ...await readSalesReturnReferences(tx, s, deliveryIds, orderLineIds),
+  ];
 }
 
 async function deliveryInvoices(tx: DbTx, s: Scope, deliveryId: string) {
@@ -482,7 +488,7 @@ export async function readSalesRecord(
           ? undefined
           : directAddress.parse(source.snapshot).address,
         deliveryDetails: source.deliveryDetails ?? undefined,
-        relatedDocuments: await orderDocuments(tx, s, id),
+        relatedDocuments: await orderDocuments(tx, s, id, positions.map((line) => line.id)),
         lines: positions.map(
           ({
             position,
@@ -625,7 +631,10 @@ export async function readSalesRecord(
         delivery.destination === null
           ? document.destination
           : salesDeliveryDestination.safeParse(delivery.destination).data;
-      const invoices = await deliveryInvoices(tx, s, id);
+      const documents = [
+        ...await deliveryInvoices(tx, s, id),
+        ...await readSalesReturnReferences(tx, s, [id]),
+      ];
       return {
         kind,
         id,
@@ -646,7 +655,7 @@ export async function readSalesRecord(
           ? undefined
           : directAddress.parse(source.snapshot).address,
         deliveryDetails: source.deliveryDetails ?? undefined,
-        ...(invoices.length && { relatedDocuments: invoices }),
+        ...(documents.length && { relatedDocuments: documents }),
         source: reference,
         ...(recordedSources?.length && {
           sources: recordedSources.flatMap(({ orderId }) => {
