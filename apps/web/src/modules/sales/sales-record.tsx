@@ -68,6 +68,7 @@ export function SalesRecordView() {
     kind: search.get("kind"),
   });
   const mode = search.get("mode");
+  const directSale = search.get("directSale") === "1";
   const deliveryListHref =
     search.get(resumeDeliveries) === "1"
       ? `${hrefOf("sales-deliveries")}?${resumeDeliveries}=1`
@@ -76,11 +77,21 @@ export function SalesRecordView() {
     id: search.get("order")?.toLowerCase(),
   });
   const invoiceOrderHref = invoiceOrder.success
-    ? serviceProofOrderHref(
-        hrefOf("sales-record"),
-        invoiceOrder.data.id,
-        search.get(salesOrdersResume) === "1",
-      )
+    ? directSale
+      ? hrefOf("sales-record") +
+        "?" +
+        new URLSearchParams({
+          kind: "order",
+          id: invoiceOrder.data.id,
+          ...(search.get(salesOrdersResume) === "1" && {
+            [salesOrdersResume]: "1",
+          }),
+        })
+      : serviceProofOrderHref(
+          hrefOf("sales-record"),
+          invoiceOrder.data.id,
+          search.get(salesOrdersResume) === "1",
+        )
     : undefined;
   const requestedWork = salesOrderDraftParams.safeParse({
     id: search.get("work")?.toLowerCase(),
@@ -209,13 +220,21 @@ export function SalesRecordView() {
   const returnToOrders =
     (draftEditor || (selected.success && selected.data.kind === "order")) &&
     search.get(salesOrdersResume) === "1";
-  const draftHeading = createOrder
-    ? locale === "de"
-      ? "Neuer Auftrag"
-      : "New order"
-    : locale === "de"
-      ? "Auftragsentwurf bearbeiten"
-      : "Edit order draft";
+  const draftHeading = directSale
+    ? createOrder
+      ? locale === "de"
+        ? "Neuer Direktverkauf"
+        : "New direct sale"
+      : locale === "de"
+        ? "Direktverkauf bearbeiten"
+        : "Edit direct sale"
+    : createOrder
+      ? locale === "de"
+        ? "Neuer Auftrag"
+        : "New order"
+      : locale === "de"
+        ? "Auftragsentwurf bearbeiten"
+        : "Edit order draft";
   return (
     <div className="support-page">
       <PageHead
@@ -258,14 +277,15 @@ export function SalesRecordView() {
             selected.success && selected.data.kind === "order"
               ? `order:${selected.data.id}`
               : createOrder
-                ? `order:new:${workId ?? "direct"}`
+                ? `order:new:${workId ?? (directSale ? "immediate" : "direct")}`
                 : undefined
           }
         />
       )}
       {draftEditor ? (
         <OrderDraftRoute
-          key={`${identity.user.id}:${project.id}:${editOrder ? selected.data.id : (workId ?? "direct")}`}
+          key={`${identity.user.id}:${project.id}:${editOrder ? selected.data.id : (workId ?? (directSale ? "immediate" : "direct"))}`}
+          directSale={directSale}
           workId={createOrder ? workId : undefined}
           id={editOrder ? selected.data.id : undefined}
           canWrite={Boolean(allowed && write)}

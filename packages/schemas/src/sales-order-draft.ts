@@ -98,6 +98,7 @@ const draftFields = z.strictObject({
 
 export const salesOrderDraftInput = draftFields.extend({
   id: z.uuid().describe("Project-scoped key for replaying this create request"),
+  immediateSale: z.literal(true).optional(),
 });
 
 export const salesOrderDraftParams = z.strictObject({ id: z.uuid() });
@@ -118,6 +119,7 @@ export const salesOrderDraftView = draftFields.extend({
   id: z.uuid(),
   reference: z.string(),
   status: z.literal("draft"),
+  immediateSale: z.literal(true).optional(),
   version: z.int().positive(),
   createdAt: z.iso.datetime(),
   amounts: salesLineTotalsView,

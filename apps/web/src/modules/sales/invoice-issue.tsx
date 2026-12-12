@@ -78,6 +78,10 @@ const messages: Record<string, [string, string]> = {
     "Das Rechnungsdatum liegt vor dem Tag der Leistungserbringung.",
     "The issue date is before the service was performed.",
   ],
+  SALES_INVOICE_ISSUE_DATE_BEFORE_SALE: [
+    "Das Rechnungsdatum liegt vor dem Verkaufsdatum.",
+    "The issue date is before the sale date.",
+  ],
   INVOICE_PDF_CHARACTER_UNSUPPORTED: [
     "Ein Zeichen im Rechnungsinhalt kann nicht im PDF dargestellt werden. Prüfe den Aussteller und die Belegdaten.",
     "The invoice contains a character the PDF cannot display. Review the issuer and invoice details.",
@@ -125,6 +129,7 @@ export function InvoiceIssueDialog({
   path,
   draftId,
   serviceProofId,
+  immediateSaleId,
   version,
   attempt,
   onAttempt,
@@ -136,6 +141,7 @@ export function InvoiceIssueDialog({
   path: string;
   draftId: string;
   serviceProofId?: string;
+  immediateSaleId?: string;
   version: number;
   attempt: SalesInvoiceIssueBookInput | null;
   onAttempt: (attempt: SalesInvoiceIssueBookInput | null) => void;
@@ -221,6 +227,7 @@ export function InvoiceIssueDialog({
         if (
           approval.draftId !== draftId ||
           approval.serviceProof?.id !== serviceProofId ||
+          approval.immediateSale?.id !== immediateSaleId ||
           approval.draftVersion !== selection.expectedVersion ||
           approval.issuer.id !== selection.issuerReleaseId ||
           approval.issueDate !== selection.issueDate ||
@@ -512,14 +519,23 @@ function InvoiceIssueReview({
         </div>
         <div>
           <dt>
-            {review.serviceProof
-              ? L("Leistungsnachweis", "Service proof")
-              : review.deliverySources
-                ? L("Quelllieferungen", "Source deliveries")
-                : L("Quelllieferung", "Source delivery")}
+            {review.immediateSale
+              ? L("Direktverkauf", "Direct sale")
+              : review.serviceProof
+                ? L("Leistungsnachweis", "Service proof")
+                : review.deliverySources
+                  ? L("Quelllieferungen", "Source deliveries")
+                  : L("Quelllieferung", "Source delivery")}
           </dt>
           <dd className="[overflow-wrap:anywhere]">
-            {review.serviceProof ? (
+            {review.immediateSale ? (
+              <>
+                {review.immediateSale.orderReference} ·{" "}
+                <time dateTime={review.immediateSale.soldOn}>
+                  {review.immediateSale.soldOn}
+                </time>
+              </>
+            ) : review.serviceProof ? (
               <>
                 {review.serviceProof.reference} ·{" "}
                 <time dateTime={review.serviceProof.performedOn}>
@@ -577,7 +593,9 @@ function InvoiceIssueReview({
                 key={[line.deliveryId, line.lineId].join(":")}
                 data-invoice-source-line={line.lineId}
                 data-invoice-source-delivery={line.deliveryId}
-                data-service-proof-id={review.serviceProof?.id}
+                data-service-proof-id={
+                  line.serviceProofId ?? review.serviceProof?.id
+                }
               >
                 <th scope="row">
                   <div className="[overflow-wrap:anywhere]">
@@ -585,6 +603,8 @@ function InvoiceIssueReview({
                   </div>
                   <small className="muted block [overflow-wrap:anywhere]">
                     {line.deliveryReference && line.deliveryReference + " · "}
+                    {line.serviceProofReference &&
+                      line.serviceProofReference + " · "}
                     {line.orderReference}
                     {line.orderRevision !== null
                       ? " · r" + line.orderRevision

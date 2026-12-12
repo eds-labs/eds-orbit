@@ -109,10 +109,11 @@ function formValues(saved: SalesOrderDraftView | null): DraftState {
   };
 }
 
-function draftInput(id: string, values: DraftState) {
+function draftInput(id: string, values: DraftState, directSale = false) {
   const { address, lines, promisedDeliveryOn, ...header } = values;
   return salesOrderDraftInput.safeParse({
     id,
+    ...(directSale && { immediateSale: true }),
     ...header,
     ...(promisedDeliveryOn && { promisedDeliveryOn }),
     address: {
@@ -261,14 +262,17 @@ export function OrderDraftRoute({
   canWrite,
   resume,
   quick = false,
+  directSale = false,
 }: {
   id?: string;
   workId?: string;
   canWrite: boolean;
   resume: boolean;
   quick?: boolean;
+  directSale?: boolean;
 }) {
   const { locale, project } = useWorkspace();
+  const { hrefOf } = useShell();
   const L: Localize = (de, en) => (locale === "de" ? de : en);
   const base = `${financePath(project.id)}/sales`;
   const contextPath = canWrite ? `${base}/context` : null;
@@ -296,8 +300,13 @@ export function OrderDraftRoute({
   if (initial) {
     return (
       <OrderDraftEditor
-        workKey={id ? `order:${id}` : `order:new:${workId ?? "direct"}`}
+        workKey={
+          id
+            ? `order:${id}`
+            : `order:new:${workId ?? (directSale ? "immediate" : "direct")}`
+        }
         workId={workId}
+        directSale={id ? initial.record?.immediateSale === true : directSale}
         base={base}
         canWrite={canWrite}
         initialRecord={initial.record}
@@ -309,6 +318,32 @@ export function OrderDraftRoute({
         resume={resume}
         quick={quick}
       />
+    );
+  }
+  if (
+    directSale &&
+    id &&
+    canWrite &&
+    error &&
+    [404, 409].includes(error.status)
+  ) {
+    return (
+      <Alert>
+        <AppLink
+          className="text-link"
+          href={
+            hrefOf("sales-record") +
+            "?" +
+            new URLSearchParams({
+              kind: "order",
+              id,
+              ...(resume && { [salesOrdersResume]: "1" }),
+            })
+          }
+        >
+          {L("Direktverkauf öffnen", "Open direct sale")}
+        </AppLink>
+      </Alert>
     );
   }
   const denied = !canWrite || (error && [401, 403, 404].includes(error.status));
@@ -355,6 +390,7 @@ export function OrderDraftRoute({
 function OrderDraftEditor({
   workKey,
   workId,
+  directSale,
   base,
   canWrite,
   initialRecord,
@@ -368,6 +404,7 @@ function OrderDraftEditor({
 }: {
   workKey: string;
   workId?: string;
+  directSale: boolean;
   base: string;
   canWrite: boolean;
   initialRecord: SalesOrderDraftView | null;
@@ -442,7 +479,10 @@ function OrderDraftEditor({
     heading.current?.focus();
   }, []);
   const tabTitle =
-    saved?.reference ?? L("Neuer Auftragsentwurf", "New order draft");
+    saved?.reference ??
+    (directSale
+      ? L("Neuer Direktverkaufsentwurf", "New direct sale draft")
+      : L("Neuer Auftragsentwurf", "New order draft"));
   const quickHref = saved
     ? `${hrefOf("sales-orders")}?quickDraft=${encodeURIComponent(saved.id)}&${salesOrdersResume}=1`
     : undefined;
@@ -452,6 +492,7 @@ function OrderDraftEditor({
     saved?.id,
     resume,
     saved ? undefined : workId,
+    directSale,
   );
   useEffect(() => {
     if (
@@ -495,7 +536,7 @@ function OrderDraftEditor({
   async function save(): Promise<SalesOrderDraftView | null> {
     if (!canWrite || work.read(workKey, "saving", false) || conflict)
       return null;
-    const result = draftInput(createId, values);
+    const result = draftInput(createId, values, directSale);
     if (!result.success) {
       showIssue(draftValidationIssue(result.error.issues[0]?.path ?? [], L));
       return null;
@@ -855,7 +896,11 @@ function OrderDraftEditor({
       className="work-stack min-w-0"
       data-testid="sales-order-draft"
       noValidate
-      aria-label={L("Auftragsentwurf", "Order draft")}
+      aria-label={
+        directSale
+          ? L("Direktverkaufsentwurf", "Direct sale draft")
+          : L("Auftragsentwurf", "Order draft")
+      }
       onSubmit={(event) => {
         event.preventDefault();
         const origin = window.location.pathname + window.location.search;
@@ -870,6 +915,8 @@ function OrderDraftEditor({
               "edit",
               result.id,
               resume,
+              undefined,
+              directSale,
             ),
           });
           const params = new URLSearchParams({ kind: "order", id: result.id });
@@ -884,6 +931,7 @@ function OrderDraftEditor({
           {title}
         </h2>
         <Badge>{L("Entwurf", "Draft")}</Badge>
+        {directSale && <Badge>{L("Direktverkauf", "Direct sale")}</Badge>}
         <Button
           type="submit"
           disabled={saving || conflict || Boolean(saved && !dirty)}
@@ -899,6 +947,23 @@ function OrderDraftEditor({
         >
           {L("Änderungen verwerfen", "Discard changes")}
         </Button>
+        {directSale && saved && !dirty && !saving && !conflict && (
+          <Button asChild size="sm" variant="outline">
+            <AppLink
+              href={
+                hrefOf("sales-record") +
+                "?" +
+                new URLSearchParams({
+                  kind: "order",
+                  id: saved.id,
+                  ...(resume && { [salesOrdersResume]: "1" }),
+                })
+              }
+            >
+              {L("Direktverkauf öffnen", "Open direct sale")}
+            </AppLink>
+          </Button>
+        )}
         {quick && saved && (
           <Button asChild size="sm" variant="outline">
             <AppLink href={tabHref}>

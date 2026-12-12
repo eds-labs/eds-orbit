@@ -50,6 +50,7 @@ import { DeliveryDetailsReadout, deliveryFields } from "./delivery-details";
 import { DocumentAddressDetails } from "./document-address-fields";
 import { walkStudioNodes } from "../../../../../packages/studio/src/layout";
 import { OrderConfirmationActions } from "./order-confirmation-actions";
+import { ImmediateSaleAction } from "./immediate-sale-action";
 import { OrderConfirmationHistory } from "./order-confirmation-history";
 import { OrderRevisionActions } from "./order-revision-actions";
 import {
@@ -322,7 +323,8 @@ function OrderLayout({
     accessReaches(logistics.access, "editor"),
   );
   const releasedOrder = record.state === "open" || record.state === "closed";
-  const goodsFulfillment = record.serviceOnly !== true;
+  const directSale = record.immediateSale === true;
+  const goodsFulfillment = !directSale && record.serviceOnly !== true;
   const hasServiceProofs =
     releasedOrder && record.lines.some((line) => line.serviceEligible === true);
   const serviceProofs = useOrderServiceProofs(record.id, hasServiceProofs);
@@ -561,7 +563,7 @@ function OrderLayout({
   const serviceProofContent = hasServiceProofs && (
     <OrderServiceProofs
       resource={serviceProofs}
-      allowDraft={write}
+      allowDraft={write && !directSale}
       resumeOrders={detail && params.get(salesOrdersResume) === "1"}
     />
   );
@@ -703,6 +705,7 @@ function OrderLayout({
             </span>
           )}
           {record.state && <Badge>{labels.states[record.state]}</Badge>}
+          {directSale && <Badge>{L("Direktverkauf", "Direct sale")}</Badge>}
           {release && <Badge tone="success">{releaseLabel}</Badge>}
         </div>
         {detail && write && record.state === "draft" && (
@@ -713,30 +716,47 @@ function OrderLayout({
                 "edit",
                 record.id,
                 params.get(salesOrdersResume) === "1",
+                undefined,
+                directSale,
               )}
             >
               {labels.editDraft}
             </AppLink>
           </Button>
         )}
-        <OrderConfirmationActions
-          key={record.id}
-          record={record}
-          canWrite={write}
-          onChange={onUpdated ?? (() => undefined)}
-        />
-        <OrderRevisionActions
-          record={record}
-          canWrite={write}
-          onChange={onUpdated ?? (() => undefined)}
-        />
-        {hasServiceProofs && (
-          <OrderServiceRecording
+        {directSale ? (
+          <ImmediateSaleAction
+            key={record.id}
             orderId={record.id}
-            resource={serviceProofs}
+            expectedVersion={record.revision ?? record.orderVersion}
             canWrite={write}
-            onRecorded={onUpdated ?? serviceProofs.refresh}
+            resumeOrders={
+              mode === "quick" || params.get(salesOrdersResume) === "1"
+            }
+            onChanged={onUpdated ?? (() => undefined)}
           />
+        ) : (
+          <>
+            <OrderConfirmationActions
+              key={record.id}
+              record={record}
+              canWrite={write}
+              onChange={onUpdated ?? (() => undefined)}
+            />
+            <OrderRevisionActions
+              record={record}
+              canWrite={write}
+              onChange={onUpdated ?? (() => undefined)}
+            />
+            {hasServiceProofs && (
+              <OrderServiceRecording
+                orderId={record.id}
+                resource={serviceProofs}
+                canWrite={write}
+                onRecorded={onUpdated ?? serviceProofs.refresh}
+              />
+            )}
+          </>
         )}
         {goodsFulfillment && (
           <>
@@ -904,13 +924,18 @@ function OrderPositions({
                     className="whitespace-nowrap text-right tabular-nums"
                   >
                     {line[column] === undefined ||
-                    (line.requiresServiceProof && (column === "reserved" || column === "delivered"))
+                    (line.requiresServiceProof &&
+                      (column === "reserved" || column === "delivered"))
                       ? "—"
                       : column === "unitNet"
                         ? line[column]
                         : displaySalesQuantity(line[column], locale)}
-                    {(column === "quantity" || (column === "performed" && line.performed !== undefined)) &&
-                    unit ? ` ${unit}` : null}
+                    {(column === "quantity" ||
+                      (column === "performed" &&
+                        line.performed !== undefined)) &&
+                    unit
+                      ? ` ${unit}`
+                      : null}
                     {column === "unitNet" &&
                     line.unitNet !== undefined &&
                     currency

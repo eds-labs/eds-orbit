@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
+import { salesImmediateSaleReference } from "../../../../../packages/schemas/src/sales-immediate-sale.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { salesDeliveryDestination } from "../../../../../packages/schemas/src/sales-delivery-assistant.ts";
 import {
@@ -100,6 +101,7 @@ const snapshot = z
       .optional()
       .catch(undefined),
     issueDate: z.iso.date().optional().catch(undefined),
+    immediateSale: salesImmediateSaleReference.optional().catch(undefined),
     promisedDeliveryOn: z.iso.date().optional().catch(undefined),
     installments: z
       .array(issuedInstallment)
@@ -344,6 +346,7 @@ export async function readSalesRecord(
             ...orderSourceSelect,
             releasedAt: true,
             directFulfillment: true,
+            immediateSale: true,
             destination: true,
             version: true,
             draftSnapshot: true,
@@ -361,6 +364,7 @@ export async function readSalesRecord(
           reference: order.externalKey,
           createdAt: order.createdAt.toISOString(),
           state: "draft",
+          ...(order.immediateSale && { immediateSale: true as const }),
           revision: order.version,
           customerName,
           draftAddress: address,
@@ -445,6 +449,7 @@ export async function readSalesRecord(
         }),
         orderVersion: order.version,
         ...(serviceOnly && { serviceOnly }),
+        ...(order.immediateSale && { immediateSale: true as const }),
         promisedDeliveryOn,
         reservationAvailable: !order.directFulfillment &&
           positions.some((line) => line.itemId !== null || line.setVersionId !== null),
@@ -742,6 +747,7 @@ export async function readSalesRecord(
       ]);
       const {
         issueDate,
+        immediateSale,
         dueDate,
         installments,
         currency,
@@ -822,6 +828,7 @@ export async function readSalesRecord(
             }
           : undefined,
         invoiceSourceState: sourceState,
+        invoiceImmediateSale: sourceState === "verified" ? immediateSale : undefined,
         invoiceDeliverySources:
           !finding && deliverySources.size >= 2 && deliverySources.size <= 25
             ? [...deliverySources.values()].sort(

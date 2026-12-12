@@ -581,6 +581,34 @@ function InvoiceOverview({
   return (
     <section className="work-stack min-w-0">
       <dl className="record-detail">
+        {record.invoiceImmediateSale && (
+          <>
+            <div data-testid="sales-issued-invoice-immediate-sale">
+              <dt>{L("Direktverkauf", "Direct sale")}</dt>
+              <dd>
+                <AppLink
+                  className="text-link [overflow-wrap:anywhere]"
+                  href={sourceHref(
+                    recordHref,
+                    "order",
+                    record.invoiceImmediateSale.orderId,
+                  )}
+                >
+                  {record.invoiceImmediateSale.orderReference}
+                </AppLink>
+              </dd>
+            </div>
+            <div>
+              <dt>{L("Verkaufsdatum", "Sold on")}</dt>
+              <dd>
+                <InvoiceDate
+                  value={record.invoiceImmediateSale.soldOn}
+                  locale={locale}
+                />
+              </dd>
+            </div>
+          </>
+        )}
         <div>
           <dt>{L("Angelegt am", "Created on")}</dt>
           <dd>
@@ -762,9 +790,11 @@ function InvoiceAllocations({
               {L("Auftrag und Quellposition", "Order and source line")}
             </th>
             <th scope="col">
-              {items.some(({ serviceProofId }) => serviceProofId)
-                ? L("Leistungsnachweis", "Service proof")
-                : L("Lieferschein", "Delivery note")}
+              {record.invoiceImmediateSale
+                ? L("Belegquelle", "Document source")
+                : items.some(({ serviceProofId }) => serviceProofId)
+                  ? L("Leistungsnachweis", "Service proof")
+                  : L("Lieferschein", "Delivery note")}
             </th>
             <th scope="col">{L("Zugeordnete Menge", "Allocated quantity")}</th>
             <th scope="col">{L("Netto", "Net amount")}</th>

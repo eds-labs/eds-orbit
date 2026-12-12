@@ -25,6 +25,11 @@ import {
 } from "../../../../../packages/schemas/src/sales-invoice-list.ts";
 import { listSalesInvoices } from "./invoice-list.ts";
 import {
+  salesImmediateSaleInput,
+  salesImmediateSaleView,
+} from "../../../../../packages/schemas/src/sales-immediate-sale.ts";
+import { bookImmediateSale, readImmediateSale } from "./immediate-sale.ts";
+import {
   salesInvoiceDraftContextView,
   salesInvoiceDraftCreateInput,
   salesInvoiceDraftDiscardInput,
@@ -44,6 +49,7 @@ import {
   readInvoiceDraft,
   readInvoiceDraftContext,
   readInvoiceDraftGroups,
+  readImmediateSaleInvoiceDraftContext,
   readServiceInvoiceDraftContext,
 } from "./invoice-drafts.ts";
 import {
@@ -1246,6 +1252,37 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       );
     },
   );
+  const immediateSale = b + "/sales/orders/:id/immediate-sale";
+  app.get(
+    immediateSale,
+    {
+      config: { openApiResponse: "declared" },
+      schema: { response: { 200: salesContract(salesImmediateSaleView, "output") } },
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
+        readImmediateSale(tx, s, id(p).toLowerCase()),
+      );
+    },
+  );
+  app.post(
+    immediateSale,
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        body: salesContract(salesImmediateSaleInput, "input"),
+        response: { 200: salesContract(salesImmediateSaleView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        bookImmediateSale(tx, s, id(p).toLowerCase(), req.body),
+      );
+    },
+  );
   const invoiceDrafts = b + "/sales/invoice-drafts";
   app.get(
     invoiceDrafts + "/group-context",
@@ -1330,6 +1367,11 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       b + "/sales/service-proofs/:id/invoice-draft-context",
       salesInvoiceDraftContextView,
       readServiceInvoiceDraftContext,
+    ],
+    [
+      b + "/sales/immediate-sales/:id/invoice-draft-context",
+      salesInvoiceDraftContextView,
+      readImmediateSaleInvoiceDraftContext,
     ],
   ] as const) {
     app.get(

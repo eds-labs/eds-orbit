@@ -1811,6 +1811,8 @@ export async function issueDelivery(
   )
     fail("CONSOLIDATED_DELIVERY_REQUIRES_INVOICE_ALLOCATION");
   const order = await orderView(tx, s, delivery.orderId);
+  if (order.immediateSale)
+    throw new DomainError("SALES_IMMEDIATE_SALE_INVOICE_REQUIRED", 409);
   const source = await readOrderSource(
     tx,
     s,

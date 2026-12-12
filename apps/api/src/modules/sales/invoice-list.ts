@@ -120,12 +120,23 @@ export async function listSalesInvoices(
           ELSE ARRAY[]::text[]
         END AS "deliveryReferences",
         CASE WHEN proof.id IS NOT NULL THEN ARRAY['SVC-' || upper(proof.id::text)]
+          WHEN immediate.id IS NOT NULL THEN ARRAY(
+            SELECT 'SVC-' || upper(source.id::text)
+            FROM "SalesServiceProof" source
+            WHERE (source."workspaceId", source."projectId", source."orderId") =
+                  (immediate."workspaceId", immediate."projectId", immediate."orderId")
+              AND source."performedOn" = immediate."soldOn"
+            ORDER BY source.id
+          )
           ELSE ARRAY[]::text[] END AS "serviceProofReferences",
         'draft' AS "documentStatus"
       FROM "SalesInvoiceDraft" draft
+      LEFT JOIN "SalesImmediateSale" immediate
+        ON (immediate."workspaceId", immediate."projectId", immediate.id) =
+           (draft."workspaceId", draft."projectId", draft."immediateSaleId")
       LEFT JOIN "FinanceDelivery" delivery
         ON (delivery."workspaceId", delivery."projectId", delivery.id) =
-           (draft."workspaceId", draft."projectId", draft."deliveryId")
+           (draft."workspaceId", draft."projectId", COALESCE(draft."deliveryId", immediate."deliveryId"))
       LEFT JOIN "SalesServiceProof" proof
         ON (proof."workspaceId", proof."projectId", proof.id) =
            (draft."workspaceId", draft."projectId", draft."serviceProofId")

@@ -7,6 +7,7 @@ import {
   salesQuantityValue,
 } from "./sales-line.ts";
 
+import { salesImmediateSaleReference } from "./sales-immediate-sale.ts";
 import { salesServiceProofReference } from "./sales-service-proof.ts";
 
 const uuid = z.uuid().toLowerCase();
@@ -70,6 +71,9 @@ export const salesInvoiceDraftSource = z.strictObject({
   lineId: uuid,
   deliveryId: uuid.optional(),
   deliveryReference: z.string().optional(),
+  serviceProofId: uuid.optional(),
+  serviceProofReference: z.string().optional(),
+  performedOn: z.iso.date().optional(),
   orderId: uuid,
   orderReference: z.string(),
   orderRevision: version.nullable(),
@@ -96,6 +100,7 @@ const contextHeader = {
   deliveryId: uuid.optional(),
   deliveryReference: z.string().optional(),
   serviceProof: salesServiceProofReference.optional(),
+  immediateSale: salesImmediateSaleReference.optional(),
   currency: salesCurrencies,
   customerName: z.string().nullable(),
   deliverySources: salesInvoiceDraftDeliverySources.optional(),

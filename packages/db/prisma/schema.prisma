@@ -4563,6 +4563,7 @@ version Int @default(1)
 
 model FinanceSaleOrder {
 directFulfillment Boolean @default(false)
+immediateSale Boolean @default(false)
 destination Json?
 id String @id @db.Uuid
 workspaceId String @db.Uuid
@@ -4582,6 +4583,7 @@ externalKey String
 version Int @default(1)
 status String @default("open")
 @@unique([projectId, id])
+@@unique([workspaceId, projectId, id], map: "sales_immediate_order_scope_key")
 @@unique([projectId, offerId])
 @@unique([projectId, draftRequestId])
 @@unique([projectId, externalKey])
@@ -4742,12 +4744,30 @@ model SalesInvoiceAllocation {
 
 /// Retained provenance finding for a historical issued invoice.
 /// Versioned, non-binding Sales invoice proposal for a retained delivery.
+model SalesImmediateSale {
+  id          String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  orderId     String   @db.Uuid
+  requestId   String   @db.Uuid
+  requestHash String
+  soldOn      DateTime @db.Date
+  deliveryId  String?  @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, id], map: "sales_immediate_scope_key")
+  @@unique([projectId, orderId], map: "sales_immediate_order_key")
+  @@unique([projectId, requestId], map: "sales_immediate_request_key")
+  @@unique([projectId, deliveryId], map: "sales_immediate_delivery_key")
+}
+
 model SalesInvoiceDraft {
   id          String   @id @db.Uuid
   workspaceId String   @db.Uuid
   projectId   String   @db.Uuid
   deliveryId  String?  @db.Uuid
   serviceProofId String? @db.Uuid
+  immediateSaleId String? @db.Uuid
   requestId   String   @db.Uuid
   requestHash String
   version     Int      @default(1)
@@ -4762,6 +4782,7 @@ model SalesInvoiceDraft {
 
   @@unique([workspaceId, projectId, id], map: "sales_invoice_draft_scope_key")
   @@unique([projectId, requestId], map: "sales_invoice_draft_request_key")
+  @@unique([projectId, immediateSaleId], map: "sales_invoice_draft_immediate_key")
   @@unique([projectId, issueRequestId], map: "sales_invoice_draft_issue_request_key")
   @@unique([projectId, issuedInvoiceId], map: "sales_invoice_draft_issued_invoice_key")
   @@index([projectId, status, createdAt(sort: Desc), id], map: "sales_invoice_draft_directory_idx")

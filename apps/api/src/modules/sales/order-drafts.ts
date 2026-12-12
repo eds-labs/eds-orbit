@@ -37,6 +37,7 @@ const draftSelect = {
   draftSnapshot: true,
   draftPartnerId: true,
   draftRequestHash: true,
+  immediateSale: true,
 } satisfies Prisma.FinanceSaleOrderSelect;
 
 type DraftRow = Prisma.FinanceSaleOrderGetPayload<{
@@ -73,6 +74,7 @@ function draftView(row: DraftRow): SalesOrderDraftView {
   } = salesOrderDraftSnapshot.parse(row.draftSnapshot);
   return {
     ...snapshot,
+    ...(row.immediateSale && { immediateSale: true as const }),
     lines: lines.map(visibleLine),
     amounts: salesLineTotals({ currency: snapshot.currency, lines }),
     id: row.id,
@@ -276,9 +278,15 @@ async function findDraft(tx: DbTx, s: Scope, id: string) {
 /** Persist an unreleased Sales document without offer, commercial number or operational lines. */
 export async function createOrderDraft(tx: DbTx, s: Scope, raw: unknown) {
   await requireModule(tx, s);
-  const { id: draftRequestId, ...input } = salesOrderDraftInput.parse(raw);
+  const {
+    id: draftRequestId,
+    immediateSale,
+    ...input
+  } = salesOrderDraftInput.parse(raw);
   const content = normalized(input);
-  const requestHash = hash(content);
+  const requestHash = hash(
+    immediateSale ? { ...content, immediateSale } : content,
+  );
   const where = { ...draftScope(s), draftRequestId };
   const existing = await tx.financeSaleOrder.findFirst({
     where,
@@ -295,6 +303,7 @@ export async function createOrderDraft(tx: DbTx, s: Scope, raw: unknown) {
         ...where,
         id,
         externalKey: `DRAFT-${id.toUpperCase()}`,
+        ...(immediateSale && { immediateSale }),
         draftPartnerId: partner.id,
         draftRequestHash: requestHash,
         draftSnapshot: json({
@@ -318,6 +327,7 @@ export async function createOrderDraft(tx: DbTx, s: Scope, raw: unknown) {
     return replay(committed, requestHash);
   }
   await audit(tx, s, "sales.order_draft.created", id, {
+    ...(immediateSale && { immediateSale }),
     version: created.version,
   });
   return draftView(created);

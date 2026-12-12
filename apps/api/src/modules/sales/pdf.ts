@@ -93,6 +93,7 @@ export function invoicePdf(snapshot: {
   deliveredOn?: string;
   deliverySources?: Array<{ deliveryReference: string; deliveredOn: string }>;
   serviceProof?: { reference: string; performedOn: string };
+  immediateSale?: { orderReference: string; soldOn: string };
   total: string;
   lines: Array<{
     description: string;
@@ -100,6 +101,8 @@ export function invoicePdf(snapshot: {
     salesDescription?: string | null;
     deliveryReference?: string;
     orderReference?: string;
+    serviceProofReference?: string;
+    performedOn?: string;
     quantity: SalesQuantity;
     unitCode?: string;
     unitNet: string;
@@ -139,14 +142,18 @@ export function invoicePdf(snapshot: {
     `Issued ${snapshot.issueDate} | Due ${snapshot.dueDate}`,
     ...discountRows,
     ...installments,
-    ...(snapshot.serviceProof
+    ...(snapshot.immediateSale
       ? [
-          `${german ? "Leistungsnachweis" : "Service proof"} ${snapshot.serviceProof.reference} | ${snapshot.serviceProof.performedOn}`,
+          `${german ? "Direktverkauf" : "Direct sale"} ${snapshot.immediateSale.orderReference} | ${snapshot.immediateSale.soldOn}`,
         ]
-      : (snapshot.deliverySources?.map(
-          ({ deliveryReference, deliveredOn }) =>
-            `Delivery ${deliveryReference} | ${deliveredOn}`,
-        ) ?? [`Delivery ${snapshot.deliveredOn}`])),
+      : snapshot.serviceProof
+        ? [
+            `${german ? "Leistungsnachweis" : "Service proof"} ${snapshot.serviceProof.reference} | ${snapshot.serviceProof.performedOn}`,
+          ]
+        : (snapshot.deliverySources?.map(
+            ({ deliveryReference, deliveredOn }) =>
+              `Delivery ${deliveryReference} | ${deliveredOn}`,
+          ) ?? [`Delivery ${snapshot.deliveredOn}`])),
     "Issuer",
     ...flatten(snapshot.issuer),
     "Recipient",
@@ -159,7 +166,12 @@ export function invoicePdf(snapshot: {
             `Delivery ${l.deliveryReference}${l.orderReference ? ` | Sales order ${l.orderReference}` : ""}`,
           ]
         : []),
-      `${l.quantity}${snapshot.serviceProof && l.unitCode ? ` ${l.unitCode}` : pdfUnitLabel(l.unitCode)} x ${l.unitNet} | net ${l.amount} | tax ${l.tax} (${l.taxBasisPoints / 100}%)`,
+      ...(l.serviceProofReference && l.performedOn
+        ? [
+            `${german ? "Nachweis Direktverkauf" : "Direct sale proof"} ${l.serviceProofReference} | ${l.performedOn}`,
+          ]
+        : []),
+      `${l.quantity}${(snapshot.serviceProof || l.serviceProofReference) && l.unitCode ? ` ${l.unitCode}` : pdfUnitLabel(l.unitCode)} x ${l.unitNet} | net ${l.amount} | tax ${l.tax} (${l.taxBasisPoints / 100}%)`,
     ]),
     `Total ${snapshot.total} ${snapshot.currency}`,
   ];

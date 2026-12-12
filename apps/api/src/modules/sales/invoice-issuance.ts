@@ -56,6 +56,7 @@ async function findEditableDraft(
       version: true,
       deliveryId: true,
       serviceProofId: true,
+      immediateSaleId: true,
       snapshot: true,
     },
   });
@@ -140,9 +141,11 @@ async function prepare(
   const { snapshot, original, sourceDate } = source;
   if (issueDate < sourceDate)
     throw new DomainError(
-      snapshot.serviceProof
-        ? "SALES_INVOICE_ISSUE_DATE_BEFORE_SERVICE"
-        : "SALES_INVOICE_ISSUE_DATE_BEFORE_DELIVERY",
+      snapshot.immediateSale
+        ? "SALES_INVOICE_ISSUE_DATE_BEFORE_SALE"
+        : snapshot.serviceProof
+          ? "SALES_INVOICE_ISSUE_DATE_BEFORE_SERVICE"
+          : "SALES_INVOICE_ISSUE_DATE_BEFORE_DELIVERY",
       422,
     );
   const term = original.paymentConditions?.term;
@@ -201,6 +204,7 @@ async function prepare(
       deliveredOn: sourceDate,
     }),
     ...(snapshot.serviceProof && { serviceProof: snapshot.serviceProof }),
+    ...(snapshot.immediateSale && { immediateSale: snapshot.immediateSale }),
     ...(snapshot.deliverySources && {
       deliverySources: snapshot.deliverySources,
     }),
@@ -229,7 +233,7 @@ async function prepare(
     deliveryId?: string;
     lineId: string;
   }) =>
-    `${deliveryId ?? snapshot.deliveryId ?? snapshot.serviceProof?.id}:${lineId}`;
+    `${deliveryId ?? snapshot.deliveryId ?? snapshot.serviceProof?.id ?? snapshot.immediateSale?.id}:${lineId}`;
   const reviewedLines = new Set(snapshot.lines.map(sourceKey));
   const approvalHash = hash({
     scope: tenant(s),
@@ -255,6 +259,7 @@ async function prepare(
         deliveryReference: snapshot.deliveryReference,
       }),
       ...(snapshot.serviceProof && { serviceProof: snapshot.serviceProof }),
+      ...(snapshot.immediateSale && { immediateSale: snapshot.immediateSale }),
       ...(snapshot.deliverySources && {
         deliverySources: snapshot.deliverySources,
       }),
@@ -381,9 +386,7 @@ export async function issueInvoiceDraft(
       orderLineId: line.lineId,
       orderRevision: line.orderRevision,
       deliveryId: line.deliveryId ?? snapshot.deliveryId ?? null,
-      ...(snapshot.serviceProof && {
-        serviceProofId: snapshot.serviceProof.id,
-      }),
+      serviceProofId: line.serviceProofId ?? snapshot.serviceProof?.id ?? null,
       quantity: salesQuantityDecimal(line.quantity),
       unitCode: line.unitCode ?? null,
       amount: line.amount,
@@ -405,6 +408,9 @@ export async function issueInvoiceDraft(
     draftId: id,
     ...(snapshot.deliveryId && { deliveryId: snapshot.deliveryId }),
     ...(snapshot.serviceProof && { serviceProofId: snapshot.serviceProof.id }),
+    ...(snapshot.immediateSale && {
+      immediateSaleId: snapshot.immediateSale.id,
+    }),
     ...(snapshot.deliverySources && {
       deliveryIds: snapshot.deliverySources.map(({ deliveryId }) => deliveryId),
     }),

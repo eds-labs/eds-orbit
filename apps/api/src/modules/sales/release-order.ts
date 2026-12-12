@@ -58,6 +58,7 @@ const orderReleaseSelect = {
   draftPartnerId: true,
   releaseSnapshot: true,
   releaseVersion: true,
+  immediateSale: true,
 } satisfies Prisma.FinanceSaleOrderSelect;
 type ReleaseOrder = Prisma.FinanceSaleOrderGetPayload<{
   select: typeof orderReleaseSelect;
@@ -155,7 +156,9 @@ async function prepareOrderRelease(
     ({ itemId, setVersionId }) => itemId || setVersionId,
   );
   const destination = saleDestination.parse({
-    kind: destinationKind ?? (physical ? "delivery" : "service"),
+    kind:
+      destinationKind ??
+      (physical ? (order.immediateSale ? "pickup" : "delivery") : "service"),
     country: draft.address.countryCode,
   });
   if (physical && destination.kind === "service")
@@ -242,14 +245,21 @@ async function prepareOrderRelease(
   return { snapshot, approvalHash, quantityLines, amounts };
 }
 
+function requireReleaseLane(order: ReleaseOrder, immediateSale: boolean) {
+  if (order.immediateSale !== immediateSale)
+    throw new DomainError("SALES_IMMEDIATE_SALE_REQUIRED", 409);
+}
+
 export async function previewOrderRelease(
   tx: DbTx,
   s: Scope,
   id: string,
   raw: unknown,
+  { immediateSale }: { immediateSale?: true } = {},
 ): Promise<SalesOrderReleasePreview> {
   await requireModule(tx, s);
   const order = await findOrder(tx, s, id);
+  requireReleaseLane(order, immediateSale === true);
   const { destinationKind } = salesOrderReleasePreviewQuery.parse(raw);
   if (order.status !== "draft")
     throw new DomainError("ORDER_ALREADY_RELEASED", 409);
@@ -284,10 +294,12 @@ export async function releaseOrderDraft(
   s: Scope,
   id: string,
   raw: unknown,
+  { immediateSale }: { immediateSale?: true } = {},
 ) {
   await requireModule(tx, s);
   const scope = offerScope(s);
   const order = await findOrder(tx, s, id);
+  requireReleaseLane(order, immediateSale === true);
   const input = salesOrderReleaseInput.parse(raw);
   if (order.releaseVersion !== null) {
     const released = releasedOrderSnapshot.parse(order.releaseSnapshot);

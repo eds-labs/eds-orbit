@@ -8,6 +8,7 @@ import { salesDeliveryDetails } from "./sales-delivery-details.ts";
 import { salesDeliveryDestination } from "./sales-delivery-assistant.ts";
 import { salesDeliveryKinds } from "./sales-delivery-list.ts";
 import { salesDocumentAddresses } from "./sales-document-addresses.ts";
+import { salesImmediateSaleReference } from "./sales-immediate-sale.ts";
 import { salesInvoiceDraftDeliverySources } from "./sales-invoice-draft.ts";
 import { salesOrderDraftAddress } from "./sales-order-draft.ts";
 import { salesInvoiceSourceState } from "./sales-invoice-list.ts";
@@ -88,6 +89,8 @@ export const salesRecordView = z.object({
   orderChangeAvailable: z.boolean().optional(),
   reservationAvailable: z.boolean().optional(),
   serviceOnly: z.boolean().optional(),
+  immediateSale: z.literal(true).optional(),
+  invoiceImmediateSale: salesImmediateSaleReference.optional(),
   paymentConditions: selectedPaymentConditions.optional(),
   release: z
     .object({

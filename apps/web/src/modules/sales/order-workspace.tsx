@@ -297,6 +297,38 @@ function OrderPage({
           </AppLink>
         </Button>
         {create && (
+          <Button asChild size="sm" variant="outline">
+            <AppLink
+              href={orderDraftHref(
+                hrefOf("sales-record"),
+                "create",
+                undefined,
+                true,
+                undefined,
+                true,
+              )}
+              onNavigate={(event) => {
+                event.preventDefault();
+                create();
+                router.push(
+                  orderDraftHref(
+                    hrefOf("sales-record"),
+                    "create",
+                    undefined,
+                    true,
+                    crypto.randomUUID(),
+                    true,
+                  ),
+                );
+              }}
+              prefetch={false}
+              data-new-direct-sale=""
+            >
+              {locale === "de" ? "Neuer Direktverkauf" : "New direct sale"}
+            </AppLink>
+          </Button>
+        )}
+        {create && (
           <Button asChild size="sm">
             <AppLink
               href={orderDraftHref(hrefOf("sales-record"), "create")}
@@ -534,13 +566,15 @@ function OrderWorklist({
 
   const items = !pending && list ? list.items : [];
   const active = items.find(({ id }) => id === selectedId);
-  const serviceOnlyIds = new Set(
-    items.filter((row) => row.serviceOnly === true).map(({ id }) => id),
+  const deliveryExcludedIds = new Set(
+    items
+      .filter((row) => row.serviceOnly || row.immediateSale)
+      .map(({ id }) => id),
   );
-  const batchMarked = marked.filter((id) => !serviceOnlyIds.has(id));
+  const batchMarked = marked.filter((id) => !deliveryExcludedIds.has(id));
   const atSelectionLimit = batchMarked.length >= SALES_DELIVERY_BATCH_LIMIT;
-  const allRowsServiceOnly =
-    items.length > 0 && serviceOnlyIds.size === items.length;
+  const noDeliveryRows =
+    items.length > 0 && deliveryExcludedIds.size === items.length;
   const visibleMarkedCount = items.filter(({ id }) =>
     batchMarked.includes(id),
   ).length;
@@ -703,7 +737,7 @@ function OrderWorklist({
     isOrderColumn(column.id) ? [{ ...column, id: column.id }] : [],
   );
   const view: TableView<Column> = {
-    columns: allRowsServiceOnly ? settings : [selectableColumn, ...settings],
+    columns: noDeliveryRows ? settings : [selectableColumn, ...settings],
     sort,
   };
 
@@ -739,36 +773,39 @@ function OrderWorklist({
     {
       id: "selection",
       label: L("Auswahl", "Select"),
-      render: (row) => row.serviceOnly ? null : (
-        <label
-          className={styles.rowCheck}
-          onClick={(event) => event.stopPropagation()}
-        >
-          <input
-            type="checkbox"
-            aria-label={L(
-              `Auftrag ${row.orderNumber} auswählen`,
-              `Select order ${row.orderNumber}`,
-            )}
-            checked={batchMarked.includes(row.id)}
-            disabled={atSelectionLimit && !batchMarked.includes(row.id)}
-            aria-describedby={atSelectionLimit ? selectionLimitId : undefined}
-            onChange={(event) => {
-              const checked = event.currentTarget.checked;
-              setMarked((previous) => {
-                const eligible = previous.filter((id) => !serviceOnlyIds.has(id));
-                if (!checked) return eligible.filter((id) => id !== row.id);
-                if (
-                  eligible.length >= SALES_DELIVERY_BATCH_LIMIT ||
-                  eligible.includes(row.id)
-                )
-                  return eligible;
-                return [...eligible, row.id];
-              });
-            }}
-          />
-        </label>
-      ),
+      render: (row) =>
+        row.serviceOnly || row.immediateSale ? null : (
+          <label
+            className={styles.rowCheck}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <input
+              type="checkbox"
+              aria-label={L(
+                `Auftrag ${row.orderNumber} auswählen`,
+                `Select order ${row.orderNumber}`,
+              )}
+              checked={batchMarked.includes(row.id)}
+              disabled={atSelectionLimit && !batchMarked.includes(row.id)}
+              aria-describedby={atSelectionLimit ? selectionLimitId : undefined}
+              onChange={(event) => {
+                const checked = event.currentTarget.checked;
+                setMarked((previous) => {
+                  const eligible = previous.filter(
+                    (id) => !deliveryExcludedIds.has(id),
+                  );
+                  if (!checked) return eligible.filter((id) => id !== row.id);
+                  if (
+                    eligible.length >= SALES_DELIVERY_BATCH_LIMIT ||
+                    eligible.includes(row.id)
+                  )
+                    return eligible;
+                  return [...eligible, row.id];
+                });
+              }}
+            />
+          </label>
+        ),
     },
     ...metadata.flatMap(({ id, label }) =>
       isOrderColumn(id)
@@ -1009,11 +1046,14 @@ function OrderWorklist({
             <StudioProfilePicker projectId={project.id} locale={locale} />
           </div>
         )}
-        {active && !active.serviceOnly && (
+        {active && !active.serviceOnly && !active.immediateSale && (
           <DeliveryAssistantAction
             key={active.id}
             orderId={active.id}
-            eligible={active.orderStatus === "open" && active.deliveryStatus !== "delivered"}
+            eligible={
+              active.orderStatus === "open" &&
+              active.deliveryStatus !== "delivered"
+            }
             canWrite={write}
             table
             onChange={resource.refresh}
@@ -1067,13 +1107,16 @@ function OrderWorklist({
               </Button>
             </>
           )}
-          {write && (!allRowsServiceOnly || batchMarked.length > 0) && (
+          {write && (!noDeliveryRows || batchMarked.length > 0) && (
             <>
               <DeliveryBatchAction
                 orderIds={batchMarked}
                 onChange={resource.refresh}
               />
-              <ConsolidatedDeliveryAction orderIds={batchMarked} onChange={refresh} />
+              <ConsolidatedDeliveryAction
+                orderIds={batchMarked}
+                onChange={refresh}
+              />
             </>
           )}
         </div>
@@ -1093,6 +1136,10 @@ function OrderWorklist({
               <OrderDraftRoute
                 key={quickEditId}
                 id={quickEditId}
+                directSale={
+                  items.find((row) => row.id === quickEditId)?.immediateSale ===
+                  true
+                }
                 canWrite
                 resume
                 quick

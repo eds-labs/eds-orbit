@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.21a",
+  "module": "sales",
+  "flag": "ORBIT_STUDIO_SALES_WORKSPACES",
+  "profileFlag": "ORBIT_STUDIO_PROFILES",
+  "views": [
+    {
+      "viewKey": "sales.order.list",
+      "tableId": "sales.orders",
+      "permission": "sales.read",
+      "nativeActions": ["createImmediateSaleDraft"]
+    },
+    {
+      "viewKey": "sales.order.quick",
+      "layoutType": "tabs",
+      "permission": "sales.read",
+      "nativeActions": ["bookImmediateSale", "resumeImmediateSaleInvoice"]
+    },
+    {
+      "viewKey": "sales.order.detail",
+      "layoutType": "tree",
+      "permission": "sales.read",
+      "modes": ["create", "edit", "view"],
+      "components": ["sales.order.draft-address", "sales.order.line-editor", "sales.order.totals"],
+      "nativeActions": ["bookImmediateSale", "resumeImmediateSaleInvoice"]
+    },
+    {
+      "viewKey": "sales.invoice.quick",
+      "layoutType": "tabs",
+      "permission": "sales.read",
+      "components": ["sales.invoice.draft-sources", "sales.invoice.draft-positions", "sales.invoice.overview", "sales.invoice.allocations"]
+    },
+    {
+      "viewKey": "sales.invoice.detail",
+      "layoutType": "tree",
+      "permission": "sales.read",
+      "components": ["sales.invoice.draft-sources", "sales.invoice.draft-positions", "sales.invoice.overview", "sales.invoice.allocations"]
+    }
+  ],
+  "bindings": [
+    {
+      "id": "createImmediateSaleDraft",
+      "status": "native",
+      "owner": "Sales",
+      "permission": "sales.write",
+      "source": "Existing order create editor and versioned Sales draft, with a durable direct-sale purpose."
+    },
+    {
+      "id": "bookImmediateSale",
+      "status": "protected",
+      "owner": "Sales",
+      "permission": "sales.write",
+      "source": "Native confirmation and scoped same-key replay. Server reuses Inventory authority for retained tracked items and service proofs for other eligible positions."
+    },
+    {
+      "id": "resumeImmediateSaleInvoice",
+      "status": "native",
+      "owner": "Sales",
+      "permission": "sales.read",
+      "source": "Reads the committed sale and opens the existing draft or issued invoice by its retained ID."
+    },
+    {
+      "id": "sales.invoice.draft-sources",
+      "status": "read-only",
+      "owner": "Sales",
+      "permission": "sales.read",
+      "source": "Direct sale date and order in the existing shared source placement."
+    },
+    {
+      "id": "sales.invoice.allocations",
+      "status": "read-only",
+      "owner": "Sales",
+      "permission": "sales.read",
+      "source": "Actual pickup and stock-free proof positions tied to stable Sales line, revision, unit and quantity."
+    },
+    {
+      "id": "invoiceDraftIssue",
+      "status": "protected",
+      "owner": "Sales",
+      "permission": "sales.write",
+      "source": "Existing invoice approval, immutable PDF and scoped issuance retry."
+    }
+  ],
+  "compatibility": {
+    "registry": "All existing Order and Invoice layout, field, component and table IDs are retained. The direct sale uses the shared Order and Invoice editors and source projections.",
+    "fallback": "Native booking and invoice resume remain outside configurable layouts. The current standard editor is available with Studio or designer access disabled.",
+    "unchanged": "The order list uses the existing columns, filters and preferences. The new direct sale entry and availability of warehouse actions are business permissions and workflow state."
+  },
+  "tests": [
+    "apps/api/tests/sales-immediate-sale.integration.test.ts",
+    "apps/api/tests/sales-order-release.integration.test.ts",
+    "apps/api/tests/access-matrix.integration.test.ts",
+    "packages/studio/src/sales-order-record.test.ts",
+    "apps/web/tests/ap08-immediate-sale.spec.ts"
+  ]
+}

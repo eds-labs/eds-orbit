@@ -219,7 +219,9 @@ export function InvoiceDraftRecord(props: DraftProps) {
   const L: Localize = (de, en) => (locale === "de" ? de : en);
 
   const serviceProofId = loaded?.serviceProof?.id ?? props.serviceProofId;
+  const immediateSaleId = loaded?.immediateSale?.id;
   const sourceId =
+    immediateSaleId ??
     serviceProofId ??
     loaded?.deliveryId ??
     props.deliveryId ??
@@ -239,9 +241,11 @@ export function InvoiceDraftRecord(props: DraftProps) {
       <Loading label={L("Entwurf wird geladen …", "Loading invoice draft…")} />
     );
   if (!sourceId) return null;
-  const sourceKey = serviceProofId
-    ? "service:" + serviceProofId
-    : sourceGroupKey(props.deliveryIds ?? [sourceId]);
+  const sourceKey = immediateSaleId
+    ? "immediate-sale:" + immediateSaleId
+    : serviceProofId
+      ? "service:" + serviceProofId
+      : sourceGroupKey(props.deliveryIds ?? [sourceId]);
   return (
     <InvoiceDraftEditor
       key={loaded?.id ?? sourceKey}
@@ -250,6 +254,7 @@ export function InvoiceDraftRecord(props: DraftProps) {
       sourceId={sourceId}
       sourceKey={sourceKey}
       serviceProofId={serviceProofId}
+      immediateSaleId={immediateSaleId}
       initial={loaded}
     />
   );
@@ -259,6 +264,7 @@ function InvoiceDraftEditor({
   mode,
   deliveryIds,
   serviceProofId,
+  immediateSaleId,
   sourceId,
   sourceKey,
   initial,
@@ -270,6 +276,7 @@ function InvoiceDraftEditor({
   onSaved,
   onDiscarded,
 }: DraftProps & {
+  immediateSaleId?: string;
   sourceId: string;
   sourceKey: string;
   initial: SalesInvoiceDraft | null;
@@ -325,7 +332,7 @@ function InvoiceDraftEditor({
   const heading = useRef<HTMLHeadingElement>(null);
   const issued = saved?.status === "issued";
   const closed = Boolean(saved && saved.status !== "draft");
-  const canWrite = write && !closed && !attempt;
+  const canWrite = write && !closed && !attempt && !immediateSaleId;
   const recordHref = hrefOf("sales-record");
   const listHref = `${hrefOf("sales-invoices")}?resumeInvoices=1`;
   const fallbackHref =
@@ -334,6 +341,7 @@ function InvoiceDraftEditor({
     returnToOrderId
       ? {
           order: returnToOrderId,
+          ...(immediateSaleId && { directSale: "1" }),
           ...(params.has(salesOrdersResume) && { [salesOrdersResume]: "1" }),
         }
       : { [returnToDeliveryList ? resumeDeliveries : resumeInvoices]: "1" },
@@ -349,7 +357,12 @@ function InvoiceDraftEditor({
     ? draftHref(recordHref, saved.id, origin)
     : undefined;
   const title = draftTitle(saved?.id, L);
-  const sourcePath = `${base}/${serviceProofId ? "service-proofs" : "deliveries"}/${sourceId}`;
+  const sourceKind = immediateSaleId
+    ? "immediate-sales"
+    : serviceProofId
+      ? "service-proofs"
+      : "deliveries";
+  const sourcePath = `${base}/${sourceKind}/${sourceId}`;
   const groupDeliveryIds =
     saved?.deliverySources?.map((row) => row.deliveryId) ?? deliveryIds ?? [];
   const grouped = groupDeliveryIds.length > 1;
@@ -754,7 +767,10 @@ function InvoiceDraftEditor({
   const customer = context?.customerName ?? saved?.customerName;
   const deliverySources = context?.deliverySources ?? saved?.deliverySources;
   const serviceProof = context?.serviceProof ?? saved?.serviceProof;
-  const sources = serviceProof ? (
+  const directSale = context?.immediateSale ?? saved?.immediateSale;
+  const sources = directSale ? (
+    <DraftImmediateSale sale={directSale} recordHref={recordHref} L={L} />
+  ) : serviceProof ? (
     <DraftServiceProof proof={serviceProof} recordHref={recordHref} L={L} />
   ) : deliverySources ? (
     <DraftSources sources={deliverySources} recordHref={recordHref} L={L} />
@@ -782,9 +798,9 @@ function InvoiceDraftEditor({
       renderComponent={(_node, component) => {
         if (component.id === salesInvoiceComponentIds.overview)
           return (
-            (source || serviceProof) && (
+            (source || serviceProof || directSale) && (
               <dl className="record-detail min-w-0">
-                {source && !grouped && !serviceProof && (
+                {source && !grouped && !serviceProof && !directSale && (
                   <div>
                     <dt>{L("Quelllieferung", "Source delivery")}</dt>
                     <dd>
@@ -814,6 +830,7 @@ function InvoiceDraftEditor({
             L={L}
             context={context}
             serviceProofId={serviceProofId}
+            directSale={Boolean(immediateSaleId)}
             saved={saved}
             values={values}
             invalid={invalid}
@@ -934,7 +951,9 @@ function InvoiceDraftEditor({
               (!attempt &&
                 (dirty ||
                   conflict ||
-                  ((grouped || Boolean(serviceProofId)) &&
+                  ((grouped ||
+                    Boolean(serviceProofId) ||
+                    Boolean(immediateSaleId)) &&
                     (!payload || contextResource.loading))))
             }
             onClick={() => setIssueOpen(true)}
@@ -1053,7 +1072,9 @@ function InvoiceDraftEditor({
           )}
         </Alert>
       )}
-      {(grouped || serviceProofId) && fallbackSources && sources}
+      {(grouped || serviceProofId || immediateSaleId) &&
+        fallbackSources &&
+        sources}
       {quick ? (
         runtime
       ) : (
@@ -1131,6 +1152,7 @@ function InvoiceDraftEditor({
           path={base + "/invoice-drafts/" + saved.id}
           draftId={saved.id}
           serviceProofId={serviceProofId}
+          immediateSaleId={immediateSaleId}
           version={saved.version}
           attempt={attempt}
           onAttempt={rememberIssue}
@@ -1188,6 +1210,49 @@ function DraftSources({
   );
 }
 
+function DraftImmediateSale({
+  sale,
+  recordHref,
+  L,
+}: {
+  sale: NonNullable<SalesInvoiceDraft["immediateSale"]>;
+  recordHref: string;
+  L: Localize;
+}) {
+  return (
+    <section
+      className="work-stack min-w-0"
+      aria-label={L("Direktverkauf", "Direct sale")}
+      data-testid="sales-invoice-draft-immediate-sale"
+    >
+      <h3 className="font-semibold">{L("Direktverkauf", "Direct sale")}</h3>
+      <dl className="record-detail min-w-0">
+        <div>
+          <dt>{L("Auftrag", "Order")}</dt>
+          <dd>
+            <AppLink
+              className="text-link [overflow-wrap:anywhere]"
+              href={
+                recordHref +
+                "?" +
+                new URLSearchParams({ kind: "order", id: sale.orderId })
+              }
+            >
+              {sale.orderReference}
+            </AppLink>
+          </dd>
+        </div>
+        <div>
+          <dt>{L("Verkaufsdatum", "Sold on")}</dt>
+          <dd>
+            <time dateTime={sale.soldOn}>{sale.soldOn}</time>
+          </dd>
+        </div>
+      </dl>
+    </section>
+  );
+}
+
 function DraftServiceProof({
   proof,
   recordHref,
@@ -1238,6 +1303,7 @@ function DraftPositions({
   L,
   context,
   serviceProofId,
+  directSale,
   saved,
   values,
   invalid,
@@ -1254,6 +1320,7 @@ function DraftPositions({
   L: Localize;
   context: SalesInvoiceDraftContext | null;
   serviceProofId?: string;
+  directSale: boolean;
   saved: SalesInvoiceDraft | null;
   values: QuantityInputs;
   invalid: ReadonlyMap<string, string>;
@@ -1276,7 +1343,11 @@ function DraftPositions({
   const blocked = context?.sourceStatus === "historical_source_uncertain";
   const labels = [
     L("Quellposition", "Source position"),
-    serviceProofId ? L("Erbracht", "Performed") : L("Geliefert", "Delivered"),
+    directSale
+      ? L("Verkauft", "Sold")
+      : serviceProofId
+        ? L("Erbracht", "Performed")
+        : L("Geliefert", "Delivered"),
     L("Berechnet", "Invoiced"),
     L("Verfügbar", "Available"),
     L("Entwurfsmenge", "Draft quantity"),
@@ -1293,10 +1364,15 @@ function DraftPositions({
     >
       {(!saved || saved.status === "draft") && (
         <p className="muted text-sm">
-          {L(
-            "Die Vorschau ist unverbindlich. Der Entwurf reserviert keine abrechenbaren Mengen.",
-            "The preview is provisional. Saving a draft does not reserve billable quantities.",
-          )}
+          {directSale
+            ? L(
+                "Die Mengen stammen aus dem gebuchten Direktverkauf.",
+                "The quantities come from the booked direct sale.",
+              )
+            : L(
+                "Die Vorschau ist unverbindlich. Der Entwurf reserviert keine abrechenbaren Mengen.",
+                "The preview is provisional. Saving a draft does not reserve billable quantities.",
+              )}
         </p>
       )}
       {loading && (
@@ -1360,6 +1436,7 @@ function DraftPositions({
                   lineId,
                   deliveryId,
                   deliveryReference,
+                  serviceProofReference,
                   orderReference,
                   orderRevision,
                   description,
@@ -1399,7 +1476,7 @@ function DraftPositions({
                     key={positionKey}
                     data-invoice-source-line={lineId}
                     data-invoice-source-delivery={deliveryId}
-                    data-service-proof-id={serviceProofId}
+                    data-service-proof-id={row.serviceProofId ?? serviceProofId}
                   >
                     <th scope="row">
                       <div className="[overflow-wrap:anywhere]">
@@ -1407,6 +1484,7 @@ function DraftPositions({
                       </div>
                       <small className="muted block [overflow-wrap:anywhere]">
                         {deliveryReference && deliveryReference + " · "}
+                        {serviceProofReference && serviceProofReference + " · "}
                         {orderReference}
                         {orderRevision !== null ? ` · r${orderRevision}` : ""}
                       </small>

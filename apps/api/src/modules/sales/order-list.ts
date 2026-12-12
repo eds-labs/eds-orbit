@@ -97,6 +97,7 @@ function matchingOrders(
            sale.status AS "orderStatus", (offer."acceptedAt" IS NOT NULL) AS "offerAccepted",
            (sale."releaseVersion" IS NOT NULL) AS "explicitlyReleased",
            sale."directFulfillment",
+           sale."immediateSale",
            COALESCE(
              sale.destination->>'kind',
              sale."releaseSnapshot"#>>'{destination,kind}',
@@ -410,6 +411,7 @@ export async function listSalesOrders(
       hasOutstanding,
       partiallyDelivered,
       serviceOnly,
+      immediateSale,
       serviceUnbilled,
     } = row;
     const deliveryStatus = !deliveredCount
@@ -429,6 +431,7 @@ export async function listSalesOrders(
       createdAt: createdAt.toISOString(),
       orderStatus,
       ...(serviceOnly && { serviceOnly }),
+      ...(immediateSale && { immediateSale: true as const }),
       releaseStatus:
         orderStatus === "draft"
           ? "not_released"
