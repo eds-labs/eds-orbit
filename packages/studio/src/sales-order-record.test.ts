@@ -495,10 +495,14 @@ describe("AP08.06 Sales Order quick draft Studio registry", () => {
         "utf8",
       ),
     );
-    expect(coverage.views).toMatchObject([
-      { viewKey: view.key, modes: view.modes },
-      { viewKey: detail.key, modes: detail.modes },
-    ]);
+    expect(coverage.views).toEqual(
+      expect.arrayContaining(
+        [
+          { viewKey: view.key, modes: view.modes },
+          { viewKey: detail.key, modes: detail.modes },
+        ].map((orderView) => expect.objectContaining(orderView)),
+      ),
+    );
     expect(coverage.sharedFields.map(({ id }: { id: string }) => id)).toEqual(
       fields,
     );

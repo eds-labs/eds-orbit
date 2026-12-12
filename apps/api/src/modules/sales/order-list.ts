@@ -29,6 +29,7 @@ type OrderRow = Omit<
 type DeliverySummary = {
   deliveredCount: number;
   issuedCount: number;
+  payableCount: number;
   invoiceIds: string[];
 };
 
@@ -135,8 +136,9 @@ function paymentStatus(
   states: Map<string, IssuedPaymentState> | null,
 ): SalesOrderListItem["paymentStatus"] {
   if (!delivery.issuedCount) return "not_invoiced";
+  if (!delivery.payableCount) return "not_required";
   if (!states) return "unavailable";
-  if (delivery.invoiceIds.length !== delivery.issuedCount) return "not_posted";
+  if (delivery.invoiceIds.length !== delivery.payableCount) return "not_posted";
   const values = delivery.invoiceIds.map((id) => states.get(id));
   if (values.some((value) => !value)) return "unavailable";
   if (values.every((value) => value === "settled")) return "settled";
@@ -178,10 +180,12 @@ export async function listSalesOrders(
       JOIN matching ON matching.id = line."orderId"
       WHERE line."workspaceId" = ${s.workspaceId}::uuid
         AND line."projectId" = ${s.projectId}::uuid
-        AND line.quantity::bigint > line.delivered::bigint + line.canceled::bigint
+        AND line.quantity > line.delivered + line.canceled
     ),
     delivery_documents AS (
-      SELECT delivery."orderId", issued.id AS "issuedId", issued."invoiceId"
+      SELECT delivery."orderId", issued.id AS "issuedId", issued."invoiceId",
+             issued."invoiceId" IS NOT NULL OR
+               COALESCE(issued.snapshot ->> 'total' !~ '^[0]+([.][0]+)?$', TRUE) AS payable
       FROM "FinanceDelivery" delivery
       JOIN matching ON matching.id = delivery."orderId"
       LEFT JOIN "FinanceIssuedInvoice" issued
@@ -192,7 +196,8 @@ export async function listSalesOrders(
     ),
     document_counts AS (
       SELECT "orderId", count(*)::int AS "deliveredCount",
-             count("issuedId")::int AS "issuedCount"
+             count("issuedId")::int AS "issuedCount",
+             (count("issuedId") FILTER (WHERE payable))::int AS "payableCount"
       FROM delivery_documents
       GROUP BY "orderId"
     ),
@@ -200,6 +205,7 @@ export async function listSalesOrders(
       SELECT matching.*,
              COALESCE(documents."deliveredCount", 0) AS "deliveredCount",
              COALESCE(documents."issuedCount", 0) AS "issuedCount",
+             COALESCE(documents."payableCount", 0) AS "payableCount",
              outstanding."orderId" IS NOT NULL AS "hasOutstanding",
              matching."orderStatus" = 'open' AND outstanding."orderId" IS NOT NULL AS "awaitingDelivery",
              matching."orderStatus" <> 'draft' AND documents."orderId" IS NOT NULL AND outstanding."orderId" IS NOT NULL AS "partiallyDelivered",
@@ -246,7 +252,7 @@ export async function listSalesOrders(
   const groupCounts = rows[0]?.groupCounts ?? emptyGroupCounts;
   const total = counts[orderStatus ?? "all"];
   const orders = rows.filter((row) => row.id !== null);
-  const states = orders.some(({ issuedCount }) => issuedCount > 0)
+  const states = orders.some(({ payableCount }) => payableCount > 0)
     ? await readIssuedPaymentStates(
         tx,
         s,

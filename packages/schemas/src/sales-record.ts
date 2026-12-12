@@ -6,6 +6,11 @@ import {
 import { salesDeliveryDetails } from "./sales-delivery-details.ts";
 import { salesDocumentAddresses } from "./sales-document-addresses.ts";
 import { salesOrderDraftAddress } from "./sales-order-draft.ts";
+import {
+  salesLineQuantity,
+  salesQuantitySnapshot,
+  salesQuantityValue,
+} from "./sales-line.ts";
 
 export const salesRecordKind = z.enum([
   "offer",
@@ -22,7 +27,8 @@ export const salesRecordParams = z.object({
 
 const line = z.object({
   description: z.string(),
-  quantity: z.int().positive(),
+  quantity: salesLineQuantity,
+  unitSnapshot: salesQuantitySnapshot.optional(),
   unitNet: z.string().optional(),
 });
 
@@ -67,10 +73,10 @@ export const salesRecordView = z.object({
         articleName: z.string().optional(),
         unit: z.string().optional(),
         taxBasisPoints: z.int().min(0).max(10_000).optional(),
-        reserved: z.int().optional(),
-        delivered: z.int().optional(),
-        canceled: z.int().optional(),
-        outstanding: z.int().optional(),
+        reserved: salesQuantityValue.optional(),
+        delivered: salesQuantityValue.optional(),
+        canceled: salesQuantityValue.optional(),
+        outstanding: salesQuantityValue.optional(),
       }),
     )
     .max(100),

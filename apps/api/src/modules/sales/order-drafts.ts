@@ -1,6 +1,10 @@
 import { randomUUID } from "node:crypto";
 import type { DbTx, Prisma } from "../../../../../packages/db/src/index.ts";
 import { json } from "../../../../../packages/module-contracts/src/domain-values.ts";
+import {
+  normalizeSalesQuantity,
+  wholeSalesQuantity,
+} from "../../../../../packages/module-contracts/src/sales-quantities.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
   salesOrderDraftInput,
@@ -18,6 +22,7 @@ import {
   assertOfferReferences,
   offerArticleTextDefaults,
   resolveSetForOffer,
+  resolveSalesUnitSnapshot,
 } from "../inventory/contract.ts";
 import { fulfilmentPositions } from "./set-fulfilment.ts";
 import { requireModule } from "./gate.ts";
@@ -45,11 +50,18 @@ function draftScope({ workspaceId, projectId }: Scope) {
 
 type StoredLine = SalesOrderDraftSnapshot["lines"][number];
 
-function editableLine({
+function visibleLine({
   effectiveUnitNet: _effective,
   setSnapshot: _set,
   ...line
 }: StoredLine) {
+  return line;
+}
+
+function editableLine({
+  unitSnapshot: _snapshot,
+  ...line
+}: ReturnType<typeof visibleLine>) {
   return line;
 }
 
@@ -61,7 +73,7 @@ function draftView(row: DraftRow): SalesOrderDraftView {
   } = salesOrderDraftSnapshot.parse(row.draftSnapshot);
   return {
     ...snapshot,
-    lines: lines.map(editableLine),
+    lines: lines.map(visibleLine),
     amounts: salesLineTotals({ currency: snapshot.currency, lines }),
     id: row.id,
     reference: row.externalKey,
@@ -84,6 +96,7 @@ function normalized({
     lines: lines.map((line) => ({
       ...line,
       id: line.id.toLowerCase(),
+      quantity: normalizeSalesQuantity(line.quantity),
       ...(line.itemId && { itemId: line.itemId.toLowerCase() }),
       ...(line.articleId && { articleId: line.articleId.toLowerCase() }),
       unitNet: formatMicros(parseAmount(line.unitNet, currency), currency),
@@ -99,10 +112,27 @@ function catalogReference(line: SalesOrderDraftLine) {
 
 function sameDraftSource(line: SalesOrderDraftLine, previous: StoredLine) {
   return (
-    (line.itemId ?? null) === (previous.itemId ?? null) &&
-    (line.articleId ?? null) === (previous.articleId ?? null) &&
+    (line.itemId?.toLowerCase() ?? null) ===
+      (previous.itemId?.toLowerCase() ?? null) &&
+    (line.articleId?.toLowerCase() ?? null) ===
+      (previous.articleId?.toLowerCase() ?? null) &&
     line.setLocation === previous.setLocation
   );
+}
+
+export function legacyDraftUnit({
+  unit,
+  itemId,
+  setSnapshot,
+  quantity,
+}: StoredLine) {
+  return {
+    unitCode: unit,
+    baseUnitCode: unit,
+    numerator: "1",
+    denominator: "1",
+    baseQuantity: itemId || setSnapshot ? wholeSalesQuantity(quantity) : null,
+  };
 }
 
 async function draftLines(
@@ -110,6 +140,7 @@ async function draftLines(
   s: Scope,
   { currency, lines }: DraftContent,
   previous: StoredLine[] = [],
+  echoedUnits?: ReadonlyMap<string, NonNullable<StoredLine["unitSnapshot"]>>,
 ): Promise<StoredLine[]> {
   const byId = new Map(previous.map((line) => [line.id, line]));
   const resolvedLines = lines.map((line) => {
@@ -129,10 +160,33 @@ async function draftLines(
   for (const { line, prior, reference } of resolvedLines) {
     const index = reference ? referenceIndex++ : -1;
     const source = defaults[index];
-    const isCatalog = Boolean(line.itemId || line.articleId);
-    const frozenUnit = isCatalog ? (prior?.unit ?? source?.unit) : undefined;
-    if (frozenUnit && line.unit !== frozenUnit)
-      throw new DomainError("SALES_LINE_UNIT_MISMATCH", 422);
+    const echo = echoedUnits?.get(line.id);
+    if (
+      echo &&
+      (!prior?.unitSnapshot ||
+        line.unit !== prior.unit ||
+        (line.unitCode !== undefined &&
+          line.unitCode !== prior.unitSnapshot.unitCode) ||
+        hash(echo) !== hash(prior.unitSnapshot))
+    )
+      throw new DomainError("SALES_LINE_UNIT_SNAPSHOT_INVALID", 422);
+    const legacy =
+      prior && !prior.unitSnapshot ? legacyDraftUnit(prior) : undefined;
+    const previousUnit = prior?.unitSnapshot ?? legacy;
+    const changingUnit =
+      line.unitCode !== undefined && line.unitCode !== previousUnit?.unitCode;
+    const unitSnapshot = await resolveSalesUnitSnapshot(
+      tx,
+      s,
+      line,
+      { ...line, previousUnit: prior?.unit },
+      previousUnit,
+    );
+    const preserveLegacy =
+      legacy &&
+      !changingUnit &&
+      line.quantity === prior?.quantity &&
+      line.unit === prior?.unit;
     let set = prior?.setSnapshot;
     if (reference) {
       if (types[index] === "bundle") {
@@ -174,6 +228,10 @@ async function draftLines(
     const priceSource = line.priceSource ?? prior?.priceSource;
     stored.push({
       ...line,
+      unit: line.unitCode ? unitSnapshot.unitCode : line.unit,
+      ...(line.unitCode === undefined &&
+        prior?.unitCode && { unitCode: prior.unitCode }),
+      ...(!preserveLegacy && { unitSnapshot }),
       ...(discountBasisPoints !== undefined && { discountBasisPoints }),
       ...(priceSource && { priceSource }),
       ...(localizedTexts && { localizedTexts }),
@@ -275,18 +333,34 @@ export async function patchOrderDraft(
   raw: unknown,
 ) {
   await requireModule(tx, s);
-  const { expectedVersion, ...changes } = salesOrderDraftPatch.parse(raw);
+  const {
+    expectedVersion,
+    lines: changedLines,
+    ...changes
+  } = salesOrderDraftPatch.parse(raw);
   const row = await findDraft(tx, s, id);
   const conflict = () => new DomainError("SALES_ORDER_DRAFT_CONFLICT", 409);
   if (row.version !== expectedVersion) throw conflict();
 
   const snapshot = salesOrderDraftSnapshot.parse(row.draftSnapshot);
+  const echoedUnits = new Map<
+    string,
+    NonNullable<StoredLine["unitSnapshot"]>
+  >();
+  // Existing clients can echo a view line. Always derive its new factor and
+  // physical quantity from the saved source and the actual editable input.
+  const editableChanges = changedLines?.map(({ unitSnapshot, ...line }) => {
+    if (unitSnapshot) echoedUnits.set(line.id.toLowerCase(), unitSnapshot);
+    return line;
+  });
   const content = normalized({
     ...snapshot,
     ...changes,
-    lines: changes.lines ?? snapshot.lines.map(editableLine),
+    lines:
+      editableChanges ??
+      snapshot.lines.map((line) => editableLine(visibleLine(line))),
   });
-  const lines = await draftLines(tx, s, content, snapshot.lines);
+  const lines = await draftLines(tx, s, content, snapshot.lines, echoedUnits);
   const selected =
     content.customerId === snapshot.customerId
       ? { id: row.draftPartnerId, name: snapshot.customerName }

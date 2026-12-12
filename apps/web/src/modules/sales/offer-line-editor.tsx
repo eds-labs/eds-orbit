@@ -26,6 +26,12 @@ import {
   SalesPositionTerms,
   SalesPositionText,
 } from "./sales-position-editor";
+import {
+  hasSalesUnitChoices,
+  SalesPositionUnitPicker,
+  SalesQuantityBasis,
+  type SalesQuantitySnapshot,
+} from "./sales-position-unit";
 import styles from "./offer-editor.module.css";
 
 function useLineText(line: DraftLine, { base, language }: EditorContext) {
@@ -59,12 +65,16 @@ function LineFields({
   ctx,
   onChange,
   proposed,
+  unitSnapshot,
+  disabled,
 }: {
   line: DraftLine;
   text: DisplayText;
   ctx: EditorContext;
   onChange: (line: DraftLine) => void;
   proposed?: boolean;
+  unitSnapshot?: SalesQuantitySnapshot;
+  disabled?: boolean;
 }) {
   const { L, language, categories, choices } = ctx;
   const choice = getChoice(line, choices);
@@ -74,6 +84,12 @@ function LineFields({
     line.texts[language]?.articleName ??
     line.source;
   const unit = line.unit || line.suggestion?.unit || choice?.unit;
+  const baseUnitCode = choice?.baseUnitCode ?? unit;
+  const selectUnit = hasSalesUnitChoices(
+    choice?.units,
+    baseUnitCode,
+    line.unitCode,
+  );
   const locations = choice?.locations ?? (line.location ? [line.location] : []);
   const editText = (values: Text) =>
     onChange({
@@ -100,6 +116,7 @@ function LineFields({
               ...line,
               source,
               unit,
+              unitCode: undefined,
               location: "",
               description: "",
               texts: {
@@ -127,6 +144,7 @@ function LineFields({
                 ? emptyTerms
                 : {}),
               source,
+              unitCode: undefined,
               location: "",
               texts: {},
               description: "",
@@ -166,12 +184,27 @@ function LineFields({
             </select>
           </label>
         ))}
-      {line.source && (
+      {line.source && (!selectUnit || proposed) && (
         <p>
-          {L("Einheit", "Unit")} · {unit || "—"}
+          {L("Einheit", "Unit")} · {line.unitCode || unit || "—"}
         </p>
       )}
       <SalesPositionTerms
+        unitControl={
+          !proposed &&
+          selectUnit && (
+            <SalesPositionUnitPicker
+              options={choice?.units}
+              baseUnitCode={baseUnitCode}
+              value={line.unitCode}
+              onChange={(unitCode) =>
+                onChange({ ...line, unitCode, unit: unitCode ?? line.unit })
+              }
+              locale={ctx.locale}
+              disabled={disabled}
+            />
+          )
+        }
         value={{
           quantity: line.quantity,
           unitNet: line.unitNet,
@@ -194,6 +227,7 @@ function LineFields({
         unitRequired={false}
         required={!proposed}
       />
+      <SalesQuantityBasis snapshot={unitSnapshot} locale={ctx.locale} />
       <SalesPositionPriceSource
         value={line.unitNet}
         source={line.priceSource}
@@ -293,8 +327,13 @@ function Replacement({
   const { L, choices, language } = ctx;
   const text = useLineText(candidate, ctx);
   const unit =
-    candidate.suggestion?.unit || getChoice(candidate, choices)?.unit;
-  const oldUnit = current.suggestion?.unit || getChoice(current, choices)?.unit;
+    candidate.unitCode ||
+    candidate.suggestion?.unit ||
+    getChoice(candidate, choices)?.unit;
+  const oldUnit =
+    current.unitCode ||
+    current.suggestion?.unit ||
+    getChoice(current, choices)?.unit;
   const comparison = useRef<HTMLElement>(null);
   useEffect(() => {
     comparison.current?.focus();
@@ -377,6 +416,8 @@ function Replacement({
 
 export function OfferPosition({
   line,
+  unitSnapshot,
+  disabled,
   ctx,
   edit,
   replacement,
@@ -390,6 +431,8 @@ export function OfferPosition({
   line: DraftLine;
   ctx: EditorContext;
   edit: (line: DraftLine) => void;
+  unitSnapshot?: SalesQuantitySnapshot;
+  disabled?: boolean;
   replacement?: DraftLine;
   replacementOpen: boolean;
   maxLines: boolean;
@@ -412,6 +455,8 @@ export function OfferPosition({
       <LineFields
         line={line}
         text={text}
+        unitSnapshot={unitSnapshot}
+        disabled={disabled}
         ctx={ctx}
         onChange={(next) => {
           if (next.source !== line.source && replacement)

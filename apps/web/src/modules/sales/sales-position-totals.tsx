@@ -40,22 +40,16 @@ const labels = {
 
 const totalKeys = ["discount", "net", "tax", "gross"] as const;
 
-export function SalesPositionTotals({
-  base,
-  input,
-  locale,
-}: {
-  base: string;
-  input: SalesLineTotalsInput | null;
-  locale: Locale;
-}) {
-  const copy = labels[locale];
+export function useSalesPositionQuote(
+  base: string,
+  input: SalesLineTotalsInput | null,
+) {
   const body = input ? JSON.stringify(input) : null;
   const [revision, retry] = useState(0);
   const [result, setResult] = useState<{
     key: string;
     value: SalesLineTotalsView | null;
-    invalidDiscount?: boolean;
+    errorCode?: string;
   }>();
   const key = JSON.stringify([base, body, revision]);
   const current = result?.key === key ? result : null;
@@ -79,9 +73,7 @@ export function SalesPositionTotals({
             setResult({
               key,
               value: null,
-              invalidDiscount:
-                error instanceof ApiError &&
-                error.code === "PRICE_DISCOUNT_INVALID",
+              errorCode: error instanceof ApiError ? error.code : undefined,
             });
           }
         },
@@ -93,13 +85,60 @@ export function SalesPositionTotals({
     };
   }, [base, body, key]);
 
+  return {
+    quote,
+    current,
+    hasInput: Boolean(input),
+    retry: () => retry((previous) => previous + 1),
+  };
+}
+
+export function salesUnitError(code: string | undefined, locale: Locale) {
+  switch (code) {
+    case "NONREPRESENTABLE_INTEGER_BASE_QUANTITY":
+      return locale === "de"
+        ? "Die Menge muss sich exakt in eine ganze Basismenge umrechnen lassen."
+        : "The quantity must convert exactly to a whole base quantity.";
+    case "SALES_UNIT_NOT_ALLOWED":
+    case "SALES_LINE_UNIT_MISMATCH":
+      return locale === "de"
+        ? "Diese Verkaufseinheit ist für die Position nicht verfügbar."
+        : "This sales unit is unavailable for the line.";
+  }
+}
+
+export function SalesPositionQuantityError({
+  code,
+  locale,
+}: {
+  code?: string;
+  locale: Locale;
+}) {
+  const error = salesUnitError(code, locale);
+  return error ? (
+    <p role="status" className="text-sm text-destructive">
+      {error}
+    </p>
+  ) : null;
+}
+
+export function SalesPositionTotals({
+  calculation,
+  locale,
+}: {
+  calculation: ReturnType<typeof useSalesPositionQuote>;
+  locale: Locale;
+}) {
+  const { quote, current, hasInput, retry } = calculation;
+  const copy = labels[locale];
+  const quantityError = salesUnitError(current?.errorCode, locale);
   return (
     <section
       className="work-stack min-w-0"
       aria-label={copy.title}
       data-testid="sales-document-totals"
       aria-live="polite"
-      aria-busy={Boolean(input && !current)}
+      aria-busy={hasInput && !current}
     >
       {quote ? (
         <dl className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-4">
@@ -115,23 +154,18 @@ export function SalesPositionTotals({
             </div>
           ))}
         </dl>
-      ) : current?.invalidDiscount ? (
+      ) : current?.errorCode === "PRICE_DISCOUNT_INVALID" ? (
         <p role="status">{copy.invalidDiscount}</p>
-      ) : current ? (
+      ) : quantityError ? null : current ? (
         <div className="flex flex-wrap items-center gap-2">
           <p role="status">{copy.unavailable}</p>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => retry((previous) => previous + 1)}
-          >
+          <Button type="button" size="sm" variant="outline" onClick={retry}>
             {copy.retry}
           </Button>
         </div>
       ) : (
         <p role="status" className="text-sm text-muted-foreground">
-          {input ? copy.pending : copy.empty}
+          {hasInput ? copy.pending : copy.empty}
         </p>
       )}
     </section>

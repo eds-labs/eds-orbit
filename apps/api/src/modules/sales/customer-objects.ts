@@ -36,6 +36,8 @@ export const offerProvider: CustomerObjectProvider = {
           articleName,
           salesDescription,
           quantity,
+          unitSnapshot,
+          unit,
           unitNet,
           effectiveUnitNet,
           taxBasisPoints,
@@ -43,6 +45,9 @@ export const offerProvider: CustomerObjectProvider = {
           description,
           ...(articleName ? { articleName, salesDescription } : {}),
           quantity,
+          ...((unitSnapshot?.unitCode ?? unit) && {
+            unit: unitSnapshot?.unitCode ?? unit,
+          }),
           unitNet: effectiveUnitNet ?? unitNet,
           taxBasisPoints,
         }),

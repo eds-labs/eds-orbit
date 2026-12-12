@@ -1,3 +1,5 @@
+import type { SalesQuantity } from "../../../../../packages/module-contracts/src/sales-quantities.ts";
+
 // WinAnsi's extra printable characters in byte order (unassigned bytes use null).
 const winAnsiExtras = [
   "€",
@@ -62,6 +64,18 @@ export function assertPdfLineText(
     for (const row of pdfTextRows(salesDescription)) pdfString(row);
 }
 
+function pdfUnitLabel(unitCode?: string) {
+  if (!unitCode) return "";
+  try {
+    assertPdfLineText(unitCode);
+    return ` ${unitCode}`;
+  } catch {
+    // Legacy implicit unit labels were never rendered and may use a script
+    // outside this PDF encoder. The exact label remains in the snapshot.
+    return "";
+  }
+}
+
 /** Deterministic, archived PDF. This is a human-readable pilot document, not EN16931. */
 export function invoicePdf(snapshot: {
   number: string;
@@ -80,7 +94,8 @@ export function invoicePdf(snapshot: {
     description: string;
     articleName?: string;
     salesDescription?: string | null;
-    quantity: number;
+    quantity: SalesQuantity;
+    unitCode?: string;
     unitNet: string;
     amount: string;
     tax: string;
@@ -126,7 +141,7 @@ export function invoicePdf(snapshot: {
     ...snapshot.lines.flatMap((l) => [
       l.articleName ?? l.description,
       ...(l.articleName && l.salesDescription ? [l.salesDescription] : []),
-      `${l.quantity} x ${l.unitNet} | net ${l.amount} | tax ${l.tax} (${l.taxBasisPoints / 100}%)`,
+      `${l.quantity}${pdfUnitLabel(l.unitCode)} x ${l.unitNet} | net ${l.amount} | tax ${l.tax} (${l.taxBasisPoints / 100}%)`,
     ]),
     `Total ${snapshot.total} ${snapshot.currency}`,
   ].flatMap(pdfTextRows);

@@ -21,7 +21,8 @@ type Item = {
     description: string;
     articleName?: string;
     salesDescription?: string | null;
-    quantity: number;
+    quantity: number | string;
+    unit?: string;
     unitNet: string;
   }>;
   events?: Array<{ id: string; state: string; at: string }>;
@@ -311,8 +312,12 @@ export function CustomerPortal({ projectId }: { projectId: string }) {
                 <ul>
                   {item.lines.map((l, i) => (
                     <li key={i} lang={item.contentLanguage}>
-                      {l.quantity} × {l.articleName ?? l.description} ·{" "}
-                      {l.unitNet} {item.currency}
+                      {typeof l.quantity === "string" && de
+                        ? l.quantity.replace(".", ",")
+                        : l.quantity}
+                      {l.unit ? ` ${l.unit}` : ""} ×{" "}
+                      {l.articleName ?? l.description} · {l.unitNet}{" "}
+                      {item.currency}
                       {l.articleName && l.salesDescription && (
                         <p
                           style={{

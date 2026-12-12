@@ -121663,6 +121663,7 @@ export interface operations {
                             /** Format: uuid */
                             id?: string;
                             unit?: string;
+                            unitCode?: string;
                             discountBasisPoints?: number;
                             /** @enum {string} */
                             priceSource?: "manual";
@@ -121675,7 +121676,7 @@ export interface operations {
                             itemId?: string | null;
                             articleId?: string | null;
                             setLocation?: string;
-                            quantity: number;
+                            quantity: number | string;
                             unitNet: string;
                             taxBasisPoints: number;
                             categoryId?: string | null;
@@ -121730,6 +121731,7 @@ export interface operations {
                             /** Format: uuid */
                             id?: string;
                             unit?: string;
+                            unitCode?: string;
                             discountBasisPoints?: number;
                             /** @enum {string} */
                             priceSource?: "manual";
@@ -121742,7 +121744,7 @@ export interface operations {
                             itemId?: string | null;
                             articleId?: string | null;
                             setLocation?: string;
-                            quantity: number;
+                            quantity: number | string;
                             unitNet: string;
                             taxBasisPoints: number;
                             categoryId?: string | null;
@@ -122127,6 +122129,13 @@ export interface operations {
                             sku: string;
                             variant: string;
                             unit: string;
+                            baseUnitCode?: string;
+                            units?: {
+                                unitCode: string;
+                                baseUnitCode: string;
+                                numerator: string;
+                                denominator: string;
+                            }[];
                             location: string;
                         }[];
                         nonstockArticles: {
@@ -122135,6 +122144,13 @@ export interface operations {
                             sku: string;
                             name: string;
                             unit: string;
+                            baseUnitCode?: string;
+                            units?: {
+                                unitCode: string;
+                                baseUnitCode: string;
+                                numerator: string;
+                                denominator: string;
+                            }[];
                         }[];
                         setArticles: {
                             /** Format: uuid */
@@ -122142,6 +122158,13 @@ export interface operations {
                             sku: string;
                             name: string;
                             unit: string;
+                            baseUnitCode?: string;
+                            units?: {
+                                unitCode: string;
+                                baseUnitCode: string;
+                                numerator: string;
+                                denominator: string;
+                            }[];
                             locations: string[];
                         }[];
                     };
@@ -122160,6 +122183,13 @@ export interface operations {
                             sku: string;
                             variant: string;
                             unit: string;
+                            baseUnitCode?: string;
+                            units?: {
+                                unitCode: string;
+                                baseUnitCode: string;
+                                numerator: string;
+                                denominator: string;
+                            }[];
                             location: string;
                         }[];
                         nonstockArticles: {
@@ -122168,6 +122198,13 @@ export interface operations {
                             sku: string;
                             name: string;
                             unit: string;
+                            baseUnitCode?: string;
+                            units?: {
+                                unitCode: string;
+                                baseUnitCode: string;
+                                numerator: string;
+                                denominator: string;
+                            }[];
                         }[];
                         setArticles: {
                             /** Format: uuid */
@@ -122175,6 +122212,13 @@ export interface operations {
                             sku: string;
                             name: string;
                             unit: string;
+                            baseUnitCode?: string;
+                            units?: {
+                                unitCode: string;
+                                baseUnitCode: string;
+                                numerator: string;
+                                denominator: string;
+                            }[];
                             locations: string[];
                         }[];
                     };
@@ -122280,11 +122324,22 @@ export interface operations {
                 "application/json": {
                     /** @enum {string} */
                     currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                    /** Format: uuid */
+                    orderId?: string;
+                    /** Format: uuid */
+                    offerId?: string;
                     lines: {
-                        quantity: number;
+                        quantity: number | string;
                         unitNet: string;
                         discountBasisPoints?: number;
                         taxBasisPoints: number;
+                        /** Format: uuid */
+                        id?: string;
+                        itemId?: string | null;
+                        articleId?: string | null;
+                        setLocation?: string;
+                        unit?: string;
+                        unitCode?: string;
                     }[];
                 };
             };
@@ -122305,6 +122360,13 @@ export interface operations {
                             gross: string;
                             discount: string;
                             effectiveUnitNet: string;
+                            unitSnapshot?: {
+                                unitCode: string;
+                                baseUnitCode: string;
+                                numerator: string;
+                                denominator: string;
+                                baseQuantity: number | null;
+                            };
                         }[];
                         totals: {
                             net: string;
@@ -122330,6 +122392,13 @@ export interface operations {
                             gross: string;
                             discount: string;
                             effectiveUnitNet: string;
+                            unitSnapshot?: {
+                                unitCode: string;
+                                baseUnitCode: string;
+                                numerator: string;
+                                denominator: string;
+                                baseQuantity: number | null;
+                            };
                         }[];
                         totals: {
                             net: string;
@@ -122452,7 +122521,7 @@ export interface operations {
                     /** @enum {string} */
                     currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                     lines: {
-                        quantity: number;
+                        quantity: number | string;
                         unitNet: string;
                         discountBasisPoints?: number;
                         taxBasisPoints: number;
@@ -122460,6 +122529,7 @@ export interface operations {
                         id: string;
                         description: string;
                         unit: string;
+                        unitCode?: string;
                         itemId?: string | null;
                         articleId?: string | null;
                         setLocation?: string;
@@ -122504,7 +122574,7 @@ export interface operations {
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         lines: {
-                            quantity: number;
+                            quantity: number | string;
                             unitNet: string;
                             discountBasisPoints?: number;
                             taxBasisPoints: number;
@@ -122512,6 +122582,7 @@ export interface operations {
                             id: string;
                             description: string;
                             unit: string;
+                            unitCode?: string;
                             itemId?: string | null;
                             articleId?: string | null;
                             setLocation?: string;
@@ -122525,6 +122596,13 @@ export interface operations {
                             };
                             /** @enum {string} */
                             priceSource?: "manual";
+                            unitSnapshot?: {
+                                unitCode: string;
+                                baseUnitCode: string;
+                                numerator: string;
+                                denominator: string;
+                                baseQuantity: number | null;
+                            };
                         }[];
                         /** Format: uuid */
                         id: string;
@@ -122543,6 +122621,13 @@ export interface operations {
                                 gross: string;
                                 discount: string;
                                 effectiveUnitNet: string;
+                                unitSnapshot?: {
+                                    unitCode: string;
+                                    baseUnitCode: string;
+                                    numerator: string;
+                                    denominator: string;
+                                    baseQuantity: number | null;
+                                };
                             }[];
                             totals: {
                                 net: string;
@@ -122576,7 +122661,7 @@ export interface operations {
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         lines: {
-                            quantity: number;
+                            quantity: number | string;
                             unitNet: string;
                             discountBasisPoints?: number;
                             taxBasisPoints: number;
@@ -122584,6 +122669,7 @@ export interface operations {
                             id: string;
                             description: string;
                             unit: string;
+                            unitCode?: string;
                             itemId?: string | null;
                             articleId?: string | null;
                             setLocation?: string;
@@ -122597,6 +122683,13 @@ export interface operations {
                             };
                             /** @enum {string} */
                             priceSource?: "manual";
+                            unitSnapshot?: {
+                                unitCode: string;
+                                baseUnitCode: string;
+                                numerator: string;
+                                denominator: string;
+                                baseQuantity: number | null;
+                            };
                         }[];
                         /** Format: uuid */
                         id: string;
@@ -122615,6 +122708,13 @@ export interface operations {
                                 gross: string;
                                 discount: string;
                                 effectiveUnitNet: string;
+                                unitSnapshot?: {
+                                    unitCode: string;
+                                    baseUnitCode: string;
+                                    numerator: string;
+                                    denominator: string;
+                                    baseQuantity: number | null;
+                                };
                             }[];
                             totals: {
                                 net: string;
@@ -122746,7 +122846,7 @@ export interface operations {
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         lines: {
-                            quantity: number;
+                            quantity: number | string;
                             unitNet: string;
                             discountBasisPoints?: number;
                             taxBasisPoints: number;
@@ -122754,6 +122854,7 @@ export interface operations {
                             id: string;
                             description: string;
                             unit: string;
+                            unitCode?: string;
                             itemId?: string | null;
                             articleId?: string | null;
                             setLocation?: string;
@@ -122767,6 +122868,13 @@ export interface operations {
                             };
                             /** @enum {string} */
                             priceSource?: "manual";
+                            unitSnapshot?: {
+                                unitCode: string;
+                                baseUnitCode: string;
+                                numerator: string;
+                                denominator: string;
+                                baseQuantity: number | null;
+                            };
                         }[];
                         /** Format: uuid */
                         id: string;
@@ -122785,6 +122893,13 @@ export interface operations {
                                 gross: string;
                                 discount: string;
                                 effectiveUnitNet: string;
+                                unitSnapshot?: {
+                                    unitCode: string;
+                                    baseUnitCode: string;
+                                    numerator: string;
+                                    denominator: string;
+                                    baseQuantity: number | null;
+                                };
                             }[];
                             totals: {
                                 net: string;
@@ -122818,7 +122933,7 @@ export interface operations {
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         lines: {
-                            quantity: number;
+                            quantity: number | string;
                             unitNet: string;
                             discountBasisPoints?: number;
                             taxBasisPoints: number;
@@ -122826,6 +122941,7 @@ export interface operations {
                             id: string;
                             description: string;
                             unit: string;
+                            unitCode?: string;
                             itemId?: string | null;
                             articleId?: string | null;
                             setLocation?: string;
@@ -122839,6 +122955,13 @@ export interface operations {
                             };
                             /** @enum {string} */
                             priceSource?: "manual";
+                            unitSnapshot?: {
+                                unitCode: string;
+                                baseUnitCode: string;
+                                numerator: string;
+                                denominator: string;
+                                baseQuantity: number | null;
+                            };
                         }[];
                         /** Format: uuid */
                         id: string;
@@ -122857,6 +122980,13 @@ export interface operations {
                                 gross: string;
                                 discount: string;
                                 effectiveUnitNet: string;
+                                unitSnapshot?: {
+                                    unitCode: string;
+                                    baseUnitCode: string;
+                                    numerator: string;
+                                    denominator: string;
+                                    baseQuantity: number | null;
+                                };
                             }[];
                             totals: {
                                 net: string;
@@ -122982,7 +123112,7 @@ export interface operations {
                     /** @enum {string} */
                     currency?: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                     lines?: {
-                        quantity: number;
+                        quantity: number | string;
                         unitNet: string;
                         discountBasisPoints?: number;
                         taxBasisPoints: number;
@@ -122990,6 +123120,7 @@ export interface operations {
                         id: string;
                         description: string;
                         unit: string;
+                        unitCode?: string;
                         itemId?: string | null;
                         articleId?: string | null;
                         setLocation?: string;
@@ -123003,6 +123134,13 @@ export interface operations {
                         };
                         /** @enum {string} */
                         priceSource?: "manual";
+                        unitSnapshot?: {
+                            unitCode: string;
+                            baseUnitCode: string;
+                            numerator: string;
+                            denominator: string;
+                            baseQuantity: number | null;
+                        };
                     }[];
                     expectedVersion: number;
                 };
@@ -123030,7 +123168,7 @@ export interface operations {
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         lines: {
-                            quantity: number;
+                            quantity: number | string;
                             unitNet: string;
                             discountBasisPoints?: number;
                             taxBasisPoints: number;
@@ -123038,6 +123176,7 @@ export interface operations {
                             id: string;
                             description: string;
                             unit: string;
+                            unitCode?: string;
                             itemId?: string | null;
                             articleId?: string | null;
                             setLocation?: string;
@@ -123051,6 +123190,13 @@ export interface operations {
                             };
                             /** @enum {string} */
                             priceSource?: "manual";
+                            unitSnapshot?: {
+                                unitCode: string;
+                                baseUnitCode: string;
+                                numerator: string;
+                                denominator: string;
+                                baseQuantity: number | null;
+                            };
                         }[];
                         /** Format: uuid */
                         id: string;
@@ -123069,6 +123215,13 @@ export interface operations {
                                 gross: string;
                                 discount: string;
                                 effectiveUnitNet: string;
+                                unitSnapshot?: {
+                                    unitCode: string;
+                                    baseUnitCode: string;
+                                    numerator: string;
+                                    denominator: string;
+                                    baseQuantity: number | null;
+                                };
                             }[];
                             totals: {
                                 net: string;
@@ -123102,7 +123255,7 @@ export interface operations {
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         lines: {
-                            quantity: number;
+                            quantity: number | string;
                             unitNet: string;
                             discountBasisPoints?: number;
                             taxBasisPoints: number;
@@ -123110,6 +123263,7 @@ export interface operations {
                             id: string;
                             description: string;
                             unit: string;
+                            unitCode?: string;
                             itemId?: string | null;
                             articleId?: string | null;
                             setLocation?: string;
@@ -123123,6 +123277,13 @@ export interface operations {
                             };
                             /** @enum {string} */
                             priceSource?: "manual";
+                            unitSnapshot?: {
+                                unitCode: string;
+                                baseUnitCode: string;
+                                numerator: string;
+                                denominator: string;
+                                baseQuantity: number | null;
+                            };
                         }[];
                         /** Format: uuid */
                         id: string;
@@ -123141,6 +123302,13 @@ export interface operations {
                                 gross: string;
                                 discount: string;
                                 effectiveUnitNet: string;
+                                unitSnapshot?: {
+                                    unitCode: string;
+                                    baseUnitCode: string;
+                                    numerator: string;
+                                    denominator: string;
+                                    baseQuantity: number | null;
+                                };
                             }[];
                             totals: {
                                 net: string;
@@ -123282,7 +123450,7 @@ export interface operations {
                             /** @enum {string} */
                             invoiceStatus: "not_issued" | "partially_issued" | "issued";
                             /** @enum {string} */
-                            paymentStatus: "unavailable" | "not_invoiced" | "not_posted" | "open" | "partially_paid" | "settled";
+                            paymentStatus: "unavailable" | "not_invoiced" | "not_required" | "not_posted" | "open" | "partially_paid" | "settled";
                         }[];
                         total: number;
                         page: number;
@@ -123324,7 +123492,7 @@ export interface operations {
                             /** @enum {string} */
                             invoiceStatus: "not_issued" | "partially_issued" | "issued";
                             /** @enum {string} */
-                            paymentStatus: "unavailable" | "not_invoiced" | "not_posted" | "open" | "partially_paid" | "settled";
+                            paymentStatus: "unavailable" | "not_invoiced" | "not_required" | "not_posted" | "open" | "partially_paid" | "settled";
                         }[];
                         total: number;
                         page: number;
@@ -123799,7 +123967,28 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    externalKey: string;
+                    lines: {
+                        /** Format: uuid */
+                        lineId: string;
+                        quantity: number | string;
+                    }[];
+                } | {
+                    externalKey: string;
+                    /** @enum {string} */
+                    mode: "target";
+                    lines: {
+                        /** Format: uuid */
+                        lineId: string;
+                        quantity: number;
+                        expectedReserved: number;
+                    }[];
+                };
+            };
+        };
         responses: {
             /** @description Default Response */
             200: {
@@ -123919,7 +124108,38 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    externalKey: string;
+                    /** Format: date */
+                    deliveredOn: string;
+                    lines: {
+                        /** Format: uuid */
+                        lineId: string;
+                        quantity: number | string;
+                    }[];
+                    destination?: {
+                        /** @enum {string} */
+                        kind: "delivery" | "pickup" | "service";
+                        country: string;
+                    };
+                    transport?: {
+                        /** @enum {string} */
+                        mode: "road" | "rail" | "air" | "sea" | "inland_waterway";
+                        packaging: string;
+                        /** @enum {string} */
+                        condition: "normal" | "damaged" | "defective";
+                        carrier: string;
+                        service: string;
+                        weightGrams: number;
+                        lengthMm: number;
+                        widthMm: number;
+                        heightMm: number;
+                    };
+                };
+            };
+        };
         responses: {
             /** @description Default Response */
             200: {
@@ -177813,7 +178033,14 @@ export interface operations {
                         }[];
                         lines: {
                             description: string;
-                            quantity: number;
+                            quantity: number | string;
+                            unitSnapshot?: {
+                                unitCode: string;
+                                baseUnitCode: string;
+                                numerator: string;
+                                denominator: string;
+                                baseQuantity: number | null;
+                            };
                             unitNet?: string;
                             /** Format: uuid */
                             id?: string;
@@ -177821,10 +178048,10 @@ export interface operations {
                             articleName?: string;
                             unit?: string;
                             taxBasisPoints?: number;
-                            reserved?: number;
-                            delivered?: number;
-                            canceled?: number;
-                            outstanding?: number;
+                            reserved?: number | string;
+                            delivered?: number | string;
+                            canceled?: number | string;
+                            outstanding?: number | string;
                         }[];
                     };
                 };
@@ -177930,7 +178157,14 @@ export interface operations {
                         }[];
                         lines: {
                             description: string;
-                            quantity: number;
+                            quantity: number | string;
+                            unitSnapshot?: {
+                                unitCode: string;
+                                baseUnitCode: string;
+                                numerator: string;
+                                denominator: string;
+                                baseQuantity: number | null;
+                            };
                             unitNet?: string;
                             /** Format: uuid */
                             id?: string;
@@ -177938,10 +178172,10 @@ export interface operations {
                             articleName?: string;
                             unit?: string;
                             taxBasisPoints?: number;
-                            reserved?: number;
-                            delivered?: number;
-                            canceled?: number;
-                            outstanding?: number;
+                            reserved?: number | string;
+                            delivered?: number | string;
+                            canceled?: number | string;
+                            outstanding?: number | string;
                         }[];
                     };
                 };

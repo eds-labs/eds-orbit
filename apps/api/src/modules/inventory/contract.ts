@@ -8,8 +8,10 @@ export {
   applyStockDelta,
   assertOfferReferences,
   offerCatalog,
+  offerCatalog as salesOfferCatalog,
   receiveCommittedReturn,
 } from "./service.ts";
+export { resolveSalesUnitSnapshot } from "./sales-units.ts";
 export { active } from "./gate.ts";
 export {
   offerArticleTextDefaults,

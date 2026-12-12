@@ -217,6 +217,64 @@ if (operation === "seed") {
             releasedAt: new Date(),
           },
         });
+        const cartonArticle = await tx.inventoryArticle.create({
+          data: {
+            ...positionTenant,
+            id: randomUUID(),
+            sku: "AP08-CARTON",
+            unit,
+            name: "Synthetic carton test stock",
+            releasedAt: new Date(),
+          },
+        });
+        const cartonPosition = await tx.financeStockItem.create({
+          data: {
+            ...positionTenant,
+            id: randomUUID(),
+            articleId: cartonArticle.id,
+            sku: cartonArticle.sku,
+            unit,
+            location: "AP08 Berlin",
+            variant: "Carton test stock",
+            onHand: 100,
+          },
+        });
+        await tx.inventoryUnit.create({
+          data: {
+            ...positionTenant,
+            code: "carton",
+            label: "Carton",
+            dimension: "package",
+          },
+        });
+        await tx.inventoryArticleUnit.create({
+          data: {
+            ...positionTenant,
+            articleId: cartonArticle.id,
+            unitCode: "carton",
+            roles: ["sale"],
+            numerator: "10",
+            denominator: "1",
+          },
+        });
+        const issuer = await tx.financeIssuerRelease.create({
+          data: {
+            ...positionTenant,
+            id: randomUUID(),
+            profileVersion: 1,
+            approvedBy: user.id,
+            snapshot: {
+              legalName: "Synthetic AP08 Quantity Issuer",
+              address: {
+                street: "1 Example Avenue",
+                city: "Berlin",
+                country: "DE",
+              },
+              bankAccounts: [],
+              contact: "",
+            },
+          },
+        });
         const variants = [
           {
             location: "AP08 Berlin",
@@ -238,7 +296,12 @@ if (operation === "seed") {
             unit,
           })),
         });
-        return { customerId: customer.id, itemId: variants[0]!.id };
+        return {
+          customerId: customer.id,
+          itemId: variants[0]!.id,
+          issuerId: issuer.id,
+          cartonItemId: cartonPosition.id,
+        };
       },
     );
     await authDb.organizationModule.createMany({

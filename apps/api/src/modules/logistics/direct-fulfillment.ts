@@ -404,7 +404,9 @@ export async function dispatchDirectFulfillmentOrder(
     occurredAt.slice(0, 10),
   );
   const { shipmentId } = await createSupplierDispatch(tx, scope, {
-    ...delivery,
+    deliveryId: delivery.deliveryId,
+    companyId: delivery.companyId,
+    lines: delivery.shipmentLines,
     requestId: id,
     carrier: input.carrier,
     service: input.service,

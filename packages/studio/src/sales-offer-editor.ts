@@ -29,8 +29,8 @@ const components = [
     id: salesOfferLineEditorId,
     label: { de: "Angebotspositionen", en: "Offer line items" },
     description: {
-      de: "Bearbeitet Positionen und Preisquellen im Angebotsentwurf.",
-      en: "Edits line items and price sources in the native offer draft.",
+      de: "Bearbeitet Verkaufsmenge, erlaubte Verkaufseinheit und Preis je Einheit. Der Server liefert Faktor und buchbare Basismenge.",
+      en: "Edits sales quantity, eligible sales unit and price per unit. The server supplies the factor and bookable base quantity.",
     },
     category: "table",
     state: "shared",
@@ -41,8 +41,8 @@ const components = [
     id: salesOfferTotalsId,
     label: { de: "Angebotssummen", en: "Offer totals" },
     description: {
-      de: "Zeigt die berechneten Netto-, Steuer- und Bruttosummen des Angebots.",
-      en: "Displays the calculated net, tax and gross totals of the offer.",
+      de: "Zeigt die serverseitigen Netto-, Steuer- und Bruttosummen je kaufmännischer Verkaufsmenge.",
+      en: "Displays server-calculated offer totals using commercial sales quantities.",
     },
     category: "information",
     state: "none",

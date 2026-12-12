@@ -10,6 +10,8 @@ import {
   salesLinePriceSource,
   salesLineTotalsView,
   salesLineUnit,
+  salesLineUnitCode,
+  salesQuantitySnapshot,
 } from "./sales-line.ts";
 
 const requiredText = (limit: number) =>
@@ -39,6 +41,7 @@ const lineFields = salesLineMoneyInput.extend({
   id: z.uuid(),
   description: requiredText(500),
   unit: salesLineUnit,
+  unitCode: salesLineUnitCode.optional(),
   itemId: z.uuid().nullable().optional(),
   articleId: z.uuid().nullable().optional(),
   setLocation: bomQuery.shape.location,
@@ -59,10 +62,17 @@ export const salesOrderDraftLine = lineFields.refine(
   singleSource,
   "Choose one valid catalog source",
 );
+const projectedLine = lineFields
+  .extend({
+    unitSnapshot: salesQuantitySnapshot.optional(),
+  })
+  .refine(singleSource, "Choose one valid catalog source");
+
 const storedLine = lineFields
   .extend({
     setSnapshot: setSnapshot.optional(),
     effectiveUnitNet: z.string().optional(),
+    unitSnapshot: salesQuantitySnapshot.optional(),
   })
   .refine(singleSource, "Choose one valid catalog source");
 
@@ -92,6 +102,7 @@ export const salesOrderDraftInput = draftFields.extend({
 export const salesOrderDraftParams = z.strictObject({ id: z.uuid() });
 
 export const salesOrderDraftPatch = draftFields.partial().extend({
+  lines: draftLines(projectedLine).optional(),
   expectedVersion: z.int().positive().max(2_147_483_647),
 });
 
@@ -102,6 +113,7 @@ export const salesOrderDraftSnapshot = draftFields.extend({
 });
 
 export const salesOrderDraftView = draftFields.extend({
+  lines: draftLines(projectedLine),
   id: z.uuid(),
   reference: z.string(),
   status: z.literal("draft"),

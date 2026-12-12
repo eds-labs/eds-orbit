@@ -868,6 +868,139 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       );
       expect(await db.financeShipment.count()).toBe(0);
     });
+    it("ships and returns exactly the physical base units of a carton delivery", async () => {
+      const prepared = await f.run(async (tx, s) => {
+        const tenant = { workspaceId: s.workspaceId, projectId: s.projectId };
+        const item = await sales.createStockItem(tx, s, {
+          sku: "AP08-SHIP-CARTON",
+          variant: "Standard",
+          location: "Test warehouse",
+          unit: "piece",
+        });
+        const { articleId } = await tx.financeStockItem.findUniqueOrThrow({
+          where: { id: item.id },
+        });
+        const unit = await tx.inventoryUnit.upsert({
+          where: { projectId_code: { projectId: s.projectId, code: "carton" } },
+          create: {
+            ...tenant,
+            code: "carton",
+            label: "Carton",
+            dimension: "package",
+          },
+          update: {},
+        });
+        await tx.inventoryArticleUnit.create({
+          data: {
+            ...tenant,
+            articleId,
+            unitCode: unit.code,
+            roles: ["sale"],
+            numerator: "10",
+            denominator: "1",
+          },
+        });
+        await sales.moveStock(tx, s, item.id, {
+          externalKey: randomUUID(),
+          kind: "receipt",
+          delta: 15,
+          reason: "Synthetic carton delivery",
+        });
+        const offer = await sales.createOffer(tx, s, {
+          companyId: f.companies.customerA!.id,
+          externalKey: randomUUID(),
+          revision: 1,
+          snapshot: {
+            businessType: "B2B",
+            currency: "EUR",
+            recipient: {
+              name: "Synthetic carton buyer",
+              address: "2 Test Road",
+              country: "US",
+            },
+            lines: [
+              {
+                itemId: item.id,
+                quantity: "1.5",
+                unitCode: "carton",
+                unitNet: "100",
+                taxBasisPoints: 1900,
+                description: "Carton",
+              },
+            ],
+          },
+        });
+        await sales.acceptOffer(tx, s, offer.id);
+        const order = await sales.createOrder(tx, s, offer.id);
+        const lineId = order.lines[0]!.id;
+        await sales.reserve(tx, s, order.id, {
+          externalKey: randomUUID(),
+          lines: [{ lineId, quantity: "1.5" }],
+        });
+        const delivery = await sales.deliver(tx, s, order.id, {
+          externalKey: randomUUID(),
+          deliveredOn: "2026-11-30",
+          lines: [{ lineId, quantity: "1.5" }],
+        });
+        return {
+          itemId: item.id,
+          orderId: order.id,
+          lineId,
+          deliveryId: delivery.id,
+        };
+      });
+      const { itemId, orderId, lineId, deliveryId } = prepared;
+      const input = {
+        externalKey: randomUUID(),
+        deliveryId,
+        carrier: carrier.id,
+        service: "test-parcel",
+        parcel: f.parcel,
+        lines: [{ lineId, quantity: 15 }],
+      };
+      await expect(
+        f.run((tx, s) =>
+          ship.createShipment(tx, s, {
+            ...input,
+            lines: [{ lineId, quantity: 16 }],
+          }),
+        ),
+      ).rejects.toMatchObject({ code: "SHIPMENT_QUANTITY_EXCEEDED" });
+      const shipment = await f.run((tx, s) =>
+        ship.createShipment(tx, s, input),
+      );
+      expect(shipment.lines).toEqual([{ lineId, quantity: 15 }]);
+      expect(
+        (await ship.bookShipment(f.scope(), shipment.id)).bookingState,
+      ).toBe("booked");
+      await f.run(async (tx, s) => {
+        const returned = await ship.createReturn(tx, s, shipment.id, {
+          externalKey: randomUUID(),
+          reason: "Synthetic carton return",
+          customerMessage: "Synthetic return approved",
+        });
+        await ship.receiveReturn(tx, s, returned.id);
+        await ship.receiveReturn(tx, s, returned.id);
+        expect(
+          await tx.financeStockItem.findUniqueOrThrow({
+            where: { id: itemId },
+          }),
+        ).toMatchObject({ onHand: 15, reserved: 0 });
+        const outcome = await sales.orderView(tx, s, orderId);
+        expect(outcome.lines[0]).toMatchObject({
+          delivered: "1.5",
+          outstanding: 0,
+        });
+      });
+      await expect(
+        f.run((tx) =>
+          tx.financeSaleLine.update({
+            where: { id: lineId },
+            data: { unitSnapshot: { numerator: "20" } },
+          }),
+        ),
+      ).rejects.toThrow("SALE_UNIT_SNAPSHOT_IMMUTABLE");
+    });
     it("keeps a completed nonstock article out of physical shipment creation", async () => {
       await f.run(async (tx, s) => {
         const article = await tx.inventoryArticle.create({

@@ -142,8 +142,8 @@ const sectionMetadata = {
     label: text("Positionen", "Line items"),
     icon: "details",
     description: text(
-      "Auftragspositionen mit reservierten, gelieferten und offenen Mengen je Position.",
-      "Order lines with reserved, delivered and outstanding quantities per line.",
+      "Auftragspositionen mit eingefrorener Verkaufseinheit, exaktem Faktor und Basismenge sowie reservierten, gelieferten und offenen Verkaufsmengen.",
+      "Order lines with frozen sales unit, exact factor and base quantity, plus reserved, delivered and outstanding sales quantities.",
     ),
     category: "table",
     permission: salesRead,
@@ -223,8 +223,8 @@ const draftComponents: readonly StudioComplexComponent[] = (
       id: salesOrderDraftLineEditorId,
       label: text("Auftragspositionen bearbeiten", "Edit order lines"),
       description: text(
-        "Mindestens eine Position mit Bezeichnung, Menge, Einheit, Preis und Steuer.",
-        "At least one line with description, quantity, unit, price and tax.",
+        "Verkaufsmenge, erlaubte Verkaufseinheit und Preis je Einheit bearbeiten. Faktor und buchbare Basismenge stammen aus der nativen Servervorschau.",
+        "Edit the sales quantity, eligible sales unit and price per unit. The native server preview supplies the factor and bookable base quantity.",
       ),
       category: "table",
       state: "shared",
@@ -234,8 +234,8 @@ const draftComponents: readonly StudioComplexComponent[] = (
       id: salesOrderDraftTotalsId,
       label: text("Auftragssummen", "Order totals"),
       description: text(
-        "Zeigt die berechneten Netto-, Steuer- und Bruttosummen des Auftrags.",
-        "Displays the calculated net, tax and gross totals of the order.",
+        "Zeigt die serverseitigen Netto-, Steuer- und Bruttosummen je kaufmännischer Verkaufsmenge.",
+        "Displays server-calculated order totals using commercial sales quantities.",
       ),
       category: "information",
       state: "none",

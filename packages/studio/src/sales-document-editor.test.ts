@@ -15,6 +15,7 @@ import {
   salesOrderDraftStandardLayout,
   salesOrderDraftTotalsId,
   salesOrderQuickStudioView,
+  salesOrderStudioComponentIds,
 } from "./sales-order-record.ts";
 
 const editors = [
@@ -161,5 +162,62 @@ describe("AP08.05 Sales document editor Studio registry", () => {
         ],
       })),
     );
+  });
+});
+
+describe("AP08.07 Commercial quantity Studio coverage", () => {
+  it("maps editor and frozen projection to their existing guarded components", () => {
+    const coverage = JSON.parse(
+      readFileSync(
+        new URL(
+          "../../../docs/erp/requirements/orbit-erp-ap08/studio-ap08.07-coverage.json",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    );
+    const views = [
+      {
+        view: salesOfferDetailStudioView,
+        ids: [salesOfferLineEditorId, salesOfferTotalsId],
+      },
+      ...[salesOrderDetailStudioView, salesOrderQuickStudioView].map(
+        (view) => ({
+          view,
+          ids: [
+            salesOrderStudioComponentIds.positions,
+            salesOrderDraftLineEditorId,
+            salesOrderDraftTotalsId,
+          ],
+        }),
+      ),
+    ];
+    expect(coverage.views).toMatchObject(
+      views.map(({ view, ids }) => ({
+        viewKey: view.key,
+        modes: view.modes,
+        components: ids,
+      })),
+    );
+    for (const { view, ids } of views) {
+      expect(
+        validateStudioLayout(view, view.standardLayout, "publish").ok,
+      ).toBe(true);
+      for (const id of ids) {
+        const readOnly = id === salesOrderStudioComponentIds.positions;
+        expect(
+          view.complexComponents.find((component) => component.id === id),
+        ).toMatchObject({
+          views: expect.arrayContaining([view.key]),
+          permission: readOnly ? "sales.read" : "sales.write",
+          preview: "synthetic",
+          description: {
+            en: expect.stringMatching(
+              /commercial sales quantit|sales quantity|frozen sales unit/u,
+            ),
+          },
+        });
+      }
+    }
   });
 });

@@ -56,7 +56,7 @@ import {
   salesLineTotalsInput,
   salesLineTotalsView,
 } from "../../../../../packages/schemas/src/sales-line.ts";
-import { salesLineTotals } from "./line-amounts.ts";
+import { previewSalesLines } from "./line-preview.ts";
 import { listSalesOrders } from "./order-list.ts";
 export const routes: RoutesContribution = ({ app, auth }) => {
   const b = "/api/projects/:projectId/finance";
@@ -274,8 +274,8 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     },
     (req, reply) => {
       reply.header("Cache-Control", "private, no-store");
-      return inFinance(auth, req, FINANCE_WRITE, async () =>
-        salesLineTotals(salesLineTotalsInput.parse(req.body)),
+      return inFinance(auth, req, FINANCE_WRITE, (tx, scope) =>
+        previewSalesLines(tx, scope, req.body),
       );
     },
   );
@@ -361,15 +361,35 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       sales.previewOrderOperations(tx, s, id(p)),
     );
   });
-  app.post(b + "/sales/orders/:id/reserve", (req) =>
-    inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
-      sales.reserve(tx, s, id(p), req.body),
-    ),
+  const { $schema: _reserve, ...reserveBody } = z.toJSONSchema(
+    sales.reserveInput,
+    { target: "draft-7", io: "input" },
   );
-  app.post(b + "/sales/orders/:id/deliver", (req) =>
-    inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
-      sales.deliver(tx, s, id(p), req.body),
-    ),
+  const { $schema: _delivery, ...deliveryBody } = z.toJSONSchema(
+    sales.deliveryInput,
+    { target: "draft-7", io: "input" },
+  );
+  app.post(
+    b + "/sales/orders/:id/reserve",
+    {
+      schema: { body: reserveBody },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req) =>
+      inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        sales.reserve(tx, s, id(p), req.body),
+      ),
+  );
+  app.post(
+    b + "/sales/orders/:id/deliver",
+    {
+      schema: { body: deliveryBody },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req) =>
+      inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        sales.deliver(tx, s, id(p), req.body),
+      ),
   );
   app.post(b + "/sales/orders/:id/cancel", (req) =>
     inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>

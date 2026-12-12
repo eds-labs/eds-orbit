@@ -125,6 +125,7 @@ const statusNames = {
   issued: { de: "Ausgestellt", en: "Issued" },
   not_invoiced: { de: "Ohne Rechnung", en: "No invoice" },
   not_posted: { de: "Übergabe offen", en: "Handoff pending" },
+  not_required: { de: "Kein Zahlbetrag", en: "No payment due" },
   partially_paid: { de: "Teilweise ausgeglichen", en: "Partly settled" },
   settled: { de: "Ausgeglichen", en: "Settled" },
 } satisfies Record<

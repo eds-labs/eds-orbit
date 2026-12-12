@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.07",
+  "module": "sales",
+  "flag": "ORBIT_STUDIO_SALES_WORKSPACES",
+  "layoutVersion": 2,
+  "views": [
+    {
+      "viewKey": "sales.offer.detail",
+      "modes": ["create", "edit"],
+      "standardLayout": "Existing native line editor and server totals",
+      "components": ["sales.offer.line-editor", "sales.offer.totals"]
+    },
+    {
+      "viewKey": "sales.order.detail",
+      "modes": ["view", "create", "edit"],
+      "standardLayout": "Existing detail tree with Positions",
+      "components": [
+        "sales.order.positions",
+        "sales.order.line-editor",
+        "sales.order.totals"
+      ]
+    },
+    {
+      "viewKey": "sales.order.quick",
+      "modes": ["view", "edit"],
+      "standardLayout": "Existing tabs with Positions",
+      "components": [
+        "sales.order.positions",
+        "sales.order.line-editor",
+        "sales.order.totals"
+      ]
+    }
+  ],
+  "bindings": [
+    {
+      "id": "commercialQuantityAndUnit",
+      "status": "editable",
+      "source": "Existing native position components under sales.write use exact decimal quantities and permitted Inventory sales units. Free positions use the entered unit."
+    },
+    {
+      "id": "conversionFactorAndBaseQuantity",
+      "status": "read-only",
+      "source": "The project-scoped line-totals preview resolves exact AP01 factors and returns bookable integer base quantities. Read views use the frozen Sales record snapshots."
+    },
+    {
+      "id": "commercialDocumentTotals",
+      "status": "read-only",
+      "source": "The existing Sales-owned line-totals calculation applies price, discount and tax per commercial sales unit."
+    },
+    {
+      "id": "salesOrderLineTable",
+      "status": "native",
+      "source": "Existing order Positions tables show frozen sales units, conversion basis and per-line commercial counters. The columns remain inside the registered Positions component."
+    },
+    {
+      "id": "saveReservationDeliveryAndInvoice",
+      "status": "protected",
+      "source": "Native Sales and Finance actions retain their role and project checks, quantity validation and booking rules."
+    },
+    {
+      "id": "absoluteInventoryQuantities",
+      "status": "dependency",
+      "source": "Inventory retains integer bookings. Catalog units and factors come from its AP01 contract."
+    }
+  ],
+  "compatibility": {
+    "layout": "View, component and table IDs stay stable. Existing profile/layout resolution and the native required-editor fallback apply.",
+    "legacy": "Legacy documents retain whole quantities and their recorded units. The renderer shows the conversion basis when the server provides it.",
+    "unregisteredSurfaces": "Existing native delivery and invoice records show captured sales units and conversion basis. This task adds no delivery or invoice Studio view."
+  },
+  "tests": [
+    "packages/studio/src/sales-document-editor.test.ts",
+    "packages/studio/src/sales-order-record.test.ts",
+    "apps/web/tests/ap08-sales-quantities.spec.ts"
+  ]
+}

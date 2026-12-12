@@ -274428,7 +274428,13 @@
                                 "unit": {
                                   "type": "string",
                                   "minLength": 1,
-                                  "maxLength": 32,
+                                  "maxLength": 160,
+                                  "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                },
+                                "unitCode": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 160,
                                   "pattern": "^[^\\x00-\\x1f\\x7f]*$"
                                 },
                                 "discountBasisPoints": {
@@ -274504,9 +274510,17 @@
                                   "maxLength": 160
                                 },
                                 "quantity": {
-                                  "type": "integer",
-                                  "exclusiveMinimum": 0,
-                                  "maximum": 1000000
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "exclusiveMinimum": 0,
+                                      "maximum": 1000000
+                                    },
+                                    {
+                                      "type": "string",
+                                      "pattern": "^[0-9]{1,10}(?:\\.[0-9]{1,6})?$"
+                                    }
+                                  ]
                                 },
                                 "unitNet": {
                                   "type": "string",
@@ -274809,7 +274823,13 @@
                                 "unit": {
                                   "type": "string",
                                   "minLength": 1,
-                                  "maxLength": 32,
+                                  "maxLength": 160,
+                                  "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                },
+                                "unitCode": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 160,
                                   "pattern": "^[^\\x00-\\x1f\\x7f]*$"
                                 },
                                 "discountBasisPoints": {
@@ -274885,9 +274905,17 @@
                                   "maxLength": 160
                                 },
                                 "quantity": {
-                                  "type": "integer",
-                                  "exclusiveMinimum": 0,
-                                  "maximum": 1000000
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "exclusiveMinimum": 0,
+                                      "maximum": 1000000
+                                    },
+                                    {
+                                      "type": "string",
+                                      "pattern": "^[0-9]{1,10}(?:\\.[0-9]{1,6})?$"
+                                    }
+                                  ]
                                 },
                                 "unitNet": {
                                   "type": "string",
@@ -275687,6 +275715,47 @@
                           "unit": {
                             "type": "string"
                           },
+                          "baseUnitCode": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 160,
+                            "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                          },
+                          "units": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "unitCode": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 160,
+                                  "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                },
+                                "baseUnitCode": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 160,
+                                  "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                },
+                                "numerator": {
+                                  "type": "string",
+                                  "pattern": "^[1-9][0-9]{0,17}$"
+                                },
+                                "denominator": {
+                                  "type": "string",
+                                  "pattern": "^[1-9][0-9]{0,17}$"
+                                }
+                              },
+                              "required": [
+                                "unitCode",
+                                "baseUnitCode",
+                                "numerator",
+                                "denominator"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
                           "location": {
                             "type": "string"
                           }
@@ -275719,6 +275788,47 @@
                           },
                           "unit": {
                             "type": "string"
+                          },
+                          "baseUnitCode": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 160,
+                            "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                          },
+                          "units": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "unitCode": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 160,
+                                  "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                },
+                                "baseUnitCode": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 160,
+                                  "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                },
+                                "numerator": {
+                                  "type": "string",
+                                  "pattern": "^[1-9][0-9]{0,17}$"
+                                },
+                                "denominator": {
+                                  "type": "string",
+                                  "pattern": "^[1-9][0-9]{0,17}$"
+                                }
+                              },
+                              "required": [
+                                "unitCode",
+                                "baseUnitCode",
+                                "numerator",
+                                "denominator"
+                              ],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [
@@ -275748,6 +275858,47 @@
                           },
                           "unit": {
                             "type": "string"
+                          },
+                          "baseUnitCode": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 160,
+                            "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                          },
+                          "units": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "unitCode": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 160,
+                                  "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                },
+                                "baseUnitCode": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 160,
+                                  "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                },
+                                "numerator": {
+                                  "type": "string",
+                                  "pattern": "^[1-9][0-9]{0,17}$"
+                                },
+                                "denominator": {
+                                  "type": "string",
+                                  "pattern": "^[1-9][0-9]{0,17}$"
+                                }
+                              },
+                              "required": [
+                                "unitCode",
+                                "baseUnitCode",
+                                "numerator",
+                                "denominator"
+                              ],
+                              "additionalProperties": false
+                            }
                           },
                           "locations": {
                             "type": "array",
@@ -275803,6 +275954,47 @@
                           "unit": {
                             "type": "string"
                           },
+                          "baseUnitCode": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 160,
+                            "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                          },
+                          "units": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "unitCode": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 160,
+                                  "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                },
+                                "baseUnitCode": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 160,
+                                  "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                },
+                                "numerator": {
+                                  "type": "string",
+                                  "pattern": "^[1-9][0-9]{0,17}$"
+                                },
+                                "denominator": {
+                                  "type": "string",
+                                  "pattern": "^[1-9][0-9]{0,17}$"
+                                }
+                              },
+                              "required": [
+                                "unitCode",
+                                "baseUnitCode",
+                                "numerator",
+                                "denominator"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
                           "location": {
                             "type": "string"
                           }
@@ -275835,6 +276027,47 @@
                           },
                           "unit": {
                             "type": "string"
+                          },
+                          "baseUnitCode": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 160,
+                            "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                          },
+                          "units": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "unitCode": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 160,
+                                  "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                },
+                                "baseUnitCode": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 160,
+                                  "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                },
+                                "numerator": {
+                                  "type": "string",
+                                  "pattern": "^[1-9][0-9]{0,17}$"
+                                },
+                                "denominator": {
+                                  "type": "string",
+                                  "pattern": "^[1-9][0-9]{0,17}$"
+                                }
+                              },
+                              "required": [
+                                "unitCode",
+                                "baseUnitCode",
+                                "numerator",
+                                "denominator"
+                              ],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [
@@ -275864,6 +276097,47 @@
                           },
                           "unit": {
                             "type": "string"
+                          },
+                          "baseUnitCode": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 160,
+                            "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                          },
+                          "units": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "unitCode": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 160,
+                                  "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                },
+                                "baseUnitCode": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 160,
+                                  "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                },
+                                "numerator": {
+                                  "type": "string",
+                                  "pattern": "^[1-9][0-9]{0,17}$"
+                                },
+                                "denominator": {
+                                  "type": "string",
+                                  "pattern": "^[1-9][0-9]{0,17}$"
+                                }
+                              },
+                              "required": [
+                                "unitCode",
+                                "baseUnitCode",
+                                "numerator",
+                                "denominator"
+                              ],
+                              "additionalProperties": false
+                            }
                           },
                           "locations": {
                             "type": "array",
@@ -276097,6 +276371,16 @@
                       "USDC"
                     ]
                   },
+                  "orderId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "offerId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
                   "lines": {
                     "maxItems": 100,
                     "type": "array",
@@ -276104,9 +276388,17 @@
                       "type": "object",
                       "properties": {
                         "quantity": {
-                          "type": "integer",
-                          "exclusiveMinimum": 0,
-                          "maximum": 1000000
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 1000000
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^[0-9]{1,10}(?:\\.[0-9]{1,6})?$"
+                            }
+                          ]
                         },
                         "unitNet": {
                           "type": "string",
@@ -276122,6 +276414,52 @@
                           "type": "integer",
                           "minimum": 0,
                           "maximum": 10000
+                        },
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "itemId": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "articleId": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "setLocation": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 160
+                        },
+                        "unit": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 160,
+                          "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                        },
+                        "unitCode": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 160,
+                          "pattern": "^[^\\x00-\\x1f\\x7f]*$"
                         }
                       },
                       "required": [
@@ -276191,6 +276529,51 @@
                           },
                           "effectiveUnitNet": {
                             "type": "string"
+                          },
+                          "unitSnapshot": {
+                            "type": "object",
+                            "properties": {
+                              "unitCode": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 160,
+                                "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                              },
+                              "baseUnitCode": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 160,
+                                "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                              },
+                              "numerator": {
+                                "type": "string",
+                                "pattern": "^[1-9][0-9]{0,17}$"
+                              },
+                              "denominator": {
+                                "type": "string",
+                                "pattern": "^[1-9][0-9]{0,17}$"
+                              },
+                              "baseQuantity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 2147483647
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "unitCode",
+                              "baseUnitCode",
+                              "numerator",
+                              "denominator",
+                              "baseQuantity"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -276275,6 +276658,51 @@
                           },
                           "effectiveUnitNet": {
                             "type": "string"
+                          },
+                          "unitSnapshot": {
+                            "type": "object",
+                            "properties": {
+                              "unitCode": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 160,
+                                "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                              },
+                              "baseUnitCode": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 160,
+                                "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                              },
+                              "numerator": {
+                                "type": "string",
+                                "pattern": "^[1-9][0-9]{0,17}$"
+                              },
+                              "denominator": {
+                                "type": "string",
+                                "pattern": "^[1-9][0-9]{0,17}$"
+                              },
+                              "baseQuantity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 2147483647
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "unitCode",
+                              "baseUnitCode",
+                              "numerator",
+                              "denominator",
+                              "baseQuantity"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -276591,9 +277019,17 @@
                       "type": "object",
                       "properties": {
                         "quantity": {
-                          "type": "integer",
-                          "exclusiveMinimum": 0,
-                          "maximum": 1000000
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 1000000
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^[0-9]{1,10}(?:\\.[0-9]{1,6})?$"
+                            }
+                          ]
                         },
                         "unitNet": {
                           "type": "string",
@@ -276624,7 +277060,13 @@
                         "unit": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 32,
+                          "maxLength": 160,
+                          "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                        },
+                        "unitCode": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 160,
                           "pattern": "^[^\\x00-\\x1f\\x7f]*$"
                         },
                         "itemId": {
@@ -276844,9 +277286,17 @@
                         "type": "object",
                         "properties": {
                           "quantity": {
-                            "type": "integer",
-                            "exclusiveMinimum": 0,
-                            "maximum": 1000000
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "exclusiveMinimum": 0,
+                                "maximum": 1000000
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[0-9]{1,10}(?:\\.[0-9]{1,6})?$"
+                              }
+                            ]
                           },
                           "unitNet": {
                             "type": "string",
@@ -276877,7 +277327,13 @@
                           "unit": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 32,
+                            "maxLength": 160,
+                            "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                          },
+                          "unitCode": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 160,
                             "pattern": "^[^\\x00-\\x1f\\x7f]*$"
                           },
                           "itemId": {
@@ -276971,6 +277427,51 @@
                             "enum": [
                               "manual"
                             ]
+                          },
+                          "unitSnapshot": {
+                            "type": "object",
+                            "properties": {
+                              "unitCode": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 160,
+                                "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                              },
+                              "baseUnitCode": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 160,
+                                "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                              },
+                              "numerator": {
+                                "type": "string",
+                                "pattern": "^[1-9][0-9]{0,17}$"
+                              },
+                              "denominator": {
+                                "type": "string",
+                                "pattern": "^[1-9][0-9]{0,17}$"
+                              },
+                              "baseQuantity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 2147483647
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "unitCode",
+                              "baseUnitCode",
+                              "numerator",
+                              "denominator",
+                              "baseQuantity"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -277041,6 +277542,51 @@
                               },
                               "effectiveUnitNet": {
                                 "type": "string"
+                              },
+                              "unitSnapshot": {
+                                "type": "object",
+                                "properties": {
+                                  "unitCode": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 160,
+                                    "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                  },
+                                  "baseUnitCode": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 160,
+                                    "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                  },
+                                  "numerator": {
+                                    "type": "string",
+                                    "pattern": "^[1-9][0-9]{0,17}$"
+                                  },
+                                  "denominator": {
+                                    "type": "string",
+                                    "pattern": "^[1-9][0-9]{0,17}$"
+                                  },
+                                  "baseQuantity": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 2147483647
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "unitCode",
+                                  "baseUnitCode",
+                                  "numerator",
+                                  "denominator",
+                                  "baseQuantity"
+                                ],
+                                "additionalProperties": false
                               }
                             },
                             "required": [
@@ -277190,9 +277736,17 @@
                         "type": "object",
                         "properties": {
                           "quantity": {
-                            "type": "integer",
-                            "exclusiveMinimum": 0,
-                            "maximum": 1000000
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "exclusiveMinimum": 0,
+                                "maximum": 1000000
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[0-9]{1,10}(?:\\.[0-9]{1,6})?$"
+                              }
+                            ]
                           },
                           "unitNet": {
                             "type": "string",
@@ -277223,7 +277777,13 @@
                           "unit": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 32,
+                            "maxLength": 160,
+                            "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                          },
+                          "unitCode": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 160,
                             "pattern": "^[^\\x00-\\x1f\\x7f]*$"
                           },
                           "itemId": {
@@ -277317,6 +277877,51 @@
                             "enum": [
                               "manual"
                             ]
+                          },
+                          "unitSnapshot": {
+                            "type": "object",
+                            "properties": {
+                              "unitCode": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 160,
+                                "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                              },
+                              "baseUnitCode": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 160,
+                                "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                              },
+                              "numerator": {
+                                "type": "string",
+                                "pattern": "^[1-9][0-9]{0,17}$"
+                              },
+                              "denominator": {
+                                "type": "string",
+                                "pattern": "^[1-9][0-9]{0,17}$"
+                              },
+                              "baseQuantity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 2147483647
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "unitCode",
+                              "baseUnitCode",
+                              "numerator",
+                              "denominator",
+                              "baseQuantity"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -277387,6 +277992,51 @@
                               },
                               "effectiveUnitNet": {
                                 "type": "string"
+                              },
+                              "unitSnapshot": {
+                                "type": "object",
+                                "properties": {
+                                  "unitCode": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 160,
+                                    "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                  },
+                                  "baseUnitCode": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 160,
+                                    "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                  },
+                                  "numerator": {
+                                    "type": "string",
+                                    "pattern": "^[1-9][0-9]{0,17}$"
+                                  },
+                                  "denominator": {
+                                    "type": "string",
+                                    "pattern": "^[1-9][0-9]{0,17}$"
+                                  },
+                                  "baseQuantity": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 2147483647
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "unitCode",
+                                  "baseUnitCode",
+                                  "numerator",
+                                  "denominator",
+                                  "baseQuantity"
+                                ],
+                                "additionalProperties": false
                               }
                             },
                             "required": [
@@ -277744,9 +278394,17 @@
                         "type": "object",
                         "properties": {
                           "quantity": {
-                            "type": "integer",
-                            "exclusiveMinimum": 0,
-                            "maximum": 1000000
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "exclusiveMinimum": 0,
+                                "maximum": 1000000
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[0-9]{1,10}(?:\\.[0-9]{1,6})?$"
+                              }
+                            ]
                           },
                           "unitNet": {
                             "type": "string",
@@ -277777,7 +278435,13 @@
                           "unit": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 32,
+                            "maxLength": 160,
+                            "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                          },
+                          "unitCode": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 160,
                             "pattern": "^[^\\x00-\\x1f\\x7f]*$"
                           },
                           "itemId": {
@@ -277871,6 +278535,51 @@
                             "enum": [
                               "manual"
                             ]
+                          },
+                          "unitSnapshot": {
+                            "type": "object",
+                            "properties": {
+                              "unitCode": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 160,
+                                "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                              },
+                              "baseUnitCode": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 160,
+                                "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                              },
+                              "numerator": {
+                                "type": "string",
+                                "pattern": "^[1-9][0-9]{0,17}$"
+                              },
+                              "denominator": {
+                                "type": "string",
+                                "pattern": "^[1-9][0-9]{0,17}$"
+                              },
+                              "baseQuantity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 2147483647
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "unitCode",
+                              "baseUnitCode",
+                              "numerator",
+                              "denominator",
+                              "baseQuantity"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -277941,6 +278650,51 @@
                               },
                               "effectiveUnitNet": {
                                 "type": "string"
+                              },
+                              "unitSnapshot": {
+                                "type": "object",
+                                "properties": {
+                                  "unitCode": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 160,
+                                    "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                  },
+                                  "baseUnitCode": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 160,
+                                    "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                  },
+                                  "numerator": {
+                                    "type": "string",
+                                    "pattern": "^[1-9][0-9]{0,17}$"
+                                  },
+                                  "denominator": {
+                                    "type": "string",
+                                    "pattern": "^[1-9][0-9]{0,17}$"
+                                  },
+                                  "baseQuantity": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 2147483647
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "unitCode",
+                                  "baseUnitCode",
+                                  "numerator",
+                                  "denominator",
+                                  "baseQuantity"
+                                ],
+                                "additionalProperties": false
                               }
                             },
                             "required": [
@@ -278090,9 +278844,17 @@
                         "type": "object",
                         "properties": {
                           "quantity": {
-                            "type": "integer",
-                            "exclusiveMinimum": 0,
-                            "maximum": 1000000
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "exclusiveMinimum": 0,
+                                "maximum": 1000000
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[0-9]{1,10}(?:\\.[0-9]{1,6})?$"
+                              }
+                            ]
                           },
                           "unitNet": {
                             "type": "string",
@@ -278123,7 +278885,13 @@
                           "unit": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 32,
+                            "maxLength": 160,
+                            "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                          },
+                          "unitCode": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 160,
                             "pattern": "^[^\\x00-\\x1f\\x7f]*$"
                           },
                           "itemId": {
@@ -278217,6 +278985,51 @@
                             "enum": [
                               "manual"
                             ]
+                          },
+                          "unitSnapshot": {
+                            "type": "object",
+                            "properties": {
+                              "unitCode": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 160,
+                                "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                              },
+                              "baseUnitCode": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 160,
+                                "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                              },
+                              "numerator": {
+                                "type": "string",
+                                "pattern": "^[1-9][0-9]{0,17}$"
+                              },
+                              "denominator": {
+                                "type": "string",
+                                "pattern": "^[1-9][0-9]{0,17}$"
+                              },
+                              "baseQuantity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 2147483647
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "unitCode",
+                              "baseUnitCode",
+                              "numerator",
+                              "denominator",
+                              "baseQuantity"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -278287,6 +279100,51 @@
                               },
                               "effectiveUnitNet": {
                                 "type": "string"
+                              },
+                              "unitSnapshot": {
+                                "type": "object",
+                                "properties": {
+                                  "unitCode": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 160,
+                                    "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                  },
+                                  "baseUnitCode": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 160,
+                                    "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                  },
+                                  "numerator": {
+                                    "type": "string",
+                                    "pattern": "^[1-9][0-9]{0,17}$"
+                                  },
+                                  "denominator": {
+                                    "type": "string",
+                                    "pattern": "^[1-9][0-9]{0,17}$"
+                                  },
+                                  "baseQuantity": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 2147483647
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "unitCode",
+                                  "baseUnitCode",
+                                  "numerator",
+                                  "denominator",
+                                  "baseQuantity"
+                                ],
+                                "additionalProperties": false
                               }
                             },
                             "required": [
@@ -278621,9 +279479,17 @@
                       "type": "object",
                       "properties": {
                         "quantity": {
-                          "type": "integer",
-                          "exclusiveMinimum": 0,
-                          "maximum": 1000000
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 1000000
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^[0-9]{1,10}(?:\\.[0-9]{1,6})?$"
+                            }
+                          ]
                         },
                         "unitNet": {
                           "type": "string",
@@ -278654,7 +279520,13 @@
                         "unit": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 32,
+                          "maxLength": 160,
+                          "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                        },
+                        "unitCode": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 160,
                           "pattern": "^[^\\x00-\\x1f\\x7f]*$"
                         },
                         "itemId": {
@@ -278748,6 +279620,51 @@
                           "enum": [
                             "manual"
                           ]
+                        },
+                        "unitSnapshot": {
+                          "type": "object",
+                          "properties": {
+                            "unitCode": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 160,
+                              "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                            },
+                            "baseUnitCode": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 160,
+                              "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                            },
+                            "numerator": {
+                              "type": "string",
+                              "pattern": "^[1-9][0-9]{0,17}$"
+                            },
+                            "denominator": {
+                              "type": "string",
+                              "pattern": "^[1-9][0-9]{0,17}$"
+                            },
+                            "baseQuantity": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 2147483647
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "unitCode",
+                            "baseUnitCode",
+                            "numerator",
+                            "denominator",
+                            "baseQuantity"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -278878,9 +279795,17 @@
                         "type": "object",
                         "properties": {
                           "quantity": {
-                            "type": "integer",
-                            "exclusiveMinimum": 0,
-                            "maximum": 1000000
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "exclusiveMinimum": 0,
+                                "maximum": 1000000
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[0-9]{1,10}(?:\\.[0-9]{1,6})?$"
+                              }
+                            ]
                           },
                           "unitNet": {
                             "type": "string",
@@ -278911,7 +279836,13 @@
                           "unit": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 32,
+                            "maxLength": 160,
+                            "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                          },
+                          "unitCode": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 160,
                             "pattern": "^[^\\x00-\\x1f\\x7f]*$"
                           },
                           "itemId": {
@@ -279005,6 +279936,51 @@
                             "enum": [
                               "manual"
                             ]
+                          },
+                          "unitSnapshot": {
+                            "type": "object",
+                            "properties": {
+                              "unitCode": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 160,
+                                "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                              },
+                              "baseUnitCode": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 160,
+                                "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                              },
+                              "numerator": {
+                                "type": "string",
+                                "pattern": "^[1-9][0-9]{0,17}$"
+                              },
+                              "denominator": {
+                                "type": "string",
+                                "pattern": "^[1-9][0-9]{0,17}$"
+                              },
+                              "baseQuantity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 2147483647
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "unitCode",
+                              "baseUnitCode",
+                              "numerator",
+                              "denominator",
+                              "baseQuantity"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -279075,6 +280051,51 @@
                               },
                               "effectiveUnitNet": {
                                 "type": "string"
+                              },
+                              "unitSnapshot": {
+                                "type": "object",
+                                "properties": {
+                                  "unitCode": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 160,
+                                    "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                  },
+                                  "baseUnitCode": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 160,
+                                    "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                  },
+                                  "numerator": {
+                                    "type": "string",
+                                    "pattern": "^[1-9][0-9]{0,17}$"
+                                  },
+                                  "denominator": {
+                                    "type": "string",
+                                    "pattern": "^[1-9][0-9]{0,17}$"
+                                  },
+                                  "baseQuantity": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 2147483647
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "unitCode",
+                                  "baseUnitCode",
+                                  "numerator",
+                                  "denominator",
+                                  "baseQuantity"
+                                ],
+                                "additionalProperties": false
                               }
                             },
                             "required": [
@@ -279224,9 +280245,17 @@
                         "type": "object",
                         "properties": {
                           "quantity": {
-                            "type": "integer",
-                            "exclusiveMinimum": 0,
-                            "maximum": 1000000
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "exclusiveMinimum": 0,
+                                "maximum": 1000000
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[0-9]{1,10}(?:\\.[0-9]{1,6})?$"
+                              }
+                            ]
                           },
                           "unitNet": {
                             "type": "string",
@@ -279257,7 +280286,13 @@
                           "unit": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 32,
+                            "maxLength": 160,
+                            "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                          },
+                          "unitCode": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 160,
                             "pattern": "^[^\\x00-\\x1f\\x7f]*$"
                           },
                           "itemId": {
@@ -279351,6 +280386,51 @@
                             "enum": [
                               "manual"
                             ]
+                          },
+                          "unitSnapshot": {
+                            "type": "object",
+                            "properties": {
+                              "unitCode": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 160,
+                                "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                              },
+                              "baseUnitCode": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 160,
+                                "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                              },
+                              "numerator": {
+                                "type": "string",
+                                "pattern": "^[1-9][0-9]{0,17}$"
+                              },
+                              "denominator": {
+                                "type": "string",
+                                "pattern": "^[1-9][0-9]{0,17}$"
+                              },
+                              "baseQuantity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 2147483647
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "unitCode",
+                              "baseUnitCode",
+                              "numerator",
+                              "denominator",
+                              "baseQuantity"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -279421,6 +280501,51 @@
                               },
                               "effectiveUnitNet": {
                                 "type": "string"
+                              },
+                              "unitSnapshot": {
+                                "type": "object",
+                                "properties": {
+                                  "unitCode": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 160,
+                                    "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                  },
+                                  "baseUnitCode": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 160,
+                                    "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                  },
+                                  "numerator": {
+                                    "type": "string",
+                                    "pattern": "^[1-9][0-9]{0,17}$"
+                                  },
+                                  "denominator": {
+                                    "type": "string",
+                                    "pattern": "^[1-9][0-9]{0,17}$"
+                                  },
+                                  "baseQuantity": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 2147483647
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "unitCode",
+                                  "baseUnitCode",
+                                  "numerator",
+                                  "denominator",
+                                  "baseQuantity"
+                                ],
+                                "additionalProperties": false
                               }
                             },
                             "required": [
@@ -279851,6 +280976,7 @@
                             "enum": [
                               "unavailable",
                               "not_invoiced",
+                              "not_required",
                               "not_posted",
                               "open",
                               "partially_paid",
@@ -280027,6 +281153,7 @@
                             "enum": [
                               "unavailable",
                               "not_invoiced",
+                              "not_required",
                               "not_posted",
                               "open",
                               "partially_paid",
@@ -281012,6 +282139,118 @@
       "post": {
         "operationId": "POST__api_projects__projectId_finance_sales_orders__id_reserve",
         "summary": "/api/projects/:projectId/finance/sales/orders/:id/reserve",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "externalKey": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 160
+                      },
+                      "lines": {
+                        "minItems": 1,
+                        "maxItems": 100,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "lineId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "quantity": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 1000000
+                                },
+                                {
+                                  "type": "string",
+                                  "pattern": "^[0-9]{1,10}(?:\\.[0-9]{1,6})?$"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "lineId",
+                            "quantity"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "externalKey",
+                      "lines"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "externalKey": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 160
+                      },
+                      "mode": {
+                        "type": "string",
+                        "enum": [
+                          "target"
+                        ]
+                      },
+                      "lines": {
+                        "minItems": 1,
+                        "maxItems": 100,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "lineId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "quantity": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 1000000
+                            },
+                            "expectedReserved": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 1000000
+                            }
+                          },
+                          "required": [
+                            "lineId",
+                            "quantity",
+                            "expectedReserved"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "externalKey",
+                      "mode",
+                      "lines"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          }
+        },
         "parameters": [
           {
             "schema": {
@@ -281242,6 +282481,158 @@
       "post": {
         "operationId": "POST__api_projects__projectId_finance_sales_orders__id_deliver",
         "summary": "/api/projects/:projectId/finance/sales/orders/:id/deliver",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "externalKey": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "deliveredOn": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  "lines": {
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "lineId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "quantity": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 1000000
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^[0-9]{1,10}(?:\\.[0-9]{1,6})?$"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "lineId",
+                        "quantity"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "destination": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "delivery",
+                          "pickup",
+                          "service"
+                        ]
+                      },
+                      "country": {
+                        "type": "string",
+                        "pattern": "^[A-Z]{2}$"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "country"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "transport": {
+                    "type": "object",
+                    "properties": {
+                      "mode": {
+                        "type": "string",
+                        "enum": [
+                          "road",
+                          "rail",
+                          "air",
+                          "sea",
+                          "inland_waterway"
+                        ]
+                      },
+                      "packaging": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 250
+                      },
+                      "condition": {
+                        "type": "string",
+                        "enum": [
+                          "normal",
+                          "damaged",
+                          "defective"
+                        ]
+                      },
+                      "carrier": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9_-]{1,50}$"
+                      },
+                      "service": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 250
+                      },
+                      "weightGrams": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 70000
+                      },
+                      "lengthMm": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 3000
+                      },
+                      "widthMm": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 3000
+                      },
+                      "heightMm": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 3000
+                      }
+                    },
+                    "required": [
+                      "mode",
+                      "packaging",
+                      "condition",
+                      "carrier",
+                      "service",
+                      "weightGrams",
+                      "lengthMm",
+                      "widthMm",
+                      "heightMm"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "externalKey",
+                  "deliveredOn",
+                  "lines"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "parameters": [
           {
             "schema": {
@@ -406175,9 +407566,62 @@
                             "type": "string"
                           },
                           "quantity": {
-                            "type": "integer",
-                            "exclusiveMinimum": 0,
-                            "maximum": 9007199254740991
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "exclusiveMinimum": 0,
+                                "maximum": 1000000
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[0-9]{1,10}(?:\\.[0-9]{1,6})?$"
+                              }
+                            ]
+                          },
+                          "unitSnapshot": {
+                            "type": "object",
+                            "properties": {
+                              "unitCode": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 160,
+                                "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                              },
+                              "baseUnitCode": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 160,
+                                "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                              },
+                              "numerator": {
+                                "type": "string",
+                                "pattern": "^[1-9][0-9]{0,17}$"
+                              },
+                              "denominator": {
+                                "type": "string",
+                                "pattern": "^[1-9][0-9]{0,17}$"
+                              },
+                              "baseQuantity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 2147483647
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "unitCode",
+                              "baseUnitCode",
+                              "numerator",
+                              "denominator",
+                              "baseQuantity"
+                            ],
+                            "additionalProperties": false
                           },
                           "unitNet": {
                             "type": "string"
@@ -406204,24 +407648,56 @@
                             "maximum": 10000
                           },
                           "reserved": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9999999999
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[0-9]{1,10}(?:\\.[0-9]{1,6})?$"
+                              }
+                            ]
                           },
                           "delivered": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9999999999
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[0-9]{1,10}(?:\\.[0-9]{1,6})?$"
+                              }
+                            ]
                           },
                           "canceled": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9999999999
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[0-9]{1,10}(?:\\.[0-9]{1,6})?$"
+                              }
+                            ]
                           },
                           "outstanding": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9999999999
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[0-9]{1,10}(?:\\.[0-9]{1,6})?$"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -406676,9 +408152,62 @@
                             "type": "string"
                           },
                           "quantity": {
-                            "type": "integer",
-                            "exclusiveMinimum": 0,
-                            "maximum": 9007199254740991
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "exclusiveMinimum": 0,
+                                "maximum": 1000000
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[0-9]{1,10}(?:\\.[0-9]{1,6})?$"
+                              }
+                            ]
+                          },
+                          "unitSnapshot": {
+                            "type": "object",
+                            "properties": {
+                              "unitCode": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 160,
+                                "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                              },
+                              "baseUnitCode": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 160,
+                                "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                              },
+                              "numerator": {
+                                "type": "string",
+                                "pattern": "^[1-9][0-9]{0,17}$"
+                              },
+                              "denominator": {
+                                "type": "string",
+                                "pattern": "^[1-9][0-9]{0,17}$"
+                              },
+                              "baseQuantity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 2147483647
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "unitCode",
+                              "baseUnitCode",
+                              "numerator",
+                              "denominator",
+                              "baseQuantity"
+                            ],
+                            "additionalProperties": false
                           },
                           "unitNet": {
                             "type": "string"
@@ -406705,24 +408234,56 @@
                             "maximum": 10000
                           },
                           "reserved": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9999999999
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[0-9]{1,10}(?:\\.[0-9]{1,6})?$"
+                              }
+                            ]
                           },
                           "delivered": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9999999999
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[0-9]{1,10}(?:\\.[0-9]{1,6})?$"
+                              }
+                            ]
                           },
                           "canceled": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9999999999
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[0-9]{1,10}(?:\\.[0-9]{1,6})?$"
+                              }
+                            ]
                           },
                           "outstanding": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9999999999
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[0-9]{1,10}(?:\\.[0-9]{1,6})?$"
+                              }
+                            ]
                           }
                         },
                         "required": [

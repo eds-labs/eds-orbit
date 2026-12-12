@@ -1,3 +1,4 @@
+import type { SalesQuantity } from "../../../../../packages/module-contracts/src/sales-quantities.ts";
 import { z } from "zod";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
@@ -5,7 +6,12 @@ import { isErpCountryCode } from "../../../../../packages/module-contracts/src/c
 import type { SetSnapshot } from "../../../../../packages/schemas/src/inventory-bundles.ts";
 import { DomainError } from "../../shared.ts";
 import { salesDocumentAddresses } from "../../../../../packages/schemas/src/sales-document-addresses.ts";
-import { fulfilmentPositions, storedSetSnapshot } from "./set-fulfilment.ts";
+import {
+  fulfilmentPositions,
+  shipmentLineQuantity,
+  storedSalesUnitSnapshot,
+  storedSetSnapshot,
+} from "./set-fulfilment.ts";
 
 export const saleDestination = z.strictObject({
   kind: z.enum(["delivery", "pickup", "service"]),
@@ -69,6 +75,7 @@ type RegulatoryLine = {
   itemId?: string | null;
   setVersionId?: string | null;
   setSnapshot: unknown;
+  unitSnapshot?: unknown;
 };
 
 type RegulatoryItem = {
@@ -92,7 +99,8 @@ function frozenSet(line: RegulatoryLine): SetSnapshot | null {
 export async function regulatoryItems(
   tx: DbTx,
   s: Scope,
-  positions: Array<{ line: RegulatoryLine; quantity: number }>,
+  positions: Array<{ line: RegulatoryLine; quantity: SalesQuantity }>,
+  stockQuantityUnit: "commercial" | "base" = "commercial",
 ): Promise<RegulatoryItem[]> {
   const where = { workspaceId: s.workspaceId, projectId: s.projectId };
   const stockIds = [
@@ -136,10 +144,17 @@ export async function regulatoryItems(
       set?.articleId ?? stockItem?.articleId ?? line.articleId?.toLowerCase();
     if (!articleId) return [];
     const article = articlesById.get(articleId);
-    const unit = stockItem?.unit ?? article?.baseUnitCode ?? article?.unit;
+    const storedUnit = storedSalesUnitSnapshot(line);
+    const unit = stockItem
+      ? (storedUnit?.baseUnitCode ?? stockItem.unit)
+      : (storedUnit?.unitCode ?? article?.baseUnitCode ?? article?.unit);
+    const regulatoryQuantity =
+      stockItem && stockQuantityUnit === "commercial"
+        ? shipmentLineQuantity({ ...line, itemId: stockItem.id }, quantity)
+        : quantity;
     const parent: RegulatoryItem = {
       articleId,
-      quantity: String(quantity),
+      quantity: String(regulatoryQuantity),
       ...(unit ? { unit } : {}),
       ...(set ? { setVersionId: set.versionId } : {}),
     };

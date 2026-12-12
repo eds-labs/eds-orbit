@@ -450,9 +450,17 @@ describe.skipIf(
           where: { shipmentId: a.shipmentId! },
         }),
       ).toBe(2);
+      const orderLines = await tx.financeSaleLine.findMany({
+        where: { orderId: o.id },
+        select: { delivered: true, reserved: true, canceled: true },
+      });
       expect(
-        await tx.financeSaleLine.findMany({ where: { orderId: o.id } }),
-      ).toMatchObject([{ delivered: 2, reserved: 0, canceled: 0 }]);
+        orderLines.map(({ delivered, reserved, canceled }) => ({
+          delivered: delivered.toString(),
+          reserved: reserved.toString(),
+          canceled: canceled.toString(),
+        })),
+      ).toEqual([{ delivered: "2", reserved: "0", canceled: "0" }]);
       expect(await tx.financeStockMovement.count()).toBe(before.movementCount);
       expect(await tx.purchasingReceipt.count()).toBe(before.receiptCount);
       expect(

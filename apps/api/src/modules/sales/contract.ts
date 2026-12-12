@@ -35,9 +35,23 @@ import { actorScope } from "../../platform/tenancy/member-scope.ts";
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
 import { authorize } from "../../platform/tenancy/permissions.ts";
 import { READ } from "./permissions.ts";
-import { storedSetSnapshot } from "./set-fulfilment.ts";
+import {
+  fulfilmentPositions,
+  shipmentLineQuantity,
+  storedSetSnapshot,
+} from "./set-fulfilment.ts";
+import { salesLineQuantity } from "../../../../../packages/schemas/src/sales-line.ts";
+import { wholeSalesQuantity } from "../../../../../packages/module-contracts/src/sales-quantities.ts";
 import { regulatoryItems } from "./operations-context.ts";
-export { fulfilmentPositions } from "./set-fulfilment.ts";
+export { fulfilmentPositions, shipmentLineQuantity } from "./set-fulfilment.ts";
+
+/** Logistics has already stored physical quantity for stock and whole sets for bundles. */
+export function shipmentStockMovements(
+  line: Parameters<typeof fulfilmentPositions>[0],
+  quantity: number,
+) {
+  return fulfilmentPositions({ ...line, unitSnapshot: null }, quantity);
+}
 export { regulatoryItems, saleDestination } from "./operations-context.ts";
 async function readReference(tx: DbTx, s: Scope) {
   await requireModule(tx, s);
@@ -46,7 +60,7 @@ async function readReference(tx: DbTx, s: Scope) {
   authorize(moduleScope(actor, "sales"), READ);
 }
 const recordedPositions = z.array(
-  z.object({ lineId: z.uuid(), quantity: z.int().positive() }),
+  z.object({ lineId: z.uuid(), quantity: salesLineQuantity }),
 );
 
 function bundlePick(
@@ -89,7 +103,13 @@ async function physicalPositions(
           id: { in: lineIds },
           OR: [{ itemId: { not: null } }, { setVersionId: { not: null } }],
         },
-        select: { id: true, orderId: true, itemId: true, setSnapshot: true },
+        select: {
+          id: true,
+          orderId: true,
+          itemId: true,
+          setSnapshot: true,
+          unitSnapshot: true,
+        },
       })
     : [];
   const physicalByLine = new Map(rows.map((row) => [row.id, row]));
@@ -99,8 +119,9 @@ async function physicalPositions(
     for (const { lineId, quantity } of lines) {
       const row = physicalByLine.get(lineId.toLowerCase());
       if (!row || row.orderId !== deliveries[index]!.orderId) continue;
-      shippable.push({ lineId: row.id, quantity });
-      const pick = bundlePick(row, quantity);
+      const physical = shipmentLineQuantity(row, quantity);
+      shippable.push({ lineId: row.id, quantity: physical });
+      const pick = bundlePick(row, physical);
       if (pick) setPicking.push(pick);
     }
     return { shippable, setPicking };
@@ -158,20 +179,23 @@ export async function shipmentRegulatoryItems(
       itemId: true,
       setSnapshot: true,
       setVersionId: true,
+      unitSnapshot: true,
     },
   });
   const selected = positions.map(({ lineId, quantity }) => {
     const line = lines.find(({ id }) => id === lineId);
+    const delivered = known.get(lineId);
     if (
       !line ||
-      quantity > (known.get(lineId) ?? 0) ||
-      (!line.itemId && !line.setSnapshot)
+      delivered === undefined ||
+      (!line.itemId && !line.setSnapshot) ||
+      quantity > shipmentLineQuantity(line, delivered)
     )
       throw new DomainError("SHIPMENT_LINE_NOT_PHYSICAL", 409);
     return { line, quantity };
   });
   return {
-    items: await regulatoryItems(tx, s, selected),
+    items: await regulatoryItems(tx, s, selected, "base"),
     destination: delivery.destination,
   };
 }
@@ -259,7 +283,8 @@ export async function listReservedBundlePicks(tx: DbTx, s: Scope) {
     orders.map((order) => [order.id, order.externalKey]),
   );
   return lines.flatMap((line) => {
-    const pick = bundlePick(line, line.reserved);
+    const reserved = wholeSalesQuantity(line.reserved);
+    const pick = reserved === null ? null : bundlePick(line, reserved);
     const orderKey = orderKeys.get(line.orderId);
     return pick && orderKey
       ? [{ ...pick, orderKey, name: line.articleName ?? line.description }]

@@ -25,6 +25,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
     let primaryCustomer: string;
     let siblingCustomer: string;
     let salesEntitled = true;
+    let inventoryEntitled = false;
     const draftPath = "/finance/sales/order-drafts";
 
     function request(
@@ -100,7 +101,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       app = await buildServer();
       setEntitlementsResolver(() => ({
         ...defaultEntitlements(),
-        modulesAllowed: new Set(salesEntitled ? ["sales"] : []),
+        modulesAllowed: new Set([
+          ...(salesEntitled ? ["sales"] : []),
+          ...(inventoryEntitled ? ["inventory"] : []),
+        ]),
       }));
       for (const [index, person] of (["owner", "viewer"] as const).entries()) {
         const email = `ap08-draft-${randomUUID()}@example.invalid`;
@@ -436,6 +440,267 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         nonstockArticles: [],
         setArticles: [],
       });
+    });
+
+    it("keeps fractions and frozen catalog factors exact in draft, preview and save", async () => {
+      vi.stubEnv("ORBIT_INVENTORY", "true");
+      inventoryEntitled = true;
+      const tenant = { workspaceId, projectId };
+      try {
+        await authDb.organizationModule.create({
+          data: {
+            workspaceId,
+            moduleId: "inventory",
+            enabled: true,
+            changedBy: users.get("owner")!.id,
+          },
+        });
+        const item = await scoped(workspaceId, projectId, async (tx) => {
+          await tx.projectModule.create({
+            data: {
+              ...tenant,
+              moduleId: "inventory",
+              moduleVersion: "1.0.0",
+              enabled: true,
+            },
+          });
+          await tx.inventoryUnit.createMany({
+            data: [
+              {
+                ...tenant,
+                code: "piece",
+                label: "Piece",
+                dimension: "count",
+                factorNumerator: "1",
+                factorDenominator: "1",
+              },
+              {
+                ...tenant,
+                code: "carton",
+                label: "Carton",
+                dimension: "package",
+              },
+              {
+                ...tenant,
+                code: "pallet",
+                label: "Pallet",
+                dimension: "package",
+              },
+            ],
+          });
+          const article = await tx.inventoryArticle.create({
+            data: {
+              ...tenant,
+              id: randomUUID(),
+              sku: "AP08-07-TRACKED",
+              name: "Synthetic sale packs",
+              unit: "piece",
+              baseUnitCode: "piece",
+              releasedAt: new Date(),
+            },
+          });
+          await tx.inventoryArticleUnit.createMany({
+            data: [
+              {
+                ...tenant,
+                articleId: article.id,
+                unitCode: "carton",
+                numerator: "10",
+                denominator: "1",
+                roles: ["sale"],
+              },
+              {
+                ...tenant,
+                articleId: article.id,
+                unitCode: "pallet",
+                numerator: "100",
+                denominator: "1",
+                roles: ["purchase"],
+              },
+            ],
+          });
+          return tx.financeStockItem.create({
+            data: {
+              ...tenant,
+              id: randomUUID(),
+              articleId: article.id,
+              sku: article.sku,
+              variant: article.name,
+              unit: article.unit,
+              location: "synthetic",
+            },
+          });
+        });
+        const boxFactor = {
+          unitCode: "carton",
+          baseUnitCode: "piece",
+          numerator: "10",
+          denominator: "1",
+        };
+        const catalog = await request("GET", "/finance/sales/line-catalog");
+        expect(catalog.statusCode, catalog.body).toBe(200);
+        expect(catalog.json().items).toEqual([
+          expect.objectContaining({
+            id: item.id,
+            baseUnitCode: "piece",
+            units: [
+              {
+                unitCode: "piece",
+                baseUnitCode: "piece",
+                numerator: "1",
+                denominator: "1",
+              },
+              boxFactor,
+            ],
+          }),
+        ]);
+
+        const input = draft();
+        const pack = {
+          ...input.lines[0]!,
+          itemId: item.id,
+          unit: "carton",
+          unitCode: "carton",
+          quantity: "1.500000",
+          unitNet: "100.00",
+          taxBasisPoints: 0,
+        };
+        const service = {
+          ...input.lines[0]!,
+          id: randomUUID(),
+          quantity: "1.5",
+          unitNet: "0.01",
+          taxBasisPoints: 0,
+        };
+        const lineTotals = (line: typeof pack) => ({
+          id: line.id,
+          itemId: line.itemId,
+          unit: line.unit,
+          unitCode: line.unitCode,
+          quantity: line.quantity,
+          unitNet: line.unitNet,
+          taxBasisPoints: line.taxBasisPoints,
+        });
+        const code = "/finance/sales/line-totals";
+        const preview = await request("POST", code, {
+          currency: "EUR",
+          lines: [lineTotals(pack)],
+        });
+        expect(preview.statusCode, preview.body).toBe(200);
+        expect(preview.json().lines[0]).toMatchObject({
+          net: "150.00",
+          unitSnapshot: { ...boxFactor, baseQuantity: 15 },
+        });
+        const rejected = await request("POST", draftPath, {
+          ...input,
+          lines: [{ ...pack, quantity: "0.15" }],
+        });
+        expect(rejected.statusCode, rejected.body).toBe(422);
+        expect(rejected.body).toContain(
+          "NONREPRESENTABLE_INTEGER_BASE_QUANTITY",
+        );
+        const purchaseOnly = await request("POST", draftPath, {
+          ...input,
+          lines: [{ ...pack, unit: "pallet", unitCode: "pallet" }],
+        });
+        expect(purchaseOnly.statusCode, purchaseOnly.body).toBe(422);
+        expect(purchaseOnly.body).toContain("SALES_LINE_UNIT_MISMATCH");
+        const stored = await create({ ...input, lines: [pack, service] });
+        expect(stored.lines).toMatchObject([
+          { quantity: "1.5", unitSnapshot: { ...boxFactor, baseQuantity: 15 } },
+          {
+            quantity: "1.5",
+            unitSnapshot: { unitCode: "hour", baseQuantity: null },
+          },
+        ]);
+        expect(stored.amounts.lines.map(({ net }) => net)).toEqual([
+          "150.00",
+          "0.02",
+        ]);
+        const replay = await create({
+          ...input,
+          lines: [{ ...pack, quantity: "1.5" }, service],
+        });
+        expect(replay).toEqual(stored);
+        const path = `${draftPath}/${stored.id}`;
+        const echo = await request("PATCH", path, {
+          expectedVersion: 1,
+          lines: stored.lines,
+        });
+        expect(echo.statusCode, echo.body).toBe(200);
+        expect(echo.json()).toEqual(stored);
+        const createWithEcho = await request("POST", draftPath, {
+          ...input,
+          lines: stored.lines,
+        });
+        expect(createWithEcho.statusCode, createWithEcho.body).toBe(400);
+        const storedPack = stored.lines[0]!;
+        for (const invalid of [
+          { ...storedPack, unitSnapshot: { ...boxFactor, baseQuantity: 150 } },
+          { ...storedPack, id: randomUUID() },
+          { ...storedPack, itemId: null },
+          { ...storedPack, unitCode: "piece" },
+        ]) {
+          const injected = await request("PATCH", path, {
+            expectedVersion: 1,
+            lines: [invalid, service],
+          });
+          expect(injected.statusCode, injected.body).toBe(422);
+          expect(injected.body).toContain("SALES_LINE_UNIT_SNAPSHOT_INVALID");
+        }
+        const foreignSource = await request("PATCH", path, {
+          expectedVersion: 1,
+          lines: [{ ...storedPack, itemId: randomUUID() }, service],
+        });
+        expect(foreignSource.statusCode, foreignSource.body).toBe(404);
+        expect(await readDraft(stored.id)).toEqual(stored);
+
+        await scoped(workspaceId, projectId, (tx) =>
+          tx.inventoryArticleUnit.updateMany({
+            where: { ...tenant, articleId: item.articleId, unitCode: "carton" },
+            data: { numerator: "20" },
+          }),
+        );
+        const patchLine = { ...pack, quantity: "2.5" };
+        const frozenPreview = await request("POST", code, {
+          orderId: stored.id,
+          currency: "EUR",
+          lines: [lineTotals(patchLine)],
+        });
+        expect(frozenPreview.statusCode, frozenPreview.body).toBe(200);
+        expect(frozenPreview.json().lines[0].unitSnapshot).toEqual({
+          ...boxFactor,
+          baseQuantity: 25,
+        });
+        const wrongUnit = await request("PATCH", path, {
+          expectedVersion: 1,
+          lines: [{ ...patchLine, unit: "hours" }, service],
+        });
+        expect(wrongUnit.statusCode, wrongUnit.body).toBe(422);
+        expect(wrongUnit.body).toContain("SALES_LINE_UNIT_MISMATCH");
+        const patched = await request("PATCH", path, {
+          expectedVersion: 1,
+          lines: [{ ...storedPack, quantity: patchLine.quantity }, service],
+        });
+        expect(patched.statusCode, patched.body).toBe(200);
+        expect((await readDraft(stored.id)).lines[0]).toMatchObject({
+          quantity: "2.5",
+          unitSnapshot: { ...boxFactor, baseQuantity: 25 },
+        });
+        const fresh = await create({
+          ...input,
+          id: randomUUID(),
+          lines: [pack],
+        });
+        expect(fresh.lines[0]?.unitSnapshot).toEqual({
+          ...boxFactor,
+          numerator: "20",
+          baseQuantity: 30,
+        });
+      } finally {
+        inventoryEntitled = false;
+        vi.stubEnv("ORBIT_INVENTORY", "false");
+      }
     });
 
     it("replays concurrent creates once and keeps create keys independent across projects", async () => {

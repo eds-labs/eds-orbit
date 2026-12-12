@@ -1,5 +1,11 @@
 import { parseAmount } from "../../../../../packages/money/src/index";
 
+import {
+  compareSalesQuantities,
+  type SalesQuantity,
+} from "../../../../../packages/module-contracts/src/sales-quantities";
+export type { SalesQuantity };
+
 export const MAX_SALES_POSITION_QUANTITY = 1_000_000;
 
 export type SalesPositionTermsValue = {
@@ -10,14 +16,30 @@ export type SalesPositionTermsValue = {
   discount?: string;
 };
 
-export function parsePositionQuantity(value: string) {
-  const clean = value.trim();
-  const quantity = /^\d+$/u.test(clean) ? Number(clean) : NaN;
-  return Number.isInteger(quantity) &&
-    quantity > 0 &&
-    quantity <= MAX_SALES_POSITION_QUANTITY
-    ? quantity
-    : NaN;
+export function parsePositionQuantity(
+  value: string,
+): SalesQuantity | undefined {
+  const clean = value.trim().replace(",", ".");
+  if (!/^\d+(?:\.\d{1,6})?$/u.test(clean)) return;
+  const [whole, fraction = ""] = clean.split(".");
+  const integer = Number(whole);
+  const decimal = fraction.replace(/0+$/u, "");
+  if (
+    integer > MAX_SALES_POSITION_QUANTITY ||
+    (integer === MAX_SALES_POSITION_QUANTITY && decimal) ||
+    (!integer && !decimal)
+  )
+    return;
+  return decimal ? `${integer}.${decimal}` : integer;
+}
+
+export function displaySalesQuantity(value: SalesQuantity, locale: string) {
+  const text = String(value);
+  return locale === "de" ? text.replace(".", ",") : text;
+}
+
+export function hasSalesQuantity(value: SalesQuantity | undefined) {
+  return value !== undefined && compareSalesQuantities(value, 0) > 0;
 }
 
 export function parsePositionBasisPoints(value: string) {
@@ -51,7 +73,7 @@ export function parsePositionTerms(
     : undefined;
   const unitNet = value.unitNet.trim();
   if (
-    !Number.isFinite(quantity) ||
+    quantity === undefined ||
     !Number.isFinite(taxBasisPoints) ||
     !validPositionPrice(unitNet, decimals) ||
     (discountBasisPoints !== undefined && !Number.isFinite(discountBasisPoints))

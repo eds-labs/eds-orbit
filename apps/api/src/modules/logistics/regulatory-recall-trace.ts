@@ -14,6 +14,9 @@ import { DomainError } from "../../shared.ts";
 import { requireModule } from "./gate.ts";
 import { READ } from "./permissions.ts";
 
+import { wholeSalesQuantity } from "../../../../../packages/module-contracts/src/sales-quantities.ts";
+import { shipmentLineQuantity } from "../sales/contract.ts";
+
 const CAP = 300;
 async function authorized(tx: DbTx, scope: Scope) {
   try {
@@ -179,7 +182,14 @@ export async function productRecallTrace(
       });
   }
   for (const line of reserved.slice(0, CAP)) {
-    const affected = matches(line, line.reserved);
+    const quantity = line.itemId
+      ? shipmentLineQuantity(line, line.reserved)
+      : wholeSalesQuantity(line.reserved);
+    if (quantity === null) {
+      unresolved++;
+      continue;
+    }
+    const affected = matches(line, quantity);
     const reference = orderKeys.get(line.orderId);
     if (affected.length && reference)
       items.push({

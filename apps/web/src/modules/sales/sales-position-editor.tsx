@@ -16,7 +16,6 @@ import {
 import { Badge, Button, Input, Textarea } from "@/components/ui/primitives";
 import type { Localize } from "./offer-suggestions";
 import {
-  MAX_SALES_POSITION_QUANTITY,
   parsePositionBasisPoints,
   parsePositionQuantity,
   validPositionPrice,
@@ -203,6 +202,7 @@ export function SalesPositionTerms({
   L,
   disabled,
   unitReadOnly,
+  unitControl,
   unitRequired = true,
   required = true,
   decimals,
@@ -214,6 +214,7 @@ export function SalesPositionTerms({
   L: Localize;
   disabled?: boolean;
   unitReadOnly?: boolean;
+  unitControl?: ReactNode;
   unitRequired?: boolean;
   required?: boolean;
   decimals?: number;
@@ -228,19 +229,11 @@ export function SalesPositionTerms({
     key: Term;
     label: string;
     inputMode: "numeric" | "decimal" | "text";
-    type?: "number";
-    min?: string;
-    max?: string;
-    step?: string;
   }> = [
     {
       key: "quantity",
       label: L("Menge", "Quantity"),
-      inputMode: "numeric",
-      type: "number",
-      min: "1",
-      max: String(MAX_SALES_POSITION_QUANTITY),
-      step: "1",
+      inputMode: "decimal",
     },
     { key: "unit", label: L("Einheit", "Unit"), inputMode: "text" },
     {
@@ -262,6 +255,12 @@ export function SalesPositionTerms({
   return (
     <div className={styles.fields}>
       {fields.map(({ key, label, ...input }) => {
+        if (key === "unit" && unitControl)
+          return (
+            <div key={key} className={styles.field}>
+              {unitControl}
+            </div>
+          );
         const text = value[key];
         if (text === undefined) return null;
         const id = fieldId?.(key);
@@ -319,10 +318,10 @@ function positionTermError(
   if (!value.trim() && !required) return;
   switch (key) {
     case "quantity":
-      if (!Number.isFinite(parsePositionQuantity(value))) {
+      if (parsePositionQuantity(value) === undefined) {
         return L(
-          "Gib eine ganze Menge von 1 bis 1.000.000 ein.",
-          "Enter a whole quantity from 1 to 1,000,000.",
+          "Gib eine positive Menge bis 1.000.000 mit höchstens sechs Nachkommastellen ein.",
+          "Enter a positive quantity up to 1,000,000 with at most six decimal places.",
         );
       }
       break;

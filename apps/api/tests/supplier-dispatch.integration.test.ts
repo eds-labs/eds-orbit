@@ -133,7 +133,7 @@ describe.skipIf(
           description: "Synthetic supplier-dispatched item",
         },
       });
-      const lines = [{ lineId: line.id, quantity: line.quantity }];
+      const lines = [{ lineId: line.id, quantity: line.quantity.toNumber() }];
       const delivery = await tx.financeDelivery.create({
         data: {
           ...ids(scope),

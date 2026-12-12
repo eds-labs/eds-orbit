@@ -1,4 +1,11 @@
-import { parsePositionTerms } from "./sales-position-values";
+import type {
+  SalesPositionUnitOption,
+  SalesQuantitySnapshot,
+} from "./sales-position-unit";
+import {
+  parsePositionTerms,
+  type SalesQuantity,
+} from "./sales-position-values";
 import { formText as t } from "@/platform/ui/action-form";
 import type { selectedPaymentConditions } from "../../../../../packages/schemas/src/payment-conditions";
 import type { SalesDocumentAddresses } from "../../../../../packages/schemas/src/sales-document-addresses";
@@ -18,12 +25,14 @@ export type LineText = {
 
 type StoredLine = LineText & {
   id?: string;
-  quantity: number;
+  quantity: SalesQuantity;
   itemId?: string | null;
   articleId?: string | null;
   setLocation?: string;
   unitNet: string;
   unit?: string;
+  unitCode?: string;
+  unitSnapshot?: SalesQuantitySnapshot;
   taxBasisPoints: number;
   discountBasisPoints?: number;
   priceSource?: "manual";
@@ -107,12 +116,16 @@ export type OfferCatalog = {
     variant: string;
     location: string;
     unit?: string;
+    baseUnitCode?: string;
+    units?: SalesPositionUnitOption[];
   }>;
   nonstockArticles?: Array<{
     id: string;
     sku: string;
     name: string;
     unit?: string;
+    baseUnitCode?: string;
+    units?: SalesPositionUnitOption[];
   }>;
   setArticles?: Array<{
     id: string;
@@ -120,6 +133,8 @@ export type OfferCatalog = {
     name: string;
     locations: string[];
     unit?: string;
+    baseUnitCode?: string;
+    units?: SalesPositionUnitOption[];
   }>;
   contentLanguages: { defaultLanguage: string; languages: string[] };
 };
@@ -133,6 +148,7 @@ export type DraftLine = {
   quantity: string;
   unitNet: string;
   unit: string;
+  unitCode?: string;
   tax: string;
   discount: string;
   discountChanged?: boolean;
@@ -147,12 +163,15 @@ type Choice = {
   value: string;
   label: string;
   unit?: string;
+  baseUnitCode?: string;
+  units?: SalesPositionUnitOption[];
   locations?: string[];
 };
 export type EditorContext = {
   base: string;
   language: string;
   L: Localize;
+  locale: import("@/lib/i18n").Locale;
   choices: Choice[];
   locations?: readonly string[];
   categories: OfferContext["categories"];
@@ -165,6 +184,7 @@ export const emptyTerms = {
   quantity: "",
   unitNet: "",
   unit: "",
+  unitCode: undefined,
   tax: "",
   discount: "",
   discountChanged: undefined,
@@ -198,7 +218,8 @@ export function restoreLine(
     location: line.setLocation ?? "",
     quantity: String(line.quantity),
     unitNet: line.unitNet,
-    unit: line.unit ?? "",
+    unit: line.unit ?? line.unitSnapshot?.unitCode ?? "",
+    unitCode: line.unitCode,
     tax: String(line.taxBasisPoints / 100),
     discount:
       line.discountBasisPoints === undefined
@@ -230,17 +251,23 @@ export function catalogChoices(
       value: `stock:${row.id}`,
       label: `${row.sku} · ${row.variant} · ${row.location}`,
       unit: row.unit,
+      baseUnitCode: row.baseUnitCode,
+      units: row.units,
     })),
     ...(catalog.setArticles ?? []).map((row) => ({
       value: `bundle:${row.id}`,
       label: `${row.sku} · ${row.name} (${L("Handelsset", "Bundle")})`,
       unit: row.unit,
+      baseUnitCode: row.baseUnitCode,
+      units: row.units,
       locations: row.locations,
     })),
     ...(catalog.nonstockArticles ?? []).map((row) => ({
       value: `article:${row.id}`,
       label: `${row.sku} · ${row.name} (${L("ohne Bestand", "nonstock")})`,
       unit: row.unit,
+      baseUnitCode: row.baseUnitCode,
+      units: row.units,
     })),
   ];
 }
@@ -271,6 +298,27 @@ export function offerPositionTerms(
 
 export function validTerms(line: DraftLine, decimals: number | undefined) {
   return Boolean(offerPositionTerms(line, decimals));
+}
+
+export function positionQuoteReference(line: {
+  id: string;
+  source: string;
+  location: string;
+  unit?: string;
+  unitCode?: string;
+}) {
+  const reference = offerReference(line.source);
+  const unit = line.unit?.trim();
+  return {
+    id: line.id,
+    ...(reference ?? {}),
+    ...(line.source.startsWith("bundle:") &&
+      line.location && {
+        setLocation: line.location,
+      }),
+    ...(unit && { unit }),
+    ...(line.unitCode && { unitCode: line.unitCode }),
+  };
 }
 
 export function snapshotLine(
@@ -326,6 +374,7 @@ export function snapshotLine(
     ...(isBundle(line) ? { setLocation: line.location } : {}),
     ...terms,
     ...(unit && { unit }),
+    ...(line.unitCode && { unitCode: line.unitCode }),
     ...(line.priceSource && { priceSource: line.priceSource }),
     categoryId: line.categoryId || null,
     ...(reference

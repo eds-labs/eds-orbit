@@ -28,7 +28,7 @@ import {
 import {
   fulfilmentReference,
   saleLineReference,
-  fulfilmentPositions,
+  shipmentStockMovements,
   listFulfilments,
   listReservedBundlePicks,
   shipmentRegulatoryItems,
@@ -90,7 +90,6 @@ async function insertShipment(
     s,
     i.deliveryId,
   );
-  const delivered = positions.parse(delivery.lines);
   if (!originShipmentId) {
     const destination = saleDestination.nullish().parse(delivery.destination);
     if (
@@ -107,16 +106,17 @@ async function insertShipment(
       },
     });
     for (const line of i.lines) {
-      const capacity =
-        delivered.find((p) => p.lineId === line.lineId)?.quantity ?? 0;
+      const capacity = shippable.find(
+        (p) => p.lineId === line.lineId,
+      )?.quantity;
+      if (capacity === undefined)
+        throw new DomainError("SHIPMENT_LINE_NOT_PHYSICAL", 409);
       const used = packages
         .flatMap((p) => positions.parse(p.lines))
         .filter((p) => p.lineId === line.lineId)
         .reduce((n, p) => n + p.quantity, 0);
       if (line.quantity + used > capacity)
         conflict("SHIPMENT_QUANTITY_EXCEEDED");
-      if (!shippable.some((position) => position.lineId === line.lineId))
-        conflict("SHIPMENT_LINE_NOT_PHYSICAL");
     }
   } else {
     const origin = await shipment(tx, s, originShipmentId);
@@ -513,7 +513,7 @@ export async function receiveReturn(tx: DbTx, s: Scope, id: string) {
   const original = await shipment(tx, s, row.originShipmentId);
   for (const p of positions.parse(original.lines)) {
     const line = await saleLineReference(tx, s, p.lineId);
-    const returned = fulfilmentPositions(line, p.quantity);
+    const returned = shipmentStockMovements(line, p.quantity);
     if (!returned.length) conflict("RETURN_STOCK_ITEM_REQUIRED");
     for (const component of returned) {
       await receiveCommittedReturn(tx, s, component.itemId, {

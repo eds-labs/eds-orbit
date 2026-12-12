@@ -1,3 +1,7 @@
+import {
+  salesQuantityDecimal,
+  type SalesQuantity,
+} from "../../../../../packages/module-contracts/src/sales-quantities.ts";
 import type {
   SalesCurrency,
   SalesLineMoneyInput,
@@ -29,6 +33,18 @@ export function salesLineTax(
   );
 }
 
+export function salesLineNet(
+  currency: SalesCurrency,
+  unitPriceMicros: bigint,
+  quantity: SalesQuantity,
+) {
+  return convert(
+    unitPriceMicros,
+    salesQuantityDecimal(quantity),
+    CURRENCY_DECIMALS[currency],
+  );
+}
+
 /** Round the discounted price once at unit precision so a partial delivery uses the frozen price. */
 export function salesLineAmounts(
   currency: SalesCurrency,
@@ -48,14 +64,17 @@ export function salesLineAmounts(
     ? convert(baseUnit, basisPointRate(10_000 - discountBasisPoints), decimals)
     : baseUnit;
   if (effectiveUnit <= 0n) throw new DomainError("PRICE_DISCOUNT_INVALID", 422);
-  const net = effectiveUnit * BigInt(quantity);
+  const net = salesLineNet(currency, effectiveUnit, quantity);
   const tax = salesLineTax(net, taxBasisPoints, currency);
   return {
     effectiveUnit,
     net,
     tax,
     gross: net + tax,
-    discount: (baseUnit - effectiveUnit) * BigInt(quantity),
+    discount:
+      baseUnit === effectiveUnit
+        ? 0n
+        : salesLineNet(currency, baseUnit, quantity) - net,
   };
 }
 

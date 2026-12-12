@@ -1,5 +1,7 @@
 "use client";
 
+import { SalesQuantityBasis } from "./sales-position-unit";
+import { displaySalesQuantity } from "./sales-position-values";
 import { useEffect, useMemo, useRef } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useWorkspace } from "@/components/workspace-context";
@@ -519,38 +521,50 @@ function OrderPositions({
           </tr>
         </thead>
         <tbody>
-          {lines.map((line, index) => (
-            <tr key={line.id ?? index}>
-              <th scope="row">{line.position ?? index + 1}</th>
-              <td className="min-w-40 [overflow-wrap:anywhere]">
-                {line.articleName && line.articleName !== line.description && (
-                  <div className="font-medium">{line.articleName}</div>
+          {lines.map((line, index) => {
+            const unit = line.unitSnapshot?.unitCode ?? line.unit;
+            return (
+              <tr key={line.id ?? index}>
+                <th scope="row">{line.position ?? index + 1}</th>
+                <td className="min-w-40 [overflow-wrap:anywhere]">
+                  {line.articleName &&
+                    line.articleName !== line.description && (
+                      <div className="font-medium">{line.articleName}</div>
+                    )}
+                  <div>{line.description}</div>
+                  <SalesQuantityBasis
+                    snapshot={line.unitSnapshot}
+                    locale={locale}
+                  />
+                </td>
+                {columns.map((column) => (
+                  <td
+                    key={column}
+                    className="whitespace-nowrap text-right tabular-nums"
+                  >
+                    {line[column] === undefined
+                      ? "—"
+                      : column === "unitNet"
+                        ? line[column]
+                        : displaySalesQuantity(line[column], locale)}
+                    {column === "quantity" && unit ? ` ${unit}` : null}
+                    {column === "unitNet" &&
+                    line.unitNet !== undefined &&
+                    currency
+                      ? ` ${currency}`
+                      : null}
+                  </td>
+                ))}
+                {showTaxRate && (
+                  <td className="whitespace-nowrap text-right tabular-nums">
+                    {line.taxBasisPoints === undefined
+                      ? "—"
+                      : percentage.format(line.taxBasisPoints / 10_000)}
+                  </td>
                 )}
-                <div>{line.description}</div>
-              </td>
-              {columns.map((column) => (
-                <td
-                  key={column}
-                  className="whitespace-nowrap text-right tabular-nums"
-                >
-                  {line[column] ?? "—"}
-                  {column === "quantity" && line.unit ? ` ${line.unit}` : null}
-                  {column === "unitNet" &&
-                  line.unitNet !== undefined &&
-                  currency
-                    ? ` ${currency}`
-                    : null}
-                </td>
-              ))}
-              {showTaxRate && (
-                <td className="whitespace-nowrap text-right tabular-nums">
-                  {line.taxBasisPoints === undefined
-                    ? "—"
-                    : percentage.format(line.taxBasisPoints / 10_000)}
-                </td>
-              )}
-            </tr>
-          ))}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

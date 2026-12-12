@@ -1,5 +1,12 @@
 "use client";
 
+import type { Locale } from "@/lib/i18n";
+import {
+  hasSalesUnitChoices,
+  SalesPositionUnitPicker,
+  SalesQuantityBasis,
+  type SalesQuantitySnapshot,
+} from "./sales-position-unit";
 import { Input } from "@/components/ui/primitives";
 import type { SalesOrderDraftInput } from "../../../../../packages/schemas/src/sales-order-draft";
 import { catalogChoices, type OfferCatalog } from "./offer-draft";
@@ -42,6 +49,7 @@ export type DraftLineFields = {
   description: string;
   quantity: string;
   unit: string;
+  unitCode?: string;
   unitNet: string;
   taxRate: string;
   discount: string;
@@ -79,6 +87,7 @@ export function draftLineFields(line?: InputLine): DraftLineFields {
     description: line.description,
     quantity: String(line.quantity),
     unit: line.unit,
+    unitCode: line.unitCode,
     unitNet: line.unitNet,
     taxRate: String(line.taxBasisPoints / 100),
     discount:
@@ -139,6 +148,8 @@ export function OrderDraftLines({
   lines,
   catalog,
   decimals,
+  quoteLines,
+  locale,
   onChange,
   onCatalogChanged,
   invalidId,
@@ -148,6 +159,8 @@ export function OrderDraftLines({
   lines: DraftLineFields[];
   catalog: OrderPositionCatalog;
   decimals: number;
+  quoteLines?: readonly { unitSnapshot?: SalesQuantitySnapshot }[];
+  locale: Locale;
   onChange: (lines: DraftLineFields[]) => void;
   onCatalogChanged: () => void;
   invalidId?: string;
@@ -188,6 +201,12 @@ export function OrderDraftLines({
       renderRow={(line, index) => {
         const fieldId = (key: PropertyKey) => draftLineInputId(index, key);
         const choice = choices.find(({ value }) => value === line.source);
+        const baseUnitCode = choice?.baseUnitCode ?? line.unit;
+        const selectUnit = hasSalesUnitChoices(
+          choice?.units,
+          baseUnitCode,
+          line.unitCode,
+        );
         return (
           <div className="work-stack min-w-0">
             <SalesPositionArticlePicker
@@ -202,6 +221,7 @@ export function OrderDraftLines({
                     : `article:${article.articleId}`,
                   location: "",
                   unit: article.unit,
+                  unitCode: undefined,
                   description: line.description || article.name,
                   articleName: article.name,
                   salesDescription: undefined,
@@ -225,6 +245,7 @@ export function OrderDraftLines({
                       ? selected.locations[0]!
                       : "",
                   unit: selected?.unit ?? (source ? "" : line.unit),
+                  unitCode: undefined,
                   description: hasCustomDescription
                     ? line.description
                     : (selected?.label ?? ""),
@@ -299,6 +320,25 @@ export function OrderDraftLines({
             )}
             <SalesPositionTerms
               value={line}
+              unitControl={
+                selectUnit && (
+                  <SalesPositionUnitPicker
+                    options={choice?.units}
+                    baseUnitCode={baseUnitCode}
+                    value={line.unitCode}
+                    onChange={(unitCode) =>
+                      replace(line.id, {
+                        unitCode,
+                        unit: unitCode ?? line.unit,
+                      })
+                    }
+                    locale={locale}
+                    disabled={disabled}
+                    id={fieldId("unitCode")}
+                    invalid={invalidId === fieldId("unitCode")}
+                  />
+                )
+              }
               decimals={decimals}
               fieldId={(key) =>
                 fieldId(
@@ -322,6 +362,10 @@ export function OrderDraftLines({
                   }),
                 })
               }
+            />
+            <SalesQuantityBasis
+              snapshot={quoteLines?.[index]?.unitSnapshot}
+              locale={locale}
             />
             <SalesPositionPriceSource
               source={line.priceSource}

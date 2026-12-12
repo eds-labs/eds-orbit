@@ -20,7 +20,12 @@ import { languageName } from "@/platform/project-settings/catalog";
 import type { Localize, SuggestedSelection } from "./offer-suggestions";
 import { OfferPosition } from "./offer-line-editor";
 import { SalesPositionEditor } from "./sales-position-editor";
-import { SalesPositionTotals } from "./sales-position-totals";
+import {
+  SalesPositionQuantityError,
+  SalesPositionTotals,
+  salesUnitError,
+  useSalesPositionQuote,
+} from "./sales-position-totals";
 import {
   canUseSalesOfferDraftStudioLayout,
   salesOfferDetailStudioView,
@@ -55,6 +60,7 @@ import {
   operationKey,
   offerCustomerChoices,
   offerPositionTerms,
+  positionQuoteReference,
   restoreLine,
   snapshotLine,
   type DraftLine,
@@ -387,6 +393,7 @@ function OfferEditorForm({
     language,
     currency,
     decimals: context?.settings.currencyDecimals[currency],
+    locale,
     L,
     choices: articleChoices,
     locations: [...new Set(sales.items.map(({ location }) => location))],
@@ -402,14 +409,28 @@ function OfferEditorForm({
     location: selection.location,
     suggestion: selection,
   });
-  const monetaryLines = lines.map((line) =>
-    offerPositionTerms(line, ctx.decimals),
-  );
+  const monetaryLines = lines.map((line) => {
+    const terms = offerPositionTerms(line, ctx.decimals);
+    return (
+      terms && {
+        ...terms,
+        ...positionQuoteReference({
+          ...line,
+          unit:
+            line.unit ||
+            line.suggestion?.unit ||
+            articleChoices.find(({ value }) => value === line.source)?.unit,
+        }),
+      }
+    );
+  });
   const monetaryInput =
     salesLineTotalsInput.safeParse({
       currency,
+      offerId: offer?.id,
       lines: monetaryLines,
     }).data ?? null;
+  const calculation = useSalesPositionQuote(base, monetaryInput);
 
   const form = (
     <ActionForm
@@ -565,6 +586,9 @@ function OfferEditorForm({
               },
             });
           } catch (error) {
+            const quantityError =
+              error instanceof ApiError && salesUnitError(error.code, locale);
+            if (quantityError) throw new Error(quantityError);
             if (
               error instanceof ApiError &&
               error.code === "CUSTOMER_DELIVERY_DEFAULTS_CHANGED"
@@ -935,95 +959,104 @@ function OfferEditorForm({
             if (component.id === salesOfferTotalsId)
               return (
                 <SalesPositionTotals
-                  base={base}
-                  input={monetaryInput}
+                  calculation={calculation}
                   locale={locale}
                 />
               );
             if (component.id !== salesOfferLineEditorId) return null;
             return (
-              <SalesPositionEditor
-                rows={lines}
-                rowId={(line) => line.id}
-                limit={MAX_OFFER_LINES}
-                L={L}
-                disabled={saving}
-                onAdd={() => {
-                  const next = manual(crypto.randomUUID());
-                  setLines((current) => [...current, next]);
-                  return next.id;
-                }}
-                onDuplicate={(line) => {
-                  const next = {
-                    ...line,
-                    key: crypto.randomUUID(),
-                    id: crypto.randomUUID(),
-                    operation: undefined,
-                  };
-                  setLines((current) =>
-                    current.flatMap((row) =>
-                      row.id === line.id ? [row, next] : [row],
-                    ),
-                  );
-                  return next.id;
-                }}
-                onRemove={(line) => {
-                  if (replacement?.lineKey === line.key) setReplacement(null);
-                  setLines((current) =>
-                    current.filter((row) => row.id !== line.id),
-                  );
-                }}
-                renderRow={(line) => (
-                  <OfferPosition
-                    line={line}
-                    ctx={ctx}
-                    edit={(next) =>
-                      setLines((current) =>
-                        current.map((row) =>
-                          row.key === line.key ? next : row,
-                        ),
-                      )
-                    }
-                    replacement={
-                      replacement?.lineKey === line.key
-                        ? replacement.line
-                        : undefined
-                    }
-                    replacementOpen={Boolean(replacement)}
-                    maxLines={lines.length >= MAX_OFFER_LINES}
-                    updateReplacement={(value) =>
-                      setReplacement(
-                        value ? { lineKey: line.key, line: value } : null,
-                      )
-                    }
-                    added={(selection) =>
-                      lines.some(
-                        (row) =>
-                          row.operation === operationKey(line.key, selection),
-                      )
-                    }
-                    add={(selection) => {
-                      const operation = operationKey(line.key, selection);
-                      const next = {
-                        ...select(selection, crypto.randomUUID()),
-                        operation,
-                      };
-                      setLines((current) =>
-                        current.length >= MAX_OFFER_LINES ||
-                        current.some((row) => row.operation === operation)
-                          ? current
-                          : [...current, next],
-                      );
-                    }}
-                    propose={(selection) =>
-                      setReplacement({
-                        lineKey: line.key,
-                        line: select(selection, `replacement-${line.key}`),
-                      })
-                    }
-                  />
-                )}
-              />
+              <div className="work-stack min-w-0">
+                <SalesPositionQuantityError
+                  code={calculation.current?.errorCode}
+                  locale={locale}
+                />
+                <SalesPositionEditor
+                  rows={lines}
+                  rowId={(line) => line.id}
+                  limit={MAX_OFFER_LINES}
+                  L={L}
+                  disabled={saving}
+                  onAdd={() => {
+                    const next = manual(crypto.randomUUID());
+                    setLines((current) => [...current, next]);
+                    return next.id;
+                  }}
+                  onDuplicate={(line) => {
+                    const next = {
+                      ...line,
+                      key: crypto.randomUUID(),
+                      id: crypto.randomUUID(),
+                      operation: undefined,
+                    };
+                    setLines((current) =>
+                      current.flatMap((row) =>
+                        row.id === line.id ? [row, next] : [row],
+                      ),
+                    );
+                    return next.id;
+                  }}
+                  onRemove={(line) => {
+                    if (replacement?.lineKey === line.key) setReplacement(null);
+                    setLines((current) =>
+                      current.filter((row) => row.id !== line.id),
+                    );
+                  }}
+                  renderRow={(line, index) => (
+                    <OfferPosition
+                      line={line}
+                      unitSnapshot={
+                        calculation.quote?.lines[index]?.unitSnapshot
+                      }
+                      disabled={saving}
+                      ctx={ctx}
+                      edit={(next) =>
+                        setLines((current) =>
+                          current.map((row) =>
+                            row.key === line.key ? next : row,
+                          ),
+                        )
+                      }
+                      replacement={
+                        replacement?.lineKey === line.key
+                          ? replacement.line
+                          : undefined
+                      }
+                      replacementOpen={Boolean(replacement)}
+                      maxLines={lines.length >= MAX_OFFER_LINES}
+                      updateReplacement={(value) =>
+                        setReplacement(
+                          value ? { lineKey: line.key, line: value } : null,
+                        )
+                      }
+                      added={(selection) =>
+                        lines.some(
+                          (row) =>
+                            row.operation === operationKey(line.key, selection),
+                        )
+                      }
+                      add={(selection) => {
+                        const operation = operationKey(line.key, selection);
+                        const next = {
+                          ...select(selection, crypto.randomUUID()),
+                          operation,
+                        };
+                        setLines((current) =>
+                          current.length >= MAX_OFFER_LINES ||
+                          current.some((row) => row.operation === operation)
+                            ? current
+                            : [...current, next],
+                        );
+                      }}
+                      propose={(selection) =>
+                        setReplacement({
+                          lineKey: line.key,
+                          line: select(selection, `replacement-${line.key}`),
+                        })
+                      }
+                    />
+                  )}
+                />
+              </div>
             );
           }}
         />

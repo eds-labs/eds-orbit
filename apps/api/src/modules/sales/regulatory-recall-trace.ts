@@ -3,7 +3,6 @@ import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import type { RecallTrace } from "../../../../../packages/schemas/src/inventory-regulatory.ts";
 import {
   type RecallImpactItem,
-  recordedPositions,
   matchRecordedLine,
 } from "../../../../../packages/schemas/src/inventory-recall-trace.ts";
 import { setSnapshot } from "../../../../../packages/schemas/src/inventory-bundles.ts";
@@ -14,6 +13,17 @@ import { DomainError } from "../../shared.ts";
 import { requireModule } from "./gate.ts";
 import { READ } from "./permissions.ts";
 import { offerSnapshot } from "./service.ts";
+import { shipmentLineQuantity } from "./set-fulfilment.ts";
+import { salesLineQuantity } from "../../../../../packages/schemas/src/sales-line.ts";
+import {
+  compareSalesQuantities,
+  normalizeSalesQuantity,
+} from "../../../../../packages/module-contracts/src/sales-quantities.ts";
+import { z } from "zod";
+
+const recordedSalesPositions = z.array(
+  z.object({ lineId: z.uuid(), quantity: salesLineQuantity }),
+);
 
 const CAP = 300;
 type Line = Prisma.FinanceSaleLineGetPayload<object> & {
@@ -118,7 +128,17 @@ export async function productRecallTrace(
         selected,
         articleId,
         row.id,
-        line.quantity,
+        line.itemId
+          ? shipmentLineQuantity(
+              {
+                id: line.id ?? row.id,
+                itemId: line.itemId ?? null,
+                setSnapshot: storedSet ?? null,
+                unitSnapshot: line.unitSnapshot,
+              },
+              line.quantity,
+            )
+          : line.quantity,
         storedSet,
         index + 1,
       );
@@ -162,12 +182,17 @@ export async function productRecallTrace(
     )
       unresolved++;
   }
-  const matches = (line: Line, quantity: number) =>
+  const matches = (
+    line: Line,
+    quantity: Parameters<typeof normalizeSalesQuantity>[0],
+  ) =>
     matchRecordedLine(
       selected,
       line.articleId ?? line.stockArticleId,
       line.id,
-      quantity,
+      line.itemId
+        ? shipmentLineQuantity(line, quantity)
+        : normalizeSalesQuantity(quantity),
       line.setSnapshot,
       line.position + 1,
     );
@@ -184,7 +209,7 @@ export async function productRecallTrace(
         affected,
       });
     const reserved = orderLines
-      .filter((line) => line.reserved > 0)
+      .filter((line) => compareSalesQuantities(line.reserved, 0) > 0)
       .flatMap((line) => matches(line, line.reserved));
     if (reserved.length)
       items.push({
@@ -197,7 +222,7 @@ export async function productRecallTrace(
       });
   }
   for (const delivery of deliveries.slice(0, CAP)) {
-    const lines = recordedPositions.safeParse(delivery.lines);
+    const lines = recordedSalesPositions.safeParse(delivery.lines);
     if (!lines.success) {
       unresolved++;
       continue;

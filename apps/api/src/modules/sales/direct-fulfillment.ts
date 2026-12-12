@@ -5,6 +5,11 @@ import {
   ids,
   json,
 } from "../../../../../packages/module-contracts/src/domain-values.ts";
+import {
+  compareSalesQuantities,
+  normalizeSalesQuantity,
+  salesQuantityDecimal,
+} from "../../../../../packages/module-contracts/src/sales-quantities.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { actorScope } from "../../platform/tenancy/member-scope.ts";
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
@@ -18,6 +23,7 @@ import {
 import { requireModule } from "./gate.ts";
 import { orderDestination } from "./operations-context.ts";
 import { WRITE } from "./permissions.ts";
+import { shipmentLineQuantity } from "./set-fulfilment.ts";
 
 const tenant = ({ workspaceId, projectId }: Scope) => ({
   workspaceId,
@@ -56,6 +62,7 @@ async function untouchedLines(tx: DbTx, scope: Scope, orderId: string) {
       canceled: true,
       setVersionId: true,
       setSnapshot: true,
+      unitSnapshot: true,
     },
     orderBy: { position: "asc" },
   });
@@ -75,10 +82,10 @@ async function untouchedLines(tx: DbTx, scope: Scope, orderId: string) {
         setVersionId,
         setSnapshot,
       }) =>
-        quantity < 1 ||
-        reserved !== 0 ||
-        delivered !== 0 ||
-        canceled !== 0 ||
+        compareSalesQuantities(quantity, 0) <= 0 ||
+        compareSalesQuantities(reserved, 0) !== 0 ||
+        compareSalesQuantities(delivered, 0) !== 0 ||
+        compareSalesQuantities(canceled, 0) !== 0 ||
         setVersionId !== null ||
         setSnapshot !== null,
     )
@@ -168,11 +175,17 @@ export async function claimDirectOrder(
   const stockArticles = new Map(
     stock.map(({ id, articleId }) => [id, articleId]),
   );
-  const selections = lines.map(({ id, itemId, articleId, quantity }) => {
-    const concreteArticle = itemId ? stockArticles.get(itemId) : articleId;
+  const selections = lines.map((line) => {
+    const concreteArticle = line.itemId
+      ? stockArticles.get(line.itemId)
+      : line.articleId;
     if (!concreteArticle)
       throw new DomainError("ORDER_NOT_ELIGIBLE_FOR_DIRECT_FULFILLMENT", 409);
-    return { lineId: id, articleId: concreteArticle, quantity };
+    return {
+      lineId: line.id,
+      articleId: concreteArticle,
+      quantity: shipmentLineQuantity(line, line.quantity),
+    };
   });
   for (const articleId of new Set(selections.map(({ articleId }) => articleId)))
     await requirePurchasableArticle(tx, scope, articleId);
@@ -240,19 +253,22 @@ export async function completeDirectOrder(
     destination.country !== expectedCountry
   )
     throw new DomainError("ORDER_DIRECT_DESTINATION_REQUIRED", 409);
-  const lines = (await untouchedLines(tx, scope, order.id)).map(
-    ({ id, quantity }) => ({
-      lineId: id,
-      quantity,
-    }),
-  );
+  const saleLines = await untouchedLines(tx, scope, order.id);
+  const lines = saleLines.map(({ id, quantity }) => ({
+    lineId: id,
+    quantity: normalizeSalesQuantity(quantity),
+  }));
+  const shipmentLines = saleLines.map((line) => ({
+    lineId: line.id,
+    quantity: shipmentLineQuantity(line, line.quantity),
+  }));
   const companyId = await orderCompany(tx, scope, order.offerId);
   const deliveryId = randomUUID();
   const deliveredOn = new Date(day.parse(dispatchedOn));
   for (const { lineId, quantity } of lines) {
     await tx.financeSaleLine.update({
       where: { id: lineId },
-      data: { delivered: quantity },
+      data: { delivered: salesQuantityDecimal(quantity) },
     });
   }
   await tx.financeDelivery.create({
@@ -281,5 +297,5 @@ export async function completeDirectOrder(
     orderId: order.id,
     directFulfillment: true,
   });
-  return { deliveryId, companyId, lines };
+  return { deliveryId, companyId, lines, shipmentLines };
 }

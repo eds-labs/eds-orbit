@@ -10,7 +10,7 @@ import {
   nativeOfferPartnerId,
 } from "./offer-customer.ts";
 import {
-  offerCatalog,
+  salesOfferCatalog,
   offerArticleTextDefaults,
   offerContentLanguages,
   offerRelationSuggestions,
@@ -18,6 +18,7 @@ import {
   reservationReplay,
   applyStockDelta,
   resolveSetForOffer,
+  resolveSalesUnitSnapshot,
   validateSetOfferSnapshot,
   assertProductOperation,
   assessProductOperation,
@@ -28,6 +29,14 @@ import {
   json,
   day,
 } from "../../../../../packages/module-contracts/src/domain-values.ts";
+import {
+  compareSalesQuantities,
+  normalizeSalesQuantity,
+  salesQuantityDecimal,
+  subtractSalesQuantities,
+  type SalesQuantity,
+  type SalesQuantitySnapshot,
+} from "../../../../../packages/module-contracts/src/sales-quantities.ts";
 import { randomUUID, createHash } from "node:crypto";
 import { z } from "zod";
 import { salesDeliverySelection } from "../../../../../packages/schemas/src/sales-delivery-details.ts";
@@ -77,9 +86,16 @@ import {
   salesLineDiscount,
   salesLineLocalizedTexts,
   salesLinePriceSource,
+  salesLineQuantity,
+  salesLineUnitCode,
+  salesQuantitySnapshot,
   salesLineUnit,
 } from "../../../../../packages/schemas/src/sales-line.ts";
-import { salesLineAmounts, salesLineTax } from "./line-amounts.ts";
+import {
+  salesLineAmounts,
+  salesLineNet,
+  salesLineTax,
+} from "./line-amounts.ts";
 import { mergeSalesLineTexts } from "./line-texts.ts";
 import { salesBusinessType } from "../../../../../packages/schemas/src/sales-customer-conditions.ts";
 import { assertPdfLineText, invoicePdf } from "./pdf.ts";
@@ -93,11 +109,13 @@ import {
   enableSetSalesWrites,
   fulfilmentPositions,
   physicalLine,
+  shipmentLineQuantity,
+  storedSalesUnitSnapshot,
 } from "./set-fulfilment.ts";
 
 const text = z.string().trim().min(1).max(500);
 const key = z.string().trim().min(1).max(160);
-const qty = z.number().int().positive().max(1_000_000);
+const wholeQty = z.int().positive().max(1_000_000);
 const offerSetSnapshots = z.array(setSnapshot.nullable()).min(1).max(100);
 const omittedOfferFields = { requestHash: true, setSnapshots: true } as const;
 
@@ -118,13 +136,14 @@ const found = <T>(v: T | null): T => {
 const offerLineFields = z.object({
   id: z.uuid().optional(),
   unit: salesLineUnit.optional(),
+  unitCode: salesLineUnitCode.optional(),
   discountBasisPoints: salesLineDiscount.optional(),
   priceSource: salesLinePriceSource.optional(),
   localizedTexts: salesLineLocalizedTexts.optional(),
   itemId: z.uuid().nullable().optional(),
   articleId: z.uuid().nullable().optional(),
   setLocation: bomQuery.shape.location,
-  quantity: qty,
+  quantity: salesLineQuantity,
   unitNet: text,
   taxBasisPoints: z.number().int().min(0).max(10000),
   categoryId: z.uuid().nullable().optional(),
@@ -186,6 +205,7 @@ export const offerSnapshot = offerHeader.extend({
         .extend({
           description: text,
           effectiveUnitNet: text.optional(),
+          unitSnapshot: salesQuantitySnapshot.optional(),
           articleName: articleName.optional(),
           salesDescription: salesDescription.nullable().optional(),
         })
@@ -350,7 +370,17 @@ export const offerRequest = z.union([
 
 export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
   await requireModule(tx, s);
-  const i = offerRequest.parse(raw);
+  const parsed = offerRequest.parse(raw);
+  const i = {
+    ...parsed,
+    snapshot: {
+      ...parsed.snapshot,
+      lines: parsed.snapshot.lines.map((line) => ({
+        ...line,
+        quantity: normalizeSalesQuantity(line.quantity),
+      })),
+    },
+  };
   const company =
     "customerId" in i
       ? await offerCompanyForPartner(
@@ -385,12 +415,12 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
         },
   );
   if (previous) {
-    if (
-      (previous.requestHash !== requestHash &&
-        hash(previous.snapshot) !== requestHash) ||
-      previous.companyId !== company.id
-    )
-      fail("RETRY_CONFLICT");
+    if (previous.companyId !== company.id) fail("RETRY_CONFLICT");
+    if (previous.requestHash !== requestHash) {
+      const previousInput = offerDraft.safeParse(previous.snapshot);
+      if (!previousInput.success || hash(previousInput.data) !== requestHash)
+        fail("RETRY_CONFLICT");
+    }
     const {
       requestHash: _requestHash,
       setSnapshots: _setSnapshots,
@@ -481,6 +511,7 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
       : undefined;
   };
   const effectivePrices: Array<string | undefined> = [];
+  const unitSnapshots: Array<SalesQuantitySnapshot | undefined> = [];
   if (
     new Set(
       i.snapshot.lines.flatMap(({ id }) => (id ? [id.toLowerCase()] : [])),
@@ -513,9 +544,37 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
       if (line.setLocation) fail("SET_LOCATION_UNEXPECTED");
       sets.push(null);
     }
+    const prior = priorLine(line);
+    // Older offer clients could omit unit selection entirely. Preserve their
+    // established base-unit semantics and the frozen ratio of revised lines.
+    const unitSnapshot =
+      lineReference(line) ||
+      line.unitCode ||
+      line.unit ||
+      prior?.unitSnapshot ||
+      typeof line.quantity === "string"
+        ? await resolveSalesUnitSnapshot(
+            tx,
+            s,
+            line,
+            { ...line, previousUnit: prior?.unit },
+            prior?.unitSnapshot,
+          )
+        : undefined;
+    if (line.itemId)
+      shipmentLineQuantity(
+        {
+          id: line.id ?? line.itemId,
+          itemId: line.itemId,
+          setSnapshot: null,
+          unitSnapshot,
+        },
+        line.quantity,
+      );
+    unitSnapshots.push(unitSnapshot);
     if (line.categoryId) await assertIncomeCategory(tx, s, line.categoryId);
     const discountBasisPoints =
-      line.discountBasisPoints ?? priorLine(line)?.discountBasisPoints;
+      line.discountBasisPoints ?? prior?.discountBasisPoints;
     const amounts = salesLineAmounts(
       offerCurrency,
       { ...line, discountBasisPoints },
@@ -574,6 +633,7 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
       } = line;
       const prior = priorLine(line);
       const effectiveUnitNet = effectivePrices[position];
+      const unitSnapshot = unitSnapshots[position];
       const discountBasisPoints =
         line.discountBasisPoints ?? prior?.discountBasisPoints;
       const priceSource = line.priceSource ?? prior?.priceSource;
@@ -581,20 +641,25 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
         prior?.localizedTexts,
         line.localizedTexts,
       );
+      const unit = line.unitCode ?? line.unit ?? prior?.unit;
       const metadata = {
         ...(line.id && { id: line.id.toLowerCase() }),
-        ...((line.unit ?? prior?.unit)
-          ? { unit: line.unit ?? prior?.unit }
-          : {}),
+        ...(unit && { unit }),
         ...(discountBasisPoints !== undefined && { discountBasisPoints }),
         ...(priceSource && { priceSource }),
         ...(localizedTexts && { localizedTexts }),
         ...(effectiveUnitNet && { effectiveUnitNet }),
+        ...(unitSnapshot && { unitSnapshot }),
       };
       if (!lineReference(line)) return { ...fields, ...metadata };
       const resolved = defaults!.lines[referenceIndex++]!;
       const nativeUnit = prior?.unit ?? resolved.unit;
-      if (line.unit && line.unit !== nativeUnit)
+      if (
+        line.unit &&
+        !line.unitCode &&
+        line.unit !== nativeUnit &&
+        line.unit !== unitSnapshot?.unitCode
+      )
         throw new DomainError("SALES_LINE_UNIT_MISMATCH", 422);
       const currentTexts = defaults?.language
         ? localizedTexts?.[defaults.language]
@@ -702,9 +767,11 @@ export async function acceptOffer(tx: DbTx, s: Scope, id: string) {
     }
   }
   try {
-    for (const line of lines)
+    for (const line of lines) {
       if (line.articleName)
         assertPdfLineText(line.articleName, line.salesDescription);
+      if (line.unitCode) assertPdfLineText(line.unitCode);
+    }
   } catch {
     throw new DomainError("OFFER_TEXT_PDF_UNSUPPORTED", 422);
   }
@@ -784,6 +851,8 @@ export async function createOrder(tx: DbTx, s: Scope, offerId: string) {
         {
           id: _sourceLineId,
           unit: _sourceUnit,
+          unitCode: _sourceUnitCode,
+          unitSnapshot,
           setLocation: _setLocation,
           priceSource: _priceSource,
           localizedTexts: _localizedTexts,
@@ -797,7 +866,9 @@ export async function createOrder(tx: DbTx, s: Scope, offerId: string) {
         return {
           ...ids(s),
           ...line,
+          quantity: salesQuantityDecimal(line.quantity),
           unitNet: effectiveUnitNet ?? line.unitNet,
+          ...(unitSnapshot && { unitSnapshot: json(unitSnapshot) }),
           ...(set
             ? { setVersionId: set.versionId, setSnapshot: json(set) }
             : {}),
@@ -810,12 +881,17 @@ export async function createOrder(tx: DbTx, s: Scope, offerId: string) {
   await audit(tx, s, "sales.order.created", order.id, { offerId });
   return orderView(tx, s, order.id);
 }
+type Quantity = SalesQuantity | { toString(): string };
+
 export function orderOutstanding(line: {
-  quantity: number;
-  delivered: number;
-  canceled: number;
+  quantity: Quantity;
+  delivered: Quantity;
+  canceled: Quantity;
 }) {
-  return line.quantity - line.delivered - line.canceled;
+  return subtractSalesQuantities(
+    subtractSalesQuantities(line.quantity, line.delivered),
+    line.canceled,
+  );
 }
 
 export async function orderView(tx: DbTx, s: Scope, id: string) {
@@ -851,9 +927,16 @@ export async function orderView(tx: DbTx, s: Scope, id: string) {
   return {
     ...order,
     ...(await orderDocumentContext(tx, s, order)),
-    lines: lines.map((l) => ({
-      ...l,
-      outstanding: orderOutstanding(l),
+    lines: lines.map(({ unitSnapshot, ...line }) => ({
+      ...line,
+      quantity: normalizeSalesQuantity(line.quantity),
+      reserved: normalizeSalesQuantity(line.reserved),
+      delivered: normalizeSalesQuantity(line.delivered),
+      canceled: normalizeSalesQuantity(line.canceled),
+      outstanding: orderOutstanding(line),
+      ...(unitSnapshot && {
+        unitSnapshot: salesQuantitySnapshot.parse(unitSnapshot),
+      }),
     })),
     deliveries,
     invoices,
@@ -884,7 +967,7 @@ export async function changeOrderDestination(
   if (order.version !== input.expectedVersion) fail("ORDER_VERSION_CONFLICT");
   if (
     order.status === "closed" ||
-    !order.lines.some((line) => line.outstanding > 0)
+    !order.lines.some((line) => compareSalesQuantities(line.outstanding, 0) > 0)
   )
     fail("ORDER_DESTINATION_CLOSED");
   if (
@@ -906,7 +989,9 @@ export async function changeOrderDestination(
 
 export async function previewOrderOperations(tx: DbTx, s: Scope, id: string) {
   const order = await orderView(tx, s, id);
-  const open = order.lines.filter((line) => line.outstanding > 0);
+  const open = order.lines.filter(
+    (line) => compareSalesQuantities(line.outstanding, 0) > 0,
+  );
   const items = await regulatoryItems(
     tx,
     s,
@@ -936,12 +1021,18 @@ function uniqueLines(lines: Array<{ lineId: string }>) {
   );
 }
 const positions = z
-  .array(z.object({ lineId: z.uuid(), quantity: qty }).strict())
+  .array(z.object({ lineId: z.uuid(), quantity: salesLineQuantity }).strict())
   .min(1)
   .max(100)
-  .refine(uniqueLines);
+  .refine(uniqueLines)
+  .transform((lines) =>
+    lines.map((line) => ({
+      ...line,
+      quantity: normalizeSalesQuantity(line.quantity),
+    })),
+  );
 
-const reserveInput = z.union([
+export const reserveInput = z.union([
   z.strictObject({ externalKey: key, lines: positions }),
   z.strictObject({
     externalKey: key,
@@ -982,17 +1073,24 @@ export async function reserve(
     let delta = p.quantity;
     if ("expectedReserved" in p) {
       if (!line.setSnapshot) fail("SET_RESERVATION_REQUIRED");
-      if (line.reserved !== p.expectedReserved) fail("SET_RESERVATION_CHANGED");
-      delta -= line.reserved;
+      if (compareSalesQuantities(line.reserved, p.expectedReserved) !== 0)
+        fail("SET_RESERVATION_CHANGED");
+      delta = subtractSalesQuantities(delta, line.reserved);
     }
-    if (delta > line.outstanding - line.reserved) fail("STOCK_UNAVAILABLE");
+    if (
+      compareSalesQuantities(
+        delta,
+        subtractSalesQuantities(line.outstanding, line.reserved),
+      ) > 0
+    )
+      fail("STOCK_UNAVAILABLE");
     return { line, delta, components: fulfilmentPositions(line, delta) };
   });
   const items = await regulatoryItems(
     tx,
     s,
     changes
-      .filter(({ delta }) => delta > 0)
+      .filter(({ delta }) => compareSalesQuantities(delta, 0) > 0)
       .map(({ line, delta }) => ({ line, quantity: delta })),
   );
   if (items.length)
@@ -1007,7 +1105,9 @@ export async function reserve(
   // Release first so an amendment can move units between lines of the same
   // order. The project lock already serializes this complete stock transaction.
   changes.sort(
-    (a, b) => a.delta - b.delta || a.line.id.localeCompare(b.line.id),
+    (a, b) =>
+      compareSalesQuantities(a.delta, b.delta) ||
+      a.line.id.localeCompare(b.line.id),
   );
   for (const { line, delta, components } of changes) {
     // A no-op target still consumes its idempotency key in the stock ledger.
@@ -1016,7 +1116,8 @@ export async function reserve(
         itemId: component.itemId,
         externalKey: prefix + component.key,
         requestHash,
-        kind: delta > 0 ? "reservation" : "cancellation",
+        kind:
+          compareSalesQuantities(delta, 0) > 0 ? "reservation" : "cancellation",
         delta: 0,
         reservedDelta: component.quantity,
         reason: orderId,
@@ -1025,12 +1126,20 @@ export async function reserve(
     if (delta) {
       await tx.financeSaleLine.update({
         where: { id: line.id },
-        data: { reserved: { increment: delta } },
+        data: { reserved: { increment: salesQuantityDecimal(delta) } },
       });
     }
   }
   return orderView(tx, s, orderId);
 }
+export const deliveryInput = z.strictObject({
+  externalKey: key,
+  deliveredOn: day,
+  lines: positions,
+  destination: saleDestination.optional(),
+  transport: saleTransportContext.optional(),
+});
+
 export async function deliver(
   tx: DbTx,
   s: Scope,
@@ -1038,16 +1147,7 @@ export async function deliver(
   raw: unknown,
 ) {
   await requireModule(tx, s);
-  const i = z
-    .object({
-      externalKey: key,
-      deliveredOn: day,
-      lines: positions,
-      destination: saleDestination.optional(),
-      transport: saleTransportContext.optional(),
-    })
-    .strict()
-    .parse(raw);
+  const i = deliveryInput.parse(raw);
   const requestHash = hash({ orderId, ...i });
   const old = await tx.financeDelivery.findFirst({
     where: { projectId: s.projectId, externalKey: i.externalKey },
@@ -1069,9 +1169,20 @@ export async function deliver(
       order.lines.find(({ id }) => id === p.lineId.toLowerCase()) ?? null,
     );
     const isPhysical = physicalLine(line);
-    if (p.quantity > (isPhysical ? line.reserved : line.outstanding))
+    if (
+      compareSalesQuantities(
+        p.quantity,
+        isPhysical ? line.reserved : line.outstanding,
+      ) > 0
+    )
       fail("QUANTITY_NOT_RESERVED");
-    return { p, line, isPhysical, quantity: p.quantity };
+    return {
+      p,
+      line,
+      isPhysical,
+      quantity: p.quantity,
+      components: fulfilmentPositions(line, p.quantity),
+    };
   });
   const items = await regulatoryItems(tx, s, selected);
   if (items.length)
@@ -1082,8 +1193,8 @@ export async function deliver(
       shipment: i.transport ?? null,
       reference: { kind: "delivery", id: deliveryId },
     });
-  for (const { p, line, isPhysical } of selected) {
-    for (const component of fulfilmentPositions(line, p.quantity)) {
+  for (const { p, line, isPhysical, components } of selected) {
+    for (const component of components) {
       await applyStockDelta(tx, s, {
         itemId: component.itemId,
         externalKey: `delivery:${i.externalKey}:${component.key}`,
@@ -1098,8 +1209,10 @@ export async function deliver(
     await tx.financeSaleLine.update({
       where: { id: line.id },
       data: {
-        reserved: { decrement: isPhysical ? p.quantity : 0 },
-        delivered: { increment: p.quantity },
+        reserved: {
+          decrement: isPhysical ? salesQuantityDecimal(p.quantity) : 0,
+        },
+        delivered: { increment: salesQuantityDecimal(p.quantity) },
       },
     });
   }
@@ -1128,7 +1241,7 @@ const cancellationInput = z
     z.strictObject({ lineId: z.uuid().optional() }),
     z.strictObject({
       lineId: z.uuid(),
-      quantity: qty,
+      quantity: wholeQty,
       expectedCanceled: z.int().min(0).max(1_000_000),
       externalKey: key,
     }),
@@ -1157,20 +1270,29 @@ export async function cancelRemainder(
   const selected = lineId
     ? [found(order.lines.find(({ id }) => id === lineId) ?? null)]
     : order.lines;
-  let remaining = order.lines.reduce((sum, line) => sum + line.outstanding, 0);
+  let pendingLines = order.lines.filter(
+    ({ outstanding }) => compareSalesQuantities(outstanding, 0) > 0,
+  ).length;
   if (selected.some(({ setSnapshot }) => setSnapshot))
     await enableSetSalesWrites(tx);
   for (const line of selected) {
     if (partial) {
       if (!line.setSnapshot) fail("SET_CANCELLATION_REQUIRED");
-      if (line.canceled !== partial.expectedCanceled)
+      if (compareSalesQuantities(line.canceled, partial.expectedCanceled) !== 0)
         fail("SET_CANCELLATION_CHANGED");
-      if (partial.quantity > line.outstanding)
+      if (compareSalesQuantities(partial.quantity, line.outstanding) > 0)
         fail("SET_CANCELLATION_EXCEEDS_OUTSTANDING");
     }
     const canceled = partial?.quantity ?? line.outstanding;
     if (!canceled) continue;
-    const released = Math.max(0, line.reserved - (line.outstanding - canceled));
+    const reservationReduction = subtractSalesQuantities(
+      line.reserved,
+      subtractSalesQuantities(line.outstanding, canceled),
+    );
+    const released =
+      compareSalesQuantities(reservationReduction, 0) > 0
+        ? reservationReduction
+        : 0;
     const components = fulfilmentPositions(line, released);
     // Persist the replay identity even when canceling an unreserved set.
     for (const component of partial && !released
@@ -1189,11 +1311,12 @@ export async function cancelRemainder(
     await tx.financeSaleLine.update({
       where: { id: line.id },
       data: {
-        reserved: { decrement: released },
-        canceled: { increment: canceled },
+        reserved: { decrement: salesQuantityDecimal(released) },
+        canceled: { increment: salesQuantityDecimal(canceled) },
       },
     });
-    remaining -= canceled;
+    if (compareSalesQuantities(line.outstanding, canceled) === 0)
+      pendingLines -= 1;
     if (partial)
       await audit(tx, s, "sales.bundle.quantity_cancelled", line.id, {
         orderId,
@@ -1201,7 +1324,7 @@ export async function cancelRemainder(
         released,
       });
   }
-  if (!remaining) {
+  if (!pendingLines) {
     await tx.financeSaleOrder.update({
       where: { id: orderId },
       data: { status: "closed" },
@@ -1209,6 +1332,16 @@ export async function cancelRemainder(
   }
   return orderView(tx, s, orderId);
 }
+/** Finance posts monetary rows. The frozen Sales document retains every line. */
+function hasBillableAmount(
+  line: { amount: string; tax: string },
+  currency: string,
+) {
+  return (
+    parseAmount(line.amount, currency) + parseAmount(line.tax, currency) > 0n
+  );
+}
+
 export async function issueDelivery(
   tx: DbTx,
   s: Scope,
@@ -1281,7 +1414,21 @@ export async function issueDelivery(
     fail("PAYMENT_DISCOUNT_AFTER_DUE");
   const lines = positions.parse(delivery.lines).map((p) => {
     const l = order.lines.find((l) => l.id === p.lineId.toLowerCase())!;
-    const net = parseAmount(l.unitNet, original.currency) * BigInt(p.quantity);
+    const net = salesLineNet(
+      original.currency,
+      parseAmount(l.unitNet, original.currency),
+      p.quantity,
+    );
+    const unit = storedSalesUnitSnapshot(l);
+    const unitSnapshot = unit
+      ? {
+          ...unit,
+          baseQuantity:
+            unit.baseQuantity === null
+              ? null
+              : shipmentLineQuantity(l, p.quantity),
+        }
+      : undefined;
     const tax = salesLineTax(net, l.taxBasisPoints, original.currency);
     // A prior binary may have converted an offer after a code rollback. Its
     // immutable offer still carries the original document text at this position.
@@ -1295,6 +1442,7 @@ export async function issueDelivery(
       description: l.description,
       ...(articleName ? { articleName, salesDescription } : {}),
       quantity: p.quantity,
+      ...(unitSnapshot && { unitSnapshot, unitCode: unitSnapshot.unitCode }),
       unitNet: l.unitNet,
       taxBasisPoints: l.taxBasisPoints,
       amount: formatMicros(net, original.currency),
@@ -1313,17 +1461,21 @@ export async function issueDelivery(
     currency: original.currency,
     issueDate: i.issueDate,
     dueDate,
-    lines: lines.map(
-      ({
-        lineId,
-        quantity,
-        unitNet,
-        taxBasisPoints,
-        articleName,
-        salesDescription,
-        ...l
-      }) => l,
-    ),
+    lines: lines
+      .filter((line) => hasBillableAmount(line, original.currency))
+      .map(
+        ({
+          lineId,
+          quantity,
+          unitCode,
+          unitSnapshot,
+          unitNet,
+          taxBasisPoints,
+          articleName,
+          salesDescription,
+          ...l
+        }) => l,
+      ),
   };
   const total = lines.reduce(
     (a, l) =>
@@ -1333,24 +1485,27 @@ export async function issueDelivery(
     0n,
   );
   const booking =
-    (await canPostIssuedDocument(tx, s)) && lines.every((l) => l.categoryId)
+    bookingInput.lines.length &&
+    bookingInput.lines.every((line) => line.categoryId) &&
+    (await canPostIssuedDocument(tx, s))
       ? await postIssuedDocument(tx, s, {
           sourceModule: "sales",
           sourceDocumentId: issuedId,
           document: bookingInput,
         })
       : null;
-  const installments = term?.installments
-    ? paymentInstallmentSchedule(
-        i.issueDate,
-        total,
-        CURRENCY_DECIMALS[original.currency],
-        term.installments,
-      ).map(({ dueOn, amountMicros }) => ({
-        dueOn,
-        amount: formatMicros(amountMicros, original.currency),
-      }))
-    : undefined;
+  const installments =
+    term?.installments && total > 0n
+      ? paymentInstallmentSchedule(
+          i.issueDate,
+          total,
+          CURRENCY_DECIMALS[original.currency],
+          term.installments,
+        ).map(({ dueOn, amountMicros }) => ({
+          dueOn,
+          amount: formatMicros(amountMicros, original.currency),
+        }))
+      : undefined;
   const snapshot = {
     number,
     issuer: issuer.snapshot,
@@ -1419,25 +1574,34 @@ export async function issuedView(tx: DbTx, s: Scope, id: string) {
     }),
   );
   const { pdf, ...view } = row;
+  const snapshot = row.snapshot as { total?: string; currency?: string };
+  const noReceivable =
+    typeof snapshot?.total === "string" &&
+    typeof snapshot.currency === "string" &&
+    parseAmount(snapshot.total, snapshot.currency) === 0n;
   return {
     ...view,
     finance:
       row.invoiceId && (await canPostIssuedDocument(tx, s))
         ? await invoiceDetail(tx, s, row.invoiceId)
         : null,
-    accountingStatus: row.invoiceId ? "posted" : "pending",
+    accountingStatus: row.invoiceId
+      ? "posted"
+      : noReceivable
+        ? "not_required"
+        : "pending",
   };
 }
 export async function offerLineCatalog(tx: DbTx, s: Scope) {
   await requireModule(tx, s);
-  let catalog: Awaited<ReturnType<typeof offerCatalog>> = {
+  let catalog: Awaited<ReturnType<typeof salesOfferCatalog>> = {
     items: [],
     nonstockArticles: [],
     setArticles: [],
   };
   if (await inventoryActive(tx, s)) {
     try {
-      catalog = await offerCatalog(tx, s);
+      catalog = await salesOfferCatalog(tx, s);
     } catch (error) {
       if (!(error instanceof DomainError) || ![403, 404].includes(error.status))
         throw error;
@@ -1525,14 +1689,18 @@ export async function handoffIssuedInvoice(
     currency: snapshot.currency,
     issueDate: snapshot.issueDate,
     dueDate: snapshot.dueDate,
-    lines: snapshot.lines.map((l) => ({
-      description: l.description,
-      amount: l.amount,
-      tax: l.tax,
-      categoryId: l.categoryId ?? input.categories[l.lineId],
-      allocation: [],
-    })),
+    lines: snapshot.lines
+      .filter((line) => hasBillableAmount(line, snapshot.currency))
+      .map((l) => ({
+        description: l.description,
+        amount: l.amount,
+        tax: l.tax,
+        categoryId: l.categoryId ?? input.categories[l.lineId],
+        allocation: [],
+      })),
   };
+  if (!document.lines.length)
+    throw new DomainError("FINANCE_AMOUNT_INVALID", 422);
   const result = await postIssuedDocument(tx, s, {
     sourceModule: "sales",
     sourceDocumentId: row.id,

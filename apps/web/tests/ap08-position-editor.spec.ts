@@ -137,7 +137,9 @@ test("records a telephone order using the keyboard and saves exact totals and va
   await page.keyboard.type("0");
   await tax.focus();
   await expect(
-    first.getByText("Enter a whole quantity from 1 to 1,000,000."),
+    first.getByText(
+      "Enter a positive quantity up to 1,000,000 with at most six decimal places.",
+    ),
   ).toBeVisible();
   await editor
     .getByRole("button", { name: "Save draft", exact: true })

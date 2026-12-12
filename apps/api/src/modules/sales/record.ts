@@ -15,13 +15,22 @@ import { salesOrderDraftSnapshot } from "../../../../../packages/schemas/src/sal
 import { readIssuedPaymentStates } from "../finance/contract.ts";
 import { offerDeliveryDetails } from "./delivery-details.ts";
 import { orderOutstanding } from "./service.ts";
+import {
+  salesLineQuantity,
+  salesQuantitySnapshot,
+} from "../../../../../packages/schemas/src/sales-line.ts";
+import {
+  normalizeSalesQuantity,
+  salesQuantityToBaseUnits,
+} from "../../../../../packages/module-contracts/src/sales-quantities.ts";
 
 const snapshotLine = z.object({
   description: z.string(),
-  quantity: z.int().positive(),
+  quantity: salesLineQuantity,
   unitNet: z.string().optional(),
   effectiveUnitNet: z.string().optional(),
   unit: z.string().optional(),
+  unitSnapshot: salesQuantitySnapshot.optional(),
 });
 const snapshot = z
   .object({
@@ -64,7 +73,7 @@ const deliveryLines = z
   .array(
     z.object({
       lineId: z.uuid(),
-      quantity: z.int().positive(),
+      quantity: salesLineQuantity,
     }),
   )
   .max(100)
@@ -205,6 +214,7 @@ export async function readSalesRecord(
             articleName: line.articleName ?? undefined,
             quantity: line.quantity,
             unit: line.unit,
+            unitSnapshot: line.unitSnapshot,
             unitNet: line.effectiveUnitNet ?? line.unitNet,
             taxBasisPoints: line.taxBasisPoints,
           })),
@@ -226,6 +236,7 @@ export async function readSalesRecord(
           description: true,
           quantity: true,
           unitNet: true,
+          unitSnapshot: true,
           reserved: true,
           delivered: true,
           canceled: true,
@@ -252,12 +263,19 @@ export async function readSalesRecord(
         deliveryDetails:
           (await offerDeliveryDetails(tx, s, offer.id)) ?? undefined,
         relatedDocuments: await orderDocuments(tx, s, id),
-        lines: positions.map(({ position, articleName, ...line }) => ({
-          ...line,
-          ...(position >= 0 ? { position: position + 1 } : {}),
-          articleName: articleName ?? undefined,
-          outstanding: orderOutstanding(line),
-        })),
+        lines: positions.map(
+          ({ position, articleName, unitSnapshot, ...line }) => ({
+            ...line,
+            ...(position >= 0 ? { position: position + 1 } : {}),
+            articleName: articleName ?? undefined,
+            quantity: normalizeSalesQuantity(line.quantity),
+            reserved: normalizeSalesQuantity(line.reserved),
+            delivered: normalizeSalesQuantity(line.delivered),
+            canceled: normalizeSalesQuantity(line.canceled),
+            unitSnapshot: salesQuantitySnapshot.safeParse(unitSnapshot).data,
+            outstanding: orderOutstanding(line),
+          }),
+        ),
       };
     }
     case "delivery": {
@@ -292,10 +310,10 @@ export async function readSalesRecord(
           orderId: order.id,
           id: { in: lines.map((line) => line.lineId) },
         },
-        select: { id: true, description: true },
+        select: { id: true, description: true, unitSnapshot: true },
       });
-      const descriptions = new Map(
-        positions.map((position) => [position.id, position.description]),
+      const byId = new Map(
+        positions.map((position) => [position.id, position]),
       );
       return {
         kind,
@@ -308,8 +326,25 @@ export async function readSalesRecord(
           (await offerDeliveryDetails(tx, s, offerId)) ?? undefined,
         source: { kind: "order", id: order.id, reference: order.externalKey },
         lines: lines.flatMap(({ lineId, quantity }) => {
-          const description = descriptions.get(lineId);
-          return description === undefined ? [] : [{ description, quantity }];
+          const position = byId.get(lineId);
+          if (!position) return [];
+          const snapshot = salesQuantitySnapshot.safeParse(
+            position.unitSnapshot,
+          ).data;
+          const unitSnapshot = snapshot && {
+            ...snapshot,
+            baseQuantity:
+              snapshot.baseQuantity === null
+                ? null
+                : salesQuantityToBaseUnits(
+                    quantity,
+                    snapshot.numerator,
+                    snapshot.denominator,
+                  ),
+          };
+          return [
+            { description: position.description, quantity, unitSnapshot },
+          ];
         }),
       };
     }

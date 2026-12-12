@@ -55,7 +55,14 @@ import {
   type OrderPositionCatalog,
 } from "./order-draft-fields";
 import type { Localize } from "./offer-suggestions";
-import { SalesPositionTotals } from "./sales-position-totals";
+import { positionQuoteReference } from "./offer-draft";
+import { salesLineTotalsInput } from "../../../../../packages/schemas/src/sales-line";
+import {
+  SalesPositionQuantityError,
+  SalesPositionTotals,
+  salesUnitError,
+  useSalesPositionQuote,
+} from "./sales-position-totals";
 import {
   parsePositionBasisPoints,
   parsePositionQuantity,
@@ -112,6 +119,7 @@ function draftInput(id: string, values: DraftState) {
         description: line.description,
         quantity: parsePositionQuantity(line.quantity),
         unit: line.unit,
+        ...(line.unitCode && { unitCode: line.unitCode }),
         unitNet: line.unitNet,
         taxBasisPoints: parsePositionBasisPoints(line.taxRate),
         ...(line.discount.trim() && {
@@ -396,13 +404,17 @@ function OrderDraftEditor({
   const registered = useRef(false);
   const dirty = !sameValues(values, baseline);
   const mode = saved ? "edit" : "create";
-  const terms = values.lines.map((line) =>
-    parsePositionTerms(line, currencyDecimals[values.currency]),
-  );
+  const terms = values.lines.map((line) => {
+    const amounts = parsePositionTerms(line, currencyDecimals[values.currency]);
+    return amounts && { ...amounts, ...positionQuoteReference(line) };
+  });
   const totalsInput =
-    terms.length && terms.every((line) => line !== null)
-      ? { currency: values.currency, lines: terms }
-      : null;
+    salesLineTotalsInput.safeParse({
+      currency: values.currency,
+      orderId: saved?.id,
+      lines: terms,
+    }).data ?? null;
+  const calculation = useSalesPositionQuote(base, totalsInput);
 
   useEffect(() => {
     heading.current?.focus();
@@ -503,7 +515,14 @@ function OrderDraftEditor({
       setNotice(L("Entwurf gespeichert.", "Draft saved."));
       return response;
     } catch (error) {
-      if (
+      const quantityError =
+        error instanceof ApiError && salesUnitError(error.code, locale);
+      if (quantityError) {
+        showIssue({
+          message: quantityError,
+          componentId: salesOrderDraftLineEditorId,
+        });
+      } else if (
         error instanceof ApiError &&
         error.code === "SALES_ORDER_DRAFT_CONFLICT"
       ) {
@@ -765,24 +784,28 @@ function OrderDraftEditor({
           );
         if (component.id === salesOrderDraftLineEditorId)
           return (
-            <OrderDraftLines
-              decimals={currencyDecimals[values.currency]}
-              lines={values.lines}
-              catalog={catalog}
-              invalidId={issue?.controlId}
-              disabled={saving}
-              L={L}
-              onCatalogChanged={refreshCatalog}
-              onChange={(lines) => change({ lines })}
-            />
+            <div className="work-stack min-w-0">
+              <SalesPositionQuantityError
+                code={calculation.current?.errorCode}
+                locale={locale}
+              />
+              <OrderDraftLines
+                decimals={currencyDecimals[values.currency]}
+                quoteLines={calculation.quote?.lines}
+                locale={locale}
+                lines={values.lines}
+                catalog={catalog}
+                invalidId={issue?.controlId}
+                disabled={saving}
+                L={L}
+                onCatalogChanged={refreshCatalog}
+                onChange={(lines) => change({ lines })}
+              />
+            </div>
           );
         if (component.id === salesOrderDraftTotalsId)
           return (
-            <SalesPositionTotals
-              base={base}
-              input={totalsInput}
-              locale={locale}
-            />
+            <SalesPositionTotals calculation={calculation} locale={locale} />
           );
         return null;
       }}

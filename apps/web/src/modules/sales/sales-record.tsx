@@ -28,6 +28,8 @@ import { DeliveryDetailsReadout } from "./delivery-details";
 import { DocumentAddressDetails } from "./document-address-fields";
 import { OrderRecordContent } from "./order-record";
 import { OrderDraftRoute } from "./order-draft";
+import { SalesQuantityBasis } from "./sales-position-unit";
+import { displaySalesQuantity } from "./sales-position-values";
 import { SalesWorkTabs } from "./work-tabs";
 
 const labels = {
@@ -360,7 +362,10 @@ function RecordContent({ id, kind }: { id: string; kind: SalesRecordKind }) {
                   <dl className="record-detail">
                     <div>
                       <dt>{copy.quantity}</dt>
-                      <dd>{line.quantity}</dd>
+                      <dd>
+                        {displaySalesQuantity(line.quantity, locale)}{" "}
+                        {line.unitSnapshot?.unitCode ?? line.unit}
+                      </dd>
                     </div>
                     {(
                       [
@@ -374,11 +379,19 @@ function RecordContent({ id, kind }: { id: string; kind: SalesRecordKind }) {
                       line[field] === undefined ? null : (
                         <div key={field}>
                           <dt>{copy[field]}</dt>
-                          <dd>{line[field]}</dd>
+                          <dd>
+                            {field === "unitNet"
+                              ? line[field]
+                              : displaySalesQuantity(line[field], locale)}
+                          </dd>
                         </div>
                       ),
                     )}
                   </dl>
+                  <SalesQuantityBasis
+                    snapshot={line.unitSnapshot}
+                    locale={locale}
+                  />
                 </li>
               ))}
             </ol>

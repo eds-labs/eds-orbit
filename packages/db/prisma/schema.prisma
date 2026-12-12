@@ -4585,10 +4585,11 @@ orderId String @db.Uuid
 itemId String? @db.Uuid
 articleId String? @db.Uuid
 position Int
-quantity Int
-reserved Int @default(0)
-delivered Int @default(0)
-canceled Int @default(0)
+quantity Decimal @db.Decimal(16, 6)
+reserved Decimal @default(0) @db.Decimal(16, 6)
+delivered Decimal @default(0) @db.Decimal(16, 6)
+canceled Decimal @default(0) @db.Decimal(16, 6)
+unitSnapshot Json?
 unitNet String
 taxBasisPoints Int
 categoryId String? @db.Uuid

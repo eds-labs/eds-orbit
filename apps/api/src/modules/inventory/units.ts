@@ -1,3 +1,4 @@
+import type { SalesUnitFactor } from "../../../../../packages/module-contracts/src/sales-quantities.ts";
 import type { z } from "zod";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
@@ -72,6 +73,31 @@ export function effectiveBaseUnit(
   if (article.baseUnitCode !== null) return article.baseUnitCode;
   const legacy = article.unit.trim().toLowerCase();
   return aliases.get(legacy) ?? (builtins.has(legacy) ? legacy : null);
+}
+
+export function salesUnitOptions(
+  article: Pick<ArticleBase, "unit" | "baseUnitCode">,
+  rows: {
+    unitCode: string;
+    roles: string[];
+    numerator: string;
+    denominator: string;
+  }[],
+  legacyUnit = article.unit,
+) {
+  const baseUnitCode = effectiveBaseUnit(article) ?? legacyUnit;
+  const units: SalesUnitFactor[] = [
+    { unitCode: baseUnitCode, baseUnitCode, numerator: "1", denominator: "1" },
+    ...rows
+      .filter(({ roles }) => roles.includes("sale"))
+      .map(({ unitCode, numerator, denominator }) => ({
+        unitCode,
+        baseUnitCode,
+        numerator,
+        denominator,
+      })),
+  ];
+  return { baseUnitCode, units };
 }
 
 const scopeOf = ({ workspaceId, projectId }: Scope) => ({

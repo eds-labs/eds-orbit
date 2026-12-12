@@ -14,6 +14,7 @@ import { inventoryCode } from "./identity-schemas.ts";
 import { authorize } from "../../platform/tenancy/permissions.ts";
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
 import { READ, WRITE } from "./permissions.ts";
+import { salesUnitOptions } from "./units.ts";
 import { articleOperations, canTrackStock } from "./article-policy.ts";
 import {
   availableSetLocations,
@@ -228,7 +229,7 @@ async function policyArticle(tx: DbTx, s: Scope, id: string) {
   return found(
     await tx.inventoryArticle.findFirst({
       where: { ...scopeWhere(s), id },
-      select: policyFields,
+      select: { id: true, unit: true, baseUnitCode: true, ...policyFields },
     }),
   );
 }
@@ -247,8 +248,10 @@ export async function assertOfferReferences(
   if (operation === "new") await requireInventoryAccess(tx, s);
   else await requireModule(tx, s);
   const articleTypes: string[] = [];
-  for (const reference of references)
-    articleTypes.push(await checkOfferReference(tx, s, reference));
+  for (const reference of references) {
+    const { article } = await checkOfferReference(tx, s, reference);
+    articleTypes.push(article.articleType);
+  }
   return articleTypes;
 }
 
@@ -257,15 +260,17 @@ async function checkOfferReference(
   s: Scope,
   reference: OfferReference,
 ) {
-  const articleId =
+  const position =
     "itemId" in reference
       ? found(
           await tx.financeStockItem.findFirst({
             where: { ...scopeWhere(s), id: reference.itemId },
-            select: { articleId: true },
+            select: { articleId: true, unit: true },
           }),
-        ).articleId
-      : reference.articleId;
+        )
+      : null;
+  const articleId =
+    "articleId" in reference ? reference.articleId : position!.articleId;
   const article = await policyArticle(tx, s, articleId);
   const blocked = articleOperations(article).sale;
   if (blocked) fail(blocked);
@@ -274,7 +279,16 @@ async function checkOfferReference(
   } else if (canTrackStock(article)) {
     fail("SALE_STOCK_POSITION_REQUIRED");
   }
-  return article.articleType;
+  return { article, legacyUnit: position?.unit ?? article.unit };
+}
+
+export async function offerUnitSource(
+  tx: DbTx,
+  s: Scope,
+  reference: OfferReference,
+) {
+  await requireInventoryAccess(tx, s);
+  return checkOfferReference(tx, s, reference);
 }
 
 export async function offerCatalog(tx: DbTx, s: Scope) {
@@ -282,13 +296,43 @@ export async function offerCatalog(tx: DbTx, s: Scope) {
   const where = scopeWhere(s);
   const articles = await tx.inventoryArticle.findMany({
     where,
-    select: { id: true, sku: true, name: true, unit: true, ...policyFields },
+    select: {
+      id: true,
+      sku: true,
+      name: true,
+      unit: true,
+      baseUnitCode: true,
+      ...policyFields,
+    },
     orderBy: [{ sku: "asc" }, { id: "asc" }],
   });
   const sellable = articles.filter(
     (article) => !articleOperations(article).sale,
   );
-  const tracked = new Set(sellable.filter(canTrackStock).map(({ id }) => id));
+  const tracked = new Map(
+    sellable.filter(canTrackStock).map((article) => [article.id, article]),
+  );
+  const unitRows = await tx.inventoryArticleUnit.findMany({
+    where: {
+      ...where,
+      articleId: { in: sellable.map(({ id }) => id) },
+      roles: { has: "sale" },
+    },
+    orderBy: { unitCode: "asc" },
+    select: {
+      articleId: true,
+      unitCode: true,
+      roles: true,
+      numerator: true,
+      denominator: true,
+    },
+  });
+  const unitsByArticle = new Map<string, typeof unitRows>();
+  for (const row of unitRows) {
+    const rows = unitsByArticle.get(row.articleId) ?? [];
+    rows.push(row);
+    unitsByArticle.set(row.articleId, rows);
+  }
   const sets = sellable.filter((article) => article.articleType === "bundle");
   const setLocations = await availableSetLocations(
     tx,
@@ -300,18 +344,42 @@ export async function offerCatalog(tx: DbTx, s: Scope) {
     orderBy: [{ sku: "asc" }, { location: "asc" }, { id: "asc" }],
   });
   return {
-    items: stock
-      .filter(({ articleId }) => tracked.has(articleId))
-      .map(({ articleId: _articleId, ...row }) => row),
+    items: stock.flatMap(({ articleId, ...row }) => {
+      const article = tracked.get(articleId);
+      return article
+        ? [
+            {
+              ...row,
+              ...salesUnitOptions(
+                article,
+                unitsByArticle.get(articleId) ?? [],
+                row.unit,
+              ),
+            },
+          ]
+        : [];
+    }),
     nonstockArticles: sellable
       .filter(
         (article) =>
           article.stockMode === "none" && article.articleType !== "bundle",
       )
-      .map(({ id, sku, name, unit }) => ({ id, sku, name, unit })),
-    setArticles: sets.flatMap(({ id, sku, name, unit }) => {
+      .map((article) => {
+        const { id, sku, name, unit } = article;
+        return {
+          id,
+          sku,
+          name,
+          unit,
+          ...salesUnitOptions(article, unitsByArticle.get(id) ?? []),
+        };
+      }),
+    setArticles: sets.flatMap((article) => {
+      const { id, sku, name, unit } = article;
       const locations = setLocations.get(id);
-      return locations?.length ? [{ id, sku, name, unit, locations }] : [];
+      return locations?.length
+        ? [{ id, sku, name, unit, locations, ...salesUnitOptions(article, []) }]
+        : [];
     }),
   };
 }

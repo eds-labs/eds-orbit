@@ -1,9 +1,12 @@
 import { postIssuedDocument } from "../src/modules/finance/contract.ts";
 import {
+  fulfilmentReference,
   handoffIssuedInvoice,
   listFulfilments,
+  shipmentRegulatoryItems,
 } from "../src/modules/sales/contract.ts";
 import { createCounterparty } from "../src/modules/crm/contract.ts";
+import { listSalesOrders } from "../src/modules/sales/order-list.ts";
 import { changePartnerMaster } from "../src/modules/crm/partner-master.ts";
 import { reconcilePaymentNotice } from "../src/modules/finance/payment-notices.ts";
 import { randomUUID, randomBytes } from "node:crypto";
@@ -309,6 +312,398 @@ describe.skipIf(!enabled)(
       });
       await closeDatabase();
     });
+    it("keeps F02 packaging commercial through Sales and posts only exact base pieces", async () => {
+      const api = async (
+        method: "GET" | "POST" | "PATCH",
+        path: string,
+        payload?: object,
+      ) => {
+        const response = await call("owner", method, path, payload);
+        expect(response.statusCode, response.body).toBe(200);
+        return response.json();
+      };
+      const article = await api("POST", "/inventory/articles", {
+        sku: randomUUID(),
+        name: "F02 packable article",
+        baseUnitCode: "piece",
+        location: "F02 shelf",
+        activate: true,
+      });
+      const articlePath = `/inventory/articles/${article.id}`;
+      const carton = (numerator: string) => ({
+        unitCode: "carton",
+        roles: ["sale", "packaging"],
+        numerator,
+        denominator: "1",
+      });
+      const configured = await api("PATCH", articlePath, {
+        version: article.version,
+        units: [carton("10")],
+      });
+      const item = await run(async (tx, s) => {
+        const row = await tx.financeStockItem.findFirstOrThrow({
+          where: { projectId, articleId: article.id },
+        });
+        await sales.moveStock(tx, s, row.id, {
+          externalKey: randomUUID(),
+          kind: "receipt",
+          delta: 30,
+          reason: "Synthetic F02 receipt",
+        });
+        return row;
+      });
+      const line = {
+        id: randomUUID(),
+        itemId: item.id,
+        unitCode: "carton",
+        quantity: "1.50",
+        unitNet: "100.00",
+        taxBasisPoints: 0,
+      };
+      const frozenUnit = {
+        unitCode: "carton",
+        baseUnitCode: "piece",
+        numerator: "10",
+        denominator: "1",
+        baseQuantity: 15,
+      };
+      const totals = (quantity: string, offerId?: string) => ({
+        currency: "EUR",
+        offerId,
+        lines: [{ ...line, quantity }],
+      });
+      const base = "/finance/sales";
+      expect(
+        await api("POST", base + "/line-totals", totals("1.50")),
+      ).toMatchObject({
+        lines: [{ net: "150.00", unitSnapshot: frozenUnit }],
+        totals: { net: "150.00", gross: "150.00" },
+      });
+      const offerInput = (quantity: string) => ({
+        companyId,
+        externalKey: randomUUID(),
+        revision: 1,
+        snapshot: {
+          businessType: "B2B",
+          currency: "EUR",
+          recipient: {
+            name: "Synthetic F02 buyer",
+            address: "2 Test Road",
+            country: "US",
+          },
+          lines: [{ ...line, quantity, categoryId }],
+        },
+      });
+      for (const [path, data] of [
+        [base + "/line-totals", totals("0.15")],
+        [base + "/offers", offerInput("0.15")],
+      ] as const) {
+        const rejected = await call("owner", "POST", path, data);
+        expect(rejected.statusCode, rejected.body).toBe(422);
+        expect(rejected.json()).toMatchObject({
+          error: { code: "NONREPRESENTABLE_INTEGER_BASE_QUANTITY" },
+        });
+      }
+      const source = offerInput("1.50");
+      const offer = await api("POST", base + "/offers", source);
+      expect(offer.snapshot.lines[0]).toMatchObject({
+        quantity: "1.5",
+        unit: "carton",
+        unitSnapshot: frozenUnit,
+      });
+      await api("PATCH", articlePath, {
+        version: configured.version,
+        units: [carton("20")],
+      });
+      expect(
+        await api("POST", base + "/line-totals", totals("1.5", offer.id)),
+      ).toMatchObject({
+        lines: [{ net: "150.00", unitSnapshot: frozenUnit }],
+      });
+      const offerPath = `${base}/offers/${offer.id}`;
+      await api("POST", offerPath + "/accept");
+      const order = await api("POST", offerPath + "/order");
+      const orderPath = `${base}/orders/${order.id}`;
+      const lineId = order.lines[0].id;
+      expect(order.lines[0]).toMatchObject({
+        quantity: "1.5",
+        unitSnapshot: frozenUnit,
+      });
+      const reserve = (quantity: string, externalKey: string) => ({
+        externalKey,
+        lines: [{ lineId, quantity }],
+      });
+      const reservationKey = randomUUID();
+      await api(
+        "POST",
+        orderPath + "/reserve",
+        reserve("1.50", reservationKey),
+      );
+      await api("POST", orderPath + "/reserve", reserve("1.5", reservationKey));
+      const invalid = await call("owner", "POST", orderPath + "/deliver", {
+        ...reserve("0.15", randomUUID()),
+        deliveredOn: "2026-11-30",
+      });
+      expect(invalid.statusCode, invalid.body).toBe(422);
+      expect(invalid.json()).toMatchObject({
+        error: { code: "NONREPRESENTABLE_INTEGER_BASE_QUANTITY" },
+      });
+      const deliver = (quantity: string, externalKey: string) =>
+        api("POST", orderPath + "/deliver", {
+          ...reserve(quantity, externalKey),
+          deliveredOn: "2026-11-30",
+        });
+      const deliveryKey = randomUUID();
+      const first = await deliver("0.50", deliveryKey);
+      expect((await deliver("0.5", deliveryKey)).id).toBe(first.id);
+      expect(first.lines).toEqual([{ lineId, quantity: "0.5" }]);
+      await run(async (tx, s) => {
+        expect(await fulfilmentReference(tx, s, first.id)).toMatchObject({
+          shippable: [{ lineId, quantity: 5 }],
+        });
+        expect(
+          await shipmentRegulatoryItems(tx, s, first.id, [
+            { lineId, quantity: 5 },
+          ]),
+        ).toMatchObject({
+          items: [{ articleId: article.id, quantity: "5", unit: "piece" }],
+        });
+      });
+      expect((await api("GET", orderPath)).lines[0]).toMatchObject({
+        quantity: "1.5",
+        delivered: "0.5",
+        reserved: 1,
+        outstanding: 1,
+      });
+      expect(
+        await run((tx) =>
+          tx.financeStockItem.findUniqueOrThrow({ where: { id: item.id } }),
+        ),
+      ).toMatchObject({ onHand: 25, reserved: 10 });
+      const issue = (deliveryId: string) =>
+        api("POST", `${base}/deliveries/${deliveryId}/issue`, {
+          issuerReleaseId: issuerId,
+          issueDate: "2026-11-30",
+          dueDate: "2026-12-30",
+          confirmed: true,
+        });
+      const firstInvoice = await issue(first.id);
+      expect((await issue(first.id)).id).toBe(firstInvoice.id);
+      expect(firstInvoice.snapshot).toMatchObject({
+        total: "50.00",
+        lines: [
+          {
+            lineId,
+            quantity: "0.5",
+            unitCode: "carton",
+            amount: "50.00",
+            unitSnapshot: { ...frozenUnit, baseQuantity: 5 },
+          },
+        ],
+      });
+      expect(firstInvoice.invoiceId).toBeTruthy();
+      const pdf = await call(
+        "owner",
+        "GET",
+        `${base}/invoices/${firstInvoice.id}/pdf`,
+      );
+      expect(pdf.statusCode, pdf.body).toBe(200);
+      expect(pdf.body).toContain("0.5 carton x 100.00");
+      const second = await deliver("1", randomUUID());
+      const secondInvoice = await issue(second.id);
+      expect(secondInvoice.snapshot).toMatchObject({
+        total: "100.00",
+        lines: [
+          { quantity: 1, unitSnapshot: { ...frozenUnit, baseQuantity: 10 } },
+        ],
+      });
+      expect((await api("GET", orderPath)).lines[0]).toMatchObject({
+        delivered: "1.5",
+        reserved: 0,
+        outstanding: 0,
+      });
+      expect(
+        await run((tx) =>
+          tx.financeStockItem.findUniqueOrThrow({ where: { id: item.id } }),
+        ),
+      ).toMatchObject({ onHand: 15, reserved: 0 });
+      const movements = await run((tx) =>
+        tx.financeStockMovement.findMany({
+          where: { itemId: item.id },
+          select: { delta: true, reservedDelta: true },
+        }),
+      );
+      expect(movements).toHaveLength(4);
+      expect(movements).toEqual(
+        expect.arrayContaining([
+          { delta: 30, reservedDelta: 0 },
+          { delta: 0, reservedDelta: 15 },
+          { delta: -5, reservedDelta: -5 },
+          { delta: -10, reservedDelta: -10 },
+        ]),
+      );
+    });
+
+    it("invoices 1.5 service hours without inventory or a reservation", async () => {
+      const created = await run(async (tx, s) => {
+        const offer = await sales.createOffer(tx, s, {
+          companyId,
+          externalKey: randomUUID(),
+          revision: 1,
+          snapshot: {
+            businessType: "B2B",
+            currency: "EUR",
+            recipient: {
+              name: "Synthetic buyer",
+              address: "2 Test Road",
+              country: "US",
+            },
+            lines: [
+              {
+                description: "Synthetic consulting",
+                unitCode: "h",
+                quantity: "1.5",
+                unitNet: "80.00",
+                taxBasisPoints: 1900,
+                categoryId,
+              },
+            ],
+          },
+        });
+        await sales.acceptOffer(tx, s, offer.id);
+        return sales.createOrder(tx, s, offer.id);
+      });
+      const line = created.lines[0]!;
+      expect(line).toMatchObject({
+        itemId: null,
+        quantity: "1.5",
+        reserved: 0,
+        unitSnapshot: {
+          unitCode: "h",
+          baseUnitCode: "h",
+          numerator: "1",
+          denominator: "1",
+          baseQuantity: null,
+        },
+      });
+      const complete = await run((tx, s) =>
+        sales.deliver(tx, s, created.id, {
+          externalKey: randomUUID(),
+          deliveredOn: "2026-11-30",
+          lines: [{ lineId: line.id, quantity: "1.5" }],
+        }),
+      );
+      expect(complete.lines).toEqual([{ lineId: line.id, quantity: "1.5" }]);
+      const invoice = await run((tx, s) =>
+        sales.issueDelivery(tx, s, complete.id, {
+          issuerReleaseId: issuerId,
+          issueDate: "2026-11-30",
+          dueDate: "2026-12-30",
+          confirmed: true,
+        }),
+      );
+      expect(invoice.finance).toMatchObject({ totalMicros: 142_800_000n });
+      expect(invoice.snapshot).toMatchObject({
+        total: "142.80",
+        lines: [
+          {
+            quantity: "1.5",
+            unitCode: "h",
+            amount: "120.00",
+            tax: "22.80",
+            unitSnapshot: { baseQuantity: null },
+          },
+        ],
+      });
+    });
+
+    it("issues zero-rounded fractional lines without creating a zero receivable", async () => {
+      await run(async (tx, s) => {
+        const offer = await sales.createOffer(tx, s, {
+          companyId,
+          externalKey: randomUUID(),
+          revision: 1,
+          snapshot: {
+            businessType: "B2B",
+            currency: "EUR",
+            recipient: {
+              name: "Synthetic buyer",
+              address: "2 Test Road",
+              country: "US",
+            },
+            lines: [
+              {
+                description: "Small service unit",
+                unitCode: "h",
+                quantity: "0.2",
+                unitNet: "0.01",
+                taxBasisPoints: 1900,
+              },
+              {
+                description: "Main service unit",
+                unitCode: "h",
+                quantity: 1,
+                unitNet: "1.00",
+                taxBasisPoints: 0,
+                categoryId,
+              },
+            ],
+          },
+        });
+        await sales.acceptOffer(tx, s, offer.id);
+        const order = await sales.createOrder(tx, s, offer.id);
+        const [small, main] = order.lines;
+        const complete = async (includeMain: boolean) => {
+          const delivery = await sales.deliver(tx, s, order.id, {
+            externalKey: randomUUID(),
+            deliveredOn: "2026-11-30",
+            lines: [
+              { lineId: small!.id, quantity: "0.1" },
+              ...(includeMain ? [{ lineId: main!.id, quantity: 1 }] : []),
+            ],
+          });
+          return sales.issueDelivery(tx, s, delivery.id, {
+            issuerReleaseId: issuerId,
+            issueDate: "2026-11-30",
+            dueDate: "2026-12-30",
+            confirmed: true,
+          });
+        };
+        const zero = await complete(false);
+        expect(zero).toMatchObject({
+          invoiceId: null,
+          finance: null,
+          accountingStatus: "not_required",
+          snapshot: {
+            total: "0.00",
+            lines: [{ quantity: "0.1", amount: "0.00", tax: "0.00" }],
+          },
+        });
+        const paymentState = async () => {
+          const orders = await listSalesOrders(tx, s, { q: order.externalKey });
+          return orders.items.find(({ id }) => id === order.id)?.paymentStatus;
+        };
+        expect(await paymentState()).toBe("not_required");
+        const mixed = await complete(true);
+        expect(mixed.accountingStatus).toBe("posted");
+        expect(await paymentState()).toBe("open");
+        expect(mixed.finance).toMatchObject({ totalMicros: 1_000_000n });
+        expect(mixed.finance!.lines).toHaveLength(1);
+        expect(mixed.snapshot).toMatchObject({
+          total: "1.00",
+          lines: [
+            { quantity: "0.1", amount: "0.00" },
+            { quantity: 1, amount: "1.00" },
+          ],
+        });
+        expect(
+          await tx.financeDocumentHandoff.count({
+            where: { sourceDocumentId: zero.id },
+          }),
+        ).toBe(0);
+      });
+    });
+
     async function order(
       currency: "EUR" | "USD" = "EUR",
       businessType: "B2B" | "B2C" = "B2B",
@@ -1694,6 +2089,15 @@ describe.skipIf(!enabled)(
         sku: article.sku,
         name: article.name,
         unit: article.unit,
+        baseUnitCode: "h",
+        units: [
+          {
+            unitCode: "h",
+            baseUnitCode: "h",
+            numerator: "1",
+            denominator: "1",
+          },
+        ],
       });
       const created = await run(async (tx, s) => {
         const offer = await sales.createOffer(tx, s, source);

@@ -42,6 +42,7 @@ export const salesOrderListItem = z.object({
   paymentStatus: z.enum([
     "unavailable",
     "not_invoiced",
+    "not_required",
     "not_posted",
     "open",
     "partially_paid",
