@@ -100,10 +100,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       payload?: object,
       actor: Actor = "owner",
       projectId = fixture.projectId,
+      modulePath = "/sales",
     ) {
       return app.inject({
         method,
-        url: `/api/projects/${projectId}/finance/sales${path}`,
+        url: `/api/projects/${projectId}/finance${modulePath}${path}`,
         headers: {
           origin: process.env.APP_ORIGIN!,
           cookie: cookies.get(actor)!,
@@ -152,7 +153,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       });
     }
 
-    async function delivered(quantity = 6, termId?: string) {
+    async function delivered(quantity = 6, termId?: string, currency = "EUR") {
       return fixture.run(async (tx, s) => {
         const item = await createStockItem(tx, s, {
           sku: randomUUID(),
@@ -173,6 +174,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           ...(termId && { paymentConditions: { termId } }),
           snapshot: {
             ...template.snapshot,
+            currency,
             destination: { kind: "delivery", country: "DE" },
             lines: [
               { ...template.snapshot.lines[0]!, itemId: item.id, quantity },
@@ -196,13 +198,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
     async function create(
       source: Awaited<ReturnType<typeof delivered>>,
       quantity: number,
+      currency = "EUR",
     ) {
       return salesInvoiceDraftView.parse(
         await okay(
           call("POST", "/invoice-drafts", {
             deliveryId: source.deliveryId,
             requestId: randomUUID(),
-            currency: "EUR",
+            currency,
             lines: [{ lineId: source.lineId, quantity }],
           }),
         ),
@@ -592,6 +595,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       );
       const path = `/invoices/${receipt.id}`;
       const financePath = path + "/accounting";
+      expect(
+        (await okay(call("GET", `/records/invoice/${receipt.id}`))).settlement,
+      ).toEqual({ status: "not_posted", canRecordPayment: false });
       const pdfBefore = await call("GET", path + "/pdf");
       expect(pdfBefore.statusCode, pdfBefore.body).toBe(200);
       expect(
@@ -636,6 +642,229 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect((await call("GET", path + "/pdf")).rawPayload).toEqual(
         pdfBefore.rawPayload,
       );
+    });
+    it("projects AP08.22 owner balances, currency and reversal history across Sales records", async () => {
+      const finance = (
+        method: "GET" | "POST",
+        path: string,
+        payload?: object,
+        actor: Actor = "owner",
+      ) => call(method, path, payload, actor, fixture.projectId, "");
+      await okay(
+        finance("POST", "/fx-rates", {
+          date: today,
+          currency: "USD",
+          perEur: "1.100000",
+        }),
+      );
+      const accountId = (await okay(finance("GET", "/accounts"))).items.find(
+        ({ code }: { code: string }) => code === "1000",
+      ).id;
+      const partnerId = await fixture.run(
+        async (tx) =>
+          (
+            await tx.crmCompany.findUniqueOrThrow({
+              where: { id: fixture.companies.customerA!.id },
+            })
+          ).counterpartyId!,
+      );
+      const history = `/partners/${partnerId}/history?kind=invoice&limit=100`;
+      const issue = async (currency: string) => {
+        const source = await delivered(5, undefined, currency);
+        const draft = await create(source, 5, currency);
+        const fields = input(draft.version);
+        const { approvalHash } = await approval(draft.id, fields);
+        const receipt = salesInvoiceIssueReceipt.parse(
+          await okay(
+            call("POST", draftPath(draft.id) + "/issue", {
+              ...fields,
+              approvalHash,
+              confirmed: true,
+              requestId: randomUUID(),
+            }),
+          ),
+        );
+        const posted = await okay(
+          call("POST", `/invoices/${receipt.id}/accounting`, {}),
+        );
+        return {
+          invoiceId: posted.invoiceId as string,
+          salesId: receipt.id,
+          ...source,
+        };
+      };
+      const eur = await issue("EUR");
+      const usd = await issue("USD");
+      const paymentsPath = "/payments";
+      const invoicePath = `/records/invoice/${eur.salesId}`;
+      const orderPath = `/records/order/${eur.orderId}`;
+      async function projection(actor: Actor = "owner") {
+        const [invoice, order, customer] = await Promise.all([
+          okay(call("GET", invoicePath, undefined, actor)),
+          okay(call("GET", orderPath, undefined, actor)),
+          okay(call("GET", history, undefined, actor)),
+        ]);
+        const toInvoice = ({ id }: { id: string }) => id === eur.salesId;
+        expect(order.relatedDocuments.find(toInvoice).settlement).toEqual(
+          invoice.settlement,
+        );
+        expect(customer.items.find(toInvoice).settlement).toEqual(
+          invoice.settlement,
+        );
+        return { settlement: invoice.settlement, customer };
+      }
+      const baseline = {
+        status: "unpaid",
+        financeInvoiceId: eur.invoiceId,
+        currency: "EUR",
+        totalMicros: "119000000",
+        openAmountMicros: "119000000",
+        payments: [],
+        canRecordPayment: true,
+      };
+      expect((await projection()).settlement).toEqual(baseline);
+
+      const payment = (amountMicros: string) => ({
+        direction: "incoming",
+        accountId,
+        date: today,
+        currency: "EUR",
+        amountMicros,
+        allocations: [{ invoiceId: eur.invoiceId, amountMicros }],
+      });
+      const partial = await okay(
+        finance("POST", paymentsPath, payment("40000000")),
+      );
+      const settled = await projection();
+      expect(settled.settlement).toMatchObject({
+        ...baseline,
+        status: "partially_paid",
+        openAmountMicros: "79000000",
+        payments: [
+          { bookedOn: today, amountMicros: "40000000", voidedAt: null },
+        ],
+      });
+      expect(
+        settled.customer.items.find(
+          ({ id }: { id: string }) => id === usd.salesId,
+        ).settlement,
+      ).toMatchObject({ currency: "USD", openAmountMicros: "119000000" });
+      expect(Object.keys(settled.customer).sort()).toEqual(["items", "next"]);
+
+      await authDb.projectMemberModuleRole.create({
+        data: {
+          workspaceId: fixture.workspaceId,
+          projectId: fixture.projectId,
+          userId: fixture.people.editor!.id,
+          moduleId: "finance",
+          role: "none",
+        },
+      });
+      try {
+        expect((await projection("editor")).settlement).toEqual({
+          status: "unavailable",
+          canRecordPayment: false,
+        });
+        expect(
+          (await finance("POST", paymentsPath, payment("79000000"), "editor"))
+            .statusCode,
+        ).toBe(404);
+        await authDb.projectMemberModuleRole.updateMany({
+          where: {
+            projectId: fixture.projectId,
+            userId: fixture.people.editor!.id,
+            moduleId: "finance",
+          },
+          data: { role: "viewer" },
+        });
+        expect((await projection("editor")).settlement).toEqual({
+          status: "unavailable",
+          canRecordPayment: false,
+        });
+        expect(
+          (await finance("POST", paymentsPath, payment("79000000"), "editor"))
+            .statusCode,
+        ).toBe(403);
+      } finally {
+        await authDb.projectMemberModuleRole.deleteMany({
+          where: {
+            projectId: fixture.projectId,
+            userId: fixture.people.editor!.id,
+            moduleId: "finance",
+          },
+        });
+      }
+      vi.stubEnv("ORBIT_FINANCE", "false");
+      try {
+        expect((await projection()).settlement).toEqual({
+          status: "unavailable",
+          canRecordPayment: false,
+        });
+      } finally {
+        vi.stubEnv("ORBIT_FINANCE", "true");
+      }
+      expect((await projection("editor")).settlement).toMatchObject({
+        status: "partially_paid",
+        openAmountMicros: "79000000",
+        canRecordPayment: true,
+      });
+      expect(
+        (await call("GET", invoicePath, undefined, "viewer")).statusCode,
+      ).toBe(403);
+      expect(
+        (await finance("POST", paymentsPath, payment("79000000"), "viewer"))
+          .statusCode,
+      ).toBe(403);
+      expect(
+        (
+          await call(
+            "GET",
+            invoicePath,
+            undefined,
+            "owner",
+            fixture.otherProjectId,
+          )
+        ).statusCode,
+      ).toBe(404);
+
+      const full = await okay(
+        finance("POST", paymentsPath, payment("79000000")),
+      );
+      expect((await projection()).settlement).toMatchObject({
+        status: "paid",
+        openAmountMicros: "0",
+        canRecordPayment: false,
+      });
+      for (const id of [full.paymentId, partial.paymentId])
+        await okay(
+          finance("POST", `/payments/${id}/void`, {
+            reason: "Synthetic reversal",
+          }),
+        );
+      expect((await projection()).settlement).toMatchObject({
+        ...baseline,
+        payments: [
+          { amountMicros: expect.any(String), voidedAt: expect.any(String) },
+          { amountMicros: expect.any(String), voidedAt: expect.any(String) },
+        ],
+      });
+      const usdDetail = await okay(
+        finance("GET", `/invoices/${usd.invoiceId}`),
+      );
+      await okay(
+        finance("POST", `/invoices/${usd.invoiceId}/void`, {
+          version: usdDetail.version,
+          reason: "Synthetic correction",
+        }),
+      );
+      expect(
+        (await okay(call("GET", `/records/invoice/${usd.salesId}`))).settlement,
+      ).toMatchObject({
+        status: "corrected",
+        currency: "USD",
+        openAmountMicros: null,
+        canRecordPayment: false,
+      });
     });
   },
 );

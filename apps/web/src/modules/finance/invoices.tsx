@@ -1,6 +1,6 @@
 "use client";
 import { ErpPageStar } from "@/platform/erp/workspace";
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { X } from "lucide-react";
 import { useResource } from "@/lib/api";
@@ -20,6 +20,7 @@ import {
   financeApi,
   financePath,
   query,
+  type Account,
   type Invoice,
   type InvoiceDetail,
 } from "./api";
@@ -94,21 +95,40 @@ type Dialog =
   | { type: "voidInvoice"; invoice: InvoiceDetail }
   | { type: "voidPayment"; paymentId: string };
 
+type PaymentTarget = { type: "list" } | { type: "invoice"; id: string };
+type PaymentSubmission = {
+  pending: boolean;
+  isLocked: () => boolean;
+  submit: (body: Record<string, unknown>) => Promise<void>;
+};
+
 /** The open invoice: totals, payments and the correction actions. */
 function InvoiceDetailPanel({
   t,
   locale,
   invoiceId,
-  counterparty,
+  counterpartyName,
   canWrite,
+  accounts,
+  baseCurrency,
+  paying,
+  payment,
+  canStartPayment,
+  onPaymentChange,
   onClose,
   onChanged,
 }: {
   t: FinanceText;
   locale: string;
   invoiceId: string;
-  counterparty: string;
+  counterpartyName: (id: string | null) => string;
   canWrite: boolean;
+  accounts: Account[];
+  baseCurrency: string;
+  paying: boolean;
+  payment: PaymentSubmission;
+  canStartPayment: boolean;
+  onPaymentChange: (open: boolean) => void;
   onClose: () => void;
   onChanged: (message: string) => void;
 }) {
@@ -120,13 +140,41 @@ function InvoiceDetailPanel({
     financePath(project.id, `/invoices/${encodeURIComponent(invoiceId)}`),
   );
   const [dialog, setDialog] = useState<Dialog | null>(null);
-  const invoice = useLast(detail.data);
+  const lastInvoice = useLast(detail.data);
+  const invoice = detail.error ? null : lastInvoice;
   const heading = useDetailFocus(Boolean(invoice));
+  const paymentHeading = useCallback((element: HTMLHeadingElement | null) => {
+    element?.focus();
+  }, []);
+  const detailBack = (
+    <fieldset className="contents" disabled={payment.pending}>
+      <DetailBack label={t.manage.back} onBack={onClose} />
+    </fieldset>
+  );
   if (!invoice)
-    return detail.error ? (
-      <ResourceError error={detail.error} retry={detail.refresh} />
-    ) : (
-      <Skeleton />
+    return (
+      <article className="panel finance-detail" aria-label={v.detail}>
+        {detailBack}
+        <div className="panel-head">
+          <h2>{v.detail}</h2>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={t.manage.close}
+            disabled={payment.pending}
+            onClick={onClose}
+          >
+            <X aria-hidden size={16} />
+          </Button>
+        </div>
+        <div className="finance-body">
+          {detail.error ? (
+            <ResourceError error={detail.error} retry={detail.refresh} />
+          ) : (
+            <Skeleton />
+          )}
+        </div>
+      </article>
     );
   const done = (message: string) => {
     setDialog(null);
@@ -138,8 +186,9 @@ function InvoiceDetailPanel({
     <article
       className="panel finance-detail"
       aria-label={invoice.number ?? v.detail}
+      data-testid="finance-invoice-detail"
     >
-      <DetailBack label={t.manage.back} onBack={onClose} />
+      {detailBack}
       <div className="panel-head">
         <div>
           <h2 ref={heading} tabIndex={-1}>
@@ -150,13 +199,14 @@ function InvoiceDetailPanel({
             <Badge tone={statusTone(invoice.displayStatus)}>
               {v.statuses[invoice.displayStatus] ?? invoice.displayStatus}
             </Badge>
-            <span>{counterparty}</span>
+            <span>{counterpartyName(invoice.counterpartyId)}</span>
           </p>
         </div>
         <Button
           variant="ghost"
           size="icon"
           aria-label={t.manage.close}
+          disabled={payment.pending}
           onClick={onClose}
         >
           <X aria-hidden size={16} />
@@ -201,6 +251,34 @@ function InvoiceDetailPanel({
             </AppLink>
           </p>
         )}
+        {canWrite && payable(invoice) && (
+          <div className="finance-detail-actions">
+            {paying ? (
+              <section className="w-full min-w-0" aria-label={t.payment.title}>
+                <h3 ref={paymentHeading} tabIndex={-1}>
+                  {t.payment.title}
+                </h3>
+                <PaymentFormView
+                  t={t}
+                  locale={locale}
+                  invoices={[invoice]}
+                  accounts={accounts}
+                  baseCurrency={baseCurrency}
+                  pending={payment.pending}
+                  onSubmit={payment.submit}
+                  onCancel={() => onPaymentChange(false)}
+                />
+              </section>
+            ) : (
+              <Button
+                disabled={!canStartPayment || detail.loading}
+                onClick={() => onPaymentChange(true)}
+              >
+                {v.recordPayment}
+              </Button>
+            )}
+          </div>
+        )}
         <h3>{v.payments}</h3>
         {invoice.allocations.length === 0 ? (
           <p className="panel-note">{v.noPayments}</p>
@@ -228,6 +306,7 @@ function InvoiceDetailPanel({
                     <Button
                       variant="outline"
                       size="sm"
+                      disabled={payment.pending}
                       onClick={() =>
                         setDialog({
                           type: "voidPayment",
@@ -246,6 +325,7 @@ function InvoiceDetailPanel({
           <div className="finance-detail-actions">
             <Button
               variant="outline"
+              disabled={payment.pending}
               onClick={() => setDialog({ type: "voidInvoice", invoice })}
             >
               {v.voidInvoice}
@@ -253,7 +333,7 @@ function InvoiceDetailPanel({
           </div>
         )}
       </div>
-      {dialog?.type === "voidInvoice" && (
+      {canWrite && dialog?.type === "voidInvoice" && (
         <ReasonDialog
           t={t}
           title={v.voidInvoiceTitle}
@@ -270,7 +350,7 @@ function InvoiceDetailPanel({
           onStale={detail.refresh}
         />
       )}
-      {dialog?.type === "voidPayment" && (
+      {canWrite && dialog?.type === "voidPayment" && (
         <ReasonDialog
           t={t}
           title={v.voidPaymentTitle}
@@ -286,6 +366,51 @@ function InvoiceDetailPanel({
 }
 
 export function FinanceInvoices() {
+  const { project, identity } = useWorkspace();
+  return (
+    <FinanceInvoicesWorkspace
+      key={`${identity.user.id}:${project.workspaceId}:${project.id}`}
+    />
+  );
+}
+
+function FinanceInvoicesWorkspace() {
+  const { project } = useWorkspace();
+  const lock = useRef(false);
+  const [pending, setPending] = useState(false);
+  const [paymentCount, setPaymentCount] = useState(0);
+
+  async function submit(body: Record<string, unknown>) {
+    if (lock.current) return;
+    lock.current = true;
+    setPending(true);
+    try {
+      await financeApi(project.id).payments.post(body);
+      setPaymentCount((count) => count + 1);
+    } finally {
+      lock.current = false;
+      setPending(false);
+    }
+  }
+
+  return (
+    <FinanceInvoicesContent
+      // Fetch both the current list and the selected invoice again after a
+      // payment before any newly opened form can use their open balances.
+      key={paymentCount}
+      paymentRecorded={paymentCount > 0}
+      payment={{ pending, isLocked: () => lock.current, submit }}
+    />
+  );
+}
+
+function FinanceInvoicesContent({
+  payment,
+  paymentRecorded,
+}: {
+  payment: PaymentSubmission;
+  paymentRecorded: boolean;
+}) {
   const { project, locale, t: word } = useWorkspace();
   const t = financeText(locale);
   const v = t.invoices;
@@ -306,21 +431,39 @@ export function FinanceInvoices() {
       })}`,
     ),
   );
-  const items = useLast(list.data)?.items ?? null;
+  const lastList = useLast(list.data);
+  const items = list.error ? null : (lastList?.items ?? null);
   const [picked, setPicked] = useState<string[]>([]);
-  const [paying, setPaying] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
-  const navigate = (change: Record<string, string | null>) =>
+  const [paymentTarget, setPaymentTarget] = useState<PaymentTarget | null>(
+    null,
+  );
+  const payingInvoice =
+    write && paymentTarget?.type === "invoice" && paymentTarget.id === selected;
+  const [notice, setNotice] = useState<string | null>(
+    paymentRecorded ? t.payment.done : null,
+  );
+  const navigate = (change: Record<string, string | null>) => {
+    if (payment.isLocked()) return;
+    if ("invoice" in change && change.invoice !== selected) {
+      setPaymentTarget((target) =>
+        target?.type === "invoice" ? null : target,
+      );
+    }
     router.replace(paramsHref(pathname, params, change));
+  };
   const baseCurrency = master.settings?.baseCurrency ?? "USD";
   const names = new Map(master.counterparties.map((c) => [c.id, c.name]));
   const nameOf = (id: string | null) => (id ? (names.get(id) ?? "—") : "—");
   const chosen = (items ?? []).filter(
     (i) => picked.includes(i.id) && payable(i),
   );
+  const payingList =
+    write && paymentTarget?.type === "list" && chosen.length > 0;
   const together = sameSettlement(chosen);
-  const toggle = (id: string) =>
+  const toggle = (id: string) => {
+    if (payment.isLocked()) return;
     setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  };
   const refresh = () => list.refresh();
 
   return (
@@ -333,7 +476,7 @@ export function FinanceInvoices() {
         <ErpPageStar />
       </PageHead>
       {notice && <Alert kind="success">{notice}</Alert>}
-      {paying && chosen.length > 0 && (
+      {payingList && (
         <section className="panel" aria-label={t.payment.title}>
           <div className="panel-head">
             <h2>{t.payment.title}</h2>
@@ -346,12 +489,10 @@ export function FinanceInvoices() {
               invoices={chosen}
               accounts={master.accounts}
               baseCurrency={baseCurrency}
-              onCancel={() => setPaying(false)}
-              onDone={() => {
-                setPaying(false);
-                setPicked([]);
-                setNotice(t.payment.done);
-                refresh();
+              pending={payment.pending}
+              onSubmit={payment.submit}
+              onCancel={() => {
+                if (!payment.isLocked()) setPaymentTarget(null);
               }}
             />
           </div>
@@ -364,8 +505,17 @@ export function FinanceInvoices() {
             {write && (
               <div className="finance-noprint">
                 <Button
-                  disabled={chosen.length === 0 || !together || paying}
-                  onClick={() => setPaying(true)}
+                  disabled={
+                    chosen.length === 0 ||
+                    !together ||
+                    payingList ||
+                    payingInvoice ||
+                    payment.pending ||
+                    list.loading
+                  }
+                  onClick={() => {
+                    if (!payment.isLocked()) setPaymentTarget({ type: "list" });
+                  }}
                 >
                   {v.recordPayment}
                   {chosen.length > 0
@@ -387,6 +537,7 @@ export function FinanceInvoices() {
                 id="finance-invoices-direction"
                 className="input"
                 value={filters.direction}
+                disabled={payment.pending}
                 onChange={(ev) => navigate({ direction: ev.target.value })}
               >
                 <option value="">{v.all}</option>
@@ -403,6 +554,7 @@ export function FinanceInvoices() {
                 id="finance-invoices-status"
                 className="input"
                 value={filters.status}
+                disabled={payment.pending}
                 onChange={(ev) => navigate({ status: ev.target.value })}
               >
                 <option value="">{v.all}</option>
@@ -482,6 +634,7 @@ export function FinanceInvoices() {
                                   type="checkbox"
                                   aria-label={`${v.columns.select}: ${inv.number ?? inv.issueDate}`}
                                   checked={picked.includes(inv.id)}
+                                  disabled={payment.pending}
                                   onChange={() => toggle(inv.id)}
                                 />
                               )}
@@ -494,6 +647,7 @@ export function FinanceInvoices() {
                               aria-current={
                                 inv.id === selected ? "true" : undefined
                               }
+                              disabled={payment.pending}
                               onClick={() => navigate({ invoice: inv.id })}
                             >
                               {inv.number ?? v.unnumbered}
@@ -540,10 +694,22 @@ export function FinanceInvoices() {
             t={t}
             locale={locale}
             invoiceId={selected}
-            counterparty={nameOf(
-              items?.find((i) => i.id === selected)?.counterpartyId ?? null,
-            )}
+            counterpartyName={nameOf}
             canWrite={write}
+            accounts={master.accounts}
+            baseCurrency={baseCurrency}
+            paying={payingInvoice}
+            payment={payment}
+            canStartPayment={!payingList && !payment.pending && !list.loading}
+            onPaymentChange={(open) => {
+              if (payment.isLocked()) return;
+              setPaymentTarget((target) => {
+                if (open) return { type: "invoice", id: selected };
+                return target?.type === "invoice" && target.id === selected
+                  ? null
+                  : target;
+              });
+            }}
             onClose={() => navigate({ invoice: null })}
             onChanged={(message) => {
               setNotice(message);

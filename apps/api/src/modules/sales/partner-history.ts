@@ -6,6 +6,9 @@ import {
   requirePartnerIdentity,
 } from "../crm/contract.ts";
 import { DomainError } from "../../shared.ts";
+import { salesInvoiceSettlement } from "../../../../../packages/schemas/src/sales-settlement.ts";
+import { readIssuedInvoiceSettlements } from "../finance/contract.ts";
+import { salesInvoiceSettlement as projectSettlement } from "./settlement.ts";
 
 const kinds = ["offer", "order", "delivery", "invoice"] as const;
 const cursor = z.object({ createdAt: z.iso.datetime(), id: z.uuid() });
@@ -28,6 +31,7 @@ export const partnerHistoryView = z.object({
       createdAt: z.iso.datetime(),
       state: z.string().nullable(),
       revision: z.number().int().nullable(),
+      settlement: salesInvoiceSettlement.optional(),
     }),
   ),
   next: cursor.nullable(),
@@ -35,8 +39,8 @@ export const partnerHistoryView = z.object({
 
 type HistoryRow = Omit<
   z.infer<typeof partnerHistoryView>["items"][number],
-  "createdAt"
-> & { createdAt: Date };
+  "createdAt" | "settlement"
+> & { createdAt: Date; financeId: string | null; documentTotal: string | null };
 
 const offerReference = Prisma.sql`
   "FinanceSaleOffer" offer
@@ -76,7 +80,8 @@ const records = {
   invoice: Prisma.sql`
     SELECT DISTINCT invoice.id, invoice.number AS reference, invoice."createdAt",
            NULL::text AS state, NULL::int AS revision, invoice."workspaceId", invoice."projectId",
-           ${orderCompany} AS "companyId"
+           ${orderCompany} AS "companyId", invoice."invoiceId" AS "financeId",
+           invoice.snapshot->>'total' AS "documentTotal"
     FROM "FinanceIssuedInvoice" invoice
     JOIN LATERAL (
       SELECT delivery."orderId"
@@ -124,8 +129,13 @@ export async function listPartnerHistory(
     ? Prisma.sql`AND (historical."createdAt", historical.id) <
       (${query.afterCreatedAt}::timestamptz, ${query.afterId}::uuid)`
     : Prisma.empty;
+  const settlementInputs =
+    query.kind === "invoice"
+      ? Prisma.sql`historical."financeId", historical."documentTotal"`
+      : Prisma.sql`NULL::uuid AS "financeId", NULL::text AS "documentTotal"`;
   const rows = await tx.$queryRaw<HistoryRow[]>`
-    SELECT historical.id, historical.reference, historical."createdAt", historical.state, historical.revision
+    SELECT historical.id, historical.reference, historical."createdAt", historical.state, historical.revision,
+           ${settlementInputs}
     FROM (${records[query.kind]}) historical
     WHERE historical."workspaceId" = ${scope.workspaceId}::uuid
       AND historical."projectId" = ${scope.projectId}::uuid
@@ -134,9 +144,18 @@ export async function listPartnerHistory(
     ORDER BY historical."createdAt" DESC, historical.id DESC
     LIMIT ${query.limit + 1}
   `;
-  const items = rows.slice(0, query.limit).map((row) => ({
+  const page = rows.slice(0, query.limit);
+  const settlements = await readIssuedInvoiceSettlements(
+    tx,
+    scope,
+    page.flatMap(({ financeId }) => (financeId ? [financeId] : [])),
+  );
+  const items = page.map(({ financeId, documentTotal, ...row }) => ({
     ...row,
     createdAt: row.createdAt.toISOString(),
+    ...(query.kind === "invoice" && {
+      settlement: projectSettlement(settlements, financeId, documentTotal),
+    }),
   }));
   const last = items.at(-1);
   const next =

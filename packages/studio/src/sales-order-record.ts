@@ -235,8 +235,8 @@ const sectionMetadata = {
     label: text("Zahlungen", "Payments"),
     icon: "documents",
     description: text(
-      "Berechtigter Zahlungsstatus zu verknüpften Verkaufsrechnungen.",
-      "Authorized settlement status for linked sales invoices.",
+      "Offene Beträge und Zahlungshistorien zu verknüpften Verkaufsrechnungen je Währung.",
+      "Open amounts and payment histories for linked sales invoices in their currencies.",
     ),
     category: "table",
     permission: "finance.read",

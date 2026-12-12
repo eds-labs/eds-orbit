@@ -2,12 +2,17 @@ import { actorScope } from "../../platform/tenancy/member-scope.ts";
 import { randomUUID } from "node:crypto";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import type {
+  SalesInvoiceSettlement,
+  SalesInvoiceSettlementPayment,
+} from "../../../../../packages/schemas/src/sales-settlement.ts";
 import { audit, DomainError, hash } from "../../shared.ts";
-import { authorize } from "../../platform/tenancy/permissions.ts";
+import { authorize, can } from "../../platform/tenancy/permissions.ts";
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
 import { requireFinance } from "./gate.ts";
 import { FINANCE_READ, FINANCE_WRITE } from "./permissions.ts";
 import { bookingInput, createInvoice } from "./invoices.ts";
+import { readInvoiceSettlementLedger } from "./payments.ts";
 export * from "./money.ts";
 export {
   listOfferPaymentConditionOptions,
@@ -58,9 +63,103 @@ export async function readIssuedPaymentStates(
   for (const { id, status } of invoices) {
     // Finance's paid state includes settlement through applied credits.
     if (status === "paid") states.set(id, "settled");
-    else if (status === "open" || status === "partially_paid") states.set(id, status);
+    else if (status === "open" || status === "partially_paid")
+      states.set(id, status);
   }
   return states;
+}
+
+/**
+ * Authorized receivable balances for issued Sales documents handed to Finance.
+ * Missing documents, disabled Finance and denied actors leave no result entry.
+ */
+export async function readIssuedInvoiceSettlements(
+  tx: DbTx,
+  s: Scope,
+  financeInvoiceIds: readonly string[],
+): Promise<Map<string, SalesInvoiceSettlement>> {
+  const settlements = new Map<string, SalesInvoiceSettlement>();
+  if (!financeInvoiceIds.length) return settlements;
+
+  let mayRecordPayment: boolean;
+  try {
+    await requireFinance(tx, s);
+    const actor = await actorScope(s.workspaceId, s.projectId, s.userId);
+    if (!actor) throw new DomainError("NOT_FOUND", 404);
+    const finance = moduleScope(actor, "finance");
+    authorize(finance, FINANCE_READ);
+    mayRecordPayment = can(finance, FINANCE_WRITE);
+  } catch (error) {
+    if (error instanceof DomainError && [403, 404].includes(error.status))
+      return settlements;
+    throw error;
+  }
+
+  const scope = { projectId: s.projectId, workspaceId: s.workspaceId };
+  const invoices = await tx.financeInvoice.findMany({
+    where: {
+      ...scope,
+      id: { in: [...new Set(financeInvoiceIds)] },
+      direction: "receivable",
+      kind: "invoice",
+    },
+    select: {
+      id: true,
+      kind: true,
+      direction: true,
+      currency: true,
+      totalMicros: true,
+      status: true,
+      entryId: true,
+      creditsInvoiceId: true,
+    },
+  });
+  if (!invoices.length) return settlements;
+
+  const { balances, allocations, payments, creditedInvoiceIds } =
+    await readInvoiceSettlementLedger(tx, scope, invoices, {
+      includeHistory: true,
+    });
+  const paymentById = new Map(payments.map((payment) => [payment.id, payment]));
+  const historyByInvoice = new Map<string, SalesInvoiceSettlementPayment[]>();
+  for (const { invoiceId, paymentId, amountMicros } of allocations) {
+    const payment = paymentById.get(paymentId);
+    if (!payment) continue;
+    const history = historyByInvoice.get(invoiceId) ?? [];
+    history.push({
+      id: payment.id,
+      bookedOn: payment.date.toISOString().slice(0, 10),
+      amountMicros: amountMicros.toString(),
+      voidedAt: payment.voidedAt?.toISOString() ?? null,
+    });
+    historyByInvoice.set(invoiceId, history);
+  }
+
+  for (const invoice of invoices) {
+    const voided = invoice.status === "void";
+    const open = balances.get(invoice.id)?.openAmountMicros;
+    if (!voided && open === undefined) continue;
+    const paymentHistory = historyByInvoice.get(invoice.id) ?? [];
+    paymentHistory.sort(
+      (a, b) =>
+        a.bookedOn.localeCompare(b.bookedOn) || a.id.localeCompare(b.id),
+    );
+    let status: "unpaid" | "partially_paid" | "paid" | "corrected";
+    if (voided || creditedInvoiceIds.has(invoice.id)) status = "corrected";
+    else if (open !== undefined && open <= 0n) status = "paid";
+    else if (open === invoice.totalMicros) status = "unpaid";
+    else status = "partially_paid";
+    settlements.set(invoice.id, {
+      status,
+      financeInvoiceId: invoice.id,
+      currency: invoice.currency,
+      totalMicros: invoice.totalMicros.toString(),
+      openAmountMicros: open?.toString() ?? null,
+      payments: paymentHistory,
+      canRecordPayment: mayRecordPayment && open !== undefined && open > 0n,
+    });
+  }
+  return settlements;
 }
 
 /** Availability does not imply a member may post a financial record. */
@@ -139,7 +238,11 @@ export async function assertPartnerUnreferenced(
     (await tx.financePayment.count({ where })) ||
     (await tx.financeRecurring.count({ where })) ||
     (await tx.financePartyNumber.findFirst({
-      where: { workspaceId: s.workspaceId, projectId: s.projectId, partnerId: id },
+      where: {
+        workspaceId: s.workspaceId,
+        projectId: s.projectId,
+        partnerId: id,
+      },
       select: { kind: true },
     }))
   )

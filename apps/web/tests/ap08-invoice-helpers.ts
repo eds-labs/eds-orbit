@@ -49,7 +49,7 @@ export async function createDelivery(page: Page, quantity = 6) {
 export async function createDeliveries(
   page: Page,
   quantities: readonly number[],
-  options: { currency?: "EUR" | "USD" } = {},
+  options: { currency?: "EUR" | "USD"; unitNet?: string } = {},
 ) {
   const quantity = quantities.reduce((total, batch) => total + batch, 0);
   const { api, customerId } = fixture();
@@ -89,7 +89,7 @@ export async function createDeliveries(
           itemId,
           unit: "piece",
           quantity,
-          unitNet: "30.00",
+          unitNet: options.unitNet ?? "30.00",
           taxBasisPoints: 1900,
         },
       ],

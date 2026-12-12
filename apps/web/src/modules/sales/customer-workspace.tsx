@@ -142,6 +142,8 @@ export function CustomerWorkspace() {
   return <ScopedCustomers key={`${identity.user.id}:${project.id}`} />;
 }
 
+type CustomerRecordSection = CustomerSection | "documents";
+
 function ScopedCustomers() {
   const { project, locale, identity } = useWorkspace();
   const {
@@ -149,7 +151,9 @@ function ScopedCustomers() {
     hrefOf,
     features,
     partnerOverview: PartnerOverview,
+    partnerHistories,
   } = useShell();
+  const SalesHistory = partnerHistories?.sales;
   const { owner, write } = useFinanceAccess();
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   const base = `/projects/${project.id}/sales`;
@@ -188,7 +192,7 @@ function ScopedCustomers() {
   const activeId = full ? fullId : selectedId;
   const [snapshot, setSnapshot] = useState<Customer | null>(null);
   const [draft, setDraft] = useState<CustomerDraft | null>(null);
-  const [section, setSection] = useState<CustomerSection>("general");
+  const [section, setSection] = useState<CustomerRecordSection>("general");
   const [group, setGroup] = useState("");
   const [active, setActive] = useState("");
   const [search, setSearch] = useState("");
@@ -358,11 +362,13 @@ function ScopedCustomers() {
   );
   const showCreate = write && (creating || Boolean(addPartner));
   const chosenGroup = groupItems.find((item) => item.id === group);
-  const tabs: { id: CustomerSection; label: string }[] = [
+  const tabs: { id: CustomerRecordSection; label: string }[] = [
     { id: "general", label: L("Allgemein", "General") },
     { id: "sales", label: L("Vertrieb", "Sales") },
     { id: "terms", label: L("Konditionen", "Terms") },
   ];
+  if (SalesHistory)
+    tabs.push({ id: "documents", label: L("Belege", "Documents") });
 
   useEffect(() => {
     if (full) heading.current?.focus();
@@ -695,56 +701,60 @@ function ScopedCustomers() {
         {!studio.layout && section === "general" && PartnerOverview && (
           <PartnerOverview partnerId={selected.partnerId} />
         )}
-        <CustomerProfile
-          base={base}
-          projectId={project.id}
-          selected={selected}
-          section={section}
-          renderLayout={studio.render}
-          onLookup={studio.layout ? loadLookup : undefined}
-          groups={groupItems}
-          draft={activeDraft}
-          setDraft={setDraft}
-          locale={locale}
-          owner={owner}
-          write={write}
-          saving={saving}
-          currencies={conditionOptions.data?.currencies}
-          employeeOptions={employeeOptions.data}
-          employeeLoading={employeeOptions.loading}
-          employeeError={Boolean(employeeOptions.error)}
-          delivery={{
-            current: currentDelivery,
-            loading: Boolean(
-              deliveryPath && !currentDelivery && !deliveryError,
-            ),
-            message: deliveryError && (
-              <Alert kind="error">
-                <p>
-                  {L(
-                    "Liefervorgaben sind nicht verfügbar.",
-                    "Delivery defaults are unavailable.",
+        {!studio.layout && section === "documents" && SalesHistory ? (
+          <SalesHistory partnerId={selected.partnerId} collapsible={false} />
+        ) : (
+          <CustomerProfile
+            base={base}
+            projectId={project.id}
+            selected={selected}
+            section={section === "documents" ? "general" : section}
+            renderLayout={studio.render}
+            onLookup={studio.layout ? loadLookup : undefined}
+            groups={groupItems}
+            draft={activeDraft}
+            setDraft={setDraft}
+            locale={locale}
+            owner={owner}
+            write={write}
+            saving={saving}
+            currencies={conditionOptions.data?.currencies}
+            employeeOptions={employeeOptions.data}
+            employeeLoading={employeeOptions.loading}
+            employeeError={Boolean(employeeOptions.error)}
+            delivery={{
+              current: currentDelivery,
+              loading: Boolean(
+                deliveryPath && !currentDelivery && !deliveryError,
+              ),
+              message: deliveryError && (
+                <Alert kind="error">
+                  <p>
+                    {L(
+                      "Liefervorgaben sind nicht verfügbar.",
+                      "Delivery defaults are unavailable.",
+                    )}
+                  </p>
+                  {deliveryError.status !== 403 && (
+                    <Button
+                      variant="outline"
+                      type="button"
+                      onClick={delivery.refresh}
+                    >
+                      {L("Erneut versuchen", "Try again")}
+                    </Button>
                   )}
-                </p>
-                {deliveryError.status !== 403 && (
-                  <Button
-                    variant="outline"
-                    type="button"
-                    onClick={delivery.refresh}
-                  >
-                    {L("Erneut versuchen", "Try again")}
-                  </Button>
-                )}
-              </Alert>
-            ),
-          }}
-          onEdit={() => {
-            clearFeedback();
-            setDraft(newCustomerDraft(selected));
-          }}
-          onSave={() => void save()}
-          onCancel={discard}
-        />
+                </Alert>
+              ),
+            }}
+            onEdit={() => {
+              clearFeedback();
+              setDraft(newCustomerDraft(selected));
+            }}
+            onSave={() => void save()}
+            onCancel={discard}
+          />
+        )}
         {activeDraft && !write && (
           <Alert kind="error">
             <p>
@@ -787,7 +797,7 @@ function ScopedCustomers() {
       <Loading />
     );
 
-  const changeSection = (next: CustomerSection) => setSection(next);
+  const changeSection = (next: CustomerRecordSection) => setSection(next);
   const sectionName = L("Kundenabschnitte", "Customer sections");
   const listError = customers.errorPath === listPath ? customers.error : null;
   const listLoading = !listError && (customers.loading || !list);

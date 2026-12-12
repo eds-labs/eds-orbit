@@ -54,6 +54,7 @@ type InvoiceRow = {
   direction: string;
   currency: string;
   totalMicros: bigint;
+  status?: string;
   entryId: string | null;
   creditsInvoiceId: string | null;
 };
@@ -114,11 +115,26 @@ export async function invoiceBalances(
   invoices: InvoiceRow[],
   asOf?: string,
 ): Promise<Map<string, Balance>> {
-  const result = new Map<string, Balance>();
-  if (invoices.length === 0) return result;
+  return (await readInvoiceSettlementLedger(tx, scope, invoices, { asOf }))
+    .balances;
+}
+
+/**
+ * Read the ledger inputs shared by native balances and the payment timeline.
+ * The history mode retains voided allocations and omits unavailable balances.
+ */
+export async function readInvoiceSettlementLedger(
+  tx: DbTx,
+  scope: Pick<Scope, "projectId">,
+  invoices: InvoiceRow[],
+  { asOf, includeHistory = false }: { asOf?: string; includeHistory?: boolean },
+) {
+  const balances = new Map<string, Balance>();
   const cutoff = asOf ? new Date(`${asOf}T00:00:00.000Z`) : undefined;
-  const ids = invoices.map((i) => i.id);
-  const plain = invoices.filter((i) => i.kind !== "credit_note");
+  const balanceInvoices = includeHistory
+    ? invoices.filter(({ status }) => status !== "void")
+    : invoices;
+  const plain = balanceInvoices.filter((i) => i.kind !== "credit_note");
 
   const credits = plain.length
     ? await tx.financeInvoice.findMany({
@@ -131,26 +147,28 @@ export async function invoiceBalances(
         },
       })
     : [];
-  const allocations = await tx.financePaymentAllocation.findMany({
-    where: { projectId: scope.projectId, invoiceId: { in: ids } },
-  });
-  const livePayments = allocations.length
-    ? new Set(
-        (
-          await tx.financePayment.findMany({
-            where: {
-              projectId: scope.projectId,
-              id: { in: [...new Set(allocations.map((a) => a.paymentId))] },
-              voidedAt: null,
-              ...(cutoff ? { date: { lte: cutoff } } : {}),
-            },
-            select: { id: true },
-          })
-        ).map((p) => p.id),
-      )
-    : new Set<string>();
+  const ids = invoices.map((i) => i.id);
+  const allocations = ids.length
+    ? await tx.financePaymentAllocation.findMany({
+        where: { projectId: scope.projectId, invoiceId: { in: ids } },
+      })
+    : [];
+  const payments = allocations.length
+    ? await tx.financePayment.findMany({
+        where: {
+          projectId: scope.projectId,
+          id: { in: [...new Set(allocations.map((a) => a.paymentId))] },
+          ...(includeHistory ? {} : { voidedAt: null }),
+          ...(cutoff ? { date: { lte: cutoff } } : {}),
+        },
+        select: { id: true, date: true, voidedAt: true },
+      })
+    : [];
+  const livePayments = new Set(
+    payments.filter(({ voidedAt }) => !voidedAt).map(({ id }) => id),
+  );
 
-  const entryIds = [...invoices, ...credits].flatMap((i) =>
+  const entryIds = [...balanceInvoices, ...credits].flatMap((i) =>
     i.entryId ? [i.entryId] : [],
   );
   const lines = entryIds.length
@@ -173,19 +191,21 @@ export async function invoiceBalances(
             l.amountMicros === invoice.totalMicros,
         )
       : undefined;
-    if (!line) throw new DomainError("FINANCE_INVOICE_POSTING_INVALID", 409);
+    if (!line && !includeHistory)
+      throw new DomainError("FINANCE_INVOICE_POSTING_INVALID", 409);
     return line;
   };
 
-  for (const invoice of invoices) {
+  for (const invoice of balanceInvoices) {
     const counter = counterOf(invoice);
+    if (!counter) continue;
     const invoiceRate: Rate = {
       rate: counter.fxRate.toFixed(),
       rateDate: counter.rateDate.toISOString().slice(0, 10),
       source: counter.rateSource as RateSource,
     };
     if (invoice.kind === "credit_note" && invoice.creditsInvoiceId) {
-      result.set(invoice.id, {
+      balances.set(invoice.id, {
         openAmountMicros: 0n,
         openBaseMicros: 0n,
         invoiceRate,
@@ -199,15 +219,26 @@ export async function invoiceBalances(
         openAmountMicros -= a.amountMicros;
         openBaseMicros -= a.baseMicros;
       }
-    if (invoice.kind !== "credit_note")
-      for (const credit of credits)
-        if (credit.creditsInvoiceId === invoice.id) {
-          openAmountMicros -= credit.totalMicros;
-          openBaseMicros -= counterOf(credit).baseAmountMicros;
+    if (invoice.kind !== "credit_note") {
+      let validCredits = true;
+      for (const credit of credits) {
+        if (credit.creditsInvoiceId !== invoice.id) continue;
+        const creditCounter = counterOf(credit);
+        if (!creditCounter) {
+          validCredits = false;
+          break;
         }
-    result.set(invoice.id, { openAmountMicros, openBaseMicros, invoiceRate });
+        openAmountMicros -= credit.totalMicros;
+        openBaseMicros -= creditCounter.baseAmountMicros;
+      }
+      if (!validCredits) continue;
+    }
+    balances.set(invoice.id, { openAmountMicros, openBaseMicros, invoiceRate });
   }
-  return result;
+  const creditedInvoiceIds = new Set(
+    credits.map(({ creditsInvoiceId }) => creditsInvoiceId),
+  );
+  return { balances, allocations, payments, creditedInvoiceIds };
 }
 
 /** What is still open on one invoice; see `invoiceBalances`. */

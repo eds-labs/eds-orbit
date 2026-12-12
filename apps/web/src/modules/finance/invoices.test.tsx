@@ -23,7 +23,12 @@ vi.mock("@/lib/api", async (importOriginal) => {
         data: failed ? null : found,
         error: failed
           ? Object.assign(new Error("failed"), {
-              status: found instanceof Error ? 500 : 404,
+              status:
+                found instanceof Error && "status" in found
+                  ? found.status
+                  : found instanceof Error
+                    ? 500
+                    : 404,
             })
           : null,
         loading: false,
@@ -258,7 +263,8 @@ describe("record payment", () => {
           invoices={two}
           accounts={[bank]}
           baseCurrency="USD"
-          onDone={() => {}}
+          pending={false}
+          onSubmit={async () => {}}
           onCancel={() => {}}
         />,
       ).replace("169.00", amount);
@@ -399,6 +405,54 @@ describe("FinanceInvoices", () => {
     expect(html).not.toMatch(/<button[^>]*>Record payment/);
     expect(html).not.toContain('type="checkbox"');
     expect(html).toContain("INV-1");
+  });
+
+  it("offers payment in an authorized invoice detail outside the list filters", () => {
+    search.value = "direction=payable&status=paid&invoice=sale-invoice";
+    answers["/invoices/sale-invoice"] = {
+      ...invoice({
+        id: "sale-invoice",
+        number: "SALE-1",
+        direction: "receivable",
+        status: "partially_paid",
+        displayStatus: "partially_paid",
+        openAmountMicros: "79000000",
+      }),
+      lines: [],
+      allocations: [
+        {
+          id: "a1",
+          paymentId: "pay-1",
+          amountMicros: "40000000",
+          baseMicros: "40000000",
+          voidedAt: null,
+        },
+      ],
+    };
+    answers["/invoices"] = { items: [] };
+    const detail = (canEdit: boolean) =>
+      render(<FinanceInvoices />, canEdit).split("finance-invoice-detail")[1];
+
+    expect(detail(true)).toContain("Hosting GmbH");
+    expect(detail(true)).toContain("€79.00");
+    expect(detail(true)).toContain(">Record payment<");
+    expect(detail(true)).toContain(">Void payment<");
+    expect(detail(false)).toContain("€40.00");
+    expect(detail(false)).not.toContain(">Record payment<");
+    expect(detail(false)).not.toContain(">Void payment<");
+    expect(requested).toContain("/projects/p1/finance/invoices/sale-invoice");
+  });
+
+  it("keeps denied invoice details unavailable at their deep link", () => {
+    search.value = "invoice=sale-invoice";
+    answers["/invoices/sale-invoice"] = Object.assign(new Error("denied"), {
+      status: 403,
+    });
+    answers["/invoices"] = { items: [] };
+    const html = render(<FinanceInvoices />);
+    expect(html).not.toContain("finance-invoice-detail");
+    expect(html).not.toContain(">Void payment<");
+    expect(html).not.toContain('id="finance-payment-amount"');
   });
 
   it("has empty and error states", () => {

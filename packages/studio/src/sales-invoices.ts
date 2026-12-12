@@ -252,6 +252,7 @@ export const salesInvoiceComponentIds = {
   overview: "sales.invoice.overview",
   positions: "sales.invoice.positions",
   allocations: "sales.invoice.allocations",
+  settlement: "sales.invoice.settlement",
   draftPositions: "sales.invoice.draft-positions",
   draftSources: "sales.invoice.draft-sources",
 } as const;
@@ -282,6 +283,28 @@ const components: readonly StudioComplexComponent[] = [
     preview: "synthetic",
     version: 1,
   })),
+  {
+    id: salesInvoiceComponentIds.settlement,
+    label: text("Zahlungen", "Payments"),
+    description: text(
+      "Offener Betrag und Zahlungshistorie dieser Rechnung in ihrer Währung.",
+      "Open amount and payment history for this invoice in its currency.",
+    ),
+    category: "information",
+    entities: ["invoice"],
+    views: [salesInvoiceQuickStudioKey, salesInvoiceDetailStudioKey],
+    modes: issueModes,
+    permission: "finance.read",
+    license: "module:finance",
+    minSpan: 12,
+    defaultSpan: 12,
+    properties: {},
+    repeatable: false,
+    dataNeeds: ["sales.invoice.settlement"],
+    state: "none",
+    preview: "synthetic",
+    version: 1,
+  },
   {
     id: salesInvoiceComponentIds.draftSources,
     label: text("Quelllieferungen", "Source deliveries"),
@@ -318,7 +341,7 @@ const components: readonly StudioComplexComponent[] = [
   },
 ];
 
-function sectionContent(section: Section): StudioNode[] {
+function sectionContent(section: Section, draft: boolean): StudioNode[] {
   return [
     ...(section === "overview"
       ? fields.map((field): StudioNode => ({
@@ -334,6 +357,16 @@ function sectionContent(section: Section): StudioNode[] {
       componentId: salesInvoiceComponentIds[section],
       span: 12,
     },
+    ...(section === "overview" && !draft
+      ? [
+          {
+            id: "panel-settlement",
+            kind: "registered",
+            componentId: salesInvoiceComponentIds.settlement,
+            span: 12,
+          } satisfies StudioNode,
+        ]
+      : []),
     ...(section === "positions"
       ? [
           {
@@ -376,7 +409,7 @@ export function salesInvoiceQuickStandardLayout(
               id: `${section}-content`,
               kind: "tabContent",
               span: 12,
-              children: sectionContent(section),
+              children: sectionContent(section, draft),
             },
           ],
         })),
@@ -403,7 +436,7 @@ export function salesInvoiceDetailStandardLayout(
           title: sections[section][locale],
           span: 12,
           isDefault: section === (draft ? "positions" : "overview"),
-          children: sectionContent(section),
+          children: sectionContent(section, draft),
         })),
       },
     ],

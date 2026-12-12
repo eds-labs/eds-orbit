@@ -11,6 +11,7 @@ import { salesDocumentAddresses } from "./sales-document-addresses.ts";
 import { salesImmediateSaleReference } from "./sales-immediate-sale.ts";
 import { salesInvoiceDraftDeliverySources } from "./sales-invoice-draft.ts";
 import { salesOrderDraftAddress } from "./sales-order-draft.ts";
+import { salesInvoiceSettlement } from "./sales-settlement.ts";
 import { salesInvoiceSourceState } from "./sales-invoice-list.ts";
 import {
   salesLineQuantity,
@@ -51,6 +52,7 @@ const salesRelatedDocument = z.object({
   reference: z.string(),
   documentDate: z.iso.date().optional(),
   paymentStatus: z.enum(["open", "partially_paid", "settled"]).optional(),
+  settlement: salesInvoiceSettlement.optional(),
 });
 
 const deliveryOrderSource = z.object({
@@ -119,6 +121,7 @@ export const salesRecordView = z.object({
   promisedDeliveryOn: z.iso.date().optional(),
   invoiceSourceState: salesInvoiceSourceState.optional(),
   invoiceDeliverySources: salesInvoiceDraftDeliverySources.optional(),
+  settlement: salesInvoiceSettlement.optional(),
   accountingStatus: z.enum(["posted", "pending", "not_required"]).optional(),
   financeHandoffAvailable: z.boolean().optional(),
   invoiceFinanceCategoryNeeds: z

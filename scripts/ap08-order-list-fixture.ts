@@ -48,7 +48,9 @@ Object.assign(process.env, {
   ORBIT_STUDIO_ADVANCED: "false",
   ORBIT_STUDIO_PARTNER: "false",
   ORBIT_STUDIO_PARTNER_FULL: "false",
-  ORBIT_STUDIO_CUSTOMERS: "false",
+  ORBIT_STUDIO_CUSTOMERS: String(
+    process.env.E2E_AP08_SETTLEMENT === "1" && mode !== "native",
+  ),
   ORBIT_STUDIO_SUPPLIERS: "false",
   ORBIT_STUDIO_TABLES: "false",
   ORBIT_STUDIO_QUICK_EDIT: "false",

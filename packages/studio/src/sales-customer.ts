@@ -207,8 +207,8 @@ const componentMetadata = {
   salesHistory: {
     label: text("Vertriebsbelege", "Sales documents"),
     description: text(
-      "Angebote, Aufträge, Lieferscheine und Rechnungen.",
-      "Offers, orders, delivery notes and invoices.",
+      "Angebote, Aufträge, Lieferscheine und Rechnungen mit berechtigtem Zahlungsstand.",
+      "Offers, orders, delivery notes and invoices with authorized settlement details.",
     ),
     permission: "sales.read",
     dataNeeds: ["sales.partner.history"],

@@ -75,3 +75,17 @@ export function formatMoney(
     currency,
   }).format(exact(text));
 }
+
+/** Exact settlement amounts show the currency code and preserve every non-zero micro. */
+export function formatExactMoney(
+  micros: string,
+  currency: string,
+  locale: string,
+): string {
+  if (!WHOLE_MICROS.test(micros)) return "—";
+  const amount = new Intl.NumberFormat(locale, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 6,
+  }).format(exact(decimalText(BigInt(micros), 6, 2)));
+  return `${amount} ${currency}`;
+}

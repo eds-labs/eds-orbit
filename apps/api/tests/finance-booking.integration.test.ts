@@ -16,6 +16,7 @@ import {
 import type { ObjectStore } from "../src/platform/files/s3.ts";
 import { archiveAccount } from "../src/modules/finance/accounts.ts";
 import { listCategories } from "../src/modules/finance/categories.ts";
+import { readIssuedInvoiceSettlements } from "../src/modules/finance/contract.ts";
 import { createCostCenter } from "../src/modules/finance/cost-centers.ts";
 import { createCounterparty } from "../src/modules/finance/counterparties.ts";
 import { setManualRate } from "../src/modules/finance/fx.ts";
@@ -1026,6 +1027,59 @@ describe.skipIf(!enabled)("finance booking", () => {
     expect(
       await netBase(accounts.payables, [eur.entryId, credit.entryId, paid.entryId]),
     ).toBe(0n);
+  });
+
+  it("projects a credited receivable with its remaining balance and reopens it after reversal", async () => {
+    const receivable = (amount: string, tax: string) => ({
+      direction: "receivable",
+      lines: [
+        {
+          description: "Service",
+          amount,
+          tax,
+          categoryId: incomeCategory,
+          allocation: [],
+        },
+      ],
+    });
+    const issued = await book(receivable("100.00", "19.00"));
+    const credit = await book({
+      ...receivable("40.00", "0.00"),
+      kind: "credit_note",
+      creditsInvoiceId: issued.invoiceId,
+    });
+    const settlement = async () =>
+      (
+        await run((tx) =>
+          readIssuedInvoiceSettlements(tx, scope(), [
+            issued.invoiceId,
+            credit.invoiceId,
+          ]),
+        )
+      ).get(issued.invoiceId);
+
+    expect(await settlement()).toEqual({
+      status: "corrected",
+      financeInvoiceId: issued.invoiceId,
+      currency: "USD",
+      totalMicros: "119000000",
+      openAmountMicros: "79000000",
+      payments: [],
+      canRecordPayment: true,
+    });
+
+    const creditRow = await invoice(credit.invoiceId);
+    await run((tx) =>
+      voidInvoice(tx, scope(), credit.invoiceId, {
+        version: creditRow.version,
+        reason: "Synthetic correction reversal",
+      }),
+    );
+    expect(await settlement()).toMatchObject({
+      status: "unpaid",
+      openAmountMicros: "119000000",
+      canRecordPayment: true,
+    });
   });
 
   it("refuses a payment across counterparties", async () => {

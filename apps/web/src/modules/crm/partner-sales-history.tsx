@@ -15,6 +15,11 @@ import { accessReaches, moduleUsable } from "@/platform/shell/routes";
 import { useShell } from "@/platform/shell/shell-context";
 import { AppLink } from "@/platform/ui/app-link";
 import { ResourceError } from "@/platform/ui/collection";
+import {
+  SalesInvoiceSettlementPanel,
+  useSalesSettlementFinanceRead,
+} from "@/platform/ui/sales-invoice-settlement";
+import type { SalesInvoiceSettlement } from "../../../../../packages/schemas/src/sales-settlement";
 
 const kinds = ["offer", "order", "delivery", "invoice"] as const;
 type Kind = (typeof kinds)[number];
@@ -25,6 +30,7 @@ type History = {
       reference: string;
       state: string | null;
       revision: number | null;
+      settlement?: SalesInvoiceSettlement;
     }
   >;
   next: Cursor | null;
@@ -97,6 +103,7 @@ export function PartnerSalesHistory({
 }) {
   const { locale, project, revision } = useWorkspace();
   const sales = useShell().modules.find(({ id }) => id === "sales");
+  const financeRead = useSalesSettlementFinanceRead();
   const allowed =
     sales && moduleUsable(sales) && accessReaches(sales.access, "editor");
   const [expanded, setExpanded] = useState(false);
@@ -114,7 +121,7 @@ export function PartnerSalesHistory({
   const content = allowed ? (
     visible && (
       <SalesHistory
-        key={`${project.id}:${partnerId}:${sales.access}:${revision}`}
+        key={`${project.id}:${partnerId}:${sales.access}:${financeRead}:${revision}`}
         partnerId={partnerId}
       />
     )
@@ -123,12 +130,17 @@ export function PartnerSalesHistory({
   );
 
   return collapsible ? (
-    <details onToggle={(event) => setExpanded(event.currentTarget.open)}>
+    <details
+      data-testid="partner-sales-history"
+      onToggle={(event) => setExpanded(event.currentTarget.open)}
+    >
       <summary className="min-h-11 cursor-pointer px-5 py-3">{title}</summary>
       {expanded && <div className="px-5 pb-5">{content}</div>}
     </details>
   ) : (
-    <section aria-label={title}>{content}</section>
+    <section aria-label={title} data-testid="partner-sales-history">
+      {content}
+    </section>
   );
 }
 
@@ -215,6 +227,9 @@ function SalesHistory({ partnerId }: { partnerId: string }) {
                   >
                     {copy.invoice} {row.reference}
                   </a>
+                )}
+                {kind === "invoice" && row.settlement && (
+                  <SalesInvoiceSettlementPanel settlement={row.settlement} />
                 )}
               </li>
             ))}

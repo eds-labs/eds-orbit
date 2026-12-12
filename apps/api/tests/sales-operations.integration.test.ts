@@ -8,6 +8,7 @@ import {
 import { createCounterparty } from "../src/modules/crm/contract.ts";
 import { listSalesOrders } from "../src/modules/sales/order-list.ts";
 import { listPartnerHistory } from "../src/modules/sales/partner-history.ts";
+import { readSalesRecord } from "../src/modules/sales/record.ts";
 import { changePartnerMaster } from "../src/modules/crm/partner-master.ts";
 import { reconcilePaymentNotice } from "../src/modules/finance/payment-notices.ts";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
@@ -686,6 +687,10 @@ describe.skipIf(!enabled)(
           return orders.items.find(({ id }) => id === order.id)?.paymentStatus;
         };
         expect(await paymentState()).toBe("not_required");
+        expect((await readSalesRecord(tx, s, "invoice", zero.id)).settlement).toEqual({
+          status: "not_required",
+          canRecordPayment: false,
+        });
         const mixed = await complete(true);
         expect(mixed.accountingStatus).toBe("posted");
         expect(await paymentState()).toBe("open");

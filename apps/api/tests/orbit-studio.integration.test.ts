@@ -30,6 +30,11 @@ import {
   salesDeliveryQuickStandardLayout,
   salesDeliveryQuickStudioView,
 } from "../../../packages/studio/src/sales-deliveries.ts";
+import {
+  salesInvoiceComponentIds,
+  salesInvoiceDetailStudioView,
+  salesInvoiceQuickStudioView,
+} from "../../../packages/studio/src/sales-invoices.ts";
 import { salesOfferListTable } from "../../../packages/studio/src/sales-offer-list.ts";
 import {
   salesOrderConfirmationStudioView,
@@ -904,12 +909,53 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         expect(list.views.map(({ key }: { key: string }) => key).sort()).toEqual([
           salesDeliveryDetailStudioView.key,
           salesDeliveryQuickStudioView.key,
+          salesInvoiceDetailStudioView.key,
+          salesInvoiceQuickStudioView.key,
           salesOfferDetailStudioView.key,
           salesOfferQuickStudioView.key,
           salesOrderConfirmationStudioView.key,
           salesOrderDetailStudioView.key,
           salesOrderQuickStudioView.key,
         ]);
+        for (const invoiceView of [
+          salesInvoiceQuickStudioView,
+          salesInvoiceDetailStudioView,
+        ]) {
+          const invoice = `/studio/views/${invoiceView.key}`;
+          expect(await response(request(invoice))).toMatchObject({
+            definition: {
+              complexComponents: expect.arrayContaining([
+                expect.objectContaining({
+                  id: salesInvoiceComponentIds.settlement,
+                  permission: "finance.read",
+                  license: "module:finance",
+                  modes: ["view"],
+                }),
+              ]),
+            },
+          });
+          await response(active(invoice, project, "viewer"), 403, "FORBIDDEN");
+          await response(active(invoice, foreign), 404, "NOT_FOUND");
+          await response(active(invoice, disabled), 404, "MODULE_DISABLED");
+          const invalid = structuredClone(invoiceView.standardLayout);
+          const payment = [...walkStudioNodes(invalid.nodes)].find(
+            ({ node }) =>
+              node.kind === "registered" &&
+              node.componentId === salesInvoiceComponentIds.settlement,
+          )?.node;
+          if (!payment || payment.kind !== "registered")
+            throw new Error("Missing registered Finance projection");
+          payment.componentId = "sales.invoice.record-payment";
+          await response(
+            request(invoice + "/draft", "PUT", {
+              expectedRevision: 0,
+              layout: invalid,
+            }),
+            400,
+            "STUDIO_LAYOUT_INVALID",
+          );
+
+        }
         expect(await response(active(confirmation))).toMatchObject({
           source: "standard",
           layout: salesOrderConfirmationStudioView.standardLayout,

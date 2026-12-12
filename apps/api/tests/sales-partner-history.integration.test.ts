@@ -317,6 +317,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
               createdAt: createdAt.toISOString(),
               state: kind === "order" ? "open" : null,
               revision: null,
+              ...(kind === "invoice" && {
+                settlement: { status: "not_posted", canRecordPayment: false },
+              }),
             },
           ],
           next: null,
@@ -410,6 +413,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             id: primary.invoice.id,
             reference: "primary-invoice",
             documentDate: "2026-11-21",
+            settlement: { status: "not_posted", canRecordPayment: false },
           },
         ]);
         expect(await read("delivery", primary.delivery.id)).toMatchObject({

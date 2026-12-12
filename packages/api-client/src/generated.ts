@@ -175287,6 +175287,29 @@ export interface operations {
                             createdAt: string;
                             state: null | string;
                             revision: number | null;
+                            settlement?: {
+                                /** @enum {string} */
+                                status: "not_posted" | "not_required" | "unavailable";
+                                /** @enum {boolean} */
+                                canRecordPayment: false;
+                            } | {
+                                /** @enum {string} */
+                                status: "unpaid" | "partially_paid" | "paid" | "corrected";
+                                /** Format: uuid */
+                                financeInvoiceId: string;
+                                currency: string;
+                                totalMicros: string;
+                                openAmountMicros: string | null;
+                                payments: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    /** Format: date */
+                                    bookedOn: string;
+                                    amountMicros: string;
+                                    voidedAt: string | null;
+                                }[];
+                                canRecordPayment: boolean;
+                            };
                         }[];
                         next: {
                             /** Format: date-time */
@@ -175312,6 +175335,29 @@ export interface operations {
                             createdAt: string;
                             state: null | string;
                             revision: number | null;
+                            settlement?: {
+                                /** @enum {string} */
+                                status: "not_posted" | "not_required" | "unavailable";
+                                /** @enum {boolean} */
+                                canRecordPayment: false;
+                            } | {
+                                /** @enum {string} */
+                                status: "unpaid" | "partially_paid" | "paid" | "corrected";
+                                /** Format: uuid */
+                                financeInvoiceId: string;
+                                currency: string;
+                                totalMicros: string;
+                                openAmountMicros: string | null;
+                                payments: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    /** Format: date */
+                                    bookedOn: string;
+                                    amountMicros: string;
+                                    voidedAt: string | null;
+                                }[];
+                                canRecordPayment: boolean;
+                            };
                         }[];
                         next: {
                             /** Format: date-time */
@@ -187336,6 +187382,29 @@ export interface operations {
                             documentDate?: string;
                             /** @enum {string} */
                             paymentStatus?: "open" | "partially_paid" | "settled";
+                            settlement?: {
+                                /** @enum {string} */
+                                status: "not_posted" | "not_required" | "unavailable";
+                                /** @enum {boolean} */
+                                canRecordPayment: false;
+                            } | {
+                                /** @enum {string} */
+                                status: "unpaid" | "partially_paid" | "paid" | "corrected";
+                                /** Format: uuid */
+                                financeInvoiceId: string;
+                                currency: string;
+                                totalMicros: string;
+                                openAmountMicros: string | null;
+                                payments: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    /** Format: date */
+                                    bookedOn: string;
+                                    amountMicros: string;
+                                    voidedAt: string | null;
+                                }[];
+                                canRecordPayment: boolean;
+                            };
                         }[];
                         lines: {
                             description: string;
@@ -187429,6 +187498,29 @@ export interface operations {
                             orderReference: string;
                             /** Format: date */
                             soldOn: string;
+                        };
+                        settlement?: {
+                            /** @enum {string} */
+                            status: "not_posted" | "not_required" | "unavailable";
+                            /** @enum {boolean} */
+                            canRecordPayment: false;
+                        } | {
+                            /** @enum {string} */
+                            status: "unpaid" | "partially_paid" | "paid" | "corrected";
+                            /** Format: uuid */
+                            financeInvoiceId: string;
+                            currency: string;
+                            totalMicros: string;
+                            openAmountMicros: string | null;
+                            payments: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: date */
+                                bookedOn: string;
+                                amountMicros: string;
+                                voidedAt: string | null;
+                            }[];
+                            canRecordPayment: boolean;
                         };
                     };
                 };
@@ -187596,6 +187688,29 @@ export interface operations {
                             documentDate?: string;
                             /** @enum {string} */
                             paymentStatus?: "open" | "partially_paid" | "settled";
+                            settlement?: {
+                                /** @enum {string} */
+                                status: "not_posted" | "not_required" | "unavailable";
+                                /** @enum {boolean} */
+                                canRecordPayment: false;
+                            } | {
+                                /** @enum {string} */
+                                status: "unpaid" | "partially_paid" | "paid" | "corrected";
+                                /** Format: uuid */
+                                financeInvoiceId: string;
+                                currency: string;
+                                totalMicros: string;
+                                openAmountMicros: string | null;
+                                payments: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    /** Format: date */
+                                    bookedOn: string;
+                                    amountMicros: string;
+                                    voidedAt: string | null;
+                                }[];
+                                canRecordPayment: boolean;
+                            };
                         }[];
                         lines: {
                             description: string;
@@ -187689,6 +187804,29 @@ export interface operations {
                             orderReference: string;
                             /** Format: date */
                             soldOn: string;
+                        };
+                        settlement?: {
+                            /** @enum {string} */
+                            status: "not_posted" | "not_required" | "unavailable";
+                            /** @enum {boolean} */
+                            canRecordPayment: false;
+                        } | {
+                            /** @enum {string} */
+                            status: "unpaid" | "partially_paid" | "paid" | "corrected";
+                            /** Format: uuid */
+                            financeInvoiceId: string;
+                            currency: string;
+                            totalMicros: string;
+                            openAmountMicros: string | null;
+                            payments: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: date */
+                                bookedOn: string;
+                                amountMicros: string;
+                                voidedAt: string | null;
+                            }[];
+                            canRecordPayment: boolean;
                         };
                     };
                 };

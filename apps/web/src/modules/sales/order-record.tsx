@@ -29,6 +29,10 @@ import { StudioLayoutRuntime } from "@/platform/studio/layout-runtime";
 import { AppLink } from "@/platform/ui/app-link";
 import { EarlyPaymentDiscountFields } from "@/platform/ui/early-payment-discount";
 import { RecordWorkspace } from "@/platform/ui/record-workspace";
+import {
+  SalesInvoiceSettlementPanel,
+  useSalesSettlementFinanceRead,
+} from "@/platform/ui/sales-invoice-settlement";
 import type { SalesRecord } from "../../../../../packages/schemas/src/sales-record";
 import {
   salesOrderFulfillmentPlacement,
@@ -194,12 +198,9 @@ export function OrderRecordContent({
   const { identity, project, revision, locale } = useWorkspace();
   const { modules } = useShell();
   const sales = modules.find((module) => module.id === "sales");
-  const finance = modules.find((module) => module.id === "finance");
   const canRead =
     sales && moduleUsable(sales) && accessReaches(sales.access, "editor");
-  const financeRead = Boolean(
-    finance && moduleUsable(finance) && accessReaches(finance.access, "editor"),
-  );
+  const financeRead = useSalesSettlementFinanceRead();
 
   return (
     <div
@@ -381,7 +382,9 @@ function OrderLayout({
     () =>
       financeRead
         ? documents.filter(
-            (item) => item.kind === "invoice" && item.paymentStatus,
+            (item) =>
+              item.kind === "invoice" &&
+              (item.settlement || item.paymentStatus),
           )
         : [],
     [documents, financeRead],
@@ -1007,9 +1010,15 @@ function OrderDocuments({
                   "—"
                 )}
               </td>
-              {payment && document.paymentStatus && (
-                <td>
-                  <Badge>{labels.payment[document.paymentStatus]}</Badge>
+              {payment && (
+                <td className="min-w-40 align-top">
+                  {document.settlement ? (
+                    <SalesInvoiceSettlementPanel
+                      settlement={document.settlement}
+                    />
+                  ) : document.paymentStatus ? (
+                    <Badge>{labels.payment[document.paymentStatus]}</Badge>
+                  ) : null}
                 </td>
               )}
             </tr>

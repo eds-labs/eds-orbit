@@ -21,6 +21,7 @@ import {
 import {
   canPostIssuedDocument,
   CURRENCY_DECIMALS,
+  readIssuedInvoiceSettlements,
   readIssuedPaymentStates,
 } from "../finance/contract.ts";
 import { offerDeliveryDetails } from "./delivery-details.ts";
@@ -36,6 +37,7 @@ import {
   readDeliverySourceGroups,
   recordedDeliveryPositions,
 } from "./delivery-sources.ts";
+import { salesInvoiceSettlement } from "./settlement.ts";
 import { orderSource, saleDestination } from "./operations-context.ts";
 import { readOrderConfirmation } from "./order-confirmations.ts";
 import {
@@ -151,6 +153,7 @@ type RelatedDocumentRow = {
   reference: string;
   documentDate: string | null;
   financeId: string | null;
+  documentTotal: string | null;
 };
 
 /** Project only references within the selected order, without reading PDFs. */
@@ -175,11 +178,11 @@ async function orderDocuments(
         )
     )
     SELECT 'delivery' AS kind, id, "externalKey" AS reference, "createdAt",
-           to_char("deliveredOn", 'YYYY-MM-DD') AS "documentDate", NULL::uuid AS "financeId"
+           to_char("deliveredOn", 'YYYY-MM-DD') AS "documentDate", NULL::uuid AS "financeId", NULL::text AS "documentTotal"
     FROM deliveries
     UNION ALL
     SELECT 'invoice', issued.id, issued.number, issued."createdAt",
-           issued.snapshot->>'issueDate', issued."invoiceId"
+           issued.snapshot->>'issueDate', issued."invoiceId", issued.snapshot->>'total'
     FROM "FinanceIssuedInvoice" issued
     WHERE issued."workspaceId" = ${s.workspaceId}::uuid
       AND issued."projectId" = ${s.projectId}::uuid
@@ -199,7 +202,8 @@ async function orderDocuments(
 async function deliveryInvoices(tx: DbTx, s: Scope, deliveryId: string) {
   const rows = await tx.$queryRaw<RelatedDocumentRow[]>`
     SELECT 'invoice' AS kind, issued.id, issued.number AS reference,
-           issued.snapshot->>'issueDate' AS "documentDate", issued."invoiceId" AS "financeId"
+           issued.snapshot->>'issueDate' AS "documentDate", issued."invoiceId" AS "financeId",
+           issued.snapshot->>'total' AS "documentTotal"
     FROM "FinanceIssuedInvoice" issued
     WHERE issued."workspaceId" = ${s.workspaceId}::uuid
       AND issued."projectId" = ${s.projectId}::uuid
@@ -224,17 +228,24 @@ async function relatedDocuments(
   const financeIds = rows.flatMap(({ financeId }) =>
     financeId ? [financeId] : [],
   );
-  const settlement = financeIds.length
-    ? await readIssuedPaymentStates(tx, s, financeIds)
-    : null;
+  const [settlements, states] = await Promise.all([
+    readIssuedInvoiceSettlements(tx, s, financeIds),
+    financeIds.length ? readIssuedPaymentStates(tx, s, financeIds) : null,
+  ]);
   const date = z.iso.date();
-  return rows.map(({ kind, id, reference, documentDate, financeId }) => ({
-    kind,
-    id,
-    reference,
-    documentDate: date.safeParse(documentDate).data,
-    paymentStatus: financeId ? settlement?.get(financeId) : undefined,
-  }));
+  return rows.map(
+    ({ kind, id, reference, documentDate, financeId, documentTotal }) => ({
+      kind,
+      id,
+      reference,
+      documentDate: date.safeParse(documentDate).data,
+      paymentStatus: financeId ? states?.get(financeId) : undefined,
+      settlement:
+        kind === "invoice"
+          ? salesInvoiceSettlement(settlements, financeId, documentTotal)
+          : undefined,
+    }),
+  );
 }
 
 /** Exact source rows already validated when the invoice was issued or migrated. */
@@ -779,9 +790,19 @@ export async function readSalesRecord(
           : invoice.deliveryId
             ? "legacy_unverified"
             : "unavailable";
+      const settlements = await readIssuedInvoiceSettlements(
+        tx,
+        s,
+        invoice.invoiceId ? [invoice.invoiceId] : [],
+      );
+      const settlement = salesInvoiceSettlement(
+        settlements,
+        invoice.invoiceId,
+        total,
+      );
       const accountingStatus = invoice.invoiceId
         ? "posted"
-        : total && /^-?0+(?:\.0+)?$/u.test(total)
+        : settlement.status === "not_required"
           ? "not_required"
           : "pending";
       const frozenLines = frozenInvoiceLines.parse(invoice.snapshot).lines;
@@ -828,7 +849,8 @@ export async function readSalesRecord(
             }
           : undefined,
         invoiceSourceState: sourceState,
-        invoiceImmediateSale: sourceState === "verified" ? immediateSale : undefined,
+        invoiceImmediateSale:
+          sourceState === "verified" ? immediateSale : undefined,
         invoiceDeliverySources:
           !finding && deliverySources.size >= 2 && deliverySources.size <= 25
             ? [...deliverySources.values()].sort(
@@ -839,6 +861,7 @@ export async function readSalesRecord(
             : undefined,
         invoiceAllocations: finding ? [] : allocations,
         accountingStatus,
+        settlement,
         financeHandoffAvailable,
         invoiceFinanceCategoryNeeds: financeHandoffAvailable
           ? categoryNeeds

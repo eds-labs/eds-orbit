@@ -1,8 +1,7 @@
 "use client";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Alert, Button, Input } from "@/components/ui/primitives";
-import { useWorkspace } from "@/components/workspace-context";
-import { financeApi, type Account, type Invoice } from "./api";
+import type { Account, Invoice } from "./api";
 import {
   amountMicros,
   currencyDecimals,
@@ -211,7 +210,8 @@ export function PaymentFormView({
   invoices,
   accounts,
   baseCurrency,
-  onDone,
+  pending,
+  onSubmit,
   onCancel,
 }: {
   t: FinanceText;
@@ -219,16 +219,14 @@ export function PaymentFormView({
   invoices: readonly Invoice[];
   accounts: readonly Account[];
   baseCurrency: string;
-  onDone: () => void;
+  pending: boolean;
+  onSubmit: (body: Record<string, unknown>) => Promise<void>;
   onCancel: () => void;
 }) {
   const p = t.payment;
-  const { project } = useWorkspace();
   const [form, setForm] = useState(() => initialPayment(invoices, today()));
-  const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fxMissing, setFxMissing] = useState(false);
-  const lock = useRef(false);
   const update = (change: Partial<PaymentForm>) =>
     setForm((f) => ({ ...f, ...change }));
   const currency = invoices[0]?.currency ?? "";
@@ -248,19 +246,13 @@ export function PaymentFormView({
   const fid = (name: string) => `finance-payment-${name}`;
 
   async function submit() {
-    if (lock.current || !body) return;
-    lock.current = true;
-    setPending(true);
+    if (pending || !body) return;
     setError(null);
     try {
-      await financeApi(project.id).payments.post(body);
-      onDone();
+      await onSubmit(body);
     } catch (e) {
       if (errorCode(e) === "FX_RATE_MISSING") setFxMissing(true);
       else setError(errorText(e, t));
-    } finally {
-      lock.current = false;
-      setPending(false);
     }
   }
 
@@ -268,6 +260,7 @@ export function PaymentFormView({
     <form
       className="settings-form finance-booking"
       aria-label={p.title}
+      aria-busy={pending}
       onSubmit={(e) => {
         e.preventDefault();
         void submit();
@@ -437,7 +430,12 @@ export function PaymentFormView({
       )}
       {error && <Alert kind="error">{error}</Alert>}
       <div className="settings-row-actions finance-actions">
-        <Button type="button" variant="outline" onClick={onCancel}>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={pending}
+          onClick={onCancel}
+        >
           {p.cancel}
         </Button>
         <Button type="submit" disabled={pending || body === null}>

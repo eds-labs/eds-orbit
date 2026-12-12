@@ -28,6 +28,10 @@ import { AppLink } from "@/platform/ui/app-link";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
 import { EarlyPaymentDiscountFields } from "@/platform/ui/early-payment-discount";
 import { RecordWorkspace } from "@/platform/ui/record-workspace";
+import {
+  SalesInvoiceSettlementPanel,
+  useSalesSettlementFinanceRead,
+} from "@/platform/ui/sales-invoice-settlement";
 import type { SalesRecord } from "../../../../../packages/schemas/src/sales-record";
 import { walkStudioNodes } from "../../../../../packages/studio/src/layout";
 import {
@@ -218,6 +222,7 @@ export function InvoiceRecord({
       deliveryListHref={deliveryListHref}
       orderHref={orderHref}
       beforeOpenFull={beforeOpenFull}
+      refresh={resource.refresh}
     />
   );
 }
@@ -229,6 +234,7 @@ function InvoiceLayout({
   deliveryListHref,
   orderHref,
   beforeOpenFull,
+  refresh,
 }: {
   record: SalesRecord;
   quick: boolean;
@@ -236,9 +242,11 @@ function InvoiceLayout({
   deliveryListHref?: string;
   orderHref?: string;
   beforeOpenFull?: () => void;
+  refresh: () => void;
 }) {
   const { locale, project } = useWorkspace();
   const { features, hrefOf } = useShell();
+  const financeRead = useSalesSettlementFinanceRead();
   const pathname = usePathname();
   const params = useSearchParams();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -261,7 +269,12 @@ function InvoiceLayout({
     view,
     mode: "view",
     canRead: (field) => field.readPermission === "sales.read",
-    canReadComponent: (component) => component.permission === "sales.read",
+    canReadComponent: (component) =>
+      component.id === salesInvoiceComponentIds.settlement
+        ? financeRead && Boolean(record.settlement)
+        : component.permission === "sales.read",
+    hasComponentLicense: (license) =>
+      license === "module:finance" && financeRead,
   };
   const layout = studio.layout?.nodes.some((node) =>
     studioNodeReachable(node, access),
@@ -274,13 +287,19 @@ function InvoiceLayout({
     canOpen: (node) => studioNodeReachable(node, access),
     syncUrl: !quick,
   });
-  const hideAllocations = ![...walkStudioNodes(layout.nodes)].some(
-    ({ node, ancestors }) =>
-      node.kind === "registered" &&
-      node.componentId === salesInvoiceComponentIds.allocations &&
-      [node, ...ancestors].every((placement) =>
-        studioNodeReachable(placement, access),
-      ),
+  const placements = [...walkStudioNodes(layout.nodes)];
+  const hasPlacement = (componentId: string) =>
+    placements.some(
+      ({ node, ancestors }) =>
+        node.kind === "registered" &&
+        node.componentId === componentId &&
+        [node, ...ancestors].every((placement) =>
+          studioNodeReachable(placement, access),
+        ),
+    );
+  const hideAllocations = !hasPlacement(salesInvoiceComponentIds.allocations);
+  const settlement = record.settlement && (
+    <SalesInvoiceSettlementPanel settlement={record.settlement} />
   );
   const sourceState = record.invoiceSourceState ?? "unavailable";
   const invoicesHref = `${hrefOf("sales-invoices")}?${resumeInvoices}=1`;
@@ -479,7 +498,10 @@ function InvoiceLayout({
               reference={record.reference}
               categoryNeeds={record.invoiceFinanceCategoryNeeds}
               locale={locale}
-              onPosted={() => setHandoffCompleted(true)}
+              onPosted={() => {
+                setHandoffCompleted(true);
+                refresh();
+              }}
             />
           )}
         <ErpStudioLayoutTools
@@ -527,6 +549,8 @@ function InvoiceLayout({
               switch (component.id) {
                 case salesInvoiceComponentIds.allocations:
                   return allocations;
+                case salesInvoiceComponentIds.settlement:
+                  return settlement;
                 case salesInvoiceComponentIds.positions:
                   return (
                     <InvoicePositions record={record} locale={locale} L={L} />
@@ -546,6 +570,9 @@ function InvoiceLayout({
               }
             }}
           />
+          {settlement &&
+            !hasPlacement(salesInvoiceComponentIds.settlement) &&
+            settlement}
           {hideAllocations && (
             <details className="work-stack min-w-0">
               <summary className="min-h-11 cursor-pointer py-2">
