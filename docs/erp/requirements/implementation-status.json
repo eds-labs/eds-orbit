@@ -7025,12 +7025,14 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.26.md",
         "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-064"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.26 local review — Database and backend enforce position claims and distinct physical receipts. Logistics and linked Sales views display scoped owner records. Integration and browser evidence covers quantity limits, legacy cases and access.",
         "Observed — Customer returns reference an original shipment and CRM company and resolve through Logistics return workflows.",
         "Gap or follow-up — CRM customer history link remains absent; existing tests verify origin and receipt in Logistics, not CRM.",
         "Audit dependencies — KUN-059, KUN-061, logistics",
@@ -11336,11 +11338,13 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.26.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#std-017"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.26 local review — The database, backend and native Logistics form retain a reason and requested handling per shipment position. The local tests cover these values. The approved return-reason taxonomy remains open.",
         "Observed — FinanceReturnCase stores a free-text reason. The Logistics return form accepts it and current integration proves origin linkage.",
         "Gap or follow-up — Introduce an approved return reason taxonomy with archived options, optional note and historical interpretation if structured reporting is required.",
         "Audit dependencies — EC-020, logistics"
