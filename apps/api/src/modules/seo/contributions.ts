@@ -30,11 +30,22 @@ import {
 } from "./keyword-research.ts";
 import { seoKeywordOperations, seoKeywordReadTools } from "./keyword-tools.ts";
 
+import { strategyAnalyticsReadTools, strategyAnalyticsOperations } from "./strategy-analytics-tools.ts";
+import { strategyContentActionTypes } from "./strategy-content-cms.ts";
+import { strategyContentOperations, strategyContentTools } from "./strategy-content-tools.ts";
+import { strategyAutomationJob, strategyScheduler } from "./strategy-automation.ts";
+import { strategyAssessmentJob, strategyOperations, strategyReadTools } from "./strategy-tools.ts";
+import { strategyMeasureLink } from "./strategy-work.ts";
+
+
 const seoOperations = [
   ...seoIntelligenceOperations,
   ...seoKeywordOperations,
   ...competitiveOperations,
   ...competitiveContentOperations,
+  ...strategyAnalyticsOperations,
+  ...strategyContentOperations,
+  ...strategyOperations,
 ];
 
 export const seoContributions: ModuleContributions = {
@@ -52,32 +63,43 @@ export const seoContributions: ModuleContributions = {
     async sweep(tx, scope, at) {
       const existing = await seoScheduler.sweep(tx, scope, at);
       const tracking = await competitiveScheduler.sweep(tx, scope, at);
-      return { queued: existing.queued + tracking.queued };
+      const strategy = await strategyScheduler.sweep(tx, scope, at);
+      return { queued: existing.queued + tracking.queued + strategy.queued };
     },
     async nextDueAt(tx, scope, at) {
-      const [existing, tracking] = await Promise.all([
+      const due = await Promise.all([
         seoScheduler.nextDueAt(tx, scope, at),
         competitiveScheduler.nextDueAt(tx, scope, at),
+        strategyScheduler.nextDueAt(tx, scope, at),
       ]);
-      if (!existing || !tracking) return existing ?? tracking;
-      return existing < tracking ? existing : tracking;
+      return due.filter((value) => value !== null).sort((a, b) => +a - +b)[0] ?? null;
     },
   },
-  jobs: [seoJob, keywordResearchJob],
+  jobs: [seoJob, keywordResearchJob, strategyAutomationJob, strategyAssessmentJob],
   tools: [
     ...seoTools,
     ...seoIntelligenceReadTools,
     ...seoKeywordReadTools,
     ...competitiveReadTools,
     ...competitiveContentReadTools,
+    ...strategyAnalyticsReadTools,
+    ...strategyContentTools,
+    ...strategyReadTools,
     ...seoOperations.map((operation) => operation.tool),
   ],
-  actionTypes: Object.fromEntries(
-    seoOperations.map((operation) => [operation.actionType, operation.action]),
-  ),
-  linkTypes: seoLinkTypes,
+  actionTypes: {
+    ...Object.fromEntries(seoOperations.map((operation) => [operation.actionType, operation.action])),
+    ...strategyContentActionTypes,
+  },
+  linkTypes: { ...seoLinkTypes, strategy_measure: strategyMeasureLink },
   agentTemplates: seoAgentTemplates,
   userNotifications: {
+    seo_strategy_provider: {
+      label: { en: "SEO source connection", de: "SEO-Datenquellenverbindung" }, emailDefault: false,
+    },
+    seo_strategy_report: {
+      label: { en: "SEO strategy report or warning", de: "SEO-Strategiebericht oder Warnung" }, emailDefault: false,
+    },
     seo_keyword_budget_limit: {
       label: { en: "SEO keyword budget limit", de: "SEO-Keyword-Budgetlimit" },
       emailDefault: false,

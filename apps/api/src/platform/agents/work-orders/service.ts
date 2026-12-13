@@ -76,6 +76,8 @@ export async function insertWorkOrder(
     goal?: string;
     subject?: { type: string; id: string } | null;
     input?: Record<string, unknown>;
+    // Domain-owned approval may narrow the configured tools for this one run.
+    restrictTools?: readonly string[];
     availableAt?: Date;
     startRequestId?: string;
     parent?: { id: string; rootId: string; depth: number; ceilingMicros?: number } | null;
@@ -91,6 +93,7 @@ export async function insertWorkOrder(
   if (definition.status !== "active" || !definition.active || !definition.activation)
     throw new DomainError("AGENT_NOT_ACTIVE", 409);
   const config = definition.active;
+  const allowedTools = input.restrictTools && new Set(input.restrictTools);
   if (input.subject) {
     const open = await tx.agentWorkOrder.findFirst({
       where: {
@@ -132,7 +135,9 @@ export async function insertWorkOrder(
         ...(input.requesterUserId ? { requesterUserId: input.requesterUserId } : {}),
       },
       sponsorUserId: definition.activation.sponsorUserId,
-      allow: allowSnapshot(config),
+      allow: allowSnapshot(allowedTools
+        ? { ...config, tools: config.tools.filter((name) => allowedTools.has(name)) }
+        : config),
       parentId: input.parent?.id ?? null,
       rootId: input.parent?.rootId ?? id,
       depth: input.parent ? input.parent.depth + 1 : 0,
@@ -200,6 +205,8 @@ export async function startManualWorkOrder(
 ) {
   authorize(scope, AGENTS_RUN);
   const input = manualRunInput.parse(raw);
+  if (input.subject?.type === "seo.content_brief")
+    throw new DomainError("SEO_CMS_HANDOFF_APPROVAL_REQUIRED", 403);
   const { definition: { activation } } = await assertManualWorkOrder(tx, scope, agentId);
   const origin = options?.origin ?? "manual";
   const { workOrder } = await insertWorkOrder(tx, scope, {

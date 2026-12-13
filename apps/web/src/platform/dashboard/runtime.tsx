@@ -16,6 +16,7 @@ import {
   dashboardRegistry,
   getDashboard,
   getDashboardWidget,
+  standardDashboardLayout,
   type DashboardFilters,
   type DashboardLayout,
   type DashboardWidgetInstance,
@@ -372,14 +373,14 @@ export function DashboardSurface({
     });
   }
   const filters = { ...state.layout.filters, ...overrides };
-  const filtered = state.layout.sections.some((group) =>
-    group.widgets.some(
-      ({ widgetId, config }) =>
-        available.has(widgetId) &&
-        getDashboardWidget(widgetId)?.periods.length &&
-        config.filterMode !== "own",
-    ),
+  const inheriting = state.layout.sections.flatMap((group) =>
+    group.widgets.flatMap(({ widgetId, config }) => {
+      const widget = available.has(widgetId) && getDashboardWidget(widgetId);
+      return widget && config.filterMode !== "own" ? [widget] : [];
+    }),
   );
+  const hasPeriod = inheriting.some(({ periods }) => periods.length > 0);
+  const hasMetric = inheriting.some(({ metrics }) => metrics.length > 0);
   const homePosting =
     dashboardId !== "orbit.home" &&
     features?.homeWidgets &&
@@ -438,61 +439,65 @@ export function DashboardSurface({
         />
       ) : (
         <>
-          {filtered && definition.filters && (
+          {(hasPeriod || hasMetric) && definition.filters && (
             <div
               className={styles.toolbar}
               aria-label={de ? "Dashboard-Filter" : "Dashboard filters"}
             >
-              <label>
-                {de ? "Zeitraum" : "Period"}{" "}
-                <select
-                  className="input"
-                  value={filters.period ?? ""}
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    setOverrides((old) => ({
-                      ...old,
-                      period:
-                        value === "7d" || value === "28d" ? value : undefined,
-                    }));
-                  }}
-                >
-                  <option value="">
-                    {de ? "Widget-Standard" : "Widget default"}
-                  </option>
-                  <option value="7d">
-                    {de ? "Letzte 7 Tage" : "Last 7 days"}
-                  </option>
-                  <option value="28d">
-                    {de ? "Letzte 28 Tage" : "Last 28 days"}
-                  </option>
-                </select>
-              </label>
-              <label>
-                {de ? "Kennzahl" : "Metric"}{" "}
-                <select
-                  className="input"
-                  value={filters.metric ?? ""}
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    setOverrides((old) => ({
-                      ...old,
-                      metric:
-                        value === "visits" || value === "pageviews"
-                          ? value
-                          : undefined,
-                    }));
-                  }}
-                >
-                  <option value="">
-                    {de ? "Widget-Standard" : "Widget default"}
-                  </option>
-                  <option value="visits">{de ? "Besuche" : "Visits"}</option>
-                  <option value="pageviews">
-                    {de ? "Seitenaufrufe" : "Page views"}
-                  </option>
-                </select>
-              </label>
+              {hasPeriod && (
+                <label>
+                  {de ? "Zeitraum" : "Period"}{" "}
+                  <select
+                    className="input"
+                    value={filters.period ?? ""}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      setOverrides((old) => ({
+                        ...old,
+                        period:
+                          value === "7d" || value === "28d" ? value : undefined,
+                      }));
+                    }}
+                  >
+                    <option value="">
+                      {de ? "Widget-Standard" : "Widget default"}
+                    </option>
+                    <option value="7d">
+                      {de ? "Letzte 7 Tage" : "Last 7 days"}
+                    </option>
+                    <option value="28d">
+                      {de ? "Letzte 28 Tage" : "Last 28 days"}
+                    </option>
+                  </select>
+                </label>
+              )}
+              {hasMetric && (
+                <label>
+                  {de ? "Kennzahl" : "Metric"}{" "}
+                  <select
+                    className="input"
+                    value={filters.metric ?? ""}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      setOverrides((old) => ({
+                        ...old,
+                        metric:
+                          value === "visits" || value === "pageviews"
+                            ? value
+                            : undefined,
+                      }));
+                    }}
+                  >
+                    <option value="">
+                      {de ? "Widget-Standard" : "Widget default"}
+                    </option>
+                    <option value="visits">{de ? "Besuche" : "Visits"}</option>
+                    <option value="pageviews">
+                      {de ? "Seitenaufrufe" : "Page views"}
+                    </option>
+                  </select>
+                </label>
+              )}
             </div>
           )}
           {mutation.error && <Alert kind="error">{mutation.error}</Alert>}
@@ -528,6 +533,40 @@ export function DashboardSurface({
           ))}
         </>
       )}
+    </div>
+  );
+}
+
+/** Native layouts use the same registered cards and grid when Studio is unavailable. */
+export function StandardDashboardGrid({
+  dashboardId,
+  available,
+}: {
+  dashboardId: string;
+  available: ReadonlySet<string>;
+}) {
+  const { identity, project, revision } = useWorkspace();
+  const definition = getDashboard(dashboardId);
+  const layout = useMemo(
+    () => standardDashboardLayout(dashboardId),
+    [dashboardId],
+  );
+  const requests = useMemo(
+    () => new DashboardRequests(),
+    [identity.user.id, project.id, project.workspaceId, revision, available],
+  );
+  if (!definition) return null;
+  return (
+    <div className={styles.surface} data-dashboard-id={dashboardId}>
+      {layout.sections.map((group) => (
+        <DashboardSectionRuntime
+          key={group.id}
+          group={group}
+          filters={layout.filters}
+          available={available}
+          requests={requests}
+        />
+      ))}
     </div>
   );
 }

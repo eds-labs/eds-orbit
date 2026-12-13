@@ -125,6 +125,7 @@ model WorkspaceMember {
 }
 
 model Project {
+  seoStrategyGoals SeoStrategyGoal[]
   seoKeywordBudgets SeoKeywordBudget[]
   seoKeywordBudgetMonths SeoKeywordBudgetMonth[]
   workCountsSince DateTime @default(now()) @db.Timestamptz(3)
@@ -3229,6 +3230,11 @@ model SeoWebsite {
 
   competitors SeoCompetitor[]
   contentPages SeoContentPage[]
+  contentBriefs SeoContentBrief[]
+  conversionGoals SeoConversionGoalMapping[]
+  strategyGoals SeoStrategyGoal[]
+  strategyMeasures SeoStrategyMeasure[]
+  strategyAutomations SeoStrategyAutomation[]
 
   @@unique([workspaceId, projectId, id], map: "SeoWebsite_tenant_key")
 }
@@ -6200,4 +6206,175 @@ model SeoContentPage {
   website     SeoWebsite @relation(fields: [workspaceId, projectId, websiteId], references: [workspaceId, projectId, id], onDelete: Cascade, map: "SeoContentPage_website_fkey")
 
   @@id([workspaceId, projectId, websiteId, url], map: "SeoContentPage_pkey")
+}
+
+model SeoContentBrief {
+  id              String   @id @default(uuid()) @db.Uuid
+  workspaceId     String   @db.Uuid
+  projectId       String   @db.Uuid
+  websiteId       String   @db.Uuid
+  identityKey     String
+  currentVersion  Int      @default(1)
+  planStatus      String   @default("backlog")
+  plannedAt       DateTime? @db.Timestamptz(3)
+  createdByUserId String
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(3)
+  website         SeoWebsite @relation(fields: [workspaceId, projectId, websiteId], references: [workspaceId, projectId, id], onDelete: Cascade, map: "SeoContentBrief_website_fkey")
+  revisions       SeoContentBriefRevision[]
+
+  @@unique([workspaceId, projectId, websiteId, id], map: "SeoContentBrief_tenant_key")
+  @@unique([workspaceId, projectId, websiteId, identityKey], map: "SeoContentBrief_identity_key")
+  @@index([workspaceId, projectId, websiteId, planStatus, plannedAt], map: "SeoContentBrief_plan_idx")
+}
+
+model SeoContentBriefRevision {
+  workspaceId     String @db.Uuid
+  projectId       String @db.Uuid
+  websiteId       String @db.Uuid
+  briefId         String @db.Uuid
+  version         Int
+  document        Json
+  createdByUserId String
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+  brief           SeoContentBrief @relation(fields: [workspaceId, projectId, websiteId, briefId], references: [workspaceId, projectId, websiteId, id], onDelete: Cascade, map: "SeoContentBriefRevision_brief_fkey")
+
+  @@id([workspaceId, projectId, websiteId, briefId, version], map: "SeoContentBriefRevision_pkey")
+}
+
+model SeoConversionGoalMapping {
+  id             String   @id @default(uuid()) @db.Uuid
+  workspaceId    String   @db.Uuid
+  projectId      String   @db.Uuid
+  websiteId      String   @db.Uuid
+  provider       String
+  connectionId   String   @db.Uuid
+  siteId         String
+  externalGoalId String
+  label          String
+  category       String
+  entryUrl       String?
+  createdBy      String
+  updatedBy      String
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @db.Timestamptz(3)
+  archivedAt     DateTime? @db.Timestamptz(3)
+  website        SeoWebsite @relation(fields: [workspaceId, projectId, websiteId], references: [workspaceId, projectId, id], onDelete: Cascade, map: "SeoConversionGoalMapping_website_fkey")
+
+  @@unique([workspaceId, projectId, websiteId, provider, connectionId, siteId, externalGoalId], map: "SeoConversionGoalMapping_identity_key")
+  @@index([workspaceId, projectId, websiteId, archivedAt], map: "SeoConversionGoalMapping_active_idx")
+}
+
+model SeoStrategyGoal {
+  id                  String    @id @default(uuid()) @db.Uuid
+  workspaceId         String    @db.Uuid
+  projectId           String    @db.Uuid
+  websiteId           String?   @db.Uuid
+  keywordId           String?   @db.Uuid
+  clusterId           String?   @db.Uuid
+  marketKey           String?
+  landingUrl          String?
+  conversionMappingId String?   @db.Uuid
+  title               String
+  scopeKind           String
+  metric              String
+  startDate           String
+  endDate             String
+  baseline            Float
+  target              Float
+  ownerUserId         String
+  status              String    @default("active")
+  createdBy           String
+  createdAt           DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime  @updatedAt @db.Timestamptz(3)
+  project             Project   @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Cascade, map: "SeoStrategyGoal_project_fkey")
+  website             SeoWebsite? @relation(fields: [workspaceId, projectId, websiteId], references: [workspaceId, projectId, id], onDelete: Cascade, map: "SeoStrategyGoal_website_fkey")
+
+  @@index([workspaceId, projectId, websiteId, status], map: "SeoStrategyGoal_scope_idx")
+}
+
+model SeoStrategyMeasure {
+  id               String    @id @default(uuid()) @db.Uuid
+  workspaceId      String    @db.Uuid
+  projectId        String    @db.Uuid
+  websiteId        String    @db.Uuid
+  keywordId        String?   @db.Uuid
+  recommendationId String?   @db.Uuid
+  taskId           String?   @db.Uuid
+  landingUrl       String?
+  title            String
+  kind             String
+  description      String?
+  expectedEffect   String?
+  ownerUserId      String
+  status           String    @default("proposed")
+  implementedAt    DateTime? @db.Timestamptz(3)
+  createdBy        String
+  createdAt        DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @db.Timestamptz(3)
+  website          SeoWebsite @relation(fields: [workspaceId, projectId, websiteId], references: [workspaceId, projectId, id], onDelete: Cascade, map: "SeoStrategyMeasure_website_fkey")
+  events           SeoStrategyMeasureEvent[]
+
+  @@unique([workspaceId, projectId, websiteId, id], map: "SeoStrategyMeasure_tenant_key")
+  @@unique([workspaceId, projectId, websiteId, recommendationId], map: "SeoStrategyMeasure_recommendation_key")
+  @@index([workspaceId, projectId, websiteId, status], map: "SeoStrategyMeasure_scope_idx")
+}
+
+model SeoStrategyMeasureEvent {
+  id          String   @id @default(uuid()) @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  websiteId   String   @db.Uuid
+  measureId   String   @db.Uuid
+  eventKey    String
+  kind        String
+  actorId     String
+  evidence    Json
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  measure     SeoStrategyMeasure @relation(fields: [workspaceId, projectId, websiteId, measureId], references: [workspaceId, projectId, websiteId, id], onDelete: Cascade, map: "SeoStrategyMeasureEvent_measure_fkey")
+
+  @@unique([workspaceId, projectId, websiteId, measureId, eventKey], map: "SeoStrategyMeasureEvent_event_key")
+  @@index([workspaceId, projectId, websiteId, measureId, createdAt], map: "SeoStrategyMeasureEvent_history_idx")
+}
+
+model SeoStrategyAutomation {
+  id             String    @id @default(uuid()) @db.Uuid
+  workspaceId    String    @db.Uuid
+  projectId      String    @db.Uuid
+  websiteId      String    @db.Uuid
+  kind           String
+  ownerUserId    String
+  enabled        Boolean
+  notification   Boolean
+  intervalHours  Int
+  minimumImpact  Float
+  nextRunAt      DateTime? @db.Timestamptz(3)
+  configVersion  Int       @default(1)
+  lastFingerprint String?
+  lastError      String?
+  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @db.Timestamptz(3)
+  website        SeoWebsite @relation(fields: [workspaceId, projectId, websiteId], references: [workspaceId, projectId, id], onDelete: Cascade, map: "SeoStrategyAutomation_website_fkey")
+  reports        SeoStrategyReport[]
+
+  @@unique([workspaceId, projectId, websiteId, id], map: "SeoStrategyAutomation_tenant_key")
+  @@unique([workspaceId, projectId, websiteId, kind], map: "SeoStrategyAutomation_kind_key")
+  @@index([workspaceId, projectId, enabled, nextRunAt], map: "SeoStrategyAutomation_due_idx")
+}
+
+model SeoStrategyReport {
+  id           String   @id @default(uuid()) @db.Uuid
+  workspaceId  String   @db.Uuid
+  projectId    String   @db.Uuid
+  websiteId    String   @db.Uuid
+  automationId String   @db.Uuid
+  kind         String
+  slotAt       DateTime @db.Timestamptz(3)
+  generatedAt  DateTime @default(now()) @db.Timestamptz(3)
+  quality      String
+  evidence     Json
+  automation   SeoStrategyAutomation @relation(fields: [workspaceId, projectId, websiteId, automationId], references: [workspaceId, projectId, websiteId, id], onDelete: Cascade, map: "SeoStrategyReport_automation_fkey")
+
+  @@unique([workspaceId, projectId, websiteId, automationId, slotAt], map: "SeoStrategyReport_slot_key")
+  @@index([workspaceId, projectId, websiteId, generatedAt], map: "SeoStrategyReport_history_idx")
 }

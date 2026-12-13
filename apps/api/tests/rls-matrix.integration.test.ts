@@ -269,6 +269,14 @@ const PROJECT_TABLES = [
   "SeoRankTracking",
   "SeoRankObservation",
   "SeoContentPage",
+  "SeoContentBrief",
+  "SeoContentBriefRevision",
+  "SeoConversionGoalMapping",
+  "SeoStrategyGoal",
+  "SeoStrategyMeasure",
+  "SeoStrategyMeasureEvent",
+  "SeoStrategyAutomation",
+  "SeoStrategyReport",
 ];
 // Project scope plus the chat owner (app.user_id).
 const CHAT_TABLES = [
@@ -467,6 +475,14 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     SeoCompetitor: [true, true, true, false],
     SeoRankTracking: [true, true, true, false],
     SeoRankObservation: [true, true, false, true],
+    SeoContentBrief: [true, true, true, false],
+    SeoContentBriefRevision: [true, true, false, false],
+    SeoConversionGoalMapping: [true, true, true, false],
+    SeoStrategyGoal: [true, true, true, false],
+    SeoStrategyMeasure: [true, true, true, false],
+    SeoStrategyMeasureEvent: [true, true, false, false],
+    SeoStrategyAutomation: [true, true, true, false],
+    SeoStrategyReport: [true, true, false, false],
     // Finance records: posted entries, their documents and payments cannot
     // be deleted (spec §4); project deletion still cascades.
     ...Object.fromEntries(
@@ -1588,6 +1604,34 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         },
       });
       await tx.seoContentPage.create({ data: { ...websiteRef, url: seoWebsite.url } });
+      const brief = await tx.seoContentBrief.create({
+        data: { ...websiteRef, identityKey: "test", createdByUserId: s.userId },
+      });
+      await tx.seoContentBriefRevision.create({
+        data: { ...websiteRef, briefId: brief.id, version: 1, document: {}, createdByUserId: s.userId },
+      });
+      await tx.seoConversionGoalMapping.create({
+        data: { ...websiteRef, provider: "matomo", connectionId: randomUUID(), siteId: "1",
+          externalGoalId: "1", label: "Registration", category: "registration", createdBy: s.userId, updatedBy: s.userId },
+      });
+      await tx.seoStrategyGoal.create({
+        data: { ...websiteRef, title: "Page clicks", scopeKind: "website", metric: "organic_clicks",
+          startDate: "2026-11-01", endDate: "2026-11-10", baseline: 1, target: 2, ownerUserId: s.userId, createdBy: s.userId },
+      });
+      const measure = await tx.seoStrategyMeasure.create({
+        data: { ...websiteRef, title: "Update content", kind: "content_refresh", ownerUserId: s.userId, createdBy: s.userId },
+      });
+      await tx.seoStrategyMeasureEvent.create({
+        data: { ...websiteRef, measureId: measure.id, eventKey: "created", kind: "created", actorId: s.userId, evidence: {} },
+      });
+      const automation = await tx.seoStrategyAutomation.create({
+        data: { ...websiteRef, kind: "daily_summary", ownerUserId: s.userId,
+          enabled: true, notification: false, intervalHours: 24, minimumImpact: 1, nextRunAt: new Date() },
+      });
+      await tx.seoStrategyReport.create({
+        data: { ...websiteRef, automationId: automation.id, kind: automation.kind,
+          slotAt: new Date(), quality: "limited", evidence: {} },
+      });
       await tx.seoOAuthState.create({
         data: {
           ...t,

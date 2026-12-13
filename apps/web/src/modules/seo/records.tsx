@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { FileText, ListChecks, ScanSearch } from "lucide-react";
 import {
@@ -50,6 +51,7 @@ import {
   useSeoReport,
   type SelectedWebsite,
 } from "./workspace";
+import { strategyText } from "./strategy-labels";
 import styles from "./seo.module.css";
 
 type QueuedAction = "sync" | "audit" | "recommendations" | "report";
@@ -512,6 +514,11 @@ function RecommendationDetail({
         )}
         {canManage && (
           <div className={styles.actions}>
+            {status === "accepted" && <Button asChild variant="outline">
+              <AppLink href={`${hrefOf("seo-measures")}?${new URLSearchParams({ website: websiteId, recommendation: record.id })}`}>
+                {strategyText(locale)("recordMeasure")}
+              </AppLink>
+            </Button>}
             {status !== "accepted" && (
               <Button
                 disabled={state.pending}
@@ -552,12 +559,14 @@ function RecommendationDetail({
 function RecommendationList({ website, provider, canManage }: SelectedWebsite) {
   const { locale } = useWorkspace();
   const t = seoIntelligenceText(locale);
+  const linkedRecommendation = useSearchParams()?.get("recommendation");
   const [filters, setFilters] = useState({
     status: "",
     priority: "",
     category: "",
   });
   const [selected, setSelected] = useState<SeoRecommendation | null>(null);
+  const [openLinked, setOpenLinked] = useState(Boolean(linkedRecommendation));
   const pagination = useSeoPagination();
   const report = useSeoReport("recommendations", {
     websiteId: website.id,
@@ -569,6 +578,7 @@ function RecommendationList({ website, provider, canManage }: SelectedWebsite) {
     ...(pagination.cursor ? { cursor: pagination.cursor } : {}),
   });
   const rows = (report.data?.data.records ?? []) as SeoRecommendation[];
+  const recommendation = selected ?? (openLinked ? rows.find(({ id }) => id === linkedRecommendation) : null);
   return (
     <section className="panel" aria-label={seoViews.recommendations[locale]}>
       <div className={`panel-body ${styles.body}`}>
@@ -646,12 +656,12 @@ function RecommendationList({ website, provider, canManage }: SelectedWebsite) {
           pagination={pagination}
           next={report.data?.pagination.nextCursor}
         />
-        {selected && (
+        {recommendation && (
           <RecommendationDetail
-            record={selected}
+            record={recommendation}
             websiteId={website.id}
             canManage={canManage}
-            onClose={() => setSelected(null)}
+            onClose={() => { setSelected(null); setOpenLinked(false); }}
             refresh={report.refresh}
           />
         )}
@@ -662,10 +672,12 @@ function RecommendationList({ website, provider, canManage }: SelectedWebsite) {
 
 export function SeoRecommendationsPage() {
   const { locale } = useWorkspace();
+  const websiteId = useSearchParams()?.get("website") ?? undefined;
   return (
     <SeoWorkspace
       title={seoViews.recommendations[locale]}
       description={seoIntelligenceText(locale).recommendationsDescription}
+      initialWebsiteId={websiteId}
     >
       {(selection) => <RecommendationList {...selection} />}
     </SeoWorkspace>
@@ -1012,11 +1024,13 @@ function AuditList({ website, provider, canManage }: SelectedWebsite) {
 
 export function SeoAuditsPage() {
   const { locale } = useWorkspace();
+  const websiteId = useSearchParams()?.get("website") ?? undefined;
   return (
     <SeoWorkspace
       title={seoViews.audit[locale]}
       description={seoIntelligenceText(locale).auditDescription}
       manage
+      initialWebsiteId={websiteId}
     >
       {(selection) => <AuditList {...selection} />}
     </SeoWorkspace>

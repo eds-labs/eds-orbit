@@ -51,8 +51,20 @@ const names = [
   "seo_landing_page_recommendations",
   "seo_content_inventory_list",
   "seo_content_inventory_page",
+  "seo_content_brief_get",
+  "seo_content_briefs_list",
+  "seo_content_opportunities_list",
+  "seo_conversion_goal_mappings",
+  "seo_organic_analytics",
+  "seo_strategy_automations_list",
+  "seo_strategy_dashboard",
+  "seo_strategy_goal_get",
+  "seo_strategy_goals_list",
+  "seo_strategy_measure_get",
+  "seo_strategy_measures_list",
+  "seo_strategy_reports_list",
 ].sort();
-const contentNames = [...names, "seo_content_performance", "seo_content_inventory_cms_list"].sort();
+const contentNames = [...names, "seo_content_performance", "seo_content_inventory_cms_list", "seo_content_cms_targets_list"].sort();
 const enabled = Boolean(
   process.env.TEST_DATABASE_URL && process.env.TEST_AUTH_DATABASE_URL,
 );

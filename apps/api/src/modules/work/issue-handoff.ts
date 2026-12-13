@@ -38,7 +38,7 @@ export const taskFromIssue: HandoffTarget = {
 /** SEO hands off a reviewed internal brief and follows the linked task. */
 export const taskFromSeo: HandoffTarget = {
   label: { en: "SEO optimization task", de: "SEO-Optimierungsaufgabe" },
-  accepts: ["seo.recommendation", "seo.audit_finding"],
+  accepts: ["seo.recommendation", "seo.audit_finding", "seo.strategy_measure"],
   permission: WORK_WRITE,
   risk: "W0_internal",
   input,

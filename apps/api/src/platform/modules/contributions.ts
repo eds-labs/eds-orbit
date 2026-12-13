@@ -4,7 +4,7 @@ import { moduleDefinition } from "../../../../../packages/module-contracts/src/c
 import { loadConfig } from "../../../../../packages/config/src/index.ts";
 import type { TeamSource } from "../analytics/team-report.ts";
 import type { ZodObject } from "zod";
-import type { AnalyticsSummaryContribution } from "../analytics/summary.ts";
+import type { AnalyticsSummaryContribution, OrganicAnalyticsContribution } from "../analytics/summary.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import type { RecallTrace } from "../../../../../packages/schemas/src/inventory-regulatory.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
@@ -143,6 +143,8 @@ export type ModuleContributions = {
   teamSource?: TeamSource;
   /** Optional, permission-checked read of imported analytics; no provider writes. */
   analyticsSummaries?: Readonly<Record<string, AnalyticsSummaryContribution>>;
+  /** Optional organic reports and conversion goals backed by an authorized source. */
+  organicAnalytics?: Readonly<Record<string, OrganicAnalyticsContribution>>;
   /** Assistant tools, in the order they are offered. */
   tools?: readonly OrbitTool[];
   /** Action request types (ADR 0008), keyed by type name. */
@@ -1532,6 +1534,15 @@ export function registeredAnalyticsSummary(
   const matches = fromOwners((c) => c.analyticsSummaries?.[source]);
   if (matches.length > 1)
     throw new Error("Duplicate analytics source contribution");
+  return matches[0];
+}
+
+export function registeredOrganicAnalytics(
+  source: string,
+): OrganicAnalyticsContribution | undefined {
+  const matches = fromOwners((c) => c.organicAnalytics?.[source]);
+  if (matches.length > 1)
+    throw new Error("Duplicate organic analytics source contribution");
   return matches[0];
 }
 

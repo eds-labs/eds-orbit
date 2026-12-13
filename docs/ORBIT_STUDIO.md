@@ -772,6 +772,30 @@ off-flag path and direct link behavior.
    machine-readable catalog with
    `pnpm exec tsx scripts/export-dashboard-catalog.ts`.
 
+### SEO widgets
+
+The SEO dashboard shows registered cards for organic performance, conversion
+trends, goals, keyword opportunities, rankings, competitors, the editorial
+pipeline, open measures, completed optimizations, technical findings,
+freshness and provider usage. The SEO module passes the selected website
+to the shared dashboard grid. Without Studio, the SEO workspace renders
+the delivered widget order through the same grid. The area dashboard and optional project
+Home placements default to the first authorized website with a Search
+Console binding, then the first authorized website. Each card displays
+its website and opens the corresponding SEO view.
+
+Card metrics use the project and website-scoped SEO Strategy API. Search
+Console supplies stored click and impression totals. The analytics adapter
+supplies organic conversion totals and includes a previous period when
+the source, covered periods and attribution are comparable. The remaining
+cards use stored Orbit SEO records, tracked rankings, audit findings, sync
+health and settled DataForSEO usage. The usage card requires SEO management
+permission. Several cards share a read through the Studio request loader.
+Available data carries a source and, when available, the latest
+observation date. A measured zero is displayed as zero. Missing or
+incomplete evidence is labeled separately. Studio previews use synthetic
+data.
+
 ### How to configure widget instances
 
 Keep size, title, description and approved options on the instance.

@@ -144,6 +144,119 @@ function dashboard(
   };
 }
 
+const seoWidgets = [
+  [
+    "organic-performance",
+    "kpi",
+    "Organic performance",
+    "Organische Performance",
+    "Aggregated Search Console clicks.",
+    "Aggregierte Klicks aus der Search Console.",
+    "seo-search-performance",
+  ],
+  [
+    "conversions",
+    "chart",
+    "Conversion trends",
+    "Conversion-Entwicklung",
+    "Organic conversions and comparable prior periods.",
+    "Organische Conversions und vergleichbare Vorzeiträume.",
+    "seo-analytics",
+  ],
+  [
+    "goals",
+    "kpi",
+    "SEO goals",
+    "SEO-Ziele",
+    "Count of active project and website goals.",
+    "Anzahl aktiver Projekt- und Website-Ziele.",
+    "seo-goals",
+  ],
+  [
+    "keyword-opportunities",
+    "list",
+    "Top keyword opportunities",
+    "Größte Keyword-Chancen",
+    "Highest-scoring opportunities in the keyword inventory.",
+    "Bestbewertete Chancen im Keyword-Bestand.",
+    "seo-keyword-management",
+  ],
+  [
+    "ranking-changes",
+    "list",
+    "Ranking changes",
+    "Ranking-Veränderungen",
+    "Changes in stored ranking observations.",
+    "Veränderungen in gespeicherten Ranking-Beobachtungen.",
+    "seo-rank-tracking",
+  ],
+  [
+    "competitor-trends",
+    "list",
+    "Competitor trends",
+    "Wettbewerber-Entwicklung",
+    "Changes in stored competitor observations.",
+    "Veränderungen in gespeicherten Wettbewerber-Beobachtungen.",
+    "seo-competitors",
+  ],
+  [
+    "content-pipeline",
+    "list",
+    "Content pipeline",
+    "Content-Pipeline",
+    "Versioned SEO briefs in editorial planning.",
+    "Versionierte SEO-Briefings in der Redaktionsplanung.",
+    "seo-content-strategy",
+  ],
+  [
+    "open-measures",
+    "list",
+    "Open SEO measures",
+    "Offene SEO-Maßnahmen",
+    "Measures awaiting implementation.",
+    "Maßnahmen vor der Umsetzung.",
+    "seo-measures",
+  ],
+  [
+    "completed-measures",
+    "list",
+    "Completed optimizations",
+    "Abgeschlossene Optimierungen",
+    "Implemented and evaluated optimization measures.",
+    "Umgesetzte und ausgewertete Optimierungsmaßnahmen.",
+    "seo-measures",
+  ],
+  [
+    "technical-issues",
+    "status",
+    "Technical issues",
+    "Technische Probleme",
+    "Findings from the last technical audit.",
+    "Befunde aus der letzten technischen Prüfung.",
+    "seo-audits",
+  ],
+  [
+    "data-freshness",
+    "status",
+    "Data freshness",
+    "Datenaktualität",
+    "Latest stored data and synchronization health.",
+    "Aktuellster gespeicherter Datenstand und Synchronisation.",
+    "seo-automation",
+  ],
+  [
+    "provider-usage",
+    "kpi",
+    "Provider usage",
+    "Provider-Verbrauch",
+    "Recorded usage of SEO providers.",
+    "Erfasster Verbrauch der SEO-Provider.",
+    "seo-keyword-costs",
+  ],
+] as const;
+
+export const seoDashboardWidgetIds = seoWidgets.map(([id]) => `seo.${id}`);
+
 export const dashboardRegistry = [
   dashboard(
     "orbit.home",
@@ -222,6 +335,19 @@ export const dashboardRegistry = [
       "ads.accounts",
     ],
     { module: "marketing" },
+    true,
+  ),
+  dashboard(
+    "seo.overview",
+    "marketing",
+    "dashboard-seo",
+    { en: "SEO dashboard", de: "SEO-Dashboard" },
+    {
+      en: "Organic visibility, goals, editorial planning and technical health.",
+      de: "Organische Sichtbarkeit, Ziele, Redaktionsplanung und technischer Zustand.",
+    },
+    seoDashboardWidgetIds,
+    { module: "seo", permission: "seo.read" },
     true,
   ),
   dashboard(
@@ -331,6 +457,27 @@ function widget(
 }
 
 export const dashboardWidgetRegistry = [
+  ...seoWidgets.map(
+    ([id, category, en, de, enDescription, deDescription, routeKey]) =>
+      widget(
+        `seo.${id}`,
+        category,
+        { en, de },
+        { en: enDescription, de: deDescription },
+        ["orbit.home", "seo.overview"],
+        routeKey,
+        "SEO strategy dashboard, stored website data",
+        {
+          permission: id === "provider-usage" ? "seo.manage" : "seo.read",
+          defaultWidth: category === "chart" ? 6 : 3,
+          periods:
+            id === "organic-performance" || id === "conversions"
+              ? ["7d", "28d"]
+              : [],
+          refreshIntervals: [0, 300, 900],
+        },
+      ),
+  ),
   widget(
     "work.overview",
     "list",

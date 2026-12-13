@@ -355,6 +355,25 @@ describe.skipIf(!enabled)(
       }
     });
 
+    it("reads AP03 strategy and content under SEO-only consent", async () => {
+      const tools = await listing();
+      for (const name of ["seo_strategy_goals_list", "seo_strategy_measures_list", "seo_strategy_reports_list", "seo_content_briefs_list", "seo_organic_analytics"]) {
+        const tool = tools.find((item) => item.name === name);
+        expect(tool?._meta.securitySchemes, name).toEqual([
+          { type: "oauth2", scopes: ["orbit:read", "orbit:seo.read"] },
+        ]);
+        expect(tool?.annotations.readOnlyHint).toBe(true);
+        const denied = await call(name, { websiteId }, limitedToken);
+        expect(denied.result.structuredContent.code).toBe("INSUFFICIENT_SCOPE");
+        const foreign = await call(name, { websiteId: foreignWebsiteId });
+        expect(foreign.result.isError).toBeTruthy();
+      }
+      const result = await call("seo_strategy_goals_list", { websiteId });
+      expect(result.result.structuredContent.result).toMatchObject({ items: [] });
+      expect(tools.find(({ name }) => name === "seo_content_cms_handoff_propose")).toBeUndefined();
+      expect(tools.find(({ name }) => name === "seo_strategy_measure_create_propose")).toBeUndefined();
+    });
+
     it("discovers saved-data reads and enforces project, website and consent at the gateway", async () => {
       const tools = await listing();
       for (const name of savedReads) {

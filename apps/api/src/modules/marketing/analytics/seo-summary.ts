@@ -136,7 +136,7 @@ type AccessIssue = {
 };
 type MatomoAccess = { connectorVersion?: number; issue?: AccessIssue };
 
-async function importedMatomoAccess(
+export async function importedMatomoAccess(
   tx: DbTx,
   scope: Scope,
   binding?: AnalyticsBinding,
@@ -198,11 +198,48 @@ export async function canReadImportedMatomoSummary(
   return !(await importedMatomoAccess(tx, scope, binding)).issue;
 }
 
+const organicReceiptScope = (scope: Scope, binding: AnalyticsBinding) => ({
+  workspaceId: scope.workspaceId,
+  projectId: scope.projectId,
+  resourceId: binding.connectionId,
+});
+const organicReceiptFilters = (
+  binding: AnalyticsBinding,
+): Prisma.AuditEventWhereInput[] => [
+  { metadata: { path: ["siteId"], equals: binding.siteId } },
+  { metadata: { path: ["segment"], equals: "organic_search" } },
+];
+
+export async function latestOrganicMatomoReceiptError(
+  tx: DbTx,
+  scope: Scope,
+  binding: AnalyticsBinding,
+  connectorVersion: number,
+) {
+  const receipt = await tx.auditEvent.findFirst({
+    where: {
+      ...organicReceiptScope(scope, binding),
+      action: { in: ["matomo.report_imported", "matomo.report_failed"] },
+      AND: [
+        ...organicReceiptFilters(binding),
+        { metadata: { path: ["method"], equals: "VisitsSummary.get" } },
+        { metadata: { path: ["connectorVersion"], equals: connectorVersion } },
+      ],
+    },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    select: { action: true, metadata: true },
+  });
+  return receipt?.action === "matomo.report_failed"
+    ? (receipt.metadata as { code?: string }).code
+    : undefined;
+}
+
 export async function readImportedMatomoSummary(
   tx: DbTx,
   scope: Scope,
   period: AnalyticsPeriod,
   binding?: AnalyticsBinding,
+  filters?: { page?: string; timezone?: string; currency?: string },
 ): Promise<AnalyticsSummary> {
   const access = await importedMatomoAccess(tx, scope, binding);
   if (access.issue)
@@ -225,15 +262,27 @@ export async function readImportedMatomoSummary(
           { data: { path: ["segment"], equals: "organic_search" } },
         ]
       : []),
+    ...(filters?.timezone
+      ? [{ data: { path: ["timezone"], equals: filters.timezone } }]
+      : []),
+    ...(filters?.currency
+      ? [{ data: { path: ["currency"], equals: filters.currency } }]
+      : []),
     { data: { path: ["date"], gte: period.startDate } },
     { data: { path: ["date"], lte: period.endDate } },
   ];
-  const readRows = (methods: string[], limit: number, detail = false) =>
+  const readRows = (
+    methods: string[],
+    limit: number,
+    detail = false,
+    page?: string,
+  ) =>
     tx.entity.findMany({
       where: {
         ...where,
         AND: [
           ...common,
+          ...(page ? [{ data: { path: ["campaign"], equals: page } }] : []),
           ...(detail
             ? [
                 {
@@ -299,24 +348,21 @@ export async function readImportedMatomoSummary(
       : fallback;
   }
 
-  const receiptScope = {
-    workspaceId: scope.workspaceId,
-    projectId: scope.projectId,
-    resourceId: binding.connectionId,
-  };
-  const receiptFilters: Prisma.AuditEventWhereInput[] = [
-    { metadata: { path: ["siteId"], equals: binding.siteId } },
-    { metadata: { path: ["segment"], equals: "organic_search" } },
-  ];
-  const [pages, engines, lastImport, lastCheck] = await Promise.all([
-    readRows(["Actions.getEntryPageUrls"], DETAIL_LIMIT, true),
+  const [pages, engines, lastImport, lastError] = await Promise.all([
+    readRows(["Actions.getEntryPageUrls"], DETAIL_LIMIT, true, filters?.page),
     readRows(["Referrers.getSearchEngines"], DETAIL_LIMIT, true),
     tx.auditEvent.findFirst({
       where: {
-        ...receiptScope,
+        ...organicReceiptScope(scope, binding),
         action: "matomo.report_imported",
         AND: [
-          ...receiptFilters,
+          ...organicReceiptFilters(binding),
+          ...(filters?.timezone
+            ? [{ metadata: { path: ["timezone"], equals: filters.timezone } }]
+            : []),
+          ...(filters?.currency
+            ? [{ metadata: { path: ["currency"], equals: filters.currency } }]
+            : []),
           { metadata: { path: ["date"], gte: period.startDate } },
           { metadata: { path: ["date"], lte: period.endDate } },
         ],
@@ -324,24 +370,12 @@ export async function readImportedMatomoSummary(
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       select: { createdAt: true },
     }),
-    tx.auditEvent.findFirst({
-      where: {
-        ...receiptScope,
-        action: { in: ["matomo.report_imported", "matomo.report_failed"] },
-        AND: [
-          ...receiptFilters,
-          { metadata: { path: ["method"], equals: "VisitsSummary.get" } },
-          {
-            metadata: {
-              path: ["connectorVersion"],
-              equals: access.connectorVersion!,
-            },
-          },
-        ],
-      },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      select: { action: true, metadata: true },
-    }),
+    latestOrganicMatomoReceiptError(
+      tx,
+      scope,
+      binding,
+      access.connectorVersion!,
+    ),
   ]);
   const after = await importedMatomoAccess(tx, scope, binding);
   if (after.issue)
@@ -351,10 +385,6 @@ export async function readImportedMatomoSummary(
       "MATOMO_CONNECTION_CHANGED",
       "permission_denied",
     );
-  const lastError =
-    lastCheck?.action === "matomo.report_failed"
-      ? (lastCheck.metadata as { code?: string }).code
-      : undefined;
   if (lastError === "MATOMO_AUTHENTICATION_FAILED")
     return unavailableMatomoSummary(lastError, "auth_error");
   if (lastError === "MATOMO_PERMISSION_DENIED")
@@ -443,7 +473,7 @@ export function summarizeOrganicMatomo(
     );
   const sites = new Set(
     organic.map((row) =>
-      JSON.stringify([row.connectorId, row.siteId, row.timezone]),
+      JSON.stringify([row.connectorId, row.siteId, row.timezone, row.currency]),
     ),
   );
   const from = (method: string) =>

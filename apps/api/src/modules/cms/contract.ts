@@ -27,6 +27,9 @@ import { absoluteUrl } from "./types/routes.ts";
 // - `cms.entry.published|updated|unpublished` — data `{ revision, previousRevision, sites }`
 // - `cms.entry.scheduled` — data `{ revision, sites, at }`
 // - `cms.publication.needs_attention` — data `{ code, publications, reason? }`
+export { contentBriefSubject, seoArticleDraftDestination, seoHandoffTarget } from "./seo-brief-handoff.ts";
+export { BLOG_SEO_AGENT, editorialParameters, validateEditorialConfig } from "./editorial.ts";
+
 // The subject is always `{ type: "cms.entry", id: entryId }`.
 
 export const CMS_EVENTS = [
@@ -63,6 +66,7 @@ const originDraft = z
     heroAssetId: z.uuid().nullable().optional(),
     authorIds: z.array(z.uuid()).max(10).optional(),
     termIds: z.array(z.uuid()).max(50).optional(),
+    translationOf: z.uuid().optional(),
     /** Sites for a new entry; an existing entry keeps its sites. */
     siteIds: z.array(z.uuid()).max(20).optional(),
   })
@@ -84,6 +88,19 @@ async function entryOfOrigin(tx: DbTx, scope: Scope, origin: CmsOriginRef) {
   });
 }
 
+/** The translated source and its localizations stay within the same delivery site. */
+export async function seoDraftTranslationGroup(tx: DbTx, scope: Scope, input: { translationOf: string; siteId: string; type: string; locale: string }) {
+  await requireCmsComposition(tx, scope);
+  const refs = { workspaceId: scope.workspaceId, projectId: scope.projectId };
+  const [entry, sites] = await Promise.all([
+    tx.cmsEntry.findFirst({ where: { ...refs, id: input.translationOf, archivedAt: null, type: input.type, locale: { not: input.locale } } }),
+    tx.cmsEntrySite.findMany({ where: { ...refs, entryId: input.translationOf }, select: { siteId: true }, take: 2 }),
+  ]);
+  if (!entry || sites.length !== 1 || sites[0]?.siteId !== input.siteId)
+    throw new DomainError("CMS_TRANSLATION_SOURCE_MISMATCH", 404);
+  return entry.translationGroupId;
+}
+
 /**
  * A draft from another module's record. The first version creates an entry
  * (origin `marketing`); a newer version of the same record updates that
@@ -96,11 +113,22 @@ export async function submitOriginDraft(tx: DbTx, scope: Scope, raw: OriginDraft
   if (input.origin.module === "seo") await requireCmsComposition(tx, scope);
   const existing = await entryOfOrigin(tx, scope, input.origin);
   if (!existing) {
+    let translationGroupId: string | undefined;
+    if (input.translationOf) {
+      if (input.origin.module !== "seo" || input.siteIds?.length !== 1)
+        throw new DomainError("CMS_TRANSLATION_SOURCE_MISMATCH", 422);
+      translationGroupId = await seoDraftTranslationGroup(tx, scope, {
+        translationOf: input.translationOf, siteId: input.siteIds[0]!, type: input.type, locale: input.locale,
+      });
+      const lockKey = `cms:translation:${scope.projectId}:${translationGroupId}:${input.locale}`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+    }
     const entry = await insertEntry(tx, scope, {
       type: input.type,
       locale: input.locale,
       title: input.title,
       siteIds: input.siteIds,
+      translationGroupId,
       origin: input.origin.module === "seo" ? "assistant" : input.origin.module,
       originRef: input.origin,
       draft: {
@@ -395,6 +423,36 @@ export async function seoPublishedContent(
       metaDescription: seo.success ? (seo.data.metaDescription ?? null) : null,
     }];
   });
+}
+
+/** Resolve a publication by its SEO origin and locale without returning a CMS draft. */
+export async function seoPublishedBriefContent(
+  tx: DbTx,
+  scope: Scope,
+  siteId: string,
+  origin: { briefId: string; locale: string },
+) {
+  if (!(await seoCmsSites(tx, scope, siteId)).length) return null;
+  const candidates = await tx.cmsEntry.findMany({
+    where: {
+      workspaceId: scope.workspaceId,
+      projectId: scope.projectId,
+      type: "article",
+      locale: origin.locale,
+      archivedAt: null,
+      publishedRevisionId: { not: null },
+      AND: [
+        { originRef: { path: ["module"], equals: "seo" } },
+        { originRef: { path: ["type"], equals: "content_brief" } },
+        { originRef: { path: ["id"], equals: origin.briefId } },
+      ],
+    },
+    select: { id: true },
+    take: 2,
+  });
+  if (candidates.length !== 1) return null;
+  const [published] = await seoPublishedContent(tx, scope, siteId, { entryId: candidates[0]!.id, limit: 1 });
+  return published?.lastPublishedAt && published.locale === origin.locale ? published : null;
 }
 
 /** Applies an approved SEO change to the working copy using CMS's optimistic version. */

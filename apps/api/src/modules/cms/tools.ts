@@ -15,7 +15,8 @@ import { userScoped } from "../../platform/tenancy/scope.ts";
 import { authorize } from "../../platform/tenancy/permissions.ts";
 import type { RequestedBy } from "../action-requests.ts";
 import { data, DomainError, hash } from "../../shared.ts";
-import { entryStatus } from "./contract.ts";
+import { entryStatus, submitOriginDraft } from "./contract.ts";
+import { activeSeoContentWorkOrder, assertSeoArticleDraftDestination } from "./seo-brief-handoff.ts";
 import { getEntry, insertEntry, listEntries, saveDraft, sitesOf } from "./entries/entries.ts";
 import { requireCms } from "./gate.ts";
 import { importAsset, listAssets } from "./media/assets.ts";
@@ -264,6 +265,36 @@ export const cmsDraftCreateTool = defineTool({
     const result = await userScoped(ctx.scope, async (tx) => {
       // Concurrent retries with one key wait for each other, so only one creates.
       await assertEditorialTarget(tx, ctx.scope, ctx.principal, rest);
+      const handoff = await activeSeoContentWorkOrder(tx, ctx.scope, ctx.principal);
+      if (handoff) {
+        if (handoff.mode !== "draft" || rest.locale !== handoff.document.locale ||
+          rest.siteIds?.length !== 1 || rest.siteIds[0] !== handoff.siteId ||
+          (rest.type && rest.type !== "article") || (translationOf !== undefined && translationOf !== handoff.translationOf) || rest.fields !== undefined)
+          throw new DomainError("SEO_CMS_HANDOFF_TARGET_FORBIDDEN", 403);
+        const key = `seo:cms-brief-draft:${ctx.scope.workspaceId}:${ctx.scope.projectId}:${handoff.briefId}`;
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
+        const evidence = await publicFactEvidence(tx, ctx, factIds ?? []);
+        const title = handoff.document.topic;
+        const draftDoc = bodyOf(rest);
+        if (!isOrbitDoc(draftDoc) || wordCount(draftDoc) < 1)
+          throw new DomainError("SEO_CMS_HANDOFF_BODY_REQUIRED", 422);
+        const saved = await submitOriginDraft(tx, ctx.scope, {
+          origin: { module: "seo", type: "content_brief", id: handoff.briefId, version: handoff.version },
+          type: "article", locale: rest.locale, siteIds: rest.siteIds, title,
+          translationOf: handoff.translationOf ?? undefined,
+          excerpt: rest.excerpt, body: draftDoc,
+          seo: {
+            seoTitle: handoff.document.seoTitle,
+            metaDescription: handoff.document.metaDescription,
+            ...(handoff.document.primaryKeyword.length <= 80 ? { focusKeyword: handoff.document.primaryKeyword } : {}),
+          },
+          heroAssetId: rest.heroAssetId, termIds: rest.termIds, authorIds: rest.authorIds,
+        });
+        const target = await tx.cmsEntry.findFirstOrThrow({ where: { id: saved.entryId, workspaceId: ctx.scope.workspaceId, projectId: ctx.scope.projectId, archivedAt: null }, select: { slug: true } });
+        await assertSeoArticleDraftDestination(tx, ctx.scope, handoff, target.slug);
+        if (evidence && !saved.deduplicated) await saveEditorialEvidence(tx, ctx.scope, saved.entryId, evidence);
+        return { entryId: saved.entryId, draftVersion: saved.draftVersion, deduplicated: saved.deduplicated };
+      }
       const lockKey = `orbit:cms_draft_create:${ctx.scope.projectId}:${ctx.scope.userId}:${clientOf(ctx)}:${idempotencyKey}`;
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
       // A retry finds the entry it made: same member, client and key.
@@ -351,10 +382,28 @@ export const cmsDraftUpdateTool = defineTool({
     const doc = bodyOf({ body, text });
     const result = await userScoped(ctx.scope, async (tx) => {
       await assertEditorialTarget(tx, ctx.scope, ctx.principal, { entryId });
+      const handoff = await activeSeoContentWorkOrder(tx, ctx.scope, ctx.principal);
+      let changes = Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== undefined));
+      if (handoff) {
+        if (handoff.mode !== "revision" || entryId !== handoff.entryId || version !== handoff.draftVersion)
+          throw new DomainError("SEO_CMS_HANDOFF_TARGET_FORBIDDEN", 403);
+        const target = await tx.cmsEntry.findFirstOrThrow({ where: { id: entryId, workspaceId: ctx.scope.workspaceId, projectId: ctx.scope.projectId, archivedAt: null }, select: { slug: true } });
+        await assertSeoArticleDraftDestination(tx, ctx.scope, handoff, target.slug);
+        const draft = await tx.cmsDraft.findFirstOrThrow({ where: { entryId, workspaceId: ctx.scope.workspaceId, projectId: ctx.scope.projectId }, select: { seo: true } });
+        changes = {
+          ...(rest.title !== undefined ? { title: rest.title } : {}),
+          ...(rest.excerpt !== undefined ? { excerpt: rest.excerpt } : {}),
+          seo: {
+            ...seoSchema.parse(draft.seo), seoTitle: handoff.document.seoTitle,
+            metaDescription: handoff.document.metaDescription,
+            ...(handoff.document.primaryKeyword.length <= 80 ? { focusKeyword: handoff.document.primaryKeyword } : {}),
+          },
+        };
+      }
       const evidence = ctx.principal && factIds ? await publicFactEvidence(tx, ctx, factIds) : null;
       const saved = await saveDraft(tx, ctx.scope, entryId, {
         version,
-        ...Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== undefined)),
+        ...changes,
         ...(doc !== undefined ? { body: doc } : {}),
       });
       if (evidence) await saveEditorialEvidence(tx, ctx.scope, entryId, evidence);
@@ -455,6 +504,8 @@ export const cmsPublishProposeTool = defineTool({
       ? mcpRequester(mcpProposalOrigin(ctx, PROPOSE_NAME), ctx.scope.projectId, args)
       : agentExecutionRequester() ?? { kind: "agent", userId: ctx.scope.userId, agentRunId: ctx.runId };
     const output = await userScoped(ctx.scope, async (tx) => {
+      if (await activeSeoContentWorkOrder(tx, ctx.scope, ctx.principal))
+        throw new DomainError("SEO_CMS_HANDOFF_DRAFT_ONLY", 403);
       await assertEditorialTarget(tx, ctx.scope, ctx.principal, { entryId: args.entryId, publication: true });
       const pending = await pendingRequestFor(tx, ctx.scope, args.entryId);
       if (pending) {

@@ -8,6 +8,9 @@ import { DomainError } from "../../shared.ts";
 import { seoDimension, seoProviderId } from "./contract.ts";
 import { seoIntelligenceRoutes } from "./intelligence-routes.ts";
 import { competitiveContentRoutes } from "./competitive-content-routes.ts";
+import { strategyAnalyticsRoutes } from "./strategy-analytics-routes.ts";
+import { strategyContentRoutes } from "./strategy-content-routes.ts";
+import { strategyRoutes } from "./strategy-routes.ts";
 import { competitiveRoutes } from "./competitive-routes.ts";
 import { keywordIntelligenceRoutes } from "./keyword-routes.ts";
 import { requireSeoAccess } from "./gate.ts";
@@ -66,6 +69,9 @@ export const seoRoutes: RoutesContribution = (context) => {
   keywordIntelligenceRoutes(context);
   competitiveRoutes(context);
   competitiveContentRoutes(context);
+  strategyAnalyticsRoutes(context);
+  strategyContentRoutes(context);
+  strategyRoutes(context);
   const { app, auth } = context;
   const getScope = (req: Parameters<typeof scopeFor>[1], required = SEO_READ) =>
     scopeFor(

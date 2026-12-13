@@ -1,6 +1,9 @@
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
-import { registeredAnalyticsSummary } from "../modules/contributions.ts";
+import {
+  registeredAnalyticsSummary,
+  registeredOrganicAnalytics,
+} from "../modules/contributions.ts";
 
 export type AnalyticsBinding = { connectionId: string; siteId: number };
 export type AnalyticsPeriod = { startDate: string; endDate: string };
@@ -109,4 +112,68 @@ export async function getSeoMatomoSummary(
   return read
     ? read.read(tx, scope, period, binding)
     : unavailableMatomoSummary("MATOMO_UNAVAILABLE", "unconfigured");
+}
+
+export type OrganicAnalyticsBinding = { connectionId: string; siteId: string };
+export type OrganicAnalyticsCoverage = {
+  expectedDays: number;
+  importedDays: number;
+  missingDays: string[];
+};
+export type OrganicAnalyticsCatalog = {
+  state: AnalyticsSummaryState;
+  timezone: string | null;
+  attribution: string | null;
+  /** Opaque configuration proof for rechecking a read or a pending approval. */
+  version: string | null;
+  /** Stable measurement identity, excluding unrelated changes to the goal catalog. */
+  comparisonKey: string | null;
+  goals: Array<{ externalGoalId: string; label: string }>;
+  warnings: string[];
+};
+export type OrganicAnalyticsGoalFact = {
+  externalGoalId: string;
+  visits: number | null;
+  convertedVisits: number | null;
+  conversions: number | null;
+  rate: number | null;
+  coverage: OrganicAnalyticsCoverage;
+};
+export type OrganicAnalyticsFacts = {
+  state: AnalyticsSummaryState;
+  timezone: string | null;
+  visits: number | null;
+  pageViews: number | null;
+  conversions: number | null;
+  conversionRate: number | null;
+  coverage: OrganicAnalyticsCoverage | null;
+  pageCoverage: OrganicAnalyticsCoverage | null;
+  dataThrough: string | null;
+  landingPages: Array<{ url: string; visits: number | null }>;
+  goals: OrganicAnalyticsGoalFact[];
+  warnings: string[];
+};
+
+/** Providers must verify their own binding and caller access before releasing facts. */
+export type OrganicAnalyticsContribution = {
+  describe(
+    tx: DbTx,
+    scope: Scope,
+    binding: OrganicAnalyticsBinding,
+  ): Promise<OrganicAnalyticsCatalog>;
+  read(
+    tx: DbTx,
+    scope: Scope,
+    binding: OrganicAnalyticsBinding,
+    request: {
+      period: AnalyticsPeriod;
+      page?: string;
+      goalIds: string[];
+      version: string;
+    },
+  ): Promise<OrganicAnalyticsFacts | null>;
+};
+
+export function organicAnalyticsSource(source: string) {
+  return registeredOrganicAnalytics(source);
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   ChartNoAxesCombined,
   Crosshair,
@@ -744,11 +745,13 @@ function OverviewRankings({
 
 function SearchPage({ kind }: { kind: Exclude<PerformanceKind, "overview"> }) {
   const { locale } = useWorkspace();
+  const websiteId = useSearchParams()?.get("website") ?? undefined;
   const t = seoIntelligenceText(locale);
   return (
     <SeoWorkspace
       title={seoViews[kind][locale]}
       description={t.searchDescription}
+      initialWebsiteId={websiteId}
     >
       {(selection) => <SearchReport {...selection} kind={kind} />}
     </SeoWorkspace>

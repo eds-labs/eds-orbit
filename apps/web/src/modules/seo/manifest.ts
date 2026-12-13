@@ -1,5 +1,9 @@
 import {
   BookOpenCheck,
+  CalendarClock,
+  ChartColumnIncreasing,
+  NotebookPen,
+  Target,
   ChartNoAxesCombined,
   ChartNoAxesColumnIncreasing,
   Network,
@@ -46,6 +50,14 @@ import {
 } from "./keyword-operations";
 import { SeoKeywordTrendsPage } from "./keyword-trends";
 import { keywordViews, seoSections } from "./keyword-labels";
+import { SeoGoalsPage } from "./strategy-goals";
+import { SeoContentStrategyPage } from "./strategy-content";
+import { SeoAnalyticsPage } from "./strategy-analytics";
+import { SeoMeasuresPage } from "./strategy-measures";
+import { SeoAutomationPage } from "./strategy-automation";
+import { seoDashboardContributions } from "./dashboard-widgets";
+import { seoStrategyActionRequests } from "./strategy-approvals";
+import { strategyNav, strategyViews } from "./strategy-labels";
 import { seoText } from "./labels";
 import { competitiveNav, competitiveViews } from "./competitive-labels";
 import { SeoRankTrackingPage } from "./competitive-tracking";
@@ -66,12 +78,69 @@ export const seoWeb: WebModule = {
   displayName: { en: "SEO", de: "SEO" },
   description: { en: seoText("en").intro, de: seoText("de").intro },
   groupOrder: 14,
+  homeWidgets: seoDashboardContributions,
+  actionRequests: seoStrategyActionRequests,
   views: [
     {
       key: "seo",
       path: "",
       component: SeoOverviewPage,
       nav: { label: seoViews.overview, icon: ChartNoAxesCombined, order: 0 },
+    },
+    {
+      key: "seo-goals",
+      path: "goals",
+      component: SeoGoalsPage,
+      nav: {
+        label: strategyViews.goals,
+        icon: Target,
+        order: 11,
+        section: strategyNav,
+      },
+    },
+    {
+      key: "seo-content-strategy",
+      path: "content",
+      component: SeoContentStrategyPage,
+      nav: {
+        label: strategyViews.content,
+        icon: NotebookPen,
+        order: 12,
+        section: strategyNav,
+      },
+    },
+    {
+      key: "seo-analytics",
+      path: "analytics",
+      component: SeoAnalyticsPage,
+      nav: {
+        label: strategyViews.analytics,
+        icon: ChartColumnIncreasing,
+        order: 13,
+        section: strategyNav,
+      },
+    },
+    {
+      key: "seo-measures",
+      path: "measures",
+      component: SeoMeasuresPage,
+      nav: {
+        label: strategyViews.measures,
+        icon: ClipboardCheck,
+        order: 14,
+        section: strategyNav,
+      },
+    },
+    {
+      key: "seo-automation",
+      path: "automations",
+      component: SeoAutomationPage,
+      nav: {
+        label: strategyViews.automation,
+        icon: CalendarClock,
+        order: 15,
+        section: strategyNav,
+      },
     },
     {
       key: "seo-keyword-research",

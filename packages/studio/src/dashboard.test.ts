@@ -8,6 +8,7 @@ import {
   getDashboardWidget,
   migrateHomeDashboard,
   standardDashboardLayout,
+  seoDashboardWidgetIds,
   validateDashboardLayout,
 } from "./dashboard.ts";
 
@@ -25,6 +26,28 @@ describe("Studio dashboard contract", () => {
       expect(
         validateDashboardLayout(id, standardDashboardLayout(id)),
       ).toMatchObject({ ok: true });
+    }
+  });
+
+  it("registers the SEO dashboard with all twelve widgets and keeps Home placement optional", () => {
+    const seo = standardDashboardLayout("seo.overview");
+    expect(seo.sections[0]?.widgets.map(({ widgetId }) => widgetId)).toEqual(
+      seoDashboardWidgetIds,
+    );
+    expect(seoDashboardWidgetIds).toHaveLength(12);
+    expect(
+      standardDashboardLayout("orbit.home").sections[0]?.widgets.some(
+        ({ widgetId }) => seoDashboardWidgetIds.includes(widgetId),
+      ),
+    ).toBe(false);
+    for (const id of seoDashboardWidgetIds) {
+      expect(getDashboardWidget(id)?.dashboards).toEqual([
+        "orbit.home",
+        "seo.overview",
+      ]);
+      expect(getDashboardWidget(id)?.permission).toBe(
+        id === "seo.provider-usage" ? "seo.manage" : "seo.read",
+      );
     }
   });
 

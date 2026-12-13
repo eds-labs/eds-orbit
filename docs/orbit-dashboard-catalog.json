@@ -350,6 +350,149 @@
       }
     },
     {
+      "module": "seo",
+      "permission": "seo.read",
+      "id": "seo.overview",
+      "area": "marketing",
+      "routeKey": "dashboard-seo",
+      "title": {
+        "en": "SEO dashboard",
+        "de": "SEO-Dashboard"
+      },
+      "description": {
+        "en": "Organic visibility, goals, editorial planning and technical health.",
+        "de": "Organische Sichtbarkeit, Ziele, Redaktionsplanung und technischer Zustand."
+      },
+      "defaultWidgets": [
+        "seo.organic-performance",
+        "seo.conversions",
+        "seo.goals",
+        "seo.keyword-opportunities",
+        "seo.ranking-changes",
+        "seo.competitor-trends",
+        "seo.content-pipeline",
+        "seo.open-measures",
+        "seo.completed-measures",
+        "seo.technical-issues",
+        "seo.data-freshness",
+        "seo.provider-usage"
+      ],
+      "filters": true,
+      "translationKey": "dashboard.seo.overview",
+      "version": 1,
+      "licensing": "module",
+      "categories": [
+        "kpi",
+        "chart",
+        "list",
+        "navigation",
+        "status"
+      ],
+      "responsiveColumns": [
+        12,
+        6,
+        1
+      ],
+      "standardLayout": {
+        "schemaVersion": 1,
+        "dashboardId": "seo.overview",
+        "filters": {},
+        "sections": [
+          {
+            "id": "main",
+            "title": "",
+            "collapsible": false,
+            "widgets": [
+              {
+                "id": "seo.organic-performance",
+                "widgetId": "seo.organic-performance",
+                "width": 3,
+                "height": "compact",
+                "config": {}
+              },
+              {
+                "id": "seo.conversions",
+                "widgetId": "seo.conversions",
+                "width": 6,
+                "height": "compact",
+                "config": {}
+              },
+              {
+                "id": "seo.goals",
+                "widgetId": "seo.goals",
+                "width": 3,
+                "height": "compact",
+                "config": {}
+              },
+              {
+                "id": "seo.keyword-opportunities",
+                "widgetId": "seo.keyword-opportunities",
+                "width": 3,
+                "height": "compact",
+                "config": {}
+              },
+              {
+                "id": "seo.ranking-changes",
+                "widgetId": "seo.ranking-changes",
+                "width": 3,
+                "height": "compact",
+                "config": {}
+              },
+              {
+                "id": "seo.competitor-trends",
+                "widgetId": "seo.competitor-trends",
+                "width": 3,
+                "height": "compact",
+                "config": {}
+              },
+              {
+                "id": "seo.content-pipeline",
+                "widgetId": "seo.content-pipeline",
+                "width": 3,
+                "height": "compact",
+                "config": {}
+              },
+              {
+                "id": "seo.open-measures",
+                "widgetId": "seo.open-measures",
+                "width": 3,
+                "height": "compact",
+                "config": {}
+              },
+              {
+                "id": "seo.completed-measures",
+                "widgetId": "seo.completed-measures",
+                "width": 3,
+                "height": "compact",
+                "config": {}
+              },
+              {
+                "id": "seo.technical-issues",
+                "widgetId": "seo.technical-issues",
+                "width": 3,
+                "height": "compact",
+                "config": {}
+              },
+              {
+                "id": "seo.data-freshness",
+                "widgetId": "seo.data-freshness",
+                "width": 3,
+                "height": "compact",
+                "config": {}
+              },
+              {
+                "id": "seo.provider-usage",
+                "widgetId": "seo.provider-usage",
+                "width": 3,
+                "height": "compact",
+                "config": {}
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "module": "support",
       "permission": "support.tickets.read",
       "id": "support.overview",
@@ -695,6 +838,696 @@
     }
   ],
   "widgets": [
+    {
+      "id": "seo.organic-performance",
+      "module": "seo",
+      "category": "kpi",
+      "title": {
+        "en": "Organic performance",
+        "de": "Organische Performance"
+      },
+      "description": {
+        "en": "Aggregated Search Console clicks.",
+        "de": "Aggregierte Klicks aus der Search Console."
+      },
+      "translationKey": "widget.seo.organic-performance",
+      "icon": "kpi",
+      "dashboards": [
+        "orbit.home",
+        "seo.overview"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 3,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": false,
+      "periods": [
+        "7d",
+        "28d"
+      ],
+      "variants": [],
+      "metrics": [],
+      "refreshIntervals": [
+        0,
+        300,
+        900
+      ],
+      "routeKey": "seo-search-performance",
+      "dataSource": "SEO strategy dashboard, stored website data",
+      "renderer": "seo.organic-performance",
+      "refresh": "resource",
+      "version": 1,
+      "status": "active",
+      "permission": "seo.read",
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "module",
+        "minimumRole": "viewer",
+        "permission": "seo.read",
+        "feature": null,
+        "erpTarget": null
+      }
+    },
+    {
+      "id": "seo.conversions",
+      "module": "seo",
+      "category": "chart",
+      "title": {
+        "en": "Conversion trends",
+        "de": "Conversion-Entwicklung"
+      },
+      "description": {
+        "en": "Organic conversions and comparable prior periods.",
+        "de": "Organische Conversions und vergleichbare Vorzeiträume."
+      },
+      "translationKey": "widget.seo.conversions",
+      "icon": "chart",
+      "dashboards": [
+        "orbit.home",
+        "seo.overview"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 6,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": false,
+      "periods": [
+        "7d",
+        "28d"
+      ],
+      "variants": [],
+      "metrics": [],
+      "refreshIntervals": [
+        0,
+        300,
+        900
+      ],
+      "routeKey": "seo-analytics",
+      "dataSource": "SEO strategy dashboard, stored website data",
+      "renderer": "seo.conversions",
+      "refresh": "resource",
+      "version": 1,
+      "status": "active",
+      "permission": "seo.read",
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "module",
+        "minimumRole": "viewer",
+        "permission": "seo.read",
+        "feature": null,
+        "erpTarget": null
+      }
+    },
+    {
+      "id": "seo.goals",
+      "module": "seo",
+      "category": "kpi",
+      "title": {
+        "en": "SEO goals",
+        "de": "SEO-Ziele"
+      },
+      "description": {
+        "en": "Count of active project and website goals.",
+        "de": "Anzahl aktiver Projekt- und Website-Ziele."
+      },
+      "translationKey": "widget.seo.goals",
+      "icon": "kpi",
+      "dashboards": [
+        "orbit.home",
+        "seo.overview"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 3,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": false,
+      "periods": [],
+      "variants": [],
+      "metrics": [],
+      "refreshIntervals": [
+        0,
+        300,
+        900
+      ],
+      "routeKey": "seo-goals",
+      "dataSource": "SEO strategy dashboard, stored website data",
+      "renderer": "seo.goals",
+      "refresh": "resource",
+      "version": 1,
+      "status": "active",
+      "permission": "seo.read",
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "module",
+        "minimumRole": "viewer",
+        "permission": "seo.read",
+        "feature": null,
+        "erpTarget": null
+      }
+    },
+    {
+      "id": "seo.keyword-opportunities",
+      "module": "seo",
+      "category": "list",
+      "title": {
+        "en": "Top keyword opportunities",
+        "de": "Größte Keyword-Chancen"
+      },
+      "description": {
+        "en": "Highest-scoring opportunities in the keyword inventory.",
+        "de": "Bestbewertete Chancen im Keyword-Bestand."
+      },
+      "translationKey": "widget.seo.keyword-opportunities",
+      "icon": "list",
+      "dashboards": [
+        "orbit.home",
+        "seo.overview"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 3,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": false,
+      "periods": [],
+      "variants": [],
+      "metrics": [],
+      "refreshIntervals": [
+        0,
+        300,
+        900
+      ],
+      "routeKey": "seo-keyword-management",
+      "dataSource": "SEO strategy dashboard, stored website data",
+      "renderer": "seo.keyword-opportunities",
+      "refresh": "resource",
+      "version": 1,
+      "status": "active",
+      "permission": "seo.read",
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "module",
+        "minimumRole": "viewer",
+        "permission": "seo.read",
+        "feature": null,
+        "erpTarget": null
+      }
+    },
+    {
+      "id": "seo.ranking-changes",
+      "module": "seo",
+      "category": "list",
+      "title": {
+        "en": "Ranking changes",
+        "de": "Ranking-Veränderungen"
+      },
+      "description": {
+        "en": "Changes in stored ranking observations.",
+        "de": "Veränderungen in gespeicherten Ranking-Beobachtungen."
+      },
+      "translationKey": "widget.seo.ranking-changes",
+      "icon": "list",
+      "dashboards": [
+        "orbit.home",
+        "seo.overview"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 3,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": false,
+      "periods": [],
+      "variants": [],
+      "metrics": [],
+      "refreshIntervals": [
+        0,
+        300,
+        900
+      ],
+      "routeKey": "seo-rank-tracking",
+      "dataSource": "SEO strategy dashboard, stored website data",
+      "renderer": "seo.ranking-changes",
+      "refresh": "resource",
+      "version": 1,
+      "status": "active",
+      "permission": "seo.read",
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "module",
+        "minimumRole": "viewer",
+        "permission": "seo.read",
+        "feature": null,
+        "erpTarget": null
+      }
+    },
+    {
+      "id": "seo.competitor-trends",
+      "module": "seo",
+      "category": "list",
+      "title": {
+        "en": "Competitor trends",
+        "de": "Wettbewerber-Entwicklung"
+      },
+      "description": {
+        "en": "Changes in stored competitor observations.",
+        "de": "Veränderungen in gespeicherten Wettbewerber-Beobachtungen."
+      },
+      "translationKey": "widget.seo.competitor-trends",
+      "icon": "list",
+      "dashboards": [
+        "orbit.home",
+        "seo.overview"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 3,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": false,
+      "periods": [],
+      "variants": [],
+      "metrics": [],
+      "refreshIntervals": [
+        0,
+        300,
+        900
+      ],
+      "routeKey": "seo-competitors",
+      "dataSource": "SEO strategy dashboard, stored website data",
+      "renderer": "seo.competitor-trends",
+      "refresh": "resource",
+      "version": 1,
+      "status": "active",
+      "permission": "seo.read",
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "module",
+        "minimumRole": "viewer",
+        "permission": "seo.read",
+        "feature": null,
+        "erpTarget": null
+      }
+    },
+    {
+      "id": "seo.content-pipeline",
+      "module": "seo",
+      "category": "list",
+      "title": {
+        "en": "Content pipeline",
+        "de": "Content-Pipeline"
+      },
+      "description": {
+        "en": "Versioned SEO briefs in editorial planning.",
+        "de": "Versionierte SEO-Briefings in der Redaktionsplanung."
+      },
+      "translationKey": "widget.seo.content-pipeline",
+      "icon": "list",
+      "dashboards": [
+        "orbit.home",
+        "seo.overview"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 3,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": false,
+      "periods": [],
+      "variants": [],
+      "metrics": [],
+      "refreshIntervals": [
+        0,
+        300,
+        900
+      ],
+      "routeKey": "seo-content-strategy",
+      "dataSource": "SEO strategy dashboard, stored website data",
+      "renderer": "seo.content-pipeline",
+      "refresh": "resource",
+      "version": 1,
+      "status": "active",
+      "permission": "seo.read",
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "module",
+        "minimumRole": "viewer",
+        "permission": "seo.read",
+        "feature": null,
+        "erpTarget": null
+      }
+    },
+    {
+      "id": "seo.open-measures",
+      "module": "seo",
+      "category": "list",
+      "title": {
+        "en": "Open SEO measures",
+        "de": "Offene SEO-Maßnahmen"
+      },
+      "description": {
+        "en": "Measures awaiting implementation.",
+        "de": "Maßnahmen vor der Umsetzung."
+      },
+      "translationKey": "widget.seo.open-measures",
+      "icon": "list",
+      "dashboards": [
+        "orbit.home",
+        "seo.overview"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 3,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": false,
+      "periods": [],
+      "variants": [],
+      "metrics": [],
+      "refreshIntervals": [
+        0,
+        300,
+        900
+      ],
+      "routeKey": "seo-measures",
+      "dataSource": "SEO strategy dashboard, stored website data",
+      "renderer": "seo.open-measures",
+      "refresh": "resource",
+      "version": 1,
+      "status": "active",
+      "permission": "seo.read",
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "module",
+        "minimumRole": "viewer",
+        "permission": "seo.read",
+        "feature": null,
+        "erpTarget": null
+      }
+    },
+    {
+      "id": "seo.completed-measures",
+      "module": "seo",
+      "category": "list",
+      "title": {
+        "en": "Completed optimizations",
+        "de": "Abgeschlossene Optimierungen"
+      },
+      "description": {
+        "en": "Implemented and evaluated optimization measures.",
+        "de": "Umgesetzte und ausgewertete Optimierungsmaßnahmen."
+      },
+      "translationKey": "widget.seo.completed-measures",
+      "icon": "list",
+      "dashboards": [
+        "orbit.home",
+        "seo.overview"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 3,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": false,
+      "periods": [],
+      "variants": [],
+      "metrics": [],
+      "refreshIntervals": [
+        0,
+        300,
+        900
+      ],
+      "routeKey": "seo-measures",
+      "dataSource": "SEO strategy dashboard, stored website data",
+      "renderer": "seo.completed-measures",
+      "refresh": "resource",
+      "version": 1,
+      "status": "active",
+      "permission": "seo.read",
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "module",
+        "minimumRole": "viewer",
+        "permission": "seo.read",
+        "feature": null,
+        "erpTarget": null
+      }
+    },
+    {
+      "id": "seo.technical-issues",
+      "module": "seo",
+      "category": "status",
+      "title": {
+        "en": "Technical issues",
+        "de": "Technische Probleme"
+      },
+      "description": {
+        "en": "Findings from the last technical audit.",
+        "de": "Befunde aus der letzten technischen Prüfung."
+      },
+      "translationKey": "widget.seo.technical-issues",
+      "icon": "status",
+      "dashboards": [
+        "orbit.home",
+        "seo.overview"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 3,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": false,
+      "periods": [],
+      "variants": [],
+      "metrics": [],
+      "refreshIntervals": [
+        0,
+        300,
+        900
+      ],
+      "routeKey": "seo-audits",
+      "dataSource": "SEO strategy dashboard, stored website data",
+      "renderer": "seo.technical-issues",
+      "refresh": "resource",
+      "version": 1,
+      "status": "active",
+      "permission": "seo.read",
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "module",
+        "minimumRole": "viewer",
+        "permission": "seo.read",
+        "feature": null,
+        "erpTarget": null
+      }
+    },
+    {
+      "id": "seo.data-freshness",
+      "module": "seo",
+      "category": "status",
+      "title": {
+        "en": "Data freshness",
+        "de": "Datenaktualität"
+      },
+      "description": {
+        "en": "Latest stored data and synchronization health.",
+        "de": "Aktuellster gespeicherter Datenstand und Synchronisation."
+      },
+      "translationKey": "widget.seo.data-freshness",
+      "icon": "status",
+      "dashboards": [
+        "orbit.home",
+        "seo.overview"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 3,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": false,
+      "periods": [],
+      "variants": [],
+      "metrics": [],
+      "refreshIntervals": [
+        0,
+        300,
+        900
+      ],
+      "routeKey": "seo-automation",
+      "dataSource": "SEO strategy dashboard, stored website data",
+      "renderer": "seo.data-freshness",
+      "refresh": "resource",
+      "version": 1,
+      "status": "active",
+      "permission": "seo.read",
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "module",
+        "minimumRole": "viewer",
+        "permission": "seo.read",
+        "feature": null,
+        "erpTarget": null
+      }
+    },
+    {
+      "id": "seo.provider-usage",
+      "module": "seo",
+      "category": "kpi",
+      "title": {
+        "en": "Provider usage",
+        "de": "Provider-Verbrauch"
+      },
+      "description": {
+        "en": "Recorded usage of SEO providers.",
+        "de": "Erfasster Verbrauch der SEO-Provider."
+      },
+      "translationKey": "widget.seo.provider-usage",
+      "icon": "kpi",
+      "dashboards": [
+        "orbit.home",
+        "seo.overview"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 3,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": false,
+      "periods": [],
+      "variants": [],
+      "metrics": [],
+      "refreshIntervals": [
+        0,
+        300,
+        900
+      ],
+      "routeKey": "seo-keyword-costs",
+      "dataSource": "SEO strategy dashboard, stored website data",
+      "renderer": "seo.provider-usage",
+      "refresh": "resource",
+      "version": 1,
+      "status": "active",
+      "permission": "seo.manage",
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "module",
+        "minimumRole": "viewer",
+        "permission": "seo.manage",
+        "feature": null,
+        "erpTarget": null
+      }
+    },
     {
       "id": "work.overview",
       "module": "work",

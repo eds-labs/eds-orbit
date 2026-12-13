@@ -1,5 +1,10 @@
+import { marketingSeoEvidenceTool } from "./agents/specialists/analytics-seo-tool.ts";
 import { agentImageTool } from "./brand/agent-image-tool.ts";
-import { readImportedMatomoSummary, canReadImportedMatomoSummary } from "./analytics/seo-summary.ts";
+import {
+  canReadImportedMatomoSummary,
+  readImportedMatomoSummary,
+} from "./analytics/seo-summary.ts";
+import { matomoOrganicAnalytics } from "./analytics/seo-organic-outcomes.ts";
 import { loadConfig } from "../../../../../packages/config/src/index.ts";
 import { marketingSignalNotifications, marketingSignals } from "./signals.ts";
 import { marketingConfigurationSection } from "./brand/configuration-section.ts";
@@ -45,6 +50,7 @@ import { marketingAttention, marketingAttentionStatus } from "./attention.ts";
  */
 export const marketingContributions: ModuleContributions = {
   analyticsSummaries: { matomo: { read: readImportedMatomoSummary, canRead: canReadImportedMatomoSummary } },
+  organicAnalytics: { matomo: matomoOrganicAnalytics },
   // Switchable for the whole installation (ADR 0015, E-7); on by default.
   available: () => loadConfig().ORBIT_MARKETING !== "false",
   // Every assistant tool Orbit has today, in the order the chat offered them.
@@ -54,6 +60,7 @@ export const marketingContributions: ModuleContributions = {
     ...chatTools,
     ...marketingMcpTools,
     agentImageTool,
+    marketingSeoEvidenceTool,
     ...policyAdminTools,
     ...integrationAdminTools,
     ...readinessAdminTools,

@@ -27,6 +27,11 @@
   min-width: 0;
 }
 
+.fields select {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -248,4 +253,36 @@
   .record button {
     min-block-size: 44px;
   }
+}
+
+.widgetMetric {
+  font-size: 1.6rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.widgetItem {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.widgetTrend {
+  display: block;
+  flex: 0 0 100%;
+  block-size: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.widgetTrend > span {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--primary);
 }
