@@ -1,4 +1,8 @@
 import {
+  salesDispatchStatusComponent,
+  salesDispatchStatusNode,
+} from "./sales-dispatch.ts";
+import {
   salesInvoiceDocumentStatuses,
   salesInvoiceListSorts,
   salesInvoiceSourceStates,
@@ -255,6 +259,7 @@ export const salesInvoiceComponentIds = {
   settlement: "sales.invoice.settlement",
   corrections: "sales.invoice.corrections",
   refunds: "sales.invoice.refunds",
+  dispatchStatus: "sales.invoice.dispatch-status",
   draftPositions: "sales.invoice.draft-positions",
   draftSources: "sales.invoice.draft-sources",
 } as const;
@@ -351,6 +356,11 @@ const components: readonly StudioComplexComponent[] = [
     preview: "synthetic",
     version: 1,
   },
+  salesDispatchStatusComponent(
+    salesInvoiceComponentIds.dispatchStatus,
+    "invoice",
+    [salesInvoiceQuickStudioKey, salesInvoiceDetailStudioKey],
+  ),
   {
     id: salesInvoiceComponentIds.draftSources,
     label: text("Quelllieferungen", "Source deliveries"),
@@ -405,6 +415,7 @@ function sectionContent(section: Section, draft: boolean): StudioNode[] {
     },
     ...(section === "overview" && !draft
       ? [
+          salesDispatchStatusNode(salesInvoiceComponentIds.dispatchStatus),
           {
             id: "panel-settlement",
             kind: "registered",

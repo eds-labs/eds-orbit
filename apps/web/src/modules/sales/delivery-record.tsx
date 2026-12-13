@@ -45,6 +45,11 @@ import type { SalesDeliveryKind } from "../../../../../packages/schemas/src/sale
 import type { SalesInvoiceDraftContext } from "../../../../../packages/schemas/src/sales-invoice-draft";
 import type { SalesRecord } from "../../../../../packages/schemas/src/sales-record";
 import { financePath, salesOrdersResume } from "./api";
+import {
+  SalesDocumentDispatchStatus,
+  SalesDocumentOutputActions,
+  useSalesDocumentOutput,
+} from "./document-output";
 import { useFinanceAccess } from "./access";
 import { invoiceRecordHref, newInvoiceDraftHref } from "./invoice-record";
 import { logisticsReturnHref, useLogisticsReturnsHref } from "./logistics-return-link";
@@ -167,6 +172,7 @@ function DeliveryLayout({
   const { locale, project } = useWorkspace();
   const { features, hrefOf } = useShell();
   const { write } = useFinanceAccess();
+  const output = useSalesDocumentOutput("delivery", record.id);
   const draftContextPath =
     write && record.lines.length
       ? `${financePath(project.id)}/sales/deliveries/${record.id}/invoice-draft-context`
@@ -341,6 +347,11 @@ function DeliveryLayout({
             </AppLink>
           </Button>
         )}
+        <SalesDocumentOutputActions
+          key={record.id}
+          output={output}
+          write={write}
+        />
         <ErpStudioLayoutTools
           projectId={project.id}
           locale={locale}
@@ -419,18 +430,31 @@ function DeliveryLayout({
               </div>
             </dl>
           )}
-          renderComponent={(_node, component) =>
-            component.id === salesDeliveryComponentIds.positions ? (
-              <DeliveryPositions
-                record={record}
-                locale={locale}
-                L={L}
-                orderHref={orderHref}
-              />
-            ) : (
-              <DeliveryContext record={record} L={L} recordHref={hrefOf("sales-record")} />
-            )
-          }
+          renderComponent={(_node, component) => {
+            switch (component.id) {
+              case salesDeliveryComponentIds.positions:
+                return (
+                  <DeliveryPositions
+                    record={record}
+                    locale={locale}
+                    L={L}
+                    orderHref={orderHref}
+                  />
+                );
+              case salesDeliveryComponentIds.overview:
+                return (
+                  <DeliveryContext
+                    record={record}
+                    L={L}
+                    recordHref={hrefOf("sales-record")}
+                  />
+                );
+              case salesDeliveryComponentIds.dispatchStatus:
+                return <SalesDocumentDispatchStatus output={output} />;
+              default:
+                return null;
+            }
+          }}
         />
       )}
     </div>

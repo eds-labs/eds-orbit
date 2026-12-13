@@ -31,6 +31,12 @@ export type EmailAccount = {
   fromName?: string;
 };
 
+export type EmailAttachment = {
+  filename: string;
+  content: Buffer;
+  contentType: "application/pdf";
+};
+
 export type OutgoingMail = {
   from: { address: string; name?: string };
   to: string[];
@@ -40,6 +46,7 @@ export type OutgoingMail = {
   headers: Record<string, string>;
   inReplyTo?: string;
   references?: string[];
+  attachment?: EmailAttachment;
 };
 
 export type SendResult = { accepted: string[]; rejected: string[] };
@@ -238,6 +245,15 @@ export async function smtpSession(
         headers: mail.headers,
         inReplyTo: mail.inReplyTo,
         references: mail.references,
+        attachments: mail.attachment
+          ? [
+              {
+                filename: mail.attachment.filename,
+                content: mail.attachment.content,
+                contentType: mail.attachment.contentType,
+              },
+            ]
+          : undefined,
         disableFileAccess: true,
         disableUrlAccess: true,
       })

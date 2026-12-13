@@ -1,0 +1,356 @@
+import { createHash, randomUUID } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import type { SalesOutput } from "../../../packages/schemas/src/sales-document-output";
+import type { SalesInvoiceDraft } from "../../../packages/schemas/src/sales-invoice-draft";
+import type {
+  SalesInvoiceIssuePreview,
+  SalesInvoiceIssueReceipt,
+} from "../../../packages/schemas/src/sales-invoice-issue";
+import type { SalesOrderConfirmation } from "../../../packages/schemas/src/sales-order-confirmation";
+import {
+  walkStudioNodes,
+  type StudioView,
+} from "../../../packages/studio/src/layout";
+import type { StudioProfileView } from "../../../packages/studio/src/profile";
+import {
+  salesDeliveryDetailStudioView,
+  salesDeliveryQuickStudioView,
+} from "../../../packages/studio/src/sales-deliveries";
+import {
+  salesInvoiceDetailStudioView,
+  salesInvoiceQuickStudioView,
+} from "../../../packages/studio/src/sales-invoices";
+import {
+  salesOfferDetailStudioView,
+  salesOfferQuickStudioView,
+} from "../../../packages/studio/src/sales-offer-editor";
+import { salesOrderConfirmationStudioView } from "../../../packages/studio/src/sales-order-confirmation";
+import { body, createDelivery, fixture, mutate } from "./ap08-invoice-helpers";
+import { expect, test, type Page } from "./fixtures";
+import { SEED, signIn } from "./settings-center-helpers";
+
+const mode = process.env.E2E_AP08_MODE;
+test.skip(
+  !mode || process.env.E2E_AP08_OUTPUT !== "1" || !existsSync(SEED),
+  "needs the isolated AP08.36 fixture",
+);
+
+const opener = (page: Page) =>
+  page.getByRole("button", {
+    name: "Document output and dispatch",
+    exact: true,
+  });
+const status = (page: Page) =>
+  page.getByTestId("sales-document-dispatch-status");
+const projectApi = () => fixture().api.replace(/\/finance\/sales$/u, "");
+
+async function issuedDocuments(page: Page) {
+  const { api, issuerId } = fixture();
+  const { delivery, order, lineId } = await createDelivery(page, 4);
+  const orderPath = api + "/orders/" + order.id;
+  const { orderRevision } = await body<{ orderRevision: number }>(
+    await page.request.get(orderPath),
+  );
+  expect(orderRevision).toBeTruthy();
+  const confirmation = await body<SalesOrderConfirmation>(
+    await mutate(page, orderPath + "/confirmations", {
+      expectedRevision: orderRevision,
+      issuerReleaseId: issuerId,
+      confirmed: true,
+    }),
+  );
+  const draft = await body<SalesInvoiceDraft>(
+    await mutate(page, api + "/invoice-drafts", {
+      requestId: randomUUID(),
+      deliveryId: delivery.id,
+      currency: "EUR",
+      lines: [{ lineId, quantity: 4 }],
+    }),
+  );
+  const draftPath = api + "/invoice-drafts/" + draft.id;
+  const issue = {
+    expectedVersion: draft.version,
+    issuerReleaseId: issuerId,
+    issueDate: "2026-12-12",
+    dueDate: "2027-01-11",
+  };
+  const reviewed = await body<SalesInvoiceIssuePreview>(
+    await mutate(page, draftPath + "/issue-preview", issue),
+  );
+  const invoice = await body<SalesInvoiceIssueReceipt>(
+    await mutate(page, draftPath + "/issue", {
+      ...issue,
+      requestId: randomUUID(),
+      confirmed: true,
+      approvalHash: reviewed.approvalHash,
+    }),
+  );
+  return { confirmation, delivery, invoice };
+}
+
+test("reviews the exact PDF and checks a lost send response without a duplicate", async ({
+  page,
+}, testInfo) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { api, sales, customerId } = fixture();
+  const { invoice } = await issuedDocuments(page);
+  const base = api + "/output/invoice/" + invoice.id;
+  const route = sales + "/record?kind=invoice&id=" + invoice.id;
+  await page.goto(route);
+
+  const first = await body<SalesOutput>(await page.request.get(base));
+  const original = await page.request.get(base + "/pdf");
+  expect(original.status()).toBe(200);
+  expect(original.headers()["content-disposition"]).toMatch(/^inline;/u);
+  expect(
+    createHash("sha256")
+      .update(await original.body())
+      .digest("hex"),
+  ).toBe(first.document.sha256);
+  const customer = await body<{ name: string }>(
+    await page.request.get(projectApi() + "/sales/customers/" + customerId),
+  );
+  expect(first.document.recipient).toBe(customer.name);
+
+  await opener(page).click();
+  const dialog = page.getByRole("dialog", {
+    name: "Document output and dispatch",
+  });
+  const preview = dialog.getByTestId("sales-document-output-preview");
+  await expect(preview).toContainText(first.document.filename);
+  await expect(preview).toContainText(first.document.language);
+  await expect(
+    preview.getByRole("link", { name: "Open PDF preview" }),
+  ).toHaveAttribute("href", base + "/pdf");
+  for (const width of [320, 390, 761, 2560]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(preview).toBeVisible();
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+      .toBeLessThanOrEqual(width + 1);
+    if (width === 390)
+      await page.screenshot({
+        path: testInfo.outputPath("document-dispatch-mobile.png"),
+      });
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await dialog
+    .getByRole("textbox", { name: "Email recipient", exact: true })
+    .fill("dispatch@example.invalid");
+  await dialog.getByRole("button", { name: "Review dispatch" }).click();
+  await expect(preview).toContainText("dispatch@example.invalid");
+  let confirmations = 0;
+  await page.route(
+    (url) => url.pathname === base + "/sends",
+    async (intercepted) => {
+      confirmations++;
+      const response = await intercepted.fetch();
+      expect(response.status(), await response.text()).toBe(200);
+      await intercepted.abort("failed");
+    },
+  );
+  await dialog.getByTestId("sales-document-send-confirm").click();
+  await dialog
+    .getByRole("button", { name: "Check delivery status", exact: true })
+    .click();
+  await expect(dialog.getByTestId("sales-document-send-planned")).toBeVisible();
+  expect(confirmations).toBe(1);
+  const after = await body<SalesOutput>(await page.request.get(base));
+  expect(after.sends).toMatchObject([
+    {
+      recipient: "dispatch@example.invalid",
+      status: "planned",
+      resultRef: expect.any(String),
+      reconciledAt: expect.any(String),
+    },
+  ]);
+  if (mode !== "studio") {
+    await expect(
+      page.getByRole("link", { name: "Edit layout", exact: true }),
+    ).toHaveCount(0);
+  }
+});
+
+type Variant = { view: StudioView; api: string; open: () => Promise<void> };
+
+test("exposes all seven registered views and preserves native dispatch across publication and profiles", async ({
+  page,
+}) => {
+  test.skip(mode !== "studio");
+  test.setTimeout(240_000);
+  await signIn(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { sales } = fixture();
+  const { confirmation, delivery, invoice } = await issuedDocuments(page);
+  const { projectId: offerProjectId, orderRecord } = JSON.parse(
+    readFileSync(SEED, "utf8"),
+  ) as {
+    projectId: string;
+    orderRecord: { offerId: string };
+  };
+  const offerSales = `/p/${offerProjectId}/sales`;
+  const offerApi = `/api/projects/${offerProjectId}`;
+  async function overview(quick: boolean) {
+    const tab = quick
+      ? page.getByRole("tab", { name: "Overview", exact: true })
+      : page
+          .getByRole("navigation", { name: "Layout sections" })
+          .getByRole("button", { name: "Overview", exact: true });
+    await tab.press("Enter");
+  }
+  async function details(kind: string, id: string, parent = sales) {
+    await page.goto(`${parent}/record?kind=${kind}&id=${id}`);
+    if (kind !== "confirmation") await overview(false);
+  }
+  async function quick(list: "invoices" | "deliveries", number: string) {
+    await page.goto(sales + "/" + list);
+    await page
+      .getByTestId(`sales-${list}-table`)
+      .getByRole("button", { name: number, exact: true })
+      .press("Enter");
+    await overview(true);
+  }
+  const variants: Variant[] = [
+    {
+      view: salesOfferQuickStudioView,
+      api: offerApi,
+      async open() {
+        await page.goto(
+          `${offerSales}/offers?quickOffer=${orderRecord.offerId}`,
+        );
+        await overview(true);
+      },
+    },
+    {
+      view: salesOfferDetailStudioView,
+      api: offerApi,
+      open: () => details("offer", orderRecord.offerId, offerSales),
+    },
+    {
+      view: salesDeliveryQuickStudioView,
+      api: projectApi(),
+      open: () => quick("deliveries", delivery.externalKey),
+    },
+    {
+      view: salesDeliveryDetailStudioView,
+      api: projectApi(),
+      open: () => details("delivery", delivery.id),
+    },
+    {
+      view: salesInvoiceQuickStudioView,
+      api: projectApi(),
+      open: () => quick("invoices", invoice.number),
+    },
+    {
+      view: salesInvoiceDetailStudioView,
+      api: projectApi(),
+      open: () => details("invoice", invoice.id),
+    },
+    {
+      view: salesOrderConfirmationStudioView,
+      api: projectApi(),
+      open: () => details("confirmation", confirmation.id),
+    },
+  ];
+  const publishings: { path: string; revision: number }[] = [];
+  const profiles: { path: string; revision: number }[] = [];
+  async function verify(visible: boolean) {
+    for (const variant of variants) {
+      await variant.open();
+      await expect(opener(page)).toBeVisible();
+      if (visible) await expect(status(page)).toBeVisible();
+      else {
+        await expect(status(page)).toHaveCount(0);
+        await opener(page).click();
+        await expect(
+          page.getByTestId("sales-document-output-preview"),
+        ).toBeVisible();
+        await page.keyboard.press("Escape");
+      }
+    }
+  }
+
+  await verify(true);
+  try {
+    for (const { view, api } of variants) {
+      const layout = structuredClone(view.standardLayout);
+      const placement = [...walkStudioNodes(layout.nodes)].find(
+        ({ node }) =>
+          node.kind === "registered" &&
+          node.componentId.endsWith(".dispatch-status"),
+      );
+      if (!placement)
+        throw new Error(`Missing dispatch status registration in ${view.key}`);
+      const parent = placement.ancestors.at(-1);
+      if (parent && "children" in parent)
+        parent.children = parent.children.filter(
+          ({ id }) => id !== placement.node.id,
+        );
+      else
+        layout.nodes = layout.nodes.filter(
+          ({ id }) => id !== placement.node.id,
+        );
+
+      const path = `${api}/studio/views/${view.key}`;
+      const { revision } = await body<{ revision: number }>(
+        await page.request.get(path),
+      );
+      const saved = await body<{ revision: number }>(
+        await mutate(
+          page,
+          path + "/draft",
+          { expectedRevision: revision, layout },
+          "PUT",
+        ),
+      );
+      const active = await body<{ revision: number }>(
+        await mutate(page, path + "/publish", {
+          expectedRevision: saved.revision,
+        }),
+      );
+      publishings.push({ path, revision: active.revision });
+    }
+    await verify(false);
+    for (const api of [projectApi(), offerApi]) {
+      const views: StudioProfileView[] = variants
+        .filter((item) => item.api === api)
+        .map(({ view }) => ({
+          viewKey: view.key,
+          kind: "form",
+          source: "configuration",
+          configuration: view.standardLayout,
+        }));
+      const draft = await body<{ id: string; revision: number }>(
+        await mutate(page, api + "/studio/profiles", {
+          document: {
+            schemaVersion: 1,
+            name: "Synthetic dispatch profile",
+            defaultForProject: true,
+            views,
+          },
+        }),
+      );
+      const path = api + "/studio/profiles/" + draft.id;
+      const active = await body<{ revision: number }>(
+        await mutate(page, path + "/publish", {
+          expectedRevision: draft.revision,
+        }),
+      );
+      profiles.push({ path, revision: active.revision });
+    }
+    await verify(true);
+  } finally {
+    for (const { path, revision } of profiles)
+      await body(
+        await mutate(page, path + "/archive", { expectedRevision: revision }),
+      );
+    for (const { path, revision } of publishings)
+      await body(
+        await mutate(page, path + "/restore-standard", {
+          expectedRevision: revision,
+        }),
+      );
+  }
+  await verify(true);
+});

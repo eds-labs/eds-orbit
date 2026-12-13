@@ -53,7 +53,13 @@ import {
   salesInvoiceQuickStandardLayout,
   salesInvoiceQuickStudioView,
 } from "../../../../../packages/studio/src/sales-invoices";
+import { useFinanceAccess } from "./access";
 import { financePath, salesOrdersResume } from "./api";
+import {
+  SalesDocumentDispatchStatus,
+  SalesDocumentOutputActions,
+  useSalesDocumentOutput,
+} from "./document-output";
 import { DocumentAddressDetails } from "./document-address-fields";
 import {
   InvoiceFinanceHandoff,
@@ -284,6 +290,7 @@ function InvoiceLayout({
 }) {
   const { locale, project } = useWorkspace();
   const { features, hrefOf } = useShell();
+  const { write } = useFinanceAccess();
   const financeRead = useSalesSettlementFinanceRead();
   const InvoiceBackLink = orderHref ? CustomerSalesDocumentLink : AppLink;
   const pathname = usePathname();
@@ -298,6 +305,10 @@ function InvoiceLayout({
   const accountingStatus = handoffCompleted
     ? "posted"
     : record.accountingStatus;
+  const output = useSalesDocumentOutput(
+    "invoice",
+    !correctionRequested && record.pdfAvailable ? record.id : undefined,
+  );
   const correctionPath =
     financeRead &&
     accountingStatus === "posted" &&
@@ -630,6 +641,11 @@ function InvoiceLayout({
             </a>
           </Button>
         )}
+        <SalesDocumentOutputActions
+          key={record.id}
+          output={output}
+          write={write}
+        />
         {accountingStatus === "pending" &&
           record.financeHandoffAvailable &&
           record.invoiceFinanceCategoryNeeds && (
@@ -709,6 +725,8 @@ function InvoiceLayout({
               switch (component.id) {
                 case salesInvoiceComponentIds.allocations:
                   return allocations;
+                case salesInvoiceComponentIds.dispatchStatus:
+                  return <SalesDocumentDispatchStatus output={output} />;
                 case salesInvoiceComponentIds.settlement:
                   return settlement;
                 case salesInvoiceComponentIds.corrections:

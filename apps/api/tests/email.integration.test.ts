@@ -1,5 +1,5 @@
 import { defaultEntitlements, setEntitlementsResolver } from "../src/platform/entitlements/entitlements.ts";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
   authDb,
@@ -8,11 +8,12 @@ import {
   type DbTx,
 } from "../../../packages/db/src/index.ts";
 import type { Scope } from "../../../packages/schemas/src/index.ts";
-import { data, entity, list, update } from "../src/shared.ts";
+import { data, DomainError, entity, list, update } from "../src/shared.ts";
 import { registerModules } from "../src/modules/registry.ts";
 import { registerTestModules } from "./support/test-modules.ts";
 import { registeredConnectionProvider } from "../src/platform/modules/contributions.ts";
 import { connectEmail } from "../src/platform/email/connection.ts";
+import { setMailboxOwner } from "../src/platform/email/ownership.ts";
 import {
   queueEmail,
   sendQueuedEmail,
@@ -85,6 +86,8 @@ describe.skipIf(!enabled)("e-mail over SMTP and IMAP", () => {
   let scope: Scope;
   const sent: OutgoingMail[] = [];
   let sendError: MailSendError | null = null;
+  let attemptCount = 0;
+  let acceptRecipients = true;
   let inbox: {
     uidValidity: string;
     messages: (FetchedMessage & { seen?: boolean })[];
@@ -106,7 +109,9 @@ describe.skipIf(!enabled)("e-mail over SMTP and IMAP", () => {
     transport: () => ({
       verify: async () => undefined,
       send: async (mail) => {
+        attemptCount++;
         if (sendError) throw sendError;
+        if (!acceptRecipients) return { accepted: [], rejected: mail.to };
         sent.push(mail);
         return { accepted: mail.to, rejected: [] };
       },
@@ -169,10 +174,12 @@ describe.skipIf(!enabled)("e-mail over SMTP and IMAP", () => {
   });
   afterEach(() => {
     registerTestModules([tasksFixture]);
+    registerModules();
     Object.assign(process.env, ENV);
     delete process.env.EXECUTION_MODE;
     delete process.env.ENABLE_EXTERNAL_WRITES;
     sendError = null;
+    acceptRecipients = true;
   });
   afterAll(async () => {
     for (const name of Object.keys(ENV)) delete process.env[name];
@@ -266,6 +273,179 @@ describe.skipIf(!enabled)("e-mail over SMTP and IMAP", () => {
     process.env.ENABLE_EXTERNAL_WRITES = "true";
     await sendQueuedEmail(scope, row.id);
     expect(sent).toHaveLength(0);
+  });
+
+  it("authorizes a retained PDF on every delivery attempt and never resends an ambiguous transmission", async () => {
+    const connectionId = await connect();
+    process.env.EXECUTION_MODE = "live";
+    process.env.ENABLE_EXTERNAL_WRITES = "true";
+    const actorId = randomUUID();
+    await authDb.$transaction(async (tx) => {
+      await tx.user.create({
+        data: {
+          id: actorId,
+          name: "Synthetic attachment editor",
+          email: `${actorId}@example.invalid`,
+        },
+      });
+      await tx.workspaceMember.create({
+        data: { workspaceId: scope.workspaceId, userId: actorId, role: "viewer" },
+      });
+      await tx.projectMember.create({
+        data: {
+          workspaceId: scope.workspaceId,
+          projectId: scope.projectId,
+          userId: actorId,
+          role: "editor",
+        },
+      });
+    });
+    const sendingActor: Scope = { ...scope, userId: actorId, role: "editor" };
+    const member = { projectId: scope.projectId, userId: actorId };
+    const sourceId = randomUUID();
+    const bytes = Buffer.from("%PDF-1.7\nApproved document\n%%EOF");
+    const sourceAttachment = {
+      kind: "document",
+      id: sourceId,
+      sha256: createHash("sha256").update(bytes).digest("hex"),
+    };
+    const input = {
+      to: ["synthetic@example.invalid"],
+      subject: "Approved document",
+      text: "See the attachment.",
+      moduleId: "tasks",
+      connectionId,
+    };
+    let currentBytes = bytes;
+    let resolutions = 0;
+    registerTestModules([
+      {
+        ...tasksFixture,
+        contributions: {
+          ...tasksFixture.contributions,
+          emailSourceAttachment: async (_tx, actor, source) => {
+            resolutions++;
+            expect(actor).toMatchObject(member);
+            if (actor.role !== "editor" || source.id !== sourceId)
+              throw new DomainError("NOT_FOUND", 404);
+            return { filename: "Synthetic.pdf", bytes: currentBytes };
+          },
+        },
+      },
+    ]);
+    registerModules();
+    const queue = () =>
+      run((tx) => queueEmail(tx, sendingActor, input, { sourceAttachment }));
+    const seen = sent.length;
+    try {
+      await expect(
+        run((tx) =>
+          queueEmail(tx, sendingActor, { ...input, sourceAttachment }),
+        ),
+      ).rejects.toThrow();
+      await expect(
+        run((tx) =>
+          queueEmail(
+            tx,
+            sendingActor,
+            { ...input, connectionId: undefined },
+            { sourceAttachment },
+          ),
+        ),
+      ).rejects.toMatchObject({ code: "EMAIL_SOURCE_MAILBOX_REQUIRED" });
+
+      const approved = await queue();
+      expect(data(approved).sourceAttachment).toEqual({
+        ...sourceAttachment,
+        actorId,
+      });
+      await sendQueuedEmail(scope, approved.id);
+      expect(await message(approved.id)).toMatchObject({
+        status: "sent",
+        attempts: 1,
+      });
+      expect(sent.at(-1)?.attachment).toEqual({
+        filename: "Synthetic.pdf",
+        contentType: "application/pdf",
+        content: bytes,
+      });
+
+      const changed = await queue();
+      currentBytes = Buffer.from("%PDF-1.7\nChanged document\n%%EOF");
+      const beforeChange = attemptCount;
+      await sendQueuedEmail(scope, changed.id);
+      currentBytes = bytes;
+      await sendQueuedEmail(scope, changed.id);
+      expect(attemptCount).toBe(beforeChange);
+      expect(await message(changed.id)).toMatchObject({
+        status: "failed",
+        code: "EMAIL_SOURCE_ATTACHMENT_CHANGED",
+        attempts: 0,
+      });
+
+      const soonRevoked = await queue();
+      sendError = new MailSendError("SMTP_ERROR", "RCPT TO", 451);
+      await expect(sendQueuedEmail(scope, soonRevoked.id)).rejects.toThrow(
+        "EMAIL_SEND_RETRY",
+      );
+      expect(await message(soonRevoked.id)).toMatchObject({
+        status: "retry",
+        attempts: 1,
+      });
+      await authDb.projectMember.updateMany({
+        where: member,
+        data: { role: "viewer" },
+      });
+      const beforeRevocation = attemptCount;
+      sendError = null;
+      await sendQueuedEmail(scope, soonRevoked.id);
+      expect(attemptCount).toBe(beforeRevocation);
+      expect(await message(soonRevoked.id)).toMatchObject({
+        status: "failed",
+        code: "NOT_FOUND",
+        attempts: 1,
+      });
+      await authDb.projectMember.updateMany({
+        where: member,
+        data: { role: "editor" },
+      });
+
+      const changedMailbox = await queue();
+      await run((tx) => setMailboxOwner(tx, scope, connectionId, "finance"));
+      const beforeMailbox = resolutions;
+      await sendQueuedEmail(scope, changedMailbox.id);
+      expect(resolutions).toBe(beforeMailbox);
+      expect(await message(changedMailbox.id)).toMatchObject({
+        status: "failed",
+        code: "EMAIL_MAILBOX_OWNED",
+        attempts: 0,
+      });
+      await run((tx) => setMailboxOwner(tx, scope, connectionId, null));
+
+      const unknown = await queue();
+      sendError = new MailSendError("ECONNECTION", "DATA");
+      await sendQueuedEmail(scope, unknown.id);
+      const beforeReplay = { resolutions, attemptCount };
+      sendError = null;
+      await sendQueuedEmail(scope, unknown.id);
+      expect({ resolutions, attemptCount }).toEqual(beforeReplay);
+      expect(await message(unknown.id)).toMatchObject({
+        status: "outcome_unknown",
+        attempts: 1,
+      });
+
+      const rejected = await queue();
+      acceptRecipients = false;
+      await sendQueuedEmail(scope, rejected.id);
+      expect(await message(rejected.id)).toMatchObject({
+        status: "rejected",
+        code: "SMTP_NO_RECIPIENT_ACCEPTED",
+        attempts: 1,
+      });
+    } finally {
+      sent.splice(seen);
+      await authDb.user.delete({ where: { id: actorId } });
+    }
   });
 
   it("sends in live mode with an Orbit Message-ID and marks automatic mail", async () => {

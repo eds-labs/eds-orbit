@@ -64,6 +64,7 @@ import type {
 import type { LinkTypeDef } from "../links/types.ts";
 import type { HandoffTarget } from "../handoffs/types.ts";
 import type { EmailImportTarget } from "../email/import-contract.ts";
+import type { EmailSourceAttachmentResolver } from "../email/source-attachment.ts";
 import type {
   EventSubscription,
   EventsContribution,
@@ -261,6 +262,8 @@ export type ModuleContributions = {
    * local name; the full key is "<module>.<name>".
    */
   emailImport?: Readonly<Record<string, EmailImportTarget>>;
+  /** Resolves an authorized retained PDF for one outbound delivery attempt. */
+  emailSourceAttachment?: EmailSourceAttachmentResolver;
   /**
    * Member notification kinds the module sends with `notifyMembers`
    * (WP4.7), by kind name, unique across modules.
@@ -1329,6 +1332,10 @@ export function registeredPrivateFiles(moduleId: string) {
 
 export function registeredFileReadPermission(moduleId: string) {
   return current().byModule.get(moduleId)?.files?.readPermission;
+}
+
+export function registeredEmailSourceAttachment(moduleId: string) {
+  return current().byModule.get(moduleId)?.emailSourceAttachment;
 }
 
 export function registeredEmailInbound() {

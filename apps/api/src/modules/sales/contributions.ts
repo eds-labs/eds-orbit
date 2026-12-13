@@ -7,10 +7,13 @@ import { orderProductReference } from "./contract.ts";
 import { customerTerritoryRoutes } from "./customer-territories.ts";
 import { customerMasterRoutes } from "./customer-master-routes.ts";
 import { salesCustomerPartnerExtension } from "./customer-master.ts";
+import { documentOutputRoutes } from "./document-output-routes.ts";
+import { resolveSalesEmailAttachment } from "./document-dispatch.ts";
 export const salesContributions: ModuleContributions = {
   unavailableCode: "SALES_DISABLED",
   routes: (context) => {
     routes(context);
+    documentOutputRoutes(context);
     customerMasterRoutes(context);
     customerTerritoryRoutes(context);
   },
@@ -22,4 +25,5 @@ export const salesContributions: ModuleContributions = {
   orderProductReference,
   customerObjects: [offerProvider],
   files: { privateToModule: true },
+  emailSourceAttachment: resolveSalesEmailAttachment,
 };

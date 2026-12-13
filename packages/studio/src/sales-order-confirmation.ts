@@ -1,3 +1,4 @@
+import { salesDispatchStatusComponent } from "./sales-dispatch.ts";
 import type {
   StudioComplexComponent,
   StudioField,
@@ -37,6 +38,7 @@ export const salesOrderConfirmationComponents = {
   terms: "sales.order.confirmation.terms",
   positions: "sales.order.confirmation.positions",
   totals: "sales.order.confirmation.totals",
+  dispatchStatus: "sales.order.confirmation.dispatch-status",
 } as const;
 
 const fieldMetadata = {
@@ -82,25 +84,32 @@ const componentMetadata = {
 } as const;
 
 type Component = keyof typeof componentMetadata;
-const components: readonly StudioComplexComponent[] = (
-  Object.keys(componentMetadata) as Component[]
-).map((key) => ({
-  id: salesOrderConfirmationComponents[key],
-  label: componentMetadata[key],
-  category: key === "positions" ? "table" : "information",
-  entities: [entity],
-  views: [salesOrderConfirmationStudioKey],
-  modes,
-  permission: read,
-  minSpan: key === "positions" ? 12 : 6,
-  defaultSpan: 12,
-  properties: {},
-  repeatable: false,
-  dataNeeds: ["sales.order.confirmation.archive"],
-  state: "none",
-  preview: "synthetic",
-  version: 1,
-}));
+const components: readonly StudioComplexComponent[] = [
+  ...(Object.keys(componentMetadata) as Component[]).map(
+    (key): StudioComplexComponent => ({
+      id: salesOrderConfirmationComponents[key],
+      label: componentMetadata[key],
+      category: key === "positions" ? "table" : "information",
+      entities: [entity],
+      views: [salesOrderConfirmationStudioKey],
+      modes,
+      permission: read,
+      minSpan: key === "positions" ? 12 : 6,
+      defaultSpan: 12,
+      properties: {},
+      repeatable: false,
+      dataNeeds: ["sales.order.confirmation.archive"],
+      state: "none",
+      preview: "synthetic",
+      version: 1,
+    }),
+  ),
+  salesDispatchStatusComponent(
+    salesOrderConfirmationComponents.dispatchStatus,
+    entity,
+    [salesOrderConfirmationStudioKey],
+  ),
+];
 
 export function salesOrderConfirmationStandardLayout(
   _locale: "de" | "en",

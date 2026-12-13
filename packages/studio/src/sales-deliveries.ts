@@ -1,4 +1,8 @@
 import {
+  salesDispatchStatusComponent,
+  salesDispatchStatusNode,
+} from "./sales-dispatch.ts";
+import {
   salesDeliveryKinds,
   salesDeliverySorts,
 } from "../../schemas/src/sales-delivery-list.ts";
@@ -219,6 +223,7 @@ const fields: readonly StudioField[] = (
 export const salesDeliveryComponentIds = {
   overview: "sales.delivery.overview",
   positions: "sales.delivery.sources",
+  dispatchStatus: "sales.delivery.dispatch-status",
 } as const;
 
 const sections = {
@@ -229,8 +234,8 @@ const sectionIds = ["overview", "positions"] as const;
 const quickSectionIds = ["positions", "overview"] as const;
 type Section = (typeof sectionIds)[number];
 
-const components: readonly StudioComplexComponent[] = sectionIds.map(
-  (section) => ({
+const components: readonly StudioComplexComponent[] = [
+  ...sectionIds.map((section): StudioComplexComponent => ({
     id: salesDeliveryComponentIds[section],
     label:
       section === "positions"
@@ -249,8 +254,13 @@ const components: readonly StudioComplexComponent[] = sectionIds.map(
     state: "none",
     preview: "synthetic",
     version: section === "positions" ? 2 : 1,
-  }),
-);
+  })),
+  salesDispatchStatusComponent(
+    salesDeliveryComponentIds.dispatchStatus,
+    entity,
+    [salesDeliveryQuickStudioKey, salesDeliveryDetailStudioKey],
+  ),
+];
 
 function sectionContent(section: Section): StudioNode[] {
   return [
@@ -273,6 +283,9 @@ function sectionContent(section: Section): StudioNode[] {
       componentId: salesDeliveryComponentIds[section],
       span: 12,
     },
+    ...(section === "overview"
+      ? [salesDispatchStatusNode(salesDeliveryComponentIds.dispatchStatus)]
+      : []),
   ];
 }
 

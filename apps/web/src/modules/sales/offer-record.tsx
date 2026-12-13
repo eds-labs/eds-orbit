@@ -40,6 +40,11 @@ import {
 } from "../../../../../packages/studio/src/sales-offer-editor";
 import { useFinanceAccess } from "./access";
 import { financePath } from "./api";
+import {
+  SalesDocumentDispatchStatus,
+  SalesDocumentOutputActions,
+  useSalesDocumentOutput,
+} from "./document-output";
 import { DeliveryDetailsReadout } from "./delivery-details";
 import { DocumentAddressDetails } from "./document-address-fields";
 import {
@@ -518,6 +523,10 @@ function OfferReadView({
   const { locale, project } = useWorkspace();
   const { features, hrefOf } = useShell();
   const { write } = useFinanceAccess();
+  const output = useSalesDocumentOutput(
+    "offer",
+    offer.status === "draft" ? undefined : offer.id,
+  );
   const pathname = usePathname();
   const params = useSearchParams();
   const search = params.toString();
@@ -609,6 +618,8 @@ function OfferReadView({
             return <OfferPositions offer={offer} L={L} locale={locale} />;
           case salesOfferRecordStudioComponentIds.totals:
             return <OfferTotals offer={offer} L={L} />;
+          case salesOfferRecordStudioComponentIds.dispatchStatus:
+            return <SalesDocumentDispatchStatus output={output} />;
           case salesOfferRecordStudioComponentIds.revisions:
             return (
               <ul
@@ -696,6 +707,11 @@ function OfferReadView({
           base={base}
           offer={offer}
           changed={changed}
+        />
+        <SalesDocumentOutputActions
+          key={offer.id}
+          output={output}
+          write={write}
         />
         <ErpStudioLayoutTools
           projectId={project.id}

@@ -6,7 +6,13 @@ export const salesModule: ServerModule = {
   displayName: { en: "Sales", de: "Vertrieb" },
   dependsOn: [],
   defaultEnabled: false,
-  entityKinds: [],
+  entityKinds: [
+    {
+      kind: "sales_document_dispatch",
+      description: "Sales document dispatch approval and reconciliation",
+      exported: false,
+    },
+  ],
   permissions,
   tables: [
     "FinanceIssuerRelease",

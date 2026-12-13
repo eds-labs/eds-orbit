@@ -1,3 +1,7 @@
+import {
+  salesDispatchStatusComponent,
+  salesDispatchStatusNode,
+} from "./sales-dispatch.ts";
 import { studioFieldVisible, walkStudioNodes } from "./layout.ts";
 import type {
   StudioComplexComponent,
@@ -30,6 +34,7 @@ export const salesOfferRecordStudioComponentIds = {
   positions: "sales.offer.positions",
   totals: "sales.offer.summary-totals",
   revisions: "sales.offer.revisions",
+  dispatchStatus: "sales.offer.dispatch-status",
 } as const;
 
 const text = (de: string, en: string): StudioText => ({ de, en });
@@ -176,6 +181,11 @@ function offerComponents(
       modes: viewModes,
       permission: salesRead,
     })),
+    salesDispatchStatusComponent(
+      salesOfferRecordStudioComponentIds.dispatchStatus,
+      "offer",
+      [viewKey],
+    ),
   ];
 }
 
@@ -243,6 +253,9 @@ function sectionContent(section: Section): StudioNode[] {
         ...fields.map(fieldNode),
         readNode("overview"),
         readNode("totals"),
+        salesDispatchStatusNode(
+          salesOfferRecordStudioComponentIds.dispatchStatus,
+        ),
       ];
     case "positions":
       return [readNode("positions"), ...draftNodes()];
@@ -337,7 +350,9 @@ export function canUseSalesOfferRecordStudioLayout(
   for (const { node } of walkStudioNodes(layout.nodes)) {
     if (
       (node.kind === "registered" &&
-        recordComponents.some(({ id }) => id === node.componentId)) ||
+        (node.componentId ===
+          salesOfferRecordStudioComponentIds.dispatchStatus ||
+          recordComponents.some(({ id }) => id === node.componentId))) ||
       (node.kind === "field" &&
         fields.some(
           (field) =>

@@ -250,7 +250,10 @@ describe("AP08.12 delivery Studio registrations", () => {
         layoutType,
         modes: view.modes,
         fields: view.fields.map(({ id }) => id),
-        components: view.complexComponents.map(({ id }) => id),
+        // AP08.36 has its own coverage for the optional dispatch placement.
+        components: view.complexComponents
+          .filter(({ id }) => id !== salesDeliveryComponentIds.dispatchStatus)
+          .map(({ id }) => id),
       })),
     );
     expect(coverage.bindings).toContainEqual(

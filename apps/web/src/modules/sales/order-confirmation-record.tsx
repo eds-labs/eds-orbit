@@ -26,6 +26,12 @@ import {
   salesOrderConfirmationStudioView,
 } from "../../../../../packages/studio/src/sales-order-confirmation";
 import { financePath } from "./api";
+import { useFinanceAccess } from "./access";
+import {
+  SalesDocumentDispatchStatus,
+  SalesDocumentOutputActions,
+  useSalesDocumentOutput,
+} from "./document-output";
 import { DocumentAddressDetails } from "./document-address-fields";
 import { SalesQuantityBasis } from "./sales-position-unit";
 import { displaySalesQuantity } from "./sales-position-values";
@@ -92,6 +98,8 @@ function ConfirmationLayout({
 }) {
   const { locale, project } = useWorkspace();
   const { features, hrefOf } = useShell();
+  const { write } = useFinanceAccess();
+  const output = useSalesDocumentOutput("confirmation", document.id);
   const pathname = usePathname();
   const params = useSearchParams().toString();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -156,6 +164,11 @@ function ConfirmationLayout({
         <Button asChild size="sm" className="min-h-11 sm:min-h-9">
           <a href={pdfHref}>{L("Bestätigung als PDF", "Confirmation PDF")}</a>
         </Button>
+        <SalesDocumentOutputActions
+          key={document.id}
+          output={output}
+          write={write}
+        />
       </PageHead>
       <div className="work-stack min-w-0">
         <h2
@@ -217,6 +230,8 @@ function ConfirmationLayout({
                   return <Positions snapshot={snapshot} L={L} />;
                 case salesOrderConfirmationComponents.totals:
                   return <Totals snapshot={snapshot} L={L} />;
+                case salesOrderConfirmationComponents.dispatchStatus:
+                  return <SalesDocumentDispatchStatus output={output} />;
                 default:
                   return null;
               }

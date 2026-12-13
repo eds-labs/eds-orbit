@@ -21,6 +21,7 @@ const procurement = process.env.E2E_AP08_PROCUREMENT === "1";
 const serviceBilling = process.env.E2E_AP08_SERVICE_BILLING === "1";
 const invoiceIssuance = process.env.E2E_AP08_INVOICE_ISSUANCE === "1";
 const returns = process.env.E2E_AP08_RETURNS === "1";
+const output = process.env.E2E_AP08_OUTPUT === "1";
 const optionalModules = [
   ...(procurement ? ["purchasing"] : []),
   ...(procurement || returns ? ["logistics"] : []),
@@ -44,6 +45,7 @@ Object.assign(process.env, {
   ORBIT_CRM: "true",
   ORBIT_INVENTORY: "true",
   ORBIT_FINANCE: "true",
+  ORBIT_EMAIL: String(output),
   ORBIT_PURCHASING: String(procurement),
   ORBIT_LOGISTICS: String(procurement || returns),
   ...(returns && {
@@ -340,6 +342,18 @@ if (operation === "seed") {
         };
       },
     );
+    if (output) {
+      // Preview and approval exercise the actual Sales and queue APIs. The
+      // fixture never starts an external sender or connects to a mailbox.
+      const { create } = await import("../apps/api/src/platform/shared.ts");
+      await scoped(workspace.id, positionProject.id, (tx) =>
+        create(tx, { ...positionTenant, userId: user.id, role: "owner" }, "connectors", {
+          provider: "email",
+          status: "read_verified",
+          fromAddress: "sales@example.invalid",
+        }),
+      );
+    }
     await authDb.organizationModule.createMany({
       data: ["sales", "finance", "inventory", "crm", ...optionalModules].map((moduleId) => ({
         workspaceId: workspace.id,

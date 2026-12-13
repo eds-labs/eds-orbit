@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.36",
+  "module": "sales",
+  "flag": "ORBIT_STUDIO_SALES_WORKSPACES",
+  "profileFlag": "ORBIT_STUDIO_PROFILES",
+  "views": [
+    {
+      "viewKey": "sales.offer.quick",
+      "layoutType": "tabs",
+      "components": ["sales.offer.dispatch-status"]
+    },
+    {
+      "viewKey": "sales.offer.detail",
+      "layoutType": "tree",
+      "components": ["sales.offer.dispatch-status"]
+    },
+    {
+      "viewKey": "sales.delivery.quick",
+      "layoutType": "tabs",
+      "components": ["sales.delivery.dispatch-status"]
+    },
+    {
+      "viewKey": "sales.delivery.detail",
+      "layoutType": "tree",
+      "components": ["sales.delivery.dispatch-status"]
+    },
+    {
+      "viewKey": "sales.invoice.quick",
+      "layoutType": "tabs",
+      "components": ["sales.invoice.dispatch-status"]
+    },
+    {
+      "viewKey": "sales.invoice.detail",
+      "layoutType": "tree",
+      "components": ["sales.invoice.dispatch-status"]
+    },
+    {
+      "viewKey": "sales.order.confirmation.detail",
+      "layoutType": "form",
+      "components": ["sales.order.confirmation.dispatch-status"]
+    }
+  ],
+  "bindings": [
+    {
+      "id": "sales.offer.dispatch-status",
+      "status": "read-only",
+      "permission": "sales.read",
+      "source": "Dispatch projection for the saved offer revision. The standard places it in Overview in View mode."
+    },
+    {
+      "id": "sales.delivery.dispatch-status",
+      "status": "read-only",
+      "permission": "sales.read",
+      "source": "Dispatch projection for the exact booked delivery note. The standard places it in Overview."
+    },
+    {
+      "id": "sales.invoice.dispatch-status",
+      "status": "read-only",
+      "permission": "sales.read",
+      "source": "Dispatch projection for the issued invoice in Overview. The invoice draft editor has no dispatch placement."
+    },
+    {
+      "id": "sales.order.confirmation.dispatch-status",
+      "status": "read-only",
+      "permission": "sales.read",
+      "source": "Dispatch projection for the archived confirmation. The standard form places it after the confirmation totals."
+    },
+    {
+      "id": "documentOutputPreview",
+      "status": "protected",
+      "permission": "sales.read",
+      "source": "Native action opens the permitted PDF and the exact document identity independently from layout."
+    },
+    {
+      "id": "documentDispatchAndReconciliation",
+      "status": "protected",
+      "permission": "sales.write and current native source and delivery capabilities",
+      "source": "Native action reviews recipient address, language, attachment and frozen source version before confirmation. It checks retained outcomes before retry. Studio never issues a send or reconciliation request."
+    },
+    {
+      "id": "documentTransport",
+      "status": "dependency",
+      "permission": "Current authorization at native execution",
+      "source": "Shared outbound email job, verified project mailbox and Sales-owned attachment resolution. Native send results and ambiguity stay with the owning transport."
+    }
+  ],
+  "compatibility": {
+    "registry": "Stable existing view, section and record identifiers. The four added placements are optional and have synthetic Designer metadata. Draft and list workflows retain their native adapters.",
+    "fallback": "Studio flag-off and without Designer entitlement use the supported record runtime and native output controls. Published layouts can omit the displayed status. The protected output dialog always provides the authorized dispatch history."
+  },
+  "tests": [
+    "packages/studio/src/sales-dispatch.test.ts",
+    "apps/web/tests/ap08-document-output.spec.ts"
+  ]
+}

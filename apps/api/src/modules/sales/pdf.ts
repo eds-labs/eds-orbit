@@ -1,5 +1,10 @@
 import type { SalesOrderConfirmationSnapshot } from "../../../../../packages/schemas/src/sales-order-confirmation.ts";
-import { formattedSalesDocumentAddress } from "../../../../../packages/schemas/src/sales-document-addresses.ts";
+import {
+  formattedSalesDocumentAddress,
+  type SalesDocumentAddresses,
+  type SalesDocumentAddressSnapshot,
+} from "../../../../../packages/schemas/src/sales-document-addresses.ts";
+import type { SalesLineTotalsView } from "../../../../../packages/schemas/src/sales-line.ts";
 import type { SalesQuantity } from "../../../../../packages/module-contracts/src/sales-quantities.ts";
 
 // WinAnsi's extra printable characters in byte order (unassigned bytes use null).
@@ -294,6 +299,189 @@ export function orderConfirmationPdf(snapshot: SalesOrderConfirmationSnapshot) {
     rows.filter((row): row is string => Boolean(row)),
     snapshot.contentLanguage,
   );
+}
+
+type OutputRecipient = { name: string; address: string; country: string };
+
+type OutputLine = {
+  description: string;
+  articleName?: string;
+  salesDescription?: string | null;
+  quantity: SalesQuantity;
+};
+
+type OutputCopy = (de: string, en: string) => string;
+
+function outputCopy(language: string): OutputCopy {
+  const de = language.toLowerCase().split("-")[0] === "de";
+  return (german, english) => (de ? german : english);
+}
+
+function outputRecipient(l: OutputCopy, recipient: OutputRecipient) {
+  return [
+    l("Empfänger", "Recipient"),
+    recipient.name,
+    recipient.address,
+    recipient.country,
+  ];
+}
+
+function outputAddress(
+  title: string,
+  address: SalesDocumentAddressSnapshot | undefined,
+) {
+  return address
+    ? [
+        title,
+        address.name,
+        formattedSalesDocumentAddress(address),
+        address.countryCode,
+      ]
+    : [];
+}
+
+function outputLineText(line: OutputLine, index: number) {
+  return [
+    `${index + 1}. ${line.articleName ?? line.description}`,
+    ...(line.articleName && line.salesDescription
+      ? [line.salesDescription]
+      : []),
+  ];
+}
+
+/** Output for an already released offer revision. */
+export function salesOfferPdf(snapshot: {
+  reference: string;
+  revision: number;
+  releasedOn: string;
+  validThrough?: string;
+  language: string;
+  currency: string;
+  recipient: OutputRecipient;
+  documentAddresses?: SalesDocumentAddresses;
+  paymentConditions?: SalesOrderConfirmationSnapshot["paymentConditions"];
+  deliveryTerms?: string | null;
+  amounts: SalesLineTotalsView;
+  lines: Array<
+    OutputLine & {
+      unit?: string;
+      unitCode?: string;
+      unitSnapshot?: { unitCode: string };
+      taxBasisPoints: number;
+      discountBasisPoints?: number;
+    }
+  >;
+}) {
+  const l = outputCopy(snapshot.language);
+  const addresses = snapshot.documentAddresses;
+  const { currency } = snapshot;
+  const term = snapshot.paymentConditions?.term;
+  const rows = [
+    `${l("Angebot", "Offer")} ${snapshot.reference}`,
+    `${l("Fassung", "Revision")} ${snapshot.revision} · ${l("Freigegeben", "Released")} ${snapshot.releasedOn}`,
+    ...labeled(l("Gültig bis", "Valid through"), snapshot.validThrough),
+    ...outputRecipient(l, snapshot.recipient),
+    ...outputAddress(
+      l("Rechnungsadresse", "Billing address"),
+      addresses?.billing,
+    ),
+    ...outputAddress(
+      l("Lieferadresse", "Shipping address"),
+      addresses?.shipping,
+    ),
+    ...labeled(
+      l("Lieferbedingungen", "Delivery terms"),
+      snapshot.deliveryTerms,
+    ),
+    ...labeled(
+      l("Zahlungsart", "Payment method"),
+      snapshot.paymentConditions?.method?.name,
+    ),
+    ...(term
+      ? [
+          `${l("Zahlungsbedingung", "Payment term")}: ${term.name} · ${term.dueDays} ${l("Tage", "days")}`,
+          ...(term.discount
+            ? [
+                `${l("Skonto", "Early-payment discount")}: ${term.discount.basisPoints / 100}% / ${term.discount.days} ${l("Tage", "days")}`,
+              ]
+            : []),
+          ...(term.installments ?? []).map(
+            (part, index) =>
+              `${l("Rate", "Installment")} ${index + 1}: ${part.basisPoints / 100}% / ${part.days} ${l("Tage", "days")}`,
+          ),
+        ]
+      : []),
+    l("Positionen", "Line items"),
+    ...snapshot.lines.flatMap((line, index) => {
+      const amount = snapshot.amounts.lines[index]!;
+      const unit = line.unitSnapshot?.unitCode ?? line.unitCode ?? line.unit;
+      return [
+        ...outputLineText(line, index),
+        `${line.quantity}${unit ? ` ${unit}` : ""} x ${amount.effectiveUnitNet} ${currency}`,
+        `${l("Netto", "Net")} ${amount.net} | ${l("Steuer", "Tax")} ${amount.tax} (${line.taxBasisPoints / 100}%)`,
+        ...(line.discountBasisPoints
+          ? [
+              `${l("Berücksichtigter Rabatt", "Discount applied")}: ${line.discountBasisPoints / 100}%`,
+            ]
+          : []),
+      ];
+    }),
+    `${l("Summe netto", "Net total")} ${snapshot.amounts.totals.net} ${currency}`,
+    `${l("Steuersumme", "Tax total")} ${snapshot.amounts.totals.tax} ${currency}`,
+    `${l("Gesamtbetrag", "Gross total")} ${snapshot.amounts.totals.gross} ${currency}`,
+  ];
+  return renderSalesTextPdf(rows, snapshot.language);
+}
+
+/** Quantity-only output for a booked delivery, including retained source revisions. */
+export function salesDeliveryPdf(snapshot: {
+  reference: string;
+  deliveredOn: string;
+  language: string;
+  recipient: OutputRecipient;
+  shippingAddress?: SalesDocumentAddressSnapshot;
+  destination?: SalesOrderConfirmationSnapshot["destination"];
+  deliveryTerms?: string | null;
+  lines: Array<
+    OutputLine & {
+      orderReference: string;
+      orderRevision: number;
+      unit?: string;
+    }
+  >;
+}) {
+  const l = outputCopy(snapshot.language);
+  const rows = [
+    `${l("Lieferschein", "Delivery note")} ${snapshot.reference}`,
+    `${l("Geliefert am", "Delivered on")} ${snapshot.deliveredOn}`,
+    ...outputRecipient(l, snapshot.recipient),
+    ...outputAddress(
+      l("Lieferadresse", "Shipping address"),
+      snapshot.shippingAddress,
+    ),
+    ...(snapshot.destination
+      ? [
+          `${l("Erfüllung", "Fulfilment")}: ${
+            {
+              delivery: l("Lieferung", "Delivery"),
+              pickup: l("Abholung", "Pickup"),
+              service: l("Leistung", "Service"),
+            }[snapshot.destination.kind]
+          } · ${snapshot.destination.country}`,
+        ]
+      : []),
+    ...labeled(
+      l("Lieferbedingungen", "Delivery terms"),
+      snapshot.deliveryTerms,
+    ),
+    l("Gelieferte Positionen", "Delivered line items"),
+    ...snapshot.lines.flatMap((line, index) => [
+      ...outputLineText(line, index),
+      `${l("Auftrag", "Order")} ${line.orderReference} · ${l("Fassung", "Revision")} ${line.orderRevision}`,
+      `${l("Menge", "Quantity")}: ${line.quantity}${line.unit ? ` ${line.unit}` : ""}`,
+    ]),
+  ];
+  return renderSalesTextPdf(rows, snapshot.language);
 }
 
 function renderSalesTextPdf(rows: string[], contentLanguage?: string) {
