@@ -43,6 +43,8 @@ jobs:
           VITEST_SHARD: ${{ matrix.shard }}
         run: pnpm test --shard="$VITEST_SHARD"
       - if: matrix.shard == ''
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
         run: pnpm lint && pnpm typecheck && pnpm build
       - if: matrix.shard == ''
         run: pnpm test:migration-profile
