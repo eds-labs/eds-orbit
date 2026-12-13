@@ -13,3 +13,10 @@ external MCP output expose customer strategy and permitted derived insights.
 DataForSEO requires a separate agreement for raw feeds, resale or raw MCP
 distribution. A future licensing change can attach additional entitlements to
 the capability registry in AP04. See [provider terms](PROVIDERS.md).
+
+## AP03
+
+SEO strategy uses the existing SEO entitlement and role policies. Optional
+CMS, Work, Marketing and Configured Agents require their own current module
+permissions. Deterministic AP03 schedules have a zero provider and model
+budget. Model-assisted proposals use the existing configured-agent budget.

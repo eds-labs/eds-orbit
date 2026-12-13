@@ -12,6 +12,7 @@ Provider documentation reviewed on 2026-12-13. AP01 added a market-data capabili
 | Rank Tracking           | DataForSEO Google SERP | Measured ranking match per domain within the declared depth                                              |
 | Competitor Intelligence | DataForSEO Labs Google | Market-specific competing domains and estimated overlap                                                  |
 | Backlink Intelligence   | AP04                   | Link observations and cursor-based pagination                                                            |
+| Organic conversions     | Matomo Marketing adapter | Imported organic visits, entry-page rows and measured site goals with per-day coverage                     |
 | AI Search Visibility    | AP04                   | System-specific measurements for a query, market and target domains                                      |
 
 ## DataForSEO Labs Google
@@ -106,6 +107,51 @@ exclusive-gap direction, unsafe URLs and unknown charges.
 ## Google Search Console
 
 The existing OAuth flow grants read-only access to the authorized Google property. Search Analytics reports the site's clicks, impressions, CTR and average position. Google applies site, user and project quotas as well as a load-based limit. Query-level coverage is partial, including the exclusion of anonymized strings. Google Search Console query rows use Orbit's existing preview and retention controls. Search Console average position is distinct from a point-in-time ranking. Movement of query data to another provider requires review of Google's user-data rules and the authorized data flow. [OAuth authorization](https://developers.google.com/webmaster-tools/v1/how-tos/authorizing) · [Quotas](https://developers.google.com/webmaster-tools/limits) · [Search Analytics](https://developers.google.com/webmaster-tools/v1/searchanalytics/query) · [Query privacy](https://support.google.com/webmasters/answer/17011259) · [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy)
+
+## AP03 organic analytics and conversions
+
+The outcome report reads the website’s saved sources after checking current
+provider access. Search Console property totals use imported web search data
+on Pacific calendar days. A landing-page result uses the top-100 snapshot
+saved by the existing authorized SEO import for the exact requested interval.
+A missing snapshot or missing URL leaves the page figure unavailable.
+The separate SEO import configuration controls when Search Analytics reports run.
+
+Matomo uses non-synthetic organic-search imports for the verified
+connector and mapped site. When present, the matching Marketing schedule
+sets the site timezone and currency. Organic entry visits come from
+returned Matomo landing-page rows. The report shows the number of
+days with a successful page import. The provider can return a limited
+set of landing pages even on a day with a successful import. Google clicks
+and Matomo visits have their own denominators. With no explicit dates,
+each source requests its last 28 closed calendar days. With explicit dates,
+each source interprets the same inclusive labels in its own reporting timezone.
+
+A project SEO manager can map an existing goal selected for organic
+tracking in the approved Marketing configuration. Mappings retain the
+connector, site and external goal reference. Registrations, download
+clicks, sales, subscriptions, business goals and free tools share that
+contract. An optional website URL records the entrypoint associated with
+the goal. The provider measures the goal across that site's organic
+visits. The visit conversion rate is converted visits divided by all
+organic visits on the same eligible days. It is returned as a fraction
+between zero and one and requires a complete period with a positive
+denominator. Conversion events have a separate count. Goal and visit
+imports can be incomplete independently. Date gaps remain explicit.
+Attribution is limited to aggregate provider evidence.
+
+Marketing retains control of Matomo imports and grants. Creating a mapping
+classifies the existing goal for SEO. Tracking and imports follow the
+existing authorization and configuration. The organic analytics provider
+registry allows a future source to register its own aggregate reader
+independently of the Matomo summary contract.
+
+Configured Marketing Analytics agents can request this evidence through
+`marketing_analytics_seo_evidence`. The current sponsor must have
+confirmed the active Marketing assignment. Its policy and current owner
+rights, the requester's rights, and the configured agent's Marketing and SEO
+allowlists govern access. The aggregate response stays in the configured-agent
+context and reads retained SEO evidence in place.
 
 ## Optional additions
 

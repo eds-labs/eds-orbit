@@ -45,3 +45,19 @@ includes a bounded fixed-location SERP receipt, one recurring schedule slot,
 provider and local spend reconciliation, true market coverage, and MCP owner
 approval. AI-assisted group proposals need the project's normal AI provider
 policy and an authorized model run for live validation.
+
+## AP03
+
+The additive migrations `202612130006_seo_strategy` and
+`202612130007_seo_automation_version` and their restricted grants must
+complete before the AP03 API and worker start. Verify both registered
+strategy queue classes, the Studio catalog, the SEO feature and entitlement,
+and optional Work, Marketing and CMS permissions. No vendor or model
+purchase is necessary for the deterministic schedules.
+
+Before an approved rollout, verify with an authorized project using current
+Search Console and Matomo evidence. Qualify a CMS draft using the existing
+Blog SEO work order and test the production MCP consent and approval path.
+For rollback, disable AP03 schedules and let pending work settle before
+redeploying the prior API, web and worker. Retain the additive tables and
+their history.

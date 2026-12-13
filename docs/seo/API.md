@@ -67,3 +67,46 @@ Positions use the advertised organic ordering of the measured results. An
 unseen position is null. A null result is only evidence that the site missed
 a given threshold when the observed contiguous coverage reaches it. The
 actual rank URL must be within the configured own website URL prefix.
+
+## AP03 — Strategy and Automation
+
+Project-level endpoints are rooted at `/api/projects/:projectId/seo/strategy`.
+List routes accept an optional `websiteId`; a site's list also includes
+project-wide goals. The dashboard takes a website and a 7-, 28- or 90-day
+window. Responses expose missing readings as null and include source coverage.
+
+| Path suffix | Methods | Access and result |
+| --- | --- | --- |
+| `/goals` | GET, POST | List definitions or create a scoped goal. |
+| `/goals/:id` | GET, PATCH | Read current evidence and progress, or edit the target, date, responsible member or status. |
+| `/measures` | GET, POST | List or record an optimization, optionally linked to a saved recommendation. |
+| `/measures/:id` | GET, PATCH | Read recorded milestones, or add implementation status, responsible member or authorized task link. |
+| `/measures/:id/task-proposal` | POST | Return the pending Work approval, or the existing linked task. |
+| `/measures/:id/assessments` | POST | Store an observed before-and-after measurement. |
+| `/automations` | GET, PUT | List or configure website-specific strategy schedules. |
+| `/reports` | GET | Read generated reports and signals from shared retained evidence. |
+| `/dashboard` | GET | Read the twelve Studio widget values with quality, source, units and timestamps. |
+
+Use `seo.read` to read and `seo.manage` to write. The goal detail measures
+progress on demand. A measured rank progresses toward a smaller number.
+Rates and visibility are represented as percentages in goals and assessments.
+The comparison evaluates equally long, disjoint windows before and after the
+implementation date in the source timezone. It preserves independent
+readings even when the delta cannot be calculated. Historic provider values
+require current access to the same source. Conversion assessments show
+site-level attribution.
+Work task creation and CMS publishing use their existing approval flows.
+
+Website-level endpoints use `/api/projects/:projectId/seo/websites/:websiteId`.
+Under `/strategy/content`, GET `/opportunities` and `/briefs` list candidates
+and briefs. GET `/briefs/:briefId` and `/briefs/:briefId/revisions/:version`
+retrieve current and historical documents. POST `/briefs` creates a brief,
+POST `/briefs/:briefId/revisions` appends a version, and PATCH
+`/briefs/:briefId/plan` schedules editorial review. GET `/cms/targets`
+resolves optional CMS targets. POST `/briefs/:briefId/cms` requests an exact
+CMS draft, revision or metadata handoff.
+
+GET `/analytics` reads Search Console totals, imported organic visits and
+mapped conversions with separate dates and coverage. GET and POST
+`/analytics/goals` read available destinations and save a mapping. DELETE
+`/analytics/goals/:mappingId` archives the mapping.

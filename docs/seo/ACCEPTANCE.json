@@ -157,58 +157,80 @@
     },
     {
       "id": "SEO-AP03-AC01",
-      "status": "planned",
-      "evidence": []
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md"
+      ]
     },
     {
       "id": "SEO-AP03-AC02",
-      "status": "planned",
-      "evidence": []
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md"
+      ]
     },
     {
       "id": "SEO-AP03-AC03",
-      "status": "planned",
-      "evidence": []
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md"
+      ]
     },
     {
       "id": "SEO-AP03-AC04",
-      "status": "planned",
-      "evidence": []
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md"
+      ]
     },
     {
       "id": "SEO-AP03-AC05",
-      "status": "planned",
-      "evidence": []
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md"
+      ]
     },
     {
       "id": "SEO-AP03-AC06",
-      "status": "planned",
-      "evidence": []
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md"
+      ]
     },
     {
       "id": "SEO-AP03-AC07",
-      "status": "planned",
-      "evidence": []
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md"
+      ]
     },
     {
       "id": "SEO-AP03-AC08",
-      "status": "planned",
-      "evidence": []
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md"
+      ]
     },
     {
       "id": "SEO-AP03-AC09",
-      "status": "planned",
-      "evidence": []
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md"
+      ]
     },
     {
       "id": "SEO-AP03-AC10",
-      "status": "planned",
-      "evidence": []
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md"
+      ]
     },
     {
       "id": "SEO-AP03-AC11",
-      "status": "planned",
-      "evidence": []
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md"
+      ]
     },
     {
       "id": "SEO-AP04-AC01",
@@ -296,6 +318,38 @@
     },
     {
       "id": "SEO-AP02-LIVE-MCP",
+      "status": "blocked",
+      "evidence": [
+        "MCP.md",
+        "DEPLOYMENT.md"
+      ]
+    },
+    {
+      "id": "SEO-AP03-LIVE-PROVIDER",
+      "status": "blocked",
+      "evidence": [
+        "PROVIDERS.md",
+        "DEPLOYMENT.md"
+      ]
+    },
+    {
+      "id": "SEO-AP03-LIVE-CMS",
+      "status": "blocked",
+      "evidence": [
+        "SECURITY.md",
+        "DEPLOYMENT.md"
+      ]
+    },
+    {
+      "id": "SEO-AP03-LIVE-MODEL",
+      "status": "blocked",
+      "evidence": [
+        "MCP.md",
+        "DEPLOYMENT.md"
+      ]
+    },
+    {
+      "id": "SEO-AP03-LIVE-MCP",
       "status": "blocked",
       "evidence": [
         "MCP.md",

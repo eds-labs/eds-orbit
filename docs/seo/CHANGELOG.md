@@ -14,3 +14,12 @@
 - Added metered SERP analysis, competitive research, managed proposals and keyword gaps.
 - Added CMS-independent page inventory, evidence-backed recommendations and topic grouping.
 - Added corresponding Orbit views, owner decisions and agent capabilities.
+
+## SEO-AP03
+
+- Added measurable SEO goals, a versioned editorial pipeline and separately
+  governed Work and CMS handoffs.
+- Added organic outcome reports, reusable goal mappings and comparable before
+  and after measurements.
+- Added SEO scheduling and strategy capabilities for MCP and Configured Agents.
+- Registered the twelve strategy widgets in the shared Orbit Studio catalog.

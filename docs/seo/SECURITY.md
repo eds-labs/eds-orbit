@@ -49,3 +49,26 @@ Saved Google visibility and content observations require current access
 verification. Raw provider payloads remain inside the regular product
 surface. Assistant and MCP projections constrain bounds and instructions,
 and grouping applications preserve existing assignments.
+
+## AP03 strategy and handoffs
+
+The application's database role is subject to forced project RLS for all eight
+AP03 tables. The migration adds composite tenant foreign keys and restricted
+grants. Revision, measure event and report writes are append-only under that
+role. User-supplied member, website, keyword, cluster and task references are
+checked inside the active project. Direct URLs are constrained to the selected
+website's origin and path scope.
+
+Stored Search Console evidence is returned after a current provider property
+and credential check. Organic goal data requires the configured analytics
+connection and imported organic attribution. Historical assessments apply
+those checks again to the saved source identity. Query-derived readings also
+respect the current keyword retention window. Reports visible to project
+members contain shared SEO facts plus coverage and source status. They
+exclude the approving owner's restricted Search Console totals.
+
+CMS handoff pins the brief version and exact target in an owner-reviewed
+ActionRequest. The queued CMS worker receives a draft-only tool allowlist.
+The Work handoff pins the selected measure and reuses an existing Work task
+already attached to its recommendation. Expiry, stale versions and loss
+of authority stop deferred execution.

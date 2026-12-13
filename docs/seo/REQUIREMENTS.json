@@ -5696,14 +5696,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -5713,15 +5717,21 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
-      "knownLimitations": []
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
+      "knownLimitations": [
+        "Project search aggregation counts each canonical property once. Overlapping properties withhold the project total."
+      ]
     },
     {
       "id": "SEO-AP03-A03",
@@ -5730,14 +5740,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -5747,15 +5761,21 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
-      "knownLimitations": []
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
+      "knownLimitations": [
+        "Market readings use one comparable stored rank context. Market-level organic click totals are unavailable in retained Search Console property totals."
+      ]
     },
     {
       "id": "SEO-AP03-A05",
@@ -5764,14 +5784,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -5781,14 +5805,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -5798,15 +5826,21 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
-      "knownLimitations": []
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
+      "knownLimitations": [
+        "Landing-page search totals require an exact saved snapshot. A page ranking requires its observed URL."
+      ]
     },
     {
       "id": "SEO-AP03-A08",
@@ -5815,14 +5849,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -5832,14 +5870,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -5849,15 +5891,21 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
-      "knownLimitations": []
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
+      "knownLimitations": [
+        "Visibility is the percentage of usable tracked results with an observed position in one comparable context."
+      ]
     },
     {
       "id": "SEO-AP03-A11",
@@ -5866,15 +5914,21 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
-      "knownLimitations": []
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
+      "knownLimitations": [
+        "Mean rank uses tracked observations from one market, device, location and depth context."
+      ]
     },
     {
       "id": "SEO-AP03-A12",
@@ -5883,14 +5937,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -5900,14 +5958,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -5917,14 +5979,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -5934,14 +6000,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -5951,14 +6021,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -5968,14 +6042,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -5985,14 +6063,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6002,14 +6084,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6019,15 +6105,21 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
-      "knownLimitations": []
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
+      "knownLimitations": [
+        "A gap reflects bounded SEO inventory evidence and the absence of a retained assignment."
+      ]
     },
     {
       "id": "SEO-AP03-B04",
@@ -6036,14 +6128,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6053,14 +6149,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6070,14 +6170,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6087,14 +6191,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6104,14 +6212,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6121,14 +6233,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6138,14 +6254,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6155,14 +6275,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6172,14 +6296,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6189,14 +6317,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6206,14 +6338,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6223,14 +6359,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6240,14 +6380,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6257,14 +6401,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6274,14 +6422,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6291,14 +6443,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6308,14 +6464,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6325,14 +6485,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6342,14 +6506,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6359,14 +6527,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6376,14 +6548,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6393,14 +6569,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6410,14 +6590,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6427,14 +6611,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6444,14 +6632,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6461,14 +6653,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "DATA_MODEL.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6478,14 +6674,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "MCP.md",
+        "SECURITY.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6495,14 +6695,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "MCP.md",
+        "SECURITY.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6512,14 +6716,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "MCP.md",
+        "SECURITY.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6529,14 +6737,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "MCP.md",
+        "SECURITY.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6546,14 +6758,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "MCP.md",
+        "SECURITY.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6563,14 +6779,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "MCP.md",
+        "SECURITY.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6580,14 +6800,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "MCP.md",
+        "SECURITY.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6597,15 +6821,21 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
-      "knownLimitations": []
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "MCP.md",
+        "SECURITY.md"
+      ],
+      "knownLimitations": [
+        "The brief date is an editorial plan. CMS publication uses the existing CMS approval schedule."
+      ]
     },
     {
       "id": "SEO-AP03-C09",
@@ -6614,14 +6844,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "MCP.md",
+        "SECURITY.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6631,15 +6865,21 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
-      "knownLimitations": []
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "MCP.md",
+        "SECURITY.md"
+      ],
+      "knownLimitations": [
+        "The drill-down uses the current authorized published URL and imported landing-page evidence."
+      ]
     },
     {
       "id": "SEO-AP03-C11",
@@ -6648,14 +6888,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "MCP.md",
+        "SECURITY.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6665,14 +6909,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "MCP.md",
+        "SECURITY.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6682,14 +6930,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "MCP.md",
+        "SECURITY.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6699,14 +6951,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "MCP.md",
+        "SECURITY.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6716,14 +6972,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "PROVIDERS.md",
+        "API.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6733,14 +6993,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "PROVIDERS.md",
+        "API.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6750,15 +7014,21 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
-      "knownLimitations": []
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "PROVIDERS.md",
+        "API.md"
+      ],
+      "knownLimitations": [
+        "Search Console landing pages use the exact retained period and a bounded top-100 snapshot."
+      ]
     },
     {
       "id": "SEO-AP03-D04",
@@ -6767,14 +7037,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "PROVIDERS.md",
+        "API.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6784,14 +7058,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "PROVIDERS.md",
+        "API.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6801,14 +7079,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "PROVIDERS.md",
+        "API.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6818,14 +7100,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "PROVIDERS.md",
+        "API.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6835,14 +7121,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "PROVIDERS.md",
+        "API.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6852,14 +7142,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "PROVIDERS.md",
+        "API.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6869,14 +7163,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "PROVIDERS.md",
+        "API.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6886,15 +7184,21 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
-      "knownLimitations": []
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "PROVIDERS.md",
+        "API.md"
+      ],
+      "knownLimitations": [
+        "An entry URL is a business reference. Matomo conversions are attributed to the site-level goal."
+      ]
     },
     {
       "id": "SEO-AP03-D12",
@@ -6903,14 +7207,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "PROVIDERS.md",
+        "API.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6920,14 +7228,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "PROVIDERS.md",
+        "API.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6937,14 +7249,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "PROVIDERS.md",
+        "API.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6954,14 +7270,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "PROVIDERS.md",
+        "API.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6971,14 +7291,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "PROVIDERS.md",
+        "API.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -6988,14 +7312,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "PROVIDERS.md",
+        "API.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7005,14 +7333,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "SECURITY.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7022,14 +7354,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "SECURITY.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7039,14 +7375,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "SECURITY.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7056,14 +7396,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "SECURITY.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7073,14 +7417,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "SECURITY.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7090,14 +7438,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "SECURITY.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7107,14 +7459,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "SECURITY.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7124,14 +7480,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "SECURITY.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7141,14 +7501,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "SECURITY.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7158,14 +7522,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "SECURITY.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7175,14 +7543,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "SECURITY.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7192,14 +7564,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "SECURITY.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7209,14 +7585,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "SECURITY.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7226,14 +7606,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "SECURITY.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7243,14 +7627,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "SECURITY.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7260,14 +7648,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "SECURITY.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7277,14 +7669,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "SECURITY.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7294,14 +7690,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "SECURITY.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7311,14 +7711,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "API.md",
+        "SECURITY.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7328,14 +7732,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "AUTOMATION.md",
+        "MCP.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7345,14 +7753,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "AUTOMATION.md",
+        "MCP.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7362,14 +7774,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "AUTOMATION.md",
+        "MCP.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7379,15 +7795,21 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
-      "knownLimitations": []
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "AUTOMATION.md",
+        "MCP.md"
+      ],
+      "knownLimitations": [
+        "The default is a 720-hour interval. The project owner can choose a different interval."
+      ]
     },
     {
       "id": "SEO-AP03-F05",
@@ -7396,14 +7818,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "AUTOMATION.md",
+        "MCP.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7413,14 +7839,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "AUTOMATION.md",
+        "MCP.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7430,14 +7860,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "AUTOMATION.md",
+        "MCP.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7447,14 +7881,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "AUTOMATION.md",
+        "MCP.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7464,14 +7902,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "AUTOMATION.md",
+        "MCP.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7481,14 +7923,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "AUTOMATION.md",
+        "MCP.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7498,14 +7944,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "AUTOMATION.md",
+        "MCP.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7515,14 +7965,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "AUTOMATION.md",
+        "MCP.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7532,14 +7986,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "AUTOMATION.md",
+        "MCP.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7549,15 +8007,21 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
-      "knownLimitations": []
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "AUTOMATION.md",
+        "MCP.md"
+      ],
+      "knownLimitations": [
+        "Automatic comparisons use up to three site-wide measures per slot. Page or query measures await retained scoped evidence."
+      ]
     },
     {
       "id": "SEO-AP03-F15",
@@ -7566,14 +8030,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "AUTOMATION.md",
+        "MCP.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7583,14 +8051,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "AUTOMATION.md",
+        "MCP.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7600,15 +8072,21 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
-      "knownLimitations": []
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "AUTOMATION.md",
+        "MCP.md"
+      ],
+      "knownLimitations": [
+        "Local capability and approval fixtures are synthetic. Live model output has separate acceptance."
+      ]
     },
     {
       "id": "SEO-AP03-F18",
@@ -7617,15 +8095,21 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
-      "knownLimitations": []
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "AUTOMATION.md",
+        "MCP.md"
+      ],
+      "knownLimitations": [
+        "Deterministic scheduling has zero paid provider and model budget. Existing Configured Agent limits govern model-backed interpretation."
+      ]
     },
     {
       "id": "SEO-AP03-F19",
@@ -7634,14 +8118,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "AUTOMATION.md",
+        "MCP.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7651,14 +8139,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "AUTOMATION.md",
+        "MCP.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7668,14 +8160,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "../ORBIT_STUDIO.md",
+        "API.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7685,14 +8181,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "../ORBIT_STUDIO.md",
+        "API.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7702,14 +8202,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "../ORBIT_STUDIO.md",
+        "API.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7719,14 +8223,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "../ORBIT_STUDIO.md",
+        "API.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7736,14 +8244,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "../ORBIT_STUDIO.md",
+        "API.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7753,14 +8265,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "../ORBIT_STUDIO.md",
+        "API.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7770,14 +8286,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "../ORBIT_STUDIO.md",
+        "API.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7787,14 +8307,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "../ORBIT_STUDIO.md",
+        "API.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7804,14 +8328,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "../ORBIT_STUDIO.md",
+        "API.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7821,14 +8349,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "../ORBIT_STUDIO.md",
+        "API.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7838,14 +8370,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "../ORBIT_STUDIO.md",
+        "API.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7855,14 +8391,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "../ORBIT_STUDIO.md",
+        "API.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7872,15 +8412,21 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
-      "knownLimitations": []
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "../ORBIT_STUDIO.md",
+        "API.md"
+      ],
+      "knownLimitations": [
+        "Settled provider usage is shown only in the native SEO owner view."
+      ]
     },
     {
       "id": "SEO-AP03-G14",
@@ -7889,14 +8435,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "../ORBIT_STUDIO.md",
+        "API.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7906,14 +8456,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "not_applicable",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "../ORBIT_STUDIO.md",
+        "API.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7923,14 +8477,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "MCP.md",
+        "SECURITY.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7940,14 +8498,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "MCP.md",
+        "SECURITY.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7957,14 +8519,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "MCP.md",
+        "SECURITY.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7974,14 +8540,18 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md",
+        "MCP.md",
+        "SECURITY.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -7991,14 +8561,16 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -8008,14 +8580,16 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -8025,14 +8599,16 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -8042,14 +8618,16 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -8059,14 +8637,16 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -8076,14 +8656,16 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -8093,14 +8675,16 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -8110,14 +8694,16 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -8127,14 +8713,16 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -8144,14 +8732,16 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -8161,14 +8751,16 @@
       "dependencies": [
         "SEO-AP02"
       ],
-      "database": "planned",
-      "backend": "planned",
-      "frontend": "planned",
-      "worker": "planned",
-      "mcp": "planned",
-      "tests": "planned",
-      "implementation": "planned",
-      "evidence": [],
+      "database": "verified",
+      "backend": "verified",
+      "frontend": "verified",
+      "worker": "verified",
+      "mcp": "verified",
+      "tests": "verified",
+      "implementation": "verified",
+      "evidence": [
+        "evidence/SEO_AP03.md"
+      ],
       "knownLimitations": []
     },
     {
@@ -10667,7 +11259,8 @@
       ],
       "evidence": [
         "ARCHITECTURE.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -10688,7 +11281,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "not_applicable",
+          "worker": "verified",
+          "mcp": "not_applicable",
+          "tests": "not_applicable",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -10707,7 +11306,8 @@
       ],
       "evidence": [
         "ARCHITECTURE.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -10728,7 +11328,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "not_applicable",
+          "worker": "verified",
+          "mcp": "not_applicable",
+          "tests": "not_applicable",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -10747,7 +11353,8 @@
       ],
       "evidence": [
         "ARCHITECTURE.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -10768,7 +11375,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "not_applicable",
+          "worker": "verified",
+          "mcp": "not_applicable",
+          "tests": "not_applicable",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -10787,7 +11400,8 @@
       ],
       "evidence": [
         "ARCHITECTURE.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -10808,7 +11422,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "not_applicable",
+          "worker": "verified",
+          "mcp": "not_applicable",
+          "tests": "not_applicable",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -10827,7 +11447,8 @@
       ],
       "evidence": [
         "ARCHITECTURE.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -10848,7 +11469,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "not_applicable",
+          "worker": "verified",
+          "mcp": "not_applicable",
+          "tests": "not_applicable",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -10867,7 +11494,8 @@
       ],
       "evidence": [
         "ARCHITECTURE.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -10888,7 +11516,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "not_applicable",
+          "worker": "verified",
+          "mcp": "not_applicable",
+          "tests": "not_applicable",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -10907,7 +11541,8 @@
       ],
       "evidence": [
         "ARCHITECTURE.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -10928,7 +11563,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "not_applicable",
+          "worker": "verified",
+          "mcp": "not_applicable",
+          "tests": "not_applicable",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -10947,7 +11588,8 @@
       ],
       "evidence": [
         "ARCHITECTURE.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -10968,7 +11610,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "not_applicable",
+          "worker": "verified",
+          "mcp": "not_applicable",
+          "tests": "not_applicable",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -10987,7 +11635,8 @@
       ],
       "evidence": [
         "SECURITY.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -11008,7 +11657,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "not_applicable",
+          "worker": "verified",
+          "mcp": "verified",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -11027,7 +11682,8 @@
       ],
       "evidence": [
         "SECURITY.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -11048,7 +11704,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "not_applicable",
+          "worker": "verified",
+          "mcp": "verified",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -11067,7 +11729,8 @@
       ],
       "evidence": [
         "SECURITY.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -11088,7 +11751,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "not_applicable",
+          "worker": "verified",
+          "mcp": "verified",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -11107,7 +11776,8 @@
       ],
       "evidence": [
         "SECURITY.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -11128,7 +11798,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "not_applicable",
+          "worker": "verified",
+          "mcp": "verified",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -11147,7 +11823,8 @@
       ],
       "evidence": [
         "SECURITY.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -11168,7 +11845,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "not_applicable",
+          "worker": "verified",
+          "mcp": "verified",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -11187,7 +11870,8 @@
       ],
       "evidence": [
         "SECURITY.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -11208,7 +11892,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "not_applicable",
+          "worker": "verified",
+          "mcp": "verified",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -11227,7 +11917,8 @@
       ],
       "evidence": [
         "SECURITY.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -11248,7 +11939,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "not_applicable",
+          "worker": "verified",
+          "mcp": "verified",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -11267,7 +11964,8 @@
       ],
       "evidence": [
         "SECURITY.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -11288,7 +11986,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "not_applicable",
+          "worker": "verified",
+          "mcp": "verified",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -11307,7 +12011,8 @@
       ],
       "evidence": [
         "SECURITY.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -11328,7 +12033,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "not_applicable",
+          "worker": "verified",
+          "mcp": "verified",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -11347,7 +12058,8 @@
       ],
       "evidence": [
         "SECURITY.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -11368,7 +12080,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "not_applicable",
+          "worker": "verified",
+          "mcp": "verified",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -11387,7 +12105,8 @@
       ],
       "evidence": [
         "DATA_MODEL.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -11408,7 +12127,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "worker": "not_applicable",
+          "mcp": "verified",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -11427,7 +12152,8 @@
       ],
       "evidence": [
         "DATA_MODEL.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -11448,7 +12174,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "worker": "not_applicable",
+          "mcp": "verified",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -11467,7 +12199,8 @@
       ],
       "evidence": [
         "DATA_MODEL.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -11488,7 +12221,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "worker": "not_applicable",
+          "mcp": "verified",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -11507,7 +12246,8 @@
       ],
       "evidence": [
         "DATA_MODEL.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -11528,7 +12268,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "worker": "not_applicable",
+          "mcp": "verified",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -11547,7 +12293,8 @@
       ],
       "evidence": [
         "DATA_MODEL.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -11568,7 +12315,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "worker": "not_applicable",
+          "mcp": "verified",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -11587,7 +12340,8 @@
       ],
       "evidence": [
         "DATA_MODEL.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -11608,7 +12362,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "worker": "not_applicable",
+          "mcp": "verified",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -11627,7 +12387,8 @@
       ],
       "evidence": [
         "DATA_MODEL.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -11648,7 +12409,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "worker": "not_applicable",
+          "mcp": "verified",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -11667,7 +12434,8 @@
       ],
       "evidence": [
         "DATA_MODEL.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -11688,7 +12456,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "worker": "not_applicable",
+          "mcp": "verified",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -11707,7 +12481,8 @@
       ],
       "evidence": [
         "DATA_MODEL.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -11728,7 +12503,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "worker": "not_applicable",
+          "mcp": "verified",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -11747,7 +12528,8 @@
       ],
       "evidence": [
         "evidence/SEO_AP01.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -11768,7 +12550,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "not_applicable",
+          "backend": "not_applicable",
+          "frontend": "verified",
+          "worker": "not_applicable",
+          "mcp": "not_applicable",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -11787,7 +12575,8 @@
       ],
       "evidence": [
         "evidence/SEO_AP01.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -11808,7 +12597,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "not_applicable",
+          "backend": "not_applicable",
+          "frontend": "verified",
+          "worker": "not_applicable",
+          "mcp": "not_applicable",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -11827,7 +12622,8 @@
       ],
       "evidence": [
         "evidence/SEO_AP01.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -11848,7 +12644,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "not_applicable",
+          "backend": "not_applicable",
+          "frontend": "verified",
+          "worker": "not_applicable",
+          "mcp": "not_applicable",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -11867,7 +12669,8 @@
       ],
       "evidence": [
         "evidence/SEO_AP01.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -11888,7 +12691,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "not_applicable",
+          "backend": "not_applicable",
+          "frontend": "verified",
+          "worker": "not_applicable",
+          "mcp": "not_applicable",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -11907,7 +12716,8 @@
       ],
       "evidence": [
         "evidence/SEO_AP01.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -11928,7 +12738,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "not_applicable",
+          "backend": "not_applicable",
+          "frontend": "verified",
+          "worker": "not_applicable",
+          "mcp": "not_applicable",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -11947,7 +12763,8 @@
       ],
       "evidence": [
         "evidence/SEO_AP01.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -11968,7 +12785,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "not_applicable",
+          "backend": "not_applicable",
+          "frontend": "verified",
+          "worker": "not_applicable",
+          "mcp": "not_applicable",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -11987,7 +12810,8 @@
       ],
       "evidence": [
         "evidence/SEO_AP01.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -12008,7 +12832,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "not_applicable",
+          "backend": "not_applicable",
+          "frontend": "verified",
+          "worker": "not_applicable",
+          "mcp": "not_applicable",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -12027,7 +12857,8 @@
       ],
       "evidence": [
         "evidence/SEO_AP01.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -12048,7 +12879,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "not_applicable",
+          "backend": "not_applicable",
+          "frontend": "verified",
+          "worker": "not_applicable",
+          "mcp": "not_applicable",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -12067,7 +12904,8 @@
       ],
       "evidence": [
         "evidence/SEO_AP01.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -12088,7 +12926,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "not_applicable",
+          "backend": "not_applicable",
+          "frontend": "verified",
+          "worker": "not_applicable",
+          "mcp": "not_applicable",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -12107,7 +12951,8 @@
       ],
       "evidence": [
         "evidence/SEO_AP01.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -12128,7 +12973,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "not_applicable",
+          "backend": "not_applicable",
+          "frontend": "verified",
+          "worker": "not_applicable",
+          "mcp": "not_applicable",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -12147,7 +12998,8 @@
       ],
       "evidence": [
         "evidence/SEO_AP01.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -12168,7 +13020,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "not_applicable",
+          "backend": "not_applicable",
+          "frontend": "verified",
+          "worker": "not_applicable",
+          "mcp": "not_applicable",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -12187,7 +13045,8 @@
       ],
       "evidence": [
         "evidence/SEO_AP01.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -12208,7 +13067,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "not_applicable",
+          "backend": "not_applicable",
+          "frontend": "verified",
+          "worker": "not_applicable",
+          "mcp": "not_applicable",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -12227,7 +13092,8 @@
       ],
       "evidence": [
         "MCP.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -12248,7 +13114,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "not_applicable",
+          "backend": "verified",
+          "frontend": "not_applicable",
+          "worker": "verified",
+          "mcp": "verified",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -12267,7 +13139,8 @@
       ],
       "evidence": [
         "MCP.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -12288,7 +13161,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "not_applicable",
+          "backend": "verified",
+          "frontend": "not_applicable",
+          "worker": "verified",
+          "mcp": "verified",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -12307,7 +13186,8 @@
       ],
       "evidence": [
         "MCP.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -12328,7 +13208,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "not_applicable",
+          "backend": "verified",
+          "frontend": "not_applicable",
+          "worker": "verified",
+          "mcp": "verified",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -12347,7 +13233,8 @@
       ],
       "evidence": [
         "MCP.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -12368,7 +13255,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "not_applicable",
+          "backend": "verified",
+          "frontend": "not_applicable",
+          "worker": "verified",
+          "mcp": "verified",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -12387,7 +13280,8 @@
       ],
       "evidence": [
         "MCP.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -12408,7 +13302,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "not_applicable",
+          "backend": "verified",
+          "frontend": "not_applicable",
+          "worker": "verified",
+          "mcp": "verified",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -12427,7 +13327,8 @@
       ],
       "evidence": [
         "MCP.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -12448,7 +13349,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "not_applicable",
+          "backend": "verified",
+          "frontend": "not_applicable",
+          "worker": "verified",
+          "mcp": "verified",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -12467,7 +13374,8 @@
       ],
       "evidence": [
         "MCP.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -12488,7 +13396,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "not_applicable",
+          "backend": "verified",
+          "frontend": "not_applicable",
+          "worker": "verified",
+          "mcp": "verified",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -12507,7 +13421,8 @@
       ],
       "evidence": [
         "MCP.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -12528,7 +13443,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "not_applicable",
+          "backend": "verified",
+          "frontend": "not_applicable",
+          "worker": "verified",
+          "mcp": "verified",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -12547,7 +13468,8 @@
       ],
       "evidence": [
         "MCP.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -12568,7 +13490,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "not_applicable",
+          "backend": "verified",
+          "frontend": "not_applicable",
+          "worker": "verified",
+          "mcp": "verified",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -12587,7 +13515,8 @@
       ],
       "evidence": [
         "MCP.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -12608,7 +13537,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "not_applicable",
+          "backend": "verified",
+          "frontend": "not_applicable",
+          "worker": "verified",
+          "mcp": "verified",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -12627,7 +13562,8 @@
       ],
       "evidence": [
         "evidence/SEO_AP01.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -12648,7 +13584,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "not_applicable",
+          "backend": "not_applicable",
+          "frontend": "not_applicable",
+          "worker": "not_applicable",
+          "mcp": "not_applicable",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -12667,7 +13609,8 @@
       ],
       "evidence": [
         "evidence/SEO_AP01.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -12688,7 +13631,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "not_applicable",
+          "backend": "not_applicable",
+          "frontend": "not_applicable",
+          "worker": "not_applicable",
+          "mcp": "not_applicable",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -12707,7 +13656,8 @@
       ],
       "evidence": [
         "evidence/SEO_AP01.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -12728,7 +13678,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "not_applicable",
+          "backend": "not_applicable",
+          "frontend": "not_applicable",
+          "worker": "not_applicable",
+          "mcp": "not_applicable",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -12747,7 +13703,8 @@
       ],
       "evidence": [
         "evidence/SEO_AP01.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -12768,7 +13725,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "not_applicable",
+          "backend": "not_applicable",
+          "frontend": "not_applicable",
+          "worker": "not_applicable",
+          "mcp": "not_applicable",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -12787,7 +13750,8 @@
       ],
       "evidence": [
         "evidence/SEO_AP01.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -12808,7 +13772,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "not_applicable",
+          "backend": "not_applicable",
+          "frontend": "not_applicable",
+          "worker": "not_applicable",
+          "mcp": "not_applicable",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -12827,7 +13797,8 @@
       ],
       "evidence": [
         "evidence/SEO_AP01.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -12848,7 +13819,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "not_applicable",
+          "backend": "not_applicable",
+          "frontend": "not_applicable",
+          "worker": "not_applicable",
+          "mcp": "not_applicable",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -12867,7 +13844,8 @@
       ],
       "evidence": [
         "evidence/SEO_AP01.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -12888,7 +13866,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "not_applicable",
+          "backend": "not_applicable",
+          "frontend": "not_applicable",
+          "worker": "not_applicable",
+          "mcp": "not_applicable",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -12907,7 +13891,8 @@
       ],
       "evidence": [
         "evidence/SEO_AP01.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -12928,7 +13913,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "not_applicable",
+          "backend": "not_applicable",
+          "frontend": "not_applicable",
+          "worker": "not_applicable",
+          "mcp": "not_applicable",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -12947,7 +13938,8 @@
       ],
       "evidence": [
         "evidence/SEO_AP01.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -12968,7 +13960,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "not_applicable",
+          "backend": "not_applicable",
+          "frontend": "not_applicable",
+          "worker": "not_applicable",
+          "mcp": "not_applicable",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -12987,7 +13985,8 @@
       ],
       "evidence": [
         "evidence/SEO_AP01.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -13008,7 +14007,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "not_applicable",
+          "backend": "not_applicable",
+          "frontend": "not_applicable",
+          "worker": "not_applicable",
+          "mcp": "not_applicable",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -13027,7 +14032,8 @@
       ],
       "evidence": [
         "evidence/SEO_AP01.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -13048,7 +14054,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "not_applicable",
+          "backend": "not_applicable",
+          "frontend": "not_applicable",
+          "worker": "not_applicable",
+          "mcp": "not_applicable",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"
@@ -13067,7 +14079,8 @@
       ],
       "evidence": [
         "evidence/SEO_AP01.md",
-        "evidence/SEO_AP02.md"
+        "evidence/SEO_AP02.md",
+        "evidence/SEO_AP03.md"
       ],
       "implementation": {
         "SEO-AP01": {
@@ -13088,7 +14101,13 @@
           "status": "verified"
         },
         "SEO-AP03": {
-          "status": "planned"
+          "database": "not_applicable",
+          "backend": "not_applicable",
+          "frontend": "not_applicable",
+          "worker": "not_applicable",
+          "mcp": "not_applicable",
+          "tests": "verified",
+          "status": "verified"
         },
         "SEO-AP04": {
           "status": "planned"

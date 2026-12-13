@@ -74,3 +74,27 @@ averages and external ranking observations keep separate data contracts.
 AP02 joins authorized inventory sources on native URLs and preserves
 metadata provenance. Audit-derived entries follow existing SEO audit
 retention. Removing a manual entry removes only its manual source.
+
+## AP03 strategy and outcomes
+
+Migration `202612130006_seo_strategy` adds eight project-scoped models.
+Migration `202612130007_seo_automation_version` adds an automation generation
+that invalidates queued work after a settings change.
+
+| Models | Purpose |
+| --- | --- |
+| `SeoStrategyGoal` | Period, metric, baseline, target, responsible member and one scope. Optionally binds to a website, market, keyword, cluster, landing page or mapped conversion. |
+| `SeoContentBrief`, `SeoContentBriefRevision` | Website-scoped editorial identity, plan, current version and immutable brief versions. |
+| `SeoConversionGoalMapping` | Reusable mapping from an active provider connection, site and external goal to a business category. Supports archive and an optional entry URL reference. |
+| `SeoStrategyMeasure`, `SeoStrategyMeasureEvent` | Recommendation and Work references, state transitions and immutable assessment snapshots. |
+| `SeoStrategyAutomation`, `SeoStrategyReport` | Opt-in schedule by website and kind, owner and notification policy, and one immutable output per due slot. |
+
+Composite project and website references use cascade deletion at tenant
+teardown. Runtime roles can insert and read history. Brief, goal, mapping,
+measure and automation state support scoped updates. Dates are source-calendar
+labels. Search Console property totals use its Pacific day labels, while
+ranking observation periods use UTC and analytics declares its provider
+timezone. A missing day is preserved as missing. Ranking progress uses one
+comparable tracking context, with the most recent observation per tracked term. Landing-page rank requires the
+actual observed URL. Project search totals deduplicate equivalent properties
+and withhold aggregate values where different properties overlap.

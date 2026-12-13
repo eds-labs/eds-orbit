@@ -56,10 +56,38 @@
       }
     },
     "SEO-AP03": {
-      "status": "planned",
+      "status": "verified",
+      "verificationScope": "local",
       "dependsOn": [
         "SEO-AP02"
-      ]
+      ],
+      "base": "19a007c2",
+      "evidence": "evidence/SEO_AP03.md",
+      "implementationCommit": "3824523c",
+      "localChecks": [
+        "lint",
+        "typecheck",
+        "build",
+        "focused_tests",
+        "chromium",
+        "webkit",
+        "compose",
+        "integrated_browser_smoke",
+        "rls",
+        "access_matrix"
+      ],
+      "focusedTests": {
+        "passed": 360,
+        "suites": 40
+      },
+      "browserChecks": {
+        "chromium": 30,
+        "webkit": 6
+      },
+      "externalAcceptance": {
+        "status": "blocked",
+        "reason": "Requires authorized live Search Console and Matomo evidence, a CMS draft and model run, and renewed live MCP consent."
+      }
     },
     "SEO-AP04": {
       "status": "planned",

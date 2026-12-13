@@ -58,3 +58,34 @@ another vendor request. Failed local attempts cool down for five minutes so
 other pending results can be processed. Optional notice delivery cannot reset confirmed
 settlement or a decision to block a run. Paid amounts are visible to SEO
 managers in native research and MCP.
+
+## AP03 schedules and configured agents
+
+The project owner can enable a schedule per website and report type. Daily
+and weekly summaries default to 24 and 168 hours, and monthly strategy to 720
+hours. The owner can specify a 1–2160 hour interval and a minimum signal
+threshold. Reports are read-only analyses from retained research and project
+evidence. The schedule itself authorizes zero provider spend and zero model spend.
+
+The project scheduler queues one job for the latest due slot and skips a
+backlog of obsolete slots. The worker revalidates the owner, active website,
+license, pause state and schedule generation before reading evidence and
+before committing. Disabling and re-enabling a schedule invalidates jobs
+created by the earlier configuration.
+The report key protects repeated delivery. Signal notifications are suppressible
+and unchanged signals are deduplicated. Operations records and in-app
+notifications report newly detected source-connection problems. Signal
+families cover rank loss, opportunity, competition, technical findings,
+content candidates and follow-up on implemented measures.
+
+Follow-up can measure up to three eligible site-wide optimizations per slot
+over seven days on each side of the implementation day. Page- and query-scoped
+measures remain in the follow-up list until their exact retained windows can
+be evaluated. The report and measurement record retain evidence and scope.
+
+Configured Agents use the registered SEO reads and approval proposals.
+A scheduled configured agent may suggest a landing-page refresh, propose
+a brief, propose a Work task, or request a CMS draft. Model spend, tool
+selection, user rights and limits are enforced by its existing configuration.
+An exact owner approval precedes any CMS work order. The publishing decision
+uses the existing CMS release process.

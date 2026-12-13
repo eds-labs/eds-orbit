@@ -50,3 +50,17 @@ research. Current SEO tests include the native workflow, module enforcement,
 MCP tools, OAuth, retention, recommendations, technical audits and saved reports.
 The AP01 acceptance adds cross-project cost admission and live-shaped provider
 contract fixtures with controlled data.
+
+## AP03 strategy
+
+The SEO module owns goals, brief revision history, mappings, optimization
+events and strategy reports. Work is integrated through registered links
+and its existing handoff. CMS uses its existing draft editor, work order
+execution, translation grouping and release flow. Marketing contributes
+Matomo through the optional organic analytics adapter. These connections
+are resolved from the module registry and checked in the caller's project.
+
+Orbit Studio owns the layout and registration for all twelve widgets. Its
+scope selector binds the data read to the chosen SEO website. The native
+SEO strategy views share the same scoped API and access checks as the widget
+read. The worker uses the durable job and scheduler infrastructure.

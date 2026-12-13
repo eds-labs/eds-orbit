@@ -97,3 +97,25 @@ AP01 budget and settlement controls.
 Topic grouping can use local semantic evidence and matched SERP evidence or
 an existing authorized Orbit Assistant/agent model run. Applying a suggestion
 requires a real owner action and preserves established manual assignments.
+
+## AP03 capabilities
+
+`orbit:seo.read` covers strategy goals and measured progress, measures and
+their assessment history, automation state, reports, widgets, the content
+pipeline, saved versions and aggregated organic analytics. CMS target reads
+also require CMS consent and permissions. Provider usage amounts stay in
+the native owner view.
+
+`orbit:seo.write` covers approved proposals for goals, conversion mappings,
+brief creation and revision, measures, measurements and schedules. A linked
+Work task also needs Work scope. A CMS handoff also needs CMS scope and a
+current eligible target. Tool responses distinguish pending approvals from
+executed work. The exact action package and idempotency key apply to both
+MCP and Configured Agents. Owners review CMS drafts and releases using the
+existing CMS interfaces.
+
+The existing configured Marketing Analytics capability
+`marketing_analytics_seo_evidence` uses the active assignment and current
+confirming Marketing owner. It validates both module allowlists and current
+source permissions and returns temporary aggregate evidence to the run.
+Marketing assignment data and general metrics remain in their existing stores.
