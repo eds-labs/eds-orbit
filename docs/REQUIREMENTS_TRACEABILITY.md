@@ -1257,3 +1257,10 @@ The [machine-readable SEO requirement matrix](seo/REQUIREMENTS.json) and
 implementations and evidence. AP01 evidence includes provider fixtures, real
 database roles, budget concurrency, Orbit approval, MCP consent and browser
 workflows. See the [AP01 validation report](seo/evidence/SEO_AP01.md).
+
+## SEO AP02 Research and Competitive Intelligence
+
+The [AP02 evidence record](seo/evidence/SEO_AP02.md) links authorized tracking,
+competitive research, topic grouping, inventory and recommendations to the
+[SEO requirement matrix](seo/REQUIREMENTS.json) and
+[acceptance criteria](seo/ACCEPTANCE.json).

@@ -87,53 +87,73 @@
     },
     {
       "id": "SEO-AP02-AC01",
-      "status": "planned",
-      "evidence": []
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP02.md"
+      ]
     },
     {
       "id": "SEO-AP02-AC02",
-      "status": "planned",
-      "evidence": []
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP02.md"
+      ]
     },
     {
       "id": "SEO-AP02-AC03",
-      "status": "planned",
-      "evidence": []
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP02.md"
+      ]
     },
     {
       "id": "SEO-AP02-AC04",
-      "status": "planned",
-      "evidence": []
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP02.md"
+      ]
     },
     {
       "id": "SEO-AP02-AC05",
-      "status": "planned",
-      "evidence": []
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP02.md"
+      ]
     },
     {
       "id": "SEO-AP02-AC06",
-      "status": "planned",
-      "evidence": []
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP02.md"
+      ]
     },
     {
       "id": "SEO-AP02-AC07",
-      "status": "planned",
-      "evidence": []
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP02.md"
+      ]
     },
     {
       "id": "SEO-AP02-AC08",
-      "status": "planned",
-      "evidence": []
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP02.md"
+      ]
     },
     {
       "id": "SEO-AP02-AC09",
-      "status": "planned",
-      "evidence": []
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP02.md"
+      ]
     },
     {
       "id": "SEO-AP02-AC10",
-      "status": "planned",
-      "evidence": []
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP02.md"
+      ]
     },
     {
       "id": "SEO-AP03-AC01",
@@ -252,6 +272,30 @@
     },
     {
       "id": "SEO-AP01-LIVE-MCP",
+      "status": "blocked",
+      "evidence": [
+        "MCP.md",
+        "DEPLOYMENT.md"
+      ]
+    },
+    {
+      "id": "SEO-AP02-LIVE-PROVIDER",
+      "status": "blocked",
+      "evidence": [
+        "PROVIDERS.md",
+        "DEPLOYMENT.md"
+      ]
+    },
+    {
+      "id": "SEO-AP02-LIVE-MODEL",
+      "status": "blocked",
+      "evidence": [
+        "MCP.md",
+        "DEPLOYMENT.md"
+      ]
+    },
+    {
+      "id": "SEO-AP02-LIVE-MCP",
       "status": "blocked",
       "evidence": [
         "MCP.md",

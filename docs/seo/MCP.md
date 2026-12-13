@@ -77,3 +77,23 @@ in strict model calls.
 
 No AP01 tool configures provider credentials, changes budgets, publishes
 content or makes provider activation decisions.
+
+## AP02 competitive and inventory capabilities
+
+Read tools expose tracking settings, rank distribution, rank movement,
+competitor strategy, research status, topic evidence and page recommendations.
+Inventory tools additionally require explicit CMS consent when used over MCP.
+Paid SERP and keyword/page evidence is projected to aggregate provenance,
+coverage and change summaries for MCP.
+
+The owner-approved competitive actions can save a competitor, pause tracking,
+approve one paid competitive or rank query, or authorize a recurring interval
+with explicit terms. Paid capabilities reuse `orbit:seo.research`. The
+approval details distinguish one-off work from a recurring schedule and show
+the exact market, domain, keyword and maximum cost. Approving paid work never
+calls the provider in the approval transaction. The worker applies existing
+AP01 budget and settlement controls.
+
+Topic grouping can use local semantic evidence and matched SERP evidence or
+an existing authorized Orbit Assistant/agent model run. Applying a suggestion
+requires a real owner action and preserves established manual assignments.

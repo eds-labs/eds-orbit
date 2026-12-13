@@ -34,3 +34,18 @@ Before exposing visibility even as a score, Orbit checks the actual current
 Google property access outside the project transaction and revalidates the
 binding and credential inside it. A revoked or unavailable property leaves the
 visibility factor empty. The proof is internal and short-lived.
+
+## AP02
+
+Scheduled sends bind the current actor, connection, pricing version, terms,
+website and project. Optional competitor context is derived from active
+records in the same site and market. A rank hit must match the own URL path
+scope. All external paid requests share AP01 admission. New tables use
+forced project RLS and compound tenant relations. Rank observations are
+append-only under the app role and expire through retention.
+
+The inventory reuses the audit transport and its crawl restrictions.
+Saved Google visibility and content observations require current access
+verification. Raw provider payloads remain inside the regular product
+surface. Assistant and MCP projections constrain bounds and instructions,
+and grouping applications preserve existing assignments.

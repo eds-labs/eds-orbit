@@ -3544,3 +3544,10 @@ Research and DataForSEO metrics, explainable opportunities, project and
 organization budget admission, and matching UI and MCP capabilities. See the
 [master plan](seo/MASTER_PLAN.md), [implementation state](seo/STATUS.json) and
 [local acceptance report](seo/evidence/SEO_AP01.md).
+
+## SEO AP02 Research and Competitive Intelligence
+
+The local AP02 branch adds budget-controlled rank tracking, comparable SERP
+and competitive evidence, topic grouping, scoped inventory, and expanded
+on-page recommendations. See [status](seo/STATUS.json) and
+[local acceptance](seo/evidence/SEO_AP02.md).

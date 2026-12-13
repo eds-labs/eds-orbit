@@ -29,10 +29,31 @@
       }
     },
     "SEO-AP02": {
-      "status": "planned",
+      "status": "verified",
       "dependsOn": [
         "SEO-AP01"
-      ]
+      ],
+      "base": "37838ac2",
+      "evidence": "evidence/SEO_AP02.md",
+      "implementationCommit": "c172d47f",
+      "localChecks": [
+        "lint",
+        "typecheck",
+        "build",
+        "focused_tests",
+        "chromium",
+        "webkit",
+        "compose",
+        "integrated_browser_smoke"
+      ],
+      "externalAcceptance": {
+        "status": "blocked",
+        "reason": "Requires an approved paid provider receipt, a live MCP grant and an authorized model-backed proposal."
+      },
+      "focusedTests": {
+        "passed": 309,
+        "suites": 28
+      }
     },
     "SEO-AP03": {
       "status": "planned",

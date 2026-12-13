@@ -33,3 +33,28 @@ spend ceiling for the selected endpoints. The published prices and request
 bounds define the approved estimate. An above-estimate receipt is booked at
 actual cost, triggers an alert and blocks subsequent requests using the
 affected project's connection and price version.
+
+## AP02 paid scheduling
+
+An explicit SEO owner decision enables recurring rank measurements for exact
+terms and a per-call ceiling. The scheduler uses one durable slot per
+configuration revision and scheduled time. It skips missed intervals
+without catch-up spending, checks the saved owner's current access, and
+revalidates the connection and quote before queuing. The worker repeats
+these checks immediately before using the shared AP01 reservation and rate
+slot. A changed source, credential, quote or revoked approval fails closed.
+Disabling a track invalidates pending standing executions. Single paid
+research runs can still be separately approved. Budget failures remain
+visible through the AP01 ledger and notifications.
+
+Only comparable observations can trigger ranking notifications. Known moves
+of at least three positions and sufficiently covered entries or exits
+publish deduplicated notices. Incomplete coverage stays unknown.
+
+Confirmed receipts and actual costs commit before local projections such as
+rank history and competitor suggestions. A projection outage retains a
+pending marker. The periodic worker reprojects the saved receipt without
+another vendor request. Failed local attempts cool down for five minutes so
+other pending results can be processed. Optional notice delivery cannot reset confirmed
+settlement or a decision to block a run. Paid amounts are visible to SEO
+managers in native research and MCP.

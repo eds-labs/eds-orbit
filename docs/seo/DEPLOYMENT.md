@@ -28,3 +28,20 @@ Revert route, worker and UI code together, leaving the additive schema and
 cost history in place. Inspect pending and uncertain jobs before restoring
 paid research. A destructive schema cleanup requires a separate decision
 and recovery plan.
+
+## AP02
+
+Apply `202612130003_seo_competitive_intelligence`,
+`202612130004_seo_competitive_projection`,
+`202612130005_seo_competitive_projection_retry` and the restricted-role grants
+before code start. The migration is additive. AP01 configurations continue to
+use the same provider connection and spending policy. Release reviewed code
+and worker together so a paid run is always understood by its executing worker.
+
+For rollback after a future approved launch, pause AP02 schedules and resolve
+or retain outstanding budget holds before reverting application and worker
+code. Keep new tables and cost history through rollback. Live acceptance
+includes a bounded fixed-location SERP receipt, one recurring schedule slot,
+provider and local spend reconciliation, true market coverage, and MCP owner
+approval. AI-assisted group proposals need the project's normal AI provider
+policy and an authorized model run for live validation.

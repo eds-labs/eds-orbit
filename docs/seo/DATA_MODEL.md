@@ -57,3 +57,20 @@ last year when comparable, and the strongest three observed months. Potential
 quick wins have an observed average position between 4 and 20 inclusive. The
 site-wide Search Console observation has its own source and period. It represents
 the website's query aggregate across markets.
+
+## AP02 competitive and website evidence
+
+| Model | Purpose |
+| --- | --- |
+| `SeoRankTracking` | An independently authorized schedule for a tracked keyword and search context. Tracks store cadence, owner, revision, effective per-call maximum and next due time. |
+| `SeoRankObservation` | Append-only dated measurement with organic position, observed own URL, prior comparable observation, comparison context, competitors, SERP features and verified coverage. |
+| `SeoCompetitor` | Website and market strategy for competitor domains and suggestions. |
+| `SeoContentPage` | Manually known exact website URLs, with optional language and page type. |
+
+AP02 reuses the AP01 paid ledger for SERP and competitive actions. Complete
+normalized provider results and request inputs share the existing 30-day
+expiry. Site-bound rank observations have a 400-day window. Search Console
+averages and external ranking observations keep separate data contracts.
+AP02 joins authorized inventory sources on native URLs and preserves
+metadata provenance. Audit-derived entries follow existing SEO audit
+retention. Removing a manual entry removes only its manual source.

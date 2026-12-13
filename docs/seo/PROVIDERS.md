@@ -1,16 +1,16 @@
 # SEO providers
 
-Provider documentation reviewed on 2026-12-13. AP01 extends the existing Google Search Console provider registration with a separate registry for market-data capabilities. A provider ID and the capabilities implemented for that provider describe code availability. Orbit evaluates the module, project configuration and credential scope separately.
+Provider documentation reviewed on 2026-12-13. AP01 added a market-data capability registry alongside the existing Google Search Console provider. AP02 activates the first competitive market-data adapters through that registry. A provider ID and the capabilities implemented for that provider describe code availability. Orbit evaluates the module, project configuration and credential scope separately.
 
-| Capability              | AP01 adapter           | Contract and measurement                                                                                 |
+| Capability              | Adapter                | Contract and measurement                                                                                 |
 | ----------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------- |
 | Search Performance      | Google Search Console  | Authorized site-level Search Analytics and retained Orbit performance aggregates                         |
 | Keyword Research        | DataForSEO Labs Google | Suggestions from one or more keywords and organically ranked keywords for a domain or HTTPS landing page |
 | Keyword Metrics         | DataForSEO Labs Google | Bounded lookup for selected keywords and a country/language combination                                  |
 | Keyword Trends          | DataForSEO Labs Google | Calendar-month search-volume series included in the keyword observations                                 |
-| SERP Analysis           | AP02                   | Search results at a stated engine, market, device and depth                                              |
-| Rank Tracking           | AP02                   | Measured ranking match per domain within the declared depth                                              |
-| Competitor Intelligence | AP02                   | Market-specific competing domains and estimated overlap                                                  |
+| SERP Analysis           | DataForSEO Google SERP | Search results at a stated engine, market, device and depth                                              |
+| Rank Tracking           | DataForSEO Google SERP | Measured ranking match per domain within the declared depth                                              |
+| Competitor Intelligence | DataForSEO Labs Google | Market-specific competing domains and estimated overlap                                                  |
 | Backlink Intelligence   | AP04                   | Link observations and cursor-based pagination                                                            |
 | AI Search Visibility    | AP04                   | System-specific measurements for a query, market and target domains                                      |
 
@@ -34,9 +34,74 @@ Search volume is an estimate based on provider coverage. The historical series c
 
 ### Data rights and retention
 
-The provider's published guidance permits in-product derived dashboards and reports under its standard terms, subject to originating-source rights. It requires a separate written agreement for independent raw or near-raw API access or onward distribution, including through MCP or dataset exports. Use customer-owned accounts for AP01. Keep raw responses within the adapter and apply Orbit project access and retention to normalized observations. Review intended display, exports, external tool access and any centrally funded credit arrangement before rollout. The applicable terms and upstream rights control the permitted use. [Terms, section 7](https://dataforseo.com/terms-of-service) · [Data use and commercial rights](https://dataforseo.com/help-center/quick-answers-to-frequently-asked-legal-questions)
+The provider's published guidance permits in-product derived dashboards and reports under its standard terms, subject to originating-source rights. It requires a separate written agreement for independent raw or near-raw API access or onward distribution, including through MCP or dataset exports. Use customer-owned accounts for AP01 and AP02. Keep raw responses within the adapter and apply Orbit project access and retention to normalized observations. Review intended display, exports, external tool access and any centrally funded credit arrangement before rollout. The applicable terms and upstream rights control the permitted use. [Terms, section 7](https://dataforseo.com/terms-of-service) · [Data use and commercial rights](https://dataforseo.com/help-center/quick-answers-to-frequently-asked-legal-questions)
 
 DataForSEO documents no standard contractual deadline for the customer's own copies, while the DPA and the originating data source can affect retention. Its Labs results are delivered live and its help center says they cannot be retrieved from historical task results. API task data and payloads can be stored by the provider for up to 365 days. Orbit applies its own scoped retention policy and transmits only the seed and market parameters needed for the query. [Provider result availability](https://dataforseo.com/help-center/how-long-do-you-keep-results) · [Privacy Policy](https://dataforseo.com/privacy-policy) · [Provider retention guidance](https://dataforseo.com/help-center/quick-answers-to-frequently-asked-legal-questions)
+
+## AP02 competitive research
+
+AP02 uses the existing project-owned DataForSEO credential and shared spend
+ledger. It sends at most one fixed-host request per run and uses the same
+no-resend behavior after uncertain transmission. The AP02 price version is
+`serp-labs-google-2026-12-13`. Admission, standing authorization, retention and
+reconciliation are handled by the shared Orbit research worker.
+
+### Point-in-time Google results
+
+Google Organic Live Advanced returns organic results and named result features.
+Orbit records the engine, locale, selected location code, device, requested
+depth, deepest observed organic position, contiguous verified depth, number
+of pages reported by the provider, vendor observation time when supplied,
+and local receipt time.
+Desktop and mobile are fixed to Windows and Android respectively so later
+measurements use a consistent request context. Orbit resolves domains against
+organic positions. Out-of-depth or unobserved positions are null. Own-site rank tracking further narrows the
+matches to the configured website host and path. Rich features and paid results never become organic positions. SERP density describes
+the sample's organic result count and distinct domain count. The provider does
+not supply a classified intent for this live response. [Live Organic Advanced
+contract](https://docs.dataforseo.com/v3/serp/google/organic/live/advanced/)
+
+Public national location and search-language catalogs are bundled from
+DataForSEO's published snapshots. A maintained subset of published city codes
+allows finer location tracking and enforces the selected country. More
+provider locations can be added to this catalog without changing a persisted
+tracking term. Labs markets use the separate country/language combinations
+documented in AP01. [Google SERP locations](https://docs.dataforseo.com/v3/serp/google/locations/) ·
+[Google SERP languages](https://docs.dataforseo.com/v3/serp/google/languages/)
+
+Live Organic quotes reserve 2,000 USD micros per requested page of up to ten
+organic results, rounded up. Orbit supports a depth of up to 100 and leaves
+metered add-ons off. Search operators with price multipliers are rejected
+before any transport. Orbit records the whole confirmed amount if the vendor
+charges more than quoted and stops subsequent admissions at the affected
+price version. [Live Organic pricing](https://dataforseo.com/pricing/google-serp/google-organic-serp-api) ·
+[DataForSEO billing parameters](https://dataforseo.com/help-center/serp-api-cost-explained)
+
+### Market-specific Labs evidence
+
+| Mode                 | Endpoint                                                                                               | Evidence                                                                                                                                               |
+| -------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Discover             | [Competitors Domain](https://docs.dataforseo.com/v3/dataforseo_labs/google/competitors_domain/live/)   | Organic competitor suggestions and covered shared keywords, with full-domain aggregate metrics when supplied.                                          |
+| Keywords             | [Ranked Keywords](https://docs.dataforseo.com/v3/dataforseo_labs/google/ranked_keywords/live/)         | A bounded sample of the selected competitor's organic terms and ranked URLs.                                                                           |
+| Pages                | [Relevant Pages](https://docs.dataforseo.com/v3/dataforseo_labs/google/relevant_pages/live/)           | Organic ranking and estimated-traffic metrics for sampled pages of the selected competitor.                                                            |
+| Shared and exclusive | [Domain Intersection](https://docs.dataforseo.com/v3/dataforseo_labs/google/domain_intersection/live/) | Shared terms contain paired observations. Exclusive terms are measured in the provider's competitive index through its explicit non-intersection mode. |
+
+The same Labs base and per-returned-item pricing apply. Orbit reserves 12,000
+USD micros plus 120 micros for each requested item, with a limit of 100 results.
+The requests select organic results and leave clickstream data off. Labs data
+is a provider index refreshed periodically and may be incomplete or estimated.
+A missing value stays null, and an observed zero stays zero. Competitive gaps
+describe the covered sample. Estimated Labs ranks and traffic stay distinct
+from tracked Live Organic observations and from Google Search Console averages.
+[DataForSEO Labs Google pricing](https://dataforseo.com/pricing/dataforseo-labs/dataforseo-google-api) ·
+[Labs Google overview](https://docs.dataforseo.com/v3/dataforseo_labs/google/overview/)
+
+The provider can receive only the intentional research terms and eligible
+domains from Orbit's project record. Provider URLs remain data and are never
+fetched by this adapter. Private Search Console query rows never serve as
+competitive provider inputs. Local contract tests use synthetic responses and
+cover rates, country/city constraints, scope and bounding of rank evidence,
+exclusive-gap direction, unsafe URLs and unknown charges.
 
 ## Google Search Console
 
