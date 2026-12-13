@@ -222,6 +222,8 @@ describe.skipIf(!enabled)("social post routes", () => {
           publishedAt: new Date(Date.now() - 2 * 86_400_000),
         },
       });
+      // A collection batch shares one timestamp between its metrics and marker.
+      const observedAt = new Date();
       await tx.socialMetricSnapshot.createMany({
         data: ["likes", "impressions", "orbit_read"].map((metric, i) => ({
           id: randomUUID(),
@@ -232,7 +234,7 @@ describe.skipIf(!enabled)("social post routes", () => {
           value: [4, 120, 1][i]!,
           unit: "count",
           period: "lifetime",
-          observedAt: new Date(),
+          observedAt,
         })),
       });
     });
