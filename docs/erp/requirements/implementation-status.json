@@ -12945,11 +12945,13 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.31.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ux-011"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.31 local review — Sales cockpit search matches authorized task references, source subjects and active assigned employee names before categorization and pagination.",
         "Observed — Inventory search queries SKU, name and EAN with authorized category/location conditions. Settings searches navigation labels.",
         "Gap or follow-up — Define an authorized cross-record search projection or federation strategy, including field scope and relevance.",
         "Audit dependencies — ART-001, CF-021, ARC-005"
@@ -13296,12 +13298,14 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.31.md",
         "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.29.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#arc-005"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.31 local review — The Sales cockpit checks actor and source rights before projecting Finance or Inventory tasks and counts. Each native business action reapplies its own authorization.",
         "AP08.29 local review — Customer refund confirmation reuses the native Finance payment rail. The scoped ledger and retained external reference are linked atomically with the refund outcome.",
         "Observed — Module, role, project and released-object access is supported. Inventory fields are allowed by authored schema with no distinct field rights by role.",
         "Gap or follow-up — Define server-readable and editable field ACLs for future standard and configurable fields and prove no disclosure through lists or exports.",
