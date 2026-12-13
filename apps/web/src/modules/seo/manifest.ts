@@ -1,5 +1,10 @@
 import {
+  BookOpenCheck,
   ChartNoAxesCombined,
+  CircleDollarSign,
+  KeyRound,
+  Plug,
+  TrendingUp,
   ClipboardCheck,
   FileSearch,
   FileText,
@@ -26,6 +31,14 @@ import {
   SeoSitemapsPage,
 } from "./search-reports";
 import { SeoSettingsPage } from "./settings";
+import { SeoKeywordManagementPage } from "./keyword-management";
+import { SeoKeywordResearchPage } from "./keyword-research";
+import {
+  SeoKeywordCostsPage,
+  SeoKeywordProvidersPage,
+} from "./keyword-operations";
+import { SeoKeywordTrendsPage } from "./keyword-trends";
+import { keywordViews, seoSections } from "./keyword-labels";
 import { seoText } from "./labels";
 
 export const seoWeb: WebModule = {
@@ -42,52 +55,147 @@ export const seoWeb: WebModule = {
       nav: { label: seoViews.overview, icon: ChartNoAxesCombined, order: 0 },
     },
     {
+      key: "seo-keyword-research",
+      path: "keyword-research",
+      component: SeoKeywordResearchPage,
+      nav: {
+        label: keywordViews.research,
+        icon: KeyRound,
+        order: 2,
+        section: seoSections.keywords,
+      },
+    },
+    {
+      key: "seo-keyword-management",
+      path: "keyword-management",
+      component: SeoKeywordManagementPage,
+      nav: {
+        label: keywordViews.management,
+        icon: BookOpenCheck,
+        order: 4,
+        section: seoSections.keywords,
+      },
+    },
+    {
+      key: "seo-keyword-trends",
+      path: "keyword-trends",
+      component: SeoKeywordTrendsPage,
+      nav: {
+        label: keywordViews.trends,
+        icon: TrendingUp,
+        order: 6,
+        section: seoSections.keywords,
+      },
+    },
+    {
       key: "seo-search-performance",
       path: "search-performance",
       component: SeoSearchPage,
-      nav: { label: seoViews.search_performance, icon: Search, order: 10 },
+      nav: {
+        label: seoViews.search_performance,
+        icon: Search,
+        order: 10,
+        section: seoSections.search,
+      },
     },
     {
       key: "seo-keywords",
       path: "keywords",
       component: SeoKeywordsPage,
-      nav: { label: seoViews.keywords, icon: FileSearch, order: 20 },
+      nav: {
+        label: seoViews.keywords,
+        icon: FileSearch,
+        order: 20,
+        section: seoSections.search,
+      },
     },
     {
       key: "seo-pages",
       path: "pages",
       component: SeoPagesPage,
-      nav: { label: seoViews.pages, icon: Files, order: 30 },
+      nav: {
+        label: seoViews.pages,
+        icon: Files,
+        order: 30,
+        section: seoSections.search,
+      },
     },
     {
       key: "seo-indexing",
       path: "indexing",
       component: SeoIndexingPage,
-      nav: { label: seoViews.indexing, icon: ClipboardCheck, order: 40 },
+      nav: {
+        label: seoViews.indexing,
+        icon: ClipboardCheck,
+        order: 40,
+        section: seoSections.optimization,
+      },
     },
     {
       key: "seo-sitemaps",
       path: "sitemaps",
       component: SeoSitemapsPage,
-      nav: { label: seoViews.sitemaps, icon: Waypoints, order: 50 },
+      nav: {
+        label: seoViews.sitemaps,
+        icon: Waypoints,
+        order: 50,
+        section: seoSections.optimization,
+      },
     },
     {
       key: "seo-audits",
       path: "audits",
       component: SeoAuditsPage,
-      nav: { label: seoViews.audit, icon: ScanSearch, order: 60 },
+      nav: {
+        label: seoViews.audit,
+        icon: ScanSearch,
+        order: 60,
+        section: seoSections.optimization,
+      },
     },
     {
       key: "seo-recommendations",
       path: "recommendations",
       component: SeoRecommendationsPage,
-      nav: { label: seoViews.recommendations, icon: ListChecks, order: 70 },
+      nav: {
+        label: seoViews.recommendations,
+        icon: ListChecks,
+        order: 70,
+        section: seoSections.optimization,
+      },
     },
     {
       key: "seo-reports",
       path: "reports",
       component: SeoSavedReportsPage,
-      nav: { label: seoViews.reports, icon: FileText, order: 80 },
+      nav: {
+        label: seoViews.reports,
+        icon: FileText,
+        order: 80,
+        section: seoSections.operations,
+      },
+    },
+    {
+      key: "seo-keyword-providers",
+      path: "providers",
+      component: SeoKeywordProvidersPage,
+      nav: {
+        label: keywordViews.providers,
+        icon: Plug,
+        order: 90,
+        section: seoSections.operations,
+      },
+    },
+    {
+      key: "seo-keyword-costs",
+      path: "costs",
+      component: SeoKeywordCostsPage,
+      nav: {
+        label: keywordViews.costs,
+        icon: CircleDollarSign,
+        order: 100,
+        section: seoSections.operations,
+      },
     },
   ],
   integrations: [

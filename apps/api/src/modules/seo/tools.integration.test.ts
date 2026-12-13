@@ -10,6 +10,7 @@ import type { McpPrincipal } from "../../platform/mcp/principal.ts";
 import {
   CMS_SCOPE,
   SEO_READ_SCOPE,
+  SEO_RESEARCH_SCOPE,
   SEO_WRITE_SCOPE,
 } from "../../platform/mcp/scopes.ts";
 import {
@@ -36,6 +37,10 @@ const names = [
   "seo_recommendation_get",
   "seo_reports_list",
   "seo_report_get",
+  "seo_keyword_records_list",
+  "seo_keyword_record_get",
+  "seo_keyword_clusters_list",
+  "seo_keyword_opportunities",
 ].sort();
 const contentNames = [...names, "seo_content_performance"].sort();
 const enabled = Boolean(
@@ -151,6 +156,16 @@ describe.skipIf(!enabled)(
           owner.projectId,
         );
         expect(tool.risk).toBe("P_proposal");
+        const writeScopes = [...common, SEO_WRITE_SCOPE];
+        const research = "seo_keyword_research_propose";
+        await expect(authorizeMcpCall(principal(owner, writeScopes), research, owner.projectId))
+          .rejects.toMatchObject({ code: "MCP_TOOL_NOT_ALLOWED" });
+        await expect(authorizeMcpCall(
+          principal(owner, [...writeScopes, SEO_RESEARCH_SCOPE]), research, owner.projectId,
+        )).resolves.toMatchObject({ tool: { risk: "P_proposal" } });
+        await expect(authorizeMcpCall(
+          principal(project.viewer, [...writeScopes, SEO_RESEARCH_SCOPE]), research, owner.projectId,
+        )).rejects.toMatchObject({ code: "MCP_TOOL_NOT_ALLOWED" });
         await expect(
           authorizeMcpCall(
             principal(owner, common),

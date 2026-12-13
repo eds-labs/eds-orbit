@@ -1,5 +1,10 @@
 import { createHash } from "node:crypto";
-import { AGENTS_SCOPE, SEO_READ_SCOPE } from "../mcp/scopes.ts";
+import {
+  AGENTS_SCOPE,
+  SEO_READ_SCOPE,
+  SEO_RESEARCH_SCOPE,
+  SEO_WRITE_SCOPE,
+} from "../mcp/scopes.ts";
 import { betterAuth } from "better-auth";
 import {
   APIError,
@@ -52,6 +57,8 @@ export const MCP_SCOPES = [
   // Content entries, drafts, media and publishing proposals (ADR 0029).
   "orbit:cms",
   SEO_READ_SCOPE,
+  SEO_WRITE_SCOPE,
+  SEO_RESEARCH_SCOPE,
 ] as const;
 
 /** Access-token claim naming the workspace the user granted (consent referenceId). */

@@ -258,6 +258,13 @@ const PROJECT_TABLES = [
   "SeoPerformanceDaily",
   "SeoSnapshot",
   "SeoRecommendation",
+  "SeoKeywordCluster",
+  "SeoKeyword",
+  "SeoKeywordMeasurement",
+  "SeoKeywordFavorite",
+  "SeoKeywordResearch",
+  "SeoKeywordBudget",
+  "SeoKeywordBudgetMonth",
 ];
 // Project scope plus the chat owner (app.user_id).
 const CHAT_TABLES = [
@@ -449,6 +456,10 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     // its project, so later spend history keeps its account.
     AdAccount: [true, true, true, false],
     SeoWebsite: [true, true, true, false],
+    SeoKeyword: [true, true, true, false],
+    SeoKeywordCluster: [true, true, true, false],
+    SeoKeywordMeasurement: [true, true, false, true],
+    SeoKeywordFavorite: [true, true, false, true],
     // Finance records: posted entries, their documents and payments cannot
     // be deleted (spec §4); project deletion still cascades.
     ...Object.fromEntries(
@@ -1529,6 +1540,34 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
           lastDetectedAt: new Date(),
         },
       });
+      const cluster = await tx.seoKeywordCluster.create({
+        data: { ...websiteRef, name: "Synthetic keywords" },
+      });
+      const seoKeyword = await tx.seoKeyword.create({
+        data: {
+          ...websiteRef, keyword: "Synthetic keyword", normalized: "synthetic keyword",
+          country: "DE", language: "de", stage: "selected", status: "active",
+          clusterId: cluster.id, tags: [], landingPages: [],
+        },
+      });
+      const research = await tx.seoKeywordResearch.create({
+        data: {
+          ...websiteRef, provider: "dataforseo", capability: "keywordResearch", pricingVersion: "fixture",
+          actorId: s.userId, requestHash: "fixture", input: {}, status: "succeeded", estimatedCostMicros: 10,
+        },
+      });
+      await tx.seoKeywordMeasurement.create({
+        data: {
+          ...websiteRef, keywordId: seoKeyword.id, researchId: research.id, provider: research.provider,
+          capability: research.capability, observedAt: new Date(), data: {},
+        },
+      });
+      await tx.seoKeywordFavorite.create({
+        data: { ...websiteRef, keywordId: seoKeyword.id, userId: s.userId },
+      });
+      const projectBudget = { ...t, scopeKey: "project:" + t.projectId };
+      await tx.seoKeywordBudget.create({ data: { ...projectBudget, limitMicros: 10n } });
+      await tx.seoKeywordBudgetMonth.create({ data: { ...projectBudget, month: "2026-12", reservedMicros: 4n } });
       await tx.seoOAuthState.create({
         data: {
           ...t,
@@ -2895,6 +2934,16 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         "SeoWebsiteIntelligence",
         `INSERT INTO "SeoWebsiteIntelligence" ("workspaceId", "projectId", "websiteId", "updatedBy") VALUES ($1::uuid, $2::uuid, $3::uuid, 'rls')`,
         [b.workspaceId, b.projectId, bWebsite.id],
+      ],
+      [
+        "SeoKeyword",
+        `INSERT INTO "SeoKeyword" (id, "workspaceId", "projectId", "websiteId", keyword, normalized, country, language, stage, status, "landingPages", tags, "updatedAt") VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, 'Fixture', 'fixture', 'DE', 'de', 'selected', 'active', '[]'::jsonb, ARRAY[]::text[], now())`,
+        [randomUUID(), b.workspaceId, b.projectId, bWebsite.id],
+      ],
+      [
+        "SeoKeywordBudget",
+        `INSERT INTO "SeoKeywordBudget" ("workspaceId", "scopeKey", "projectId", "websiteId", "limitMicros") VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 10)`,
+        [b.workspaceId, "website:" + bWebsite.id, b.projectId, bWebsite.id],
       ],
       [
         "SeoOAuthState",

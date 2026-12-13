@@ -111,7 +111,7 @@ type Operation = {
     saved: unknown,
   ): Promise<void>;
   executionResult?(tx: DbTx, scope: Scope, saved: any): Promise<unknown>;
-  spendCeiling?(tx: DbTx, scope: Scope, args: any): Promise<number>;
+  spendCeiling?(tx: DbTx, scope: Scope, args: any, context?: unknown): Promise<number>;
   run(
     tx: DbTx,
     scope: Scope,
@@ -123,6 +123,8 @@ type Operation = {
 /** The approved request an operation runs for, with the mandate that approved it. */
 export type ApprovedRequest = {
   actionRequestId: string;
+  costCeilingMicros: number;
+  approvalContext?: unknown;
   mandate: { id: string; version: number } | null;
 };
 /** Model strict schemas use null for omitted optional fields; native service schemas retain defaults. */
@@ -207,7 +209,7 @@ const proposalOutput = z
     result: z.unknown().optional(),
   })
   .strict();
-async function check(tx: DbTx, scope: Scope, op: Operation) {
+async function check(tx: DbTx, scope: Scope, op: Pick<Operation, "module" | "permission">) {
   // Platform operations belong to no switchable module.
   if (op.module === "platform") return authorize(scope, op.permission);
   if (
@@ -220,7 +222,9 @@ async function check(tx: DbTx, scope: Scope, op: Operation) {
 export const mcp2Enabled = () => loadConfig().ORBIT_MCP_TASKS === "true";
 
 /** The extra MCP scopes an operation's tool and action type require. */
-function contentScopes(op: Operation): { mcpScopes?: readonly string[] } {
+function contentScopes(
+  op: Pick<Operation, "sensitive" | "mcpScopes">,
+): { mcpScopes?: readonly string[] } {
   const scopes = [
     ...(op.sensitive ? ["orbit:support"] : []),
     ...(op.mcpScopes ?? []),
@@ -228,7 +232,14 @@ function contentScopes(op: Operation): { mcpScopes?: readonly string[] } {
   return scopes.length ? { mcpScopes: scopes } : {};
 }
 
-export function readOperation(op: Operation) {
+type ReadOperation<Prepared> = Omit<Operation, "run"> & {
+  /** Optional authorized read preflight outside the project transaction. */
+  prepare?(scope: Scope, args: any): Promise<Prepared>;
+  openWorld?: true;
+  run(tx: DbTx, scope: Scope, args: any, prepared?: Prepared): Promise<unknown>;
+};
+
+export function readOperation<Prepared = undefined>(op: ReadOperation<Prepared>) {
   return defineTool({
     name: op.name,
     namespace: op.module,
@@ -243,11 +254,17 @@ export function readOperation(op: Operation) {
     deferLoading: true,
     feature: op.feature ?? "mcp_tasks",
     ...contentScopes(op),
+    ...(op.openWorld ? { openWorld: true as const } : {}),
     async execute(ctx, raw) {
       const args = serviceArgs(op.input, raw);
+      let prepared: Prepared | undefined;
+      if (op.prepare) {
+        await userScoped(ctx.scope, (tx) => check(tx, ctx.scope, op));
+        prepared = await op.prepare(ctx.scope, args);
+      }
       const { result, images } = await userScoped(ctx.scope, async (tx) => {
         await check(tx, ctx.scope, op);
-        const result = await op.run(tx, ctx.scope, args);
+        const result = await op.run(tx, ctx.scope, args, prepared);
         return {
           result,
           images:
@@ -389,6 +406,8 @@ export function approvedOperation(
       const auth = data(row).authorization;
       const result = await op.run(tx, asModule, args, data(row).requestedBy, {
         actionRequestId: row.id,
+        costCeilingMicros: p.ceilingMicros,
+        approvalContext: p.approvalContext,
         mandate:
           auth?.mode === "auto_within_policy"
             ? { id: String(auth.mandateId), version: Number(auth.mandateVersion) }
@@ -495,7 +514,7 @@ export function approvedOperation(
               idempotencyKey,
               ...(approvalContext === undefined ? {} : { approvalContext }),
               ceilingMicros: op.spendCeiling
-                ? await op.spendCeiling(tx, ctx.scope, args)
+                ? await op.spendCeiling(tx, ctx.scope, args, approvalContext)
                 : 0,
             },
             requestedBy: requester,

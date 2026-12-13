@@ -91,6 +91,8 @@ model Verification {
 }
 
 model Workspace {
+  seoKeywordBudgets SeoKeywordBudget[]
+  seoKeywordBudgetMonths SeoKeywordBudgetMonth[]
   id        String            @id @default(uuid()) @db.Uuid
   name      String
   createdAt DateTime          @default(now()) @db.Timestamptz(3)
@@ -123,6 +125,8 @@ model WorkspaceMember {
 }
 
 model Project {
+  seoKeywordBudgets SeoKeywordBudget[]
+  seoKeywordBudgetMonths SeoKeywordBudgetMonth[]
   workCountsSince DateTime @default(now()) @db.Timestamptz(3)
   id               String              @id @default(uuid()) @db.Uuid
   workspaceId      String              @db.Uuid
@@ -3203,6 +3207,8 @@ model CmsRedirect {
 
 /// A canonical website registered for organic search monitoring.
 model SeoWebsite {
+  seoKeywordBudgets SeoKeywordBudget[]
+  seoKeywordBudgetMonths SeoKeywordBudgetMonth[]
   id          String    @id @default(uuid()) @db.Uuid
   workspaceId String    @db.Uuid
   projectId   String    @db.Uuid
@@ -3217,6 +3223,9 @@ model SeoWebsite {
   daily SeoPerformanceDaily[]
   snapshots SeoSnapshot[]
   recommendations SeoRecommendation[]
+  keywordClusters SeoKeywordCluster[]
+  keywords SeoKeyword[]
+  keywordResearch SeoKeywordResearch[]
 
   @@unique([workspaceId, projectId, id], map: "SeoWebsite_tenant_key")
 }
@@ -5961,4 +5970,147 @@ model StudioOrganizationTemplate {
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade, map: "StudioOrganizationTemplate_workspace_fkey")
 
   @@index([workspaceId, createdAt], map: "StudioOrganizationTemplate_workspace_idx")
+}
+
+model SeoKeywordCluster {
+  id          String   @id @default(uuid()) @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  websiteId   String   @db.Uuid
+  name        String
+  parentId    String?  @db.Uuid
+  website     SeoWebsite @relation(fields: [workspaceId, projectId, websiteId], references: [workspaceId, projectId, id], onDelete: Cascade, map: "SeoKeywordCluster_website_fkey")
+  parent      SeoKeywordCluster? @relation("SeoKeywordClusterTree", fields: [workspaceId, projectId, websiteId, parentId], references: [workspaceId, projectId, websiteId, id], onDelete: Restrict, map: "SeoKeywordCluster_parent_fkey")
+  children    SeoKeywordCluster[] @relation("SeoKeywordClusterTree")
+  keywords    SeoKeyword[]
+
+  @@unique([workspaceId, projectId, websiteId, id], map: "SeoKeywordCluster_tenant_key")
+}
+
+model SeoKeyword {
+  id                String   @id @default(uuid()) @db.Uuid
+  workspaceId       String   @db.Uuid
+  projectId         String   @db.Uuid
+  websiteId         String   @db.Uuid
+  keyword           String
+  normalized        String
+  country           String
+  language          String
+  market            String?
+  stage             String
+  clusterId         String?  @db.Uuid
+  landingPages      Json
+  intent            String?
+  businessRelevance Int?
+  priority          Int?
+  targetPosition    Int?
+  opportunityScore  Int?
+  opportunityPoints Float   @default(0)
+  opportunityWeight Int     @default(0)
+  status            String
+  tags              String[]
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @db.Timestamptz(3)
+  website           SeoWebsite @relation(fields: [workspaceId, projectId, websiteId], references: [workspaceId, projectId, id], onDelete: Cascade, map: "SeoKeyword_website_fkey")
+  cluster           SeoKeywordCluster? @relation(fields: [workspaceId, projectId, websiteId, clusterId], references: [workspaceId, projectId, websiteId, id], onDelete: Restrict, map: "SeoKeyword_cluster_fkey")
+  measurements      SeoKeywordMeasurement[]
+  favorites         SeoKeywordFavorite[]
+
+  @@unique([workspaceId, projectId, websiteId, id], map: "SeoKeyword_tenant_key")
+  @@unique([workspaceId, projectId, websiteId, normalized, country, language], map: "SeoKeyword_market_key")
+  @@index([workspaceId, projectId, websiteId, status, stage], map: "SeoKeyword_stage_idx")
+}
+
+model SeoKeywordMeasurement {
+  id                String   @id @default(uuid()) @db.Uuid
+  workspaceId       String   @db.Uuid
+  projectId         String   @db.Uuid
+  websiteId         String   @db.Uuid
+  keywordId         String   @db.Uuid
+  researchId        String   @db.Uuid
+  provider          String
+  capability        String
+  searchVolume      Int?
+  cpcUsd            Float?
+  adsCompetition    Float?
+  organicDifficulty Float?
+  observedAt        DateTime @db.Timestamptz(3)
+  data              Json
+  keyword           SeoKeyword @relation(fields: [workspaceId, projectId, websiteId, keywordId], references: [workspaceId, projectId, websiteId, id], onDelete: Cascade, map: "SeoKeywordMeasurement_keyword_fkey")
+
+  @@unique([workspaceId, projectId, websiteId, keywordId, researchId], map: "SeoKeywordMeasurement_research_key")
+  @@index([workspaceId, projectId, websiteId, keywordId, observedAt], map: "SeoKeywordMeasurement_history_idx")
+}
+
+model SeoKeywordFavorite {
+  workspaceId String @db.Uuid
+  projectId   String @db.Uuid
+  websiteId   String @db.Uuid
+  keywordId   String @db.Uuid
+  userId      String
+  keyword     SeoKeyword @relation(fields: [workspaceId, projectId, websiteId, keywordId], references: [workspaceId, projectId, websiteId, id], onDelete: Cascade, map: "SeoKeywordFavorite_keyword_fkey")
+
+  @@id([workspaceId, projectId, websiteId, userId, keywordId])
+}
+
+model SeoKeywordResearch {
+  id                    String    @id @default(uuid()) @db.Uuid
+  workspaceId           String    @db.Uuid
+  projectId             String    @db.Uuid
+  websiteId             String    @db.Uuid
+  provider              String
+  capability            String
+  pricingVersion        String
+  actorId               String
+  connectionId          String?   @db.Uuid
+  credentialVersion     Int?
+  requestHash           String
+  idempotencyKey        String?   @db.Uuid
+  reusedRequestKeys     String[]  @default([]) @db.Uuid
+  input                 Json
+  status                String
+  estimatedCostMicros   Int
+  actualCostMicros      Int?
+  budgetMonth           String?
+  result                Json?
+  errorCode             String?
+  providerTaskId        String?
+  observedAt            DateTime? @db.Timestamptz(3)
+  createdAt             DateTime  @default(now()) @db.Timestamptz(3)
+  finishedAt            DateTime? @db.Timestamptz(3)
+  website               SeoWebsite @relation(fields: [workspaceId, projectId, websiteId], references: [workspaceId, projectId, id], onDelete: Cascade, map: "SeoKeywordResearch_website_fkey")
+
+  @@unique([workspaceId, projectId, websiteId, idempotencyKey], map: "SeoKeywordResearch_idempotency_key")
+  @@index([workspaceId, projectId, websiteId, requestHash, createdAt], map: "SeoKeywordResearch_cache_idx")
+  @@index([workspaceId, projectId, websiteId, createdAt], map: "SeoKeywordResearch_history_idx")
+}
+
+model SeoKeywordBudget {
+  workspaceId String  @db.Uuid
+  scopeKey    String
+  projectId   String? @db.Uuid
+  websiteId   String? @db.Uuid
+  limitMicros BigInt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "SeoKeywordBudget_workspace_fkey")
+  project Project? @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Cascade, onUpdate: NoAction, map: "SeoKeywordBudget_project_fkey")
+  website SeoWebsite? @relation(fields: [workspaceId, projectId, websiteId], references: [workspaceId, projectId, id], onDelete: Cascade, onUpdate: NoAction, map: "SeoKeywordBudget_website_fkey")
+
+  @@id([workspaceId, scopeKey])
+}
+
+model SeoKeywordBudgetMonth {
+  workspaceId    String  @db.Uuid
+  scopeKey       String
+  month          String
+  projectId      String? @db.Uuid
+  websiteId      String? @db.Uuid
+  reservedMicros BigInt  @default(0)
+  settledMicros  BigInt  @default(0)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "SeoKeywordBudgetMonth_workspace_fkey")
+  project Project? @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Cascade, onUpdate: NoAction, map: "SeoKeywordBudgetMonth_project_fkey")
+  website SeoWebsite? @relation(fields: [workspaceId, projectId, websiteId], references: [workspaceId, projectId, id], onDelete: Cascade, onUpdate: NoAction, map: "SeoKeywordBudgetMonth_website_fkey")
+
+  @@id([workspaceId, scopeKey, month])
 }

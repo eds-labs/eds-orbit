@@ -30,6 +30,8 @@ export const CMS_SCOPE = "orbit:cms";
 export const SEO_READ_SCOPE = "orbit:seo.read";
 /** SEO proposals still require explicit Orbit owner approval. */
 export const SEO_WRITE_SCOPE = "orbit:seo.write";
+/** Proposing a paid SEO research request for an Orbit owner to approve. */
+export const SEO_RESEARCH_SCOPE = "orbit:seo.research";
 
 /**
  * The content scope a delegated work order (MCP 2.0 task) needs for a

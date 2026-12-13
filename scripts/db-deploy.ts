@@ -280,6 +280,13 @@ try {
     "SeoPerformanceDaily",
     "SeoSnapshot",
     "SeoRecommendation",
+    "SeoKeywordCluster",
+    "SeoKeyword",
+    "SeoKeywordMeasurement",
+    "SeoKeywordFavorite",
+    "SeoKeywordResearch",
+    "SeoKeywordBudget",
+    "SeoKeywordBudgetMonth",
   ];
   await migrator.query(
     `GRANT SELECT,INSERT,UPDATE,DELETE ON ${business.map(identifier).join(",")} TO orbit_app`,
@@ -595,6 +602,8 @@ try {
   // project, so later spend history keeps its account.
   await migrator.query('GRANT SELECT,INSERT,UPDATE ON "AdAccount" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT,UPDATE ON "SeoWebsite" TO orbit_app');
+  await migrator.query('REVOKE DELETE ON "SeoKeyword", "SeoKeywordCluster" FROM orbit_app');
+  await migrator.query('REVOKE UPDATE ON "SeoKeywordMeasurement", "SeoKeywordFavorite" FROM orbit_app');
   // ADR 0014: the business role reads what a project grant allows (row-level
   // security decides which rows) and keeps the spend counters.
   await migrator.query(

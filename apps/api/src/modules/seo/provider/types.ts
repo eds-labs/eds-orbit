@@ -66,12 +66,20 @@ export type SeoProviderStatus = {
   connections: Array<{ id: string; label: string; unavailable: boolean }>;
 };
 
+export type SeoSearchPerformanceCapability = {
+  preparePerformance(
+    tx: DbTx,
+    scope: Scope,
+    input: SeoPerformanceInput,
+  ): Promise<SeoPreparedRead<SeoPerformance>>;
+};
+
 /**
  * The module resolves provider calls in the project's authorized transaction.
  * The prepared work runs after commit so the project lock is never held
  * while waiting for a provider.
  */
-export type SeoProvider = {
+export type SeoProvider = SeoSearchPerformanceCapability & {
   id: string;
   status(tx: DbTx, scope: Scope): Promise<SeoProviderStatus>;
   disconnect(tx: DbTx, scope: Scope, connectionId: string): Promise<void>;
@@ -80,11 +88,6 @@ export type SeoProvider = {
     scope: Scope,
     connectionId: string,
   ): Promise<() => Promise<SeoProperty[]>>;
-  preparePerformance(
-    tx: DbTx,
-    scope: Scope,
-    input: SeoPerformanceInput,
-  ): Promise<SeoPreparedRead<SeoPerformance>>;
   prepareSitemaps?(
     tx: DbTx,
     scope: Scope,

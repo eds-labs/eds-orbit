@@ -123,6 +123,7 @@ export async function assertStoredSeoAccess(
   const after = await prepare();
   if (after.credential !== first.credential)
     throw new DomainError("SEO_PROPERTY_CHANGED", 409);
+  return after.credential;
 }
 
 export function seoDailyRetentionCutoff(days: number, now = new Date()) {

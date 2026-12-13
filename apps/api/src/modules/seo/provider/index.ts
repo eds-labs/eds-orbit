@@ -10,3 +10,13 @@ export {
   type ConsumedGoogleSearchConsoleState,
 } from "./google-state.ts";
 export * from "./types.ts";
+
+export * from "./capabilities.ts";
+export * from "./registry.ts";
+export { DATAFORSEO, DATAFORSEO_PRICING_VERSION } from "./dataforseo.ts";
+export { dataForSeoMarkets } from "./dataforseo-markets.ts";
+export {
+  dataForSeoAccountProvider,
+  dataForSeoAccountPurpose,
+  parseDataForSeoCredentials,
+} from "./dataforseo-connection.ts";

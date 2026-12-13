@@ -1,0 +1,144 @@
+.workspace,
+.list,
+.tabs {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  align-content: start;
+}
+
+.context {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  min-width: 0;
+}
+
+.contextChoice {
+  display: none;
+}
+
+.context fieldset {
+  min-width: 0;
+}
+
+.clusterTree,
+.clusterTree ul {
+  display: grid;
+  gap: 4px;
+  padding-inline-start: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.clusterTree ul {
+  border-inline-start: 1px solid var(--border);
+  padding-inline-start: 8px;
+  margin-inline-start: 8px;
+}
+
+.clusterTree button,
+.context button {
+  justify-content: flex-start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.help {
+  font-size: 0.85rem;
+  color: var(--muted-foreground);
+}
+
+.inlineField,
+.quote {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.quote {
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--muted);
+}
+
+.months {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.months li {
+  display: grid;
+  grid-template-columns: minmax(0, 7ch) minmax(0, 1fr) minmax(0, 12ch);
+  gap: 8px;
+  align-items: center;
+}
+
+.months strong {
+  grid-column: 3;
+  text-align: end;
+}
+
+.months meter {
+  display: block;
+  width: 100%;
+  height: 12px;
+}
+
+.selected {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  max-height: 280px;
+  overflow: auto;
+  padding: 3px;
+  margin: 0;
+  list-style: none;
+}
+
+.selected label,
+.inlineCheck {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+
+.detailHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.detailHeader h2 {
+  margin: 0;
+  flex: 1 1 auto;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .contextChoice {
+    display: grid;
+  }
+  .contextDesktop {
+    display: none;
+  }
+  .inlineField > *,
+  .quote > * {
+    max-width: 100%;
+    min-width: 0;
+  }
+}
+
+.inlineIcon {
+  display: inline-block;
+  margin-inline-start: 5px;
+  vertical-align: middle;
+}

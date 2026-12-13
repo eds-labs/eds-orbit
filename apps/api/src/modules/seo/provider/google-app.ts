@@ -9,6 +9,10 @@ import {
 import type { ConnectionProvider } from "../../../platform/connections/connections.ts";
 import { DomainError } from "../../../platform/shared.ts";
 import { SEO_MODULE_ID } from "../manifest.ts";
+import {
+  dataForSeoAccountProvider,
+  dataForSeoConnectionProvider,
+} from "./dataforseo-connection.ts";
 
 export const GOOGLE_SEARCH_CONSOLE = "google-search-console";
 export const GOOGLE_SEARCH_CONSOLE_CALLBACK =
@@ -40,6 +44,7 @@ function parseGoogleAppSecret(raw: string) {
 }
 
 export const seoConnectionProviders: Record<string, ConnectionProvider> = {
+  [dataForSeoAccountProvider]: dataForSeoConnectionProvider,
   [appProvider]: {
     scopes: ["system"],
     purposes: [appPurpose],

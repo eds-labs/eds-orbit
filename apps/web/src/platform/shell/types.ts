@@ -42,6 +42,8 @@ export type NavEntry = {
   };
   /** The linked page describes a planned feature. */
   planned?: true;
+  /** Optional subgroup for local module navigation. */
+  section?: { id: string; label: Label };
   /** Position in the sidebar, shared by the platform and all modules. */
   order: number;
   /** Position among available views in the shared business workspace. */

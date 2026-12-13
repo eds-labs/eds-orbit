@@ -173,3 +173,40 @@ describe("a failing request renderer", () => {
     expect(renderToStaticMarkup(<>{new RequestBoundary({ de: false, actionType: "x", children: <p>ok</p> }).render()}</>)).toBe("<p>ok</p>");
   });
 });
+
+describe("keyword research approval", () => {
+  it("explains an outdated quote in both languages", () => {
+    const changed = new ApiError("SEO_APPROVAL_SOURCE_CHANGED", 409);
+    expect(decisionErrorText(changed, true)).toContain("Erstelle eine neue Anfrage");
+    expect(decisionErrorText(changed, false)).toContain("Create a new request");
+  });
+
+  it("shows a sub-cent cost ceiling and the external provider effect", () => {
+    const actionType = "seo.mcp.seo_keyword_research_propose";
+    const html = renderToStaticMarkup(
+      <>
+        <ApprovalContext
+          de
+          item={{
+            id: "request",
+            version: 1,
+            actionType,
+            packageHash: "bound-payload",
+            costCeilingMicros: 2_500,
+            expiresAt: "2099-01-01T00:00:00Z",
+            requestedBy: { kind: "mcp", userId: "owner" },
+            presentation: { module: "seo", effect: "external", internal: false, mandatable: false },
+          }}
+        />
+        <OperationFields de actionType={actionType}
+          operation={{ provider: "dataforseo", keywords: ["synthetic term"], country: "DE", pricingVersion: "current" }}
+        />
+      </>,
+    );
+    expect(html).toContain("Kostenpflichtige Anbieteranfrage");
+    expect(html).toContain("0,0025");
+    expect(html).toContain("Anbieter");
+    expect(html).toContain("Preisstand");
+    expect(html).toContain("synthetic term");
+  });
+});

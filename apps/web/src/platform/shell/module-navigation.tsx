@@ -31,20 +31,57 @@ export function ModuleNavigation({
       {locale === "de" ? `Einstellungen für ${name}` : `${name} settings`}
     </Link>
   );
-  const links = group.entries.map((entry) => (
-    <Link
-      key={entry.key}
-      href={hrefOf(entry)}
-      aria-current={entry.key === activeKey ? "page" : undefined}
-    >
-      {entry.nav!.label[locale]}
-      <NavBadge
-        count={counts[entry.key] ?? 0}
-        urgent={urgent.has(entry.key)}
-        locale={locale}
-      />
-    </Link>
-  ));
+  function entryLink(entry: Route) {
+    return (
+      <Link
+        key={entry.key}
+        href={hrefOf(entry)}
+        aria-current={entry.key === activeKey ? "page" : undefined}
+      >
+        {entry.nav!.label[locale]}
+        <NavBadge
+          count={counts[entry.key] ?? 0}
+          urgent={urgent.has(entry.key)}
+          locale={locale}
+        />
+      </Link>
+    );
+  }
+  const direct: Route[] = [];
+  const sections = new Map<string, { label: string; entries: Route[] }>();
+  for (const entry of group.entries) {
+    const section = entry.nav?.section;
+    if (!section) {
+      direct.push(entry);
+      continue;
+    }
+    const node = sections.get(section.id) ?? {
+      label: section.label[locale],
+      entries: [],
+    };
+    node.entries.push(entry);
+    sections.set(section.id, node);
+  }
+  const links = (
+    <>
+      {direct.map(entryLink)}
+      {Array.from(sections, ([key, section]) => (
+        <details
+          key={key}
+          className="module-nav-section"
+          open={section.entries.some((entry) => entry.key === activeKey)}
+        >
+          <summary>
+            {section.label}
+            <ChevronDown size={16} aria-hidden="true" />
+          </summary>
+          <div className="module-nav-section-links">
+            {section.entries.map(entryLink)}
+          </div>
+        </details>
+      ))}
+    </>
+  );
   const current = group.entries.find((r) => r.key === activeKey)?.nav?.label[
     locale
   ];

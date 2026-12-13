@@ -305,6 +305,20 @@ describe("consent step", () => {
     expect(acceptedScopes(scopes, false, ["orbit:seo.read"])).toEqual(scopes);
   });
 
+  it("asks separately to propose paid SEO keyword research", () => {
+    const scopes = ["orbit:read", "orbit:propose", "orbit:seo.read", "orbit:seo.write", "orbit:seo.research"];
+    for (const locale of ["en", "de"] as const) {
+      const html = consent({ scopes }, locale);
+      const input = html.match(/<input[^>]*value="orbit:seo.research"[^>]*>/)?.[0];
+      expect(input).toBeDefined();
+      expect(input).not.toContain("checked");
+      expect(html).toContain(labels[locale].connectScopeSeoResearch);
+    }
+    const writeScopes = ["orbit:seo.read", "orbit:seo.write"];
+    expect(acceptedScopes(scopes, true, writeScopes)).toEqual(scopes.slice(0, -1));
+    expect(acceptedScopes(scopes, true, [...writeScopes, "orbit:seo.research"])).toEqual(scopes);
+  });
+
   it("requires explicit consent to share project agents", () => {
     const scopes = ["orbit:read", "orbit:agents"];
     for (const locale of ["en", "de"] as const) {

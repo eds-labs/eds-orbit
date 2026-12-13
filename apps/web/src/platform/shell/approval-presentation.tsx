@@ -31,6 +31,7 @@ type Text = { en: string; de: string };
 
 const AGENT_LIFECYCLE = "platform.mcp.agent_lifecycle_propose";
 const AGENT_RUN = "platform.mcp.agent_run_propose";
+const SEO_RESEARCH = "seo.mcp.seo_keyword_research_propose";
 const AGENT_ACTIONS = new Map<string, Text>([
   ["activate", { en: "Activate agent", de: "Agenten aktivieren" }],
   ["pause", { en: "Pause agent", de: "Agenten pausieren" }],
@@ -134,6 +135,30 @@ const TITLES: Record<string, Text> = {
     en: "Evaluate knowledge search",
     de: "Wissenssuche bewerten",
   },
+  [SEO_RESEARCH]: {
+    en: "Run paid keyword research",
+    de: "Kostenpflichtige Keyword-Recherche starten",
+  },
+  "seo.mcp.seo_keyword_create_propose": {
+    en: "Add keyword to the website",
+    de: "Keyword zur Website hinzufügen",
+  },
+  "seo.mcp.seo_keyword_update_propose": {
+    en: "Update website keyword",
+    de: "Keyword der Website bearbeiten",
+  },
+  "seo.mcp.seo_keyword_bulk_update_propose": {
+    en: "Update selected keywords",
+    de: "Ausgewählte Keywords bearbeiten",
+  },
+  "seo.mcp.seo_keyword_cluster_save_propose": {
+    en: "Save keyword cluster",
+    de: "Keyword-Cluster speichern",
+  },
+  "seo.mcp.seo_keyword_research_adopt_propose": {
+    en: "Add selected research keywords",
+    de: "Ausgewählte Recherche-Keywords übernehmen",
+  },
   "finance.mcp.finance_retry_extraction": {
     en: "Read document again",
     de: "Beleg erneut auslesen",
@@ -170,6 +195,7 @@ const MODULES: Record<string, Text> = {
   finance: { en: "Finance", de: "Finanzen" },
   work: { en: "Projects", de: "Projektmanagement" },
   issues: { en: "Issues", de: "Issues" },
+  seo: { en: "SEO", de: "SEO" },
 };
 export function moduleLabel(module: string, de: boolean) {
   const known = MODULES[module];
@@ -288,10 +314,27 @@ export function ApprovalContext({
         en: "Queues a run of the approved agent version within the displayed cost limit.",
         de: "Stellt einen Lauf der freigegebenen Agentenversion mit der angezeigten Kostenobergrenze in die Warteschlange.",
       };
-  const reason = isAgentRun ? agentRunReason : effect.reason;
-  const label = isAgentRun && !cancelsRun
-    ? { en: "Uses AI budget", de: "Verbraucht KI-Budget" }
-    : effect.label;
+  const isSeoResearch = item.actionType === SEO_RESEARCH;
+  const ceiling = isSeoResearch
+    ? new Intl.NumberFormat(de ? "de-DE" : "en-US", {
+        style: "currency",
+        currency: "USD",
+        maximumFractionDigits: 6,
+      }).format(item.costCeilingMicros / 1_000_000)
+    : usd(item.costCeilingMicros);
+  const reason = isSeoResearch
+    ? {
+        en: "Queues a request that sends the displayed research inputs to the connected SEO provider within the displayed cost limit.",
+        de: "Stellt eine Anfrage in die Warteschlange, die die angezeigten Recherche-Eingaben im Rahmen der Kostenobergrenze an den verbundenen SEO-Anbieter sendet.",
+      }
+    : isAgentRun
+      ? agentRunReason
+      : effect.reason;
+  const label = isSeoResearch
+    ? { en: "Paid provider request", de: "Kostenpflichtige Anbieteranfrage" }
+    : isAgentRun && !cancelsRun
+      ? { en: "Uses AI budget", de: "Verbraucht KI-Budget" }
+      : effect.label;
   return (
     <div className="approval-context">
       <p className="approval-context-badges">
@@ -301,7 +344,7 @@ export function ApprovalContext({
           <>
             {" "}
             <Badge tone="blue">
-              {de ? "höchstens" : "at most"} {usd(item.costCeilingMicros)}
+              {de ? "höchstens" : "at most"} {ceiling}
             </Badge>
           </>
         )}{" "}
@@ -416,6 +459,36 @@ const AGENT_FIELDS = new Map<string, Text>([
   ["monthlyCeilingMicros", { en: "Monthly cost limit", de: "Monatliche Kostenobergrenze" }],
   ["triggers", { en: "Triggers", de: "Auslöser" }],
 ]);
+const SEO_KEYWORD_FIELDS: Record<string, Text> = {
+  websiteId: { en: "Website ID", de: "Website-ID" },
+  keywordId: { en: "Keyword ID", de: "Keyword-ID" },
+  keywordIds: { en: "Keyword IDs", de: "Keyword-IDs" },
+  researchId: { en: "Research run ID", de: "Recherchelauf-ID" },
+  provider: { en: "Provider", de: "Anbieter" },
+  capability: { en: "Operation", de: "Vorgang" },
+  pricingVersion: { en: "Pricing version", de: "Preisstand" },
+  country: { en: "Country", de: "Land" },
+  language: { en: "Language", de: "Sprache" },
+  limit: { en: "Result limit", de: "Ergebnislimit" },
+  keyword: { en: "Keyword", de: "Keyword" },
+  keywords: { en: "Keywords", de: "Keywords" },
+  domain: { en: "Domain", de: "Domain" },
+  url: { en: "URL", de: "URL" },
+  market: { en: "Market", de: "Markt" },
+  stage: { en: "Stage", de: "Phase" },
+  clusterId: { en: "Cluster ID", de: "Cluster-ID" },
+  parentId: { en: "Parent cluster ID", de: "Übergeordnete Cluster-ID" },
+  moveToRoot: { en: "Move to top level", de: "Auf oberste Ebene verschieben" },
+  landingPages: { en: "Landing pages", de: "Zielseiten" },
+  intent: { en: "Search intent", de: "Suchintention" },
+  businessRelevance: { en: "Business relevance", de: "Geschäftliche Relevanz" },
+  priority: { en: "Priority", de: "Priorität" },
+  targetPosition: { en: "Target position", de: "Zielposition" },
+  status: { en: "Status", de: "Status" },
+  tags: { en: "Tags", de: "Tags" },
+  clearFields: { en: "Fields to clear", de: "Zu leerende Felder" },
+  name: { en: "Name", de: "Name" },
+};
 const AGENT_DIAGNOSTIC_FIELDS = new Set(["agentId", "draftHash", "configHash"]);
 
 function displayedAgentValue(key: string, value: unknown, de: boolean) {
@@ -468,6 +541,7 @@ export function OperationFields({
   de?: boolean;
 }) {
   const agentRequest = actionType !== undefined && isAgentRequest(actionType);
+  const seoKeywordRequest = actionType?.startsWith("seo.mcp.seo_keyword_") === true;
   const reviewDraft = agentRequest && operation.action === "activate" &&
     projectId && typeof operation.agentId === "string"
     ? agentHref(`/p/${encodeURIComponent(projectId)}/agents`, operation.agentId, "configuration")
@@ -483,7 +557,11 @@ export function OperationFields({
   return (
     <dl className="approval-fields">
       {entries.map(([key, value]) => {
-        const label = agentRequest ? AGENT_FIELDS.get(key) : undefined;
+        const label = agentRequest
+          ? AGENT_FIELDS.get(key)
+          : seoKeywordRequest
+            ? SEO_KEYWORD_FIELDS[key]
+            : undefined;
         return (
           <div key={key}>
             <dt>{label ? (de ? label.de : label.en) : fieldLabel(key)}</dt>
@@ -492,6 +570,11 @@ export function OperationFields({
                 <AppLink href={reviewDraft}>{fieldValue(key, value)}</AppLink>
               ) : agentRequest ? (
                 displayedAgentValue(key, value, de)
+              ) : seoKeywordRequest && key === "clearFields" && Array.isArray(value) ? (
+                value.map((field) => {
+                  const name = SEO_KEYWORD_FIELDS[String(field)];
+                  return name ? (de ? name.de : name.en) : String(field);
+                }).join(", ")
               ) : (
                 fieldValue(key, value)
               )}

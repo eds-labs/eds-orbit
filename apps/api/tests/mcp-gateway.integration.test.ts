@@ -439,6 +439,7 @@ describe.skipIf(!enabled)("MCP gateway", () => {
             "orbit:cms",
             "orbit:seo.read",
             "orbit:seo.write",
+            "orbit:seo.research",
           ],
           bearer_methods_supported: ["header"],
           // WP-M5: DPoP-bound tokens are verified (mcp-gateway-audit).

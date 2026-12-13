@@ -1054,6 +1054,52 @@ export const partnerContactsTable = partnerChildTable(
 
 export const partnerChildStudioTables = [partnerAddressesTable, partnerContactsTable] as const;
 
+export const seoKeywordTable = registeredView(
+  {
+    id: "seo.keyword.list",
+    viewKey: "seo.keyword.list",
+    module: "seo",
+    entity: "keyword",
+    label: text("Keyword-Verwaltung", "Keyword management"),
+    adapterId: "seo.keywords.page",
+    permission: "seo.read",
+    writePermission: "seo.manage",
+    rowSelection: "multiple",
+    actions: [
+      { id: "open", label: text("Keyword öffnen", "Open keyword"), placement: "row", protected: true },
+      { id: "create", label: text("Keyword anlegen", "Create keyword"), placement: "table", permission: "seo.manage", protected: true },
+    ],
+    pagination: { mode: "server", pageSize: 30, maxPageSize: 100 },
+    features: tableFeatures,
+    filters: [
+      filter("query", text("Keyword", "Keyword"), "search", "text"),
+      filter("stage", text("Phase", "Stage"), "search", "enum", {
+        values: ["discovered", "selected", "tracked"],
+      }),
+      filter("favorite", text("Favoriten", "Favorites"), "search", "boolean"),
+    ],
+  },
+  [
+    nativeColumn("keyword", text("Keyword", "Keyword"), identity, "text", "Family calendar", { defaultWidth: 250, defaultVisible: true, protected: true }),
+    nativeColumn("country", text("Land", "Country"), identity, "text", "DE", { defaultVisible: true }),
+    nativeColumn("language", text("Sprache", "Language"), identity, "text", "de", { defaultVisible: true }),
+    nativeColumn("market", text("Zielmarkt", "Target market"), identity, "text", "DACH"),
+    nativeColumn("stage", text("Phase", "Stage"), classification, "status", "Selected", { defaultVisible: true }),
+    nativeColumn("status", text("Status", "Status"), classification, "status", "Active"),
+    nativeColumn("intent", text("Suchintention", "Search intent"), classification, "status", "Informational"),
+    nativeColumn("businessRelevance", text("Geschäftliche Relevanz", "Business relevance"), classification, "quantity", 5),
+    nativeColumn("priority", text("Priorität", "Priority"), classification, "quantity", 4),
+    nativeColumn("targetPosition", text("Zielposition", "Target position"), classification, "quantity", 3),
+    nativeColumn("searchVolume", text("Suchvolumen", "Search volume"), commercial, "quantity", 900, { defaultVisible: true }),
+    nativeColumn("cpcUsd", text("CPC (USD)", "CPC (USD)"), commercial, "quantity", 0.6),
+    nativeColumn("adsCompetition", text("Anzeigenwettbewerb", "Ads competition"), commercial, "quantity", 0.3),
+    nativeColumn("organicDifficulty", text("Organische Schwierigkeit", "Organic difficulty"), commercial, "quantity", 31),
+    nativeColumn("opportunity", text("Potenzial", "Opportunity"), commercial, "quantity", 63, { defaultVisible: true }),
+    nativeColumn("updatedAt", text("Geändert am", "Updated"), audit, "dateTime", "2026-12-01T10:00:00Z"),
+  ],
+  "keyword",
+);
+
 export const studioTableDefinitions = [
   articleListTable,
   partnerListTable,
@@ -1061,6 +1107,7 @@ export const studioTableDefinitions = [
   customerListTable,
   ...supplierStudioTables,
   articleStockTable,
+  seoKeywordTable,
 ] as const;
 export const studioTableRegistry: ReadonlyMap<string, StudioTableDefinition> =
   new Map(

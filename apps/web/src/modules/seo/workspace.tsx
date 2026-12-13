@@ -15,6 +15,7 @@ import { api, useResource } from "@/lib/api";
 import { useShell } from "@/platform/shell/shell-context";
 import { AppLink } from "@/platform/ui/app-link";
 import { PageHead } from "@/platform/ui/collection";
+import { requestRecordNavigation } from "@/platform/ui/record-transition";
 import {
   seoPath,
   type SeoOverview,
@@ -60,6 +61,8 @@ export function SeoWorkspace({
   manage = false,
   settings = false,
   requireProperty = true,
+  showPropertyPicker = true,
+  initialWebsiteId,
 }: {
   title: string;
   description: string;
@@ -67,6 +70,8 @@ export function SeoWorkspace({
   manage?: boolean;
   settings?: boolean;
   requireProperty?: boolean;
+  showPropertyPicker?: boolean;
+  initialWebsiteId?: string;
 }) {
   const { project, locale } = useWorkspace();
   const { projectCenterHref } = useShell();
@@ -79,7 +84,9 @@ export function SeoWorkspace({
   const [websiteId, setWebsiteId] = useState("");
   const [providerId, setProviderId] = useState("");
   const website =
-    data?.websites.find((candidate) => candidate.id === websiteId) ??
+    data?.websites.find(
+      (candidate) => candidate.id === (websiteId || initialWebsiteId),
+    ) ??
     data?.websites.find((candidate) => candidate.properties.length) ??
     data?.websites[0];
   const provider =
@@ -133,8 +140,11 @@ export function SeoWorkspace({
                 className="input"
                 value={website.id}
                 onChange={(event) => {
-                  setWebsiteId(event.target.value);
-                  setProviderId("");
+                  const value = event.currentTarget.value;
+                  requestRecordNavigation(() => {
+                    setWebsiteId(value);
+                    setProviderId("");
+                  });
                 }}
               >
                 {data.websites.map((item) => (
@@ -144,7 +154,7 @@ export function SeoWorkspace({
                 ))}
               </select>
             </Field>
-            {provider && !settings && (
+            {provider && !settings && showPropertyPicker && (
               <Field>
                 <FieldLabel htmlFor={`${id}-provider`}>
                   {t.selectProvider}

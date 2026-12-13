@@ -1,4 +1,6 @@
 import { test, expect, type Page } from "./fixtures";
+import { seoKeywordTable } from "../../../packages/studio/src/table-references";
+import type { StudioTablePreferenceResource } from "../src/platform/studio/table-api";
 
 const projectId = "seo-browser-project";
 const workspaceId = "seo-browser-organization";
@@ -6,12 +8,17 @@ const project = `/p/${projectId}`;
 const settings = `/manage/p/${projectId}/integrations/seo/search-console`;
 const seo = `/api/projects/${projectId}/seo`;
 const provider = "google-search-console";
+const keywordApi = `${seo}/websites/other/keyword-intelligence`;
+const rowId = "synthetic-keyword";
+const researchId = "synthetic-research";
+const quoteBinding = "a".repeat(64);
 
 async function fixture(
   page: Page,
   access: "owner" | "viewer" | "none",
   enabled = true,
   addOns: ("cms" | "work")[] = [],
+  studioTables = false,
 ) {
   const providerBase = `${seo}/providers/${provider}`;
   const websiteName = "Rechercheportal für unabhängige Familienorganisation";
@@ -44,6 +51,59 @@ async function fixture(
     "project.integrations",
     "project.modules",
   ];
+  const measurement = {
+    provider: "dataforseo",
+    observedAt: "2026-12-10T12:00:00Z",
+    sourceUpdatedAt: "2026-12-08",
+    searchVolume: 440,
+    cpcUsd: 1.12,
+    adsCompetition: 0.39,
+    organicDifficulty: 27,
+    intent: "informational",
+    monthlySearchVolumes: [
+      { month: "2026-10", searchVolume: 0 },
+      { month: "2026-11", searchVolume: 500 },
+    ],
+  };
+  let keyword = {
+    id: rowId,
+    keyword: "Unabhängige Familienkalender für gemeinsame Entscheidungen",
+    country: "DE",
+    language: "de",
+    stage: "selected",
+    status: "active",
+    priority: 2,
+    clusterId: null,
+    tags: [],
+    intent: "informational",
+    market: null,
+    landingPages: [],
+    latestMeasurement: measurement,
+    opportunity: {
+      score: 60,
+      complete: false,
+      version: "seo-opportunity-v1",
+      factors: [{ factor: "searchVolume", value: 0.52, weight: 20 }],
+      trend: {
+        change: 0.12,
+        direction: "growing",
+        yearOverYear: null,
+        peakMonths: ["2026-11"],
+      },
+    },
+    searchConsole: {
+      clicks: 17,
+      impressions: 120,
+      averagePosition: 4.5,
+      observedAt: "2026-12-10T12:00:00Z",
+      startDate: "2026-11-12",
+      endDate: "2026-12-09",
+      marketCoverage: "sitewide",
+    },
+    createdAt: "2026-12-10T12:00:00Z",
+    updatedAt: "2026-12-10T12:00:00Z",
+  };
+  let favorite = false;
   let connected = access !== "owner";
   const oauth = "https://accounts.google.com/o/oauth2/v2/auth?fixture=seo";
   await page.addInitScript(() => {
@@ -100,7 +160,7 @@ async function fixture(
             { id: "seo", enabled, access },
             ...addOns.map((id) => ({ id, enabled: true, access })),
           ],
-          features: {},
+          features: studioTables ? { studioTables: true } : {},
         },
       });
     if (path === "/api/management/capabilities")
@@ -173,6 +233,166 @@ async function fixture(
       website.properties = [{ provider, ...request.postDataJSON() }];
       return route.fulfill({ json: website });
     }
+    if (path === `${keywordApi}/keywords` && method === "PATCH") {
+      keyword = { ...keyword, ...request.postDataJSON().patch };
+      return route.fulfill({ json: { items: [keyword] } });
+    }
+    if (path === `${keywordApi}/import` && method === "POST")
+      return route.fulfill({ json: { items: [keyword] } });
+    if (path === `${keywordApi}/costs/budget` && method === "PUT")
+      return route.fulfill({ json: request.postDataJSON() });
+    if (path === `${keywordApi}/keywords` || path === `${keywordApi}/trends`) {
+      const match =
+        !url.searchParams.get("query") ||
+        keyword.keyword
+          .toLowerCase()
+          .includes(url.searchParams.get("query")!.toLowerCase());
+      const items =
+        match && (!url.searchParams.has("favorite") || favorite)
+          ? [keyword]
+          : [];
+      return route.fulfill({ json: { items, total: items.length } });
+    }
+    if (path === `${keywordApi}/keywords/${rowId}`) {
+      if (method === "PATCH")
+        keyword = { ...keyword, ...request.postDataJSON() };
+      return route.fulfill({
+        json: { ...keyword, measurements: [measurement] },
+      });
+    }
+    if (path === `${keywordApi}/clusters`)
+      return route.fulfill({
+        json: {
+          items: [
+            { id: "synthetic-cluster", name: "Alltagsplanung", parentId: null },
+          ],
+        },
+      });
+    if (path === `${keywordApi}/favorites`)
+      return route.fulfill({ json: { ids: favorite ? [rowId] : [] } });
+    if (path === `${keywordApi}/favorites/${rowId}` && method === "PUT") {
+      favorite = request.postDataJSON().favorite;
+      return route.fulfill({ json: { id: rowId, favorite } });
+    }
+    if (path === `${keywordApi}/providers`)
+      return route.fulfill({
+        json: {
+          items: [
+            {
+              id: provider,
+              connected: true,
+              enabled: true,
+              capabilities: ["searchPerformance"],
+            },
+            {
+              id: "dataforseo",
+              connected: true,
+              enabled: true,
+              capabilities: [
+                "keywordResearch",
+                "keywordMetrics",
+                "keywordTrends",
+              ],
+              markets: [
+                { country: "DE", languages: ["de"] },
+                { country: "GB", languages: ["en"] },
+              ],
+            },
+          ],
+        },
+      });
+    if (path === `${keywordApi}/costs`)
+      return route.fulfill({
+        json: {
+          month: "2026-12",
+          budgets: [
+            {
+              level: "project",
+              limitMicros: 10_000_000,
+              usedMicros: 6_000,
+              reservedMicros: 6_000,
+              settledMicros: 0,
+              thresholdReached: false,
+            },
+          ],
+          summary: [
+            {
+              provider: "dataforseo",
+              capability: "keywordResearch",
+              requests: 1,
+              reservedMicros: 6_000,
+              settledMicros: 0,
+            },
+          ],
+          items: [
+            {
+              id: researchId,
+              provider: "dataforseo",
+              capability: "keywordResearch",
+              status: "uncertain",
+              estimatedCostMicros: 6_000,
+              actualCostMicros: null,
+              budgetMonth: "2026-12",
+              createdAt: "2026-12-10T12:00:00Z",
+            },
+          ],
+          total: 1,
+        },
+      });
+    if (path === `${keywordApi}/research/estimate` && method === "POST")
+      return route.fulfill({
+        json: {
+          provider: "dataforseo",
+          estimatedCostMicros: 6_000,
+          quoteBinding,
+          capability: "keywordResearch",
+        },
+      });
+    if (path === `${keywordApi}/research` && method === "POST") {
+      if (request.postDataJSON().source.type === "searchConsole")
+        return route.fulfill({
+          json: {
+            id: null,
+            status: "succeeded",
+            provider,
+            country: null,
+            language: null,
+            observedAt: "2026-12-10T12:00:00Z",
+            errorCode: null,
+            adoptable: false,
+            items: [
+              {
+                keyword: "Familienkalender aus Search Console",
+                searchConsole: {
+                  clicks: 0,
+                  impressions: 21,
+                  averagePosition: 5.3,
+                },
+              },
+            ],
+          },
+        });
+      return route.fulfill({ json: { id: researchId, status: "queued" } });
+    }
+    if (path === `${keywordApi}/research/${researchId}`)
+      return route.fulfill({
+        json: {
+          id: researchId,
+          status: "succeeded",
+          provider: "dataforseo",
+          country: "DE",
+          language: "de",
+          observedAt: measurement.observedAt,
+          errorCode: null,
+          adoptable: true,
+          items: [{ ...measurement, keyword: "Familienkalender Vorlage" }],
+        },
+      });
+    if (
+      path === `${keywordApi}/research/${researchId}/adopt` &&
+      method === "POST"
+    )
+      return route.fulfill({ json: { items: [keyword] } });
     const intelligence = `${seo}/websites/other/intelligence`;
     const configuration = {
       retentionDays: 180,
@@ -443,8 +663,13 @@ test("SEO remains available with Marketing off and reports stay inside the mobil
   ).toBeVisible();
   await expect(page.locator(".breadcrumb")).toContainText("Marketing");
   const sidebar = page.locator("#workspace-navigation");
-  await expect(sidebar.locator(`a[href="${project}/seo"]`)).toHaveAttribute("aria-current", "page");
-  await expect(sidebar.locator(`a[href="${project}/marketing"]`)).toHaveCount(0);
+  await expect(sidebar.locator(`a[href="${project}/seo"]`)).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(sidebar.locator(`a[href="${project}/marketing"]`)).toHaveCount(
+    0,
+  );
   await expect(
     page.getByRole("link", { name: "Websites und Verbindungen verwalten" }),
   ).toHaveCount(0);
@@ -650,6 +875,11 @@ test("all SEO views fit both the narrow and full-width shell", async ({
     ["audits", "Technische Audits"],
     ["recommendations", "Empfehlungen"],
     ["reports", "Berichte"],
+    ["keyword-research", "Keyword-Recherche"],
+    ["keyword-management", "Keyword-Verwaltung"],
+    ["keyword-trends", "Trends und Potenziale"],
+    ["providers", "Anbieter"],
+    ["costs", "Kosten und Verbrauch"],
   ] as const;
   await page.emulateMedia({ colorScheme: "dark" });
   for (const [path, heading] of views) {
@@ -718,4 +948,291 @@ test("an audit finding proposes a task with its saved run ID", async ({
       auditRunId: "synthetic-audit",
     },
   ]);
+});
+
+test("keyword research binds cost approval to the selected request and adopts retained results", async ({
+  page,
+}) => {
+  const { requests } = await fixture(page, "owner");
+  await page.goto(`${project}/seo/keyword-research`);
+  await page.getByLabel("Ausgangskeywords").fill("Familienkalender");
+  await page.getByRole("button", { name: "Kosten schätzen" }).click();
+  await expect(
+    page.getByText("Geschätzte Obergrenze", { exact: false }),
+  ).toBeVisible();
+  expect(
+    requests.some(
+      ({ method, path }) =>
+        method === "POST" && path === `${keywordApi}/research`,
+    ),
+  ).toBe(false);
+  await page
+    .getByRole("button", { name: "Recherche mit diesem Limit starten" })
+    .click();
+  await expect(page.getByRole("table")).toBeVisible();
+  const paid = requests.find(
+    ({ method, path }) =>
+      method === "POST" && path === `${keywordApi}/research`,
+  );
+  expect(paid?.data).toEqual(
+    expect.objectContaining({
+      quoteBinding,
+      approvedEstimateMicros: 6_000,
+      idempotencyKey: expect.stringMatching(/^[a-f0-9-]{36}$/),
+      source: { type: "keywords", keywords: ["Familienkalender"] },
+    }),
+  );
+  await page.getByLabel("Auswählen Familienkalender Vorlage").check();
+  await page.getByRole("button", { name: "Auswahl übernehmen" }).click();
+  await expect(
+    page.getByText("Auswahl in die Keyword-Verwaltung übernommen."),
+  ).toBeVisible();
+
+  await page.getByLabel("Ausgangspunkt").selectOption("searchConsole");
+  await page.getByRole("button", { name: "Vorhandene Daten anzeigen" }).click();
+  await expect(page.getByText("Website-weit")).toBeVisible();
+  await expect(
+    page.getByRole("columnheader", { name: "Durchschnittliche Position" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("columnheader", { name: "Suchvolumen" }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Auswahl übernehmen" }),
+  ).toHaveCount(0);
+});
+
+test("keyword detail keeps its draft across quick and full presentation", async ({
+  page,
+}) => {
+  const { requests } = await fixture(page, "owner");
+  await page.goto(`${project}/seo/keyword-management`);
+  const row = page.getByRole("button", {
+    name: /Unabhängige Familienkalender/,
+  });
+  await row.click();
+  const quick = page.getByRole("region", { name: "Keyword-Schnellansicht" });
+  await quick.getByLabel("Priorität").fill("5");
+  await quick.getByRole("button", { name: "Details öffnen" }).click();
+  await expect(
+    page.getByRole("heading", { name: /Unabhängige Familienkalender/ }),
+  ).toBeFocused();
+  await expect(page.getByLabel("Priorität")).toHaveValue("5");
+  await page.getByRole("button", { name: "Messwerte und Historie" }).click();
+  await expect(
+    page.getByText("Google Search Console · Website-weit"),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole("figure", { name: "Monatliches Suchvolumen" })
+      .getByText("0", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Zurück zur Keyword-Liste" }).click();
+  await expect(row).toBeFocused();
+  await quick.getByRole("tab", { name: "Stammdaten" }).click();
+  await expect(quick.getByLabel("Priorität")).toHaveValue("5");
+  await quick.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect
+    .poll(
+      () =>
+        requests.find(
+          ({ path, method }) =>
+            path.endsWith(`/keywords/${rowId}`) && method === "PATCH",
+        )?.data,
+    )
+    .toEqual({ priority: 5 });
+});
+
+test("viewers retain personal favorites without site-wide write controls", async ({
+  page,
+}) => {
+  const { requests } = await fixture(page, "viewer");
+  await page.goto(`${project}/seo/keyword-management`);
+  await expect(
+    page.getByRole("button", { name: "Keyword anlegen" }),
+  ).toHaveCount(0);
+  await page
+    .getByRole("button", { name: /Unabhängige Familienkalender/ })
+    .click();
+  await page.getByRole("button", { name: "Zu Favoriten hinzufügen" }).click();
+  await expect(
+    page.getByRole("button", { name: "Aus Favoriten entfernen" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Favoriten", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: /Unabhängige Familienkalender/ }),
+  ).toBeVisible();
+  await page.goto(`${project}/seo/costs`);
+  await expect(
+    page.getByText("Projektinhaber können SEO-Budgets und Verbrauch einsehen."),
+  ).toBeVisible();
+  expect(requests.some(({ path }) => path === `${keywordApi}/costs`)).toBe(
+    false,
+  );
+});
+
+test("cost history distinguishes reservations from confirmed charges", async ({
+  page,
+}) => {
+  await fixture(page, "owner");
+  await page.goto(`${project}/seo/costs`);
+  await expect(
+    page
+      .getByRole("region", { name: "Verbrauch nach Anbieter und Abfrageart" })
+      .getByText("DataForSEO · Keyword-Ideen"),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("cell", { name: "Unbestätigt", exact: true }),
+  ).toBeVisible();
+});
+
+test("Studio restores a personal keyword view and sends its sorting and filter to the server", async ({
+  page,
+}) => {
+  await fixture(page, "viewer", true, [], true);
+  const tableBase = `${seo.replace(/\/seo$/, "")}/studio/tables/seo.keyword.list`;
+  const defaultId = "44edd116-207c-4c21-bf35-5e1c4093ab76";
+  const standardLayout = seoKeywordTable.standardLayout;
+  const preferenceContext = "seo-keyword-studio-fixture";
+  let personal: StudioTablePreferenceResource = {
+    revision: 1,
+    context: preferenceContext,
+    preferences: {
+      schemaVersion: 1,
+      activeId: defaultId,
+      defaultId,
+      quick: null,
+      views: [
+        {
+          id: defaultId,
+          name: "Nachfrage und Themen",
+          layout: {
+            ...standardLayout,
+            columns: standardLayout.columns.map((column) =>
+              column.id === "cpcUsd" ? { ...column, visible: true } : column,
+            ),
+            sorting: [{ id: "searchVolume", direction: "desc" }],
+            filters: standardLayout.filters.map((filter) =>
+              filter.id === "query"
+                ? {
+                    ...filter,
+                    value: { operator: "contains", value: "familienkalender" },
+                  }
+                : filter,
+            ),
+          },
+        },
+      ],
+    },
+  };
+  await page.route(`**${tableBase}/active`, (route) =>
+    route.fulfill({
+      json: {
+        definition: seoKeywordTable,
+        layout: standardLayout,
+        preferenceContext,
+        source: "standard",
+        canEdit: false,
+      },
+    }),
+  );
+  await page.route(`**${tableBase}/preferences`, (route) => {
+    if (route.request().method() === "PUT") {
+      const body = route.request().postDataJSON();
+      expect(body.expectedRevision).toBe(personal.revision);
+      personal = {
+        ...personal,
+        revision: personal.revision + 1,
+        preferences: body.preferences,
+      };
+    }
+    return route.fulfill({ json: personal });
+  });
+  const listRequest = page.waitForRequest(
+    (request) => new URL(request.url()).pathname === `${keywordApi}/keywords`,
+  );
+  await page.goto(`${project}/seo/keyword-management`);
+  const query = new URL((await listRequest).url()).searchParams;
+  expect(query.get("sort")).toBe("searchVolume");
+  expect(query.get("direction")).toBe("desc");
+  expect(query.get("query")).toBe("familienkalender");
+  await expect(
+    page.getByRole("columnheader", { name: "Suchvolumen" }),
+  ).toHaveAttribute("aria-sort", "descending");
+  await expect(
+    page.getByRole("columnheader", { name: "CPC (USD)" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Gespeicherte Ansichten" }).click();
+  const views = page.getByRole("dialog", {
+    name: "Gespeicherte Tabellenansichten",
+  });
+  await expect(views.getByLabel("Ansicht", { exact: true })).toHaveValue(
+    defaultId,
+  );
+  await views
+    .getByLabel("Name", { exact: true })
+    .fill("Weitere Keyword-Ansicht");
+  await views.getByRole("button", { name: "Ansicht anlegen" }).click();
+  await expect
+    .poll(() => personal.preferences.views.at(-1)?.name)
+    .toBe("Weitere Keyword-Ansicht");
+});
+
+test("owners can use budget and keyword operations on a narrow phone layout", async ({
+  page,
+}) => {
+  const { requests } = await fixture(page, "owner");
+  await page.setViewportSize({ width: 320, height: 850 });
+  await page.goto(`${project}/seo/costs`);
+  await page
+    .getByRole("button", { name: "Budgetgrenze ändern · Projekt" })
+    .click();
+  const budget = page.getByRole("dialog", {
+    name: "Budgetgrenze ändern · Projekt",
+  });
+  await budget.getByLabel("Monatslimit (USD)").fill("0,125");
+  await budget.getByRole("button", { name: "Budgetgrenze speichern" }).click();
+  await expect(budget).toHaveCount(0);
+  expect(
+    requests.find(({ path }) => path.endsWith("/costs/budget"))?.data,
+  ).toEqual({ level: "project", limitMicros: 125_000 });
+
+  await page.goto(`${project}/seo/keyword-management`);
+  await page.getByRole("button", { name: "Auswahl bearbeiten" }).click();
+  const bulk = page.getByRole("dialog", { name: "Auswahl bearbeiten" });
+  await bulk.getByLabel("Aktuelle Seite auswählen").check();
+  await bulk
+    .getByRole("combobox", { name: "Status", exact: true })
+    .selectOption("archived");
+  await bulk.getByRole("button", { name: "Speichern" }).click();
+  await expect(bulk).toHaveCount(0);
+  expect(
+    requests.find(
+      ({ method, path }) => method === "PATCH" && path.endsWith("/keywords"),
+    )?.data,
+  ).toEqual({ ids: [rowId], patch: { status: "archived" } });
+
+  await page.getByRole("button", { name: "CSV importieren" }).click();
+  const importer = page.getByRole("dialog", { name: "CSV importieren" });
+  await importer.getByLabel("CSV-Datei").setInputFiles({
+    name: "synthetic.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      "keyword,country,language\nFamilienorganisation,DE,de\n",
+    ),
+  });
+  await importer.getByRole("button", { name: "CSV importieren" }).click();
+  await expect(importer).toHaveCount(0);
+  expect(requests.find(({ path }) => path.endsWith("/import"))?.data).toEqual({
+    items: [
+      expect.objectContaining({
+        keyword: "Familienorganisation",
+        country: "DE",
+        language: "de",
+      }),
+    ],
+  });
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
 });

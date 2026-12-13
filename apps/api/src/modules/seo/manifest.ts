@@ -19,6 +19,13 @@ export const seoModule: ServerModule = {
     "SeoPerformanceDaily",
     "SeoSnapshot",
     "SeoRecommendation",
+    "SeoKeywordCluster",
+    "SeoKeyword",
+    "SeoKeywordMeasurement",
+    "SeoKeywordFavorite",
+    "SeoKeywordResearch",
+    "SeoKeywordBudget",
+    "SeoKeywordBudgetMonth",
   ],
   permissions: seoPermissions,
 };

@@ -16,6 +16,8 @@ import {
 } from "../src/platform/connections/project-secrets.ts";
 import { readSeoPerformance } from "../src/modules/seo/service.ts";
 import { seoReportOutput } from "../src/modules/seo/report-contract.ts";
+import { keywordEntry } from "../src/modules/seo/keyword-contract.ts";
+import { saveKeyword } from "../src/modules/seo/keyword-store.ts";
 import { registeredAnalyticsSummary } from "../src/platform/modules/contributions.ts";
 import { seoTools } from "../src/modules/seo/tools.ts";
 import { createAdsProject, type AdsProject } from "./support/ads-fixtures.ts";
@@ -49,6 +51,10 @@ const savedReads = [
   "seo_recommendation_get",
   "seo_reports_list",
   "seo_report_get",
+  "seo_keyword_records_list",
+  "seo_keyword_record_get",
+  "seo_keyword_clusters_list",
+  "seo_keyword_opportunities",
 ];
 const scopes = "openid email profile offline_access orbit:read orbit:seo.read";
 const client = `https://client.test/seo-${randomUUID()}.json`;
@@ -77,6 +83,7 @@ describe.skipIf(!enabled)(
     let connectionId: string;
     let revokeOnComparison = false;
     let providerMode: "ok" | "expired" = "ok";
+    let propertyListed = true;
     const googleRequests: Json[] = [];
     const originalFetch = globalThis.fetch;
     let reportGate: { entered(): void; wait: Promise<void> } | undefined;
@@ -175,6 +182,12 @@ describe.skipIf(!enabled)(
             ? (JSON.parse(String(init.body)) as Json)
             : {};
           googleRequests.push({ url, method: init?.method ?? "GET", body });
+          if (url.endsWith("/webmasters/v3/sites"))
+            return Response.json({
+              siteEntry: propertyListed
+                ? [{ siteUrl: "sc-domain:familyplan.example.invalid", permissionLevel: "siteOwner" }]
+                : [],
+            });
           if (url.endsWith("/searchAnalytics/query")) {
             if (reportGate) {
               reportGate.entered();
@@ -626,6 +639,83 @@ describe.skipIf(!enabled)(
         expect(output.error, name).toBeNull();
         expect(JSON.stringify(output)).not.toContain("synthetic-private");
       }
+    });
+
+    it("returns saved visibility only while Google confirms access to the assigned property", async () => {
+      const provider = "google-search-console";
+      const identity = { workspaceId: project.workspaceId, projectId: project.projectId, websiteId };
+      const strategy = await project.run(async (tx) => {
+        const { bindingId } = await tx.seoWebsiteProperty.findFirstOrThrow({
+          where: { ...identity, provider },
+        });
+        await tx.seoWebsiteIntelligence.create({
+          data: {
+            ...identity,
+            updatedBy: project.owner.userId,
+            settings: { keywordRetentionDays: 7 },
+          },
+        });
+        await tx.seoSnapshot.create({
+          data: {
+            ...identity,
+            bindingId,
+            provider,
+            kind: "query",
+            key: "2026-11-01:2026-11-28",
+            fetchedAt: new Date(),
+            value: [
+              { keys: ["synthetic visibility"], clicks: 4, impressions: 9, position: 11 },
+              { keys: ["unmapped synthetic private query"], clicks: 5, impressions: 10, position: 8 },
+            ],
+          },
+        });
+        return saveKeyword(tx, project.owner, websiteId, keywordEntry.parse({
+          keyword: "synthetic visibility",
+          country: "DE",
+          language: "de",
+        }));
+      });
+      const requestsBefore = googleRequests.length;
+      const reads = [
+        ["seo_keyword_records_list", { websiteId }],
+        ["seo_keyword_record_get", { websiteId, id: strategy.id }],
+        ["seo_keyword_opportunities", { websiteId }],
+      ] as const;
+      async function keyword(name: typeof reads[number][0], args: Json) {
+        const response = (await call(name, args)).result;
+        expect(response.isError).toBeFalsy();
+        expect(JSON.stringify(response.structuredContent)).not.toContain("unmapped synthetic private query");
+        const result = response.structuredContent.result;
+        return name === "seo_keyword_record_get" ? result : result.items[0];
+      }
+      for (const [name, args] of reads) {
+        expect(await keyword(name, args)).toMatchObject({
+          id: strategy.id,
+          opportunity: {
+            quickWin: true,
+            visibilityObservation: {
+              provider,
+              startDate: "2026-11-01",
+              endDate: "2026-11-28",
+              marketCoverage: "sitewide",
+            },
+          },
+        });
+      }
+      try {
+        propertyListed = false;
+        for (const [name, args] of reads) {
+          expect(await keyword(name, args)).toMatchObject({
+            id: strategy.id,
+            opportunity: { quickWin: null, visibilityObservation: null },
+          });
+        }
+      } finally {
+        propertyListed = true;
+      }
+      const requests = googleRequests.slice(requestsBefore);
+      expect(requests.length).toBeGreaterThan(0);
+      expect(requests.every(({ method, url }) => method === "GET" && url.endsWith("/webmasters/v3/sites"))).toBe(true);
     });
 
     it("rechecks authorization before releasing cached results or an in-flight provider response", async () => {

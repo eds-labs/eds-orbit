@@ -136,6 +136,7 @@ export const EXPLICIT_SCOPES = [
   "orbit:cms",
   "orbit:seo.read",
   "orbit:seo.write",
+  "orbit:seo.research",
 ] as const;
 
 /** The scopes to accept: the requested ones in order, minus an unticked propose. */

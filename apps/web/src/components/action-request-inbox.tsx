@@ -138,6 +138,10 @@ export function decisionErrorText(cause: unknown, de: boolean) {
     return de
       ? "Die App, die das vorgeschlagen hat, darf nicht mehr vorschlagen (Verbindung getrennt, Vorschläge gestoppt oder Zugriff geändert). Du kannst den Vorschlag nur noch ablehnen."
       : "The app that proposed this may no longer propose (it was disconnected, its proposals were stopped or its access changed). You can only reject it now.";
+  if (code === "SEO_APPROVAL_SOURCE_CHANGED" || code === "SEO_KEYWORD_ESTIMATE_CHANGED")
+    return de
+      ? "Die SEO-Datenquelle oder die Kostenschätzung hat sich geändert. Erstelle eine neue Anfrage."
+      : "The SEO data source or cost estimate changed. Create a new request.";
   return cause instanceof Error
     ? cause.message
     : de

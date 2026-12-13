@@ -237,6 +237,7 @@ export const labels = {
     connectScopeSeoRead:
       "Read the linked websites and organic search performance of the chosen projects through this external app",
     connectScopeSeoWrite: "Propose SEO jobs and workflow changes for explicit approval in Orbit",
+    connectScopeSeoResearch: "Propose paid SEO keyword research for explicit owner approval in Orbit",
     connectScopeOther: "Other permission",
     connectNoProjects:
       "This workspace has no project you can share. Ask an owner to add you to a project, or choose another workspace.",
@@ -549,6 +550,7 @@ export const labels = {
     connectScopeSeoRead:
       "Verknüpfte Websites und die organische Suchleistung der ausgewählten Projekte über diese externe App lesen",
     connectScopeSeoWrite: "SEO-Jobs und Statusänderungen zur ausdrücklichen Freigabe in Orbit vorschlagen",
+    connectScopeSeoResearch: "Kostenpflichtige Keyword-Recherche zur ausdrücklichen Freigabe durch den Inhaber vorschlagen",
     connectScopeOther: "Weitere Berechtigung",
     connectNoProjects:
       "Dieser Workspace hat kein Projekt, das du freigeben kannst. Bitte einen Owner, dich zu einem Projekt hinzuzufügen, oder wähle einen anderen Workspace.",

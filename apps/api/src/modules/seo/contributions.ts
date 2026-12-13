@@ -15,6 +15,10 @@ import {
   seoIntelligenceReadTools,
 } from "./intelligence-tools.ts";
 import { seoLinkTypes } from "./content-proposals.ts";
+import { keywordResearchJob, keywordRetentionTask } from "./keyword-research.ts";
+import { seoKeywordOperations, seoKeywordReadTools } from "./keyword-tools.ts";
+
+const seoOperations = [...seoIntelligenceOperations, ...seoKeywordOperations];
 
 export const seoContributions: ModuleContributions = {
   available: seoSwitchedOn,
@@ -22,16 +26,17 @@ export const seoContributions: ModuleContributions = {
   entitlementRequiredCode: "SEO_ENTITLEMENT_REQUIRED",
   routes: seoRoutes,
   connections: { providers: seoConnectionProviders },
-  periodic: [googleSearchConsoleOAuthStateCleanup, seoRetentionTask],
+  periodic: [googleSearchConsoleOAuthStateCleanup, seoRetentionTask, keywordRetentionTask],
   scheduler: seoScheduler,
-  jobs: [seoJob],
+  jobs: [seoJob, keywordResearchJob],
   tools: [
     ...seoTools,
     ...seoIntelligenceReadTools,
-    ...seoIntelligenceOperations.map((operation) => operation.tool),
+    ...seoKeywordReadTools,
+    ...seoOperations.map((operation) => operation.tool),
   ],
   actionTypes: Object.fromEntries(
-    seoIntelligenceOperations.map((operation) => [
+    seoOperations.map((operation) => [
       operation.actionType,
       operation.action,
     ]),
@@ -39,6 +44,10 @@ export const seoContributions: ModuleContributions = {
   linkTypes: seoLinkTypes,
   agentTemplates: seoAgentTemplates,
   userNotifications: {
+    seo_keyword_budget_limit: {
+      label: { en: "SEO keyword budget limit", de: "SEO-Keyword-Budgetlimit" },
+      emailDefault: false,
+    },
     seo_ranking_loss: {
       label: { en: "SEO ranking loss", de: "SEO-Rankingverlust" },
       emailDefault: false,
