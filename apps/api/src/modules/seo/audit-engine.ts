@@ -1,4 +1,5 @@
 import { isIP } from "node:net";
+import type { InventoryAuditPage } from "./competitive-content-contract.ts";
 import { robotsAllows } from "../../../../../packages/knowledge/src/safe-fetch.ts";
 import {
   analyzeAuditHtml,
@@ -52,6 +53,11 @@ export type SeoAuditResult = SeoAuditProgress & {
   } | null;
   findings: SeoAuditFinding[];
   coverage: string[];
+  inventory: {
+    pages: InventoryAuditPage[];
+    sitemapUrls: string[];
+    truncated: boolean;
+  };
 };
 
 type PageCandidate = { url: URL; depth: number; from: Set<string> };
@@ -64,6 +70,22 @@ type CheckedDocument = Pick<
   hreflangTargets: Set<string>;
   hasHtmlAlternates: boolean;
 };
+
+function inventoryEvidenceUrl(raw: string | undefined, base: URL) {
+  if (!raw || raw.length > MAX_AUDIT_URL_LENGTH || /\p{C}/u.test(raw))
+    return null;
+  const url = URL.parse(raw, base);
+  return url &&
+    ["https:", "http:"].includes(url.protocol) &&
+    !url.search &&
+    !url.hash &&
+    !url.username &&
+    !url.password &&
+    !url.port &&
+    url.href.length <= MAX_AUDIT_URL_LENGTH
+    ? url.href
+    : null;
+}
 
 const median = (values: number[]) => {
   const ordered = values.toSorted((a, b) => a - b);
@@ -140,6 +162,7 @@ class AuditCrawler {
   private readonly coverage = new Set<string>();
   private readonly observed = new Map<string, number | null>();
   private readonly documents = new Map<string, CheckedDocument>();
+  private readonly inventoryPages = new Map<string, InventoryAuditPage>();
   private readonly timings: AuditHttpTiming[] = [];
   private readonly sitemapPages = new Set<string>();
   private readonly pagePool = new Map<string, PageCandidate>();
@@ -268,9 +291,35 @@ class AuditCrawler {
     return false;
   }
 
+  private inventoryPage(
+    url: URL,
+    httpStatus: number | null,
+    redirectUrl: string | null = null,
+  ) {
+    const current = this.inventoryPages.get(url.href);
+    if (current?.htmlAnalyzed) return current;
+    const row: InventoryAuditPage = {
+      url: url.href,
+      httpStatus,
+      redirectUrl,
+      canonicalUrl: null,
+      description: null,
+      language: null,
+      pageType: null,
+      hreflang: [],
+      headings: [],
+      internalLinks: [],
+      title: null,
+      noindex: null,
+      htmlAnalyzed: false,
+    };
+    this.inventoryPages.set(url.href, row);
+    return row;
+  }
+
   private async observe(
     start: URL,
-    kind: "page" | "robots" = "page",
+    kind: "page" | "robots" | "sitemap" = "page",
   ): Promise<Observation | null> {
     const seen = new Set<string>();
     let current = start;
@@ -287,15 +336,19 @@ class AuditCrawler {
         this.coverage.add("redirect_limit");
         return null;
       }
-      if (kind === "page" && !this.robotsPermit(current)) return null;
+      if (kind !== "robots" && !this.robotsPermit(current)) return null;
       seen.add(current.href);
       const response = await this.request(current);
       if (!response) return null;
-      if (!REDIRECT_STATUS.has(response.status))
+      if (!REDIRECT_STATUS.has(response.status)) {
+        if (kind === "page") this.inventoryPage(current, response.status);
         return { url: current, response };
+      }
       let next = response.location
         ? allowedTarget(response.location, this.site, current)
         : null;
+      if (kind === "page")
+        this.inventoryPage(current, response.status, next?.href ?? null);
       if (kind === "robots" && next && !next.pathname.endsWith("/robots.txt"))
         next = null;
       this.finding("HTTP_REDIRECT", "info", current, {
@@ -351,7 +404,7 @@ class AuditCrawler {
 
     for (const url of queue.values()) {
       if (!this.hasBudget()) break;
-      const observation = await this.observe(url);
+      const observation = await this.observe(url, "sitemap");
       if (!observation) continue;
       const { response, url: fetchedUrl } = observation;
       if (response.status !== 200 || response.bodyError) {
@@ -485,6 +538,40 @@ class AuditCrawler {
         excludedInternalLinks: internalLinks.length,
       });
     }
+    const inventory = this.inventoryPage(url, response.status);
+    const declaredCanonical =
+      page.canonicals.length === 1
+        ? inventoryEvidenceUrl(page.canonicals[0], base)
+        : null;
+    this.inventoryPages.set(url.href, {
+      ...inventory,
+      title: page.titles.find(Boolean) ?? null,
+      canonicalUrl: declaredCanonical
+        ? (allowedTarget(declaredCanonical, this.site)?.href ?? null)
+        : null,
+      description: page.description,
+      language: page.language,
+      pageType: page.pageType,
+      headings: page.headingText,
+      hreflang: page.alternates.flatMap(({ language, href }) => {
+        const hrefUrl = /^https?:\/\//i.test(href)
+          ? inventoryEvidenceUrl(href, base)
+          : null;
+        return hrefUrl && HREFLANG_SHAPE.test(language)
+          ? [{ language, url: allowedTarget(hrefUrl, this.site)?.href ?? null }]
+          : [];
+      }),
+      internalLinks: [
+        ...new Set(
+          internalLinks.flatMap((link) => {
+            const target = allowedTarget(link, this.site, base);
+            return target ? [target.href] : [];
+          }),
+        ),
+      ].slice(0, 40),
+      noindex,
+      htmlAnalyzed: true,
+    });
     return { base, internalLinks: nofollow ? [] : internalLinks };
   }
 
@@ -644,6 +731,31 @@ class AuditCrawler {
     };
   }
 
+  private inventory(): SeoAuditResult["inventory"] {
+    const pages = [];
+    const sitemapUrls = [];
+    let bytes = 0;
+    for (const page of this.inventoryPages.values()) {
+      const rowBytes = Buffer.byteLength(JSON.stringify(page));
+      if (bytes + rowBytes > 160_000 || pages.length >= 150) continue;
+      bytes += rowBytes;
+      pages.push(page);
+    }
+    for (const url of this.sitemapPages) {
+      const urlBytes = Buffer.byteLength(url);
+      if (bytes + urlBytes > 240_000) continue;
+      bytes += urlBytes;
+      sitemapUrls.push(url);
+    }
+    return {
+      pages,
+      sitemapUrls,
+      truncated:
+        pages.length < this.inventoryPages.size ||
+        sitemapUrls.length < this.sitemapPages.size,
+    };
+  }
+
   async run(): Promise<SeoAuditResult> {
     if (this.site.protocol !== "https:")
       this.finding("HTTPS_ABSENT", "error", this.site);
@@ -668,6 +780,7 @@ class AuditCrawler {
       httpTiming: this.httpTiming(),
       findings: this.findings,
       coverage: [...AUDIT_SCOPE, ...this.coverage],
+      inventory: this.inventory(),
     };
   }
 }

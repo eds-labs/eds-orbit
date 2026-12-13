@@ -1,0 +1,209 @@
+.panel,
+.rows,
+.stack,
+.featureGroups {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+  align-content: start;
+}
+
+.panel > :is(h2, h3, p),
+.stack > :is(h2, h3, p),
+.rows > :is(h2, h3, p) {
+  margin: 0;
+}
+
+.values {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.values > div,
+.values :is(dt, dd),
+.wrap {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.values dt,
+.muted {
+  font-size: 0.86rem;
+  color: var(--muted-foreground);
+}
+
+.values dd {
+  margin: 3px 0 0;
+}
+
+.row {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  min-width: 0;
+}
+
+.stack > button {
+  justify-self: start;
+  max-width: 100%;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.row > * {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.row h2,
+.row h3 {
+  margin: 0;
+}
+
+.table {
+  width: 100%;
+  min-width: 0;
+  overflow: auto;
+}
+
+.table table {
+  width: 100%;
+  min-width: 490px;
+}
+
+.table th,
+.table td {
+  min-width: 95px;
+  max-width: 40ch;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  vertical-align: top;
+}
+
+.table :is(th, td) :is(a, button) {
+  white-space: normal;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.checks {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+  align-content: start;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+
+.checks legend {
+  margin: 0 4px;
+  padding: 0 4px;
+}
+
+.checks label {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.checks input {
+  flex: 0 0 auto;
+}
+
+.features {
+  padding: 0;
+  margin: 0;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  list-style: none;
+}
+
+.evidence {
+  margin: 0;
+  display: grid;
+  gap: 8px;
+  padding-inline-start: 20px;
+  overflow-wrap: anywhere;
+}
+
+.tree,
+.tree ul {
+  list-style: none;
+  padding-inline-start: 0;
+  margin: 0;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.tree ul {
+  padding-inline-start: 14px;
+  margin-inline-start: 12px;
+  border-inline-start: 1px solid var(--border);
+  margin-block-start: 10px;
+}
+
+.tree li {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.tree button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.plot {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  margin: 0;
+}
+
+.bars {
+  display: grid;
+  gap: 5px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.bars li {
+  display: grid;
+  grid-template-columns: minmax(0, 10ch) minmax(0, 1fr) minmax(0, 7ch);
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+}
+
+.bars meter {
+  width: 100%;
+  min-width: 0;
+}
+
+.bars strong {
+  text-align: end;
+}
+
+@media (max-width: 760px) {
+  .checks label {
+    min-height: 44px;
+  }
+
+  .row button {
+    white-space: normal;
+    text-align: start;
+  }
+}

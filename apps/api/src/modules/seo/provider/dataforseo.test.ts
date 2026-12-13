@@ -79,7 +79,14 @@ describe("SEO provider capability registry", () => {
       { id: "google-search-console", capabilities: ["searchPerformance"] },
       {
         id: DATAFORSEO,
-        capabilities: ["keywordResearch", "keywordMetrics", "keywordTrends"],
+        capabilities: [
+          "keywordResearch",
+          "keywordMetrics",
+          "keywordTrends",
+          "rankTracking",
+          "serpAnalysis",
+          "competitorIntelligence",
+        ],
       },
     ]);
     expect(seoKeywordProvider(DATAFORSEO)).toBe(dataForSeoProvider);

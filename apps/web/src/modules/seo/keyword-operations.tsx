@@ -23,6 +23,7 @@ import {
   type KeywordProvider,
 } from "./keyword-api";
 import { keywordText, keywordViews } from "./keyword-labels";
+import { competitiveCapabilityLabel } from "./competitive-labels";
 import {
   dateLabel,
   numberLabel,
@@ -69,7 +70,9 @@ function KeywordProviders({ website }: Pick<SelectedWebsite, "website">) {
   function capabilityName(capability: string) {
     if (capability === "searchPerformance") return t("searchPerformance");
     const known = researchCapabilities.find((name) => name === capability);
-    return known ? t(known) : capability;
+    return known
+      ? t(known)
+      : (competitiveCapabilityLabel(locale, capability) ?? capability);
   }
 
   return (
@@ -352,7 +355,12 @@ function KeywordCostsPage({ website }: Pick<SelectedWebsite, "website">) {
                       <div className={styles.form}>
                         <strong>
                           {providerLabel(row.provider)} ·{" "}
-                          {capability ? t(capability) : row.capability}
+                          {capability
+                            ? t(capability)
+                            : (competitiveCapabilityLabel(
+                                locale,
+                                row.capability,
+                              ) ?? row.capability)}
                         </strong>
                         <dl className={styles.details}>
                           <div>
@@ -415,7 +423,14 @@ function KeywordCostsPage({ website }: Pick<SelectedWebsite, "website">) {
                       return (
                         <tr key={row.id}>
                           <th scope="row">{providerLabel(row.provider)}</th>
-                          <td>{capability ? t(capability) : row.capability}</td>
+                          <td>
+                            {capability
+                              ? t(capability)
+                              : (competitiveCapabilityLabel(
+                                  locale,
+                                  row.capability,
+                                ) ?? row.capability)}
+                          </td>
                           <td>{dateLabel(locale, row.createdAt)}</td>
                           <td>
                             <Badge>{status ? t(status) : row.status}</Badge>

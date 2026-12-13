@@ -79,6 +79,38 @@ export type SeoCrawlRecommendationFinding = {
   evidence: Readonly<Record<string, string | number | boolean | null>>;
 };
 
+export type SeoInventoryRecommendationPage = {
+  url: string;
+  crawled: boolean;
+  httpStatus: number | null;
+  canonicalUrl: string | null;
+  title: string | null;
+  description: string | null;
+  language: string | null;
+  hreflang: readonly { language: string; url: string | null }[];
+  internalLinks: readonly string[];
+  mappedKeywordCount: number;
+  lastPublishedAt: string | null;
+  observedAt: string | null;
+  noindex?: boolean | null;
+};
+export type SeoInventoryKeywordGap = {
+  id: string;
+  country: string;
+  language: string;
+  businessRelevance: number;
+  observedSearchVolume: number | null;
+  observedAt: string | null;
+};
+
+export type SeoInventoryLandingVariation = {
+  trackingId: string;
+  contextKey: string;
+  observedAt: string;
+  observations: number;
+  pages: readonly { url: string; appearances: number }[];
+};
+
 export type SeoRecommendationAnalysis = {
   websiteUrl: string;
   period: SeoPeriod;
@@ -90,6 +122,9 @@ export type SeoRecommendationAnalysis = {
   sitemaps?: readonly Sitemap[];
   auditFindings?: readonly SeoCrawlRecommendationFinding[];
   content?: readonly SeoContentFact[];
+  inventory?: readonly SeoInventoryRecommendationPage[];
+  inventoryKeywordGaps?: readonly SeoInventoryKeywordGap[];
+  inventoryLandingVariations?: readonly SeoInventoryLandingVariation[];
   persistKeywords: boolean;
   thresholds?: z.input<typeof seoRecommendationThresholds>;
 };
@@ -104,7 +139,8 @@ export type SeoRecommendationDraft = {
     | "google_sitemaps"
     | "crawl"
     | "cms"
-    | "search_console_and_cms";
+    | "search_console_and_cms"
+    | "content_inventory";
   url: string | null;
   ruleVersion: string;
   confidence: "high" | "medium" | "low";
@@ -806,6 +842,222 @@ function keywordOpportunities(
 }
 
 /** Conclusions are bounded by the rows supplied and no absence implies recovery. */
+function inventoryOpportunities(
+  add: Add,
+  input: SeoRecommendationAnalysis,
+  pages: ReadonlyMap<string, MetricRow>,
+  cfg: Thresholds,
+) {
+  const valid = (input.inventory ?? []).filter((item) =>
+    seoPageUrl(item.url, input.websiteUrl),
+  );
+  const crawl = valid.filter((item) => item.crawled && item.httpStatus === 200);
+  const incoming = new Set(
+    crawl.flatMap((item) =>
+      item.internalLinks.filter((url) => url !== item.url),
+    ),
+  );
+
+  for (const item of valid) {
+    const quality = {
+      url: item.url,
+      category: "content",
+      source: "content_inventory",
+    } as const;
+    const observed = sourceTime(item.observedAt);
+    const metric = pages.get(item.url);
+    const active =
+      !item.noindex &&
+      (item.httpStatus === null || item.httpStatus === 200) &&
+      (!item.canonicalUrl || item.canonicalUrl === item.url);
+    if (!active) continue;
+
+    const titleLength = item.title?.trim().length ?? 0;
+    const descriptionLength = item.description?.trim().length ?? 0;
+
+    if (
+      item.crawled &&
+      item.httpStatus === 200 &&
+      (titleLength > 70 ||
+        descriptionLength > 170 ||
+        (titleLength > 0 && titleLength < cfg.minTitleLength) ||
+        (descriptionLength > 0 && descriptionLength < cfg.minDescriptionLength))
+    )
+      add(
+        "inventory_metadata_length_review",
+        item.url,
+        {
+          ...quality,
+          priority: "low",
+          confidence: "medium",
+          message:
+            "Review the observed title and description for clarity and search intent. Preview the snippet before editing.",
+        },
+        { ...observed, facts: { titleLength, descriptionLength } },
+      );
+
+    if (
+      !item.mappedKeywordCount &&
+      metric &&
+      (metric.impressions ?? 0) >= cfg.minImpressions
+    )
+      add(
+        "inventory_keyword_mapping_gap",
+        item.url,
+        {
+          ...quality,
+          priority: "medium",
+          confidence: "low",
+          message:
+            "This observed landing page has search demand and no saved strategic keyword assignment. Review its intent and map an appropriate primary keyword.",
+        },
+        {
+          ...observed,
+          current: copyMetrics(metric),
+          facts: { mappedKeywordCount: 0 },
+        },
+      );
+
+    if (
+      crawl.length >= 3 &&
+      item.crawled &&
+      item.httpStatus === 200 &&
+      item.mappedKeywordCount > 0 &&
+      item.url !== input.websiteUrl &&
+      !incoming.has(item.url)
+    )
+      add(
+        "inventory_internal_link_opportunity",
+        item.url,
+        {
+          ...quality,
+          priority: "low",
+          confidence: "low",
+          message:
+            "The sampled crawl did not observe a link to this mapped page. Review relevant internal linking opportunities.",
+        },
+        {
+          ...observed,
+          facts: {
+            sampledPages: crawl.length,
+            mappedKeywordCount: item.mappedKeywordCount,
+          },
+        },
+      );
+
+    const pageLanguage = item.language?.split("-")[0];
+    const selfAlternates = item.hreflang.filter(
+      ({ url, language }) => url === item.url && language !== "x-default",
+    );
+    if (
+      pageLanguage &&
+      selfAlternates.length &&
+      !selfAlternates.some(
+        ({ language }) => language.split("-")[0] === pageLanguage,
+      )
+    )
+      add(
+        "inventory_hreflang_language_review",
+        item.url,
+        {
+          ...quality,
+          priority: "medium",
+          confidence: "medium",
+          message:
+            "Review the HTML language and self-referencing hreflang together. The saved crawl observed different language codes.",
+        },
+        {
+          ...observed,
+          facts: {
+            pageLanguage,
+            hreflang: selfAlternates.map(({ language }) => language),
+          },
+        },
+      );
+
+    const ageDays = item.lastPublishedAt
+      ? Math.floor(
+          (Date.parse(input.period.endDate) -
+            Date.parse(item.lastPublishedAt)) /
+            DAY_MS,
+        )
+      : null;
+    if (
+      ageDays !== null &&
+      ageDays >= cfg.minContentAgeDays &&
+      metric &&
+      (metric.impressions ?? 0) >= cfg.minImpressions &&
+      (metric.position ?? 0) > 20
+    )
+      add(
+        "inventory_content_review",
+        item.url,
+        {
+          ...quality,
+          priority: "low",
+          confidence: "low",
+          message:
+            "Review whether this older published page still meets the search intent. The observed impression count and average position support a review.",
+        },
+        { ...observed, current: copyMetrics(metric), facts: { ageDays } },
+      );
+  }
+  for (const variation of input.inventoryLandingVariations ?? []) {
+    const pages = variation.pages.filter(
+      ({ url, appearances }) =>
+        appearances >= 2 && seoPageUrl(url, input.websiteUrl),
+    );
+    if (pages.length < 2) continue;
+    add(
+      "inventory_landing_page_variation_review",
+      JSON.stringify([variation.trackingId, variation.contextKey]),
+      {
+        url: pages[0]!.url,
+        category: "performance",
+        source: "content_inventory",
+        priority: "low",
+        confidence: "low",
+        message:
+          "Several owned landing pages appeared repeatedly in the same tracked search context. Review the intended page and the current mappings before making any change.",
+      },
+      {
+        ...sourceTime(variation.observedAt),
+        facts: {
+          trackingId: variation.trackingId,
+          observations: variation.observations,
+          observedPages: pages.slice(0, 5).map(({ url }) => url),
+          appearances: pages.slice(0, 5).map(({ appearances }) => appearances),
+        },
+      },
+    );
+  }
+  for (const keyword of input.inventoryKeywordGaps ?? []) {
+    add(
+      "inventory_content_gap",
+      keyword.id,
+      {
+        url: null,
+        category: "content",
+        source: "content_inventory",
+        priority: "medium",
+        confidence: keyword.observedSearchVolume === null ? "low" : "medium",
+        message:
+          "A high-priority owned keyword lacks a mapped landing page. Check existing pages for suitable coverage before planning new content.",
+      },
+      {
+        ...sourceTime(keyword.observedAt),
+        facts: {
+          strategyKeywordId: keyword.id,
+          country: keyword.country,
+          language: keyword.language,
+          businessRelevance: keyword.businessRelevance,
+          observedSearchVolume: keyword.observedSearchVolume,
+        },
+      },
+    );
+  }
+}
+
 export function runSeoRecommendationRules(
   input: SeoRecommendationAnalysis,
 ): SeoRecommendationDraft[] {
@@ -841,6 +1093,7 @@ export function runSeoRecommendationRules(
   fromCrawl(add, input);
   cmsContent(add, input, pages, thresholds, previous);
   keywordOpportunities(add, input, keywords, thresholds);
+  inventoryOpportunities(add, input, pages, thresholds);
   return [...drafts.values()].sort(
     (a, b) =>
       seoRecommendationPriorities.indexOf(a.priority) -
@@ -878,6 +1131,21 @@ export function describeSeoRecommendation(row: {
 }): { title: string; description: string; action: string } {
   const evidence = recommendationDisplayEvidence.safeParse(row.evidence).data;
   const { rule, current, previous, facts } = evidence ?? {};
+  const inventoryTitles: Record<string, string> = {
+    inventory_metadata_length_review: "Review title and description",
+    inventory_keyword_mapping_gap: "Review keyword mapping",
+    inventory_internal_link_opportunity: "Review internal links",
+    inventory_hreflang_language_review: "Review hreflang language",
+    inventory_content_review: "Review older content",
+    inventory_landing_page_variation_review: "Review ranking landing pages",
+    inventory_content_gap: "Review landing page coverage",
+  };
+  if (rule && inventoryTitles[rule])
+    return {
+      title: inventoryTitles[rule],
+      description: row.message,
+      action: row.message,
+    };
   const action = row.message;
   const observedCtr =
     current?.impressions != null && current.ctr != null

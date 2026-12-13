@@ -265,6 +265,10 @@ const PROJECT_TABLES = [
   "SeoKeywordResearch",
   "SeoKeywordBudget",
   "SeoKeywordBudgetMonth",
+  "SeoCompetitor",
+  "SeoRankTracking",
+  "SeoRankObservation",
+  "SeoContentPage",
 ];
 // Project scope plus the chat owner (app.user_id).
 const CHAT_TABLES = [
@@ -460,6 +464,9 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     SeoKeywordCluster: [true, true, true, false],
     SeoKeywordMeasurement: [true, true, false, true],
     SeoKeywordFavorite: [true, true, false, true],
+    SeoCompetitor: [true, true, true, false],
+    SeoRankTracking: [true, true, true, false],
+    SeoRankObservation: [true, true, false, true],
     // Finance records: posted entries, their documents and payments cannot
     // be deleted (spec §4); project deletion still cascades.
     ...Object.fromEntries(
@@ -1568,6 +1575,19 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       const projectBudget = { ...t, scopeKey: "project:" + t.projectId };
       await tx.seoKeywordBudget.create({ data: { ...projectBudget, limitMicros: 10n } });
       await tx.seoKeywordBudgetMonth.create({ data: { ...projectBudget, month: "2026-12", reservedMicros: 4n } });
+      await tx.seoCompetitor.create({
+        data: { ...websiteRef, domain: "other.example.org", country: "DE", language: "de", status: "active", source: "manual" },
+      });
+      const tracking = await tx.seoRankTracking.create({
+        data: { ...websiteRef, keywordId: seoKeyword.id, ownerId: s.userId, terms: {}, contextKey: "fixture" },
+      });
+      await tx.seoRankObservation.create({
+        data: {
+          ...websiteRef, trackingId: tracking.id, researchId: research.id, contextKey: "fixture",
+          keyword: seoKeyword.keyword, observedAt: new Date(), position: 1, payload: {},
+        },
+      });
+      await tx.seoContentPage.create({ data: { ...websiteRef, url: seoWebsite.url } });
       await tx.seoOAuthState.create({
         data: {
           ...t,
@@ -2944,6 +2964,11 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         "SeoKeywordBudget",
         `INSERT INTO "SeoKeywordBudget" ("workspaceId", "scopeKey", "projectId", "websiteId", "limitMicros") VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 10)`,
         [b.workspaceId, "website:" + bWebsite.id, b.projectId, bWebsite.id],
+      ],
+      [
+        "SeoContentPage",
+        `INSERT INTO "SeoContentPage" ("workspaceId", "projectId", "websiteId", url, "updatedAt") VALUES ($1::uuid, $2::uuid, $3::uuid, $4, now())`,
+        [b.workspaceId, b.projectId, bWebsite.id, bWebsite.url + "different"],
       ],
       [
         "SeoOAuthState",

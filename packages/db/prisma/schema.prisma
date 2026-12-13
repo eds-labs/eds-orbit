@@ -3227,6 +3227,9 @@ model SeoWebsite {
   keywords SeoKeyword[]
   keywordResearch SeoKeywordResearch[]
 
+  competitors SeoCompetitor[]
+  contentPages SeoContentPage[]
+
   @@unique([workspaceId, projectId, id], map: "SeoWebsite_tenant_key")
 }
 
@@ -6016,6 +6019,8 @@ model SeoKeyword {
   measurements      SeoKeywordMeasurement[]
   favorites         SeoKeywordFavorite[]
 
+  tracking SeoRankTracking[]
+
   @@unique([workspaceId, projectId, websiteId, id], map: "SeoKeyword_tenant_key")
   @@unique([workspaceId, projectId, websiteId, normalized, country, language], map: "SeoKeyword_market_key")
   @@index([workspaceId, projectId, websiteId, status, stage], map: "SeoKeyword_stage_idx")
@@ -6073,6 +6078,8 @@ model SeoKeywordResearch {
   actualCostMicros      Int?
   budgetMonth           String?
   result                Json?
+  projectionPending     Boolean   @default(false)
+  projectionRetryAt     DateTime? @db.Timestamptz(3)
   errorCode             String?
   providerTaskId        String?
   observedAt            DateTime? @db.Timestamptz(3)
@@ -6113,4 +6120,84 @@ model SeoKeywordBudgetMonth {
   website SeoWebsite? @relation(fields: [workspaceId, projectId, websiteId], references: [workspaceId, projectId, id], onDelete: Cascade, onUpdate: NoAction, map: "SeoKeywordBudgetMonth_website_fkey")
 
   @@id([workspaceId, scopeKey, month])
+}
+
+model SeoCompetitor {
+  id          String   @id @default(uuid()) @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  websiteId   String   @db.Uuid
+  domain      String
+  name        String?
+  country     String
+  language    String
+  status      String
+  source      String
+  evidence    Json?
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  website     SeoWebsite @relation(fields: [workspaceId, projectId, websiteId], references: [workspaceId, projectId, id], onDelete: Cascade, map: "SeoCompetitor_website_fkey")
+
+  @@unique([workspaceId, projectId, websiteId, domain, country, language], map: "SeoCompetitor_market_key")
+  @@index([workspaceId, projectId, websiteId, status], map: "SeoCompetitor_status_idx")
+}
+
+model SeoRankTracking {
+  id                    String    @id @default(uuid()) @db.Uuid
+  workspaceId           String    @db.Uuid
+  projectId             String    @db.Uuid
+  websiteId             String    @db.Uuid
+  keywordId             String    @db.Uuid
+  ownerId               String
+  terms                 Json
+  contextKey            String
+  revision              Int       @default(1)
+  enabled               Boolean   @default(false)
+  nextRunAt             DateTime? @db.Timestamptz(3)
+  quoteBinding          String?
+  maxCostMicros         Int?
+  lastErrorCode         String?
+  createdAt             DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime  @updatedAt @db.Timestamptz(3)
+  keyword               SeoKeyword @relation(fields: [workspaceId, projectId, websiteId, keywordId], references: [workspaceId, projectId, websiteId, id], onDelete: Cascade, map: "SeoRankTracking_keyword_fkey")
+  observations          SeoRankObservation[]
+
+  @@unique([workspaceId, projectId, websiteId, id], map: "SeoRankTracking_tenant_key")
+  @@unique([workspaceId, projectId, websiteId, keywordId, contextKey], map: "SeoRankTracking_context_key")
+  @@index([workspaceId, projectId, enabled, nextRunAt], map: "SeoRankTracking_due_idx")
+}
+
+model SeoRankObservation {
+  id                String   @id @default(uuid()) @db.Uuid
+  workspaceId       String   @db.Uuid
+  projectId         String   @db.Uuid
+  websiteId         String   @db.Uuid
+  trackingId        String   @db.Uuid
+  researchId        String   @db.Uuid
+  contextKey        String
+  keyword           String
+  observedAt        DateTime @db.Timestamptz(3)
+  position          Int?
+  previousPosition  Int?
+  url               String?
+  payload           Json
+  tracking          SeoRankTracking @relation(fields: [workspaceId, projectId, websiteId, trackingId], references: [workspaceId, projectId, websiteId, id], onDelete: Cascade, map: "SeoRankObservation_tracking_fkey")
+
+  @@unique([workspaceId, projectId, websiteId, researchId], map: "SeoRankObservation_research_key")
+  @@index([workspaceId, projectId, websiteId, trackingId, contextKey, observedAt], map: "SeoRankObservation_context_idx")
+  @@index([workspaceId, projectId, websiteId, observedAt], map: "SeoRankObservation_site_idx")
+}
+
+model SeoContentPage {
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  websiteId   String   @db.Uuid
+  url         String
+  language    String?
+  pageType    String?
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  website     SeoWebsite @relation(fields: [workspaceId, projectId, websiteId], references: [workspaceId, projectId, id], onDelete: Cascade, map: "SeoContentPage_website_fkey")
+
+  @@id([workspaceId, projectId, websiteId, url], map: "SeoContentPage_pkey")
 }

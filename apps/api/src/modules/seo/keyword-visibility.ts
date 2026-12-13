@@ -52,10 +52,11 @@ export type KeywordVisibilityProof = {
   expiresAt: number;
 };
 
-/** Perform the provider check with no project transaction held. Visibility is optional evidence. */
-export async function prepareKeywordVisibility(
+/** Perform the provider check with no project transaction held. Evidence is optional. */
+export async function prepareSeoPropertyProof(
   scope: Scope,
   websiteId: string,
+  requireRetainedQueries = false,
 ): Promise<KeywordVisibilityProof | null> {
   try {
     const identity = await scoped(
@@ -63,7 +64,9 @@ export async function prepareKeywordVisibility(
       scope.projectId,
       async (tx) => {
         const current = await seoIdentity(tx, scope, websiteId);
-        return current.settings.keywordRetentionDays ? current.identity : null;
+        return requireRetainedQueries && !current.settings.keywordRetentionDays
+          ? null
+          : current.identity;
       },
     );
     if (!identity) return null;
@@ -77,12 +80,16 @@ export async function prepareKeywordVisibility(
         }
       : null;
   } catch {
-    // A disconnected, unavailable or revoked source leaves this optional factor empty.
+    // A disconnected or revoked property leaves its evidence unavailable.
     return null;
   }
 }
 
-export async function keywordVisibility(
+export function prepareKeywordVisibility(scope: Scope, websiteId: string) {
+  return prepareSeoPropertyProof(scope, websiteId, true);
+}
+
+export async function verifiedSeoProperty(
   tx: DbTx,
   scope: Scope,
   websiteId: string,
@@ -99,11 +106,7 @@ export async function keywordVisibility(
     return null;
   try {
     const current = await seoIdentity(tx, scope, websiteId);
-    if (
-      !current.settings.keywordRetentionDays ||
-      current.identity.bindingId !== proof.identity.bindingId
-    )
-      return null;
+    if (current.identity.bindingId !== proof.identity.bindingId) return null;
     const prepared = await requireSeoProvider(
       current.identity.provider,
     ).preparePerformance(tx, scope, {
@@ -113,10 +116,18 @@ export async function keywordVisibility(
       endDate: "2000-01-01",
       limit: 1,
     });
-    return prepared.cacheKey === proof.credential
-      ? savedQueryEvidence(tx, current)
-      : null;
+    return prepared.cacheKey === proof.credential ? current : null;
   } catch {
     return null;
   }
+}
+
+export async function keywordVisibility(
+  tx: DbTx,
+  scope: Scope,
+  websiteId: string,
+  proof?: KeywordVisibilityProof | null,
+) {
+  const current = await verifiedSeoProperty(tx, scope, websiteId, proof);
+  return current ? savedQueryEvidence(tx, current) : null;
 }

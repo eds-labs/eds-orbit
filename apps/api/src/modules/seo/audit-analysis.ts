@@ -67,6 +67,10 @@ export function auditRobotsHeaders(headers: readonly string[], bot: string) {
 export function analyzeAuditHtml(html: string) {
   const anchors = new Set<string>();
   const titles: string[] = [];
+  const headingText: { level: number; text: string }[] = [];
+  let description: string | null = null;
+  let language: string | null = null;
+  let pageType: string | null = null;
   const canonicals: string[] = [];
   const alternates: { language: string; href: string }[] = [];
   const mainText: string[] = [];
@@ -103,6 +107,7 @@ export function analyzeAuditHtml(html: string) {
       "base",
       ...headingTags,
       "img",
+      "html",
       "link",
       "meta",
       "title",
@@ -159,6 +164,12 @@ export function analyzeAuditHtml(html: string) {
         return { tagName, attribs };
       },
       ...Object.fromEntries(headingTags.map((tag) => [tag, inspectHeading])),
+      html: (tagName, attribs) => {
+        const lang = attribs.lang?.trim();
+        if (lang && /^[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,3}$/i.test(lang))
+          language ??= lang.toLowerCase();
+        return { tagName, attribs };
+      },
       img: (tagName, attribs) => {
         if (!Object.hasOwn(attribs, "alt")) missingAlt++;
         return { tagName, attribs };
@@ -185,8 +196,17 @@ export function analyzeAuditHtml(html: string) {
       },
       meta: (tagName, attribs) => {
         const name = attribs.name?.toLowerCase().trim();
-        if (name === "description" && attribs.content?.trim())
+        if (name === "description" && attribs.content?.trim()) {
           descriptionCount++;
+          description ??= attribs.content
+            .trim()
+            .replace(/\s+/g, " ")
+            .slice(0, 600);
+        }
+        if (attribs.property?.toLowerCase().trim() === "og:type") {
+          const type = attribs.content?.trim().toLowerCase();
+          if (type && /^[a-z][a-z0-9._:-]{0,59}$/.test(type)) pageType ??= type;
+        }
         if (name === "robots" || name === "googlebot") {
           noindex ||= hasDirective(attribs.content, "noindex");
           nofollow ||= hasDirective(attribs.content, "nofollow");
@@ -195,6 +215,10 @@ export function analyzeAuditHtml(html: string) {
       },
     },
     exclusiveFilter: (frame) => {
+      if (headingTags.includes(frame.tag) && headingText.length < 25) {
+        const text = frame.text.trim().replace(/\s+/g, " ").slice(0, 256);
+        if (text) headingText.push({ level: Number(frame.tag[1]), text });
+      }
       if (frame.tag === "title" && titles.length < 2) {
         titles.push(frame.text.trim().replace(/\s+/g, " ").slice(0, 1_024));
       }
@@ -247,6 +271,10 @@ export function analyzeAuditHtml(html: string) {
     contentFingerprint,
     headingLevelSkips,
     titles,
+    headingText,
+    description,
+    language,
+    pageType,
     canonicals,
     descriptionCount,
     headings,

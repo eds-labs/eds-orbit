@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { domainToASCII } from "node:url";
 import { z } from "zod";
 import {
@@ -9,18 +8,19 @@ import {
   type SeoKeywordObservation,
   type SeoKeywordOperation,
   type SeoKeywordProvider,
-  type SeoKeywordProviderErrorCode,
 } from "./capabilities.ts";
 import { dataForSeoMarkets } from "./dataforseo-markets.ts";
+import {
+  executeDataForSeoRequest,
+  type DataForSeoLiveEndpoint,
+} from "./dataforseo-transport.ts";
+export { dataForSeoCredentialsSchema } from "./dataforseo-transport.ts";
 
 export const DATAFORSEO = "dataforseo";
 export const DATAFORSEO_PRICING_VERSION = "labs-google-2026-12-13";
-const apiBase = "https://api.dataforseo.com/v3/dataforseo_labs/google/";
 const taskMicros = 12_000;
 const itemMicros = 120;
 const maxItems = 100;
-const maxBodyBytes = 8 * 1024 * 1024;
-const requestTimeoutMs = 20_000;
 
 type RequestPlan = {
   endpoint:
@@ -31,7 +31,7 @@ type RequestPlan = {
   maxResults: number;
 };
 
-function invalidInput(): never {
+export function invalidDataForSeoInput(): never {
   throw new SeoKeywordProviderError(
     "SEO_PROVIDER_INVALID_INPUT",
     "not_sent",
@@ -39,9 +39,9 @@ function invalidInput(): never {
   );
 }
 
-function domain(input: string): string {
+export function dataForSeoDomain(input: string): string {
   const trimmed = input.trim();
-  if (/[\s%\/:@?#\\]/u.test(trimmed)) return invalidInput();
+  if (/[\s%\/:@?#\\]/u.test(trimmed)) return invalidDataForSeoInput();
   const host = domainToASCII(trimmed.replace(/\.$/, "")).toLowerCase();
   if (
     host.length > 253 ||
@@ -50,7 +50,7 @@ function domain(input: string): string {
     ) ||
     /\.(?:localhost|local|internal|onion|invalid)$/.test(host)
   ) {
-    return invalidInput();
+    return invalidDataForSeoInput();
   }
   return host;
 }
@@ -69,9 +69,9 @@ function page(input: string): string {
     url.search ||
     url.hash
   ) {
-    return invalidInput();
+    return invalidDataForSeoInput();
   }
-  domain(url.hostname);
+  dataForSeoDomain(url.hostname);
   return url.href;
 }
 
@@ -90,7 +90,7 @@ function requestPlan(
     input.limit < 1 ||
     input.limit > maxItems
   ) {
-    return invalidInput();
+    return invalidDataForSeoInput();
   }
 
   const common = {
@@ -100,10 +100,10 @@ function requestPlan(
   };
   const shared = { locationCode: market.code, languageCode };
   if (input.source.type !== "keywords") {
-    if (operation !== "keywordResearch") return invalidInput();
+    if (operation !== "keywordResearch") return invalidDataForSeoInput();
     const target =
       input.source.type === "domain"
-        ? domain(input.source.domain).replace(/^www\.(?=[^.]+\.)/, "")
+        ? dataForSeoDomain(input.source.domain).replace(/^www\.(?=[^.]+\.)/, "")
         : page(input.source.url);
     return {
       ...shared,
@@ -131,7 +131,7 @@ function requestPlan(
         /[\p{Cc}]/u.test(keyword),
     )
   ) {
-    return invalidInput();
+    return invalidDataForSeoInput();
   }
   if (operation === "keywordResearch") {
     return {
@@ -150,21 +150,6 @@ function requestPlan(
   };
 }
 
-const amount = z
-  .number()
-  .nonnegative()
-  .max(Number.MAX_SAFE_INTEGER / 1_000_000);
-const taskSchema = z.object({
-  id: z.guid().nullish(),
-  status_code: z.number().int(),
-  cost: amount.nullish(),
-  result: z.array(z.unknown()).max(1).nullish(),
-});
-const envelopeSchema = z.object({
-  status_code: z.number().int(),
-  cost: amount.nullish(),
-  tasks: z.array(taskSchema).max(1).nullish(),
-});
 const resultSchema = z.object({
   se_type: z.literal("google").optional(),
   location_code: z.number().int().nullish(),
@@ -208,44 +193,7 @@ const keywordSchema = z.object({
     .nullish(),
 });
 
-function costInMicros(value: number | null | undefined): number | null {
-  return value == null ? null : Math.round(value * 1_000_000);
-}
-
-function providerStatus(
-  status: number,
-): SeoKeywordProviderErrorCode | undefined {
-  switch (status) {
-    case 401:
-    case 40100:
-    case 40207:
-      return "SEO_PROVIDER_INVALID_CREDENTIALS";
-    case 402:
-    case 40200:
-    case 40203:
-    case 40210:
-      return "SEO_PROVIDER_PAYMENT_REQUIRED";
-    case 429:
-    case 40202:
-    case 40209:
-      return "SEO_PROVIDER_RATE_LIMITED";
-    case 404:
-    case 40201:
-    case 40205:
-    case 40206:
-    case 40400:
-    case 40501:
-    case 40503:
-    case 40505:
-    case 40506:
-    case 40507:
-      return "SEO_PROVIDER_REJECTED";
-    default:
-      return undefined;
-  }
-}
-
-function intent(
+export function dataForSeoIntent(
   value: string | null | undefined,
 ): SeoKeywordObservation["intent"] {
   switch (value) {
@@ -259,7 +207,9 @@ function intent(
   }
 }
 
-function updatedAt(value: string | null | undefined): string | null {
+export function dataForSeoUpdatedAt(
+  value: string | null | undefined,
+): string | null {
   if (
     !value ||
     !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} [+-]\d{2}:\d{2}$/.test(value)
@@ -286,60 +236,12 @@ function observation(
     cpcUsd: info?.cpc ?? null,
     adsCompetition: info?.competition ?? null,
     organicDifficulty: row.keyword_properties?.keyword_difficulty ?? null,
-    intent: intent(row.search_intent_info?.main_intent),
+    intent: dataForSeoIntent(row.search_intent_info?.main_intent),
     monthlySearchVolumes: [...months]
       .sort(([left], [right]) => left.localeCompare(right))
       .map(([month, searchVolume]) => ({ month, searchVolume })),
-    sourceUpdatedAt: updatedAt(info?.last_updated_time),
+    sourceUpdatedAt: dataForSeoUpdatedAt(info?.last_updated_time),
   };
-}
-
-export const dataForSeoCredentialsSchema = z
-  .object({
-    login: z
-      .string()
-      .min(1)
-      .max(512)
-      .regex(/^[^:\p{Cc}]+$/u),
-    password: z
-      .string()
-      .min(1)
-      .max(8192)
-      .regex(/^[^\p{Cc}]+$/u),
-  })
-  .strict();
-
-function basicAuth(credentials: SeoKeywordCredentials): string {
-  if (!dataForSeoCredentialsSchema.safeParse(credentials).success) {
-    throw new SeoKeywordProviderError(
-      "SEO_PROVIDER_INVALID_CREDENTIALS",
-      "not_sent",
-      0,
-    );
-  }
-  return `Basic ${Buffer.from(`${credentials.login}:${credentials.password}`, "utf8").toString("base64")}`;
-}
-
-async function parseBody(response: Response): Promise<unknown> {
-  const reader = response.body?.getReader();
-  if (!reader) throw new Error("Missing provider response");
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > maxBodyBytes) {
-        void reader.cancel().catch(() => undefined);
-        throw new Error("Provider response is too large");
-      }
-      chunks.push(value);
-    }
-    return JSON.parse(Buffer.concat(chunks, size).toString("utf8"));
-  } finally {
-    reader.releaseLock();
-  }
 }
 
 async function execute(
@@ -349,68 +251,20 @@ async function execute(
   requestKey?: string,
 ) {
   const plan = requestPlan(operation, input);
-  const authorization = basicAuth(credentials);
-  const tag = requestKey
-    ? createHash("sha256").update(requestKey).digest("hex")
-    : undefined;
-  const response = await fetch(apiBase + plan.endpoint, {
-    method: "POST",
-    headers: { authorization, "content-type": "application/json" },
-    redirect: "error",
-    signal: AbortSignal.timeout(requestTimeoutMs),
-    body: JSON.stringify([{ ...plan.body, tag }]),
-  }).catch(() => {
-    throw new SeoKeywordProviderError(
-      "SEO_PROVIDER_REQUEST_UNCERTAIN",
-      "ambiguous",
-    );
-  });
-
-  if (!response.ok) {
-    void response.body?.cancel().catch(() => undefined);
-    const code = providerStatus(response.status);
-    if (code) throw new SeoKeywordProviderError(code, "rejected");
-    throw new SeoKeywordProviderError(
-      "SEO_PROVIDER_REQUEST_UNCERTAIN",
-      "ambiguous",
-    );
-  }
-  const parsed = envelopeSchema.safeParse(
-    await parseBody(response).catch(() => undefined),
+  const {
+    entries,
+    actualCostMicros,
+    providerTaskId,
+    observedAt,
+    invalidResponse,
+  } = await executeDataForSeoRequest(
+    ("dataforseo_labs/google/" + plan.endpoint) as DataForSeoLiveEndpoint,
+    plan.body,
+    credentials,
+    requestKey,
   );
-  if (!parsed.success) {
-    throw new SeoKeywordProviderError(
-      "SEO_PROVIDER_INVALID_RESPONSE",
-      "ambiguous",
-    );
-  }
-
-  const body = parsed.data;
-  const task = body.tasks?.[0];
-  const actualCostMicros = costInMicros(body.cost ?? task?.cost);
-  const providerTaskId = task?.id ?? null;
-  const status =
-    body.status_code === 20000 ? task?.status_code : body.status_code;
-  if (status !== 20000 && status !== 40102) {
-    const code = status === undefined ? undefined : providerStatus(status);
-    throw new SeoKeywordProviderError(
-      code ?? "SEO_PROVIDER_REQUEST_UNCERTAIN",
-      code ? "rejected" : "ambiguous",
-      actualCostMicros,
-      providerTaskId,
-    );
-  }
-
-  const invalidResponse = () =>
-    new SeoKeywordProviderError(
-      "SEO_PROVIDER_INVALID_RESPONSE",
-      "ambiguous",
-      actualCostMicros,
-      providerTaskId,
-    );
-  if (status === 20000 && task?.result === undefined) throw invalidResponse();
   const items = new Map<string, SeoKeywordObservation>();
-  for (const entry of task?.result ?? []) {
+  for (const entry of entries) {
     const result = resultSchema.safeParse(entry);
     if (
       !result.success ||
@@ -439,7 +293,7 @@ async function execute(
     items: [...items.values()],
     actualCostMicros,
     providerTaskId,
-    observedAt: new Date().toISOString(),
+    observedAt,
   };
 }
 

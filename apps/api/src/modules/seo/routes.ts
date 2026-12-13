@@ -7,6 +7,8 @@ import { can } from "../../platform/tenancy/permissions.ts";
 import { DomainError } from "../../shared.ts";
 import { seoDimension, seoProviderId } from "./contract.ts";
 import { seoIntelligenceRoutes } from "./intelligence-routes.ts";
+import { competitiveContentRoutes } from "./competitive-content-routes.ts";
+import { competitiveRoutes } from "./competitive-routes.ts";
 import { keywordIntelligenceRoutes } from "./keyword-routes.ts";
 import { requireSeoAccess } from "./gate.ts";
 import { SEO_MANAGE, SEO_READ } from "./permissions.ts";
@@ -62,6 +64,8 @@ const limits = (max: number) => ({
 export const seoRoutes: RoutesContribution = (context) => {
   seoIntelligenceRoutes(context);
   keywordIntelligenceRoutes(context);
+  competitiveRoutes(context);
+  competitiveContentRoutes(context);
   const { app, auth } = context;
   const getScope = (req: Parameters<typeof scopeFor>[1], required = SEO_READ) =>
     scopeFor(

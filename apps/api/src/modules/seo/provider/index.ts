@@ -20,3 +20,11 @@ export {
   dataForSeoAccountPurpose,
   parseDataForSeoCredentials,
 } from "./dataforseo-connection.ts";
+
+export * from "./competitive.ts";
+export { DATAFORSEO_COMPETITIVE_PRICING_VERSION } from "./dataforseo-competitive.ts";
+export {
+  dataForSeoSerpCountryCodes,
+  dataForSeoSerpLanguages,
+  dataForSeoSerpLocations,
+} from "./dataforseo-serp-locations.ts";

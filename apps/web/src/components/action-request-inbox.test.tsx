@@ -210,3 +210,54 @@ describe("keyword research approval", () => {
     expect(html).toContain("synthetic term");
   });
 });
+
+describe("competitive SEO approval details", () => {
+  it("explains standing rank tracking independently of a one-time request", () => {
+    const actionType = "seo.mcp.seo_competitive_track_save_propose";
+    const operation = {
+      provider: "dataforseo",
+      keyword: "example calendar",
+      country: "DE",
+      language: "de",
+      engine: "google",
+      device: "mobile",
+      location: 1003854,
+      depth: 20,
+      intervalHours: 48,
+      maxCostMicros: 3120,
+      competitors: ["example.org"],
+      trackingId: "tracking-1",
+    };
+    const html = renderToStaticMarkup(
+      <>
+        <ApprovalContext
+          de
+          operation={operation}
+          item={{
+            id: "request",
+            version: 1,
+            actionType,
+            packageHash: "bound-payload",
+            costCeilingMicros: 3120,
+            expiresAt: "2099-01-01T00:00:00Z",
+            requestedBy: { kind: "mcp", userId: "owner" },
+            presentation: {
+              module: "seo",
+              effect: "external",
+              internal: false,
+              mandatable: false,
+            },
+          }}
+        />
+        <OperationFields de actionType={actionType} operation={operation} />
+      </>,
+    );
+    expect(html).toContain("wiederkehrende Messungen");
+    expect(html).toContain("0,00312");
+    expect(html).toContain("je Messung");
+    expect(html).toContain("Intervall in Stunden");
+    expect(html).toContain("48");
+    expect(html).toContain("1003854");
+    expect(html).toContain("example.org");
+  });
+});

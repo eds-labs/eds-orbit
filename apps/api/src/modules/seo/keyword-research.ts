@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
-import { enqueue } from "../../platform/jobs/enqueue.ts";
 import type { JobDef, PeriodicTask } from "../../platform/jobs/types.ts";
 import { notifyMembers } from "../../platform/notifications/members.ts";
 import { audit, DomainError } from "../../shared.ts";
@@ -28,19 +27,31 @@ import {
   storedOpportunity,
 } from "./keyword-store.ts";
 import { SEO_MANAGE } from "./permissions.ts";
+import { competitiveCapability } from "./competitive-contract.ts";
+import {
+  prepareCompetitiveExecution,
+  projectCompetitiveResult,
+  recoverCompetitiveProjections,
+} from "./competitive-research.ts";
+import { rankRetentionDays } from "./competitive-store.ts";
 import { savedQueryEvidence } from "./keyword-visibility.ts";
+import {
+  assertSeoProviderPrice,
+  enqueuePaidResearch,
+  paidSeoResearchQueue,
+} from "./paid-research-store.ts";
 import {
   DATAFORSEO,
   DATAFORSEO_PRICING_VERSION,
   GOOGLE_SEARCH_CONSOLE,
   SeoKeywordProviderError,
   seoKeywordProvider,
+  seoKeywordOperations,
   type SeoKeywordInput,
   type SeoKeywordObservation,
-  type SeoKeywordResult,
+  type SeoProviderCost,
 } from "./provider/index.ts";
 
-const queue = "seo_keyword_research";
 const day = 86_400_000;
 const resultRetentionDays = 30;
 const ledgerRetentionDays = 400;
@@ -92,17 +103,13 @@ async function paidContext(
   const site = await seoSite(tx, scope, websiteId);
   const estimate = quote(input);
   const connection = await keywordConnection(tx, scope);
-  const drift = await tx.seoKeywordResearch.findFirst({
-    where: {
-      ...seoTenant(scope),
-      provider: DATAFORSEO,
-      connectionId: connection.id,
-      pricingVersion: DATAFORSEO_PRICING_VERSION,
-      errorCode: "SEO_KEYWORD_PRICE_DRIFT",
-    },
-    select: { id: true },
-  });
-  if (drift) throw new DomainError("SEO_KEYWORD_PRICE_DRIFT", 409);
+  await assertSeoProviderPrice(
+    tx,
+    scope,
+    DATAFORSEO,
+    connection.id,
+    DATAFORSEO_PRICING_VERSION,
+  );
   const normalized = paidInput(input);
   const hash = createHash("sha256")
     .update(
@@ -155,7 +162,6 @@ export async function requestKeywordResearch(
   quoteBinding?: string,
 ) {
   await requireSeoAccess(tx, scope, SEO_MANAGE);
-  const key = whereWebsite(scope, websiteId);
   const { estimate, connection, normalized, hash } = await paidContext(
     tx,
     scope,
@@ -168,80 +174,18 @@ export async function requestKeywordResearch(
     (quoteBinding !== undefined && quoteBinding !== hash)
   )
     throw new DomainError("SEO_KEYWORD_ESTIMATE_CHANGED", 409);
-  if (input.idempotencyKey) {
-    const old = await tx.seoKeywordResearch.findFirst({
-      where: {
-        ...key,
-        OR: [
-          { idempotencyKey: input.idempotencyKey },
-          { reusedRequestKeys: { has: input.idempotencyKey } },
-        ],
-      },
-    });
-    if (old) {
-      if (old.requestHash !== hash)
-        throw new DomainError("SEO_KEYWORD_IDEMPOTENCY_CONFLICT", 409);
-      return { id: old.id, status: old.status };
-    }
-  }
-  const hit = await tx.seoKeywordResearch.findFirst({
-    where: {
-      ...key,
-      requestHash: hash,
-      OR: [
-        { status: { in: ["queued", "running"] } },
-        {
-          status: "uncertain",
-          finishedAt: { gte: new Date(Date.now() - cacheTtlMs) },
-        },
-        {
-          status: "succeeded",
-          observedAt: { gte: new Date(Date.now() - cacheTtlMs) },
-        },
-      ],
-    },
-    orderBy: { createdAt: "desc" },
+  return enqueuePaidResearch(tx, scope, websiteId, {
+    provider: DATAFORSEO,
+    capability: input.capability,
+    pricingVersion: DATAFORSEO_PRICING_VERSION,
+    requestHash: hash,
+    connectionId: connection.id,
+    credentialVersion: connection.version,
+    idempotencyKey: input.idempotencyKey,
+    input: normalized,
+    estimatedCostMicros: estimate,
+    cacheTtlMs,
   });
-  if (hit) {
-    if (input.idempotencyKey) {
-      if (hit.reusedRequestKeys.length >= 1000)
-        throw new DomainError("SEO_KEYWORD_RESEARCH_DEDUPE_LIMIT", 429);
-      await tx.seoKeywordResearch.update({
-        where: { id: hit.id },
-        data: { reusedRequestKeys: { push: input.idempotencyKey } },
-      });
-    }
-    return { id: hit.id, status: hit.status };
-  }
-  const pending = await tx.seoKeywordResearch.count({
-    where: { ...seoTenant(scope), status: { in: ["queued", "running"] } },
-  });
-  if (pending >= 8)
-    throw new DomainError("SEO_KEYWORD_RESEARCH_QUEUE_LIMIT", 429);
-  const row = await tx.seoKeywordResearch.create({
-    data: {
-      ...key,
-      status: "queued",
-      actorId: scope.userId,
-      provider: DATAFORSEO,
-      capability: input.capability,
-      pricingVersion: DATAFORSEO_PRICING_VERSION,
-      connectionId: connection.id,
-      credentialVersion: connection.version,
-      requestHash: hash,
-      idempotencyKey: input.idempotencyKey,
-      input: normalized,
-      estimatedCostMicros: estimate,
-    },
-  });
-  await enqueue(tx, scope, queue, row.id, "seo-keyword:" + row.id);
-  await audit(tx, scope, "seo.keyword_research_requested", websiteId, {
-    researchId: row.id,
-    provider: row.provider,
-    capability: row.capability,
-    estimate,
-  });
-  return { id: row.id, status: row.status };
 }
 
 export async function localKeywordResearch(
@@ -301,7 +245,11 @@ async function researchRow(
   await requireSeoAccess(tx, scope, SEO_MANAGE);
   await seoSite(tx, scope, websiteId);
   const row = await tx.seoKeywordResearch.findFirst({
-    where: { ...whereWebsite(scope, websiteId), id },
+    where: {
+      ...whereWebsite(scope, websiteId),
+      id,
+      capability: { in: [...seoKeywordOperations] },
+    },
   });
   if (!row) throw new DomainError("SEO_KEYWORD_RESEARCH_NOT_FOUND", 404);
   return row;
@@ -417,7 +365,7 @@ async function budgetNotice(
   await notifyMembers(tx, scope, {
     userIds: [scope.userId],
     kind: "seo_keyword_budget_limit",
-    severity: "warning",
+    severity: "attention",
     dedupeKey:
       "seo-keyword-budget:" +
       reason +
@@ -446,8 +394,55 @@ async function markUncertain(tx: DbTx, scope: Scope, id: string) {
   });
 }
 
+type PaidExecution = () => Promise<{
+  receipt: SeoProviderCost;
+  data: import("../../../../../packages/db/src/index.ts").Prisma.InputJsonValue;
+  needsProjection?: boolean;
+}>;
+
+async function preparePaidExecution(
+  tx: DbTx,
+  actor: Scope,
+  row: ResearchRow,
+): Promise<PaidExecution> {
+  if (competitiveCapability.safeParse(row.capability).success) {
+    const prepared = await prepareCompetitiveExecution(tx, actor, row);
+    return async () => {
+      const result = await prepared.execute();
+      return { ...result, needsProjection: prepared.needsProjection };
+    };
+  }
+  const input = keywordResearchInput.parse({
+    ...(row.input as object),
+    capability: row.capability,
+  });
+  const context = await paidContext(tx, actor, row.websiteId, input);
+  if (
+    row.requestHash !== context.hash ||
+    row.estimatedCostMicros !== context.estimate
+  )
+    throw new DomainError("SEO_KEYWORD_ESTIMATE_CHANGED", 409);
+  const connection = await keywordConnection(tx, actor, true);
+  if (
+    !connection.credentials ||
+    connection.id !== row.connectionId ||
+    connection.version !== row.credentialVersion
+  )
+    throw new DomainError("SEO_KEYWORD_PROVIDER_CREDENTIALS_REQUIRED", 409);
+  const credentials = connection.credentials;
+  return async () => {
+    const result = await provider().execute(
+      input.capability,
+      context.normalized,
+      credentials,
+      row.id,
+    );
+    return { receipt: result, data: result.items };
+  };
+}
+
 export const keywordResearchJob: JobDef = {
-  queueClass: queue,
+  queueClass: paidSeoResearchQueue,
   concurrency: 2,
   leaseMs: 120_000,
   reportRetryExceptions: false,
@@ -496,26 +491,7 @@ export const keywordResearchJob: JobDef = {
           select: { paused: true },
         });
         if (project?.paused) throw new DomainError("PROJECT_PAUSED", 409);
-        const input = keywordResearchInput.parse({
-          ...(row.input as object),
-          capability: row.capability,
-        });
-        const context = await paidContext(tx, actor, row.websiteId, input);
-        if (
-          row.requestHash !== context.hash ||
-          row.estimatedCostMicros !== context.estimate
-        )
-          throw new DomainError("SEO_KEYWORD_ESTIMATE_CHANGED", 409);
-        const connection = await keywordConnection(tx, actor, true);
-        if (
-          !connection.credentials ||
-          connection.id !== row.connectionId ||
-          connection.version !== row.credentialVersion
-        )
-          throw new DomainError(
-            "SEO_KEYWORD_PROVIDER_CREDENTIALS_REQUIRED",
-            409,
-          );
+        const execute = await preparePaidExecution(tx, actor, row);
         const at = new Date();
         const budgetMonth = await reserveKeywordBudget(
           tx,
@@ -528,34 +504,31 @@ export const keywordResearchJob: JobDef = {
           where: { id },
           data: { status: "running", budgetMonth, observedAt: at },
         });
-        return {
-          row,
-          actor,
-          budgetMonth,
-          input,
-          normalized: context.normalized,
-          credentials: connection.credentials,
-        };
+        return { row, actor, budgetMonth, execute };
       } catch (error) {
         if (!(error instanceof DomainError)) throw error;
         await finishBlocked(tx, worker, id, errorCode(error));
-        if (actor && error.code === "SEO_KEYWORD_BUDGET_LIMIT")
-          await budgetNotice(tx, actor);
-        return { blocked: error.code } as const;
+        return {
+          blocked: error.code,
+          noticeActor:
+            actor && error.code === "SEO_KEYWORD_BUDGET_LIMIT" ? actor : null,
+        } as const;
       }
     });
     if (!attempt) return;
-    if ("blocked" in attempt)
+    if ("blocked" in attempt) {
+      if (attempt.noticeActor)
+        await txFor((tx) => budgetNotice(tx, attempt.noticeActor!)).catch(
+          () => {
+            // The rejected run remains durable even when optional delivery is unavailable.
+          },
+        );
       return { status: "failed", errorCode: attempt.blocked ?? null };
-    let result: SeoKeywordResult | null = null;
+    }
+    let result: Awaited<ReturnType<PaidExecution>> | null = null;
     let failure: SeoKeywordProviderError | null = null;
     try {
-      result = await provider().execute(
-        attempt.input.capability,
-        attempt.normalized,
-        attempt.credentials,
-        id,
-      );
+      result = await attempt.execute();
     } catch (error) {
       failure =
         error instanceof SeoKeywordProviderError
@@ -571,7 +544,7 @@ export const keywordResearchJob: JobDef = {
         ? "uncertain"
         : "failed";
     const actual =
-      result?.actualCostMicros ??
+      result?.receipt.actualCostMicros ??
       failure?.actualCostMicros ??
       (failure?.disposition === "not_sent" ? 0 : null);
     const priceDrift =
@@ -579,21 +552,30 @@ export const keywordResearchJob: JobDef = {
     const outcomeCode = priceDrift
       ? "SEO_KEYWORD_PRICE_DRIFT"
       : (failure?.code ?? null);
-    await txFor(async (tx) => {
+    const settled = await txFor(async (tx) => {
       const updated = await tx.seoKeywordResearch.updateMany({
-        where: { ...seoTenant(attempt.actor), id, status: "running" },
+        where: {
+          ...seoTenant(attempt.actor),
+          id,
+          status: { in: ["running", "uncertain"] },
+        },
         data: {
           status,
+          projectionPending: result?.needsProjection ?? false,
           actualCostMicros: actual,
           errorCode: outcomeCode,
-          providerTaskId: result?.providerTaskId ?? failure?.providerTaskId,
+          providerTaskId:
+            result?.receipt.providerTaskId ?? failure?.providerTaskId,
           ...(result
-            ? { result: result.items, observedAt: new Date(result.observedAt) }
+            ? {
+                result: result.data,
+                observedAt: new Date(result.receipt.observedAt),
+              }
             : {}),
           finishedAt: new Date(),
         },
       });
-      if (!updated.count) return;
+      if (!updated.count) return false;
       await settleKeywordBudget(
         tx,
         attempt.actor,
@@ -602,7 +584,6 @@ export const keywordResearchJob: JobDef = {
         attempt.row.estimatedCostMicros,
         actual,
       );
-      if (priceDrift) await budgetNotice(tx, attempt.actor, "price");
       await audit(
         tx,
         attempt.actor,
@@ -615,7 +596,20 @@ export const keywordResearchJob: JobDef = {
           priceDrift,
         },
       );
+      return true;
     });
+    if (settled && priceDrift) {
+      await txFor((tx) => budgetNotice(tx, attempt.actor, "price")).catch(
+        () => {
+          // A notification outage must not undo the provider receipt and drift flag.
+        },
+      );
+    }
+    if (settled && result?.needsProjection) {
+      await projectCompetitiveResult(attempt.actor, id).catch(() => {
+        // Confirmed spend is durable. The periodic worker retries the local projection.
+      });
+    }
     return {
       status: status === "succeeded" && !priceDrift ? "succeeded" : "failed",
       errorCode: outcomeCode,
@@ -627,6 +621,7 @@ export const keywordRetentionTask: PeriodicTask = {
   name: "seo-keyword-retention",
   retentionWhileDisabled: true,
   async run(scope) {
+    await recoverCompetitiveProjections(scope);
     const now = Date.now();
     return scoped(scope.workspaceId, scope.projectId, async (tx) => {
       const key = seoTenant(scope);
@@ -670,6 +665,12 @@ export const keywordRetentionTask: PeriodicTask = {
         })
       )
         return { status: "ok", wakeAt: nextDay };
+      await tx.seoRankObservation.deleteMany({
+        where: {
+          ...key,
+          observedAt: { lt: new Date(now - rankRetentionDays * day) },
+        },
+      });
       await tx.seoKeywordResearch.updateMany({
         where: {
           ...key,

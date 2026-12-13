@@ -1236,3 +1236,608 @@ test("owners can use budget and keyword operations on a narrow phone layout", as
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(320);
 });
+
+const competitiveApi = `${seo}/websites/other/competitive-intelligence`;
+const competitiveKeyword =
+  "Unabhängige Familienkalender für gemeinsame Entscheidungen";
+const competitiveUrl = "https://website.example.test/familienkalender";
+const competitorId = "synthetic-competitor";
+const clusterId = "synthetic-cluster";
+const trackingId = "synthetic-tracking";
+const rankTime = "2026-12-10T12:00:00Z";
+const competitiveContext = {
+  country: "DE",
+  language: "de",
+  device: "mobile",
+  engine: "google",
+  depth: 20,
+};
+const competitiveTerms = {
+  ...competitiveContext,
+  keywordId: rowId,
+  competitorIds: [competitorId],
+  intervalHours: 48,
+};
+const rankExample = {
+  id: "synthetic-rank",
+  trackingId,
+  keyword: competitiveKeyword,
+  context: competitiveContext,
+  observedAt: rankTime,
+  provider: "dataforseo",
+  features: ["people_also_ask"],
+  position: null,
+  previousPosition: 8,
+  observedDepth: 20,
+  verifiedDepth: 20,
+  url: null,
+  rankings: [
+    {
+      domain: "rival.example.test",
+      position: 11,
+      url: "https://rival.example.test/family",
+    },
+  ],
+  top: { top3: false, top10: false, top20: false, top100: null },
+};
+const inventoryExample = {
+  url: competitiveUrl,
+  source: "manual",
+  sources: [
+    { source: "manual", observedAt: rankTime },
+    { source: "search_console", observedAt: rankTime },
+  ],
+  httpStatus: 200,
+  redirectUrl: null,
+  canonicalUrl: competitiveUrl,
+  language: "de",
+  hreflang: [{ language: "de", url: competitiveUrl }],
+  indexStatus: "INDEXING_ALLOWED",
+  pageType: "guide",
+  title:
+    "Familienkalender für gemeinsame Entscheidungen und unabhängige Haushalte",
+  description: "Anleitung für den Familienkalender",
+  headings: [{ level: 1, text: "Kalender organisieren" }],
+  internalLinks: ["https://website.example.test/tipps"],
+  keywords: [
+    {
+      id: rowId,
+      keyword: competitiveKeyword,
+      country: "DE",
+      language: "de",
+      role: "primary",
+      clusterId,
+    },
+  ],
+  searchConsole: {
+    clicks: 3,
+    impressions: 104,
+    ctr: 0.029,
+    averagePosition: 6.5,
+    observedAt: rankTime,
+    period: null,
+  },
+  observedAt: rankTime,
+};
+
+async function competitiveFixture(page: Page, access: "owner" | "viewer") {
+  await fixture(page, access);
+  const receipts: { method: string; path: string; body?: unknown }[] = [];
+  let runRequest: {
+    capability?: string;
+    input?: { mode?: string; keyword?: string };
+  } = {};
+  let tracked = {
+    ...competitiveTerms,
+    keyword: competitiveKeyword,
+    id: trackingId,
+    enabled: true,
+    nextRunAt: rankTime,
+    createdAt: rankTime,
+    maxCostMicros: 3_120,
+  };
+  let competitor = {
+    id: competitorId,
+    domain: "rival.example.test",
+    country: "DE",
+    language: "de",
+    name: "Ratgeber für Familienorganisation",
+    status: "active",
+  };
+  let invented = false;
+  const quote = {
+    provider: "dataforseo",
+    estimatedCostMicros: 3_120,
+    quoteBinding,
+    pricingVersion: "synthetic-v1",
+  };
+  const pageOf = (items: unknown[]) => ({ items, total: items.length });
+  await page.route(`**${keywordApi}/clusters`, async (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          {
+            id: clusterId,
+            name: "Kalender und gemeinsame Zeitplanung",
+            parentId: null,
+          },
+          { id: "child-cluster", name: "Schulkalender", parentId: clusterId },
+        ],
+      },
+    }),
+  );
+  await page.route(`**${competitiveApi}/**`, async (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    const path = url.pathname.slice(competitiveApi.length);
+    const method = req.method();
+    const body = method === "GET" ? undefined : req.postDataJSON();
+    receipts.push({ method, path, body });
+    if (path === "/markets")
+      return route.fulfill({
+        json: {
+          countries: [{ country: "DE", code: 2276 }],
+          languages: ["de"],
+          locations: [{ code: 1003854, country: "DE", name: "Berlin" }],
+        },
+      });
+    if (
+      path === "/tracking/estimate" ||
+      path === `/tracking/${trackingId}/estimate` ||
+      path === "/research/estimate"
+    )
+      return route.fulfill({ json: quote });
+    if (path === "/tracking" && method === "POST") {
+      tracked = { ...tracked, ...body };
+      return route.fulfill({ json: tracked });
+    }
+    if (path === "/tracking") return route.fulfill({ json: pageOf([tracked]) });
+    if (path === `/tracking/${trackingId}`) {
+      tracked = { ...tracked, enabled: body.enabled };
+      return route.fulfill({ json: tracked });
+    }
+    if (path === `/tracking/${trackingId}/run`)
+      return route.fulfill({ json: { id: "measurement", status: "queued" } });
+    if (path === "/rank-history")
+      return route.fulfill({
+        json: pageOf([
+          rankExample,
+          {
+            ...rankExample,
+            id: "previous-rank",
+            position: 8,
+            previousPosition: 13,
+            observedAt: "2026-12-08T12:00:00Z",
+          },
+        ]),
+      });
+    if (path === "/rank-summary")
+      return route.fulfill({
+        json: {
+          total: 1,
+          tracked: 1,
+          measured: 1,
+          unknown: 0,
+          top3: 0,
+          top10: 0,
+          top20: 1,
+          top100: 1,
+        },
+      });
+    if (path === "/competitors" && method === "POST") {
+      competitor = { ...competitor, ...body };
+      return route.fulfill({ json: competitor });
+    }
+    if (path === "/competitors")
+      return route.fulfill({
+        json: pageOf([
+          competitor,
+          ...(invented
+            ? [
+                {
+                  id: "suggested-rival",
+                  domain: "suggestion.example.test",
+                  country: "DE",
+                  language: "de",
+                  status: "suggested",
+                },
+              ]
+            : []),
+        ]),
+      });
+    if (path === "/research" && method === "POST") {
+      runRequest = body;
+      if (body.input?.mode === "discover") invented = true;
+      return route.fulfill({ json: { id: "new-run", status: "queued" } });
+    }
+    if (path === "/research")
+      return route.fulfill({
+        json: pageOf([
+          {
+            id: "saved-run",
+            status: "succeeded",
+            provider: "dataforseo",
+            createdAt: rankTime,
+          },
+        ]),
+      });
+    if (path === "/research/measurement")
+      return route.fulfill({
+        json: {
+          id: "measurement",
+          status: "succeeded",
+          provider: "dataforseo",
+          observedAt: rankTime,
+          result: null,
+        },
+      });
+    if (path.startsWith("/research/")) {
+      const current = path.endsWith("new-run")
+        ? runRequest
+        : { capability: "serpAnalysis" };
+      return route.fulfill({
+        json: {
+          id: path.endsWith("new-run") ? "new-run" : "saved-run",
+          status: "succeeded",
+          provider: "dataforseo",
+          observedAt: rankTime,
+          actualCostMicros: 3_000,
+          result:
+            current.capability === "serpAnalysis"
+              ? {
+                  kind: "serp",
+                  keyword: current.input?.keyword ?? competitiveKeyword,
+                  ...competitiveContext,
+                  observedDepth: 20,
+                  pagesFetched: 2,
+                  features: ["people_also_ask"],
+                  intent: "informational",
+                  results: [
+                    {
+                      type: "organic",
+                      absolutePosition: 4,
+                      organicPosition: 2,
+                      title: "Familienkalender Ratgeber",
+                      domain: "rival.example.test",
+                      url: "https://rival.example.test/family",
+                    },
+                  ],
+                  rankings: [],
+                  sourceUpdatedAt: null,
+                }
+              : current.input?.mode === "discover"
+                ? {
+                    kind: "competitors",
+                    mode: "discover",
+                    country: "DE",
+                    language: "de",
+                    domain: "website.example.test",
+                    items: [
+                      {
+                        domain: "suggestion.example.test",
+                        sharedKeywords: 9,
+                        rankingKeywords: 30,
+                        top3: 4,
+                        top10: 8,
+                        top20: 20,
+                        top100: 28,
+                      },
+                    ],
+                  }
+                : {
+                    kind: "keywords",
+                    mode: current.input?.mode ?? "exclusive",
+                    country: "DE",
+                    language: "de",
+                    domain: "website.example.test",
+                    competitor: "rival.example.test",
+                    items: [
+                      {
+                        keyword: "Kalenderlücke im Suchmarkt",
+                        searchVolume: 42,
+                        intent: "informational",
+                        ownPosition: null,
+                        ownUrl: null,
+                        competitorPosition: 5,
+                        competitorUrl: "https://rival.example.test/gap",
+                        sourceUpdatedAt: rankTime,
+                      },
+                    ],
+                  },
+        },
+      });
+    }
+    if (path === "/inventory/manual" && method === "PUT")
+      return route.fulfill({
+        json: { url: body.url, present: body.present !== false },
+      });
+    if (path === "/inventory/detail")
+      return route.fulfill({
+        json: { item: inventoryExample, history: pageOf([rankExample]) },
+      });
+    if (path === "/inventory")
+      return route.fulfill({ json: pageOf([inventoryExample]) });
+    if (path === "/clusters/suggestions/apply" && method === "POST")
+      return route.fulfill({
+        json: { clusterId: body.clusterId, updated: body.keywordIds.length },
+      });
+    if (path === "/clusters/suggestions")
+      return route.fulfill({
+        json: pageOf([
+          {
+            id: "synthetic-cluster-proposal",
+            method: "local_signals_v1",
+            keywordIds: [rowId],
+            suggestedClusterId: clusterId,
+            keywords: [
+              {
+                id: rowId,
+                keyword: competitiveKeyword,
+                country: "DE",
+                language: "de",
+                clusterId: null,
+                intent: "informational",
+              },
+              {
+                id: "already-mapped",
+                keyword: "Kalender zuhause",
+                country: "DE",
+                language: "de",
+                clusterId,
+                intent: "informational",
+              },
+            ],
+            score: 0.67,
+            signals: [{ kind: "serp_overlap", score: 0.52, details: ["3"] }],
+            potential: { observedKeywords: 1, averageScore: 68 },
+            mappedUrls: [],
+            missingLandingPage: true,
+          },
+        ]),
+      });
+    if (path === "/recommendations")
+      return route.fulfill({
+        json: pageOf([
+          {
+            id: "synthetic-rule",
+            key: "missing-keyword",
+            category: "keyword_coverage",
+            priority: "high",
+            source: "audit",
+            message: "Fehlende Keyword-Abdeckung prüfen",
+            url: competitiveUrl,
+            observedAt: rankTime,
+            evidence: {
+              rule: "missing_keyword_coverage",
+              facts: { urlCount: 1 },
+            },
+          },
+        ]),
+      });
+    return route.fulfill({
+      status: 404,
+      json: { error: "fixture: unexpected endpoint" },
+    });
+  });
+  return { receipts };
+}
+
+test("competitive SEO views stay in the shell on narrow and wide layouts", async ({
+  page,
+}) => {
+  await competitiveFixture(page, "viewer");
+  const views = [
+    ["rank-tracking", "Rank-Tracking"],
+    ["serp-analysis", "SERP-Analyse"],
+    ["competitors", "Wettbewerber"],
+    ["keyword-gaps", "Keyword- und Content-Gaps"],
+    ["clusters", "Themencluster"],
+    ["landing-pages", "Landingpages"],
+    ["page-recommendations", "On-Page-Empfehlungen"],
+  ] as const;
+  await page.emulateMedia({ colorScheme: "dark" });
+  for (const [path, title] of views) {
+    await page.setViewportSize({ width: 320, height: 850 });
+    await page.goto(`${project}/seo/${path}`);
+    await expect(
+      page.getByRole("heading", { name: title, exact: true, level: 1 }),
+    ).toBeVisible();
+    for (const width of [320, 390, 760, 761, 1440, 2560]) {
+      await page.setViewportSize({ width, height: 850 });
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth), {
+          message: path + " @ " + width + "px",
+        })
+        .toBeLessThanOrEqual(width);
+    }
+  }
+  await expect(
+    page.getByRole("heading", { name: "Fehlende Keyword-Abdeckung prüfen" }),
+  ).toBeVisible();
+});
+
+test("rank tracking quotes the exact cadence and displays missing rank separately", async ({
+  page,
+}) => {
+  const { receipts } = await competitiveFixture(page, "owner");
+  await page.setViewportSize({ width: 390, height: 850 });
+  await page.goto(`${project}/seo/rank-tracking`);
+  await page.getByRole("button", { name: competitiveKeyword }).click();
+  await expect(
+    page.getByRole("table").filter({ hasText: "Außerhalb der Messtiefe" }),
+  ).not.toHaveCount(0);
+  await page.getByRole("button", { name: "Bearbeiten", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Messintervall").selectOption("custom");
+  await dialog.getByLabel("Intervall in Stunden").fill("72");
+  await dialog.getByRole("button", { name: "Kosten schätzen" }).click();
+  expect(
+    receipts.filter(
+      ({ method, path }) => method === "POST" && path === "/tracking",
+    ),
+  ).toHaveLength(0);
+  await expect(
+    dialog.getByText("Geschätzte Obergrenze", { exact: false }),
+  ).toBeVisible();
+  await dialog
+    .getByRole("button", { name: "Kostenpflichtiges Tracking aktivieren" })
+    .click();
+  await expect(dialog).toHaveCount(0);
+  expect(
+    receipts.find(
+      ({ method, path }) => method === "POST" && path === "/tracking",
+    )?.body,
+  ).toMatchObject({
+    intervalHours: 72,
+    keywordId: rowId,
+    enabled: true,
+    approvedEstimateMicros: 3120,
+    quoteBinding,
+  });
+  await page.getByRole("button", { name: "Jetzt messen", exact: true }).click();
+  await dialog.getByRole("button", { name: "Kosten schätzen" }).click();
+  await dialog
+    .getByRole("button", { name: "Kostenpflichtige Abfrage starten" })
+    .click();
+  await expect(page.getByText("Abgeschlossen", { exact: true })).toBeVisible();
+  expect(
+    receipts.find(({ path }) => path.endsWith("/run"))?.body,
+  ).toMatchObject({
+    approvedEstimateMicros: 3120,
+    quoteBinding,
+    idempotencyKey: expect.any(String),
+  });
+});
+
+test("owners can quote, inspect and reopen SERP snapshots", async ({
+  page,
+}) => {
+  const { receipts } = await competitiveFixture(page, "owner");
+  await page.goto(`${project}/seo/serp-analysis`);
+  await page
+    .getByLabel("Keyword", { exact: true })
+    .fill("Familienkalender organisieren");
+  await page.getByLabel("Gerät").selectOption("mobile");
+  await page.getByRole("button", { name: "Kosten schätzen" }).click();
+  await page
+    .getByRole("button", { name: "Kostenpflichtige Abfrage starten" })
+    .click();
+  await expect(
+    page.getByText("Familienkalender Ratgeber", { exact: true }),
+  ).toBeVisible();
+  expect(
+    receipts.find(
+      ({ method, path }) => method === "POST" && path === "/research",
+    )?.body,
+  ).toMatchObject({
+    capability: "serpAnalysis",
+    input: { keyword: "Familienkalender organisieren", device: "mobile" },
+    approvedEstimateMicros: 3120,
+    quoteBinding,
+  });
+  await page.getByText("Gespeicherte Abfragen", { exact: true }).click();
+  await page.getByRole("button", { name: "Details anzeigen" }).click();
+  await expect(
+    page.getByText(competitiveKeyword, { exact: true }),
+  ).toBeVisible();
+});
+
+test("competitor suggestions need acceptance and a gap is shown with source data", async ({
+  page,
+}) => {
+  const { receipts } = await competitiveFixture(page, "owner");
+  await page.goto(`${project}/seo/competitors`);
+  await page.getByRole("button", { name: "Kosten schätzen" }).click();
+  await page
+    .getByRole("button", { name: "Kostenpflichtige Abfrage starten" })
+    .click();
+  const suggestion = page.getByRole("listitem").filter({
+    has: page.getByRole("button", { name: "suggestion.example.test" }),
+  });
+  await expect(
+    suggestion.getByText("Vorgeschlagen", { exact: true }),
+  ).toBeVisible();
+  expect(
+    receipts.some(
+      ({ method, path }) => method === "POST" && path === "/competitors",
+    ),
+  ).toBe(false);
+  await page.goto(`${project}/seo/keyword-gaps`);
+  await page
+    .getByLabel("Wettbewerber", { exact: true })
+    .selectOption(competitorId);
+  await page.getByRole("button", { name: "Kosten schätzen" }).click();
+  await page
+    .getByRole("button", { name: "Kostenpflichtige Abfrage starten" })
+    .click();
+  const results = page
+    .getByRole("row")
+    .filter({ hasText: "Kalenderlücke im Suchmarkt" });
+  await expect(results.getByText("Fehlende Landingpage prüfen")).toBeVisible();
+  await expect(
+    results.getByRole("link", { name: "https://rival.example.test/gap" }),
+  ).toBeVisible();
+});
+
+test("topic proposals preserve assigned keywords and only save chosen unassigned terms", async ({
+  page,
+}) => {
+  const { receipts } = await competitiveFixture(page, "owner");
+  await page.goto(`${project}/seo/clusters`);
+  await expect(page.getByRole("link", { name: "Schulkalender" })).toBeVisible();
+  await page.getByRole("button", { name: competitiveKeyword }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(
+    dialog.getByText("Überschneidung organischer Treffer", { exact: false }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("checkbox", { name: /Kalender zuhause/ }),
+  ).toBeDisabled();
+  await dialog
+    .getByRole("button", { name: "Ausgewählte Keywords zuordnen" })
+    .click();
+  await expect(dialog).toHaveCount(0);
+  expect(
+    receipts.find(({ path }) => path === "/clusters/suggestions/apply")?.body,
+  ).toEqual({
+    suggestionId: "synthetic-cluster-proposal",
+    clusterId,
+    keywordIds: [rowId],
+  });
+});
+
+test("landing page inventory keeps Search Console averages and measured ranks separate", async ({
+  page,
+}) => {
+  const { receipts } = await competitiveFixture(page, "owner");
+  await page.goto(`${project}/seo/landing-pages`);
+  await page.getByRole("button", { name: "URL hinzufügen" }).click();
+  let dialog = page.getByRole("dialog");
+  await dialog
+    .getByRole("textbox", { name: "URL", exact: true })
+    .fill(competitiveUrl);
+  await dialog.getByRole("button", { name: "Speichern" }).click();
+  dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("Durchschnittliche Position")).toBeVisible();
+  await expect(dialog.getByText("Außerhalb der Messtiefe")).toBeVisible();
+  await expect(
+    dialog.getByRole("link", { name: competitiveKeyword }),
+  ).toHaveAttribute("href", new RegExp(`keyword=${rowId}`));
+  expect(
+    receipts.find(({ path }) => path === "/inventory/manual")?.body,
+  ).toEqual({ url: competitiveUrl, language: null, pageType: null });
+});
+
+test("competitive viewer can reopen results without access to metered actions", async ({
+  page,
+}) => {
+  const { receipts } = await competitiveFixture(page, "viewer");
+  await page.goto(`${project}/seo/serp-analysis`);
+  await expect(
+    page.getByRole("button", { name: "Kosten schätzen" }),
+  ).toHaveCount(0);
+  await page.getByText("Gespeicherte Abfragen", { exact: true }).click();
+  await page.getByRole("button", { name: "Details anzeigen" }).click();
+  await expect(page.getByText("Familienkalender Ratgeber")).toBeVisible();
+  expect(receipts.some(({ method }) => method === "POST")).toBe(false);
+});

@@ -1,6 +1,13 @@
 import {
   BookOpenCheck,
   ChartNoAxesCombined,
+  ChartNoAxesColumnIncreasing,
+  Network,
+  ScanLine,
+  Telescope,
+  UsersRound,
+  LayoutList,
+  ListFilter,
   CircleDollarSign,
   KeyRound,
   Plug,
@@ -40,6 +47,18 @@ import {
 import { SeoKeywordTrendsPage } from "./keyword-trends";
 import { keywordViews, seoSections } from "./keyword-labels";
 import { seoText } from "./labels";
+import { competitiveNav, competitiveViews } from "./competitive-labels";
+import { SeoRankTrackingPage } from "./competitive-tracking";
+import {
+  SeoCompetitiveGapsPage,
+  SeoCompetitorsPage,
+  SeoSerpAnalysisPage,
+} from "./competitive-research";
+import {
+  SeoCompetitiveClustersPage,
+  SeoCompetitiveInventoryPage,
+  SeoCompetitiveRecommendationsPage,
+} from "./competitive-content";
 
 export const seoWeb: WebModule = {
   id: "seo",
@@ -85,6 +104,83 @@ export const seoWeb: WebModule = {
         icon: TrendingUp,
         order: 6,
         section: seoSections.keywords,
+      },
+    },
+    {
+      key: "seo-rank-tracking",
+      path: "rank-tracking",
+      component: SeoRankTrackingPage,
+      nav: {
+        label: competitiveViews.tracking,
+        icon: ChartNoAxesColumnIncreasing,
+        order: 31,
+        section: competitiveNav,
+      },
+    },
+    {
+      key: "seo-serp-analysis",
+      path: "serp-analysis",
+      component: SeoSerpAnalysisPage,
+      nav: {
+        label: competitiveViews.serp,
+        icon: Telescope,
+        order: 32,
+        section: competitiveNav,
+      },
+    },
+    {
+      key: "seo-competitors",
+      path: "competitors",
+      component: SeoCompetitorsPage,
+      nav: {
+        label: competitiveViews.competitors,
+        icon: UsersRound,
+        order: 33,
+        section: competitiveNav,
+      },
+    },
+    {
+      key: "seo-keyword-gaps",
+      path: "keyword-gaps",
+      component: SeoCompetitiveGapsPage,
+      nav: {
+        label: competitiveViews.gaps,
+        icon: ScanLine,
+        order: 34,
+        section: competitiveNav,
+      },
+    },
+    {
+      key: "seo-topic-clusters",
+      path: "clusters",
+      component: SeoCompetitiveClustersPage,
+      nav: {
+        label: competitiveViews.clusters,
+        icon: Network,
+        order: 7,
+        section: seoSections.keywords,
+      },
+    },
+    {
+      key: "seo-landing-pages",
+      path: "landing-pages",
+      component: SeoCompetitiveInventoryPage,
+      nav: {
+        label: competitiveViews.inventory,
+        icon: LayoutList,
+        order: 61,
+        section: seoSections.optimization,
+      },
+    },
+    {
+      key: "seo-page-recommendations",
+      path: "page-recommendations",
+      component: SeoCompetitiveRecommendationsPage,
+      nav: {
+        label: competitiveViews.recommendations,
+        icon: ListFilter,
+        order: 71,
+        section: seoSections.optimization,
       },
     },
     {

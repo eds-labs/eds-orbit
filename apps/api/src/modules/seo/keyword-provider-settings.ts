@@ -22,6 +22,7 @@ import {
   dataForSeoMarkets,
   parseDataForSeoCredentials,
   seoKeywordOperations,
+  seoCompetitiveProvider,
 } from "./provider/index.ts";
 
 const moduleId = "seo";
@@ -102,7 +103,10 @@ export async function listKeywordProviders(
           (connection?.config as { enabled?: boolean } | undefined)?.enabled ===
           true,
         connected: Boolean(connection),
-        capabilities: seoKeywordOperations,
+        capabilities: [
+          ...seoKeywordOperations,
+          ...(seoCompetitiveProvider(DATAFORSEO)?.capabilities ?? []),
+        ],
         markets: Object.entries(dataForSeoMarkets).map(
           ([country, { languages }]) => ({ country, languages }),
         ),

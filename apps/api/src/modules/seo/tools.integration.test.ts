@@ -41,8 +41,18 @@ const names = [
   "seo_keyword_record_get",
   "seo_keyword_clusters_list",
   "seo_keyword_opportunities",
+  "seo_competitive_tracking_list",
+  "seo_competitive_rank_history",
+  "seo_competitive_rank_summary",
+  "seo_competitive_competitors",
+  "seo_competitive_research_list",
+  "seo_competitive_research_status",
+  "seo_topic_cluster_suggestions",
+  "seo_landing_page_recommendations",
+  "seo_content_inventory_list",
+  "seo_content_inventory_page",
 ].sort();
-const contentNames = [...names, "seo_content_performance"].sort();
+const contentNames = [...names, "seo_content_performance", "seo_content_inventory_cms_list"].sort();
 const enabled = Boolean(
   process.env.TEST_DATABASE_URL && process.env.TEST_AUTH_DATABASE_URL,
 );
@@ -166,6 +176,14 @@ describe.skipIf(!enabled)(
         await expect(authorizeMcpCall(
           principal(project.viewer, [...writeScopes, SEO_RESEARCH_SCOPE]), research, owner.projectId,
         )).rejects.toMatchObject({ code: "MCP_TOOL_NOT_ALLOWED" });
+        for (const name of [
+          "seo_competitive_research_propose", "seo_competitive_track_save_propose", "seo_competitive_track_run_propose",
+        ]) {
+          await expect(authorizeMcpCall(principal(owner, writeScopes), name, owner.projectId))
+            .rejects.toMatchObject({ code: "MCP_TOOL_NOT_ALLOWED" });
+          await expect(authorizeMcpCall(principal(owner, [...writeScopes, SEO_RESEARCH_SCOPE]), name, owner.projectId))
+            .resolves.toMatchObject({ tool: { risk: "P_proposal" } });
+        }
         await expect(
           authorizeMcpCall(
             principal(owner, common),

@@ -1,4 +1,10 @@
 import type { SeoSearchPerformanceCapability } from "./types.ts";
+import type {
+  SeoCompetitorInput,
+  SeoCompetitiveResult,
+  SeoSerpInput,
+  SeoSerpResult,
+} from "./competitive.ts";
 
 export const seoKeywordOperations = [
   "keywordResearch",
@@ -88,21 +94,6 @@ export class SeoKeywordProviderError extends Error {
   }
 }
 
-type Market = { country: string; language: string };
-type SerpInput = Market & {
-  keyword: string;
-  engine: string;
-  device: "desktop" | "mobile";
-  location?: string;
-  depth: number;
-};
-type SerpItem = {
-  type: string;
-  absolutePosition: number;
-  organicPosition: number | null;
-  url: string | null;
-};
-
 type SeoCapability<Input, Output> = {
   estimateCostMicros(input: Input): number;
   execute(input: Input): Promise<SeoProviderCost & Output>;
@@ -123,24 +114,28 @@ export type SeoProviderCapabilityContracts = {
     SeoKeywordInput,
     { items: SeoKeywordObservation[] }
   >;
-  serpAnalysis: SeoCapability<SerpInput, { items: SerpItem[]; depth: number }>;
+  serpAnalysis: SeoCapability<
+    SeoSerpInput,
+    Omit<SeoSerpResult, keyof SeoProviderCost>
+  >;
   rankTracking: SeoCapability<
-    SerpInput & { domains: string[] },
-    {
-      depth: number;
-      rankings: Array<{ domain: string; match: SerpItem | null }>;
-    }
+    SeoSerpInput & { domains: string[] },
+    Omit<SeoSerpResult, keyof SeoProviderCost>
   >;
   competitorIntelligence: SeoCapability<
-    Market & { domain: string; limit: number },
-    { items: Array<{ domain: string; sharedKeywords: number | null }> }
+    SeoCompetitorInput,
+    Exclude<SeoCompetitiveResult, SeoSerpResult>
   >;
   backlinkIntelligence: SeoCapability<
     { domain: string; limit: number; cursor?: string },
     { items: Array<{ from: string; to: string }>; nextCursor: string | null }
   >;
   aiSearchVisibility: SeoCapability<
-    Market & { query: string; system: string; domains: string[] },
+    { country: string; language: string } & {
+      query: string;
+      system: string;
+      domains: string[];
+    },
     { mentions: Array<{ domain: string; citedUrls: string[] }> }
   >;
 };

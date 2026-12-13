@@ -55,6 +55,16 @@ const savedReads = [
   "seo_keyword_record_get",
   "seo_keyword_clusters_list",
   "seo_keyword_opportunities",
+  "seo_competitive_tracking_list",
+  "seo_competitive_rank_history",
+  "seo_competitive_rank_summary",
+  "seo_competitive_competitors",
+  "seo_competitive_research_list",
+  "seo_competitive_research_status",
+  "seo_topic_cluster_suggestions",
+  "seo_content_inventory_list",
+  "seo_content_inventory_page",
+  "seo_landing_page_recommendations",
 ];
 const scopes = "openid email profile offline_access orbit:read orbit:seo.read";
 const client = `https://client.test/seo-${randomUUID()}.json`;
@@ -356,7 +366,9 @@ describe.skipIf(!enabled)(
         expect(tool.inputSchema.required, name).toEqual(
           expect.arrayContaining(["projectId", "websiteId"]),
         );
-        const args = name.endsWith("_get") ? { id: randomUUID() } : {};
+        const args = name.endsWith("_get") || name.endsWith("_status") && name.startsWith("seo_competitive")
+          ? { id: randomUUID() }
+          : name === "seo_content_inventory_page" ? { url: "https://example.org/" } : {};
         expect((await call(name, args)).result.isError, name).toBeTruthy();
         const denied = await call(name, { websiteId, ...args }, limitedToken);
         expect(denied.result.structuredContent.code, name).toBe(

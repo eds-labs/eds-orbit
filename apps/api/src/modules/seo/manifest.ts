@@ -26,6 +26,10 @@ export const seoModule: ServerModule = {
     "SeoKeywordResearch",
     "SeoKeywordBudget",
     "SeoKeywordBudgetMonth",
+    "SeoCompetitor",
+    "SeoRankTracking",
+    "SeoRankObservation",
+    "SeoContentPage",
   ],
   permissions: seoPermissions,
 };

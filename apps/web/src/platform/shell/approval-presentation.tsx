@@ -32,6 +32,15 @@ type Text = { en: string; de: string };
 const AGENT_LIFECYCLE = "platform.mcp.agent_lifecycle_propose";
 const AGENT_RUN = "platform.mcp.agent_run_propose";
 const SEO_RESEARCH = "seo.mcp.seo_keyword_research_propose";
+const SEO_COMPETITIVE_RESEARCH = "seo.mcp.seo_competitive_research_propose";
+const SEO_TRACK_SAVE = "seo.mcp.seo_competitive_track_save_propose";
+const SEO_TRACK_RUN = "seo.mcp.seo_competitive_track_run_propose";
+const SEO_PAID_ACTIONS = new Set([
+  SEO_RESEARCH,
+  SEO_COMPETITIVE_RESEARCH,
+  SEO_TRACK_SAVE,
+  SEO_TRACK_RUN,
+]);
 const AGENT_ACTIONS = new Map<string, Text>([
   ["activate", { en: "Activate agent", de: "Agenten aktivieren" }],
   ["pause", { en: "Pause agent", de: "Agenten pausieren" }],
@@ -138,6 +147,18 @@ const TITLES: Record<string, Text> = {
   [SEO_RESEARCH]: {
     en: "Run paid keyword research",
     de: "Kostenpflichtige Keyword-Recherche starten",
+  },
+  [SEO_COMPETITIVE_RESEARCH]: {
+    en: "Run paid SEO analysis",
+    de: "Kostenpflichtige SEO-Analyse starten",
+  },
+  [SEO_TRACK_SAVE]: {
+    en: "Save rank tracking",
+    de: "Rank-Tracking speichern",
+  },
+  [SEO_TRACK_RUN]: {
+    en: "Run a paid rank measurement",
+    de: "Kostenpflichtige Ranking-Messung starten",
   },
   "seo.mcp.seo_keyword_create_propose": {
     en: "Add keyword to the website",
@@ -285,6 +306,14 @@ type Item = {
   presentation?: Presentation;
 };
 
+function seoApprovalUsd(micros: number, de: boolean) {
+  return new Intl.NumberFormat(de ? "de-DE" : "en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 6,
+  }).format(micros / 1_000_000);
+}
+
 /**
  * The frame line of every request: module, effect badge, why it waits,
  * the cost limit (when there is one) and the remaining time.
@@ -304,7 +333,8 @@ export function ApprovalContext({
   if (!p) return null;
   const isAgentRun = item.actionType === AGENT_RUN;
   const cancelsRun = isAgentRun && operation?.action === "cancel";
-  const effect = EFFECTS[cancelsRun ? "internal" : p.effect] ?? EFFECTS.internal;
+  const savesInactiveTracking = item.actionType === SEO_TRACK_SAVE && item.costCeilingMicros === 0;
+  const effect = EFFECTS[cancelsRun || savesInactiveTracking ? "internal" : p.effect] ?? EFFECTS.internal;
   const agentRunReason = cancelsRun
     ? {
         en: "Stops the run at its next check. Work already performed remains.",
@@ -314,22 +344,27 @@ export function ApprovalContext({
         en: "Queues a run of the approved agent version within the displayed cost limit.",
         de: "Stellt einen Lauf der freigegebenen Agentenversion mit der angezeigten Kostenobergrenze in die Warteschlange.",
       };
-  const isSeoResearch = item.actionType === SEO_RESEARCH;
+  const isRecurringTracking =
+    item.actionType === SEO_TRACK_SAVE && item.costCeilingMicros > 0;
+  const isSeoResearch =
+    SEO_PAID_ACTIONS.has(item.actionType) &&
+    (item.actionType !== SEO_TRACK_SAVE || isRecurringTracking);
   const ceiling = isSeoResearch
-    ? new Intl.NumberFormat(de ? "de-DE" : "en-US", {
-        style: "currency",
-        currency: "USD",
-        maximumFractionDigits: 6,
-      }).format(item.costCeilingMicros / 1_000_000)
+    ? seoApprovalUsd(item.costCeilingMicros, de)
     : usd(item.costCeilingMicros);
-  const reason = isSeoResearch
+  const reason = isRecurringTracking
     ? {
-        en: "Queues a request that sends the displayed research inputs to the connected SEO provider within the displayed cost limit.",
-        de: "Stellt eine Anfrage in die Warteschlange, die die angezeigten Recherche-Eingaben im Rahmen der Kostenobergrenze an den verbundenen SEO-Anbieter sendet.",
+        en: "Allows recurring measurements at the displayed interval. Each authorized run sends the displayed search terms to the SEO provider and checks the available budget.",
+        de: "Erlaubt wiederkehrende Messungen im angezeigten Intervall. Bei jeder freigegebenen Messung prüft Orbit das verfügbare Budget und sendet die angezeigten Suchparameter an den SEO-Anbieter.",
       }
-    : isAgentRun
-      ? agentRunReason
-      : effect.reason;
+    : isSeoResearch
+      ? {
+          en: "Queues a request that sends the displayed research inputs to the connected SEO provider within the displayed cost limit.",
+          de: "Stellt eine Anfrage in die Warteschlange, die die angezeigten Recherche-Eingaben im Rahmen der Kostenobergrenze an den verbundenen SEO-Anbieter sendet.",
+        }
+      : isAgentRun
+        ? agentRunReason
+        : effect.reason;
   const label = isSeoResearch
     ? { en: "Paid provider request", de: "Kostenpflichtige Anbieteranfrage" }
     : isAgentRun && !cancelsRun
@@ -345,6 +380,7 @@ export function ApprovalContext({
             {" "}
             <Badge tone="blue">
               {de ? "höchstens" : "at most"} {ceiling}
+              {isRecurringTracking && (de ? " je Messung" : " per measurement")}
             </Badge>
           </>
         )}{" "}
@@ -488,6 +524,20 @@ const SEO_KEYWORD_FIELDS: Record<string, Text> = {
   tags: { en: "Tags", de: "Tags" },
   clearFields: { en: "Fields to clear", de: "Zu leerende Felder" },
   name: { en: "Name", de: "Name" },
+  competitor: { en: "Competitor", de: "Wettbewerber" },
+  competitors: { en: "Competitors", de: "Wettbewerber" },
+  trackingId: { en: "Tracking ID", de: "Tracking-ID" },
+  device: { en: "Device", de: "Gerät" },
+  engine: { en: "Search engine", de: "Suchmaschine" },
+  location: { en: "Location code", de: "Standortcode" },
+  depth: { en: "Rank depth", de: "Ranking-Tiefe" },
+  mode: { en: "Analysis type", de: "Analysetyp" },
+  intervalHours: { en: "Interval in hours", de: "Intervall in Stunden" },
+  maxCostMicros: {
+    en: "Maximum per measurement",
+    de: "Höchstbetrag je Messung",
+  },
+  enabled: { en: "Activate tracking", de: "Tracking aktivieren" },
 };
 const AGENT_DIAGNOSTIC_FIELDS = new Set(["agentId", "draftHash", "configHash"]);
 
@@ -541,7 +591,8 @@ export function OperationFields({
   de?: boolean;
 }) {
   const agentRequest = actionType !== undefined && isAgentRequest(actionType);
-  const seoKeywordRequest = actionType?.startsWith("seo.mcp.seo_keyword_") === true;
+  const seoKeywordRequest = actionType?.startsWith("seo.mcp.seo_keyword_") === true ||
+    actionType?.startsWith("seo.mcp.seo_competitive_") === true;
   const reviewDraft = agentRequest && operation.action === "activate" &&
     projectId && typeof operation.agentId === "string"
     ? agentHref(`/p/${encodeURIComponent(projectId)}/agents`, operation.agentId, "configuration")
@@ -575,6 +626,8 @@ export function OperationFields({
                   const name = SEO_KEYWORD_FIELDS[String(field)];
                   return name ? (de ? name.de : name.en) : String(field);
                 }).join(", ")
+              ) : seoKeywordRequest && key.endsWith("Micros") && typeof value === "number" ? (
+                seoApprovalUsd(value, de)
               ) : (
                 fieldValue(key, value)
               )}

@@ -12,6 +12,7 @@ import {
   Input,
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
+import { useSearchParams } from "next/navigation";
 import { api, patch, put, useResource } from "@/lib/api";
 import { useShell } from "@/platform/shell/shell-context";
 import { StudioNativeFilters } from "@/platform/studio/table-native-filters";
@@ -113,6 +114,9 @@ function KeywordManagement({ website, canManage }: SelectedWebsite) {
   const { project, identity, locale } = useWorkspace();
   const { features, hrefOf } = useShell();
   const t = keywordText(locale);
+  const links = useSearchParams();
+  const linkedCluster = links?.get("cluster") ?? "";
+  const linkedKeyword = links?.get("keyword") ?? null;
   const base = keywordIntelligencePath(project.id, website.id);
   const keywords = `${base}/keywords`;
   const clustersPath = `${base}/clusters`;
@@ -130,7 +134,7 @@ function KeywordManagement({ website, canManage }: SelectedWebsite) {
     query: "",
     stage: "",
     status: "",
-    group: "",
+    group: linkedCluster,
     studioKey: "",
   });
   const filterDefault = (name: string) =>
@@ -195,7 +199,7 @@ function KeywordManagement({ website, canManage }: SelectedWebsite) {
     clusterData.path === clustersPath ? (clusterData.data?.items ?? []) : [];
   const favoriteIds =
     favorites.path === favoritesPath ? (favorites.data?.ids ?? []) : [];
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(linkedKeyword);
   const [edit, setEdit] = useState<ReturnType<typeof keywordDraft> | null>(
     null,
   );

@@ -265,8 +265,8 @@ export const seoJob: JobDef = {
           config.MCP_JWKS_URL,
           config.WEBMAIL_ORIGIN,
         ].flatMap((url) => (url ? [new URL(url).hostname] : []));
-        const { snapshots, inspectionUrls, cmsUrls } = await persist(
-          async (tx, current) => {
+        const { snapshots, inspectionUrls, cmsUrls, manualUrls } =
+          await persist(async (tx, current) => {
             const pages = await tx.seoSnapshot.findMany({
               where: { ...identity, kind: "page" },
               orderBy: { fetchedAt: "desc" },
@@ -285,15 +285,21 @@ export const seoJob: JobDef = {
               cmsSiteId: current.cmsSiteId,
               limit: 30,
             });
+            const manual = await tx.seoContentPage.findMany({
+              where: { ...seoTenant(actor), websiteId: identity.websiteId },
+              orderBy: [{ updatedAt: "desc" }, { url: "asc" }],
+              take: 40,
+              select: { url: true },
+            });
             return {
               snapshots: sitemap ? [sitemap, ...pages] : pages,
               inspectionUrls: inspections.map((item) => item.key),
               cmsUrls: content.map((item) => item.url),
+              manualUrls: manual.map((item) => item.url),
             };
-          },
-        );
+          });
         const sitemapUrls: string[] = [];
-        const knownUrls = [...cmsUrls, ...inspectionUrls];
+        const knownUrls = [...manualUrls, ...cmsUrls, ...inspectionUrls];
         for (const snapshot of snapshots) {
           if (!Array.isArray(snapshot.value)) continue;
           for (const entry of snapshot.value as Array<{
@@ -325,22 +331,37 @@ export const seoJob: JobDef = {
             await checkpoint(value);
           },
         });
+        const { inventory, ...auditResult } = crawl;
         const findings = new Map(
-          crawl.findings.map((finding) => {
+          auditResult.findings.map((finding) => {
             const findingId = seoAuditFindingId(identity.bindingId, finding);
             return [findingId, { id: findingId, ...finding }];
           }),
         );
         const items = [...findings.values()];
-        result = {
-          ...crawl,
-          findings: items,
-          counts: {
-            errors: items.filter((item) => item.severity === "error").length,
-            warnings: items.filter((item) => item.severity === "warning")
-              .length,
-            info: items.filter((item) => item.severity === "info").length,
-          },
+        prepareResult = async (tx) => {
+          const key = {
+            ...seoBindingKey(identity),
+            kind: "inventory_audit",
+            key: id,
+          };
+          const value = { auditRunId: id, ...inventory };
+          const fetchedAt = new Date();
+          await tx.seoSnapshot.upsert({
+            where: { workspaceId_projectId_websiteId_bindingId_kind_key: key },
+            create: { ...key, provider: identity.provider, value, fetchedAt },
+            update: { value, fetchedAt },
+          });
+          return {
+            ...auditResult,
+            findings: items,
+            counts: {
+              errors: items.filter((item) => item.severity === "error").length,
+              warnings: items.filter((item) => item.severity === "warning")
+                .length,
+              info: items.filter((item) => item.severity === "info").length,
+            },
+          };
         };
       } else {
         const { period } = resolveSeoPeriods(
