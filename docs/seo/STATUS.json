@@ -90,10 +90,46 @@
       }
     },
     "SEO-AP04": {
-      "status": "planned",
+      "status": "verified",
+      "verificationScope": "local",
       "dependsOn": [
         "SEO-AP03"
-      ]
+      ],
+      "base": "1118352d",
+      "evidence": "evidence/SEO_AP04.md",
+      "implementationCommit": "884d5ea6",
+      "localChecks": [
+        "lint",
+        "typecheck",
+        "build",
+        "focused_tests",
+        "chromium",
+        "webkit",
+        "compose",
+        "integrated_browser_smoke",
+        "rls",
+        "access_matrix",
+        "migration_checksums",
+        "provider_failure_reconciliation",
+        "pagination_scale"
+      ],
+      "focusedTests": {
+        "passed": 433,
+        "suites": 49
+      },
+      "browserChecks": {
+        "chromium": 34,
+        "webkit": 4
+      },
+      "externalAcceptance": {
+        "status": "blocked",
+        "reason": "Requires an authorized production release, paid provider receipts and renewed live MCP consent.",
+        "criteria": [
+          "SEO-AP04-LIVE-PROVIDER",
+          "SEO-AP04-LIVE-MCP",
+          "SEO-AP04-PRODUCTION"
+        ]
+      }
     }
   }
 }

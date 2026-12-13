@@ -161,3 +161,46 @@ context and reads retained SEO evidence in place.
 ## Live acceptance
 
 Local verification uses synthetic HTTP responses. An authorized live acceptance should confirm the target account's current contract, pricing and spend caps, test selected country/language combinations, compare usage costs against the vendor dashboard, and confirm the project connection can be revoked while outstanding usage can still be reconciled.
+
+## AP04 provider decision
+
+DataForSEO extends the connected customer account and the existing USD
+research ledger. Backlink calls use one bounded live task for links, referring
+domains, history, or a gap against one authorized active competitor. The
+Backlinks API rate used by the quote is USD 0.024 per task plus USD 0.000036 per
+returned row. Orbit reserves a conservative ceiling using the requested row
+bound. Link indexing time, new and lost classifications, vendor rank and
+vendor spam estimates retain their provider definitions. The returned scope,
+dates and coverage distinguish a bounded sample from reported totals.
+[Backlinks overview](https://docs.dataforseo.com/v3/backlinks/overview/)
+[Backlinks rates](https://dataforseo.com/pricing/backlinks/backlinks)
+[History](https://docs.dataforseo.com/v3/backlinks/history/live/)
+[Domain intersection](https://docs.dataforseo.com/v3/backlinks/domain_intersection/live/)
+
+Ahrefs Site Explorer offers backlink, referring-domain, anchor and history
+endpoints with its own API units and token. Google Search Console's documented
+API lacks the backlink dataset required for this workflow. The initial adapter
+uses DataForSEO's consistent task pricing and Orbit's existing connector.
+[Ahrefs Site Explorer](https://docs.ahrefs.com/en/api/reference/site-explorer)
+[Search Console API index](https://developers.google.com/webmaster-tools/v1/api_reference_index)
+
+| AI search surface | Evidence and support |
+| --- | --- |
+| Google AI Mode | Supported. Vendor-captured AI Mode response for an explicit question, language and country. [AI Mode endpoint](https://docs.dataforseo.com/v3/serp/google/ai_mode/live/advanced/) |
+| Google AI Overviews | Supported. Organic SERP with the optional overlay loaded and parsed as a distinct feature. Only a completed capture can establish that an overview was absent. [Google Organic Advanced](https://docs.dataforseo.com/v3/serp/google/organic/live/advanced/) |
+| ChatGPT Search | Supported. Vendor capture of the search surface with web search requested. The initial curated question locales are English in Germany, the United Kingdom and the United States. [ChatGPT scraper endpoint](https://docs.dataforseo.com/v3/ai_optimization/chat_gpt/llm_scraper/live/advanced/) |
+| Perplexity | Listed as unsupported. The documented developer Search and Agent APIs provide API results. The AP04 adapter set has no verified consumer-surface capture. [Perplexity API overview](https://docs.perplexity.ai/docs/getting-started/overview) |
+| Microsoft Copilot | Listed as unsupported. Bing's owner-scoped report provides aggregated publisher citation data across selected experiences. [Bing AI Performance](https://www.bing.com/webmasters/help/?topicid=9f8e7d6c) |
+| Gemini | Listed as unsupported until a scoped, priced and verified capture adapter is available in Orbit. [DataForSEO scraper overview](https://docs.dataforseo.com/v3/ai_optimization/llm_scraper/overview/) |
+
+Orbit quotes at most USD 0.004 for one supported GEO capture with the
+configured request options. Google samples support Germany in German and
+English, and the United Kingdom and United States in English. A capture
+retains the platform, disclosed model, method, country, language,
+timestamp, coverage and comparable cohort. Known absences, incomplete
+captures and actual citations are distinct. Model API web search, including
+the OpenAI Responses API tool, is a different measurement method from an
+observed ChatGPT Search response. [AI Mode pricing](https://dataforseo.com/pricing/google-serp/google-ai-mode-serp-api)
+[Organic SERP pricing](https://dataforseo.com/pricing/google-serp/google-organic-serp-api)
+[ChatGPT capture pricing](https://dataforseo.com/chatgpt-scraper-api)
+[OpenAI Responses web search](https://platform.openai.com/docs/guides/tools-web-search)

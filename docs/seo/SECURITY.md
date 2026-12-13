@@ -72,3 +72,20 @@ ActionRequest. The queued CMS worker receives a draft-only tool allowlist.
 The Work handoff pins the selected measure and reuses an existing Work task
 already attached to its recommendation. Expiry, stale versions and loss
 of authority stop deferred execution.
+
+## AP04 protected admission and evidence
+
+The project and organization role gates apply before a provider quote is
+formed and again before transmission. The typed adapter selects an
+allowlisted endpoint and prevents redirects. Content, URL strings, external
+labels and markup are evidence and have no tool authority. URL scope, prompt
+identity, approved terms and price version are validated from the project
+record. Paid workflow data appears in an exact, owner-reviewed ActionRequest.
+
+Database RLS, composite foreign keys, bounded queries and least-privilege
+grants apply to prompt, research and strategy reads. Native cost detail
+requires management rights. Agent/MCP summaries suppress raw vendor output,
+offer derived evidence and keep URLs within their permitted source scope.
+Historic advanced assessments respect current tier and retention rules.
+Research rows preserve receipt and conservative reconciliation state while
+expired provider content is cleared independently.

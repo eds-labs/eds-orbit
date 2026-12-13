@@ -89,3 +89,18 @@ a brief, propose a Work task, or request a CMS draft. Model spend, tool
 selection, user rights and limits are enforced by its existing configuration.
 An exact owner approval precedes any CMS work order. The publishing decision
 uses the existing CMS release process.
+
+## AP04 jobs and reviews
+
+Backlink and GEO requests use the AP01/AP02 paid research queue. Request
+normalization, origin/website binding and connection and pricing versions
+are checked before reservation and again at worker dispatch. The
+organization budget lock serializes monthly spend and GEO sample admission
+across sibling projects. A confirmed receipt settles actual spend. Missing
+receipts retain the existing uncertainty hold. Connection and provider
+payment failures are surfaced through Operations and in-app notices.
+
+The Advanced insights automation reviews stored evidence using the AP03
+scheduler and idempotent reports. Rank-loss schedules and advanced review
+schedules remain separate. Existing Work, content and CMS approvals cover the
+next step chosen by an owner.

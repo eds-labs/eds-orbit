@@ -119,3 +119,26 @@ The existing configured Marketing Analytics capability
 confirming Marketing owner. It validates both module allowlists and current
 source permissions and returns temporary aggregate evidence to the run.
 Marketing assignment data and general metrics remain in their existing stores.
+
+## AP04 capabilities
+
+| Tool | Purpose |
+| --- | --- |
+| `seo_advanced_backlink_summary` | Paged coverage, sample size, period, derived referring-domain change and candidate count. |
+| `seo_geo_platforms` | Supported surfaces, observation methods and locales. |
+| `seo_geo_prompts` | Saved scoped questions, groups and tracked entities. |
+| `seo_geo_prompt_history` | Comparable cohorts and derived citation and mention evidence. |
+| `seo_advanced_insights` | Derived opportunities, priority and source identifiers. |
+| `seo_advanced_brief_template` | Reviewable template for the existing versioned brief workflow. |
+| `seo_advanced_research_history` | Paged run status and provenance. |
+Cohort counts retain availability and attribution. Native pages provide
+bounded provider detail, while agent output favors summarized evidence and
+validated owned citation URLs.
+
+`seo_advanced_backlinks_propose` and `seo_advanced_geo_sample_propose` require
+SEO read, write and paid research scopes plus the existing proposal scope.
+The existing W1 ActionRequest pins the approved website, purpose, connected
+provider version, exact request and ceiling. Worker transmission rechecks
+rights and budget. `seo_geo_prompt_save_propose` and
+`seo_advanced_insight_measure_propose` use the existing internal operation
+approval. The brief-template tool feeds the normal versioned draft workflow.

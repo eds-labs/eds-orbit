@@ -110,3 +110,36 @@ GET `/analytics` reads Search Console totals, imported organic visits and
 mapped conversions with separate dates and coverage. GET and POST
 `/analytics/goals` read available destinations and save a mapping. DELETE
 `/analytics/goals/:mappingId` archives the mapping.
+
+## AP04 — Backlinks, AI search and capability tiers
+
+GET `/api/projects/:projectId/seo/entitlements` exposes the project's
+effective SEO capability group and applicable limits. The following endpoints
+are below `/api/projects/:projectId/seo/websites/:websiteId` and use Advanced
+access. Owner actions require `seo.manage`.
+
+| Path | Methods | Purpose |
+| --- | --- | --- |
+| `/backlinks` | GET | Retained evidence by mode, link state and optional active competitor. |
+| `/geo/platforms` | GET | Supported and unavailable platforms, methods, locales and documentation. |
+| `/geo/prompts` | GET, POST | List or add a saved question, grouping, tracked entities and cluster. |
+| `/geo/prompts/:id` | PUT | Update or archive a question using its current version. |
+| `/geo/prompts/:id/history` | GET | Read bounded observed samples and their comparable groups. |
+| `/advanced/estimate` | POST | Canonical request review and exact cost ceiling. |
+| `/advanced/research` | GET, POST | Read status or submit an explicitly confirmed bound quote. |
+| `/advanced/research/:id` | GET | Read the status and validated, retained normalized result. |
+| `/advanced/insights` | GET | Source-linked review candidates and their existing measure association. |
+| `/advanced/insights/:insightId/brief-template` | GET | Prepare an editable versioned brief using the existing pipeline. |
+| `/advanced/insights/:insightId/measure` | POST | Idempotently create or retrieve the existing SEO measure. |
+
+An advanced request selects `backlinkIntelligence` or `aiSearchVisibility`
+with its typed request inside `input`. Submission adds
+`approvedEstimateMicros`, `quoteBinding` and a UUID `idempotencyKey`.
+Research rows hold normalized provider evidence and actual receipt costs.
+Viewer responses omit cost amounts. The witness methods and estimate remain
+reviewable even when a provider fails to return complete evidence.
+
+The existing goal and assessment APIs also accept `referring_domains` and
+`ai_citation_share`. Website goals on citations and citation assessments
+identify the scoped `geoPromptId`. They preserve sample counts and separately
+report unavailable or limited evidence.

@@ -64,3 +64,18 @@ Orbit Studio owns the layout and registration for all twelve widgets. Its
 scope selector binds the data read to the chosen SEO website. The native
 SEO strategy views share the same scoped API and access checks as the widget
 read. The worker uses the durable job and scheduler infrastructure.
+
+## AP04 advanced evidence and licensing
+
+The SEO adapter registry includes backlink index reads and AI search
+observations through the existing DataForSEO connection. Owner review binds a
+typed, canonical target to a cost ceiling and current credential version.
+A shared paid worker owns budget reservation, settlement and uncertainty
+reconciliation. GEO questions are project and website data. Captures,
+comparisons and quotes use the configured prompt revision.
+
+The versioned organization entitlement port supplies a tier and scoped
+limits. The SEO module enforces those rights on management, data, tool and
+worker paths. Retained signals appear in the existing recommendations, brief,
+goal and measure workflows and have compact derived MCP projections. Orbit's
+shared application shell and Studio continue to own navigation and layout.

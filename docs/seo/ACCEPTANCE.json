@@ -234,53 +234,87 @@
     },
     {
       "id": "SEO-AP04-AC01",
-      "status": "planned",
-      "evidence": []
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP04.md"
+      ],
+      "verificationScope": "local"
     },
     {
       "id": "SEO-AP04-AC02",
-      "status": "planned",
-      "evidence": []
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP04.md",
+        "PROVIDERS.md",
+        "DEPLOYMENT.md"
+      ],
+      "verificationScope": "local"
     },
     {
       "id": "SEO-AP04-AC03",
-      "status": "planned",
-      "evidence": []
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP04.md"
+      ],
+      "verificationScope": "local"
     },
     {
       "id": "SEO-AP04-AC04",
-      "status": "planned",
-      "evidence": []
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP04.md"
+      ],
+      "verificationScope": "local"
     },
     {
       "id": "SEO-AP04-AC05",
-      "status": "planned",
-      "evidence": []
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP04.md"
+      ],
+      "verificationScope": "local"
     },
     {
       "id": "SEO-AP04-AC06",
-      "status": "planned",
-      "evidence": []
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP04.md"
+      ],
+      "verificationScope": "local"
     },
     {
       "id": "SEO-AP04-AC07",
-      "status": "planned",
-      "evidence": []
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP04.md"
+      ],
+      "verificationScope": "local"
     },
     {
       "id": "SEO-AP04-AC08",
-      "status": "planned",
-      "evidence": []
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP04.md"
+      ],
+      "verificationScope": "local"
     },
     {
       "id": "SEO-AP04-AC09",
-      "status": "planned",
-      "evidence": []
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP04.md"
+      ],
+      "verificationScope": "local"
     },
     {
       "id": "SEO-AP04-AC10",
-      "status": "planned",
-      "evidence": []
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP04.md",
+        "PROVIDERS.md",
+        "DEPLOYMENT.md"
+      ],
+      "verificationScope": "local"
     }
   ],
   "externalAcceptance": [
@@ -354,6 +388,36 @@
       "evidence": [
         "MCP.md",
         "DEPLOYMENT.md"
+      ]
+    },
+    {
+      "id": "SEO-AP04-LIVE-PROVIDER",
+      "status": "blocked",
+      "reason": "Requires approved paid samples for the intended markets, provider terms and invoice reconciliation.",
+      "evidence": [
+        "evidence/SEO_AP04.md",
+        "PROVIDERS.md",
+        "DEPLOYMENT.md"
+      ]
+    },
+    {
+      "id": "SEO-AP04-LIVE-MCP",
+      "status": "blocked",
+      "reason": "Requires an active production MCP grant with explicit SEO research consent and verification of owner approval.",
+      "evidence": [
+        "evidence/SEO_AP04.md",
+        "MCP.md",
+        "DEPLOYMENT.md"
+      ]
+    },
+    {
+      "id": "SEO-AP04-PRODUCTION",
+      "status": "blocked",
+      "reason": "Requires an authorized deployment and verification of new migrations, grants, application roles and production performance.",
+      "evidence": [
+        "evidence/SEO_AP04.md",
+        "DEPLOYMENT.md",
+        "SECURITY.md"
       ]
     }
   ]

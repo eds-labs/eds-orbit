@@ -61,3 +61,18 @@ Blog SEO work order and test the production MCP consent and approval path.
 For rollback, disable AP03 schedules and let pending work settle before
 redeploying the prior API, web and worker. Retain the additive tables and
 their history.
+
+## AP04
+
+Deploy additive migrations `202612130008_seo_advanced_visibility` and
+`202612130009_seo_advanced_strategy` with the reviewed schema and grant hash.
+Activate the existing SEO and Connections settings, verify the org-entitlement
+evidence and configure customer DataForSEO budgets. Validate one authorized
+sample in each intended endpoint and market, receipt cost, raw-data rights,
+MCP consent and the server-side denial of an unlicensed project. Provider
+charges and product subscription prices are separate.
+
+A rollback closes new paid admissions, allows in-flight receipts to settle
+or enter uncertainty hold, and restores the previous web, API and worker
+versions. Keep the additive schema and financial records available for later
+reconciliation. Explicit approval is required for production activation.

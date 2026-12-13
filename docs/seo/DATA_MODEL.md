@@ -98,3 +98,19 @@ timezone. A missing day is preserved as missing. Ranking progress uses one
 comparable tracking context, with the most recent observation per tracked term. Landing-page rank requires the
 actual observed URL. Project search totals deduplicate equivalent properties
 and withhold aggregate values where different properties overlap.
+
+## AP04 advanced evidence
+
+`202612130008_seo_advanced_visibility` adds `SeoGeoPrompt` with website
+and optional cluster foreign keys, forced project RLS, and role-scoped
+read, insert and update grants. It also adds a bounded-slice index for
+advanced paid history and an organization GEO usage counter to
+`SeoKeywordBudgetMonth`. The counters participate in the existing budget
+reservation transaction and use UTC months. A saved prompt archives by
+status and preserves its own project and site identity.
+
+`202612130009_seo_advanced_strategy` binds a citation goal to a prompt
+with a composite website-scoped foreign key and deduplicates measures
+originating from an advanced insight. Provider payloads and cost receipts
+reuse the existing research ledger. AP03 measure and Content Brief revision
+history retain the same lifecycle and permissions.
