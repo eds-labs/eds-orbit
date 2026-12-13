@@ -6850,6 +6850,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.32.md",
         "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.30.md",
         "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-056"
@@ -6857,6 +6858,7 @@
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.32 local review — The shared customer sales history filters and opens offers owned by the selected partner.",
         "AP08.30 local review — The authorized order flow traces the accepted offer by line and revision and opens the retained Sales offer.",
         "Observed — Offer snapshots are keyed to CRM company and can be created/listed/accepted in Sales.",
         "Gap or follow-up — CRM customer records do not show authorized existing offers; current tests prove Sales chain, not CRM view.",
@@ -6864,7 +6866,7 @@
         "AP02 local review — Authorized and paginated Sales history projects native documents. Direct offer, order and delivery details and Commerce order history remain open.",
         "AP02.8 closeout — Native Sales offers are paginated by partner, open their exact protected Sales details and keep document snapshots with Sales."
       ],
-      "lastReviewedAt": "2026-12-03T14:55:41Z"
+      "lastReviewedAt": "2026-12-13T13:13:02+01:00"
     },
     {
       "requirementId": "KUN-057",
@@ -6875,19 +6877,21 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.32.md",
         "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-057"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.32 local review — The authorized customer filters open the existing order Quick and retain the selection during native record navigation.",
         "Observed — Accepted offer turns into an order with linked lines and company via offer; native Sales UI shows order stage.",
         "Gap or follow-up — No company-scoped order history projection or CRM link. Preserve immutable order relationships.",
         "Audit dependencies — KUN-056, KUN-067",
         "AP02 local review — Authorized and paginated Sales history projects native documents. Direct offer, order and delivery details and Commerce order history remain open.",
         "AP02.8 closeout — Native Sales orders are paginated by partner and open exact scoped order and document references."
       ],
-      "lastReviewedAt": "2026-12-03T14:55:41Z"
+      "lastReviewedAt": "2026-12-13T13:13:02+01:00"
     },
     {
       "requirementId": "KUN-058",
@@ -6898,6 +6902,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.32.md",
         "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.30.md",
         "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-058"
@@ -6905,6 +6910,7 @@
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.32 local review — The filtered history opens the native issued invoice and restores the customer and document filters. Finance balance remains a separately authorized projection.",
         "AP08.30 local review — Issued Sales invoices expose their exact source allocations in the order graph. Corrections and Finance bookings follow current source authorization.",
         "Observed — Issued invoice relates to delivery and originating company via offer. Finance stores partner-linked receivable after permitted handoff.",
         "Gap or follow-up — CRM record has no invoice timeline; preserve independent Sales-issued and Finance ledger permissions.",
@@ -6912,7 +6918,7 @@
         "AP02 local review — Sales-issued invoices keep their protected PDF route. Finance now shows posted partner invoices with correction-aware balances and native document links. These remain separate source projections.",
         "AP02.8 closeout — Sales-issued invoices open their exact protected native record and PDF. Posted Finance invoices and their balances retain independent Finance authorization."
       ],
-      "lastReviewedAt": "2026-12-03T14:55:41Z"
+      "lastReviewedAt": "2026-12-13T13:13:02+01:00"
     },
     {
       "requirementId": "KUN-059",
@@ -6923,6 +6929,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.32.md",
         "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.28.md",
         "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-059"
@@ -6930,6 +6937,7 @@
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.32 local review — Retained group membership scopes the native delivery link to the customer, with one row per consolidated delivery.",
         "AP08.28 local review — Sales reserves and dispatches a separate no-charge replacement with its own order, line and delivery. The original delivery and commercial quantities retain their history.",
         "Observed — Sales delivery stores delivered lines versus order under project RLS; native Sales shows delivery note.",
         "Gap or follow-up — No CRM company history view; Logistics shipment is a separate carrier record.",
@@ -6937,7 +6945,7 @@
         "AP02 local review — Authorized and paginated Sales history projects native documents. Direct offer, order and delivery details and Commerce order history remain open.",
         "AP02.8 closeout — Native delivery notes open the exact Sales record with tenant- and order-scoped positions. Private and invalid references are excluded."
       ],
-      "lastReviewedAt": "2026-12-03T14:55:41Z"
+      "lastReviewedAt": "2026-12-13T13:13:02+01:00"
     },
     {
       "requirementId": "KUN-060",
@@ -6948,6 +6956,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.32.md",
         "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.29.md",
         "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-060"
@@ -6955,6 +6964,7 @@
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.32 local review — A commercial correction opens at the exact correction on its original invoice and requires current Finance read access.",
         "AP08.29 local review — A posted Sales correction can retain a separate Finance customer credit. The authorized refund confirmation consumes the payment allocation while preserving the original issued document and posting lineage.",
         "Observed — Finance credit notes retain receivable partner/origin and reduce the invoice balance; Finance lists credit documents. Accounting replay is tested.",
         "Gap or follow-up — CRM-facing link and native Sales credit issuance are absent; define legal source over accounting record.",
@@ -6962,7 +6972,7 @@
         "AP02 local review — Posted Finance credit notes are visible with their source invoice and current settlement state. A direct partner projection of standalone Sales issuance still needs its own contract.",
         "AP02.8 closeout — Finance owns linked and standalone posted credit notes, source links, exact balances and corrections. Sales issuance and accounting postings keep their independent contracts."
       ],
-      "lastReviewedAt": "2026-12-03T14:55:41Z"
+      "lastReviewedAt": "2026-12-13T13:13:02+01:00"
     },
     {
       "requirementId": "KUN-061",
@@ -7294,18 +7304,20 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.32.md",
         "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-075"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.32 local review — Gross order volume, posted net turnover and open gross receivables are independent per-currency projections. A consolidated invoice with partial payment and correction is counted once.",
         "Observed — Finance posted totals and partner-linked receivables can feed turnover; existing reports aggregate by period/category.",
         "Gap or follow-up — Define customer turnover measure (tax, currencies, credits, voids) and query authorized underlying history; no duplicate balance store.",
         "Audit dependencies — KUN-040, finance",
         "AP02 local review — The partner record reports posted Finance net document turnover by inclusive booking period and native currency, with standalone and linked credits, date-specific reversals and zero-versus-empty handling. Native Sales handoff is counted once."
       ],
-      "lastReviewedAt": "2026-12-03T14:22:13Z"
+      "lastReviewedAt": "2026-12-13T13:13:02+01:00"
     },
     {
       "requirementId": "KUN-076",
@@ -13147,16 +13159,18 @@
         "tests": "missing"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.32.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ux-020"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.32 local review — The Sales customer flow finds an order in existing Quick, opens a linked invoice, and restores the customer and document filters. The shared CRM-side history and independent Finance permissions stay in force.",
         "Observed — Sales offers reference a CRM company and project-scoped offers/orders/invoices are available in Sales. ClientRecords has no combined quick panel.",
         "Gap or follow-up — Add permitted CRM reference projection over Sales, with independent module gate and no source table duplication.",
         "Audit dependencies — ARC-004, UX-005, sales, crm"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-13T13:13:02+01:00"
     },
     {
       "requirementId": "UX-021",
