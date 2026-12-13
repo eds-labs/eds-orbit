@@ -887,7 +887,7 @@ function BacklogWorklist({
           }
         />
         {draft && canWrite && (
-          <AllocationDialog
+          <SalesBacklogAllocationDialog
             base={base}
             selection={draft}
             locale={locale}
@@ -904,7 +904,7 @@ function BacklogWorklist({
   );
 }
 
-function AllocationDialog({
+export function SalesBacklogAllocationDialog({
   base,
   selection,
   locale,

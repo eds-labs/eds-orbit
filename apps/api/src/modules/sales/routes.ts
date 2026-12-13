@@ -113,6 +113,11 @@ import {
 } from "../../../../../packages/schemas/src/sales-record.ts";
 import { readSalesRecord } from "./record.ts";
 import {
+  salesCockpitQuery,
+  salesCockpitView,
+} from "../../../../../packages/schemas/src/sales-cockpit.ts";
+import { readSalesCockpit } from "./cockpit.ts";
+import {
   salesDocumentFlowParams,
   salesDocumentFlowQuery,
   salesDocumentFlowView,
@@ -884,6 +889,28 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       },
     });
   }
+  app.get(
+    b + "/sales/cockpit",
+    {
+      config: { openApiResponse: "declared", orbitReadOnlyModuleCheck: true },
+      schema: {
+        querystring: salesContract(salesCockpitQuery, "input"),
+        response: { 200: salesContract(salesCockpitView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(
+        auth,
+        req,
+        FINANCE_READ,
+        (tx, s) => readSalesCockpit(tx, s, req.query),
+        { readOnly: true },
+      );
+    },
+  );
+
   const backlog = b + "/sales/backlog";
   app.get(
     backlog,

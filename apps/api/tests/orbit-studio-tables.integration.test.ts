@@ -16,6 +16,7 @@ import {
   logisticsReturnQuickStudioView,
 } from "../../../packages/studio/src/logistics-returns.ts";
 import { salesBacklogTable } from "../../../packages/studio/src/sales-backlog.ts";
+import { salesCockpitTable } from "../../../packages/studio/src/sales-cockpit.ts";
 import { salesDeliveryListTable } from "../../../packages/studio/src/sales-deliveries.ts";
 import { salesInvoiceListTable } from "../../../packages/studio/src/sales-invoices.ts";
 import { salesOfferListTable } from "../../../packages/studio/src/sales-offer-list.ts";
@@ -769,7 +770,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           });
 
         const discovered = await response(call(studio));
-        expect(discovered.tables).toHaveLength(6);
+        expect(discovered.tables).toHaveLength(7);
         expect(discovered.tables).toEqual(
           expect.arrayContaining([
             expect.objectContaining({
@@ -791,6 +792,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             expect.objectContaining({
               id: salesBacklogTable.id,
               key: salesBacklogTable.viewKey,
+            }),
+            expect.objectContaining({
+              id: salesCockpitTable.id,
+              key: salesCockpitTable.viewKey,
             }),
             expect.objectContaining({
               id: salesInvoiceListTable.id,
@@ -824,6 +829,16 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           source: "standard",
           layout: salesBacklogTable.standardLayout,
         });
+        const cockpitPath = `${studio}/${salesCockpitTable.id}`;
+        const cockpitActive = (role?: Role) =>
+          call(cockpitPath + "/active", "GET", undefined, role);
+        expect(await response(cockpitActive("editor"))).toMatchObject({
+          source: "standard",
+          layout: salesCockpitTable.standardLayout,
+          definition: { actions: [], features: { exports: [] } },
+        });
+        await response(cockpitActive("viewer"), 403, "FORBIDDEN");
+        await response(cockpitActive("outsider"), 404, "NOT_FOUND");
         expect(
           await response(call(`${studio}/${salesInvoiceListTable.id}/active`)),
         ).toMatchObject({
@@ -1060,6 +1075,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           layout: delivered,
         });
         const profilePath = "/studio/profiles";
+        const cockpitLayout: StudioTableLayout = {
+          ...salesCockpitTable.standardLayout,
+          filters: salesCockpitTable.standardLayout.filters.map((filter) =>
+            filter.id === "team"
+              ? { ...filter, value: { operator: "equals", value: "warehouse" } }
+              : filter,
+          ),
+        };
         const managed = await response(
           call(profilePath, "POST", {
             document: {
@@ -1074,6 +1097,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
                   source: "configuration",
                   configuration: custom,
                 },
+                {
+                  viewKey: salesCockpitTable.viewKey,
+                  kind: "table",
+                  source: "configuration",
+                  configuration: cockpitLayout,
+                },
               ],
             },
           }),
@@ -1083,6 +1112,25 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             expectedRevision: managed.revision,
           }),
         );
+        expect(await response(cockpitActive("editor"))).toMatchObject({
+          profile: { level: "project-profile", profileId: managed.id },
+          layout: cockpitLayout,
+        });
+        expect(
+          await response(
+            request(
+              sibling,
+              cockpitPath + "/active",
+              "GET",
+              undefined,
+              "owner",
+              server,
+            ),
+          ),
+        ).toMatchObject({
+          profile: { level: "standard" },
+          layout: salesCockpitTable.standardLayout,
+        });
         const selected = await response(active("editor"));
         expect(selected.profile).toMatchObject({
           level: "project-profile",
@@ -1133,6 +1181,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         ).not.toContain("paymentStatus");
         await setRole("editor", "sales", "none");
         await response(active("editor"), 404, "MODULE_NOT_AVAILABLE");
+        await response(cockpitActive("editor"), 404, "MODULE_NOT_AVAILABLE");
 
         await authDb.organizationModule.create({
           data: {
@@ -1152,6 +1201,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           canEdit: false,
         });
         expect(await response(call(studio))).toEqual({ tables: [] });
+        expect(await response(cockpitActive())).toMatchObject({
+          source: "standard",
+          canEdit: false,
+        });
         await response(
           call(path + "/draft", "PUT", { ...draft, expectedRevision: 3 }),
           403,
@@ -1166,6 +1219,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         await response(active(), 403, "MODULE_ENTITLEMENT_REQUIRED");
 
         await response(request(project, path + "/active"), 404, "NOT_FOUND");
+        await response(
+          request(project, cockpitPath + "/active"),
+          404,
+          "NOT_FOUND",
+        );
       } finally {
         setEntitlementsResolver();
         process.env.ORBIT_ENTITLEMENT_MODE = "internal";

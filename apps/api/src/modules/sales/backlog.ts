@@ -138,19 +138,12 @@ const sortComparators: Record<
   article: (a, b) => a.row.article.localeCompare(b.row.article),
 };
 
-/** Filter and group the entire scoped projection before server-side pagination.
- * Availability is per line. The native allocation preview consumes the shared pool. */
-export async function readSalesBacklog(
+async function projectBacklogEntries(
   tx: DbTx,
   s: Scope,
-  raw: unknown,
-): Promise<SalesBacklogList> {
-  await requireModule(tx, s);
-  const { q, groupBy, cause, sort, direction, page, pageSize } =
-    salesBacklogQuery.parse(raw);
-  const candidates = await backlogCandidates(tx, s, q);
-  if (!candidates.length) return { items: [], total: 0, page, pageSize };
-
+  candidates: Candidate[],
+  groupBy: SalesBacklogQuery["groupBy"],
+) {
   const stock = await backlogStock(tx, s, candidates.flatMap(stockPositionIds));
   const balances = new Map(
     stock?.positions.map((position) => [position.id, position.available]) ?? [],
@@ -209,6 +202,36 @@ export async function readSalesBacklog(
     };
   });
 
+  return { entries, inventoryReadable: stock !== null };
+}
+
+/** Scoped position state shared with the Sales cockpit before filtering or paging. */
+export async function readSalesBacklogProjection(tx: DbTx, s: Scope) {
+  await requireModule(tx, s);
+  const candidates = await backlogCandidates(tx, s, undefined);
+  const { entries, inventoryReadable } = await projectBacklogEntries(
+    tx,
+    s,
+    candidates,
+    "order",
+  );
+  return inventoryReadable ? entries.map(({ row }) => row) : null;
+}
+
+/** Filter and group the entire scoped projection before server-side pagination.
+ * Availability is per line. The native allocation preview consumes the shared pool. */
+export async function readSalesBacklog(
+  tx: DbTx,
+  s: Scope,
+  raw: unknown,
+): Promise<SalesBacklogList> {
+  await requireModule(tx, s);
+  const { q, groupBy, cause, sort, direction, page, pageSize } =
+    salesBacklogQuery.parse(raw);
+  const candidates = await backlogCandidates(tx, s, q);
+  if (!candidates.length) return { items: [], total: 0, page, pageSize };
+
+  const { entries } = await projectBacklogEntries(tx, s, candidates, groupBy);
   const compare = sortComparators[sort];
   const ordered = entries
     .filter(({ row }) => !cause || row.cause === cause)

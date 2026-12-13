@@ -248,6 +248,87 @@ export async function readIssuedInvoiceSettlements(
   return settlements;
 }
 
+type SalesReceivableSource = {
+  id: string;
+  issuedId: string;
+  reference: string;
+  subject: string | null;
+  dueOn: string | null;
+  kind: "invoice";
+  direction: "receivable";
+  currency: string;
+  status: string;
+  entryId: string;
+  totalMicros: bigint;
+  creditsInvoiceId: string | null;
+};
+
+/** The Sales cockpit gets only actionable Sales receivables and their native target. */
+export async function readSalesOpenReceivables(tx: DbTx, s: Scope) {
+  try {
+    await requireFinance(tx, s);
+    const actor = await actorScope(s.workspaceId, s.projectId, s.userId);
+    if (!actor) throw new DomainError("NOT_FOUND", 404);
+    authorize(moduleScope(actor, "finance"), FINANCE_READ);
+  } catch (error) {
+    if (error instanceof DomainError && [403, 404, 409].includes(error.status))
+      return null;
+    throw error;
+  }
+
+  const scope = { projectId: s.projectId, workspaceId: s.workspaceId };
+  const invoices = await tx.$queryRaw<SalesReceivableSource[]>`
+    SELECT invoice.id, issued.id AS "issuedId", issued.number AS reference,
+           CASE WHEN jsonb_typeof(issued.snapshot #> '{recipient,name}') = 'string'
+             THEN NULLIF(issued.snapshot #>> '{recipient,name}', '') END AS subject,
+           to_char(invoice."dueDate", 'YYYY-MM-DD') AS "dueOn",
+           invoice.kind, invoice.direction, invoice.currency, invoice.status,
+           invoice."entryId", invoice."totalMicros", invoice."creditsInvoiceId"
+    FROM "FinanceInvoice" invoice
+    JOIN "FinanceIssuedInvoice" issued
+      ON (issued."workspaceId", issued."projectId", issued."invoiceId") =
+         (invoice."workspaceId", invoice."projectId", invoice.id)
+    WHERE invoice."workspaceId" = ${s.workspaceId}::uuid
+      AND invoice."projectId" = ${s.projectId}::uuid
+      AND invoice.direction = 'receivable'
+      AND invoice.kind = 'invoice'
+      AND invoice.status IN ('open', 'partially_paid')
+      AND invoice."entryId" IS NOT NULL
+    ORDER BY invoice.id
+  `;
+  // The ledger groups payments and posted credits per invoice. Batches bound
+  // the ledger joins while still counting every authorized open receivable.
+  const receipts = [];
+  for (let start = 0; start < invoices.length; start += 100) {
+    const batch = invoices.slice(start, start + 100);
+    const { allocations, balances, payments } =
+      await readInvoiceSettlementLedger(tx, scope, batch, {
+        includeHistory: true,
+      });
+    const livePayments = new Set(
+      payments.filter(({ voidedAt }) => !voidedAt).map(({ id }) => id),
+    );
+    const partiallyPaid = new Set(
+      allocations
+        .filter(({ paymentId }) => livePayments.has(paymentId))
+        .map(({ invoiceId }) => invoiceId),
+    );
+    for (const { id, issuedId, reference, subject, dueOn } of batch) {
+      if ((balances.get(id)?.openAmountMicros ?? 0n) > 0n) {
+        receipts.push({
+          id,
+          issuedId,
+          reference,
+          subject,
+          dueOn,
+          partiallyPaid: partiallyPaid.has(id),
+        });
+      }
+    }
+  }
+  return receipts;
+}
+
 /** Availability does not imply a member may post a financial record. */
 export async function canPostIssuedDocument(tx: DbTx, s: Scope) {
   try {

@@ -1,4 +1,4 @@
-import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
+import { scoped, scopedRead, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { DomainError } from "../shared.ts";
 import { listModuleStates, moduleSwitchingEnabled } from "./activation.ts";
@@ -24,9 +24,22 @@ export async function assertModuleEnabled(tx: DbTx, scope: Scope, owner: string 
   if (!state.effectiveEnabled) throw new DomainError("MODULE_DEPENDENCY_DISABLED", 409);
 }
 
-export async function assertModuleEnabledFor(scope: Scope, owner: string | undefined) {
+declare module "fastify" {
+  interface FastifyContextConfig {
+    orbitReadOnlyModuleCheck?: true;
+  }
+}
+
+export async function assertModuleEnabledFor(
+  scope: Scope,
+  owner: string | undefined,
+  readOnly = false,
+) {
   if (!owner || owner === "platform") return;
-  await scoped(scope.workspaceId, scope.projectId, (tx) => assertModuleEnabled(tx, scope, owner));
+  const transact = readOnly ? scopedRead : scoped;
+  await transact(scope.workspaceId, scope.projectId, (tx) =>
+    assertModuleEnabled(tx, scope, owner),
+  );
 }
 
 /** A boolean projection for optional integrations; infrastructure errors are not hidden. */

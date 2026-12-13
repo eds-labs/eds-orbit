@@ -1144,7 +1144,11 @@ export async function buildServer(
         const { projectId } = req.params as { projectId: string };
         const currentScope = await scopeFor(auth, req, projectId);
         try {
-          await assertModuleEnabledFor(currentScope, owner);
+          await assertModuleEnabledFor(
+            currentScope,
+            owner,
+            req.method === "GET" && req.routeOptions.config.orbitReadOnlyModuleCheck === true,
+          );
         } catch (error) {
           // Preserve declared legacy HTTP error contracts without weakening the
           // authoritative decision or remapping membership/installation errors.

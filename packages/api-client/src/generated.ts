@@ -10296,6 +10296,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/finance/sales/cockpit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/sales/cockpit */
+        get: operations["GET__api_projects__projectId_finance_sales_cockpit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/finance/sales/backlog": {
         parameters: {
             query?: never;
@@ -128272,6 +128289,213 @@ export interface operations {
                         quantity: string;
                         unitCode: string;
                         status: "draft" | ("open" | "partial" | "completed" | "cancelled");
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_sales_cockpit: {
+        parameters: {
+            query?: {
+                q?: string;
+                kind?: "offer_follow_up" | "order_clarification" | "delivery_available" | "billing_open";
+                team?: "sales" | "warehouse" | "finance";
+                sort?: "priority" | "due" | "reference";
+                direction?: "asc" | "desc";
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            id: string;
+                            /** @enum {string} */
+                            kind: "offer_follow_up" | "order_clarification" | "delivery_available" | "billing_open";
+                            /** @enum {string} */
+                            cause: "offer_waiting" | "draft_needs_release" | "stock_shortage" | "stock_available" | "delivery_unbilled" | "receivable_open" | "receivable_partially_paid";
+                            /** @enum {string} */
+                            priority: "urgent" | "high" | "normal";
+                            reference: string;
+                            subject: null | string;
+                            owner: {
+                                /** @enum {string} */
+                                team: "sales" | "warehouse" | "finance";
+                                person: null | string;
+                            };
+                            dueOn: string | null;
+                            action: {
+                                /** @enum {string} */
+                                kind: "allocate";
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                lineId: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "offer" | "order" | "finance_invoice" | "invoice_draft";
+                                /** Format: uuid */
+                                id: string;
+                            };
+                            quantity?: {
+                                value: number | string;
+                                unit: null | string;
+                            };
+                        }[];
+                        total: number;
+                        page: number;
+                        pageSize: number;
+                        /** @description Authorized task counts matching the search and team filters before the task-kind filter and pagination. */
+                        counts: {
+                            [key: string]: number;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            id: string;
+                            /** @enum {string} */
+                            kind: "offer_follow_up" | "order_clarification" | "delivery_available" | "billing_open";
+                            /** @enum {string} */
+                            cause: "offer_waiting" | "draft_needs_release" | "stock_shortage" | "stock_available" | "delivery_unbilled" | "receivable_open" | "receivable_partially_paid";
+                            /** @enum {string} */
+                            priority: "urgent" | "high" | "normal";
+                            reference: string;
+                            subject: null | string;
+                            owner: {
+                                /** @enum {string} */
+                                team: "sales" | "warehouse" | "finance";
+                                person: null | string;
+                            };
+                            dueOn: string | null;
+                            action: {
+                                /** @enum {string} */
+                                kind: "allocate";
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                lineId: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "offer" | "order" | "finance_invoice" | "invoice_draft";
+                                /** Format: uuid */
+                                id: string;
+                            };
+                            quantity?: {
+                                value: number | string;
+                                unit: null | string;
+                            };
+                        }[];
+                        total: number;
+                        page: number;
+                        pageSize: number;
+                        /** @description Authorized task counts matching the search and team filters before the task-kind filter and pagination. */
+                        counts: {
+                            [key: string]: number;
+                        };
                     };
                 };
             };

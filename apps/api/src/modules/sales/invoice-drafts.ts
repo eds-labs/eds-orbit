@@ -560,6 +560,55 @@ export async function readInvoiceDraftContext(
   return (await resolveContext(tx, s, deliveryId)).context;
 }
 
+const unavailableDraftContextCodes = new Set([
+  "NOT_FOUND",
+  "SALES_ORDER_DRAFT_NOT_RELEASED",
+  "SALES_INVOICE_DRAFT_SOURCE_UNAVAILABLE",
+  "SALES_IMMEDIATE_SALE_INVOICE_FIXED",
+  "SALES_REPLACEMENT_NOT_INVOICEABLE",
+  "ORDER_REVISION_NOT_FOUND",
+  "ORDER_REVISION_DOCUMENT_INVALID",
+  "FINANCE_AMOUNT_INVALID",
+  "AMOUNT_INVALID",
+  "AMOUNT_NOT_REPRESENTABLE",
+  "CURRENCY_UNSUPPORTED",
+]);
+
+/** Use the exact draft eligibility contract without returning line prices or running module checks per source. */
+export async function readReadyDeliveryInvoiceReferences(
+  tx: DbTx,
+  s: Scope,
+  deliveryIds: readonly string[],
+) {
+  if (!deliveryIds.length) return [];
+  await requireModule(tx, s);
+  const ready: {
+    id: string;
+    reference: string;
+    customerName: string | null;
+  }[] = [];
+  for (const id of deliveryIds) {
+    try {
+      const { context } = await resolveContext(tx, s, id);
+      if (
+        context.sourceStatus === "ready" &&
+        context.lines.some(({ available }) => compareSalesQuantities(available, 0) > 0)
+      ) {
+        ready.push({
+          id,
+          reference: context.deliveryReference,
+          customerName: context.customerName,
+        });
+      }
+    } catch (error) {
+      if (error instanceof z.ZodError) continue;
+      if (!(error instanceof DomainError) || !unavailableDraftContextCodes.has(error.code))
+        throw error;
+    }
+  }
+  return ready;
+}
+
 function sourceKey(
   anchor: string,
   line: { deliveryId?: string; lineId: string },

@@ -66,6 +66,7 @@ import { salesOfferDetailStudioView, salesOfferQuickStudioView } from "../../../
 import { salesOfferListTable } from "../../../../packages/studio/src/sales-offer-list.ts";
 import { salesOrderListTable } from "../../../../packages/studio/src/sales-order-list.ts";
 import { salesBacklogTable } from "../../../../packages/studio/src/sales-backlog.ts";
+import { salesCockpitTable } from "../../../../packages/studio/src/sales-cockpit.ts";
 import { salesInvoiceDetailStudioView, salesInvoiceListTable, salesInvoiceQuickStudioView } from "../../../../packages/studio/src/sales-invoices.ts";
 import { salesDeliveryDetailStudioView, salesDeliveryListTable, salesDeliveryQuickStudioView } from "../../../../packages/studio/src/sales-deliveries.ts";
 import { salesOrderConfirmationStudioView, salesOrderConfirmationTable } from "../../../../packages/studio/src/sales-order-confirmation.ts";
@@ -279,6 +280,7 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
       definition === salesOrderConfirmationTable ||
       definition === salesDeliveryListTable ||
       definition === salesBacklogTable ||
+      definition === salesCockpitTable ||
       definition === salesInvoiceListTable
     )
       return ORBIT_STUDIO_SALES_WORKSPACES === "true";

@@ -102,17 +102,17 @@ export async function scoped<T>(
 }
 /**
  * A read-only project transaction without the project lock: row-level
- * security applies exactly as in `scoped()`, but no writer of the project can
- * delay it. Only for reads that run on every request of a caller with a short
- * timeout (the webmail bridge, ADR 0026), and count-only organization quota
- * checks while the creator holds its organization quota lock. Other business
- * operations use `scoped()`.
+ * security applies exactly as in `scoped()`. This serves short-timeout reads,
+ * organization quota counts under the organization lock, and bounded business
+ * read models whose owner revalidates every resulting action in `scoped()`.
+ * A read model may read all of its sources from one transaction snapshot.
  */
 export async function scopedRead<T>(
   workspaceId: string,
   projectId: string,
   fn: (tx: DbTx) => Promise<T>,
   client: PrismaClient = db,
+  options?: { consistent?: boolean },
 ): Promise<T> {
   if (
     !/^[\da-f-]{36}$/i.test(workspaceId) ||
@@ -126,7 +126,11 @@ export async function scopedRead<T>(
       await tx.$executeRaw`SELECT set_config('app.project_id',${projectId},true)`;
       return fn(tx);
     },
-    { maxWait: 4000, timeout: 8000 },
+    {
+      maxWait: 4000,
+      timeout: 8000,
+      ...(options?.consistent && { isolationLevel: "RepeatableRead" as const }),
+    },
   );
 }
 export function jsonSafe<T>(value: T): unknown {

@@ -22,6 +22,7 @@ import {
   formNumber as n,
 } from "@/platform/ui/action-form";
 import { financePath } from "./api";
+import { SalesCockpit } from "./cockpit";
 import { EarlyPaymentDiscountFields } from "@/platform/ui/early-payment-discount";
 import { DocumentAddressDetails } from "./document-address-fields";
 import { deliveryRecordHref } from "./delivery-record";
@@ -297,6 +298,57 @@ const salePolicyErrors = new Map<string, readonly [string, string]>([
 ] as const);
 export function SalesView() {
   const params = useSearchParams();
+  const { locale } = useWorkspace();
+  const { hrefOf } = useShell();
+  const { write } = useFinanceAccess();
+  const L = (de: string, en: string) => (locale === "de" ? de : en);
+  const offerWork = ["offerDraft", "offerRevision", "customer"].some((key) =>
+    z.uuid().safeParse(params.get(key)).success,
+  );
+  return (
+    <div className={`support-page ${styles.root}`}>
+      <PageHead
+        title={L("Vertrieb", "Sales")}
+        description={L(
+          "Angebot, Reservierung, Teillieferung und Rechnung mit offenem Rückstand.",
+          "Offers, reservations, partial deliveries and invoices with outstanding quantities.",
+        )}
+      >
+        <Button asChild size="sm" variant="outline">
+          <AppLink href={hrefOf("sales-offers")}>
+            {L("Angebotsliste", "Offers")}
+          </AppLink>
+        </Button>
+        <Button asChild size="sm" variant="outline">
+          <AppLink href={hrefOf("sales-orders")}>
+            {L("Auftragsliste", "Orders")}
+          </AppLink>
+        </Button>
+        <Button asChild size="sm" variant="outline">
+          <AppLink href={hrefOf("sales-deliveries")}>
+            {L("Lieferscheine", "Delivery notes")}
+          </AppLink>
+        </Button>
+        <Button asChild size="sm" variant="outline">
+          <AppLink href={hrefOf("sales-invoices")}>
+            {L("Rechnungen", "Invoices")}
+          </AppLink>
+        </Button>
+        <Button asChild size="sm" variant="outline">
+          <AppLink href={hrefOf("sales-backlog")}>
+            {L("Rückstände", "Backlog")}
+          </AppLink>
+        </Button>
+        <ErpPageStar />
+      </PageHead>
+      {(!write || !offerWork) && <SalesCockpit />}
+      <SalesOperations />
+    </div>
+  );
+}
+
+function SalesOperations() {
+  const params = useSearchParams();
   const initialCustomerId = z.uuid().safeParse(params.get("customer")).data;
   const offerDraftId = z.uuid().safeParse(params.get("offerDraft")).data;
   const offerRevisionId = z.uuid().safeParse(params.get("offerRevision")).data;
@@ -428,41 +480,7 @@ export function SalesView() {
     );
   }
   return (
-    <div className={`support-page ${styles.root}`}>
-      <PageHead
-        title={L("Vertrieb", "Sales")}
-        description={L(
-          "Angebot, Reservierung, Teillieferung und Rechnung mit offenem Rückstand.",
-          "Offers, reservations, partial deliveries and invoices with outstanding quantities.",
-        )}
-      >
-        <Button asChild size="sm" variant="outline">
-          <AppLink href={shell.hrefOf("sales-offers")}>
-            {L("Angebotsliste", "Offers")}
-          </AppLink>
-        </Button>
-        <Button asChild size="sm" variant="outline">
-          <AppLink href={shell.hrefOf("sales-orders")}>
-            {L("Auftragsliste", "Orders")}
-          </AppLink>
-        </Button>
-        <Button asChild size="sm" variant="outline">
-          <AppLink href={shell.hrefOf("sales-deliveries")}>
-            {L("Lieferscheine", "Delivery notes")}
-          </AppLink>
-        </Button>
-        <Button asChild size="sm" variant="outline">
-          <AppLink href={shell.hrefOf("sales-invoices")}>
-            {L("Rechnungen", "Invoices")}
-          </AppLink>
-        </Button>
-        <Button asChild size="sm" variant="outline">
-          <AppLink href={shell.hrefOf("sales-backlog")}>
-            {L("Rückstände", "Backlog")}
-          </AppLink>
-        </Button>
-        <ErpPageStar />
-      </PageHead>
+    <>
       <SalesWorkTabs
         activeKey={activeOfferKey}
         onCloseActive={() => changeOffer(salesHref)}
@@ -1135,7 +1153,7 @@ export function SalesView() {
           }
         />
       )}
-    </div>
+    </>
   );
 }
 function SalesLineDescription({

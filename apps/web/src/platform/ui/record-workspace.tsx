@@ -68,6 +68,7 @@ export type TableView<Id extends string> = {
 export type TablePresentation<Id extends string> = {
   id?: string;
   className?: string;
+  stackOnMobile?: boolean;
   sortColumns: readonly Id[];
   columnStyle: (id: Id, header: boolean) => CSSProperties | undefined;
   pin: (id: Id) => "left" | "right" | undefined;
@@ -143,6 +144,7 @@ export function ConfigurableTable<Row, Id extends string>({
   const sortableColumns = presentation
     ? columns.filter(({ id }) => presentation.sortColumns.includes(id))
     : columns;
+  const stacked = !presentation || presentation.stackOnMobile;
 
   function sort(id: Id, direction: "asc" | "desc") {
     onViewChange({ ...view, sort: { id, direction } });
@@ -315,8 +317,8 @@ export function ConfigurableTable<Row, Id extends string>({
             "table-plain-head",
             styles.table,
             presentation?.className,
-            !presentation && "stacked-table",
-            !presentation && styles.stackedTable,
+            stacked && "stacked-table",
+            stacked && styles.stackedTable,
           )}
           aria-label={label}
           data-studio-table={presentation?.id}
@@ -365,7 +367,7 @@ export function ConfigurableTable<Row, Id extends string>({
                       {column.label}
                       {current && <Direction size={14} aria-hidden="true" />}
                     </button> : column.label}
-                    {!presentation && <span className={styles.mobileHeader}>{column.label}</span>}
+                    {stacked && <span className={styles.mobileHeader}>{column.label}</span>}
                   </th>
                 );
               })}
@@ -416,7 +418,7 @@ export function ConfigurableTable<Row, Id extends string>({
                           style={presentation?.columnStyle(setting.id, false)}
                           data-primary={primary || undefined}
                         >
-                          {!presentation && !primary && (
+                          {stacked && !primary && (
                             <span
                               className={styles.mobileLabel}
                               aria-hidden="true"

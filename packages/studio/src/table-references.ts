@@ -3,6 +3,7 @@ import { salesOrderListTable } from "./sales-order-list.ts";
 import { salesOfferListTable } from "./sales-offer-list.ts";
 import { salesDeliveryListTable } from "./sales-deliveries.ts";
 import { salesBacklogTable } from "./sales-backlog.ts";
+import { salesCockpitTable } from "./sales-cockpit.ts";
 import { salesInvoiceListTable } from "./sales-invoices.ts";
 import { salesOrderConfirmationTable } from "./sales-order-confirmation.ts";
 import { logisticsReturnListTable } from "./logistics-returns.ts";
@@ -1071,6 +1072,7 @@ export const studioTableDefinitions = [
   salesOrderConfirmationTable,
   salesDeliveryListTable,
   salesBacklogTable,
+  salesCockpitTable,
   salesInvoiceListTable,
   logisticsReturnListTable,
   ...supplierStudioTables,
