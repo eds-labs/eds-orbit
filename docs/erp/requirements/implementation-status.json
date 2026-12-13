@@ -6850,12 +6850,14 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.30.md",
         "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-056"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.30 local review — The authorized order flow traces the accepted offer by line and revision and opens the retained Sales offer.",
         "Observed — Offer snapshots are keyed to CRM company and can be created/listed/accepted in Sales.",
         "Gap or follow-up — CRM customer records do not show authorized existing offers; current tests prove Sales chain, not CRM view.",
         "Audit dependencies — KUN-057, sales",
@@ -6896,12 +6898,14 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.30.md",
         "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-058"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.30 local review — Issued Sales invoices expose their exact source allocations in the order graph. Corrections and Finance bookings follow current source authorization.",
         "Observed — Issued invoice relates to delivery and originating company via offer. Finance stores partner-linked receivable after permitted handoff.",
         "Gap or follow-up — CRM record has no invoice timeline; preserve independent Sales-issued and Finance ledger permissions.",
         "Audit dependencies — KUN-057, KUN-059, finance",
@@ -13004,11 +13008,13 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.30.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ux-014"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.30 local review — Quick and full order records open the selected native document from the graph and its keyboard-accessible source list.",
         "Observed — CRM links and opens exact released versions, with customer-shipping tests covering release and revocation.",
         "Gap or follow-up — Add Inventory article-document links with owner permissions and safe release/download, then expose them in the appropriate detail sections.",
         "Audit dependencies — CMP-007, CF-013, ARC-005"
@@ -13312,11 +13318,13 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.30.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#arc-006"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.30 local review — The order graph reads retained source and allocation references. A booked correction appears separately and the original issued PDF retains its hash.",
         "Observed — Sales offer/invoice/delivery snapshots keep issued facts and prevent mutation through the scoped grant model; Finance retries use immutable provenance.",
         "Gap or follow-up — Trace all future price, address, tax and commissions into native document snapshots with documented exact source/version and corrections semantics.",
         "Audit dependencies — PRO-020, ARC-011, STD-009"
