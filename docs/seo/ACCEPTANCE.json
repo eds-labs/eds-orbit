@@ -1,0 +1,262 @@
+{
+  "schemaVersion": 1,
+  "criteria": [
+    {
+      "id": "SEO-AP01-AC01",
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP01.md"
+      ]
+    },
+    {
+      "id": "SEO-AP01-AC02",
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP01.md"
+      ]
+    },
+    {
+      "id": "SEO-AP01-AC03",
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP01.md"
+      ]
+    },
+    {
+      "id": "SEO-AP01-AC04",
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP01.md"
+      ]
+    },
+    {
+      "id": "SEO-AP01-AC05",
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP01.md"
+      ]
+    },
+    {
+      "id": "SEO-AP01-AC06",
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP01.md"
+      ]
+    },
+    {
+      "id": "SEO-AP01-AC07",
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP01.md"
+      ]
+    },
+    {
+      "id": "SEO-AP01-AC08",
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP01.md"
+      ]
+    },
+    {
+      "id": "SEO-AP01-AC09",
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP01.md"
+      ]
+    },
+    {
+      "id": "SEO-AP01-AC10",
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP01.md"
+      ]
+    },
+    {
+      "id": "SEO-AP01-AC11",
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP01.md"
+      ]
+    },
+    {
+      "id": "SEO-AP01-AC12",
+      "status": "verified",
+      "evidence": [
+        "evidence/SEO_AP01.md"
+      ]
+    },
+    {
+      "id": "SEO-AP02-AC01",
+      "status": "planned",
+      "evidence": []
+    },
+    {
+      "id": "SEO-AP02-AC02",
+      "status": "planned",
+      "evidence": []
+    },
+    {
+      "id": "SEO-AP02-AC03",
+      "status": "planned",
+      "evidence": []
+    },
+    {
+      "id": "SEO-AP02-AC04",
+      "status": "planned",
+      "evidence": []
+    },
+    {
+      "id": "SEO-AP02-AC05",
+      "status": "planned",
+      "evidence": []
+    },
+    {
+      "id": "SEO-AP02-AC06",
+      "status": "planned",
+      "evidence": []
+    },
+    {
+      "id": "SEO-AP02-AC07",
+      "status": "planned",
+      "evidence": []
+    },
+    {
+      "id": "SEO-AP02-AC08",
+      "status": "planned",
+      "evidence": []
+    },
+    {
+      "id": "SEO-AP02-AC09",
+      "status": "planned",
+      "evidence": []
+    },
+    {
+      "id": "SEO-AP02-AC10",
+      "status": "planned",
+      "evidence": []
+    },
+    {
+      "id": "SEO-AP03-AC01",
+      "status": "planned",
+      "evidence": []
+    },
+    {
+      "id": "SEO-AP03-AC02",
+      "status": "planned",
+      "evidence": []
+    },
+    {
+      "id": "SEO-AP03-AC03",
+      "status": "planned",
+      "evidence": []
+    },
+    {
+      "id": "SEO-AP03-AC04",
+      "status": "planned",
+      "evidence": []
+    },
+    {
+      "id": "SEO-AP03-AC05",
+      "status": "planned",
+      "evidence": []
+    },
+    {
+      "id": "SEO-AP03-AC06",
+      "status": "planned",
+      "evidence": []
+    },
+    {
+      "id": "SEO-AP03-AC07",
+      "status": "planned",
+      "evidence": []
+    },
+    {
+      "id": "SEO-AP03-AC08",
+      "status": "planned",
+      "evidence": []
+    },
+    {
+      "id": "SEO-AP03-AC09",
+      "status": "planned",
+      "evidence": []
+    },
+    {
+      "id": "SEO-AP03-AC10",
+      "status": "planned",
+      "evidence": []
+    },
+    {
+      "id": "SEO-AP03-AC11",
+      "status": "planned",
+      "evidence": []
+    },
+    {
+      "id": "SEO-AP04-AC01",
+      "status": "planned",
+      "evidence": []
+    },
+    {
+      "id": "SEO-AP04-AC02",
+      "status": "planned",
+      "evidence": []
+    },
+    {
+      "id": "SEO-AP04-AC03",
+      "status": "planned",
+      "evidence": []
+    },
+    {
+      "id": "SEO-AP04-AC04",
+      "status": "planned",
+      "evidence": []
+    },
+    {
+      "id": "SEO-AP04-AC05",
+      "status": "planned",
+      "evidence": []
+    },
+    {
+      "id": "SEO-AP04-AC06",
+      "status": "planned",
+      "evidence": []
+    },
+    {
+      "id": "SEO-AP04-AC07",
+      "status": "planned",
+      "evidence": []
+    },
+    {
+      "id": "SEO-AP04-AC08",
+      "status": "planned",
+      "evidence": []
+    },
+    {
+      "id": "SEO-AP04-AC09",
+      "status": "planned",
+      "evidence": []
+    },
+    {
+      "id": "SEO-AP04-AC10",
+      "status": "planned",
+      "evidence": []
+    }
+  ],
+  "externalAcceptance": [
+    {
+      "id": "SEO-AP01-LIVE-PROVIDER",
+      "status": "blocked",
+      "evidence": [
+        "PROVIDERS.md",
+        "DEPLOYMENT.md"
+      ]
+    },
+    {
+      "id": "SEO-AP01-LIVE-MCP",
+      "status": "blocked",
+      "evidence": [
+        "MCP.md",
+        "DEPLOYMENT.md"
+      ]
+    }
+  ]
+}

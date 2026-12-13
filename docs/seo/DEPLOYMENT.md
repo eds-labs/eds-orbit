@@ -1,0 +1,30 @@
+# SEO AP01 deployment and rollback
+
+Local development uses the repository-pinned Node and pnpm, the standard Orbit
+local services, and an isolated branch database. Generate Prisma Client and run
+`node scripts/test-db-for-worktree.ts` before the database tests.
+
+The migrations `202612130001_seo_keyword_intelligence` and
+`202612130002_seo_keyword_projection` are additive and require no backfill of
+SEO Core or SEO Intelligence V2. Deploy schema and restricted-role grants before
+starting the new API and worker. Use Orbit's existing migration and reviewed
+Coolify schema hash procedure. Existing SEO routes remain compatible.
+
+The existing `ORBIT_SEO` and `ORBIT_CONNECTIONS` installation settings apply.
+SEO must be entitled and active on a project. DataForSEO starts disabled. A
+project owner provisions their own account, enables it, and sets a project
+limit. An organization owner must create the organization's limit. Website
+limits are optional. A limit of zero freezes admissions at that level.
+
+Before an authorized rollout, use a small bounded request with an approved
+budget and confirm the provider response and invoice match the settled cost.
+Verify credential revocation, actual quota and market coverage, the MCP
+scope refresh, and the provider account's data rights. These are separate
+live acceptance steps.
+
+For rollback after activation, disable the paid connection and new job
+admissions. Allow in-flight requests to finish or retain their cost holds.
+Revert route, worker and UI code together, leaving the additive schema and
+cost history in place. Inspect pending and uncertain jobs before restoring
+paid research. A destructive schema cleanup requires a separate decision
+and recovery plan.

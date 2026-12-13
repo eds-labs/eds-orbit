@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "base": "f42a92a4",
+  "workPackages": {
+    "SEO-AP01": {
+      "status": "verified",
+      "dependsOn": [],
+      "implementationCommit": "8f1742cc",
+      "evidence": "evidence/SEO_AP01.md",
+      "localChecks": [
+        "lint",
+        "typecheck",
+        "build",
+        "focused_tests",
+        "chromium",
+        "webkit",
+        "compose",
+        "integrated_browser_smoke",
+        "post_recovery_regressions"
+      ],
+      "externalAcceptance": {
+        "status": "blocked",
+        "reason": "Requires approved provider credentials, an authorized paid sample and live MCP consent."
+      },
+      "repositorySuite": {
+        "outcome": "interrupted",
+        "cause": "Local Docker interrupted PostgreSQL and Redis connectivity.",
+        "recovery": "380 regression tests passed across 25 suites after restart."
+      }
+    },
+    "SEO-AP02": {
+      "status": "planned",
+      "dependsOn": [
+        "SEO-AP01"
+      ]
+    },
+    "SEO-AP03": {
+      "status": "planned",
+      "dependsOn": [
+        "SEO-AP02"
+      ]
+    },
+    "SEO-AP04": {
+      "status": "planned",
+      "dependsOn": [
+        "SEO-AP03"
+      ]
+    }
+  }
+}

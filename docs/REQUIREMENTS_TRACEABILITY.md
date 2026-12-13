@@ -1249,3 +1249,11 @@ semantics and automated contract verification.
 | Guided reusable setup and review before activation | `cms/agent-setup.tsx`, `cms-agent.spec.ts` | Browser validated at 320/390/759/761/1440/2560 px |
 
 See [Blog & SEO agent](BLOG_SEO_AGENT.md) and its [validation record](evidence/BLOG_SEO_AGENT.md).
+
+## SEO AP01 Keyword Intelligence
+
+The [machine-readable SEO requirement matrix](seo/REQUIREMENTS.json) and
+[acceptance criteria](seo/ACCEPTANCE.json) trace the four work packages to
+implementations and evidence. AP01 evidence includes provider fixtures, real
+database roles, budget concurrency, Orbit approval, MCP consent and browser
+workflows. See the [AP01 validation report](seo/evidence/SEO_AP01.md).

@@ -1,5 +1,8 @@
 # SEO tools for MCP and Orbit agents
 
+See [keyword intelligence for MCP and Orbit agents](seo/MCP.md) for the SEO-AP01
+keyword strategy, opportunity and research capabilities.
+
 The SEO module contributes the same read capabilities to ChatGPT, Claude, Orbit's
 assistant and configured agents. It reuses existing websites, property assignments,
 Google OAuth accounts, module roles and provider services. There is no new database

@@ -3536,3 +3536,11 @@ follow-up adds import diagnostics and bounded organic history backfill, exposes
 observed-day SEO totals, corrects the meaning of Google's sitemap indexed
 count and exercises the saved audit and recommendation workflows through
 approval. See the [regression report and release boundary](evidence/SEO_MCP_REGRESSION.md).
+
+## SEO AP01 Keyword Intelligence
+
+The local AP01 branch adds website and market keyword strategy, bounded
+Research and DataForSEO metrics, explainable opportunities, project and
+organization budget admission, and matching UI and MCP capabilities. See the
+[master plan](seo/MASTER_PLAN.md), [implementation state](seo/STATUS.json) and
+[local acceptance report](seo/evidence/SEO_AP01.md).

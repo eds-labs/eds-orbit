@@ -1,0 +1,36 @@
+# SEO AP01 security review
+
+The trust boundaries are project routes, OAuth tools, a shared workspace budget,
+a vault secret and an external metered transport. The project role and module are
+checked inside domain operations and again in a background job before spend.
+Only organization owners write the organization budget. Website-dependent
+writes use composite tenant keys. RLS allows a project to use the organization's
+counter and its own project and site counters. Counter queries for other
+projects and other organizations return no rows under the restricted role.
+
+Paid requests bind the normalized source, current credential version, website
+and pricing version. Native confirmation and Orbit ActionRequests use the same
+quote and worker path. The provider receives only explicit research inputs over
+a fixed HTTPS host. The adapter rejects unsafe URLs before outbound
+transmission, limits request and response size, ignores redirects, sanitizes
+provider failures and never publishes credentials in UI, logs or tools. Outbox
+payloads identify work by ID. Provider text is data, rendered as text and
+excluded from model instructions. No raw paid responses are exposed over MCP.
+CSV export escapes spreadsheet formula prefixes.
+
+Unknown spend is retained as a budget hold. A lost lease or network ambiguity
+never resends the paid request automatically. The cross-project lock covers
+reservation, limit updates and settlement. Disabling SEO or removing the
+connection stops further admissions. Previously transmitted requests can still
+finish settlement.
+
+Evidence includes mocked vendor transport, ORM tenant checks under the
+restricted role, two organizations with multiple websites, two concurrent
+projects contending for one organization budget, cross-site input rejection,
+MCP consent and stale approval tests, and GSC retention checks. See
+[acceptance](evidence/SEO_AP01.md).
+
+Before exposing visibility even as a score, Orbit checks the actual current
+Google property access outside the project transaction and revalidates the
+binding and credential inside it. A revoked or unavailable property leaves the
+visibility factor empty. The proof is internal and short-lived.
