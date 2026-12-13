@@ -11432,16 +11432,18 @@
         "tests": "missing"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.36.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#std-020"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.36 local review — The four Sales document kinds open PDF output backed by retained source revisions or the original archive. Existing PDF contracts remain compatible.",
         "Observed — Sales pdf.ts renders a fixed invoice payload; CRM stores exact uploaded versions. No editable/versioned ERP document-template master was found.",
         "Gap or follow-up — Version authorized per-document template definitions and pin a template revision and field snapshot on issue.",
         "Audit dependencies — CF-024, ARC-006, sales, crm"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-13T16:11:16+01:00"
     },
     {
       "requirementId": "STD-021",
@@ -11452,16 +11454,18 @@
         "tests": "missing"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.36.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#std-021"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.36 local review — The Sales dispatch action uses fixed localized text for the reviewed document, recipient and attachment. The job preserves an authorized result and supports checks after a missing response.",
         "Observed — Sales invoice text is authored by renderer and entered per line. ERP modules provide no managed reusable snippets by locale or document.",
         "Gap or follow-up — Define stable text-component keys and locale/approval policy, resolved when the historical document is issued.",
         "Audit dependencies — STD-020, ARC-006, sales"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-13T16:11:16+01:00"
     },
     {
       "requirementId": "STD-022",
@@ -13022,18 +13026,20 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.36.md",
         "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.30.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ux-014"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.36 local review — The seven native Sales record views expose protected document review and dispatch status with a scoped PDF link. The action remains reachable across Studio publication and profile selection.",
         "AP08.30 local review — Quick and full order records open the selected native document from the graph and its keyboard-accessible source list.",
         "Observed — CRM links and opens exact released versions, with customer-shipping tests covering release and revocation.",
         "Gap or follow-up — Add Inventory article-document links with owner permissions and safe release/download, then expose them in the appropriate detail sections.",
         "Audit dependencies — CMP-007, CF-013, ARC-005"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-13T16:11:16+01:00"
     },
     {
       "requirementId": "UX-015",
