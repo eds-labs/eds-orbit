@@ -123,6 +123,9 @@ describe("module contributions", () => {
         "reindex",
         "slack_notification",
         "seo_intelligence",
+        "seo_keyword_research",
+        "seo_strategy",
+        "seo_strategy_assessment",
         "social_deliver",
         "social_dispatch",
         "social_reconcile",
@@ -268,6 +271,7 @@ describe("module contributions", () => {
       // Periodic signal detectors (ADR 0023), off while ORBIT_PROACTIVE is off.
       "signals-periodic",
       "seo-retention",
+      "seo-keyword-retention",
       "matomo-schedule",
       "postiz-queue",
       "drive-asset-retry",
@@ -523,6 +527,7 @@ describe("module contributions", () => {
       "ads.account.meta",
       // The issue center's inbound report sources (ADR 0018).
       "issues_webhook",
+      "seo.account.dataforseo",
       "seo.app.google-search-console",
       "seo.account.google-search-console",
       // The social module's developer apps and managed accounts (ADR 0020).

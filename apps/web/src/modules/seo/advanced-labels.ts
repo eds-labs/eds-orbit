@@ -52,7 +52,7 @@ const copy = {
   ],
   settingsDescription: [
     "Open project controls for websites, provider connections, storage and spending.",
-    "Öffne die Projekteinstellungen für Websites, Anbieterverbindungen, Speicherung und Ausgaben.",
+    "Verwalte Websites, Anbieterverbindungen, Datenaufbewahrung und Ausgaben.",
   ],
   insightsDescription: [
     "Review recommendations derived from retained backlink and AI search evidence.",
