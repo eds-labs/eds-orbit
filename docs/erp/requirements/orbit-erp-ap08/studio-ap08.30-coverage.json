@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.30",
+  "flag": "ORBIT_STUDIO_SALES_WORKSPACES",
+  "profileFlag": "ORBIT_STUDIO_PROFILES",
+  "views": [
+    {
+      "viewKey": "sales.order.quick",
+      "layoutType": "tabs",
+      "modes": ["view"],
+      "components": [
+        "sales.order.document-flow",
+        "sales.order.document-flow-sources"
+      ],
+      "nativeActions": ["openFlowDocument"]
+    },
+    {
+      "viewKey": "sales.order.detail",
+      "layoutType": "tree",
+      "modes": ["view"],
+      "components": [
+        "sales.order.document-flow",
+        "sales.order.document-flow-sources"
+      ],
+      "nativeActions": ["openFlowDocument"]
+    }
+  ],
+  "bindings": [
+    {
+      "id": "sales.order.document-flow",
+      "status": "native",
+      "owner": "Sales",
+      "permission": "sales.read",
+      "source": "Read-only scoped order and line relationship projection opened on demand. The runtime lays out actual document edges and shows the selected node's authorized references."
+    },
+    {
+      "id": "sales.order.document-flow-sources",
+      "status": "native",
+      "owner": "Sales",
+      "permission": "sales.read",
+      "source": "Keyboard-accessible presentation of the same scoped graph, position selection and inspection. Placement can be changed independently of the graph."
+    },
+    {
+      "id": "openFlowDocument",
+      "status": "protected",
+      "owner": "Sales and Finance",
+      "permission": "Each target reapplies its current owner, entitlement, project and object permissions.",
+      "source": "Native exact offer, order, delivery, invoice, issued correction or Finance booking routes. The Studio preview uses synthetic metadata."
+    },
+    {
+      "id": "finance.payment-source",
+      "status": "dependency",
+      "owner": "Finance",
+      "permission": "finance.read; authorized invoice allocation and native ledger entry only",
+      "source": "Finance emits the payment and its native booking target only while its module and source rights are active. Layouts supply no payment fields or links."
+    }
+  ],
+  "unchangedViews": [
+    {
+      "viewKeys": ["sales.order.list"],
+      "reason": "The order list opens the native Quick or full record. Document relationships load in the record and add no list columns."
+    },
+    {
+      "viewKeys": ["sales.invoice.quick", "sales.invoice.detail"],
+      "reason": "Existing invoice and correction component placements are unchanged. The native correction permalink opens the authorized single correction outside layout placement."
+    }
+  ]
+}

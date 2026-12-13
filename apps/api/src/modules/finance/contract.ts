@@ -40,6 +40,66 @@ export { reconcileSubscriptionPayment } from "./payment-notice-record.ts";
 
 export type IssuedPaymentState = "open" | "partially_paid" | "settled";
 
+type IssuedDocumentFlowPayment = {
+  allocationId: string;
+  financeInvoiceId: string;
+  paymentId: string;
+  entryId: string;
+  reference: string;
+  documentDate: string;
+  state: "posted" | "voided";
+  amountMicros: string;
+  currency: string;
+};
+
+/** Read actual allocations for linked Sales invoices and customer credits. */
+export async function readIssuedDocumentFlowPayments(
+  tx: DbTx,
+  s: Scope,
+  financeInvoiceIds: readonly string[],
+  limit = 100,
+): Promise<{ payments: IssuedDocumentFlowPayment[]; partial: boolean }> {
+  if (!financeInvoiceIds.length) return { payments: [], partial: false };
+  try {
+    await requireFinance(tx, s);
+    const actor = await actorScope(s.workspaceId, s.projectId, s.userId);
+    if (!actor) throw new DomainError("NOT_FOUND", 404);
+    authorize(moduleScope(actor, "finance"), FINANCE_READ);
+  } catch (error) {
+    if (error instanceof DomainError && [403, 404, 409].includes(error.status))
+      return { payments: [], partial: false };
+    throw error;
+  }
+
+  const invoiceIds = [...new Set(financeInvoiceIds)];
+  const take = Math.max(0, Math.min(100, Math.trunc(limit)));
+  const payments = await tx.$queryRaw<IssuedDocumentFlowPayment[]>`
+    SELECT allocation.id AS "allocationId", invoice.id AS "financeInvoiceId",
+           payment.id AS "paymentId", entry.id AS "entryId", entry.number AS reference,
+           to_char(payment.date, 'YYYY-MM-DD') AS "documentDate",
+           CASE WHEN payment."voidedAt" IS NULL THEN 'posted' ELSE 'voided' END AS state,
+           allocation."amountMicros"::text AS "amountMicros", payment.currency
+    FROM "FinanceInvoice" invoice
+    JOIN "FinancePaymentAllocation" allocation
+      ON (allocation."workspaceId", allocation."projectId", allocation."invoiceId") =
+         (invoice."workspaceId", invoice."projectId", invoice.id)
+    JOIN "FinancePayment" payment
+      ON (payment."workspaceId", payment."projectId", payment.id) =
+         (allocation."workspaceId", allocation."projectId", allocation."paymentId")
+    JOIN "FinanceJournalEntry" entry
+      ON (entry."workspaceId", entry."projectId", entry.id) =
+         (payment."workspaceId", payment."projectId", payment."entryId")
+    WHERE invoice."workspaceId" = ${s.workspaceId}::uuid
+      AND invoice."projectId" = ${s.projectId}::uuid
+      AND invoice.id = ANY(${invoiceIds}::uuid[])
+      AND invoice.direction = 'receivable'
+      AND invoice.kind IN ('invoice', 'credit_note')
+    ORDER BY payment.date DESC, payment.id, allocation.id
+    LIMIT ${take + 1}
+  `;
+  return { payments: payments.slice(0, take), partial: payments.length > take };
+}
+
 /** Project only Finance's settlement state for the caller's linked Sales invoices. */
 export async function readIssuedPaymentStates(
   tx: DbTx,

@@ -31,6 +31,8 @@ export const salesOrderStudioComponentIds = {
   positions: "sales.order.positions",
   serviceProofs: "sales.order.service-proofs",
   documents: "sales.order.documents",
+  documentFlow: "sales.order.document-flow",
+  documentFlowSources: "sales.order.document-flow-sources",
   replacements: "sales.order.replacements",
   payments: "sales.order.payments",
   revisionHistory: "sales.order.revision-history",
@@ -197,6 +199,28 @@ const sectionMetadata = {
     category: "table",
     permission: salesRead,
     dataNeeds: ["sales.order.documents"],
+  },
+  documentFlow: {
+    label: text("Belegfluss", "Document flow"),
+    icon: "documents",
+    description: text(
+      "Berechtigte Belege und ihre tatsächlichen Quellen, je Vorgang oder Auftragsposition.",
+      "Authorized documents and their retained sources, for the order or a selected line.",
+    ),
+    category: "information",
+    permission: salesRead,
+    dataNeeds: ["sales.order.documentFlow"],
+  },
+  documentFlowSources: {
+    label: text("Quellenliste", "Source list"),
+    icon: "details",
+    description: text(
+      "Tastaturbedienbare Liste der Belege, Zuordnungen und Mengen aus demselben Belegfluss.",
+      "Keyboard-accessible list of the same documents, allocations and quantities shown in the document flow.",
+    ),
+    category: "information",
+    permission: salesRead,
+    dataNeeds: ["sales.order.documentFlow"],
   },
   replacements: {
     label: text("Ersatzlieferungen", "Replacements"),
@@ -396,6 +420,8 @@ function orderSections(
         "reservations",
         "fulfillmentReferences",
         "serviceProofs",
+        "documentFlow",
+        "documentFlowSources",
       ]
     : sections;
 }
@@ -440,6 +466,20 @@ export function hasSalesOrderReplacementPlacement(
     ({ node, ancestors }) =>
       node.kind === "registered" &&
       node.componentId === salesOrderStudioComponentIds.replacements &&
+      reachable(node) &&
+      ancestors.every(reachable),
+  );
+}
+
+export function hasSalesOrderDocumentFlowPlacement(
+  layout: StudioLayout,
+  section: "documentFlow" | "documentFlowSources",
+  reachable: (node: StudioNode) => boolean = (node) => !node.rule,
+) {
+  return [...walkStudioNodes(layout.nodes)].some(
+    ({ node, ancestors }) =>
+      node.kind === "registered" &&
+      node.componentId === salesOrderStudioComponentIds[section] &&
       reachable(node) &&
       ancestors.every(reachable),
   );

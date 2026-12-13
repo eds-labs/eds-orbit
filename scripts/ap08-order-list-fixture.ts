@@ -72,7 +72,19 @@ const { authDb, scoped, closeDatabase } =
   await import("../packages/db/src/index.ts");
 
 if (operation === "seed") {
-  const { makeAuth } = await import("../apps/api/src/auth.ts");
+  const [
+    { makeAuth },
+    { applyFinanceTemplate },
+    { setManualRate },
+    { bookingInput, createInvoice },
+    { recordPayment },
+  ] = await Promise.all([
+    import("../apps/api/src/auth.ts"),
+    import("../apps/api/src/modules/finance/setup.ts"),
+    import("../apps/api/src/modules/finance/fx.ts"),
+    import("../apps/api/src/modules/finance/invoices.ts"),
+    import("../apps/api/src/modules/finance/payments.ts"),
+  ]);
   try {
     const email = `ap08-${randomUUID()}@example.invalid`;
     const password = randomBytes(24).toString("base64url");
@@ -525,21 +537,52 @@ if (operation === "seed") {
           lines: [{ lineId: record.lineId, quantity: 1 }],
         },
       });
-      const invoice = await tx.financeInvoice.create({
-        data: {
-          ...tenant,
-          id: randomUUID(),
+      // Settlement reads the ledger posting and actual allocations.
+      const owner = { ...tenant, userId: user.id, role: "owner" as const };
+      const bookingDate = "2026-01-15";
+      await applyFinanceTemplate(tx, owner);
+      await setManualRate(tx, owner, {
+        date: bookingDate,
+        currency: "USD",
+        perEur: "1.100000",
+      });
+      const [revenue, bank] = await Promise.all([
+        tx.financeCategory.findFirstOrThrow({
+          where: { ...tenant, kind: "income", name: "Revenue" },
+        }),
+        tx.financeAccount.findFirstOrThrow({
+          where: { ...tenant, code: "1000" },
+        }),
+      ]);
+      const { invoiceId } = await createInvoice(
+        tx,
+        owner,
+        bookingInput.parse({
           kind: "invoice",
           direction: "receivable",
           counterpartyId: partner.id,
           number: "AP08-BOOKED-INVOICE",
-          issueDate: createdAt,
+          issueDate: bookingDate,
           currency: "EUR",
-          netMicros: 30_000_000n,
-          taxMicros: 5_700_000n,
-          totalMicros: 35_700_000n,
-          status: "partially_paid",
-        },
+          lines: [
+            {
+              description: record.line.description,
+              amount: "30.00",
+              tax: "5.70",
+              categoryId: revenue.id,
+              allocation: [],
+            },
+          ],
+        }),
+      );
+      const amountMicros = 10_000_000n;
+      await recordPayment(tx, owner, {
+        direction: "incoming",
+        accountId: bank.id,
+        date: bookingDate,
+        currency: "EUR",
+        amountMicros,
+        allocations: [{ invoiceId, amountMicros }],
       });
       const issuer = await tx.financeIssuerRelease.create({
         data: {
@@ -563,7 +606,7 @@ if (operation === "seed") {
           number: "AP08-SYNTHETIC-INVOICE",
           issuerReleaseId: issuer.id,
           deliveryId: delivery.id,
-          invoiceId: invoice.id,
+          invoiceId,
           snapshot: { issueDate: "2026-01-15" },
           pdf,
           sha256: createHash("sha256").update(pdf).digest("hex"),

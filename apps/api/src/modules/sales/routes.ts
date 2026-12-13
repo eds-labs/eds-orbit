@@ -113,6 +113,12 @@ import {
 } from "../../../../../packages/schemas/src/sales-record.ts";
 import { readSalesRecord } from "./record.ts";
 import {
+  salesDocumentFlowParams,
+  salesDocumentFlowQuery,
+  salesDocumentFlowView,
+} from "../../../../../packages/schemas/src/sales-document-flow.ts";
+import { readSalesDocumentFlow } from "./document-flow.ts";
+import {
   salesOrderListQuery,
   salesOrderListView,
 } from "../../../../../packages/schemas/src/sales-order-list.ts";
@@ -660,6 +666,26 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     });
     return schema;
   };
+  app.get(
+    b + "/sales/orders/:id/document-flow",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        params: salesContract(salesDocumentFlowParams, "input"),
+        querystring: salesContract(salesDocumentFlowQuery, "input"),
+        response: { 200: salesContract(salesDocumentFlowView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s) => {
+        const { id } = salesDocumentFlowParams.parse(req.params);
+        const { lineId } = salesDocumentFlowQuery.parse(req.query);
+        return readSalesDocumentFlow(tx, s, id, lineId);
+      });
+    },
+  );
   const declaredRevision = { openApiResponse: "declared" } as const;
   app.post(
     revisionPath + "/preview",

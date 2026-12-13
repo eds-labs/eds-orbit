@@ -18056,6 +18056,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/finance/sales/orders/{id}/document-flow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/sales/orders/:id/document-flow */
+        get: operations["GET__api_projects__projectId_finance_sales_orders__id_document_flow"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/finance/sales/orders/{id}/revisions/preview": {
         parameters: {
             query?: never;
@@ -216531,6 +216548,212 @@ export interface operations {
                         id: string;
                         /** Format: date-time */
                         createdAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_sales_orders__id_document_flow: {
+        parameters: {
+            query?: {
+                lineId?: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        nodes: {
+                            /** @enum {string} */
+                            kind: "offer" | "order" | "delivery" | "invoice" | "correction" | "payment";
+                            /** Format: uuid */
+                            id: string;
+                            reference: string;
+                            /** Format: date */
+                            documentDate?: string;
+                            revision?: number;
+                            state?: string;
+                            /** Format: uuid */
+                            originalInvoiceId?: string;
+                            /** Format: uuid */
+                            paymentEntryId?: string;
+                        }[];
+                        edges: {
+                            from: string;
+                            to: string;
+                            positions: {
+                                /** Format: uuid */
+                                orderId: string;
+                                /** Format: uuid */
+                                orderLineId: string;
+                                /** Format: uuid */
+                                fromLineId?: string;
+                                /** Format: uuid */
+                                toLineId?: string;
+                                quantity?: number | string;
+                                unitCode?: string;
+                                orderRevision?: number;
+                                sourceRevision?: number;
+                                targetRevision?: number;
+                                position?: number;
+                                description?: string;
+                                /** Format: uuid */
+                                allocationId?: string;
+                            }[];
+                        }[];
+                        partial: boolean;
+                        /** @enum {string} */
+                        deliveryStatus: "not_applicable" | "not_delivered" | "partially_delivered" | "delivered";
+                        /** Format: uuid */
+                        lineId?: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        nodes: {
+                            /** @enum {string} */
+                            kind: "offer" | "order" | "delivery" | "invoice" | "correction" | "payment";
+                            /** Format: uuid */
+                            id: string;
+                            reference: string;
+                            /** Format: date */
+                            documentDate?: string;
+                            revision?: number;
+                            state?: string;
+                            /** Format: uuid */
+                            originalInvoiceId?: string;
+                            /** Format: uuid */
+                            paymentEntryId?: string;
+                        }[];
+                        edges: {
+                            from: string;
+                            to: string;
+                            positions: {
+                                /** Format: uuid */
+                                orderId: string;
+                                /** Format: uuid */
+                                orderLineId: string;
+                                /** Format: uuid */
+                                fromLineId?: string;
+                                /** Format: uuid */
+                                toLineId?: string;
+                                quantity?: number | string;
+                                unitCode?: string;
+                                orderRevision?: number;
+                                sourceRevision?: number;
+                                targetRevision?: number;
+                                position?: number;
+                                description?: string;
+                                /** Format: uuid */
+                                allocationId?: string;
+                            }[];
+                        }[];
+                        partial: boolean;
+                        /** @enum {string} */
+                        deliveryStatus: "not_applicable" | "not_delivered" | "partially_delivered" | "delivered";
+                        /** Format: uuid */
+                        lineId?: string;
                     };
                 };
             };

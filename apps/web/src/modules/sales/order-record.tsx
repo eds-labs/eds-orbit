@@ -41,6 +41,7 @@ import {
 import type { SalesRecord } from "../../../../../packages/schemas/src/sales-record";
 import {
   salesOrderFulfillmentPlacement,
+  hasSalesOrderDocumentFlowPlacement,
   hasSalesOrderReservationPlacement,
   hasSalesOrderReplacementPlacement,
   hasSalesOrderRevisionHistoryPlacement,
@@ -60,6 +61,12 @@ import { DeliveryDetailsReadout, deliveryFields } from "./delivery-details";
 import { DocumentAddressDetails } from "./document-address-fields";
 import { walkStudioNodes } from "../../../../../packages/studio/src/layout";
 import { OrderConfirmationActions } from "./order-confirmation-actions";
+import {
+  documentFlowSections,
+  OrderDocumentFlow,
+  OrderDocumentFlowFallback,
+  OrderDocumentFlowProvider,
+} from "./order-document-flow";
 import { ImmediateSaleAction } from "./immediate-sale-action";
 import { OrderConfirmationHistory } from "./order-confirmation-history";
 import { OrderRevisionActions } from "./order-revision-actions";
@@ -260,18 +267,20 @@ function LoadedOrderRecord({
     return <Alert>{copy[locale].unavailable}</Alert>;
 
   return (
-    <OrderLayout
-      record={result.data}
-      mode={mode}
-      returnTo={
-        returnTo ?? (mode === "quick" ? hrefOf("sales-orders") : undefined)
-      }
-      financeRead={financeRead}
-      onUpdated={() => {
-        result.refresh();
-        onUpdated?.();
-      }}
-    />
+    <OrderDocumentFlowProvider record={result.data}>
+      <OrderLayout
+        record={result.data}
+        mode={mode}
+        returnTo={
+          returnTo ?? (mode === "quick" ? hrefOf("sales-orders") : undefined)
+        }
+        financeRead={financeRead}
+        onUpdated={() => {
+          result.refresh();
+          onUpdated?.();
+        }}
+      />
+    </OrderDocumentFlowProvider>
   );
 }
 
@@ -439,6 +448,9 @@ function OrderLayout({
             return true;
           case salesOrderStudioComponentIds.documents:
             return hasDocuments;
+          case salesOrderStudioComponentIds.documentFlow:
+          case salesOrderStudioComponentIds.documentFlowSources:
+            return true;
           case salesOrderStudioComponentIds.replacements:
             return hasReplacements;
           case salesOrderStudioComponentIds.payments:
@@ -720,6 +732,10 @@ function OrderLayout({
                 {history}
               </div>
             );
+          case salesOrderStudioComponentIds.documentFlow:
+            return <OrderDocumentFlow section="documentFlow" />;
+          case salesOrderStudioComponentIds.documentFlowSources:
+            return <OrderDocumentFlow section="documentFlowSources" />;
           case salesOrderStudioComponentIds.replacements:
             return replacementContent;
           case salesOrderStudioComponentIds.payments:
@@ -874,6 +890,20 @@ function OrderLayout({
       ) : (
         runtime
       )}
+      {documentFlowSections
+        .filter(
+          (section) =>
+            !hasSalesOrderDocumentFlowPlacement(layout, section, (node) =>
+              studioNodeReachable(node, access),
+            ),
+        )
+        .map((section) => (
+          <OrderDocumentFlowFallback
+            key={section}
+            section={section}
+            initialOpen={detail && params.get("studioSection") === section}
+          />
+        ))}
       {!hasHistoryPlacement && history}
       {replacementContent && !replacementPlacement && (
         <details className="work-stack min-w-0">

@@ -208,13 +208,22 @@ function CorrectionLines({
 export function InvoiceCorrectionsPanel({
   context,
   reference,
+  correctionId,
 }: {
   context: SalesInvoiceCorrectionContext;
   reference: string;
+  correctionId?: string;
 }) {
   const { locale } = useWorkspace();
   const { hrefOf } = useShell();
   const labels = copy[locale];
+  const heading = useRef<HTMLHeadingElement>(null);
+  const items = correctionId
+    ? context.corrections.filter(({ id }) => id === correctionId)
+    : context.corrections;
+  useEffect(() => {
+    if (correctionId) heading.current?.focus();
+  }, [correctionId]);
   const financeHref = (id: string) =>
     `${hrefOf("finance.invoices")}?${new URLSearchParams({ invoice: id })}`;
   return (
@@ -224,17 +233,28 @@ export function InvoiceCorrectionsPanel({
       data-testid="sales-invoice-corrections"
     >
       <h3 className="font-semibold">{labels.history}</h3>
-      {context.corrections.length ? (
+      {items.length > 0 ? (
         <ul className="work-stack">
-          {context.corrections.map((correction) => (
+          {items.map((correction) => (
             <li
               key={correction.id}
+              data-correction-id={correction.id}
               className="work-stack min-w-0 rounded border border-border p-3"
             >
               <div className="work-inline min-w-0 flex-wrap">
-                <strong className="[overflow-wrap:anywhere]">
-                  {correction.number}
-                </strong>
+                {correctionId ? (
+                  <h4
+                    ref={heading}
+                    tabIndex={-1}
+                    className="font-semibold [overflow-wrap:anywhere]"
+                  >
+                    {correction.number}
+                  </h4>
+                ) : (
+                  <strong className="[overflow-wrap:anywhere]">
+                    {correction.number}
+                  </strong>
+                )}
                 <Badge>{labels[correction.kind]}</Badge>
                 <CorrectionDate value={correction.issueDate} />
               </div>

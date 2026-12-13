@@ -1,5 +1,13 @@
 import { createHash, randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { authDb, Prisma } from "../../../packages/db/src/index.ts";
 import {
   financeRefundActionReceipt,
@@ -7,6 +15,7 @@ import {
 } from "../../../packages/schemas/src/finance-refunds.ts";
 import { createInvoice } from "../src/modules/finance/invoices.ts";
 import { emptyCompanyProfile } from "../../../packages/schemas/src/project-company-data.ts";
+import { salesDocumentFlowView } from "../../../packages/schemas/src/sales-document-flow.ts";
 import { salesInvoiceDraftView } from "../../../packages/schemas/src/sales-invoice-draft.ts";
 import {
   salesInvoiceIssueOptions,
@@ -99,6 +108,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       vi.unstubAllEnvs();
     });
 
+    let testAddress = 0;
+    beforeEach(() => {
+      testAddress += 1;
+    });
+
     function call(
       method: "GET" | "POST" | "PATCH",
       path: string,
@@ -110,6 +124,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       return app.inject({
         method,
         url: `/api/projects/${projectId}/finance${modulePath}${path}`,
+        remoteAddress: `198.18.96.${testAddress}`,
         headers: {
           origin: process.env.APP_ORIGIN!,
           cookie: cookies.get(actor)!,
@@ -160,7 +175,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       });
     }
 
-    async function delivered(quantity = 6, termId?: string, currency = "EUR") {
+    async function delivered(
+      quantity = 6,
+      termId?: string,
+      currency = "EUR",
+      splits: readonly number[] = [quantity],
+    ) {
       return fixture.run(async (tx, s) => {
         const item = await createStockItem(tx, s, {
           sku: randomUUID(),
@@ -175,6 +195,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           reason: "Synthetic AP08.19 receipt",
         });
         const template = fixture.offerInput;
+        const offerLineId = randomUUID();
         const offer = await createOffer(tx, s, {
           ...template,
           externalKey: randomUUID(),
@@ -184,7 +205,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             currency,
             destination: { kind: "delivery", country: "DE" },
             lines: [
-              { ...template.snapshot.lines[0]!, itemId: item.id, quantity },
+              {
+                ...template.snapshot.lines[0]!,
+                id: offerLineId,
+                itemId: item.id,
+                quantity,
+              },
             ],
           },
         });
@@ -193,12 +219,23 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         const lineId = order.lines[0]!.id;
         const lines = [{ lineId, quantity }];
         await reserve(tx, s, order.id, { externalKey: randomUUID(), lines });
-        const delivery = await deliver(tx, s, order.id, {
-          externalKey: randomUUID(),
-          deliveredOn: today,
-          lines,
-        });
-        return { deliveryId: delivery.id, lineId, orderId: order.id };
+        const deliveryIds = [];
+        for (const part of splits) {
+          const delivery = await deliver(tx, s, order.id, {
+            externalKey: randomUUID(),
+            deliveredOn: today,
+            lines: [{ lineId, quantity: part }],
+          });
+          deliveryIds.push(delivery.id);
+        }
+        return {
+          deliveryId: deliveryIds[0]!,
+          deliveryIds,
+          lineId,
+          orderId: order.id,
+          offerId: offer.id,
+          offerLineId,
+        };
       });
     }
 
@@ -251,6 +288,370 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         stockMoves: await tx.financeStockMovement.count(),
       }));
     }
+
+    async function issueSources(
+      sources: readonly {
+        deliveryId: string;
+        lineId: string;
+        quantity: number;
+      }[],
+    ) {
+      const draft = salesInvoiceDraftView.parse(
+        await okay(
+          call("POST", "/invoice-drafts", {
+            deliveryId: sources[0]!.deliveryId,
+            deliveryIds: sources.map(({ deliveryId }) => deliveryId),
+            requestId: randomUUID(),
+            currency: "EUR",
+            lines: sources,
+          }),
+        ),
+      );
+      const fields = input(draft.version);
+      const { approvalHash } = await approval(draft.id, fields);
+      return salesInvoiceIssueReceipt.parse(
+        await okay(
+          call("POST", draftPath(draft.id) + "/issue", {
+            ...fields,
+            approvalHash,
+            confirmed: true,
+            requestId: randomUUID(),
+          }),
+        ),
+      );
+    }
+
+    const flowPath = (orderId: string, lineId?: string) =>
+      `/orders/${orderId}/document-flow${lineId ? `?lineId=${lineId}` : ""}`;
+
+    async function flow(
+      orderId: string,
+      lineId?: string,
+      actor: Actor = "owner",
+    ) {
+      const result = await call(
+        "GET",
+        flowPath(orderId, lineId),
+        undefined,
+        actor,
+      );
+      expect(result.headers["cache-control"]).toBe("private, no-store");
+      return salesDocumentFlowView.parse(await okay(result));
+    }
+
+    it("traces exact 6 + 4 split deliveries, a separate correction and current Finance rights in AP08.30", async () => {
+      const sale = await delivered(10, undefined, "EUR", [6, 4]);
+      const receipt = await issueSources(
+        sale.deliveryIds.map((deliveryId, index) => ({
+          deliveryId,
+          lineId: sale.lineId,
+          quantity: [6, 4][index]!,
+        })),
+      );
+      const invoiceNodeKey = `invoice:${receipt.id}`;
+      const expectedQuantities = [6, 4];
+      const baseline = await flow(sale.orderId);
+      expect(baseline).toMatchObject({
+        partial: false,
+        deliveryStatus: "delivered",
+      });
+      expect(baseline.nodes.map(({ kind }) => kind).sort()).toEqual([
+        "delivery",
+        "delivery",
+        "invoice",
+        "offer",
+        "order",
+      ]);
+      for (const [index, deliveryId] of sale.deliveryIds.entries()) {
+        const deliveryNodeKey = `delivery:${deliveryId}`;
+        expect(
+          baseline.edges.find(
+            ({ from, to }) =>
+              from === `order:${sale.orderId}` && to === deliveryNodeKey,
+          ),
+        ).toMatchObject({
+          positions: [
+            {
+              orderLineId: sale.lineId,
+              quantity: expectedQuantities[index],
+              orderRevision: 1,
+            },
+          ],
+        });
+        expect(
+          baseline.edges.find(
+            ({ from, to }) => from === deliveryNodeKey && to === invoiceNodeKey,
+          ),
+        ).toMatchObject({
+          positions: [
+            {
+              orderId: sale.orderId,
+              orderLineId: sale.lineId,
+              allocationId: expect.any(String),
+              quantity: expectedQuantities[index],
+              unitCode: "piece",
+              orderRevision: 1,
+            },
+          ],
+        });
+      }
+      expect(
+        baseline.edges.find(({ from }) => from === `offer:${sale.offerId}`),
+      ).toMatchObject({
+        to: `order:${sale.orderId}`,
+        positions: [
+          {
+            orderLineId: sale.lineId,
+            fromLineId: sale.offerLineId,
+            sourceRevision: 1,
+            targetRevision: 1,
+            quantity: 10,
+          },
+        ],
+      });
+
+      const invoice = `/invoices/${receipt.id}`;
+      const posted = await okay(call("POST", invoice + "/accounting", {}));
+      const corrections = invoice + "/corrections";
+      const before = await okay(call("GET", corrections));
+      const proposal = {
+        kind: "quantity",
+        taxTreatment: "original_tax",
+        issueDate: today,
+        reason: "Synthetic approved adjustment",
+        lines: [{ positionId: before.lines[0].positionId, quantity: "1" }],
+      };
+      const { approvalHash } = await okay(
+        call("POST", corrections + "/preview", proposal),
+      );
+      const correction = await okay(
+        call("POST", corrections, {
+          ...proposal,
+          approvalHash,
+          confirmed: true,
+          requestId: randomUUID(),
+        }),
+      );
+      const finance = (
+        method: "GET" | "POST",
+        path: string,
+        payload?: object,
+      ) => call(method, path, payload, "owner", fixture.projectId, "");
+      const accountId = (await okay(finance("GET", "/accounts"))).items.find(
+        ({ code }: { code: string }) => code === "1000",
+      ).id;
+      const payment = await okay(
+        finance("POST", "/payments", {
+          direction: "incoming",
+          accountId,
+          date: today,
+          currency: "EUR",
+          amountMicros: "50000000",
+          allocations: [
+            { invoiceId: posted.invoiceId, amountMicros: "50000000" },
+          ],
+        }),
+      );
+      const owner = await flow(sale.orderId);
+      expect(owner.nodes.find(({ id }) => id === receipt.id)).toEqual(
+        baseline.nodes.find(({ id }) => id === receipt.id),
+      );
+      expect(owner.nodes.find(({ id }) => id === correction.id)).toMatchObject({
+        kind: "correction",
+        originalInvoiceId: receipt.id,
+        state: "issued",
+      });
+      expect(
+        owner.edges.find(({ to }) => to === `correction:${correction.id}`),
+      ).toMatchObject({
+        from: invoiceNodeKey,
+        positions: [
+          {
+            orderLineId: sale.lineId,
+            quantity: "1",
+            allocationId: expect.any(String),
+          },
+        ],
+      });
+      expect(
+        owner.nodes.find(({ id }) => id === payment.paymentId),
+      ).toMatchObject({
+        kind: "payment",
+        state: "posted",
+        paymentEntryId: expect.any(String),
+      });
+      expect(
+        owner.edges.find(({ to }) => to === `payment:${payment.paymentId}`),
+      ).toEqual({
+        from: invoiceNodeKey,
+        to: `payment:${payment.paymentId}`,
+        positions: [],
+      });
+      const position = await flow(sale.orderId, sale.lineId);
+      expect(position).toMatchObject({
+        lineId: sale.lineId,
+        deliveryStatus: "delivered",
+      });
+      expect(position.nodes.map(({ kind }) => kind)).toContain("correction");
+      expect(position.nodes.map(({ kind }) => kind)).not.toContain("payment");
+
+      const role = {
+        workspaceId: fixture.workspaceId,
+        projectId: fixture.projectId,
+        userId: fixture.people.editor!.id,
+        moduleId: "finance",
+      };
+      await authDb.projectMemberModuleRole.create({
+        data: { ...role, role: "none" },
+      });
+      try {
+        expect(await flow(sale.orderId, undefined, "editor")).toEqual(baseline);
+      } finally {
+        await authDb.projectMemberModuleRole.deleteMany({ where: role });
+      }
+      vi.stubEnv("ORBIT_FINANCE", "false");
+      try {
+        expect(await flow(sale.orderId)).toEqual(baseline);
+      } finally {
+        vi.stubEnv("ORBIT_FINANCE", "true");
+      }
+      expect(
+        (await call("GET", flowPath(sale.orderId, randomUUID()))).statusCode,
+      ).toBe(404);
+      expect(
+        (
+          await call(
+            "GET",
+            flowPath(sale.orderId),
+            undefined,
+            "owner",
+            fixture.otherProjectId,
+          )
+        ).statusCode,
+      ).toBe(404);
+      expect(
+        (await call("GET", flowPath(sale.orderId), undefined, "viewer"))
+          .statusCode,
+      ).toBe(403);
+    });
+
+    it("shows multiple actual origins in a whole case and prunes unrelated origins for a position", async () => {
+      const first = await delivered(2);
+      const second = await delivered(3);
+      const receipt = await issueSources(
+        [
+          { ...first, quantity: 2 },
+          { ...second, quantity: 3 },
+        ].map(({ deliveryId, lineId, quantity }) => ({
+          deliveryId,
+          lineId,
+          quantity,
+        })),
+      );
+      const whole = await flow(first.orderId);
+      expect(whole.nodes.map(({ id }) => id)).toEqual(
+        expect.arrayContaining([
+          first.orderId,
+          first.deliveryId,
+          second.orderId,
+          second.deliveryId,
+          receipt.id,
+        ]),
+      );
+      expect(
+        whole.edges.find(
+          ({ from, to }) =>
+            from === `delivery:${second.deliveryId}` &&
+            to === `invoice:${receipt.id}`,
+        ),
+      ).toMatchObject({
+        positions: [
+          { orderId: second.orderId, orderLineId: second.lineId, quantity: 3 },
+        ],
+      });
+      const selected = await flow(first.orderId, first.lineId);
+      expect(selected.nodes.map(({ id }) => id).sort()).toEqual(
+        [first.offerId, first.orderId, first.deliveryId, receipt.id].sort(),
+      );
+      expect(
+        selected.edges
+          .flatMap(({ positions }) => positions)
+          .every(
+            ({ orderId, orderLineId }) =>
+              orderId === first.orderId && orderLineId === first.lineId,
+          ),
+      ).toBe(true);
+      expect(
+        (await call("GET", flowPath(first.orderId, second.lineId))).statusCode,
+      ).toBe(404);
+    });
+
+    it("bounds a dense real flow without hiding the newest delivery or changing fulfilment status", async () => {
+      const sale = await delivered(
+        35,
+        undefined,
+        "EUR",
+        Array<number>(34).fill(1),
+      );
+      const open = await flow(sale.orderId);
+      expect(open).toMatchObject({
+        partial: true,
+        deliveryStatus: "partially_delivered",
+      });
+
+      const newest = await fixture.run((tx, s) =>
+        deliver(tx, s, sale.orderId, {
+          externalKey: randomUUID(),
+          deliveredOn: today,
+          lines: [{ lineId: sale.lineId, quantity: 1 }],
+        }),
+      );
+      const full = await flow(sale.orderId);
+      expect(full).toMatchObject({
+        partial: true,
+        deliveryStatus: "delivered",
+      });
+      expect(full.nodes.filter(({ kind }) => kind === "delivery")).toHaveLength(
+        32,
+      );
+      expect(
+        full.edges.find(({ to }) => to === `delivery:${newest.id}`),
+      ).toMatchObject({
+        from: `order:${sale.orderId}`,
+        positions: [{ orderLineId: sale.lineId, quantity: 1 }],
+      });
+      expect(await flow(sale.orderId)).toEqual(full);
+    });
+
+    it("retains a historical invoice header link without guessing a line allocation", async () => {
+      const sale = await delivered(1);
+      const old = await fixture.run(async (tx, { workspaceId, projectId }) => {
+        const pdf = Buffer.from("%PDF-1.4 Synthetic historical fixture");
+        return tx.financeIssuedInvoice.create({
+          data: {
+            workspaceId,
+            projectId,
+            id: randomUUID(),
+            deliveryId: sale.deliveryId,
+            issuerReleaseId,
+            number: `Historical-${randomUUID()}`,
+            snapshot: { issueDate: today },
+            pdf,
+            sha256: createHash("sha256").update(pdf).digest("hex"),
+          },
+          select: { id: true },
+        });
+      });
+      const full = await flow(sale.orderId);
+      expect(full.edges.find(({ to }) => to === `invoice:${old.id}`)).toEqual({
+        from: `delivery:${sale.deliveryId}`,
+        to: `invoice:${old.id}`,
+        positions: [],
+      });
+      expect(
+        (await flow(sale.orderId, sale.lineId)).nodes.map(({ id }) => id),
+      ).not.toContain(old.id);
+    });
 
     it("allocates only once under concurrent approvals and replays the same actor-bound receipt", async () => {
       const source = await delivered();

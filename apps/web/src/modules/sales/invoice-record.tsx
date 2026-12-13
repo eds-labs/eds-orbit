@@ -36,7 +36,10 @@ import type {
   SalesInvoiceCorrection,
   SalesInvoiceCorrectionContext,
 } from "../../../../../packages/schemas/src/sales-invoice-correction";
-import type { SalesRecord } from "../../../../../packages/schemas/src/sales-record";
+import {
+  salesRecordParams,
+  type SalesRecord,
+} from "../../../../../packages/schemas/src/sales-record";
 import { walkStudioNodes } from "../../../../../packages/studio/src/layout";
 import {
   salesInvoiceComponentIds,
@@ -274,11 +277,17 @@ function InvoiceLayout({
   const heading = useRef<HTMLHeadingElement>(null);
   const [handoffCompleted, setHandoffCompleted] = useState(false);
   const L: Localize = (de, en) => (locale === "de" ? de : en);
+  const correctionRequested = !quick && params.has("correction");
+  const correctionId = salesRecordParams.shape.id.safeParse(
+    params.get("correction")?.toLowerCase(),
+  ).data;
   const accountingStatus = handoffCompleted
     ? "posted"
     : record.accountingStatus;
   const correctionPath =
-    financeRead && accountingStatus === "posted"
+    financeRead &&
+    accountingStatus === "posted" &&
+    (!correctionRequested || correctionId)
       ? `${financePath(project.id)}/sales/invoices/${encodeURIComponent(record.id)}/corrections`
       : null;
   const corrections =
@@ -339,7 +348,7 @@ function InvoiceLayout({
     layout,
     locale,
     canOpen: (node) => studioNodeReachable(node, access),
-    syncUrl: !quick,
+    syncUrl: !quick && !correctionRequested,
   });
   const placements = [...walkStudioNodes(layout.nodes)];
   const hasPlacement = (componentId: string) =>
@@ -474,6 +483,52 @@ function InvoiceLayout({
   useEffect(() => {
     if (!quick || handoffCompleted) heading.current?.focus();
   }, [quick, record.id, handoffCompleted]);
+
+  if (correctionRequested) {
+    const hasCorrection = correctionContext?.corrections.some(
+      ({ id }) => id === correctionId,
+    );
+    return (
+      <div
+        className="work-stack min-w-0"
+        data-testid="sales-invoice-correction-detail"
+      >
+        <PageHead
+          title={L("Rechnungskorrektur", "Invoice correction")}
+          description=""
+        >
+          <Button asChild size="sm" variant="outline">
+            <AppLink href={invoiceRecordHref(recordHref, record.id)}>
+              {L("Zur Originalrechnung", "Open original invoice")}
+            </AppLink>
+          </Button>
+        </PageHead>
+        {correctionId &&
+        showCorrections &&
+        hasCorrection &&
+        correctionContext ? (
+          <InvoiceCorrectionsPanel
+            context={correctionContext}
+            reference={record.reference}
+            correctionId={correctionId}
+          />
+        ) : !showCorrections || (correctionContext && !hasCorrection) ? (
+          <Alert>
+            {L(
+              "Diese Korrektur ist für dich nicht verfügbar.",
+              "This correction is unavailable to you.",
+            )}
+          </Alert>
+        ) : correctionsError ? (
+          <ResourceError error={correctionsError} retry={corrections.refresh} />
+        ) : (
+          <Loading
+            label={L("Korrektur wird geladen …", "Loading correction…")}
+          />
+        )}
+      </div>
+    );
+  }
 
   const content = (
     <div

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { salesDocumentFlowView } from "../../../packages/schemas/src/sales-document-flow.ts";
 import { authDb } from "../../../packages/db/src/index.ts";
 import {
   consolidatedDeliveryBookingView,
@@ -213,6 +214,51 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           }),
         ]);
       }
+      const graphPath = `/sales/orders/${second.id}/document-flow`;
+      const flow = salesDocumentFlowView.parse(
+        await okay(call("GET", graphPath)),
+      );
+      const to = `delivery:${delivery.id}`;
+      expect(flow).toMatchObject({
+        partial: false,
+        deliveryStatus: "delivered",
+      });
+      expect(flow.edges.filter((edge) => edge.to === to)).toEqual(
+        expect.arrayContaining([
+          {
+            from: `order:${first.id}`,
+            to,
+            positions: [
+              expect.objectContaining({
+                orderLineId: a,
+                quantity: 1,
+                orderRevision: first.orderRevision,
+              }),
+            ],
+          },
+          {
+            from: `order:${second.id}`,
+            to,
+            positions: [
+              expect.objectContaining({
+                orderLineId: b,
+                quantity: 2,
+                orderRevision: second.orderRevision,
+              }),
+            ],
+          },
+        ]),
+      );
+      const selected = salesDocumentFlowView.parse(
+        await okay(call("GET", `${graphPath}?lineId=${b}`)),
+      );
+      expect(selected.edges.filter((edge) => edge.to === to)).toEqual([
+        {
+          from: `order:${second.id}`,
+          to,
+          positions: [expect.objectContaining({ orderLineId: b, quantity: 2 })],
+        },
+      ]);
       const note = salesRecordView.parse(
         await okay(call("GET", `/sales/records/delivery/${delivery.id}`)),
       );

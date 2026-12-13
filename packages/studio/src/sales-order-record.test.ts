@@ -13,6 +13,7 @@ import {
   salesOrderFulfillmentPlacement,
   hasSalesOrderReservationPlacement,
   hasSalesOrderReplacementPlacement,
+  hasSalesOrderDocumentFlowPlacement,
   hasSalesOrderRevisionHistoryPlacement,
   hasSalesOrderServiceProofPlacement,
   salesOrderDraftAddressEditorId,
@@ -68,6 +69,8 @@ describe("AP08.02 Sales order Studio registry", () => {
           "reservations",
           "fulfillmentReferences",
           "serviceProofs",
+          "documentFlow",
+          "documentFlowSources",
         ]);
         expect(
           navigation.filter(
@@ -278,7 +281,9 @@ describe("AP08.02 Sales order Studio registry", () => {
         id !== salesOrderStudioComponentIds.reservations &&
         id !== salesOrderStudioComponentIds.fulfillmentReferences &&
         id !== salesOrderStudioComponentIds.serviceProofs &&
-        id !== salesOrderStudioComponentIds.replacements,
+        id !== salesOrderStudioComponentIds.replacements &&
+        id !== salesOrderStudioComponentIds.documentFlow &&
+        id !== salesOrderStudioComponentIds.documentFlowSources,
     );
     expect(coverage.components.map(({ id }: { id: string }) => id)).toEqual(
       originalReadComponents.map(({ id }) => id),
@@ -850,5 +855,107 @@ describe("AP08.16 purchasing and dropshipping reference layouts", () => {
     expect(
       salesOrderFulfillmentPlacement(salesOrderQuickDraftStandardLayout("en")),
     ).toBeUndefined();
+  });
+});
+
+describe("AP08.30 document flow and source list layouts", () => {
+  const sections = ["documentFlow", "documentFlowSources"] as const;
+
+  it.each(variants)(
+    "offers two native read components and preserves publications in $view.key",
+    ({ view }) => {
+      const earlier = structuredClone(view.standardLayout);
+      for (const { node } of walkStudioNodes(earlier.nodes)) {
+        if ("children" in node)
+          node.children = node.children.filter(
+            ({ id }) => !sections.some((section) => section === id),
+          );
+      }
+      expect(validateStudioLayout(view, earlier, "publish").ok).toBe(true);
+      for (const section of sections) {
+        expect(view.complexComponents).toContainEqual(
+          expect.objectContaining({
+            id: salesOrderStudioComponentIds[section],
+            modes: ["view"],
+            views: ["sales.order.quick", "sales.order.detail"],
+            permission: "sales.read",
+            state: "none",
+            preview: "synthetic",
+            properties: {},
+            dataNeeds: ["sales.order.documentFlow"],
+          }),
+        );
+        expect(
+          hasSalesOrderDocumentFlowPlacement(view.standardLayout, section),
+        ).toBe(true);
+        expect(hasSalesOrderDocumentFlowPlacement(earlier, section)).toBe(
+          false,
+        );
+        expect(
+          hasSalesOrderDocumentFlowPlacement(
+            view.standardLayout,
+            section,
+            () => false,
+          ),
+        ).toBe(false);
+        expect(
+          hasSalesOrderDocumentFlowPlacement(
+            salesOrderDraftStandardLayout("en"),
+            section,
+          ),
+        ).toBe(false);
+        expect(
+          hasSalesOrderDocumentFlowPlacement(
+            salesOrderQuickDraftStandardLayout("en"),
+            section,
+          ),
+        ).toBe(false);
+      }
+      const edited: StudioLayout = {
+        schemaVersion: 2,
+        layoutType: "form",
+        nodes: sections.toReversed().map((section) => ({
+          id: `custom-${section}`,
+          kind: "registered",
+          componentId: salesOrderStudioComponentIds[section],
+          span: 12,
+        })),
+      };
+      expect(validateStudioLayout(view, edited, "publish").ok).toBe(true);
+      expect(edited.nodes.map(({ id }) => id)).toEqual([
+        "custom-documentFlowSources",
+        "custom-documentFlow",
+      ]);
+      for (const section of sections)
+        expect(hasSalesOrderDocumentFlowPlacement(edited, section)).toBe(true);
+    },
+  );
+
+  it("covers both components and the source authorization boundary", () => {
+    const coverage = JSON.parse(
+      readFileSync(
+        new URL(
+          "../../../docs/erp/requirements/orbit-erp-ap08/studio-ap08.30-coverage.json",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    );
+    for (const { view } of variants)
+      expect(coverage.views).toContainEqual(
+        expect.objectContaining({
+          viewKey: view.key,
+          components: sections.map(
+            (section) => salesOrderStudioComponentIds[section],
+          ),
+        }),
+      );
+    expect(coverage.bindings).toContainEqual(
+      expect.objectContaining({
+        id: "finance.payment-source",
+        status: "dependency",
+        owner: "Finance",
+      }),
+    );
   });
 });
