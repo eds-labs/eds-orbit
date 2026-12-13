@@ -1,3 +1,7 @@
+import { rankRetentionDays } from "./competitive-store.ts";
+import { isAdvancedSeoMetric } from "./advanced-contract.ts";
+import { activeAdvancedPrompt } from "./advanced-evidence.ts";
+import { researchEvidenceDays, seoLicense } from "./seo-licensing.ts";
 import { z } from "zod";
 import {
   scoped,
@@ -37,6 +41,8 @@ import {
 import {
   measureStatus,
   strategyMetric,
+  strategyMetricTier,
+  isRankStrategyMetric,
   type AssessmentInput,
   type MeasureCreate,
   type MeasurePatch,
@@ -122,23 +128,34 @@ export async function createStrategyMeasure(
   tx: DbTx,
   scope: Scope,
   input: MeasureCreate,
+  advanced?: { key: string; researchId: string; kind: string },
 ) {
   const fields = await validateMeasureCreate(tx, scope, input);
-  if (fields.recommendationId) {
+  if (fields.recommendationId || advanced) {
     const prior = await tx.seoStrategyMeasure.findFirst({
       where: {
         ...seoTenant(scope),
         websiteId: fields.websiteId,
-        recommendationId: fields.recommendationId,
+        ...(advanced
+          ? { advancedSourceKey: advanced.key }
+          : { recommendationId: fields.recommendationId }),
       },
     });
     if (prior) return readStrategyMeasure(tx, scope, prior.id);
   }
   const measure = await tx.seoStrategyMeasure.create({
-    data: { ...seoTenant(scope), ...fields, createdBy: scope.userId },
+    data: {
+      ...seoTenant(scope),
+      ...fields,
+      advancedSourceKey: advanced?.key,
+      createdBy: scope.userId,
+    },
   });
   await recordMeasureEvent(tx, scope, measure, "created", "created", {
     recommendationId: measure.recommendationId,
+    ...(advanced
+      ? { advanced: { researchId: advanced.researchId, kind: advanced.kind } }
+      : {}),
     expectedEffect: measure.expectedEffect,
     landingUrl: measure.landingUrl,
     keywordId: measure.keywordId,
@@ -168,6 +185,8 @@ async function visibleTask(tx: DbTx, scope: Scope, measure: Measure) {
 const storedReading = z.object({
   value: z.number().nullable(),
   accessKey: z.string().nullable().optional(),
+  sampleCount: z.number().int().positive().optional(),
+  sourceCapturedAt: z.iso.datetime().optional(),
   source: z.string(),
   asOf: z.string().nullable(),
   quality: z.enum(["ready", "limited", "unavailable"]),
@@ -229,7 +248,7 @@ export async function readStrategyMeasure(
   id: string,
   proof?: KeywordVisibilityProof | null,
 ) {
-  await requireSeoAccess(tx, scope, SEO_READ);
+  const entitlement = await requireSeoAccess(tx, scope, SEO_READ);
   const measure = await strategyMeasure(tx, scope, id);
   const [task, events, search] = await Promise.all([
     visibleTask(tx, scope, measure),
@@ -264,6 +283,41 @@ export async function readStrategyMeasure(
       continue;
     }
     const { metric, before, after, ...evidence } = saved.data;
+    if (isAdvancedSeoMetric(metric)) {
+      const days = researchEvidenceDays(entitlement);
+      const cutoff = Date.now() - days * DAY_MS;
+      const available = [before, after].every(
+        (reading) =>
+          reading.value === null ||
+          (reading.sourceCapturedAt !== undefined &&
+            Date.parse(reading.sourceCapturedAt) >= cutoff),
+      );
+      if (seoLicense(entitlement).advanced && days > 0 && available)
+        history.push(event);
+      else
+        history.push({
+          ...event,
+          evidence: { metric, restricted: true, comparable: false },
+        });
+      continue;
+    }
+    if (isRankStrategyMetric(metric)) {
+      const days = researchEvidenceDays(entitlement, rankRetentionDays);
+      const cutoff = Date.now() - days * DAY_MS;
+      const available = [before, after].every(
+        (reading) =>
+          reading.value === null ||
+          (reading.asOf !== null && Date.parse(reading.asOf) >= cutoff),
+      );
+      if (seoLicense(entitlement).professional && days > 0 && available)
+        history.push(event);
+      else
+        history.push({
+          ...event,
+          evidence: { metric, restricted: true, comparable: false },
+        });
+      continue;
+    }
     const searchMetric = isSearchMetric(metric);
     const conversionMetric = isConversionMetric(metric);
     if (!searchMetric && !conversionMetric) {
@@ -441,10 +495,25 @@ export async function assessmentContext(
   id: string,
   input: AssessmentInput,
 ) {
-  await requireSeoAccess(tx, scope, SEO_MANAGE);
+  await requireSeoAccess(
+    tx,
+    scope,
+    SEO_MANAGE,
+    strategyMetricTier(input.metric),
+  );
   const measure = await strategyMeasure(tx, scope, id);
   if (!measure.implementedAt)
     throw new DomainError("SEO_MEASURE_IMPLEMENTATION_REQUIRED", 409);
+  if (Boolean(input.geoPromptId) !== (input.metric === "ai_citation_share"))
+    throw new DomainError("SEO_GOAL_METRIC_SCOPE_UNSUPPORTED", 422);
+  const prompt = input.geoPromptId
+    ? await activeAdvancedPrompt(
+        tx,
+        scope,
+        measure.websiteId,
+        input.geoPromptId,
+      )
+    : null;
   const search = isSearchMetric(input.metric);
   const conversion = isConversionMetric(input.metric);
   const analytics = conversion
@@ -459,7 +528,11 @@ export async function assessmentContext(
       )?.bindingId ?? null)
     : null;
   const accessKey = bindingId ?? analytics?.accessKey ?? null;
-  const key = assessmentKey(input, timezone, accessKey);
+  const key = assessmentKey(
+    input,
+    timezone,
+    prompt ? hash([prompt.id, prompt.updatedAt]) : accessKey,
+  );
   const periods = assessmentPeriods(input, measure.implementedAt, timezone);
   if (input.conversionMappingId) {
     if (!isConversionMetric(input.metric))
@@ -524,10 +597,17 @@ export async function assessStrategyMeasure(
   const { measure, periods } = initial;
   const target = {
     websiteId: measure.websiteId,
-    keywordId: isConversionMetric(input.metric) ? null : measure.keywordId,
-    landingUrl: isConversionMetric(input.metric) ? null : measure.landingUrl,
+    keywordId:
+      isConversionMetric(input.metric) || isAdvancedSeoMetric(input.metric)
+        ? null
+        : measure.keywordId,
+    landingUrl:
+      isConversionMetric(input.metric) || isAdvancedSeoMetric(input.metric)
+        ? null
+        : measure.landingUrl,
     metric: input.metric,
     conversionMappingId: input.conversionMappingId,
+    geoPromptId: input.geoPromptId,
   };
   const [baseline, followUp] = await Promise.all([
     readStrategyMetric(scope, target, periods.before),
@@ -568,14 +648,16 @@ export async function assessStrategyMeasure(
       metric: input.metric,
       periods,
       timezone: current.timezone,
-      measurementScope: isConversionMetric(input.metric)
-        ? "website"
-        : latest.landingUrl
-          ? "landing_page"
-          : latest.keywordId
-            ? "keyword"
-            : "website",
+      measurementScope:
+        isConversionMetric(input.metric) || isAdvancedSeoMetric(input.metric)
+          ? "website"
+          : latest.landingUrl
+            ? "landing_page"
+            : latest.keywordId
+              ? "keyword"
+              : "website",
       conversionMappingId: input.conversionMappingId ?? null,
+      geoPromptId: input.geoPromptId ?? null,
       ...assessment,
     });
     if (assessment.comparable && latest.status !== "evaluated") {

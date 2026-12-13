@@ -63,8 +63,20 @@ const names = [
   "seo_strategy_measure_get",
   "seo_strategy_measures_list",
   "seo_strategy_reports_list",
+  "seo_advanced_insights",
+  "seo_advanced_brief_template",
+  "seo_advanced_backlink_summary",
+  "seo_advanced_research_history",
+  "seo_geo_platforms",
+  "seo_geo_prompts",
+  "seo_geo_prompt_history",
 ].sort();
-const contentNames = [...names, "seo_content_performance", "seo_content_inventory_cms_list", "seo_content_cms_targets_list"].sort();
+const contentNames = [
+  ...names,
+  "seo_content_performance",
+  "seo_content_inventory_cms_list",
+  "seo_content_cms_targets_list",
+].sort();
 const enabled = Boolean(
   process.env.TEST_DATABASE_URL && process.env.TEST_AUTH_DATABASE_URL,
 );
@@ -180,21 +192,65 @@ describe.skipIf(!enabled)(
         expect(tool.risk).toBe("P_proposal");
         const writeScopes = [...common, SEO_WRITE_SCOPE];
         const research = "seo_keyword_research_propose";
-        await expect(authorizeMcpCall(principal(owner, writeScopes), research, owner.projectId))
-          .rejects.toMatchObject({ code: "MCP_TOOL_NOT_ALLOWED" });
-        await expect(authorizeMcpCall(
-          principal(owner, [...writeScopes, SEO_RESEARCH_SCOPE]), research, owner.projectId,
-        )).resolves.toMatchObject({ tool: { risk: "P_proposal" } });
-        await expect(authorizeMcpCall(
-          principal(project.viewer, [...writeScopes, SEO_RESEARCH_SCOPE]), research, owner.projectId,
-        )).rejects.toMatchObject({ code: "MCP_TOOL_NOT_ALLOWED" });
+        await expect(
+          authorizeMcpCall(
+            principal(owner, writeScopes),
+            research,
+            owner.projectId,
+          ),
+        ).rejects.toMatchObject({ code: "MCP_TOOL_NOT_ALLOWED" });
+        await expect(
+          authorizeMcpCall(
+            principal(owner, [...writeScopes, SEO_RESEARCH_SCOPE]),
+            research,
+            owner.projectId,
+          ),
+        ).resolves.toMatchObject({ tool: { risk: "P_proposal" } });
+        await expect(
+          authorizeMcpCall(
+            principal(project.viewer, [...writeScopes, SEO_RESEARCH_SCOPE]),
+            research,
+            owner.projectId,
+          ),
+        ).rejects.toMatchObject({ code: "MCP_TOOL_NOT_ALLOWED" });
         for (const name of [
-          "seo_competitive_research_propose", "seo_competitive_track_save_propose", "seo_competitive_track_run_propose",
+          "seo_advanced_backlinks_propose",
+          "seo_advanced_geo_sample_propose",
         ]) {
-          await expect(authorizeMcpCall(principal(owner, writeScopes), name, owner.projectId))
-            .rejects.toMatchObject({ code: "MCP_TOOL_NOT_ALLOWED" });
-          await expect(authorizeMcpCall(principal(owner, [...writeScopes, SEO_RESEARCH_SCOPE]), name, owner.projectId))
-            .resolves.toMatchObject({ tool: { risk: "P_proposal" } });
+          await expect(
+            authorizeMcpCall(
+              principal(owner, writeScopes),
+              name,
+              owner.projectId,
+            ),
+          ).rejects.toMatchObject({ code: "MCP_TOOL_NOT_ALLOWED" });
+          await expect(
+            authorizeMcpCall(
+              principal(owner, [...writeScopes, SEO_RESEARCH_SCOPE]),
+              name,
+              owner.projectId,
+            ),
+          ).resolves.toMatchObject({ tool: { risk: "P_proposal" } });
+        }
+        for (const name of [
+          "seo_competitive_research_propose",
+          "seo_competitive_track_save_propose",
+          "seo_competitive_track_run_propose",
+        ]) {
+          await expect(
+            authorizeMcpCall(
+              principal(owner, writeScopes),
+              name,
+              owner.projectId,
+            ),
+          ).rejects.toMatchObject({ code: "MCP_TOOL_NOT_ALLOWED" });
+          await expect(
+            authorizeMcpCall(
+              principal(owner, [...writeScopes, SEO_RESEARCH_SCOPE]),
+              name,
+              owner.projectId,
+            ),
+          ).resolves.toMatchObject({ tool: { risk: "P_proposal" } });
         }
         await expect(
           authorizeMcpCall(

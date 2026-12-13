@@ -9,22 +9,6 @@ export const keywordViews = {
   costs: { de: "Kosten und Verbrauch", en: "Costs and usage" },
 } satisfies Record<string, Label>;
 
-export const seoSections = {
-  keywords: {
-    id: "keywords",
-    label: { de: "Keyword Intelligence", en: "Keyword intelligence" },
-  },
-  search: {
-    id: "search",
-    label: { de: "Suchleistung", en: "Search performance" },
-  },
-  optimization: {
-    id: "optimization",
-    label: { de: "Optimierung", en: "Optimization" },
-  },
-  operations: { id: "operations", label: { de: "Betrieb", en: "Operations" } },
-};
-
 const copy = {
   researchDescription: [
     "Recherchiere Suchbegriffe für eine Website und einen Zielmarkt.",

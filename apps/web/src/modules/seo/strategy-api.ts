@@ -15,12 +15,15 @@ export const seoAnalyticsPath = (
   suffix = "",
 ) => seoPath(projectId, `${websitePath(websiteId)}/analytics${suffix}`);
 
+export const professionalMetrics = ["visibility", "rank", "top10"] as const;
+export const advancedMetrics = [
+  "referring_domains",
+  "ai_citation_share",
+] as const;
 export const metrics = [
   "organic_clicks",
   "organic_impressions",
-  "visibility",
-  "rank",
-  "top10",
+  ...professionalMetrics,
   "registration",
   "download_click",
   "sale",
@@ -28,6 +31,7 @@ export const metrics = [
   "business_goal",
   "free_tool",
   "conversion_rate",
+  ...advancedMetrics,
 ] as const;
 export type StrategyMetric = (typeof metrics)[number];
 
@@ -70,6 +74,7 @@ export type StrategyGoal = {
   marketKey: string | null;
   landingUrl: string | null;
   conversionMappingId: string | null;
+  geoPromptId?: string | null;
   ownerUserId: string;
   status: "active" | "archived";
   startDate: string;
@@ -136,6 +141,7 @@ export const automationKinds = [
   "technical",
   "content",
   "measure_followup",
+  "advanced_insights",
 ] as const;
 export type AutomationKind = (typeof automationKinds)[number];
 export type SeoAutomation = {

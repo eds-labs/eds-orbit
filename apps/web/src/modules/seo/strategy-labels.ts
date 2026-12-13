@@ -1,11 +1,5 @@
 import type { Locale } from "@/lib/i18n";
 
-export const strategyNav = {
-  id: "seo-strategy",
-  label: { en: "Strategy and automation", de: "Strategie und Automatisierung" },
-  order: 20,
-};
-
 export const strategyViews = {
   goals: { en: "SEO goals", de: "SEO-Ziele" },
   content: { en: "Content strategy", de: "Content-Strategie" },
@@ -65,6 +59,8 @@ const labels = {
     "Zeitgebundene Ziele setzen und den gemessenen Fortschritt im Projekt verfolgen.",
   ],
   organic_clicks: ["Organic clicks", "Organische Klicks"],
+  referring_domains: ["Referring domains", "Verweisende Domains"],
+  ai_citation_share: ["AI citation share (%)", "KI-Zitationsanteil (%)"],
   organic_impressions: ["Impressions", "Impressionen"],
   visibility: ["Visibility", "Sichtbarkeit"],
   rank: ["Ranking position", "Ranking-Position"],

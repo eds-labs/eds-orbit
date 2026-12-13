@@ -100,11 +100,13 @@ export function StrategyFormActions({
   error,
   onCancel,
   label,
+  disabled = false,
 }: {
   pending: boolean;
   error: string | null;
   onCancel: () => void;
   label?: string;
+  disabled?: boolean;
 }) {
   const { locale } = useWorkspace();
   const t = strategyText(locale);
@@ -112,7 +114,7 @@ export function StrategyFormActions({
     <>
       {error && <Alert kind="error">{error}</Alert>}
       <div className={styles.actions}>
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending || disabled}>
           {label ?? t("save")}
         </Button>
         <Button

@@ -1,6 +1,7 @@
 import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { audit, DomainError } from "../../shared.ts";
+import { assertSeoCapacity, researchEvidenceDays, seoLicense } from "./seo-licensing.ts";
 import { requireSeoAccess } from "./gate.ts";
 import { seoSite, seoTenant } from "./intelligence-store.ts";
 import {
@@ -20,7 +21,7 @@ import type { SeoKeywordObservation } from "./provider/index.ts";
 
 const day = 86_400_000;
 export const keywordObservationDays = 400;
-const historyCutoff = () => new Date(Date.now() - keywordObservationDays * day);
+const historyCutoff = (days = keywordObservationDays) => new Date(Date.now() - days * day);
 const maxKeywordsPerSite = 10_000;
 type Row = NonNullable<Awaited<ReturnType<DbTx["seoKeyword"]["findFirst"]>>>;
 type Measurement = NonNullable<
@@ -120,8 +121,8 @@ function rowView(
   };
 }
 
-const latest = () => ({
-  where: { observedAt: { gte: historyCutoff() } },
+const latest = (days = keywordObservationDays) => ({
+  where: { observedAt: { gte: historyCutoff(days) } },
   orderBy: [{ observedAt: "desc" as const }, { id: "desc" as const }],
   take: 1,
 });
@@ -152,7 +153,10 @@ export async function listKeywords(
   q: KeywordQuery,
   proof?: KeywordVisibilityProof | null,
 ) {
-  await requireSite(tx, scope, websiteId);
+  const entitlement = await requireSeoAccess(tx, scope, SEO_READ);
+  await seoSite(tx, scope, websiteId);
+  const professional = seoLicense(entitlement).professional;
+  const retention = researchEvidenceDays(entitlement, keywordObservationDays);
   const key = websiteScope(scope, websiteId);
   const term = q.query ? keywordKey(q.query).replace(/[\\%_]/g, "\\$&") : null;
   const where = Prisma.sql`
@@ -173,9 +177,10 @@ export async function listKeywords(
   const visibility = visibilityIndex(
     await keywordVisibility(tx, scope, websiteId, proof),
   );
-  const order = sortFields[q.sort];
+  const requested = sortFields[q.sort];
+  const order = !professional && (requested.startsWith("m.") || q.sort === "opportunity") ? sortFields.keyword : requested;
   const positions =
-    q.sort === "opportunity" && visibility.size
+    professional && q.sort === "opportunity" && visibility.size
       ? JSON.stringify(
           Array.from(visibility, ([normalized, value]) => ({
             normalized,
@@ -202,7 +207,7 @@ export async function listKeywords(
           SELECT "searchVolume", "cpcUsd", "adsCompetition", "organicDifficulty"
           FROM "SeoKeywordMeasurement"
           WHERE "workspaceId" = k."workspaceId" AND "projectId" = k."projectId"
-            AND "websiteId" = k."websiteId" AND "keywordId" = k.id AND "observedAt" >= ${historyCutoff()}
+            AND "websiteId" = k."websiteId" AND "keywordId" = k.id AND "observedAt" >= ${historyCutoff(retention)}
           ORDER BY "observedAt" DESC, id DESC LIMIT 1
         ) m ON TRUE
       `
@@ -226,12 +231,12 @@ export async function listKeywords(
   ]);
   const rows = await tx.seoKeyword.findMany({
     where: { ...key, id: { in: ids.map(({ id }) => id) } },
-    include: { measurements: latest() },
+    include: { measurements: professional ? latest(retention) : false },
   });
   const byId = new Map(
     rows.map((row) => [
       row.id,
-      rowView(row, row.measurements[0], visibility.get(row.normalized)),
+      rowView(row, row.measurements?.[0], visibility.get(row.normalized)),
     ]),
   );
   return {
@@ -260,17 +265,19 @@ export async function getKeyword(
   id: string,
   proof?: KeywordVisibilityProof | null,
 ) {
-  await requireSite(tx, scope, websiteId);
+  const entitlement = await requireSeoAccess(tx, scope, SEO_READ);
+  const retention = researchEvidenceDays(entitlement, keywordObservationDays);
+  await seoSite(tx, scope, websiteId);
   const row = await keywordRow(tx, scope, websiteId, id);
-  const measurements = await tx.seoKeywordMeasurement.findMany({
-    ...latest(),
+  const measurements = seoLicense(entitlement).professional ? await tx.seoKeywordMeasurement.findMany({
+    ...latest(retention),
     take: 40,
     where: {
-      ...latest().where,
+      ...latest(retention).where,
       ...websiteScope(scope, websiteId),
       keywordId: id,
     },
-  });
+  }) : [];
   const visibility = visibilityIndex(
     await keywordVisibility(tx, scope, websiteId, proof),
   );
@@ -287,6 +294,7 @@ async function validateStrategy(
   siteUrl: string,
   patch: KeywordPatch,
 ) {
+  if (patch.clusterId) await requireSeoAccess(tx, scope, SEO_MANAGE, "professional");
   if (
     patch.clusterId &&
     !(await tx.seoKeywordCluster.findFirst({
@@ -339,6 +347,22 @@ function normalizedFields(entry: KeywordEntry) {
   };
 }
 
+async function checkKeywordCapacity(
+  tx: DbTx, scope: Scope, next: Pick<KeywordEntry, "status" | "stage">,
+  prior?: Pick<KeywordEntry, "status" | "stage">,
+) {
+  if (next.status !== "active") return;
+  const createsActive = prior?.status !== "active";
+  const addsTracked = next.stage === "tracked" && (createsActive || prior?.stage !== "tracked");
+  if (!createsActive && !addsTracked) return;
+  const limits = seoLicense(await requireSeoAccess(tx, scope, SEO_MANAGE, addsTracked ? "professional" : "basic")).limits;
+  const where = { ...seoTenant(scope), status: "active", website: { archivedAt: null } };
+  if (createsActive && limits.keywords !== null)
+    assertSeoCapacity(limits.keywords, await tx.seoKeyword.count({ where }));
+  if (addsTracked && limits.trackedKeywords !== null)
+    assertSeoCapacity(limits.trackedKeywords, await tx.seoKeyword.count({ where: { ...where, stage: "tracked" } }));
+}
+
 async function upsertKeyword(
   tx: DbTx,
   scope: Scope,
@@ -359,6 +383,7 @@ async function upsertKeyword(
     maxKeywordsPerSite
   )
     throw new DomainError("SEO_KEYWORD_WEBSITE_LIMIT", 409);
+  await checkKeywordCapacity(tx, scope, entry);
   return tx.seoKeyword.create({
     data: {
       ...entry,
@@ -393,10 +418,12 @@ async function updateKeyword(
 ) {
   const key = websiteScope(scope, websiteId);
   const row = await keywordRow(tx, scope, websiteId, id);
-  const m = await tx.seoKeywordMeasurement.findFirst({
-    where: { ...key, keywordId: id, observedAt: { gte: historyCutoff() } },
+  await checkKeywordCapacity(tx, scope, { status: (patch.status ?? row.status) as KeywordEntry["status"], stage: (patch.stage ?? row.stage) as KeywordEntry["stage"] }, { status: row.status as KeywordEntry["status"], stage: row.stage as KeywordEntry["stage"] });
+  const entitlement = await requireSeoAccess(tx, scope, SEO_MANAGE);
+  const m = seoLicense(entitlement).professional ? await tx.seoKeywordMeasurement.findFirst({
+    where: { ...key, keywordId: id, observedAt: { gte: historyCutoff(researchEvidenceDays(entitlement, keywordObservationDays)) } },
     orderBy: latest().orderBy,
-  });
+  }) : null;
   const saved = await tx.seoKeyword.update({
     where: { id },
     data: {
@@ -519,7 +546,8 @@ export async function listKeywordClusters(
   scope: Scope,
   websiteId: string,
 ) {
-  await requireSite(tx, scope, websiteId);
+  await requireSeoAccess(tx, scope, SEO_READ, "professional");
+  await seoSite(tx, scope, websiteId);
   return {
     items: await tx.seoKeywordCluster.findMany({
       where: websiteScope(scope, websiteId),

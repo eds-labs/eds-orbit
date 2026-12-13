@@ -13,12 +13,6 @@ export const competitiveViews = {
   },
 } as const;
 
-export const competitiveNav = {
-  id: "seo-competitive-intelligence",
-  label: { de: "Rankings und Wettbewerb", en: "Rankings and competitors" },
-  order: 25,
-};
-
 const copy = {
   trackingDescription: [
     "Externe Positionen unter denselben Suchbedingungen verfolgen.",
@@ -264,6 +258,11 @@ export function competitiveText(locale: Locale) {
 }
 
 export function competitiveCapabilityLabel(locale: Locale, capability: string) {
+  if (capability === "backlinkIntelligence")
+    return locale === "de" ? "Backlink-Analyse" : "Backlink analysis";
+  if (capability === "aiSearchVisibility")
+    return locale === "de" ? "KI-Sichtbarkeit" : "AI visibility";
+
   const view =
     capability === "rankTracking"
       ? competitiveViews.tracking

@@ -86,6 +86,8 @@ describe("SEO provider capability registry", () => {
           "rankTracking",
           "serpAnalysis",
           "competitorIntelligence",
+          "backlinkIntelligence",
+          "aiSearchVisibility",
         ],
       },
     ]);

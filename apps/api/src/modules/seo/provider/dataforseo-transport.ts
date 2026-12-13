@@ -14,6 +14,9 @@ const maxRecordedCostMicros = 2_147_483_647;
 
 export type DataForSeoLiveEndpoint =
   | "serp/google/organic/live/advanced"
+  | "serp/google/ai_mode/live/advanced"
+  | "ai_optimization/chat_gpt/llm_scraper/live/advanced"
+  | `backlinks/${"backlinks" | "referring_domains" | "history" | "domain_intersection"}/live`
   | `dataforseo_labs/google/${"keyword_ideas" | "ranked_keywords" | "keyword_overview" | "competitors_domain" | "domain_intersection" | "relevant_pages"}/live`;
 
 const amount = z
@@ -131,7 +134,9 @@ export async function executeDataForSeoRequest(
     method: "POST",
     headers: { authorization, "content-type": "application/json" },
     redirect: "error",
-    signal: AbortSignal.timeout(requestTimeoutMs),
+    signal: AbortSignal.timeout(endpoint === "ai_optimization/chat_gpt/llm_scraper/live/advanced"
+      ? 125_000 : endpoint === "serp/google/ai_mode/live/advanced" || payload.load_async_ai_overview === true
+        ? 60_000 : requestTimeoutMs),
     body: JSON.stringify([{ ...payload, tag }]),
   }).catch(() => {
     throw new SeoKeywordProviderError(

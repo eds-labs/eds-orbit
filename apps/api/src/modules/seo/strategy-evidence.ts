@@ -1,3 +1,6 @@
+import { researchEvidenceDays } from "./seo-licensing.ts";
+import { isAdvancedSeoMetric } from "./advanced-contract.ts";
+import { readAdvancedStrategyMetric } from "./advanced-evidence.ts";
 import { z } from "zod";
 import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
@@ -34,6 +37,8 @@ export type StrategyReading = {
   source: string;
   comparisonKey: string | null;
   accessKey: string | null;
+  sampleCount?: number;
+  sourceCapturedAt?: string;
   asOf: string | null;
 };
 type MeasurementTarget = {
@@ -43,6 +48,7 @@ type MeasurementTarget = {
   marketKey?: string | null;
   landingUrl?: string | null;
   conversionMappingId?: string | null;
+  geoPromptId?: string | null;
   metric: StrategyMetric;
 };
 export const searchCalendar = "America/Los_Angeles";
@@ -234,7 +240,7 @@ async function rankReading(
 ): Promise<StrategyReading> {
   const provider = "DataForSEO rank tracking";
   return scoped(scope.workspaceId, scope.projectId, async (tx) => {
-    await requireSeoAccess(tx, scope, SEO_READ);
+    const entitlement = await requireSeoAccess(tx, scope, SEO_READ, "professional");
     const site = await seoSite(tx, scope, websiteId);
     const keywords = await strategyKeywords(tx, scope, websiteId, target);
     if (keywords.length > 500) return unavailableReading(provider);
@@ -243,7 +249,7 @@ async function rankReading(
         (keyword) =>
           !target.landingUrl ||
           (Array.isArray(keyword.landingPages) &&
-            keyword.landingPages.some((url) => url === target.landingUrl)),
+            keyword.landingPages.some((page) => page !== null && typeof page === "object" && !Array.isArray(page) && typeof page.url === "string" && seoPageUrl(page.url) === target.landingUrl)),
       )
       .map(({ id }) => id);
     if (!ids.length) return unavailableReading(provider);
@@ -281,7 +287,7 @@ async function rankReading(
         rankContext(trackingTerms.parse(track.terms)),
       ]),
     }));
-    const from = new Date(period.startDate);
+    const from = new Date(Math.max(Date.parse(period.startDate), Date.now() - researchEvidenceDays(entitlement, 400) * DAY_MS));
     const until = new Date(Date.parse(period.endDate) + DAY_MS);
     const rows = await tx.seoRankObservation.findMany({
       where: {
@@ -500,6 +506,9 @@ export async function readStrategyMetric(
   period: SeoPeriod,
 ) {
   if (period.startDate > period.endDate) return unavailableReading();
+  if (isAdvancedSeoMetric(target.metric)) return target.websiteId
+    ? (await readAdvancedStrategyMetric(scope, target.websiteId, target.metric, period, target.geoPromptId)) ?? unavailableReading("DataForSEO")
+    : unavailableReading("DataForSEO");
   if (target.websiteId)
     return measureWebsite(scope, target.websiteId, target, period);
   const sites = await scoped(scope.workspaceId, scope.projectId, async (tx) => {

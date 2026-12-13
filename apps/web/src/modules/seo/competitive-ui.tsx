@@ -265,13 +265,12 @@ export function QuoteSummary({
   );
 }
 
-export function useCompetitiveRun(
-  path: string | null,
-  onTerminal?: () => void,
-) {
+export function useCompetitiveRun<
+  T extends { status: string } = CompetitiveRun,
+>(path: string | null, onTerminal?: () => void) {
   const [receipt, setReceipt] = useState<{
     path: string;
-    run: CompetitiveRun;
+    run: T;
   } | null>(null);
   const [fault, setFault] = useState<{ path: string; error: Error } | null>(
     null,
@@ -284,7 +283,7 @@ export function useCompetitiveRun(
     let timer: ReturnType<typeof setTimeout>;
     async function read() {
       try {
-        const run = await api<CompetitiveRun>(endpoint, {
+        const run = await api<T>(endpoint, {
           signal: controller.signal,
         });
         if (controller.signal.aborted) return;

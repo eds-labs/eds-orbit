@@ -1,7 +1,9 @@
 import { z } from "zod";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
+import { seoCapabilityTier } from "../../../../../packages/module-contracts/src/seo-license.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import type { AgentPrincipal } from "../../platform/agents/principal.ts";
+import { entitlementsFor } from "../../platform/entitlements/entitlements.ts";
 import { assertModuleEnabled } from "../../platform/modules/enforcement.ts";
 import { data, DomainError } from "../../shared.ts";
 import { pathOf } from "./delivery/live.ts";
@@ -150,6 +152,9 @@ export async function activeSeoContentWorkOrder(
   )
     throw new DomainError("SEO_CMS_HANDOFF_APPROVAL_REQUIRED", 403);
   await assertModuleEnabled(tx, scope, "seo");
+  const rights = await entitlementsFor(scope.workspaceId);
+  if (seoCapabilityTier(rights.license?.mode, rights.features) === "basic")
+    throw new DomainError("SEO_CAPABILITY_ENTITLEMENT_REQUIRED", 403);
   const { briefId, websiteId, version } = parsed.data;
   await tx.$queryRaw`SELECT id FROM "SeoContentBrief"
     WHERE "workspaceId" = ${scope.workspaceId}::uuid AND "projectId" = ${scope.projectId}::uuid

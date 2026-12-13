@@ -1,3 +1,6 @@
+import { advancedSeoMetrics } from "./advanced-contract.ts";
+import { rankStrategyMetrics } from "./strategy-contract.ts";
+import { researchEvidenceDays, seoLicense } from "./seo-licensing.ts";
 import { z } from "zod";
 import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
@@ -83,7 +86,12 @@ export async function savedStrategyWidgets(
   at: Date,
   proof?: KeywordVisibilityProof | null,
 ) {
-  await requireSeoAccess(tx, scope, SEO_READ);
+  const entitlement = await requireSeoAccess(tx, scope, SEO_READ);
+  const { advanced, professional } = seoLicense(entitlement);
+  const restrictedMetrics = [
+    ...(advanced ? [] : advancedSeoMetrics),
+    ...(professional ? [] : rankStrategyMetrics),
+  ];
   const site = await seoSite(tx, scope, websiteId);
   const tenant = seoTenant(scope);
   const where = { ...tenant, websiteId };
@@ -91,6 +99,9 @@ export async function savedStrategyWidgets(
   const href = (path: string) =>
     "/p/" + scope.projectId + "/seo/" + path + website;
   const from = new Date(+at - days * 86_400_000);
+  const rankFrom = new Date(
+    Math.max(+from, +at - researchEvidenceDays(entitlement, 400) * 86_400_000),
+  );
   const current = await verifiedSeoProperty(tx, scope, websiteId, proof);
   const bindingId = site.properties.find(
     ({ provider }) => provider === DEFAULT_SEO_PROVIDER,
@@ -109,41 +120,50 @@ export async function savedStrategyWidgets(
     successfulSyncAt,
     usage,
   ] = await Promise.all([
-    tx.seoKeyword.findMany({
-      where: { ...where, status: "active", opportunityWeight: { gt: 0 } },
-      orderBy: [{ opportunityPoints: "desc" }, { id: "asc" }],
-      take: 8,
-      select: { keyword: true, opportunityScore: true, updatedAt: true },
-    }),
-    tx.seoRankObservation.findMany({
-      where: { ...where, observedAt: { gte: from, lte: at } },
-      orderBy: [{ observedAt: "desc" }, { id: "desc" }],
-      take: 800,
-      select: {
-        trackingId: true,
-        contextKey: true,
-        keyword: true,
-        position: true,
-        previousPosition: true,
-        observedAt: true,
-        payload: true,
-      },
-    }),
-    tx.seoCompetitor.findMany({
-      where: { ...where, status: "active" },
-      select: { domain: true, country: true, language: true },
-      take: 100,
-    }),
-    tx.seoContentBrief.groupBy({
-      by: ["planStatus"],
-      where,
-      _count: true,
-      orderBy: { planStatus: "asc" },
-    }),
+    professional
+      ? tx.seoKeyword.findMany({
+          where: { ...where, status: "active", opportunityWeight: { gt: 0 } },
+          orderBy: [{ opportunityPoints: "desc" }, { id: "asc" }],
+          take: 8,
+          select: { keyword: true, opportunityScore: true, updatedAt: true },
+        })
+      : [],
+    professional
+      ? tx.seoRankObservation.findMany({
+          where: { ...where, observedAt: { gte: rankFrom, lte: at } },
+          orderBy: [{ observedAt: "desc" }, { id: "desc" }],
+          take: 800,
+          select: {
+            trackingId: true,
+            contextKey: true,
+            keyword: true,
+            position: true,
+            previousPosition: true,
+            observedAt: true,
+            payload: true,
+          },
+        })
+      : [],
+    professional
+      ? tx.seoCompetitor.findMany({
+          where: { ...where, status: "active" },
+          select: { domain: true, country: true, language: true },
+          take: 100,
+        })
+      : [],
+    professional
+      ? tx.seoContentBrief.groupBy({
+          by: ["planStatus"],
+          where,
+          _count: true,
+          orderBy: { planStatus: "asc" },
+        })
+      : [],
     tx.seoStrategyGoal.count({
       where: {
         ...tenant,
         status: "active",
+        metric: { notIn: restrictedMetrics },
         OR: [{ websiteId }, { websiteId: null }],
       },
     }),

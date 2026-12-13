@@ -1,3 +1,5 @@
+import { entitlementsFor, type Entitlements } from "../../platform/entitlements/entitlements.ts";
+import { researchEvidenceDays } from "./seo-licensing.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import { scoped } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
@@ -57,7 +59,7 @@ export async function seoIdentity(
   provider = DEFAULT_SEO_PROVIDER,
   forWrite = false,
 ) {
-  await requireSeoAccess(tx, scope, forWrite ? SEO_MANAGE : SEO_READ);
+  const entitlement = await requireSeoAccess(tx, scope, forWrite ? SEO_MANAGE : SEO_READ);
   const site = await seoSite(tx, scope, websiteId);
   const binding = site.properties.find((p) => p.provider === provider);
   if (!binding) throw new DomainError("SEO_PROPERTY_NOT_LINKED", 404);
@@ -71,7 +73,7 @@ export async function seoIdentity(
     site,
     binding,
     identity,
-    settings: seoSettings.parse(site.intelligence?.settings ?? {}),
+    settings: licensedSeoRetention(seoSettings.parse(site.intelligence?.settings ?? {}), entitlement),
   };
 }
 
@@ -130,6 +132,11 @@ export function seoDailyRetentionCutoff(days: number, now = new Date()) {
   return new Date(+now - days * DAY_MS).toISOString().slice(0, 10);
 }
 
+function licensedSeoRetention(settings: ReturnType<typeof seoSettings.parse>, entitlement: Entitlements) {
+  const retentionDays = researchEvidenceDays(entitlement, settings.retentionDays);
+  return { ...settings, retentionDays, keywordRetentionDays: Math.min(settings.keywordRetentionDays, retentionDays) };
+}
+
 export async function purgeSeoHistory(
   tx: DbTx,
   scope: Scope,
@@ -140,7 +147,7 @@ export async function purgeSeoHistory(
   const config = await tx.seoWebsiteIntelligence.findUnique({
     where: { workspaceId_projectId_websiteId: where },
   });
-  const settings = seoSettings.parse(config?.settings ?? {});
+  const settings = licensedSeoRetention(seoSettings.parse(config?.settings ?? {}), await entitlementsFor(scope.workspaceId));
   const cutoff = new Date(+now - settings.retentionDays * DAY_MS);
   const keywordCutoff = new Date(+now - settings.keywordRetentionDays * DAY_MS);
   await tx.seoPerformanceDaily.deleteMany({

@@ -13,6 +13,7 @@ import {
   KeywordResourceState,
   keywordIntentLabel,
 } from "./keyword-ui";
+import { advancedViews } from "./advanced-labels";
 import { siteStrategyPath } from "./strategy-api";
 import {
   briefStatuses,
@@ -58,13 +59,29 @@ export function SeoContentStrategyPage() {
   );
 }
 
-function ContentWorkspace({ website, canManage }: SelectedWebsite) {
+export function SeoContentBriefingsPage() {
+  const { locale } = useWorkspace();
+  return (
+    <KeywordIntelWorkspace
+      title={advancedViews.briefs[locale]}
+      description={strategyText(locale)("contentDescription")}
+    >
+      {(selection) => <ContentWorkspace {...selection} initialTab="pipeline" />}
+    </KeywordIntelWorkspace>
+  );
+}
+
+function ContentWorkspace({
+  website,
+  canManage,
+  initialTab = "opportunities",
+}: SelectedWebsite & { initialTab?: ContentTab }) {
   const { project, locale } = useWorkspace();
   const t = strategyText(locale);
   const c = contentText(locale);
   const linkedBrief = useSearchParams()?.get("brief") ?? null;
   const [tab, setTab] = useState<ContentTab>(
-    linkedBrief ? "pipeline" : "opportunities",
+    linkedBrief ? "pipeline" : initialTab,
   );
   const [filters, setFilters] = useState({ query: "", status: "", locale: "" });
   const [offset, setOffset] = useState(0);

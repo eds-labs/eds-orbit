@@ -108,8 +108,19 @@ describe.skipIf(!enabled)(
       defaultClientId: client,
     });
 
-    async function rpc(method: string, params: Json, bearer = token) {
-      const response = await gateway.inject({
+    const startGateway = () =>
+      buildMcpServer({
+        cimdFetch,
+        jwksUrl: `http://127.0.0.1:${(api.server.address() as { port: number }).port}/api/auth/jwks`,
+      });
+
+    async function rpc(
+      method: string,
+      params: Json,
+      bearer = token,
+      connection = gateway,
+    ) {
+      const response = await connection.inject({
         method: "POST",
         url: "/mcp",
         headers: {
@@ -141,14 +152,20 @@ describe.skipIf(!enabled)(
       expect(response.statusCode).toBe(200);
       return response.json() as Json;
     }
-    const call = (name: string, args: Json = {}, bearer = token) =>
+    const call = (
+      name: string,
+      args: Json = {},
+      bearer = token,
+      connection = gateway,
+    ) =>
       rpc(
         "tools/call",
         { name, arguments: { projectId: project.projectId, ...args } },
         bearer,
+        connection,
       );
-    const listing = async () =>
-      (await rpc("tools/list", {})).result.tools as Json[];
+    const listing = async (connection = gateway) =>
+      (await rpc("tools/list", {}, token, connection)).result.tools as Json[];
     const setEnabled = (value: boolean) =>
       project.run((tx) =>
         tx.projectModule.updateMany({
@@ -195,7 +212,12 @@ describe.skipIf(!enabled)(
           if (url.endsWith("/webmasters/v3/sites"))
             return Response.json({
               siteEntry: propertyListed
-                ? [{ siteUrl: "sc-domain:familyplan.example.invalid", permissionLevel: "siteOwner" }]
+                ? [
+                    {
+                      siteUrl: "sc-domain:familyplan.example.invalid",
+                      permissionLevel: "siteOwner",
+                    },
+                  ]
                 : [],
             });
           if (url.endsWith("/searchAnalytics/query")) {
@@ -254,10 +276,7 @@ describe.skipIf(!enabled)(
       config = loadConfig();
       api = await buildServer(undefined, { cimdFetch });
       await api.listen({ port: 0, host: "127.0.0.1" });
-      gateway = await buildMcpServer({
-        cimdFetch,
-        jwksUrl: `http://127.0.0.1:${(api.server.address() as { port: number }).port}/api/auth/jwks`,
-      });
+      gateway = await startGateway();
       project = await createAdsProject({
         app: api,
         enabled: false,
@@ -355,9 +374,82 @@ describe.skipIf(!enabled)(
       }
     });
 
+    it("publishes Advanced evidence metadata with SEO consent and withholds paid proposals", async () => {
+      // Exercise a fresh gateway so these calls have their own production-sized rate bucket.
+      const connection = await startGateway();
+      try {
+        const tools = await listing(connection);
+        for (const name of [
+          "seo_advanced_insights",
+          "seo_advanced_backlink_summary",
+          "seo_advanced_research_history",
+          "seo_geo_platforms",
+          "seo_geo_prompts",
+        ]) {
+          const tool = tools.find((item) => item.name === name);
+          expect(tool?._meta.securitySchemes, name).toEqual([
+            { type: "oauth2", scopes: ["orbit:read", "orbit:seo.read"] },
+          ]);
+          const denied = await call(
+            name,
+            { websiteId },
+            limitedToken,
+            connection,
+          );
+          expect(denied.result.structuredContent.code).toBe(
+            "INSUFFICIENT_SCOPE",
+          );
+          const foreign = await call(
+            name,
+            { websiteId: foreignWebsiteId },
+            token,
+            connection,
+          );
+          expect(foreign.result.isError).toBeTruthy();
+        }
+        const backlinkSummary = await call(
+          "seo_advanced_backlink_summary",
+          { websiteId },
+          token,
+          connection,
+        );
+        expect(backlinkSummary.result.structuredContent.result).toEqual({
+          items: [],
+          total: 0,
+          nextOffset: null,
+        });
+        const platforms = await call(
+          "seo_geo_platforms",
+          { websiteId },
+          token,
+          connection,
+        );
+        expect(platforms.result.structuredContent.result).toMatchObject({
+          platforms: expect.arrayContaining([
+            expect.objectContaining({ id: "chatgpt_search", supported: true }),
+            expect.objectContaining({ id: "perplexity", supported: false }),
+          ]),
+        });
+        expect(
+          tools.find(({ name }) => name === "seo_advanced_geo_sample_propose"),
+        ).toBeUndefined();
+        expect(
+          tools.find(({ name }) => name === "seo_advanced_backlinks_propose"),
+        ).toBeUndefined();
+      } finally {
+        await connection.close();
+      }
+    });
+
     it("reads AP03 strategy and content under SEO-only consent", async () => {
       const tools = await listing();
-      for (const name of ["seo_strategy_goals_list", "seo_strategy_measures_list", "seo_strategy_reports_list", "seo_content_briefs_list", "seo_organic_analytics"]) {
+      for (const name of [
+        "seo_strategy_goals_list",
+        "seo_strategy_measures_list",
+        "seo_strategy_reports_list",
+        "seo_content_briefs_list",
+        "seo_organic_analytics",
+      ]) {
         const tool = tools.find((item) => item.name === name);
         expect(tool?._meta.securitySchemes, name).toEqual([
           { type: "oauth2", scopes: ["orbit:read", "orbit:seo.read"] },
@@ -369,9 +461,17 @@ describe.skipIf(!enabled)(
         expect(foreign.result.isError).toBeTruthy();
       }
       const result = await call("seo_strategy_goals_list", { websiteId });
-      expect(result.result.structuredContent.result).toMatchObject({ items: [] });
-      expect(tools.find(({ name }) => name === "seo_content_cms_handoff_propose")).toBeUndefined();
-      expect(tools.find(({ name }) => name === "seo_strategy_measure_create_propose")).toBeUndefined();
+      expect(result.result.structuredContent.result).toMatchObject({
+        items: [],
+      });
+      expect(
+        tools.find(({ name }) => name === "seo_content_cms_handoff_propose"),
+      ).toBeUndefined();
+      expect(
+        tools.find(
+          ({ name }) => name === "seo_strategy_measure_create_propose",
+        ),
+      ).toBeUndefined();
     });
 
     it("discovers saved-data reads and enforces project, website and consent at the gateway", async () => {
@@ -385,9 +485,13 @@ describe.skipIf(!enabled)(
         expect(tool.inputSchema.required, name).toEqual(
           expect.arrayContaining(["projectId", "websiteId"]),
         );
-        const args = name.endsWith("_get") || name.endsWith("_status") && name.startsWith("seo_competitive")
-          ? { id: randomUUID() }
-          : name === "seo_content_inventory_page" ? { url: "https://example.org/" } : {};
+        const args =
+          name.endsWith("_get") ||
+          (name.endsWith("_status") && name.startsWith("seo_competitive"))
+            ? { id: randomUUID() }
+            : name === "seo_content_inventory_page"
+              ? { url: "https://example.org/" }
+              : {};
         expect((await call(name, args)).result.isError, name).toBeTruthy();
         const denied = await call(name, { websiteId, ...args }, limitedToken);
         expect(denied.result.structuredContent.code, name).toBe(
@@ -674,7 +778,11 @@ describe.skipIf(!enabled)(
 
     it("returns saved visibility only while Google confirms access to the assigned property", async () => {
       const provider = "google-search-console";
-      const identity = { workspaceId: project.workspaceId, projectId: project.projectId, websiteId };
+      const identity = {
+        workspaceId: project.workspaceId,
+        projectId: project.projectId,
+        websiteId,
+      };
       const strategy = await project.run(async (tx) => {
         const { bindingId } = await tx.seoWebsiteProperty.findFirstOrThrow({
           where: { ...identity, provider },
@@ -695,16 +803,31 @@ describe.skipIf(!enabled)(
             key: "2026-11-01:2026-11-28",
             fetchedAt: new Date(),
             value: [
-              { keys: ["synthetic visibility"], clicks: 4, impressions: 9, position: 11 },
-              { keys: ["unmapped synthetic private query"], clicks: 5, impressions: 10, position: 8 },
+              {
+                keys: ["synthetic visibility"],
+                clicks: 4,
+                impressions: 9,
+                position: 11,
+              },
+              {
+                keys: ["unmapped synthetic private query"],
+                clicks: 5,
+                impressions: 10,
+                position: 8,
+              },
             ],
           },
         });
-        return saveKeyword(tx, project.owner, websiteId, keywordEntry.parse({
-          keyword: "synthetic visibility",
-          country: "DE",
-          language: "de",
-        }));
+        return saveKeyword(
+          tx,
+          project.owner,
+          websiteId,
+          keywordEntry.parse({
+            keyword: "synthetic visibility",
+            country: "DE",
+            language: "de",
+          }),
+        );
       });
       const requestsBefore = googleRequests.length;
       const reads = [
@@ -712,10 +835,12 @@ describe.skipIf(!enabled)(
         ["seo_keyword_record_get", { websiteId, id: strategy.id }],
         ["seo_keyword_opportunities", { websiteId }],
       ] as const;
-      async function keyword(name: typeof reads[number][0], args: Json) {
+      async function keyword(name: (typeof reads)[number][0], args: Json) {
         const response = (await call(name, args)).result;
         expect(response.isError).toBeFalsy();
-        expect(JSON.stringify(response.structuredContent)).not.toContain("unmapped synthetic private query");
+        expect(JSON.stringify(response.structuredContent)).not.toContain(
+          "unmapped synthetic private query",
+        );
         const result = response.structuredContent.result;
         return name === "seo_keyword_record_get" ? result : result.items[0];
       }
@@ -746,7 +871,12 @@ describe.skipIf(!enabled)(
       }
       const requests = googleRequests.slice(requestsBefore);
       expect(requests.length).toBeGreaterThan(0);
-      expect(requests.every(({ method, url }) => method === "GET" && url.endsWith("/webmasters/v3/sites"))).toBe(true);
+      expect(
+        requests.every(
+          ({ method, url }) =>
+            method === "GET" && url.endsWith("/webmasters/v3/sites"),
+        ),
+      ).toBe(true);
     });
 
     it("rechecks authorization before releasing cached results or an in-flight provider response", async () => {

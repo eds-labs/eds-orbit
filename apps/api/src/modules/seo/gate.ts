@@ -10,6 +10,7 @@ import {
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
 import { authorize } from "../../platform/tenancy/permissions.ts";
 import { DomainError } from "../../shared.ts";
+import { assertSeoTier, type SeoTier } from "./seo-licensing.ts";
 import { SEO_MODULE_ID } from "./manifest.ts";
 
 export const seoSwitchedOn = () => loadConfig().ORBIT_SEO === "true";
@@ -18,6 +19,7 @@ export async function requireSeoAccess(
   tx: DbTx,
   scope: Scope,
   permission: PermissionDef,
+  tier: SeoTier = "basic",
 ) {
   authorize(moduleScope(scope, SEO_MODULE_ID), permission);
   try { await assertModuleEnabled(tx, scope, SEO_MODULE_ID); }
@@ -31,5 +33,6 @@ export async function requireSeoAccess(
   const entitlements = await entitlementsFor(scope.workspaceId);
   if (!entitled(entitlements, { module: SEO_MODULE_ID }))
     throw new DomainError("SEO_ENTITLEMENT_REQUIRED", 403);
+  assertSeoTier(entitlements, tier);
   return entitlements;
 }

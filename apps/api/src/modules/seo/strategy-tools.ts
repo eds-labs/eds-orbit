@@ -207,7 +207,7 @@ export const strategyOperations = [
     validate: async (tx, scope, args) => {
       await validateMeasureCreate(tx, scope, args);
     },
-    run: createStrategyMeasure,
+    run: (tx, scope, input) => createStrategyMeasure(tx, scope, input),
   }),
   approvedOperation({
     ...write,

@@ -4,6 +4,7 @@ import { audit, DomainError } from "../../shared.ts";
 import { requireSeoAccess } from "./gate.ts";
 import { seoSite, seoTenant } from "./intelligence-store.ts";
 import type { SeoBudgetInput } from "./keyword-contract.ts";
+import { seoLicense } from "./seo-licensing.ts";
 import { SEO_MANAGE } from "./permissions.ts";
 
 const budgetLevels = ["organization", "project", "website"] as const;
@@ -53,6 +54,7 @@ async function budgetSnapshot(
         limit: budget?.limitMicros ?? null,
         reserved,
         settled,
+        geoSamples: usage?.geoSamples ?? 0,
       };
     }),
   );
@@ -64,11 +66,20 @@ export async function reserveKeywordBudget(
   websiteId: string,
   estimate: number,
   at: Date,
+  geoSample = false,
 ) {
   await lockBudgets(tx, scope);
   const month = monthOf(at);
   const amount = BigInt(estimate);
+  const rights = await requireSeoAccess(tx, scope, SEO_MANAGE, geoSample ? "advanced" : "professional");
+  const limits = seoLicense(rights).limits;
   const budgets = await budgetSnapshot(tx, scope, websiteId, month);
+  const organization = budgets.find(({ level }) => level === "organization")!;
+  if (limits.providerMonthlyMicros !== null &&
+    organization.reserved + organization.settled + amount > BigInt(limits.providerMonthlyMicros))
+    throw new DomainError("SEO_KEYWORD_BUDGET_LIMIT", 409);
+  if (geoSample && limits.geoSamplesPerMonth !== null && organization.geoSamples >= limits.geoSamplesPerMonth)
+    throw new DomainError("SEO_GEO_SAMPLE_LIMIT", 409);
   if (budgets.some(({ level, limit }) => level !== "website" && limit === null))
     throw new DomainError("SEO_KEYWORD_BUDGET_REQUIRED", 409);
   if (
@@ -90,7 +101,8 @@ export async function reserveKeywordBudget(
   });
   if (recent >= 10)
     throw new DomainError("SEO_KEYWORD_PROVIDER_RATE_LIMIT", 429);
-  for (const { key } of budgets) {
+  for (const { key, level } of budgets) {
+    const increment = geoSample && level === "organization" ? 1 : 0;
     await tx.seoKeywordBudgetMonth.upsert({
       where: {
         workspaceId_scopeKey_month: {
@@ -99,8 +111,8 @@ export async function reserveKeywordBudget(
           month,
         },
       },
-      create: { ...key, month, reservedMicros: amount },
-      update: { reservedMicros: { increment: amount } },
+      create: { ...key, month, reservedMicros: amount, geoSamples: increment },
+      update: { reservedMicros: { increment: amount }, geoSamples: { increment } },
     });
   }
   return month;

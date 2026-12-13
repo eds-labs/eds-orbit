@@ -1,5 +1,10 @@
 import {
   BookOpenCheck,
+  ExternalLink,
+  Sparkles,
+  Star,
+  Settings,
+  ShieldCheck,
   CalendarClock,
   ChartColumnIncreasing,
   NotebookPen,
@@ -42,24 +47,30 @@ import {
   SeoSitemapsPage,
 } from "./search-reports";
 import { SeoSettingsPage } from "./settings";
-import { SeoKeywordManagementPage } from "./keyword-management";
+import {
+  SeoKeywordFavoritesPage,
+  SeoKeywordManagementPage,
+} from "./keyword-management";
 import { SeoKeywordResearchPage } from "./keyword-research";
 import {
   SeoKeywordCostsPage,
   SeoKeywordProvidersPage,
 } from "./keyword-operations";
 import { SeoKeywordTrendsPage } from "./keyword-trends";
-import { keywordViews, seoSections } from "./keyword-labels";
+import { keywordViews } from "./keyword-labels";
 import { SeoGoalsPage } from "./strategy-goals";
-import { SeoContentStrategyPage } from "./strategy-content";
+import {
+  SeoContentBriefingsPage,
+  SeoContentStrategyPage,
+} from "./strategy-content";
 import { SeoAnalyticsPage } from "./strategy-analytics";
 import { SeoMeasuresPage } from "./strategy-measures";
 import { SeoAutomationPage } from "./strategy-automation";
 import { seoDashboardContributions } from "./dashboard-widgets";
 import { seoStrategyActionRequests } from "./strategy-approvals";
-import { strategyNav, strategyViews } from "./strategy-labels";
+import { strategyViews } from "./strategy-labels";
 import { seoText } from "./labels";
-import { competitiveNav, competitiveViews } from "./competitive-labels";
+import { competitiveViews } from "./competitive-labels";
 import { SeoRankTrackingPage } from "./competitive-tracking";
 import {
   SeoCompetitiveGapsPage,
@@ -71,6 +82,15 @@ import {
   SeoCompetitiveInventoryPage,
   SeoCompetitiveRecommendationsPage,
 } from "./competitive-content";
+
+import { advancedViews, seoNavigation } from "./advanced-labels";
+import {
+  SeoAdvancedSettingsPage,
+  SeoEntitlementsPage,
+} from "./advanced-settings";
+import { SeoBacklinksPage } from "./advanced-backlinks";
+import { SeoGeoPage } from "./advanced-geo";
+import { SeoAdvancedInsightsPage } from "./advanced-insights";
 
 export const seoWeb: WebModule = {
   id: "seo",
@@ -85,7 +105,90 @@ export const seoWeb: WebModule = {
       key: "seo",
       path: "",
       component: SeoOverviewPage,
-      nav: { label: seoViews.overview, icon: ChartNoAxesCombined, order: 0 },
+      nav: {
+        label: advancedViews.dashboard,
+        icon: ChartNoAxesCombined,
+        order: 0,
+      },
+    },
+    {
+      key: "seo-favorites",
+      path: "favorites",
+      component: SeoKeywordFavoritesPage,
+      nav: { label: advancedViews.favorites, icon: Star, order: 1 },
+    },
+    {
+      key: "seo-backlinks",
+      path: "backlinks",
+      component: SeoBacklinksPage,
+      nav: {
+        label: advancedViews.backlinks,
+        icon: ExternalLink,
+        order: 124,
+        section: seoNavigation.visibility,
+      },
+    },
+    {
+      key: "seo-ai-visibility",
+      path: "ai-visibility",
+      component: SeoGeoPage,
+      nav: {
+        label: advancedViews.geo,
+        icon: Sparkles,
+        order: 125,
+        section: seoNavigation.visibility,
+      },
+    },
+    {
+      key: "seo-geo",
+      path: "geo",
+      component: SeoGeoPage,
+      navKey: "seo-ai-visibility",
+      title: advancedViews.geo,
+    },
+    {
+      key: "seo-content-briefings",
+      path: "content-briefings",
+      component: SeoContentBriefingsPage,
+      nav: {
+        label: advancedViews.briefs,
+        icon: FileText,
+        order: 203,
+        section: seoNavigation.content,
+      },
+    },
+    {
+      key: "seo-licensing",
+      path: "licensing",
+      component: SeoEntitlementsPage,
+      nav: {
+        label: advancedViews.licensing,
+        icon: ShieldCheck,
+        order: 503,
+        section: seoNavigation.settings,
+      },
+    },
+    {
+      key: "seo-settings",
+      path: "settings",
+      component: SeoAdvancedSettingsPage,
+      nav: {
+        label: advancedViews.settings,
+        icon: Settings,
+        order: 500,
+        section: seoNavigation.settings,
+      },
+    },
+    {
+      key: "seo-advanced-insights",
+      path: "advanced-insights",
+      component: SeoAdvancedInsightsPage,
+      nav: {
+        label: advancedViews.insights,
+        icon: ListChecks,
+        order: 406,
+        section: seoNavigation.measures,
+      },
     },
     {
       key: "seo-goals",
@@ -94,8 +197,8 @@ export const seoWeb: WebModule = {
       nav: {
         label: strategyViews.goals,
         icon: Target,
-        order: 11,
-        section: strategyNav,
+        order: 403,
+        section: seoNavigation.measures,
       },
     },
     {
@@ -105,8 +208,8 @@ export const seoWeb: WebModule = {
       nav: {
         label: strategyViews.content,
         icon: NotebookPen,
-        order: 12,
-        section: strategyNav,
+        order: 202,
+        section: seoNavigation.content,
       },
     },
     {
@@ -116,8 +219,8 @@ export const seoWeb: WebModule = {
       nav: {
         label: strategyViews.analytics,
         icon: ChartColumnIncreasing,
-        order: 13,
-        section: strategyNav,
+        order: 127,
+        section: seoNavigation.visibility,
       },
     },
     {
@@ -127,8 +230,8 @@ export const seoWeb: WebModule = {
       nav: {
         label: strategyViews.measures,
         icon: ClipboardCheck,
-        order: 14,
-        section: strategyNav,
+        order: 404,
+        section: seoNavigation.measures,
       },
     },
     {
@@ -138,8 +241,8 @@ export const seoWeb: WebModule = {
       nav: {
         label: strategyViews.automation,
         icon: CalendarClock,
-        order: 15,
-        section: strategyNav,
+        order: 504,
+        section: seoNavigation.settings,
       },
     },
     {
@@ -149,8 +252,8 @@ export const seoWeb: WebModule = {
       nav: {
         label: keywordViews.research,
         icon: KeyRound,
-        order: 2,
-        section: seoSections.keywords,
+        order: 101,
+        section: seoNavigation.research,
       },
     },
     {
@@ -160,8 +263,8 @@ export const seoWeb: WebModule = {
       nav: {
         label: keywordViews.management,
         icon: BookOpenCheck,
-        order: 4,
-        section: seoSections.keywords,
+        order: 102,
+        section: seoNavigation.research,
       },
     },
     {
@@ -171,8 +274,8 @@ export const seoWeb: WebModule = {
       nav: {
         label: keywordViews.trends,
         icon: TrendingUp,
-        order: 6,
-        section: seoSections.keywords,
+        order: 103,
+        section: seoNavigation.research,
       },
     },
     {
@@ -182,8 +285,8 @@ export const seoWeb: WebModule = {
       nav: {
         label: competitiveViews.tracking,
         icon: ChartNoAxesColumnIncreasing,
-        order: 31,
-        section: competitiveNav,
+        order: 122,
+        section: seoNavigation.visibility,
       },
     },
     {
@@ -193,8 +296,8 @@ export const seoWeb: WebModule = {
       nav: {
         label: competitiveViews.serp,
         icon: Telescope,
-        order: 32,
-        section: competitiveNav,
+        order: 128,
+        section: seoNavigation.visibility,
       },
     },
     {
@@ -204,8 +307,8 @@ export const seoWeb: WebModule = {
       nav: {
         label: competitiveViews.competitors,
         icon: UsersRound,
-        order: 33,
-        section: competitiveNav,
+        order: 123,
+        section: seoNavigation.visibility,
       },
     },
     {
@@ -215,8 +318,8 @@ export const seoWeb: WebModule = {
       nav: {
         label: competitiveViews.gaps,
         icon: ScanLine,
-        order: 34,
-        section: competitiveNav,
+        order: 129,
+        section: seoNavigation.visibility,
       },
     },
     {
@@ -226,8 +329,8 @@ export const seoWeb: WebModule = {
       nav: {
         label: competitiveViews.clusters,
         icon: Network,
-        order: 7,
-        section: seoSections.keywords,
+        order: 104,
+        section: seoNavigation.research,
       },
     },
     {
@@ -237,8 +340,8 @@ export const seoWeb: WebModule = {
       nav: {
         label: competitiveViews.inventory,
         icon: LayoutList,
-        order: 61,
-        section: seoSections.optimization,
+        order: 201,
+        section: seoNavigation.content,
       },
     },
     {
@@ -248,8 +351,8 @@ export const seoWeb: WebModule = {
       nav: {
         label: competitiveViews.recommendations,
         icon: ListFilter,
-        order: 71,
-        section: seoSections.optimization,
+        order: 402,
+        section: seoNavigation.measures,
       },
     },
     {
@@ -259,8 +362,8 @@ export const seoWeb: WebModule = {
       nav: {
         label: seoViews.search_performance,
         icon: Search,
-        order: 10,
-        section: seoSections.search,
+        order: 121,
+        section: seoNavigation.visibility,
       },
     },
     {
@@ -268,10 +371,10 @@ export const seoWeb: WebModule = {
       path: "keywords",
       component: SeoKeywordsPage,
       nav: {
-        label: seoViews.keywords,
+        label: { en: "Search queries", de: "Suchanfragen" },
         icon: FileSearch,
-        order: 20,
-        section: seoSections.search,
+        order: 130,
+        section: seoNavigation.visibility,
       },
     },
     {
@@ -279,10 +382,10 @@ export const seoWeb: WebModule = {
       path: "pages",
       component: SeoPagesPage,
       nav: {
-        label: seoViews.pages,
+        label: { en: "Page performance", de: "Seitenleistung" },
         icon: Files,
-        order: 30,
-        section: seoSections.search,
+        order: 131,
+        section: seoNavigation.visibility,
       },
     },
     {
@@ -292,8 +395,8 @@ export const seoWeb: WebModule = {
       nav: {
         label: seoViews.indexing,
         icon: ClipboardCheck,
-        order: 40,
-        section: seoSections.optimization,
+        order: 302,
+        section: seoNavigation.technical,
       },
     },
     {
@@ -303,8 +406,8 @@ export const seoWeb: WebModule = {
       nav: {
         label: seoViews.sitemaps,
         icon: Waypoints,
-        order: 50,
-        section: seoSections.optimization,
+        order: 303,
+        section: seoNavigation.technical,
       },
     },
     {
@@ -314,8 +417,8 @@ export const seoWeb: WebModule = {
       nav: {
         label: seoViews.audit,
         icon: ScanSearch,
-        order: 60,
-        section: seoSections.optimization,
+        order: 301,
+        section: seoNavigation.technical,
       },
     },
     {
@@ -325,8 +428,8 @@ export const seoWeb: WebModule = {
       nav: {
         label: seoViews.recommendations,
         icon: ListChecks,
-        order: 70,
-        section: seoSections.optimization,
+        order: 401,
+        section: seoNavigation.measures,
       },
     },
     {
@@ -336,8 +439,8 @@ export const seoWeb: WebModule = {
       nav: {
         label: seoViews.reports,
         icon: FileText,
-        order: 80,
-        section: seoSections.operations,
+        order: 405,
+        section: seoNavigation.measures,
       },
     },
     {
@@ -347,8 +450,8 @@ export const seoWeb: WebModule = {
       nav: {
         label: keywordViews.providers,
         icon: Plug,
-        order: 90,
-        section: seoSections.operations,
+        order: 501,
+        section: seoNavigation.settings,
       },
     },
     {
@@ -358,12 +461,23 @@ export const seoWeb: WebModule = {
       nav: {
         label: keywordViews.costs,
         icon: CircleDollarSign,
-        order: 100,
-        section: seoSections.operations,
+        order: 502,
+        section: seoNavigation.settings,
       },
     },
   ],
   integrations: [
+    {
+      id: "licensing",
+      label: advancedViews.licensing,
+      description: {
+        en: "Review the active SEO plan and its effective project limits.",
+        de: "Prüfe den aktiven SEO-Tarif und die wirksamen Projektlimits.",
+      },
+      order: 20,
+      ownHead: true,
+      component: SeoEntitlementsPage,
+    },
     {
       id: "search-console",
       label: { en: seoText("en").manage, de: seoText("de").manage },

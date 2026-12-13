@@ -1,3 +1,5 @@
+import { advancedSeoCapabilities } from "./advanced-contract.ts";
+import { seoLicense } from "./seo-licensing.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
@@ -83,7 +85,7 @@ export async function listKeywordProviders(
   scope: Scope,
   websiteId: string,
 ) {
-  await requireSeoAccess(tx, scope, SEO_MANAGE);
+  const license = seoLicense(await requireSeoAccess(tx, scope, SEO_MANAGE));
   const site = await seoSite(tx, scope, websiteId);
   const connection = await dataConnection(tx, scope);
   const gsc = site.properties.some(
@@ -104,8 +106,9 @@ export async function listKeywordProviders(
           true,
         connected: Boolean(connection),
         capabilities: [
-          ...seoKeywordOperations,
-          ...(seoCompetitiveProvider(DATAFORSEO)?.capabilities ?? []),
+          ...(license.professional ? seoKeywordOperations : []),
+          ...(license.professional ? seoCompetitiveProvider(DATAFORSEO)?.capabilities ?? [] : []),
+          ...(license.advanced ? advancedSeoCapabilities : []),
         ],
         markets: Object.entries(dataForSeoMarkets).map(
           ([country, { languages }]) => ({ country, languages }),

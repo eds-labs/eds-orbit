@@ -38,6 +38,9 @@ import { strategyAssessmentJob, strategyOperations, strategyReadTools } from "./
 import { strategyMeasureLink } from "./strategy-work.ts";
 
 
+import { advancedReadTools, advancedResearchOperations } from "./advanced-tools.ts";
+import { advancedGeoReadTools, advancedGeoOperations } from "./advanced-geo-tools.ts";
+
 const seoOperations = [
   ...seoIntelligenceOperations,
   ...seoKeywordOperations,
@@ -46,6 +49,8 @@ const seoOperations = [
   ...strategyAnalyticsOperations,
   ...strategyContentOperations,
   ...strategyOperations,
+  ...advancedResearchOperations,
+  ...advancedGeoOperations,
 ];
 
 export const seoContributions: ModuleContributions = {
@@ -85,6 +90,8 @@ export const seoContributions: ModuleContributions = {
     ...strategyAnalyticsReadTools,
     ...strategyContentTools,
     ...strategyReadTools,
+    ...advancedReadTools,
+    ...advancedGeoReadTools,
     ...seoOperations.map((operation) => operation.tool),
   ],
   actionTypes: {

@@ -7,6 +7,7 @@ import { useWorkspace } from "@/components/workspace-context";
 import { collectionPath, patch, post, useResource } from "@/lib/api";
 import { useShell } from "@/platform/shell/shell-context";
 import { AppLink } from "@/platform/ui/app-link";
+import { AdvancedPromptChoice, useSeoEntitlements } from "./advanced-ui";
 import { keywordIntelligencePath, type KeywordList } from "./keyword-api";
 import {
   dateLabel,
@@ -15,10 +16,12 @@ import {
   numberLabel,
 } from "./keyword-ui";
 import {
+  advancedMetrics,
   conversionMetrics,
   measureKinds,
   measureStatuses,
   metrics,
+  professionalMetrics,
   seoAnalyticsPath,
   strategyPath,
   type ConversionMapping,
@@ -630,6 +633,7 @@ function AssessmentEditor({
   const [dirty, setDirty] = useState(false);
   const [validation, setValidation] = useState<string | null>(null);
   const change = useStrategyMutation();
+  const { license } = useSeoEntitlements();
   const conversion = conversionMetrics.find((item) => item === metric);
   const mappingPath =
     conversion || metric === "conversion_rate"
@@ -657,6 +661,7 @@ function AssessmentEditor({
             const afterStart = formValue(data, "afterStart");
             const afterEnd = formValue(data, "afterEnd");
             const mapping = formValue(data, "conversionMappingId");
+            const geoPromptId = formValue(data, "geoPromptId");
             if (
               beforeStart > beforeEnd ||
               beforeEnd >= afterStart ||
@@ -682,6 +687,7 @@ function AssessmentEditor({
                   afterStart,
                   afterEnd,
                   ...(mapping ? { conversionMappingId: mapping } : {}),
+                  ...(geoPromptId ? { geoPromptId } : {}),
                 }),
               )
               .then((result) => {
@@ -697,12 +703,23 @@ function AssessmentEditor({
                 setMetric(event.currentTarget.value as StrategyMetric)
               }
             >
-              {metrics.map((value) => (
-                <option key={value} value={value}>
-                  {t(value)}
-                </option>
-              ))}
+              {metrics
+                .filter(
+                  (value) =>
+                    (license?.professional ||
+                      !professionalMetrics.some((item) => item === value)) &&
+                    (license?.advanced ||
+                      !advancedMetrics.some((item) => item === value)),
+                )
+                .map((value) => (
+                  <option key={value} value={value}>
+                    {t(value)}
+                  </option>
+                ))}
             </StrategySelect>
+            {metric === "ai_citation_share" && (
+              <AdvancedPromptChoice websiteId={websiteId} />
+            )}
             {mappingPath && (
               <StrategySelect
                 key={metric}

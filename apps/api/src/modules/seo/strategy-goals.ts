@@ -1,3 +1,9 @@
+import {
+  advancedSeoMetrics,
+  isAdvancedSeoMetric,
+} from "./advanced-contract.ts";
+import { activeAdvancedPrompt } from "./advanced-evidence.ts";
+import { seoLicense } from "./seo-licensing.ts";
 import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { projectMembership } from "../../platform/tenancy/member-scope.ts";
@@ -8,6 +14,8 @@ import { SEO_MANAGE, SEO_READ } from "./permissions.ts";
 import { seoPageUrl } from "./recommendation-rules.ts";
 import {
   strategyMetric,
+  strategyMetricTier,
+  rankStrategyMetrics,
   type GoalCreate,
   type GoalPatch,
 } from "./strategy-contract.ts";
@@ -57,7 +65,8 @@ function validateGoalNumbers(
     throw new DomainError("SEO_GOAL_TARGET_INVALID", 422);
   if (
     (metric === "visibility" && Math.max(baseline, target) > 100) ||
-    (metric === "conversion_rate" && Math.max(baseline, target) > 100)
+    (["conversion_rate", "ai_citation_share"].includes(metric) &&
+      Math.max(baseline, target) > 100)
   )
     throw new DomainError("SEO_GOAL_TARGET_INVALID", 422);
 }
@@ -67,8 +76,21 @@ export async function validateGoalCreate(
   scope: Scope,
   input: GoalCreate,
 ) {
-  await requireSeoAccess(tx, scope, SEO_MANAGE);
+  await requireSeoAccess(
+    tx,
+    scope,
+    SEO_MANAGE,
+    strategyMetricTier(input.metric),
+  );
   validateGoalNumbers(input);
+  if (
+    (isAdvancedSeoMetric(input.metric) &&
+      (input.scopeKind !== "website" || !input.websiteId)) ||
+    Boolean(input.geoPromptId) !== (input.metric === "ai_citation_share")
+  )
+    throw new DomainError("SEO_GOAL_METRIC_SCOPE_UNSUPPORTED", 422);
+  if (input.geoPromptId && input.websiteId)
+    await activeAdvancedPrompt(tx, scope, input.websiteId, input.geoPromptId);
   const {
     websiteId,
     keywordId,
@@ -169,6 +191,7 @@ export async function createStrategyGoal(
       marketKey: data.marketKey ?? null,
       landingUrl: data.landingUrl ?? null,
       conversionMappingId: data.conversionMappingId ?? null,
+      geoPromptId: data.geoPromptId ?? null,
     },
   });
   if (existing) throw new DomainError("SEO_GOAL_ALREADY_EXISTS", 409);
@@ -227,6 +250,12 @@ export async function patchStrategyGoal(
 ) {
   await requireSeoAccess(tx, scope, SEO_MANAGE);
   const current = await strategyGoal(tx, scope, id);
+  await requireSeoAccess(
+    tx,
+    scope,
+    SEO_MANAGE,
+    strategyMetricTier(current.metric),
+  );
   validateGoalNumbers({
     ...current,
     metric: strategyMetric.parse(current.metric),
@@ -254,11 +283,18 @@ export async function listStrategyGoals(
   scope: Scope,
   websiteId?: string,
 ) {
-  await requireSeoAccess(tx, scope, SEO_READ);
+  const { advanced, professional } = seoLicense(
+    await requireSeoAccess(tx, scope, SEO_READ),
+  );
+  const restrictedMetrics = [
+    ...(advanced ? [] : advancedSeoMetrics),
+    ...(professional ? [] : rankStrategyMetrics),
+  ];
   if (websiteId) await seoSite(tx, scope, websiteId);
   const rows = await tx.seoStrategyGoal.findMany({
     where: {
       ...seoTenant(scope),
+      metric: { notIn: restrictedMetrics },
       OR: [{ websiteId: null }, { websiteId, website: { archivedAt: null } }],
     },
     orderBy: [{ status: "asc" }, { updatedAt: "desc" }, { id: "asc" }],
@@ -289,12 +325,24 @@ async function measureGoal(scope: Scope, goal: Goal): Promise<StrategyReading> {
 export async function readStrategyGoal(scope: Scope, id: string) {
   const goal = await scoped(scope.workspaceId, scope.projectId, async (tx) => {
     await requireSeoAccess(tx, scope, SEO_READ);
-    return strategyGoal(tx, scope, id);
+    const latest = await strategyGoal(tx, scope, id);
+    await requireSeoAccess(
+      tx,
+      scope,
+      SEO_READ,
+      strategyMetricTier(latest.metric),
+    );
+    return latest;
   });
   const evidence = await measureGoal(scope, goal);
   return scoped(scope.workspaceId, scope.projectId, async (tx) => {
-    await requireSeoAccess(tx, scope, SEO_READ);
     const latest = await strategyGoal(tx, scope, id);
+    await requireSeoAccess(
+      tx,
+      scope,
+      SEO_READ,
+      strategyMetricTier(latest.metric),
+    );
     if (hash(latest) !== hash(goal))
       throw new DomainError("SEO_GOAL_CHANGED", 409);
     return { goal: strategyGoalView(latest, evidence) };

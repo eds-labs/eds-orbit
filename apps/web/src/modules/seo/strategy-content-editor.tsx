@@ -40,6 +40,7 @@ export function BriefEditor({
   websiteId,
   brief,
   opportunity,
+  template,
   onClose,
   onSaved,
 }: {
@@ -47,6 +48,7 @@ export function BriefEditor({
   websiteId: string;
   brief?: Brief;
   opportunity?: ContentOpportunity;
+  template?: BriefDocument;
   onClose: () => void;
   onSaved: (brief: Brief) => void;
 }) {
@@ -54,12 +56,12 @@ export function BriefEditor({
   const t = strategyText(locale);
   const c = contentText(locale);
   const [kind, setKind] = useState<BriefDocument["kind"]>(
-    brief?.document.kind ?? opportunity?.kind ?? "blog",
+    brief?.document.kind ?? template?.kind ?? opportunity?.kind ?? "blog",
   );
   const [dirty, setDirty] = useState(false);
   const [validation, setValidation] = useState("");
   const change = useStrategyMutation();
-  const initial = brief?.document;
+  const initial = brief?.document ?? template;
   const seed = initial ?? opportunity;
   const path = keywordIntelligencePath(project.id, websiteId, "/clusters");
   const clusters = useResource<{ items: KeywordCluster[] }>(path);

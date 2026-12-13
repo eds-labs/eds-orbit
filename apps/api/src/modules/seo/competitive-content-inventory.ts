@@ -214,7 +214,7 @@ export async function collectContentInventory(
   proof?: KeywordVisibilityProof | null,
   options: { includeCms?: boolean } = {},
 ) {
-  await requireSeoAccess(tx, scope, SEO_READ);
+  await requireSeoAccess(tx, scope, SEO_READ, "professional");
   const site = await seoSite(tx, scope, websiteId);
   const where = { ...seoTenant(scope), websiteId };
   const settings = seoSettings.parse(site.intelligence?.settings ?? {});
@@ -466,7 +466,7 @@ export async function saveManualContentPage(
   websiteId: string,
   input: ManualContentPageInput,
 ) {
-  await requireSeoAccess(tx, scope, SEO_MANAGE);
+  await requireSeoAccess(tx, scope, SEO_MANAGE, "professional");
   const site = await seoSite(tx, scope, websiteId);
   const url = seoPageUrl(input.url, site.url);
   if (!url) throw new DomainError("SEO_CONTENT_PAGE_OUTSIDE_SITE", 400);

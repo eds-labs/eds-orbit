@@ -1,3 +1,6 @@
+import { entitlementsFor } from "../../platform/entitlements/entitlements.ts";
+import { seoLicense } from "./seo-licensing.ts";
+import { listAdvancedInsights } from "./advanced-insights.ts";
 import { z } from "zod";
 import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
@@ -46,6 +49,7 @@ const defaults: Record<AutomationKind, number> = {
   technical: 24,
   content: 168,
   measure_followup: 168,
+  advanced_insights: 168,
 };
 type Automation = NonNullable<
   Awaited<ReturnType<DbTx["seoStrategyAutomation"]["findFirst"]>>
@@ -76,10 +80,17 @@ export async function listStrategyAutomations(
   scope: Scope,
   websiteId?: string,
 ) {
-  await requireSeoAccess(tx, scope, SEO_READ);
+  const rights = await requireSeoAccess(tx, scope, SEO_READ, "professional");
   if (websiteId) await seoSite(tx, scope, websiteId);
   const items = await tx.seoStrategyAutomation.findMany({
-    where: { ...seoTenant(scope), websiteId, website: { archivedAt: null } },
+    where: {
+      ...seoTenant(scope),
+      websiteId,
+      website: { archivedAt: null },
+      ...(!seoLicense(rights).advanced
+        ? { kind: { not: "advanced_insights" } }
+        : {}),
+    },
     orderBy: [{ websiteId: "asc" }, { kind: "asc" }],
     take: 200,
   });
@@ -92,7 +103,14 @@ export async function putStrategyAutomation(
   input: AutomationPut,
   now = new Date(),
 ) {
-  await requireSeoAccess(tx, scope, SEO_MANAGE);
+  await requireSeoAccess(
+    tx,
+    scope,
+    SEO_MANAGE,
+    input.kind === "advanced_insights" && input.enabled
+      ? "advanced"
+      : "professional",
+  );
   await seoSite(tx, scope, input.websiteId);
   const key = {
     ...seoTenant(scope),
@@ -161,12 +179,15 @@ export async function listStrategyReports(
   scope: Scope,
   websiteId?: string,
 ) {
-  await requireSeoAccess(tx, scope, SEO_READ);
+  const rights = await requireSeoAccess(tx, scope, SEO_READ, "professional");
   if (websiteId) await seoSite(tx, scope, websiteId);
   const items = await tx.seoStrategyReport.findMany({
     where: {
       ...seoTenant(scope),
       websiteId,
+      ...(!seoLicense(rights).advanced
+        ? { kind: { not: "advanced_insights" } }
+        : {}),
       automation: { website: { archivedAt: null } },
     },
     orderBy: [{ generatedAt: "desc" }, { id: "desc" }],
@@ -179,10 +200,15 @@ export async function listStrategyReports(
 
 export const strategyScheduler: SchedulerContribution = {
   async sweep(tx, scope, at) {
+    const { advanced, professional } = seoLicense(
+      await entitlementsFor(scope.workspaceId),
+    );
+    if (!professional) return { queued: 0 };
     const due = await tx.seoStrategyAutomation.findMany({
       where: {
         ...seoTenant(scope),
         enabled: true,
+        ...(!advanced ? { kind: { not: "advanced_insights" } } : {}),
         nextRunAt: { lte: at },
         website: { archivedAt: null },
       },
@@ -220,10 +246,15 @@ export const strategyScheduler: SchedulerContribution = {
     return { queued };
   },
   async nextDueAt(tx, scope) {
+    const { advanced, professional } = seoLicense(
+      await entitlementsFor(scope.workspaceId),
+    );
+    if (!professional) return null;
     const next = await tx.seoStrategyAutomation.findFirst({
       where: {
         ...seoTenant(scope),
         enabled: true,
+        ...(!advanced ? { kind: { not: "advanced_insights" } } : {}),
         website: { archivedAt: null },
       },
       orderBy: { nextRunAt: "asc" },
@@ -261,7 +292,7 @@ async function dueMeasureItems(scope: Scope, row: Automation, slot: Date) {
   const summary: StrategyWidgetItem[] = [];
   const availableThrough = completedSearchDay(slot);
   const rows = await scoped(scope.workspaceId, scope.projectId, async (tx) => {
-    await requireSeoAccess(tx, scope, SEO_MANAGE);
+    await requireSeoAccess(tx, scope, SEO_MANAGE, "professional");
     return tx.seoStrategyMeasure.findMany({
       where: {
         ...seoTenant(scope),
@@ -369,6 +400,25 @@ async function generateReport(scope: Scope, row: Automation, slot: Date) {
         href: "/p/" + scope.projectId + "/seo/content?website=" + row.websiteId,
       }))
       .filter(({ value }) => value >= row.minimumImpact);
+  } else if (kind === "advanced_insights") {
+    const evidence = await scoped(scope.workspaceId, scope.projectId, (tx) =>
+      listAdvancedInsights(tx, scope, row.websiteId),
+    );
+    items = evidence.items
+      .filter(
+        (item) => item.opportunityScore >= row.minimumImpact && !item.measureId,
+      )
+      .slice(0, 8)
+      .map((item) => ({
+        label: item.title,
+        value: item.opportunityScore,
+        href:
+          "/p/" +
+          scope.projectId +
+          "/seo/recommendations?website=" +
+          row.websiteId,
+      }));
+    quality = evidence.items.length ? "limited" : "unavailable";
   } else if (kind === "measure_followup") {
     items = await dueMeasureItems(scope, row, slot);
   } else {
@@ -402,12 +452,20 @@ export const strategyAutomationJob: JobDef = {
     const payload = scheduledJob.parse(job);
     const actor = await currentSeoActor({ ...scope, userId: payload.actorId });
     const read = async (tx: DbTx) => {
-      await requireSeoAccess(tx, actor, SEO_MANAGE);
+      const rights = await requireSeoAccess(
+        tx,
+        actor,
+        SEO_MANAGE,
+        "professional",
+      );
       return tx.seoStrategyAutomation.findFirst({
         where: {
           ...seoTenant(actor),
           id: payload.resourceId,
           enabled: true,
+          ...(!seoLicense(rights).advanced
+            ? { kind: { not: "advanced_insights" } }
+            : {}),
           website: { archivedAt: null, project: { paused: false } },
         },
       });

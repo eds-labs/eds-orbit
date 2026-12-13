@@ -204,7 +204,7 @@ export const competitiveRoutes: RoutesContribution = ({ app, auth }) => {
     competitiveBase + "/markets",
     options(40),
     handle(SEO_READ, async (tx, scope, site) => {
-      await requireSeoAccess(tx, scope, SEO_READ);
+      await requireSeoAccess(tx, scope, SEO_READ, "professional");
       await seoSite(tx, scope, site);
       return {
         countries: Object.entries(dataForSeoSerpCountryCodes).map(

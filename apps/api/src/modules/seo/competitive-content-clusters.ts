@@ -358,7 +358,7 @@ export async function listClusterSuggestions(
   websiteId: string,
   query: { offset: number; limit: number },
 ) {
-  await requireSeoAccess(tx, scope, SEO_READ);
+  await requireSeoAccess(tx, scope, SEO_READ, "professional");
   const site = await seoSite(tx, scope, websiteId);
   const { items, coverage } = await currentSuggestions(
     tx,
@@ -379,7 +379,7 @@ export async function applyClusterSuggestion(
   websiteId: string,
   input: ClusterSuggestionApplication,
 ) {
-  await requireSeoAccess(tx, scope, SEO_MANAGE);
+  await requireSeoAccess(tx, scope, SEO_MANAGE, "professional");
   const site = await seoSite(tx, scope, websiteId);
   const where = { ...seoTenant(scope), websiteId };
   const ids = [...new Set(input.keywordIds)];
@@ -428,7 +428,7 @@ export async function applyAgentClusterProposal(
   websiteId: string,
   input: { clusterId: string; keywordIds: string[] },
 ) {
-  await requireSeoAccess(tx, scope, SEO_MANAGE);
+  await requireSeoAccess(tx, scope, SEO_MANAGE, "professional");
   await seoSite(tx, scope, websiteId);
   const where = { ...seoTenant(scope), websiteId };
   const ids = [...new Set(input.keywordIds)];

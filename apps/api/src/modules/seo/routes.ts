@@ -10,6 +10,9 @@ import { seoIntelligenceRoutes } from "./intelligence-routes.ts";
 import { competitiveContentRoutes } from "./competitive-content-routes.ts";
 import { strategyAnalyticsRoutes } from "./strategy-analytics-routes.ts";
 import { strategyContentRoutes } from "./strategy-content-routes.ts";
+import { advancedGeoRoutes } from "./advanced-geo-routes.ts";
+import { advancedBacklinkRoutes } from "./advanced-backlink-routes.ts";
+import { advancedSeoRoutes } from "./advanced-routes.ts";
 import { strategyRoutes } from "./strategy-routes.ts";
 import { competitiveRoutes } from "./competitive-routes.ts";
 import { keywordIntelligenceRoutes } from "./keyword-routes.ts";
@@ -72,6 +75,9 @@ export const seoRoutes: RoutesContribution = (context) => {
   strategyAnalyticsRoutes(context);
   strategyContentRoutes(context);
   strategyRoutes(context);
+  advancedSeoRoutes(context);
+  advancedBacklinkRoutes(context);
+  advancedGeoRoutes(context);
   const { app, auth } = context;
   const getScope = (req: Parameters<typeof scopeFor>[1], required = SEO_READ) =>
     scopeFor(

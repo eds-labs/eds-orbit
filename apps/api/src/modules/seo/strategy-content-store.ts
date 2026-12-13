@@ -122,7 +122,7 @@ export async function listContentBriefs(
   websiteId: string,
   query: z.output<typeof briefListQuery>,
 ) {
-  await requireSeoAccess(tx, scope, SEO_READ);
+  await requireSeoAccess(tx, scope, SEO_READ, "professional");
   await seoSite(tx, scope, websiteId);
   const where = filter(scope, websiteId);
   const capped = Boolean(query.query || query.locale);
@@ -186,7 +186,7 @@ export async function getContentBrief(
   briefId: string,
   options: { includeCms?: boolean } = {},
 ) {
-  await requireSeoAccess(tx, scope, SEO_READ);
+  await requireSeoAccess(tx, scope, SEO_READ, "professional");
   const site = await seoSite(tx, scope, websiteId);
   const row = await lookupBrief(tx, scope, websiteId, briefId);
   const revisions = await tx.seoContentBriefRevision.findMany({
@@ -247,7 +247,7 @@ export async function getContentBriefRevision(
   briefId: string,
   version: number,
 ) {
-  await requireSeoAccess(tx, scope, SEO_READ);
+  await requireSeoAccess(tx, scope, SEO_READ, "professional");
   await seoSite(tx, scope, websiteId);
   return revisionView(
     await lookupRevision(tx, scope, websiteId, briefId, version),
@@ -261,7 +261,7 @@ export async function getCurrentBriefRevision(
   briefId: string,
   version: number,
 ) {
-  await requireSeoAccess(tx, scope, SEO_MANAGE);
+  await requireSeoAccess(tx, scope, SEO_MANAGE, "professional");
   const site = await seoSite(tx, scope, websiteId);
   await tx.$queryRaw`SELECT id FROM "SeoContentBrief"
     WHERE "workspaceId" = ${scope.workspaceId}::uuid AND "projectId" = ${scope.projectId}::uuid
@@ -289,7 +289,7 @@ export async function createContentBrief(
   websiteId: string,
   input: z.output<typeof createBriefInput>,
 ) {
-  await requireSeoAccess(tx, scope, SEO_MANAGE);
+  await requireSeoAccess(tx, scope, SEO_MANAGE, "professional");
   const site = await seoSite(tx, scope, websiteId);
   const document = await validateDocument(
     tx,
@@ -340,7 +340,7 @@ export async function reviseContentBrief(
   briefId: string,
   input: z.output<typeof reviseBriefInput>,
 ) {
-  await requireSeoAccess(tx, scope, SEO_MANAGE);
+  await requireSeoAccess(tx, scope, SEO_MANAGE, "professional");
   const site = await seoSite(tx, scope, websiteId);
   const row = await lookupBrief(tx, scope, websiteId, briefId);
   const document = await validateDocument(
@@ -395,7 +395,7 @@ export async function updateContentBriefPlan(
   briefId: string,
   input: z.output<typeof planBriefInput>,
 ) {
-  await requireSeoAccess(tx, scope, SEO_MANAGE);
+  await requireSeoAccess(tx, scope, SEO_MANAGE, "professional");
   await seoSite(tx, scope, websiteId);
   const row = await lookupBrief(tx, scope, websiteId, briefId);
   const updated = await tx.seoContentBrief.update({

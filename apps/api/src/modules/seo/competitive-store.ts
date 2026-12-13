@@ -11,6 +11,7 @@ import {
   providerDomain,
   trackingTerms,
 } from "./competitive-contract.ts";
+import { assertSeoCapacity, researchEvidenceDays, seoLicense } from "./seo-licensing.ts";
 import { requireSeoAccess } from "./gate.ts";
 import { seoSite, seoTenant } from "./intelligence-store.ts";
 import { SEO_MANAGE, SEO_READ } from "./permissions.ts";
@@ -152,7 +153,7 @@ export async function listTracking(
   websiteId: string,
   page: { limit: number; offset: number },
 ) {
-  await requireSeoAccess(tx, scope, SEO_READ);
+  await requireSeoAccess(tx, scope, SEO_READ, "professional");
   await seoSite(tx, scope, websiteId);
   const where = competitiveKey(scope, websiteId);
   const [rows, total] = await Promise.all([
@@ -174,7 +175,7 @@ export async function listCompetitors(
   websiteId: string,
   query: CompetitorQuery,
 ) {
-  await requireSeoAccess(tx, scope, SEO_READ);
+  await requireSeoAccess(tx, scope, SEO_READ, "professional");
   await seoSite(tx, scope, websiteId);
   const where = {
     ...competitiveKey(scope, websiteId),
@@ -212,7 +213,7 @@ export async function saveCompetitor(
   websiteId: string,
   input: CompetitorWrite,
 ) {
-  await requireSeoAccess(tx, scope, SEO_MANAGE);
+  const rights = await requireSeoAccess(tx, scope, SEO_MANAGE, "professional");
   const site = await seoSite(tx, scope, websiteId);
   const hostKey = (value: string) => value.replace(/^www\./, "");
   const domain = hostKey(input.domain);
@@ -231,6 +232,12 @@ export async function saveCompetitor(
     throw new DomainError("SEO_COMPETITOR_ALREADY_EXISTS", 409);
   if (!id && (await tx.seoCompetitor.count({ where: key })) >= 500)
     throw new DomainError("SEO_COMPETITOR_LIMIT", 409);
+  const limit = seoLicense(rights).limits.competitors;
+  if (limit !== null && fields.status === "active" && competitor?.status !== "active") {
+    assertSeoCapacity(limit, await tx.seoCompetitor.count({
+      where: { ...seoTenant(scope), status: "active", website: { archivedAt: null } },
+    }));
+  }
   const saved = competitor
     ? await tx.seoCompetitor.update({
         where: { id: competitor.id },
@@ -351,7 +358,7 @@ export async function listRankHistory(
   websiteId: string,
   query: RankHistoryQuery,
 ) {
-  await requireSeoAccess(tx, scope, SEO_READ);
+  const entitlement = await requireSeoAccess(tx, scope, SEO_READ, "professional");
   await seoSite(tx, scope, websiteId);
   const competitor = query.competitorId
     ? await tx.seoCompetitor.findFirst({
@@ -373,7 +380,7 @@ export async function listRankHistory(
       : {}),
     trackingId: query.trackingId,
     url: query.url,
-    observedAt: { gte: new Date(Date.now() - rankRetentionDays * 86_400_000) },
+    observedAt: { gte: new Date(Date.now() - researchEvidenceDays(entitlement, rankRetentionDays) * 86_400_000) },
   };
   const [rows, total] = await Promise.all([
     tx.seoRankObservation.findMany({
@@ -388,7 +395,7 @@ export async function listRankHistory(
 }
 
 export async function rankSummary(tx: DbTx, scope: Scope, websiteId: string) {
-  await requireSeoAccess(tx, scope, SEO_READ);
+  const entitlement = await requireSeoAccess(tx, scope, SEO_READ, "professional");
   await seoSite(tx, scope, websiteId);
   const rows = await tx.$queryRaw<
     { position: number | null; verifiedDepth: number | null }[]
@@ -399,7 +406,7 @@ export async function rankSummary(tx: DbTx, scope: Scope, websiteId: string) {
       AND t."projectId" = o."projectId" AND t."websiteId" = o."websiteId"
     WHERE o."workspaceId" = ${scope.workspaceId}::uuid AND o."projectId" = ${scope.projectId}::uuid
       AND o."websiteId" = ${websiteId}::uuid
-      AND o."observedAt" >= ${new Date(Date.now() - rankRetentionDays * 86_400_000)}
+      AND o."observedAt" >= ${new Date(Date.now() - researchEvidenceDays(entitlement, rankRetentionDays) * 86_400_000)}
       AND o.payload->'context' = (t.terms - 'keywordId' - 'intervalHours' - 'competitorIds' - 'maxCostMicros')
     ORDER BY o."trackingId", o."observedAt" DESC, o.id DESC
   `;

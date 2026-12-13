@@ -6,6 +6,7 @@ import { Alert, Badge, Button } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { collectionPath, patch, post, useResource } from "@/lib/api";
 import { PageHead } from "@/platform/ui/collection";
+import { AdvancedPromptChoice, useSeoEntitlements } from "./advanced-ui";
 import { seoPath, type SeoOverview, type SeoWebsite } from "./api";
 import {
   keywordIntelligencePath,
@@ -14,8 +15,10 @@ import {
 } from "./keyword-api";
 import { dateLabel, KeywordResourceState, numberLabel } from "./keyword-ui";
 import {
+  advancedMetrics,
   conversionMetrics,
   metrics,
+  professionalMetrics,
   scopes,
   seoAnalyticsPath,
   strategyPath,
@@ -274,10 +277,16 @@ function GoalEditor({
     !goal && site && scope === "cluster"
       ? keywordIntelligencePath(project.id, site, "/clusters")
       : null;
+  const { license } = useSeoEntitlements();
+  const selectedAdvanced = advancedMetrics.some((option) => option === metric);
   const conversion = conversionMetrics.find((item) => item === metric);
   const needsMapping = Boolean(conversion || metric === "conversion_rate");
   const filteredMetrics = metrics.filter(
     (value) =>
+      (license?.professional ||
+        !professionalMetrics.some((option) => option === value)) &&
+      (!advancedMetrics.some((option) => option === value) ||
+        (license?.advanced && scope === "website")) &&
       (scope === "website" ||
         (value !== "conversion_rate" &&
           !conversionMetrics.some((item) => item === value))) &&
@@ -338,6 +347,9 @@ function GoalEditor({
             ...(formValue(data, "conversionMappingId")
               ? { conversionMappingId: formValue(data, "conversionMappingId") }
               : {}),
+            ...(formValue(data, "geoPromptId")
+              ? { geoPromptId: formValue(data, "geoPromptId") }
+              : {}),
           }),
     );
   }
@@ -379,15 +391,22 @@ function GoalEditor({
                         ))
                     )
                       setMetric("visibility");
-                    else if (next !== "website" && needsMapping)
+                    else if (
+                      next !== "website" &&
+                      (needsMapping || selectedAdvanced)
+                    )
                       setMetric("organic_clicks");
                   }}
                 >
-                  {scopes.map((value) => (
-                    <option key={value} value={value}>
-                      {t(value)}
-                    </option>
-                  ))}
+                  {scopes
+                    .filter(
+                      (value) => value !== "market" || license?.professional,
+                    )
+                    .map((value) => (
+                      <option key={value} value={value}>
+                        {t(value)}
+                      </option>
+                    ))}
                 </StrategySelect>
                 {scope !== "project" && (
                   <StrategySelect
@@ -471,6 +490,9 @@ function GoalEditor({
                     </option>
                   ))}
                 </StrategySelect>
+                {site && metric === "ai_citation_share" && (
+                  <AdvancedPromptChoice key={site} websiteId={site} />
+                )}
                 {mappingsPath && (
                   <StrategySelect
                     key={`${site}:${metric}`}

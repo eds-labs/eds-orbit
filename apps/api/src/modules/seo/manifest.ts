@@ -38,6 +38,7 @@ export const seoModule: ServerModule = {
     "SeoStrategyMeasureEvent",
     "SeoStrategyAutomation",
     "SeoStrategyReport",
+    "SeoGeoPrompt",
   ],
   permissions: seoPermissions,
 };

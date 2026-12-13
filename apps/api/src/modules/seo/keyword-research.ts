@@ -4,7 +4,11 @@ import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import type { JobDef, PeriodicTask } from "../../platform/jobs/types.ts";
 import { notifyMembers } from "../../platform/notifications/members.ts";
-import { audit, DomainError } from "../../shared.ts";
+import { entitlementsFor } from "../../platform/entitlements/entitlements.ts";
+import { advancedSeoCapability } from "./advanced-contract.ts";
+import { prepareAdvancedExecution } from "./advanced-research.ts";
+import { researchEvidenceDays } from "./seo-licensing.ts";
+import { audit, exception, DomainError } from "../../shared.ts";
 import { requireSeoAccess } from "./gate.ts";
 import {
   currentSeoActor,
@@ -132,7 +136,7 @@ export async function estimateKeywordResearch(
   websiteId: string,
   input: KeywordResearchInput,
 ) {
-  await requireSeoAccess(tx, scope, SEO_MANAGE);
+  await requireSeoAccess(tx, scope, SEO_MANAGE, "professional");
   if (input.source.type === "searchConsole") {
     await seoSite(tx, scope, websiteId);
     return {
@@ -161,7 +165,7 @@ export async function requestKeywordResearch(
   approvedEstimateMicros?: number,
   quoteBinding?: string,
 ) {
-  await requireSeoAccess(tx, scope, SEO_MANAGE);
+  await requireSeoAccess(tx, scope, SEO_MANAGE, "professional");
   const { estimate, connection, normalized, hash } = await paidContext(
     tx,
     scope,
@@ -200,7 +204,7 @@ export async function localKeywordResearch(
     websiteId,
     GOOGLE_SEARCH_CONSOLE,
     async (tx, context) => {
-      await requireSeoAccess(tx, scope, SEO_MANAGE);
+      await requireSeoAccess(tx, scope, SEO_MANAGE, "professional");
       const evidence = await savedQueryEvidence(tx, context);
       const items = (evidence?.rows.slice(0, input.limit) ?? []).map((row) => ({
         keyword: row.keys[0],
@@ -242,7 +246,12 @@ async function researchRow(
   websiteId: string,
   id: string,
 ) {
-  await requireSeoAccess(tx, scope, SEO_MANAGE);
+  const entitlement = await requireSeoAccess(
+    tx,
+    scope,
+    SEO_MANAGE,
+    "professional",
+  );
   await seoSite(tx, scope, websiteId);
   const row = await tx.seoKeywordResearch.findFirst({
     where: {
@@ -252,14 +261,15 @@ async function researchRow(
     },
   });
   if (!row) throw new DomainError("SEO_KEYWORD_RESEARCH_NOT_FOUND", 404);
-  return row;
+  return { row, days: researchEvidenceDays(entitlement, resultRetentionDays) };
 }
 
-function researchItems(row: ResearchRow) {
+function researchItems(row: ResearchRow, days: number) {
   if (
+    days === 0 ||
     row.status !== "succeeded" ||
     !row.observedAt ||
-    +row.observedAt < Date.now() - resultRetentionDays * day
+    +row.observedAt < Date.now() - days * day
   )
     return [];
   return (row.result ?? []) as unknown as SeoKeywordObservation[];
@@ -271,16 +281,18 @@ export async function getKeywordResearch(
   websiteId: string,
   id: string,
 ) {
-  const row = await researchRow(tx, scope, websiteId, id);
-  const info = row.input as { country?: string; language?: string };
-  const items = researchItems(row);
+  const { row, days } = await researchRow(tx, scope, websiteId, id);
+  const items = researchItems(row, days);
+  const info = items.length
+    ? (row.input as { country?: string; language?: string })
+    : null;
   return {
     id,
     status: row.status,
     provider: row.provider,
     capability: row.capability,
-    country: info.country ?? null,
-    language: info.language ?? null,
+    country: info?.country ?? null,
+    language: info?.language ?? null,
     items,
     observedAt: row.observedAt,
     errorCode: row.errorCode,
@@ -297,9 +309,9 @@ export async function adoptKeywordResearch(
   id: string,
   input: KeywordAdoptInput,
 ) {
-  const row = await researchRow(tx, scope, websiteId, id);
+  const { row, days } = await researchRow(tx, scope, websiteId, id);
   const available = new Map(
-    researchItems(row).map((item) => [keywordKey(item.keyword), item]),
+    researchItems(row, days).map((item) => [keywordKey(item.keyword), item]),
   );
   const requested = [...new Set(input.keywords.map(keywordKey))].map((key) =>
     available.get(key),
@@ -405,6 +417,8 @@ async function preparePaidExecution(
   actor: Scope,
   row: ResearchRow,
 ): Promise<PaidExecution> {
+  if (advancedSeoCapability.safeParse(row.capability).success)
+    return prepareAdvancedExecution(tx, actor, row);
   if (competitiveCapability.safeParse(row.capability).success) {
     const prepared = await prepareCompetitiveExecution(tx, actor, row);
     return async () => {
@@ -441,10 +455,37 @@ async function preparePaidExecution(
   };
 }
 
+const advancedConnectionErrors = new Set([
+  "SEO_PROVIDER_INVALID_CREDENTIALS",
+  "SEO_PROVIDER_PAYMENT_REQUIRED",
+  "SEO_KEYWORD_PROVIDER_DISABLED",
+  "SEO_KEYWORD_PROVIDER_CREDENTIALS_REQUIRED",
+]);
+async function notifyAdvancedProviderFailure(
+  tx: DbTx,
+  scope: Scope,
+  row: ResearchRow,
+  code: string,
+) {
+  if (!advancedConnectionErrors.has(code)) return;
+  await exception(tx, scope, code, row.id);
+  await notifyMembers(tx, scope, {
+    kind: "seo_strategy_provider",
+    title: "SEO research provider requires attention",
+    userIds: [scope.userId],
+    link:
+      "/p/" +
+      scope.projectId +
+      "/seo/keyword-providers?website=" +
+      row.websiteId,
+    dedupeKey: "seo:advanced:provider:" + row.id,
+  });
+}
+
 export const keywordResearchJob: JobDef = {
   queueClass: paidSeoResearchQueue,
   concurrency: 2,
-  leaseMs: 120_000,
+  leaseMs: 165_000,
   reportRetryExceptions: false,
   async onBlockedByPause(tx, job, scope) {
     await finishBlocked(tx, scope, job.resourceId, "PROJECT_PAUSED");
@@ -485,7 +526,14 @@ export const keywordResearchJob: JobDef = {
         if (+row.createdAt < Date.now() - ageLimitMs)
           throw new DomainError("SEO_KEYWORD_QUOTE_EXPIRED", 409);
         actor = await currentSeoActor({ ...worker, userId: row.actorId });
-        await requireSeoAccess(tx, actor, SEO_MANAGE);
+        await requireSeoAccess(
+          tx,
+          actor,
+          SEO_MANAGE,
+          advancedSeoCapability.safeParse(row.capability).success
+            ? "advanced"
+            : "professional",
+        );
         const project = await tx.project.findFirst({
           where: { id: actor.projectId },
           select: { paused: true },
@@ -499,6 +547,7 @@ export const keywordResearchJob: JobDef = {
           row.websiteId,
           row.estimatedCostMicros,
           at,
+          row.capability === "aiSearchVisibility",
         );
         await tx.seoKeywordResearch.update({
           where: { id },
@@ -510,6 +559,10 @@ export const keywordResearchJob: JobDef = {
         await finishBlocked(tx, worker, id, errorCode(error));
         return {
           blocked: error.code,
+          advancedProviderNotice:
+            actor && advancedSeoCapability.safeParse(row.capability).success
+              ? { actor, row }
+              : null,
           noticeActor:
             actor && error.code === "SEO_KEYWORD_BUDGET_LIMIT" ? actor : null,
         } as const;
@@ -523,6 +576,15 @@ export const keywordResearchJob: JobDef = {
             // The rejected run remains durable even when optional delivery is unavailable.
           },
         );
+      if (attempt.advancedProviderNotice)
+        await txFor((tx) =>
+          notifyAdvancedProviderFailure(
+            tx,
+            attempt.advancedProviderNotice!.actor,
+            attempt.advancedProviderNotice!.row,
+            attempt.blocked ?? "",
+          ),
+        ).catch(() => undefined);
       return { status: "failed", errorCode: attempt.blocked ?? null };
     }
     let result: Awaited<ReturnType<PaidExecution>> | null = null;
@@ -598,6 +660,19 @@ export const keywordResearchJob: JobDef = {
       );
       return true;
     });
+    if (
+      settled &&
+      outcomeCode &&
+      advancedSeoCapability.safeParse(attempt.row.capability).success
+    )
+      await txFor((tx) =>
+        notifyAdvancedProviderFailure(
+          tx,
+          attempt.actor,
+          attempt.row,
+          outcomeCode,
+        ),
+      ).catch(() => undefined);
     if (settled && priceDrift) {
       await txFor((tx) => budgetNotice(tx, attempt.actor, "price")).catch(
         () => {
@@ -623,6 +698,7 @@ export const keywordRetentionTask: PeriodicTask = {
   async run(scope) {
     await recoverCompetitiveProjections(scope);
     const now = Date.now();
+    const entitlements = await entitlementsFor(scope.workspaceId);
     return scoped(scope.workspaceId, scope.projectId, async (tx) => {
       const key = seoTenant(scope);
       await tx.seoKeywordResearch.updateMany({
@@ -668,13 +744,22 @@ export const keywordRetentionTask: PeriodicTask = {
       await tx.seoRankObservation.deleteMany({
         where: {
           ...key,
-          observedAt: { lt: new Date(now - rankRetentionDays * day) },
+          observedAt: {
+            lt: new Date(
+              now - researchEvidenceDays(entitlements, rankRetentionDays) * day,
+            ),
+          },
         },
       });
       await tx.seoKeywordResearch.updateMany({
         where: {
           ...key,
-          finishedAt: { lt: new Date(now - resultRetentionDays * day) },
+          finishedAt: {
+            lt: new Date(
+              now -
+                researchEvidenceDays(entitlements, resultRetentionDays) * day,
+            ),
+          },
           input: { not: {} },
         },
         data: { input: {}, result: [] },
@@ -685,7 +770,9 @@ export const keywordRetentionTask: PeriodicTask = {
           finishedAt: { lt: new Date(now - ledgerRetentionDays * day) },
         },
       });
-      const cutoff = new Date(now - keywordObservationDays * day);
+      const cutoff = new Date(
+        now - researchEvidenceDays(entitlements, keywordObservationDays) * day,
+      );
       const expired = await tx.seoKeyword.findMany({
         where: {
           ...key,

@@ -5,6 +5,7 @@ import { Alert, Badge, Button, Modal } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { put, useResource } from "@/lib/api";
 import { useShell } from "@/platform/shell/shell-context";
+import { useSeoEntitlements } from "./advanced-ui";
 import { AppLink } from "@/platform/ui/app-link";
 import {
   dateLabel,
@@ -32,6 +33,11 @@ import type { SelectedWebsite } from "./workspace";
 import styles from "./seo.module.css";
 
 const kinds = {
+  advanced_insights: [
+    "Backlink and AI visibility recommendations",
+    "Backlink- und KI-Sichtbarkeits-Empfehlungen",
+    168,
+  ],
   daily_summary: ["Daily SEO summary", "Tägliche SEO-Zusammenfassung", 24],
   weekly_report: ["Weekly SEO report", "Wöchentlicher SEO-Bericht", 168],
   monthly_strategy: [
@@ -99,6 +105,7 @@ function AutomationWorkspace({ website, canManage }: SelectedWebsite) {
   const t = strategyText(locale);
   const c = copy(locale);
   const localeIndex = locale === "de" ? 1 : 0;
+  const { license } = useSeoEntitlements();
   const [editing, setEditing] = useState<AutomationKind | null>(null);
   const [selected, setSelected] = useState<StrategyReport | null>(null);
   const base = strategyPath(project.id, "/automations");
@@ -123,58 +130,64 @@ function AutomationWorkspace({ website, canManage }: SelectedWebsite) {
           aria-label={strategyViews.automation[locale]}
         >
           <ul className={styles.list}>
-            {automationKinds.map((kind) => {
-              const automation = configured.find((item) => item.kind === kind);
-              return (
-                <li key={kind} className={styles.record}>
-                  <div className={styles.row}>
-                    <div className={styles.record}>
-                      <h2>{kinds[kind][localeIndex]}</h2>
-                      {automation?.nextRunAt && (
-                        <p className="muted">
-                          {c("nextRun")} ·{" "}
-                          <time dateTime={automation.nextRunAt}>
-                            {new Date(automation.nextRunAt).toLocaleString(
-                              locale,
+            {automationKinds
+              .filter(
+                (kind) => kind !== "advanced_insights" || license?.advanced,
+              )
+              .map((kind) => {
+                const automation = configured.find(
+                  (item) => item.kind === kind,
+                );
+                return (
+                  <li key={kind} className={styles.record}>
+                    <div className={styles.row}>
+                      <div className={styles.record}>
+                        <h2>{kinds[kind][localeIndex]}</h2>
+                        {automation?.nextRunAt && (
+                          <p className="muted">
+                            {c("nextRun")} ·{" "}
+                            <time dateTime={automation.nextRunAt}>
+                              {new Date(automation.nextRunAt).toLocaleString(
+                                locale,
+                              )}
+                            </time>
+                          </p>
+                        )}
+                      </div>
+                      <div className={styles.actions}>
+                        <Badge>
+                          {c(automation?.enabled ? "enabled" : "disabled")}
+                        </Badge>
+                        {canManage && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setEditing(kind)}
+                          >
+                            {c("configured")}
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                    {automation?.lastError && (
+                      <Alert kind="warning">
+                        <p>{c("provider")}</p>
+                        {canManage && (
+                          <AppLink
+                            href={projectCenterHref(
+                              "integrations",
+                              "seo",
+                              "search-console",
                             )}
-                          </time>
-                        </p>
-                      )}
-                    </div>
-                    <div className={styles.actions}>
-                      <Badge>
-                        {c(automation?.enabled ? "enabled" : "disabled")}
-                      </Badge>
-                      {canManage && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setEditing(kind)}
-                        >
-                          {c("configured")}
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                  {automation?.lastError && (
-                    <Alert kind="warning">
-                      <p>{c("provider")}</p>
-                      {canManage && (
-                        <AppLink
-                          href={projectCenterHref(
-                            "integrations",
-                            "seo",
-                            "search-console",
-                          )}
-                        >
-                          {c("viewProviders")}
-                        </AppLink>
-                      )}
-                    </Alert>
-                  )}
-                </li>
-              );
-            })}
+                          >
+                            {c("viewProviders")}
+                          </AppLink>
+                        )}
+                      </Alert>
+                    )}
+                  </li>
+                );
+              })}
           </ul>
         </section>
       )}

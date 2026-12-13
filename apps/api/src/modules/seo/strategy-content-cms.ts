@@ -66,7 +66,7 @@ export async function listContentCmsTargets(
   scope: Scope,
   websiteId: string,
 ) {
-  await requireSeoAccess(tx, scope, SEO_READ);
+  await requireSeoAccess(tx, scope, SEO_READ, "professional");
   const site = await seoSite(tx, scope, websiteId);
   if (!(await cmsAvailable(tx, scope)))
     return { available: false, sites: [], agents: [] };

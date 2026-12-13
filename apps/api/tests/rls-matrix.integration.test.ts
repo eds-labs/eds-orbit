@@ -277,6 +277,7 @@ const PROJECT_TABLES = [
   "SeoStrategyMeasureEvent",
   "SeoStrategyAutomation",
   "SeoStrategyReport",
+  "SeoGeoPrompt",
 ];
 // Project scope plus the chat owner (app.user_id).
 const CHAT_TABLES = [
@@ -483,6 +484,7 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     SeoStrategyMeasureEvent: [true, true, false, false],
     SeoStrategyAutomation: [true, true, true, false],
     SeoStrategyReport: [true, true, false, false],
+    SeoGeoPrompt: [true, true, true, false],
     // Finance records: posted entries, their documents and payments cannot
     // be deleted (spec §4); project deletion still cascades.
     ...Object.fromEntries(
@@ -1632,6 +1634,11 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         data: { ...websiteRef, automationId: automation.id, kind: automation.kind,
           slotAt: new Date(), quality: "limited", evidence: {} },
       });
+      await tx.seoGeoPrompt.create({ data: {
+        ...websiteRef, question: "Which resources cover this synthetic topic?",
+        groupName: "RLS", platform: "google_ai_mode", country: "DE", language: "de",
+        entities: [], ownerId: s.userId,
+      } });
       await tx.seoOAuthState.create({
         data: {
           ...t,

@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  advancedSeoMetrics,
+  isAdvancedSeoMetric,
+} from "./advanced-contract.ts";
 import { seoConversionCategories } from "./strategy-analytics-contract.ts";
 
 export const strategyBase = "/api/projects/:projectId/seo/strategy";
@@ -25,8 +29,19 @@ export const strategyMetric = z.enum([
   "top10",
   ...seoConversionCategories,
   "conversion_rate",
+  ...advancedSeoMetrics,
 ]);
 export type StrategyMetric = z.output<typeof strategyMetric>;
+export const rankStrategyMetrics = ["visibility", "rank", "top10"] as const;
+
+export function isRankStrategyMetric(metric: string) {
+  return rankStrategyMetrics.some((candidate) => candidate === metric);
+}
+
+export function strategyMetricTier(metric: string) {
+  if (isAdvancedSeoMetric(metric)) return "advanced";
+  return isRankStrategyMetric(metric) ? "professional" : "basic";
+}
 export const strategyScope = z.enum([
   "project",
   "website",
@@ -47,6 +62,7 @@ export const strategyTarget = z.strictObject({
     .optional(),
   landingUrl: url.optional(),
   conversionMappingId: id.optional(),
+  geoPromptId: id.optional(),
 });
 export const goalCreate = strategyTarget.extend({
   title,
@@ -104,6 +120,7 @@ export const assessmentInput = z.strictObject({
   afterStart: date,
   afterEnd: date,
   conversionMappingId: id.optional(),
+  geoPromptId: id.optional(),
 });
 
 export const automationKind = z.enum([
@@ -116,6 +133,7 @@ export const automationKind = z.enum([
   "technical",
   "content",
   "measure_followup",
+  "advanced_insights",
 ]);
 export const automationPut = z.strictObject({
   websiteId: id,

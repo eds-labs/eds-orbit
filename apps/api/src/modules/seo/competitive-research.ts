@@ -29,6 +29,11 @@ import {
   trackingRow,
   trackingView,
 } from "./competitive-store.ts";
+import {
+  assertSeoCapacity,
+  researchEvidenceDays,
+  seoLicense,
+} from "./seo-licensing.ts";
 import { requireSeoAccess } from "./gate.ts";
 import { currentSeoActor, seoSite, seoTenant } from "./intelligence-store.ts";
 import { keywordConnection } from "./keyword-provider-settings.ts";
@@ -53,7 +58,8 @@ import {
 
 const hour = 3_600_000;
 const maxTracks = 500;
-const resultRetention = 30 * 24 * hour;
+const day = 24 * hour;
+const resultRetentionDays = 30;
 const provider = () => {
   const adapter = seoCompetitiveProvider(DATAFORSEO);
   if (!adapter)
@@ -155,6 +161,24 @@ async function rankRequest(
   websiteId: string,
   terms: TrackingTerms,
 ): Promise<RequestContext> {
+  const limits = seoLicense(
+    await requireSeoAccess(tx, scope, SEO_MANAGE, "professional"),
+  ).limits;
+  if (terms.intervalHours < (limits.minTrackingIntervalHours ?? 0))
+    throw new DomainError("SEO_LICENSE_TRACKING_INTERVAL", 409);
+  if (limits.trackedKeywords !== null)
+    assertSeoCapacity(
+      limits.trackedKeywords,
+      await tx.seoKeyword.count({
+        where: {
+          ...seoTenant(scope),
+          stage: "tracked",
+          status: "active",
+          website: { archivedAt: null },
+        },
+      }),
+      0,
+    );
   const site = await seoSite(tx, scope, websiteId);
   const config = trackingConfig(terms);
   return {
@@ -228,7 +252,7 @@ export async function estimateTracking(
   websiteId: string,
   terms: TrackingTerms,
 ) {
-  await requireSeoAccess(tx, scope, SEO_MANAGE);
+  await requireSeoAccess(tx, scope, SEO_MANAGE, "professional");
   return publicQuote(
     await bindQuote(tx, scope, await rankRequest(tx, scope, websiteId, terms)),
   );
@@ -239,7 +263,7 @@ export async function estimateStoredTracking(
   websiteId: string,
   id: string,
 ) {
-  await requireSeoAccess(tx, scope, SEO_MANAGE);
+  await requireSeoAccess(tx, scope, SEO_MANAGE, "professional");
   return estimateTracking(
     tx,
     scope,
@@ -254,7 +278,7 @@ export async function saveTracking(
   websiteId: string,
   input: TrackingSave,
 ) {
-  await requireSeoAccess(tx, scope, SEO_MANAGE);
+  await requireSeoAccess(tx, scope, SEO_MANAGE, "professional");
   const { id, enabled, approvedEstimateMicros, quoteBinding, ...raw } = input;
   const terms = trackingConfig(raw);
   const context = await rankRequest(tx, scope, websiteId, terms);
@@ -320,7 +344,7 @@ export async function setTrackingState(
   id: string,
   enabled: boolean,
 ) {
-  await requireSeoAccess(tx, scope, SEO_MANAGE);
+  await requireSeoAccess(tx, scope, SEO_MANAGE, "professional");
   await seoSite(tx, scope, websiteId);
   const row = await trackingRow(tx, scope, websiteId, id);
   if (row.enabled === enabled) return trackingView(row);
@@ -407,7 +431,7 @@ export async function runTracking(
   id: string,
   approval: RunApproval,
 ) {
-  await requireSeoAccess(tx, scope, SEO_MANAGE);
+  await requireSeoAccess(tx, scope, SEO_MANAGE, "professional");
   const row = await trackingRow(tx, scope, websiteId, id);
   const quote = await bindQuote(
     tx,
@@ -431,7 +455,7 @@ export async function estimateCompetitiveResearch(
   websiteId: string,
   input: NativeCompetitiveRequest,
 ) {
-  await requireSeoAccess(tx, scope, SEO_MANAGE);
+  await requireSeoAccess(tx, scope, SEO_MANAGE, "professional");
   return publicQuote(
     await bindQuote(
       tx,
@@ -448,7 +472,7 @@ export async function requestCompetitiveResearch(
   request: NativeCompetitiveRequest,
   approval: RunApproval,
 ) {
-  await requireSeoAccess(tx, scope, SEO_MANAGE);
+  await requireSeoAccess(tx, scope, SEO_MANAGE, "professional");
   const quote = await bindQuote(
     tx,
     scope,
@@ -486,7 +510,7 @@ export async function listCompetitiveResearch(
   websiteId: string,
   query: CompetitiveResearchQuery,
 ) {
-  await requireSeoAccess(tx, scope, SEO_READ);
+  await requireSeoAccess(tx, scope, SEO_READ, "professional");
   await seoSite(tx, scope, websiteId);
   const where = {
     ...competitiveKey(scope, websiteId),
@@ -515,7 +539,12 @@ export async function getCompetitiveResearch(
   websiteId: string,
   id: string,
 ) {
-  await requireSeoAccess(tx, scope, SEO_READ);
+  const entitlement = await requireSeoAccess(
+    tx,
+    scope,
+    SEO_READ,
+    "professional",
+  );
   await seoSite(tx, scope, websiteId);
   const row = await tx.seoKeywordResearch.findFirst({
     where: {
@@ -525,10 +554,13 @@ export async function getCompetitiveResearch(
     },
   });
   if (!row) throw new DomainError("SEO_COMPETITIVE_RESEARCH_NOT_FOUND", 404);
+  const days = researchEvidenceDays(entitlement, resultRetentionDays);
+  const cutoff = new Date(Date.now() - days * day);
   const result =
+    days > 0 &&
     row.status === "succeeded" &&
     row.observedAt &&
-    +row.observedAt >= Date.now() - resultRetention &&
+    +row.observedAt >= +cutoff &&
     !Array.isArray(row.result)
       ? (row.result as unknown as SeoCompetitiveResult)
       : null;
@@ -539,7 +571,7 @@ export async function getCompetitiveResearch(
           requestHash: row.requestHash,
           status: "succeeded",
           observedAt: {
-            gte: new Date(Date.now() - resultRetention),
+            gte: cutoff,
             lt: row.observedAt!,
           },
         },
@@ -607,6 +639,13 @@ async function savedIntent(
   websiteId: string,
   input: SeoSerpInput,
 ) {
+  const entitlement = await requireSeoAccess(
+    tx,
+    scope,
+    SEO_MANAGE,
+    "professional",
+  );
+  const days = researchEvidenceDays(entitlement, keywordObservationDays);
   const keyword = await tx.seoKeyword.findFirst({
     where: {
       ...competitiveKey(scope, websiteId),
@@ -621,7 +660,7 @@ async function savedIntent(
       measurements: {
         where: {
           observedAt: {
-            gte: new Date(Date.now() - keywordObservationDays * 86_400_000),
+            gte: new Date(Date.now() - days * day),
           },
         },
         orderBy: [{ observedAt: "desc" }, { id: "desc" }],
@@ -810,9 +849,31 @@ export async function projectCompetitiveResult(scope: Scope, id: string) {
         id,
         status: "succeeded",
         projectionPending: true,
+        website: { archivedAt: null, project: { paused: false } },
       },
     });
     if (!row) return;
+    const entitlement = await currentSeoActor(scope)
+      .then((actor) => requireSeoAccess(tx, actor, SEO_MANAGE, "professional"))
+      .catch((error: unknown) => {
+        if (error instanceof DomainError && [403, 404].includes(error.status))
+          return null;
+        throw error;
+      });
+    const days = entitlement
+      ? researchEvidenceDays(entitlement, resultRetentionDays)
+      : 0;
+    if (
+      days === 0 ||
+      !row.observedAt ||
+      +row.observedAt < Date.now() - days * day
+    ) {
+      await tx.seoKeywordResearch.update({
+        where: { id },
+        data: { projectionPending: false, projectionRetryAt: null },
+      });
+      return;
+    }
     const receipt = row.result as unknown as SeoCompetitiveResult | null;
     const stored = storedCompetitiveRequest.safeParse(row.input);
     if (
@@ -876,6 +937,7 @@ export async function recoverCompetitiveProjections(scope: Scope) {
         ...tenant,
         status: "succeeded",
         projectionPending: true,
+        website: { archivedAt: null, project: { paused: false } },
         OR: [{ projectionRetryAt: null }, { projectionRetryAt: { lte: now } }],
       },
       orderBy: [{ finishedAt: "asc" }, { id: "asc" }],
@@ -935,7 +997,7 @@ export const competitiveScheduler: SchedulerContribution = {
       );
       try {
         const scope = await currentSeoActor({ ...worker, userId: row.ownerId });
-        await requireSeoAccess(tx, scope, SEO_MANAGE);
+        await requireSeoAccess(tx, scope, SEO_MANAGE, "professional");
         const quote = await bindQuote(
           tx,
           scope,

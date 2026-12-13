@@ -24,6 +24,7 @@ import {
   studioColumnStyle,
   studioTableClassName,
 } from "@/platform/studio/table-columns";
+import { AppLink } from "@/platform/ui/app-link";
 import { MasterDetailWorkspace } from "@/platform/ui/master-detail-workspace";
 import {
   ConfigurableTable,
@@ -72,6 +73,7 @@ import {
   useKeywordMutation,
 } from "./keyword-ui";
 import type { SelectedWebsite } from "./workspace";
+import { advancedText, advancedViews } from "./advanced-labels";
 import styles from "./seo.module.css";
 import intel from "./keyword.module.css";
 
@@ -110,7 +112,23 @@ export function SeoKeywordManagementPage() {
   );
 }
 
-function KeywordManagement({ website, canManage }: SelectedWebsite) {
+export function SeoKeywordFavoritesPage() {
+  const { locale } = useWorkspace();
+  return (
+    <KeywordIntelWorkspace
+      title={advancedViews.favorites[locale]}
+      description={advancedText(locale)("favoritesDescription")}
+    >
+      {(selection) => <KeywordManagement {...selection} favoritesOnly />}
+    </KeywordIntelWorkspace>
+  );
+}
+
+function KeywordManagement({
+  website,
+  canManage,
+  favoritesOnly = false,
+}: SelectedWebsite & { favoritesOnly?: boolean }) {
   const { project, identity, locale } = useWorkspace();
   const { features, hrefOf } = useShell();
   const t = keywordText(locale);
@@ -134,7 +152,7 @@ function KeywordManagement({ website, canManage }: SelectedWebsite) {
     query: "",
     stage: "",
     status: "",
-    group: linkedCluster,
+    group: favoritesOnly ? "favorites" : linkedCluster,
     studioKey: "",
   });
   const filterDefault = (name: string) =>
@@ -182,7 +200,8 @@ function KeywordManagement({ website, canManage }: SelectedWebsite) {
   if (context.query.trim()) filter.set("query", context.query.trim());
   if (context.stage) filter.set("stage", context.stage);
   if (context.status) filter.set("status", context.status);
-  if (context.group === "favorites") filter.set("favorite", "true");
+  if (favoritesOnly || context.group === "favorites")
+    filter.set("favorite", "true");
   else if (context.group) filter.set("clusterId", context.group);
   const pageQuery = new URLSearchParams(filter);
   pageQuery.set("limit", String(pageSize));
@@ -352,7 +371,11 @@ function KeywordManagement({ website, canManage }: SelectedWebsite) {
     projectId: project.id,
     viewKey: studioTableId,
   };
-  const contextLabel = full ? t("detail") : t("cluster");
+  const contextLabel = full
+    ? t("detail")
+    : favoritesOnly
+      ? t("favorites")
+      : t("cluster");
   const contextNav = (
     <nav className={intel.context} aria-label={contextLabel}>
       {full ? (
@@ -390,6 +413,14 @@ function KeywordManagement({ website, canManage }: SelectedWebsite) {
             </select>
           </label>
         </>
+      ) : favoritesOnly ? (
+        <Button asChild variant="outline">
+          <AppLink
+            href={`${hrefOf("seo-keyword-management")}?${new URLSearchParams({ website: website.id })}`}
+          >
+            {t("allKeywords")}
+          </AppLink>
+        </Button>
       ) : (
         <>
           <div className={intel.contextDesktop}>
@@ -506,7 +537,7 @@ function KeywordManagement({ website, canManage }: SelectedWebsite) {
         </StudioNativeFilters>
       </div>
       <div className={styles.actions}>
-        {canManage && (
+        {canManage && !favoritesOnly && (
           <>
             <Button
               type="button"
@@ -545,14 +576,18 @@ function KeywordManagement({ website, canManage }: SelectedWebsite) {
       {layout && (
         <StudioTableTools
           model={studio}
-          returnTo={`${hrefOf("seo-keyword-management")}?${new URLSearchParams({ website: website.id })}`}
+          returnTo={`${hrefOf(favoritesOnly ? "seo-favorites" : "seo-keyword-management")}?${new URLSearchParams({ website: website.id })}`}
           locale={locale}
           guardViewChange={transition.run}
         />
       )}
       <KeywordResourceState state={list} path={listPath} />
       <ConfigurableTable<Keyword, KeywordField>
-        label={keywordViews.management[locale]}
+        label={
+          favoritesOnly
+            ? advancedViews.favorites[locale]
+            : keywordViews.management[locale]
+        }
         rows={rows}
         columns={keywordFields.map((field) => ({
           id: field,

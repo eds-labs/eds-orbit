@@ -1,3 +1,5 @@
+import { advancedSeoCapabilities } from "../advanced-contract.ts";
+import { DATAFORSEO } from "./dataforseo.ts";
 import type {
   SeoKeywordProvider,
   SeoProviderCapability,
@@ -28,9 +30,8 @@ export const seoProviderCapabilityRegistry: readonly {
       id,
       capabilities: [...keywordProviders, ...competitiveProviders]
         .filter((provider) => provider.id === id)
-        .flatMap<SeoProviderCapability>((provider) => [
-          ...provider.capabilities,
-        ]),
+        .flatMap<SeoProviderCapability>((provider) => [...provider.capabilities])
+        .concat(id === DATAFORSEO ? [...advancedSeoCapabilities] : []),
     }),
   ),
 ];

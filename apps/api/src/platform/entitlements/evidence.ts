@@ -25,7 +25,18 @@ export const licenseClaims = z.strictObject({
   bundles: z.array(z.string().min(1).max(100)).max(64).default([]),
   features: z.record(z.string().max(120), z.boolean()).default({}),
   // Only enforced limits are accepted. Unknown (including unimplemented) claims fail closed.
-  limits: z.strictObject({ agentsMax: limit.optional(), membersMax: limit.optional(), seoWebsitesMax: limit.optional() }).default({}),
+  limits: z.strictObject({
+    agentsMax: limit.optional(),
+    membersMax: limit.optional(),
+    seoWebsitesMax: limit.optional(),
+    seoKeywordsMax: limit.optional(),
+    seoTrackedKeywordsMax: limit.optional(),
+    seoMinTrackingIntervalHours: limit.optional(),
+    seoCompetitorsMax: limit.optional(),
+    seoProviderMonthlyMicros: limit.optional(),
+    seoGeoSamplesPerMonth: limit.optional(),
+    seoRetentionDays: limit.optional(),
+  }).default({}),
   models: z.array(z.string().max(200)).max(256).nullable().default([]),
   triggers: z.array(z.enum(["manual", "schedule", "event"])).default([]),
 });
