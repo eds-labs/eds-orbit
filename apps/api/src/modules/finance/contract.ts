@@ -21,6 +21,7 @@ export {
   readSalesInvoiceCorrectionTarget,
 } from "./sales-corrections.ts";
 export * from "./money.ts";
+export { readSalesCustomerFinanceMetrics } from "./sales-customer-metrics.ts";
 export { readSalesRefundProgress } from "./refund-intents.ts";
 export {
   listOfferPaymentConditionOptions,

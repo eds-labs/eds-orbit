@@ -24,6 +24,7 @@ import {
 } from "@/platform/studio/layout-runtime";
 import { StudioProfilePicker } from "@/platform/studio/profile-runtime";
 import { AppLink } from "@/platform/ui/app-link";
+import { BackToCustomerSales } from "@/platform/ui/partner-sales-navigation";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
 import { EarlyPaymentDiscountFields } from "@/platform/ui/early-payment-discount";
 import { RecordWorkspace } from "@/platform/ui/record-workspace";
@@ -880,12 +881,14 @@ export function SalesOfferDetailRoute({
   workId,
   editing,
   resume,
+  customerSalesReturn,
   allowed,
 }: {
   id?: string;
   workId?: string;
   editing?: boolean;
   resume?: boolean;
+  customerSalesReturn?: string;
   allowed: boolean;
 }) {
   const { locale, identity, project } = useWorkspace();
@@ -908,6 +911,7 @@ export function SalesOfferDetailRoute({
         title={id ? L("Angebot", "Offer") : L("Neues Angebot", "New offer")}
         description=""
       >
+        <BackToCustomerSales href={customerSalesReturn} locale={locale} />
         <Button asChild size="sm" variant="outline">
           <AppLink href={back}>
             {L("Zurück zu Angeboten", "Back to offers")}

@@ -25,6 +25,10 @@ import {
 import { StudioLayoutRuntime } from "@/platform/studio/layout-runtime";
 import { StudioProfilePicker } from "@/platform/studio/profile-runtime";
 import { AppLink } from "@/platform/ui/app-link";
+import {
+  BackToCustomerSales,
+  CustomerSalesDocumentLink,
+} from "@/platform/ui/partner-sales-navigation";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
 import { EarlyPaymentDiscountFields } from "@/platform/ui/early-payment-discount";
 import { RecordWorkspace } from "@/platform/ui/record-workspace";
@@ -178,6 +182,7 @@ export function InvoiceRecord({
   returnTo,
   deliveryListHref,
   orderHref,
+  customerSalesReturn,
   beforeOpenFull,
 }: {
   id: string;
@@ -186,6 +191,7 @@ export function InvoiceRecord({
   returnTo?: string;
   deliveryListHref?: string;
   orderHref?: string;
+  customerSalesReturn?: string;
   beforeOpenFull?: () => void;
 }) {
   const { project, locale } = useWorkspace();
@@ -208,7 +214,11 @@ export function InvoiceRecord({
   ) {
     return (
       <div className={quick ? "work-stack min-w-0" : "support-page min-w-0"}>
-        {!quick && <PageHead title={title} description="" />}
+        {!quick && (
+          <PageHead title={title} description="">
+            <BackToCustomerSales href={customerSalesReturn} locale={locale} />
+          </PageHead>
+        )}
         {unavailable ? (
           <Alert>
             {locale === "de"
@@ -235,6 +245,7 @@ export function InvoiceRecord({
       returnTo={returnTo}
       deliveryListHref={deliveryListHref}
       orderHref={orderHref}
+      customerSalesReturn={customerSalesReturn}
       beforeOpenFull={beforeOpenFull}
       refresh={resource.refresh}
       bookedCorrection={
@@ -254,6 +265,7 @@ function InvoiceLayout({
   returnTo,
   deliveryListHref,
   orderHref,
+  customerSalesReturn,
   beforeOpenFull,
   refresh,
   bookedCorrection,
@@ -264,6 +276,7 @@ function InvoiceLayout({
   returnTo?: string;
   deliveryListHref?: string;
   orderHref?: string;
+  customerSalesReturn?: string;
   beforeOpenFull?: () => void;
   refresh: () => void;
   bookedCorrection: SalesInvoiceCorrection | null;
@@ -272,6 +285,7 @@ function InvoiceLayout({
   const { locale, project } = useWorkspace();
   const { features, hrefOf } = useShell();
   const financeRead = useSalesSettlementFinanceRead();
+  const InvoiceBackLink = orderHref ? CustomerSalesDocumentLink : AppLink;
   const pathname = usePathname();
   const params = useSearchParams();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -430,12 +444,12 @@ function InvoiceLayout({
             {deliverySources.map(
               ({ deliveryId, deliveryReference, deliveredOn }) => (
                 <li key={deliveryId} className="[overflow-wrap:anywhere]">
-                  <AppLink
+                  <CustomerSalesDocumentLink
                     className="text-link"
                     href={sourceHref(recordHref, "delivery", deliveryId)}
                   >
                     {deliveryReference}
-                  </AppLink>
+                  </CustomerSalesDocumentLink>
                   {" · "}
                   <InvoiceDate value={deliveredOn} locale={locale} />
                 </li>
@@ -457,12 +471,12 @@ function InvoiceLayout({
             {[...serviceProofs].map(
               ([id, { orderId, performedOn, reference }]) => (
                 <li key={id} className="[overflow-wrap:anywhere]">
-                  <AppLink
+                  <CustomerSalesDocumentLink
                     className="text-link"
                     href={serviceProofOrderHref(recordHref, orderId)}
                   >
                     {reference}
-                  </AppLink>
+                  </CustomerSalesDocumentLink>
                   {" · "}
                   <InvoiceDate value={performedOn} locale={locale} />
                 </li>
@@ -497,10 +511,13 @@ function InvoiceLayout({
           title={L("Rechnungskorrektur", "Invoice correction")}
           description=""
         >
+          <BackToCustomerSales href={customerSalesReturn} locale={locale} />
           <Button asChild size="sm" variant="outline">
-            <AppLink href={invoiceRecordHref(recordHref, record.id)}>
+            <CustomerSalesDocumentLink
+              href={invoiceRecordHref(recordHref, record.id)}
+            >
               {L("Zur Originalrechnung", "Open original invoice")}
-            </AppLink>
+            </CustomerSalesDocumentLink>
           </Button>
         </PageHead>
         {correctionId &&
@@ -537,19 +554,20 @@ function InvoiceLayout({
     >
       {!quick && (
         <PageHead title={L("Rechnung", "Invoice")} description="">
+          <BackToCustomerSales href={customerSalesReturn} locale={locale} />
           <Button
             asChild
             size="sm"
             variant="outline"
             className="min-h-11 sm:min-h-9"
           >
-            <AppLink href={orderHref ?? deliveryListHref ?? invoicesHref}>
+            <InvoiceBackLink href={orderHref ?? deliveryListHref ?? invoicesHref}>
               {orderHref
                 ? L("Zurück zum Auftrag", "Back to order")
                 : deliveryListHref
                   ? L("Zurück zu Lieferscheinen", "Back to delivery notes")
                   : L("Zurück zu Rechnungen", "Back to invoices")}
-            </AppLink>
+            </InvoiceBackLink>
           </Button>
         </PageHead>
       )}
@@ -765,7 +783,7 @@ function InvoiceOverview({
             <div data-testid="sales-issued-invoice-immediate-sale">
               <dt>{L("Direktverkauf", "Direct sale")}</dt>
               <dd>
-                <AppLink
+                <CustomerSalesDocumentLink
                   className="text-link [overflow-wrap:anywhere]"
                   href={sourceHref(
                     recordHref,
@@ -774,7 +792,7 @@ function InvoiceOverview({
                   )}
                 >
                   {record.invoiceImmediateSale.orderReference}
-                </AppLink>
+                </CustomerSalesDocumentLink>
               </dd>
             </div>
             <div>
@@ -827,12 +845,12 @@ function InvoiceOverview({
               {L("Referenzierter Lieferschein", "Referenced delivery note")}
             </dt>
             <dd>
-              <AppLink
+              <CustomerSalesDocumentLink
                 className="text-link [overflow-wrap:anywhere]"
                 href={sourceHref(recordHref, "delivery", record.source.id)}
               >
                 {record.source.reference}
-              </AppLink>
+              </CustomerSalesDocumentLink>
             </dd>
           </div>
         )}
@@ -993,12 +1011,12 @@ function InvoiceAllocations({
                   allocation.invoiceLineId}
               </th>
               <td className="[overflow-wrap:anywhere]">
-                <AppLink
+                <CustomerSalesDocumentLink
                   className="text-link"
                   href={sourceHref(recordHref, "order", allocation.orderId)}
                 >
                   {allocation.orderReference}
-                </AppLink>
+                </CustomerSalesDocumentLink>
                 {allocation.orderRevision !== null && (
                   <span className="muted block text-sm">
                     {L("Revision", "Revision")} {allocation.orderRevision}
@@ -1011,14 +1029,14 @@ function InvoiceAllocations({
               <td className="[overflow-wrap:anywhere]">
                 {allocation.serviceProofId &&
                 allocation.serviceProofReference ? (
-                  <AppLink
+                  <CustomerSalesDocumentLink
                     className="text-link"
                     href={serviceProofOrderHref(recordHref, allocation.orderId)}
                   >
                     {allocation.serviceProofReference}
-                  </AppLink>
+                  </CustomerSalesDocumentLink>
                 ) : allocation.deliveryId && allocation.deliveryReference ? (
-                  <AppLink
+                  <CustomerSalesDocumentLink
                     className="text-link"
                     href={sourceHref(
                       recordHref,
@@ -1027,7 +1045,7 @@ function InvoiceAllocations({
                     )}
                   >
                     {allocation.deliveryReference}
-                  </AppLink>
+                  </CustomerSalesDocumentLink>
                 ) : (
                   "—"
                 )}

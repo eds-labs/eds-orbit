@@ -168,6 +168,7 @@ export const customerStudioComponentIds = {
   addresses: "sales.customer.shared-addresses",
   contacts: "sales.customer.shared-contacts",
   salesHistory: "sales.customer.sales-history",
+  salesMetrics: "sales.customer.sales-metrics",
   financeHistory: "sales.customer.finance-history",
   logisticsHistory: "sales.customer.logistics-history",
   changeHistory: "sales.customer.change-history",
@@ -207,11 +208,20 @@ const componentMetadata = {
   salesHistory: {
     label: text("Vertriebsbelege", "Sales documents"),
     description: text(
-      "Angebote, Aufträge, Lieferscheine und Rechnungen mit berechtigtem Zahlungsstand.",
-      "Offers, orders, delivery notes and invoices with authorized settlement details.",
+      "Filterbare Angebote, Aufträge, Lieferungen, Rechnungen und Korrekturen mit nativen Belegzugängen.",
+      "Filterable offers, orders, deliveries, invoices and corrections with native record access.",
     ),
     permission: "sales.read",
     dataNeeds: ["sales.partner.history"],
+  },
+  salesMetrics: {
+    label: text("Verkaufskennzahlen", "Sales totals"),
+    description: text(
+      "Auftragsvolumen und berechtigte Finance-Kennzahlen je Währung.",
+      "Order volume and authorized Finance totals by currency.",
+    ),
+    permission: "sales.read",
+    dataNeeds: ["sales.partner.metrics"],
   },
   financeHistory: {
     label: text(
@@ -392,6 +402,7 @@ export function customerQuickStandardLayout(locale: "de" | "en"): StudioLayout {
           tab("sales", sales[locale], salesFields.map(field)),
           tab("terms", terms[locale], termsFields.map(field)),
           tab("documents", text("Belege", "Documents")[locale], [
+            panel("salesMetrics"),
             panel("salesHistory"),
           ]),
           tab("history", text("Historie", "History")[locale], [
@@ -462,6 +473,7 @@ export function customerDetailStandardLayout(
           },
           entry("sales", sales[locale], "sales", salesFields.map(field)),
           entry("documents", text("Belege", "Documents")[locale], "documents", [
+            panel("salesMetrics"),
             panel("salesHistory"),
           ]),
           entry(

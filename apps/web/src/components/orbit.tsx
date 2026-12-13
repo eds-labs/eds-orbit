@@ -703,6 +703,7 @@ function OrbitSession({
       homeSections: homeSections(registry.modules, enabled),
       partnerOverview: active.find((module) => module.partnerOverview)?.partnerOverview,
       partnerHistories: registry.partnerHistories,
+      salesOrderQuick: registry.salesOrderQuick,
       salesArticleCreation: registry.salesArticleCreation,
       homeWidgets:
         features.homeWidgets === true

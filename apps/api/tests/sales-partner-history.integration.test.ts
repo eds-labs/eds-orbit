@@ -1,6 +1,10 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { authDb, scoped } from "../../../packages/db/src/index.ts";
+import {
+  partnerHistoryView,
+  salesPartnerMetricsView,
+} from "../../../packages/schemas/src/sales-partner-history.ts";
 import { salesRecordView } from "../../../packages/schemas/src/sales-record.ts";
 import { makeAuth } from "../src/auth.ts";
 import { buildServer } from "../src/server.ts";
@@ -141,7 +145,7 @@ async function seedHistory(
         sha256: "synthetic",
       },
     });
-    return { partner, offers, order, line, delivery, invoice };
+    return { partner, company, offers, order, line, delivery, invoice };
   });
 }
 
@@ -512,6 +516,232 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           where: { projectId_userId_moduleId: member },
         });
       }
+    });
+
+    it("AP08.32 pages mixed native documents and filters the displayed date and public line fields", async () => {
+      async function list(params: URLSearchParams) {
+        const response = await request(primary.partner.id, params.toString());
+        expect(response.statusCode, response.body).toBe(200);
+        expect(response.body).not.toContain(privateText);
+        return partnerHistoryView.parse(response.json());
+      }
+      const params = new URLSearchParams({
+        kind: "all",
+        q: "positions",
+        limit: "1",
+      });
+      const result = [];
+      for (let page = 0; page < 5; page++) {
+        const { items, next } = await list(params);
+        expect(items).toHaveLength(1);
+        result.push(items[0]);
+        if (!next) break;
+        params.set("afterCreatedAt", next.createdAt);
+        params.set("afterId", next.id);
+        expect(next.kind).toBeDefined();
+        params.set("afterKind", next.kind!);
+      }
+      expect(result.map((row) => row?.kind).sort()).toEqual([
+        "delivery",
+        "invoice",
+        "offer",
+        "offer",
+        "order",
+      ]);
+      expect(new Set(result.map((row) => row?.id)).size).toBe(5);
+      const onIssueDay = await list(
+        new URLSearchParams({
+          kind: "all",
+          from: "2026-11-21",
+          to: "2026-11-21",
+        }),
+      );
+      expect(onIssueDay.items).toMatchObject([
+        {
+          kind: "invoice",
+          id: primary.invoice.id,
+          documentDate: "2026-11-21",
+        },
+      ]);
+      const detailed = await list(
+        new URLSearchParams({ kind: "delivery", details: "1" }),
+      );
+      expect(detailed.items).toMatchObject([
+        {
+          id: primary.delivery.id,
+          kind: "delivery",
+          documentDate: "2026-11-20",
+        },
+      ]);
+      for (const q of ["unrelated", "%", privateText]) {
+        expect(
+          (await list(new URLSearchParams({ kind: "all", q }))).items,
+        ).toHaveLength(0);
+      }
+      const noCorrections = await list(
+        new URLSearchParams({ kind: "correction" }),
+      );
+      expect(noCorrections).toEqual({ items: [], next: null });
+    });
+
+    it("AP08.32 counts effective order commitments once per currency across a collective invoice", async () => {
+      const current = await seedHistory(workspaceId, project, "mixed-volume");
+      const { addedOrder, delivery, invoice } = await scoped(
+        workspaceId,
+        project,
+        async (tx) => {
+          const tenant = { workspaceId, projectId: project };
+          async function addSource(
+            currency: string,
+            quantity: number,
+            unitNet: string,
+            taxBasisPoints: number,
+          ) {
+            const order = await tx.financeSaleOrder.create({
+              data: {
+                ...tenant,
+                id: randomUUID(),
+                externalKey: `mixed-volume-${currency}`,
+                createdAt,
+                status: "open",
+                draftRequestId: randomUUID(),
+                draftRequestHash: "0".repeat(64),
+                releaseCompanyId: current.company.id,
+                releasedAt: createdAt,
+                releasedBy: users.get("owner")!.id,
+                releaseVersion: 2,
+                version: 2,
+                releaseSnapshot: { currency },
+              },
+            });
+            const line = await tx.financeSaleLine.create({
+              data: {
+                ...tenant,
+                id: randomUUID(),
+                orderId: order.id,
+                position: 0,
+                description: `Synthetic ${currency} commitment`,
+                quantity,
+                taxBasisPoints,
+                unitNet,
+                delivered: currency === "EUR" ? 1 : 0,
+              },
+            });
+            return { order, line };
+          }
+          const { order: secondOrder, line: secondLine } = await addSource(
+            "EUR",
+            1,
+            "1.25",
+            0,
+          );
+          const { order: addedOrder } = await addSource(
+            "USD",
+            2,
+            "12.50",
+            2000,
+          );
+          const delivery = await tx.financeDelivery.create({
+            data: {
+              ...tenant,
+              id: randomUUID(),
+              orderId: current.order.id,
+              externalKey: "mixed-volume-grouped-delivery",
+              requestHash: privateText,
+              createdAt,
+              deliveredOn: createdAt,
+              lines: [
+                {
+                  orderId: current.order.id,
+                  lineId: current.line.id,
+                  quantity: 1,
+                },
+                {
+                  orderId: secondOrder.id,
+                  orderRevision: secondOrder.releaseVersion,
+                  lineId: secondLine.id,
+                  quantity: 1,
+                },
+              ],
+            },
+          });
+          await tx.salesDeliverySource.createMany({
+            data: [current.order, secondOrder].map((order) => ({
+              ...tenant,
+              deliveryId: delivery.id,
+              orderId: order.id,
+              orderReference: order.externalKey,
+              orderRevision: order.releaseVersion,
+            })),
+          });
+          const positions = [
+            { order: current.order, line: current.line },
+            { order: secondOrder, line: secondLine },
+          ].map(({ order, line }) => ({
+            positionId: randomUUID(),
+            orderId: order.id,
+            orderRevision: order.releaseVersion,
+            lineId: line.id,
+            deliveryId: delivery.id,
+            quantity: 1,
+            amount: "1.25",
+            tax: "0.00",
+          }));
+          const invoice = await tx.financeIssuedInvoice.create({
+            data: {
+              ...tenant,
+              id: randomUUID(),
+              issuerReleaseId: current.invoice.issuerReleaseId,
+              number: "mixed-volume-grouped-invoice",
+              createdAt,
+              snapshot: { currency: "EUR", total: "2.50", lines: positions },
+              pdf: Buffer.from("synthetic grouped invoice PDF"),
+              sha256: "synthetic",
+            },
+          });
+          await tx.salesInvoiceAllocation.createMany({
+            data: positions.map(({ positionId, lineId, ...source }) => ({
+              ...tenant,
+              ...source,
+              invoiceId: invoice.id,
+              invoiceLineId: positionId,
+              orderLineId: lineId,
+            })),
+          });
+          return { addedOrder, delivery, invoice };
+        },
+      );
+      const response = await request(current.partner.id, "kind=all");
+      expect(response.statusCode, response.body).toBe(200);
+      const { items } = partnerHistoryView.parse(response.json());
+      expect(items.filter(({ id }) => id === invoice.id)).toMatchObject([
+        { kind: "invoice" },
+      ]);
+      expect(items.filter(({ id }) => id === delivery.id)).toMatchObject([
+        { kind: "delivery" },
+      ]);
+      expect(items).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ id: addedOrder.id, kind: "order" }),
+        ]),
+      );
+
+      const totals = await app.inject({
+        method: "GET",
+        url: `/api/projects/${project}/finance/sales/partners/${current.partner.id}/metrics`,
+        headers: {
+          origin: process.env.APP_ORIGIN!,
+          cookie: users.get("owner")!.cookie,
+        },
+      });
+      expect(totals.statusCode, totals.body).toBe(200);
+      expect(totals.headers["cache-control"]).toBe("private, no-store");
+      expect(salesPartnerMetricsView.parse(totals.json())).toEqual({
+        orderVolume: [
+          { currency: "EUR", grossMicros: "10000000" },
+          { currency: "USD", grossMicros: "30000000" },
+        ],
+      });
     });
 
     it("denies cross-project IDs, missing module roles, disabled projects, and missing entitlements", async () => {

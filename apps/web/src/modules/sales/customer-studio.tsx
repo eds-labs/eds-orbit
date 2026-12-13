@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Button, Loading } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { useShell } from "@/platform/shell/shell-context";
@@ -13,6 +13,7 @@ import {
   useStudioNavigation,
 } from "@/platform/studio/layout-runtime";
 import {
+  findStudioComponent,
   findStudioField,
   type StudioAccess,
 } from "@/platform/studio/layout-navigation";
@@ -31,6 +32,7 @@ import {
   type CustomerStudioField,
 } from "../../../../../packages/studio/src/sales-customer";
 import type { Customer, RenderCustomerField } from "./customer-profile";
+import { SalesCustomerMetrics } from "./customer-sales-metrics";
 
 const summarySection = new Map([
   ["website", "website"],
@@ -58,6 +60,7 @@ export function useCustomerStudio({
   owner,
   editing,
   issue,
+  returningSales,
 }: {
   selected: Customer | null;
   full: boolean;
@@ -66,6 +69,7 @@ export function useCustomerStudio({
   owner: boolean;
   editing: boolean;
   issue: CustomerStudioIssue | null;
+  returningSales: boolean;
 }) {
   const { project, locale } = useWorkspace();
   const {
@@ -107,7 +111,11 @@ export function useCustomerStudio({
       canReadComponent: (component) => {
         switch (component.permission) {
           case "sales.read":
-            return Boolean(SalesHistory && allowed("sales"));
+            return (
+              allowed("sales") &&
+              (component.id === componentIds.salesMetrics ||
+                Boolean(SalesHistory))
+            );
           case "finance.read":
             return Boolean(FinanceHistory && allowed("finance"));
           case "logistics.read":
@@ -169,6 +177,31 @@ export function useCustomerStudio({
     syncUrl: full,
   });
 
+  const historyPath =
+    layout && findStudioComponent(layout.nodes, componentIds.salesHistory);
+  const hasSalesHistory = Boolean(
+    historyPath?.every((node) => studioNodeReachable(node, access)),
+  );
+  const activated = useRef<string | null>(null);
+  const selectedId = selected?.id;
+  const { activateComponent } = navigation;
+  useEffect(() => {
+    if (!returningSales) {
+      activated.current = null;
+      return;
+    }
+    const key = `${view.key}:${selectedId}`;
+    if (!selectedId || !hasSalesHistory || activated.current === key) return;
+    activated.current = key;
+    activateComponent(componentIds.salesHistory);
+  }, [
+    returningSales,
+    view.key,
+    selectedId,
+    hasSalesHistory,
+    activateComponent,
+  ]);
+
   function renderComponent(component: StudioComplexComponent) {
     if (!selected) return null;
     const partnerId = selected.partnerId;
@@ -190,10 +223,20 @@ export function useCustomerStudio({
             />
           )
         );
+      case componentIds.salesMetrics:
+        return <SalesCustomerMetrics partnerId={partnerId} />;
       case componentIds.salesHistory:
         return (
           SalesHistory && (
-            <SalesHistory partnerId={partnerId} collapsible={false} />
+            <SalesHistory
+              partnerId={partnerId}
+              collapsible={false}
+              returnContext={{
+                surface: "customer",
+                id: selected.id,
+                mode: full ? "detail" : "quick",
+              }}
+            />
           )
         );
       case componentIds.financeHistory:

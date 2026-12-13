@@ -16,6 +16,7 @@ import { api, ApiError } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 import { useShell } from "@/platform/shell/shell-context";
 import { AppLink } from "@/platform/ui/app-link";
+import { CustomerSalesDocumentLink } from "@/platform/ui/partner-sales-navigation";
 import {
   salesDocumentFlowView,
   type SalesDocumentFlow,
@@ -742,6 +743,7 @@ function FlowInspector({
   const state = stateLabel(node, labels);
   const incoming = edges.filter(({ to }) => to === key);
   const outgoing = edges.filter(({ from }) => from === key);
+  const DocumentLink = node.kind === "payment" ? AppLink : CustomerSalesDocumentLink;
   const href =
     node.kind === "payment"
       ? node.paymentEntryId &&
@@ -768,14 +770,14 @@ function FlowInspector({
         </div>
         {href && (
           <Button asChild size="sm" variant="outline">
-            <AppLink
+            <DocumentLink
               href={href}
               aria-label={`${labels.open} · ${nodeLabel(node, labels)}`}
               data-testid="sales-document-flow-open"
             >
               <ExternalLink size={14} aria-hidden="true" />
               {labels.open}
-            </AppLink>
+            </DocumentLink>
           </Button>
         )}
       </div>

@@ -31,6 +31,7 @@ import {
 } from "@/platform/studio/layout-navigation";
 import { StudioLayoutRuntime } from "@/platform/studio/layout-runtime";
 import { AppLink } from "@/platform/ui/app-link";
+import { CustomerSalesDocumentLink } from "@/platform/ui/partner-sales-navigation";
 import { CustomerReplacementList } from "@/platform/ui/customer-replacement-list";
 import { EarlyPaymentDiscountFields } from "@/platform/ui/early-payment-discount";
 import { RecordWorkspace } from "@/platform/ui/record-workspace";
@@ -781,7 +782,7 @@ function OrderLayout({
         </div>
         {detail && write && record.state === "draft" && (
           <Button asChild size="sm">
-            <AppLink
+            <CustomerSalesDocumentLink
               href={orderDraftHref(
                 hrefOf("sales-record"),
                 "edit",
@@ -792,7 +793,7 @@ function OrderLayout({
               )}
             >
               {labels.editDraft}
-            </AppLink>
+            </CustomerSalesDocumentLink>
           </Button>
         )}
         {directSale ? (
@@ -1086,41 +1087,45 @@ function OrderDocuments({
           </tr>
         </thead>
         <tbody>
-          {visible.map((document) => (
-            <tr key={`${document.kind}:${document.id}`}>
-              <th
-                scope="row"
-                className="min-w-28 whitespace-normal [overflow-wrap:anywhere]"
-              >
-                <AppLink
-                  className="text-link"
-                  href={document.kind === "return" && returnsHref
-                    ? logisticsReturnHref(returnsHref, document.id)
-                    : `${hrefOf("sales-record")}?${new URLSearchParams({ kind: document.kind, id: document.id })}`}
+          {visible.map((document) => {
+            const DocumentLink = document.kind === "return" || document.kind === "confirmation"
+              ? AppLink
+              : CustomerSalesDocumentLink;
+            const href =
+              document.kind === "return" && returnsHref
+                ? logisticsReturnHref(returnsHref, document.id)
+                : `${hrefOf("sales-record")}?${new URLSearchParams({ kind: document.kind, id: document.id })}`;
+            return (
+              <tr key={`${document.kind}:${document.id}`}>
+                <th
+                  scope="row"
+                  className="min-w-28 whitespace-normal [overflow-wrap:anywhere]"
                 >
-                  {labels.kinds[document.kind]} {document.reference}
-                </AppLink>
-              </th>
-              <td className="whitespace-nowrap">
-                {document.documentDate ? (
-                  <RecordDate value={document.documentDate} locale={locale} />
-                ) : (
-                  "—"
-                )}
-              </td>
-              {payment && (
-                <td className="min-w-40 align-top">
-                  {document.settlement ? (
-                    <SalesInvoiceSettlementPanel
-                      settlement={document.settlement}
-                    />
-                  ) : document.paymentStatus ? (
-                    <Badge>{labels.payment[document.paymentStatus]}</Badge>
-                  ) : null}
+                  <DocumentLink className="text-link" href={href}>
+                    {labels.kinds[document.kind]} {document.reference}
+                  </DocumentLink>
+                </th>
+                <td className="whitespace-nowrap">
+                  {document.documentDate ? (
+                    <RecordDate value={document.documentDate} locale={locale} />
+                  ) : (
+                    "—"
+                  )}
                 </td>
-              )}
-            </tr>
-          ))}
+                {payment && (
+                  <td className="min-w-40 align-top">
+                    {document.settlement ? (
+                      <SalesInvoiceSettlementPanel
+                        settlement={document.settlement}
+                      />
+                    ) : document.paymentStatus ? (
+                      <Badge>{labels.payment[document.paymentStatus]}</Badge>
+                    ) : null}
+                  </td>
+                )}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

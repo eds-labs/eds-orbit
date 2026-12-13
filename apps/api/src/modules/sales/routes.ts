@@ -7,6 +7,7 @@ import { salesDocumentAddressChoices } from "../../../../../packages/schemas/src
 import {
   accountingReferenceOptions,
   CURRENCY_DECIMALS,
+  readSalesCustomerFinanceMetrics,
 } from "../finance/contract.ts";
 import { withModuleRecovery } from "../../platform/modules/recovery.ts";
 import { z } from "zod";
@@ -104,9 +105,13 @@ import {
 import { offerRelationSuggestionsView } from "../../../../../packages/schemas/src/inventory-relations.ts";
 import {
   listPartnerHistory,
+  readSalesPartnerOrderVolume,
+} from "./partner-history.ts";
+import {
   partnerHistoryQuery,
   partnerHistoryView,
-} from "./partner-history.ts";
+  salesPartnerMetricsView,
+} from "../../../../../packages/schemas/src/sales-partner-history.ts";
 import {
   salesRecordParams,
   salesRecordView,
@@ -342,14 +347,44 @@ export const routes: RoutesContribution = ({ app, auth }) => {
   app.get(
     b + "/sales/partners/:id/history",
     {
-      config: { openApiResponse: "declared" },
+      config: { openApiResponse: "declared", orbitReadOnlyModuleCheck: true },
       schema: { querystring: historyQuery, response: { 200: historyView } },
       validatorCompiler: () => (value) => ({ value }),
     },
     (req, reply) => {
       reply.header("Cache-Control", "private, no-store");
-      return inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
-        listPartnerHistory(tx, s, id(p), req.query),
+      return inFinance(
+        auth,
+        req,
+        FINANCE_READ,
+        (tx, s, p) => listPartnerHistory(tx, s, id(p), req.query),
+        { readOnly: true },
+      );
+    },
+  );
+  const { $schema: _metricsDraft, ...metricsView } = z.toJSONSchema(
+    salesPartnerMetricsView,
+    { target: "draft-7" },
+  );
+  app.get(
+    b + "/sales/partners/:id/metrics",
+    {
+      config: { openApiResponse: "declared", orbitReadOnlyModuleCheck: true },
+      schema: { response: { 200: metricsView } },
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(
+        auth,
+        req,
+        FINANCE_READ,
+        async (tx, s, p) => {
+          const partnerId = id(p).toLowerCase();
+          const orderVolume = await readSalesPartnerOrderVolume(tx, s, partnerId);
+          const finance = await readSalesCustomerFinanceMetrics(tx, s, partnerId);
+          return { orderVolume, ...(finance && { finance }) };
+        },
+        { readOnly: true },
       );
     },
   );

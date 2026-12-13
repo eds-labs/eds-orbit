@@ -171,6 +171,10 @@ const platformAttention: Readonly<Record<string, AttentionRenderer>> = {
 export const webRegistry: WebRegistry = {
   projectContext: SalesWorkProvider,
   salesArticleCreation: SalesArticleCreateDialog,
+  salesOrderQuick: dynamic(
+    () => import("./sales/order-record").then(({ OrderRecordContent }) => OrderRecordContent),
+    { loading: () => createElement(Loading) },
+  ),
   partnerHistories: {
     sales: dynamic(
       () => import("./crm/partner-sales-history").then(({ PartnerSalesHistory }) => PartnerSalesHistory),

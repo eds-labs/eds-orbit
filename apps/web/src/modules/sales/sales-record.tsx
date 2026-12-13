@@ -1,13 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
+import { z } from "zod";
 import { useWorkspace } from "@/components/workspace-context";
 import { Alert, Button } from "@/components/ui/primitives";
 import { accessReaches, moduleUsable } from "@/platform/shell/routes";
 import { useShell } from "@/platform/shell/shell-context";
 import { AppLink } from "@/platform/ui/app-link";
 import { PageHead } from "@/platform/ui/collection";
+import {
+  BackToCustomerSales,
+  CustomerSalesDocumentNavigation,
+  customerSalesHistoryReturnHref,
+  readCustomerSalesContext,
+} from "@/platform/ui/partner-sales-navigation";
 import { salesInvoiceDraftGroupInput } from "../../../../../packages/schemas/src/sales-invoice-draft";
 import { salesRecordParams } from "../../../../../packages/schemas/src/sales-record";
 import { salesOrderDraftParams } from "../../../../../packages/schemas/src/sales-order-draft";
@@ -105,6 +112,15 @@ export function SalesRecordView() {
   const sales = modules.find(({ id }) => id === "sales");
   const allowed =
     sales && moduleUsable(sales) && accessReaches(sales.access, "editor");
+  const customerContext = allowed ? readCustomerSalesContext(search) : undefined;
+  const customerSalesReturn = customerContext
+    ? customerSalesHistoryReturnHref(hrefOf("sales-customers"), customerContext)
+    : undefined;
+  const withinCustomerSales = (record: ReactNode) => (
+    <CustomerSalesDocumentNavigation context={customerContext}>
+      {record}
+    </CustomerSalesDocumentNavigation>
+  );
   const [visible, setVisible] = useState(true);
 
   useEffect(() => {
@@ -125,18 +141,22 @@ export function SalesRecordView() {
         workId={workId}
         editing={createOffer || mode === "edit"}
         resume={search.get(resumeOffers) === "1"}
+        customerSalesReturn={customerSalesReturn}
         allowed={Boolean(allowed && (!createOffer || write))}
       />
     );
   }
   if (selected.success && selected.data.kind === "delivery") {
-    return visible ? (
-      <DeliveryRecord
-        key={`${identity.user.id}:${project.workspaceId}:${project.id}:${sales?.access}:${revision}:${selected.data.id}`}
-        id={selected.data.id}
-        allowed={Boolean(allowed)}
-      />
-    ) : null;
+    return visible
+      ? withinCustomerSales(
+          <DeliveryRecord
+            key={`${identity.user.id}:${project.workspaceId}:${project.id}:${sales?.access}:${revision}:${selected.data.id}`}
+            id={selected.data.id}
+            customerSalesReturn={customerSalesReturn}
+            allowed={Boolean(allowed)}
+          />,
+        )
+      : null;
   }
   if (selected.success && selected.data.kind === "confirmation") {
     return (
@@ -201,15 +221,18 @@ export function SalesRecordView() {
     );
   }
   if (selected.success && selected.data.kind === "invoice") {
-    return visible ? (
-      <InvoiceRecord
-        key={`${identity.user.id}:${project.workspaceId}:${project.id}:${sales?.access}:${revision}:${selected.data.id}`}
-        id={selected.data.id}
-        allowed={Boolean(allowed)}
-        deliveryListHref={deliveryListHref}
-        orderHref={invoiceOrderHref}
-      />
-    ) : null;
+    return visible
+      ? withinCustomerSales(
+          <InvoiceRecord
+            key={`${identity.user.id}:${project.workspaceId}:${project.id}:${sales?.access}:${revision}:${selected.data.id}`}
+            id={selected.data.id}
+            allowed={Boolean(allowed)}
+            deliveryListHref={deliveryListHref}
+            customerSalesReturn={customerSalesReturn}
+            orderHref={invoiceOrderHref}
+          />,
+        )
+      : null;
   }
   const copy = labels[locale];
   const returnToBacklog =
@@ -247,6 +270,7 @@ export function SalesRecordView() {
         }
         description=""
       >
+        <BackToCustomerSales href={customerSalesReturn} locale={locale} />
         {allowed && (
           <Button asChild size="sm" variant="outline">
             <AppLink
@@ -288,13 +312,18 @@ export function SalesRecordView() {
           directSale={directSale}
           workId={createOrder ? workId : undefined}
           id={editOrder ? selected.data.id : undefined}
+          initialCustomerId={
+            createOrder ? z.uuid().safeParse(search.get("customer")).data : undefined
+          }
           canWrite={Boolean(allowed && write)}
           resume={returnToOrders}
         />
       ) : !allowed || !selected.success ? (
         <Alert>{copy.unavailable}</Alert>
       ) : visible ? (
-        <OrderRecordContent id={selected.data.id} mode="detail" />
+        withinCustomerSales(
+          <OrderRecordContent id={selected.data.id} mode="detail" />,
+        )
       ) : null}
     </div>
   );

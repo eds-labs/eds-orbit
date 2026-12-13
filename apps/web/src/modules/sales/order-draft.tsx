@@ -261,11 +261,13 @@ export function OrderDraftRoute({
   workId,
   canWrite,
   resume,
+  initialCustomerId,
   quick = false,
   directSale = false,
 }: {
   id?: string;
   workId?: string;
+  initialCustomerId?: string;
   canWrite: boolean;
   resume: boolean;
   quick?: boolean;
@@ -310,6 +312,14 @@ export function OrderDraftRoute({
         base={base}
         canWrite={canWrite}
         initialRecord={initial.record}
+        initialCustomerId={
+          !id &&
+          initial.context.customers.some(
+            ({ customerId }) => customerId === initialCustomerId,
+          )
+            ? initialCustomerId
+            : undefined
+        }
         customers={loadedContext?.customers ?? initial.context.customers}
         refreshCustomers={context.refresh}
         refreshCatalog={catalog.refresh}
@@ -394,6 +404,7 @@ function OrderDraftEditor({
   base,
   canWrite,
   initialRecord,
+  initialCustomerId,
   customers,
   currencyDecimals,
   catalog,
@@ -408,6 +419,7 @@ function OrderDraftEditor({
   base: string;
   canWrite: boolean;
   initialRecord: SalesOrderDraftView | null;
+  initialCustomerId?: string;
   customers: OfferContext["customers"];
   currencyDecimals: OfferContext["settings"]["currencyDecimals"];
   catalog: OrderPositionCatalog;
@@ -428,9 +440,12 @@ function OrderDraftEditor({
     ? salesOrderQuickDraftStandardLayout
     : salesOrderDraftStandardLayout;
   const [saved, setSaved] = useWorkDraft(workKey, "saved", initialRecord);
-  const [baseline, setBaseline] = useWorkDraft(workKey, "baseline", () =>
-    formValues(initialRecord),
-  );
+  const [baseline, setBaseline] = useWorkDraft(workKey, "baseline", () => {
+    const header = formValues(initialRecord);
+    return initialRecord || !initialCustomerId
+      ? header
+      : { ...header, customerId: initialCustomerId };
+  });
   const [values, setValues] = useWorkDraft(workKey, "values", baseline);
   const [saving, setSaving] = useWorkDraft(workKey, "saving", false);
   const [conflict, setConflict] = useWorkDraft(workKey, "conflict", false);

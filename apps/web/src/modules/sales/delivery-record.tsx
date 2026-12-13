@@ -20,6 +20,10 @@ import {
 import { StudioLayoutRuntime } from "@/platform/studio/layout-runtime";
 import { StudioProfilePicker } from "@/platform/studio/profile-runtime";
 import { AppLink } from "@/platform/ui/app-link";
+import {
+  BackToCustomerSales,
+  CustomerSalesDocumentLink,
+} from "@/platform/ui/partner-sales-navigation";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
 import { RecordWorkspace } from "@/platform/ui/record-workspace";
 import {
@@ -78,12 +82,14 @@ export function DeliveryRecord({
   allowed,
   quick = false,
   returnTo,
+  customerSalesReturn,
   beforeOpenFull,
 }: {
   id: string;
   allowed: boolean;
   quick?: boolean;
   returnTo?: string;
+  customerSalesReturn?: string;
   beforeOpenFull?: () => void;
 }) {
   const { project, locale } = useWorkspace();
@@ -139,6 +145,7 @@ export function DeliveryRecord({
       record={resource.data}
       quick={quick}
       returnTo={returnTo}
+      customerSalesReturn={customerSalesReturn}
       beforeOpenFull={beforeOpenFull}
     />
   );
@@ -148,11 +155,13 @@ function DeliveryLayout({
   record,
   quick,
   returnTo,
+  customerSalesReturn,
   beforeOpenFull,
 }: {
   record: SalesRecord;
   quick: boolean;
   returnTo?: string;
+  customerSalesReturn?: string;
   beforeOpenFull?: () => void;
 }) {
   const { locale, project } = useWorkspace();
@@ -271,6 +280,7 @@ function DeliveryLayout({
     >
       {!quick && (
         <PageHead title={title} description="">
+          <BackToCustomerSales href={customerSalesReturn} locale={locale} />
           <Button
             asChild
             size="sm"
@@ -294,12 +304,12 @@ function DeliveryLayout({
         </h2>
         <Badge>{L("Gebucht", "Booked")}</Badge>
         {!consolidatedSources && record.source?.kind === "order" && (
-          <AppLink
+          <CustomerSalesDocumentLink
             href={orderHref(record.source.id)}
             className="text-link min-w-0 [overflow-wrap:anywhere]"
           >
             {L("Auftrag", "Order")} {record.source?.reference}
-          </AppLink>
+          </CustomerSalesDocumentLink>
         )}
         {quick && (
           <Button
@@ -359,7 +369,7 @@ function DeliveryLayout({
                 className="min-w-0 max-w-full"
                 data-order-id={source.id}
               >
-                <AppLink
+                <CustomerSalesDocumentLink
                   href={orderHref(source.id)}
                   className="text-link inline-flex min-h-11 max-w-full flex-wrap items-center gap-x-2 px-2 sm:min-h-9"
                 >
@@ -371,7 +381,7 @@ function DeliveryLayout({
                       {L("Revision", "Revision")} {source.revision}
                     </span>
                   )}
-                </AppLink>
+                </CustomerSalesDocumentLink>
               </li>
             ))}
           </ul>
@@ -499,12 +509,12 @@ function DeliveryPositions({
                     <td className="[overflow-wrap:anywhere]">
                       {line.source ? (
                         <>
-                          <AppLink
+                          <CustomerSalesDocumentLink
                             href={orderHref(line.source.id)}
                             className="text-link"
                           >
                             {line.source.reference}
-                          </AppLink>
+                          </CustomerSalesDocumentLink>
                           {line.source.revision !== undefined && (
                             <span className="muted block text-sm">
                               {L("Revision", "Revision")} {line.source.revision}
@@ -634,12 +644,12 @@ function DeliveryContext({
           <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
             {invoices.map(({ id, reference }) => (
               <li key={id} className="min-w-0 max-w-full">
-                <AppLink
+                <CustomerSalesDocumentLink
                   className="text-link inline-flex min-h-11 items-center sm:min-h-9 [overflow-wrap:anywhere]"
                   href={invoiceRecordHref(recordHref, id)}
                 >
                   {reference}
-                </AppLink>
+                </CustomerSalesDocumentLink>
               </li>
             ))}
           </ul>

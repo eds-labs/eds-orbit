@@ -8,6 +8,7 @@ import type {
 import type { AttentionItem } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 import type { AgentConfig } from "@/platform/agents/types";
+import type { PartnerSalesHistoryReturnContext } from "@/platform/ui/partner-sales-navigation";
 import type {
   DriveFileActionProps,
   DriveToolbarProps,
@@ -315,12 +316,28 @@ export type WebModule = {
   };
 };
 
+type PartnerHistoryPanelProps = {
+  partnerId: string;
+  collapsible?: boolean;
+  showAccountingNumbers?: boolean;
+};
+
 export type PartnerHistoryPanels = Readonly<
   Record<
-    "sales" | "finance" | "logistics" | "crmAudit" | "purchasing",
-    ComponentType<{ partnerId: string; collapsible?: boolean; showAccountingNumbers?: boolean }>
-  >
+    "finance" | "logistics" | "crmAudit" | "purchasing",
+    ComponentType<PartnerHistoryPanelProps>
+  > & {
+    sales: ComponentType<
+      PartnerHistoryPanelProps & { returnContext?: PartnerSalesHistoryReturnContext }
+    >;
+  }
 >;
+
+export type SalesOrderQuickProps = {
+  id: string;
+  mode: "quick";
+  onUpdated?: () => void;
+};
 
 export type SalesArticleCreation = {
   articleId: string;
@@ -347,6 +364,7 @@ export type WebRegistry = {
   salesArticleCreation?: ComponentType<SalesArticleCreationProps>;
   /** Cross-module record panels retain their own source gates and API contracts. */
   partnerHistories?: PartnerHistoryPanels;
+  salesOrderQuick?: ComponentType<SalesOrderQuickProps>;
   homeWidgets?: readonly HomeWidget[];
   /** Texts of the platform's own attention items, by kind. */
   attention?: Readonly<Record<string, AttentionRenderer>>;
