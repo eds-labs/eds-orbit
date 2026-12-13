@@ -23,7 +23,7 @@ COPY packages ./packages
 COPY tsconfig.json ./
 COPY scripts ./scripts
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN pnpm db:generate && pnpm --dir apps/web build
+RUN pnpm db:generate && NODE_OPTIONS=--max-old-space-size=6144 pnpm --dir apps/web build
 FROM builder AS production-dependencies
 ENV CI=true
 RUN --mount=type=cache,id=eds-orbit-pnpm,target=/pnpm/store,sharing=locked pnpm install --prod --frozen-lockfile --offline --store-dir /pnpm/store
