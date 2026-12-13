@@ -70,7 +70,20 @@ const scopeFor = (role: Scope["role"], moduleRoles?: Scope["moduleRoles"]): Scop
 describe("capability layer (WP1.1)", () => {
   afterEach(() => vi.unstubAllEnvs());
 
-  it("offers exactly the tools the former chat and MCP filters offered", () => {
+  const flagSets: { name: string; flags: Record<string, string> }[] = [
+    { name: "default features", flags: {} },
+    { name: "MCP tasks", flags: { ORBIT_MCP_TASKS: "true" } },
+    {
+      name: "MCP tasks and project management",
+      flags: {
+        ORBIT_MCP_TASKS: "true",
+        ORBIT_MCP_PROJECT_CONFIGURATION: "true",
+        ORBIT_MCP_PROJECT_ADMINISTRATION: "true",
+      },
+    },
+  ];
+
+  it.each(flagSets)("matches the former chat and MCP filters with $name", ({ flags }) => {
     const modules = registeredRegistry().order;
     const enabledSets: Array<ReadonlySet<string> | undefined> = [
       undefined,
@@ -85,53 +98,40 @@ describe("capability layer (WP1.1)", () => {
       scopeFor("editor", { support: "none", marketing: "viewer" }),
       scopeFor("viewer", { work: "editor", knowledge: "none" }),
     ];
-    const flagSets = [
-      {},
-      { ORBIT_MCP_TASKS: "true" },
-      {
-        ORBIT_MCP_TASKS: "true",
-        ORBIT_MCP_PROJECT_CONFIGURATION: "true",
-        ORBIT_MCP_PROJECT_ADMINISTRATION: "true",
-      },
-    ];
+    vi.stubEnv("ORBIT_MCP_TASKS", "false");
+    vi.stubEnv("ORBIT_MCP_PROJECT_CONFIGURATION", "false");
+    vi.stubEnv("ORBIT_MCP_PROJECT_ADMINISTRATION", "false");
+    for (const [key, value] of Object.entries(flags)) vi.stubEnv(key, value);
     let compared = 0;
-    for (const flags of flagSets) {
-      vi.unstubAllEnvs();
-      vi.stubEnv("ORBIT_MCP_TASKS", "false");
-      vi.stubEnv("ORBIT_MCP_PROJECT_CONFIGURATION", "false");
-      vi.stubEnv("ORBIT_MCP_PROJECT_ADMINISTRATION", "false");
-      for (const [key, value] of Object.entries(flags)) vi.stubEnv(key, value);
-      for (const enabled of enabledSets)
-        for (const scope of scopes)
-          for (const toolSearch of [false, true])
-            for (const fullTools of [false, true]) {
-              for (const channel of ["chat", "chat_delegated"] as const) {
-                const features = capabilityFeatures(registeredAssistants(enabled), {
-                  toolSearch,
-                  fullTools,
-                  moduleOperations: channel === "chat_delegated",
-                });
-                const legacy = legacyFeatures(enabled, channel, { toolSearch, fullTools });
-                expect(features).toEqual(legacy);
-                expect(
-                  resolveCapabilities(scope, { channel: "assistant", enabled, features }).map((t) => t.name),
-                ).toEqual(legacyTools(scope, enabled, legacy, exposedToAssistant).map((t) => t.name));
-                compared++;
-              }
-              const mcpFeatures = capabilityFeatures(registeredAssistants(enabled), {
-                toolSearch: true,
-                moduleOperations: true,
+    for (const enabled of enabledSets)
+      for (const scope of scopes)
+        for (const toolSearch of [false, true])
+          for (const fullTools of [false, true]) {
+            for (const channel of ["chat", "chat_delegated"] as const) {
+              const features = capabilityFeatures(registeredAssistants(enabled), {
+                toolSearch,
+                fullTools,
+                moduleOperations: channel === "chat_delegated",
               });
-              const legacyMcp = legacyFeatures(enabled, "mcp", { toolSearch, fullTools });
-              expect(mcpFeatures).toEqual(legacyMcp);
+              const legacy = legacyFeatures(enabled, channel, { toolSearch, fullTools });
+              expect(features).toEqual(legacy);
               expect(
-                resolveCapabilities(scope, { channel: "mcp", enabled, features: mcpFeatures }).map((t) => t.name),
-              ).toEqual(legacyTools(scope, enabled, legacyMcp, exposedToMcp).map((t) => t.name));
+                resolveCapabilities(scope, { channel: "assistant", enabled, features }).map((t) => t.name),
+              ).toEqual(legacyTools(scope, enabled, legacy, exposedToAssistant).map((t) => t.name));
               compared++;
             }
-    }
-    // The matrix is not vacuous: tools differ between roles and channels.
-    expect(compared).toBeGreaterThan(400);
+            const mcpFeatures = capabilityFeatures(registeredAssistants(enabled), {
+              toolSearch: true,
+              moduleOperations: true,
+            });
+            const legacyMcp = legacyFeatures(enabled, "mcp", { toolSearch, fullTools });
+            expect(mcpFeatures).toEqual(legacyMcp);
+            expect(
+              resolveCapabilities(scope, { channel: "mcp", enabled, features: mcpFeatures }).map((t) => t.name),
+            ).toEqual(legacyTools(scope, enabled, legacyMcp, exposedToMcp).map((t) => t.name));
+            compared++;
+          }
+    expect(compared).toBe(240);
     const owner = resolveCapabilities(scopeFor("owner"), {
       channel: "assistant",
       enabled: undefined,
