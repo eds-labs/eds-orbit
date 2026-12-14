@@ -2,7 +2,7 @@
   "schema_version": 1,
   "package": "orbit-erp-ap08",
   "baseline_sha": "799b5db33c5faaab2be438f1d12993ca8eecf4a7",
-  "updated_at": "2026-12-14T13:38:39+01:00",
+  "updated_at": "2026-12-14T13:49:29+01:00",
   "current_task": null,
   "overall_status": "IN_PROGRESS",
   "tasks": [
@@ -203,8 +203,8 @@
       "status": "BLOCKED",
       "implementation_commit": null,
       "evidence_file": "evidence/AP08.23.md",
-      "blocker": "Die fachliche Finance-Freigabe für Kundenanzahlungen und das freigegebene Aussteller-/Steuerprofil für diese Belegart sind nicht nachgewiesen. Benötigt werden Belegart und Steuerzeitpunkt, Buchungsgegenkonto und Regeln zur bestätigten, eindeutigen Auftragszuordnung sowie zur Rücknahme.",
-      "reviewed_at": "2026-12-12T16:53:55+01:00"
+      "blocker": "Die Entscheidungsvorlage auf Basis von F06 liegt vor. Offen sind die Finance-Freigabe des Aussteller-, Steuer- und Belegprofils, die Buchungs- und Rücknahmeregeln, der Nachweis des bestätigten Zahlungseingangs und die Regeln für Auftragszuordnung, Vorkasseprüfung und spätere Verrechnung.",
+      "reviewed_at": "2026-12-14T13:49:29+01:00"
     },
     {
       "id": "AP08.24",
