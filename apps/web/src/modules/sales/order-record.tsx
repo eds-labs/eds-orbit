@@ -96,6 +96,10 @@ import { OrderReservationActions } from "./order-reservation-actions";
 import { OrderReservationPanel } from "./order-reservation-panel";
 import { DeliveryAssistantAction } from "./delivery-assistant";
 import {
+  DeliveryFollowupActions,
+  DeliveryFollowupStatus,
+} from "./delivery-followup";
+import {
   OrderServiceProofs,
   OrderServiceRecording,
   useOrderServiceProofs,
@@ -401,12 +405,16 @@ function OrderLayout({
   const hasAdvance = advance !== undefined;
   const process = record.processProfile;
   const discountApproval = record.discountApproval;
-  const hasProcess = Boolean(process || discountApproval);
+  const deliveryFollowup = record.deliveryFollowup;
+  const hasProcess = Boolean(process || discountApproval || deliveryFollowup);
   const processContent = hasProcess && (
     <div className="work-stack min-w-0">
       {process && <OrderProcessStatus profile={process} locale={locale} />}
       {discountApproval && (
         <DiscountApprovalStatus approval={discountApproval} locale={locale} />
+      )}
+      {deliveryFollowup && (
+        <DeliveryFollowupStatus followup={deliveryFollowup} locale={locale} />
       )}
     </div>
   );
@@ -928,12 +936,29 @@ function OrderLayout({
             onRefresh={onUpdated}
           />
         )}
+        {deliveryFollowup && onUpdated && (
+          <DeliveryFollowupActions
+            key={deliveryFollowup.id}
+            orderId={record.id}
+            followup={deliveryFollowup}
+            canWrite={write && inventoryRead}
+            onChanged={onUpdated}
+          />
+        )}
         {goodsFulfillment && (
           <>
             <DeliveryAssistantAction
               orderId={record.id}
               eligible={deliveryAvailable}
               canWrite={write}
+              preparedDraft={
+                deliveryAvailable &&
+                inventoryRead &&
+                deliveryFollowup?.status === "prepared" &&
+                deliveryFollowup.orderVersion === record.orderVersion
+                  ? deliveryFollowup.draft
+                  : undefined
+              }
               onChange={onUpdated ?? (() => undefined)}
             />
             <OrderReservationActions

@@ -35,6 +35,7 @@ import {
   readCustomerReplacementOrderReferences,
 } from "./customer-replacements.ts";
 import { offerDeliveryDetails } from "./delivery-details.ts";
+import { readSalesDeliveryFollowup } from "./delivery-followup.ts";
 import { projectDraftDiscountDemand, projectSalesDiscountDemand } from "./discount-approval-sources.ts";
 import { readSalesDiscountApprovalForSource } from "./discount-approvals.ts";
 import { readSalesOrderAdvance } from "./order-advances.ts";
@@ -511,6 +512,7 @@ export async function readSalesRecord(
         requiresServiceProof(line.performed, proofEligible.get(line.id), serviceDestination),
       ).map(({ id }) => id));
       const replacements = await orderReplacementReferences(tx, s, id);
+      const deliveryFollowup = await readSalesDeliveryFollowup(tx, s, id, order.version);
       const serviceOnly = !order.directFulfillment &&
         positions.length > 0 &&
         positions.every(({ id }) => proofOnly.has(id));
@@ -535,6 +537,7 @@ export async function readSalesRecord(
         orderVersion: order.version,
         ...(processProfile && { processProfile }),
         ...(discountApproval && { discountApproval }),
+        ...(deliveryFollowup && { deliveryFollowup }),
         orderAdvance: await readSalesOrderAdvance(tx, s, id),
         ...(representativeReference && { representativeReference }),
         ...(replacements.length && { replacements }),

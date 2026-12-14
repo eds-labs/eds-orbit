@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.35",
+  "module": "sales",
+  "flag": "ORBIT_STUDIO_SALES_WORKSPACES",
+  "profileFlag": "ORBIT_STUDIO_PROFILES",
+  "views": [
+    {
+      "viewKey": "sales.order.quick",
+      "layoutType": "tabs",
+      "modes": ["view"],
+      "components": ["sales.order.process-status"]
+    },
+    {
+      "viewKey": "sales.order.detail",
+      "layoutType": "tree",
+      "modes": ["view"],
+      "components": ["sales.order.process-status"]
+    }
+  ],
+  "bindings": [
+    {
+      "id": "sales.order.process-status",
+      "status": "read-only",
+      "owner": "Sales",
+      "permission": "Scoped sales.read on the order",
+      "source": "The native order record supplies the authorized durable delivery preparation state, attempt, rule version, update time and applicable failure. The order process section renders the status."
+    },
+    {
+      "id": "sales.order.delivery-followup.retry",
+      "status": "protected",
+      "owner": "Sales",
+      "permission": "The original order actor with current scoped Sales and Inventory rights, as authorized by the retry endpoint",
+      "source": "The native order toolbar sends the current attempt to the domain retry path. The Studio layout cannot schedule retries or create an execution."
+    },
+    {
+      "id": "sales.order.delivery-assistant.book",
+      "status": "protected",
+      "owner": "Sales and Inventory",
+      "permission": "Current scoped Sales and Inventory rights",
+      "source": "The native delivery assistant opens authorized saved input for a current prepared result. A new AP08.12 preview and explicit native confirmation are required for booking."
+    }
+  ],
+  "compatibility": {
+    "standard": "Sales process keeps its component and section IDs, with existing quick and detail standard placement.",
+    "nativeFallback": "Older publications that omit the optional process component retain its read-only native disclosure. Native status and actions remain available without Studio or designer licensing, subject to the same domain access.",
+    "scope": "Layout and profile validation, publication and restoration are presentation operations. Only the native business event triggers the automatic preparation."
+  },
+  "tests": [
+    "packages/studio/src/sales-order-record.test.ts",
+    "apps/web/tests/ap08-delivery-followup.spec.ts"
+  ]
+}

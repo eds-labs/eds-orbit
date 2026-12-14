@@ -8,8 +8,11 @@ import {
 } from "./test-database.ts";
 
 const operation = process.argv[2];
-if (operation !== "seed" && operation !== "serve")
-  throw new Error("Use seed or serve");
+const deliveryFollowup = process.env.E2E_AP08_DELIVERY_FOLLOWUP === "1";
+if (operation !== "seed" && operation !== "serve" && operation !== "worker")
+  throw new Error("Use seed, serve or worker");
+if (operation === "worker" && !deliveryFollowup)
+  throw new Error("The worker requires the synthetic delivery follow-up fixture");
 if (loadWorktreeTestEnv() !== worktreeTestDatabase(process.cwd()))
   throw new Error("Prepare this worktree's isolated test database first");
 for (const key of testUrlKeys) process.env[key.slice(5)] = process.env[key];
@@ -45,6 +48,7 @@ Object.assign(process.env, {
   ORBIT_ADMINISTRATION: "true",
   ORBIT_ACCOUNT: "true",
   ORBIT_SALES: "true",
+  ...(deliveryFollowup && { ORBIT_SALES_DELIVERY_FOLLOWUP: "true" }),
   ORBIT_CRM: "true",
   ORBIT_INVENTORY: "true",
   ORBIT_FINANCE: "true",
@@ -702,6 +706,23 @@ if (operation === "seed") {
     await closeDatabase();
   }
 } else {
+  if (deliveryFollowup) {
+    const { workspaceId } = JSON.parse(readFileSync(fixtureFile, "utf8")) as {
+      workspaceId: string;
+    };
+    if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/u.test(workspaceId))
+      throw new Error("Missing synthetic follow-up workspace");
+    const namespace = `ap08-followup-${workspaceId.slice(0, 8)}`;
+    Object.assign(process.env, {
+      QUEUE_NAMESPACE: namespace,
+      PUBLISHER_INSTANCE_ID: namespace,
+      WORKER_WORKSPACE_ALLOWLIST: workspaceId,
+      WORKER_HEALTH_FILE: `${directory}/${namespace}-worker.json`,
+      LIVE_RAG_EVAL_PASSED: "false",
+      OPENAI_API_KEY: "",
+      ANTHROPIC_API_KEY: "",
+    });
+  }
   if (advances) {
     const { positionProjectId } = JSON.parse(readFileSync(fixtureFile, "utf8")) as {
       positionProjectId: string;
@@ -743,25 +764,29 @@ if (operation === "seed") {
     }];
     setShippingCarrierForTests(carrier);
   }
-  const { buildServer } = await import("../apps/api/src/server.ts");
-  const api = await buildServer();
-  await api.listen({ port: 4321, host: "127.0.0.1" });
-  console.log(`AP08 browser fixture ready (${mode})`);
-  let stopping = false;
-  for (const signal of ["SIGINT", "SIGTERM"] as const)
-    process.once(signal, async () => {
-      if (stopping) return;
-      stopping = true;
-      const deadline = setTimeout(() => {
-        console.error("Timed out closing the isolated AP08 browser fixture");
-        process.exit(1);
-      }, 10_000).unref();
-      try {
-        await api.close();
-        await closeDatabase();
-      } finally {
-        clearTimeout(deadline);
-      }
-      process.exit(0);
-    });
+  if (operation === "worker") {
+    await import("../apps/worker/src/main.ts");
+  } else {
+    const { buildServer } = await import("../apps/api/src/server.ts");
+    const api = await buildServer();
+    await api.listen({ port: 4321, host: "127.0.0.1" });
+    console.log(`AP08 browser fixture ready (${mode})`);
+    let stopping = false;
+    for (const signal of ["SIGINT", "SIGTERM"] as const)
+      process.once(signal, async () => {
+        if (stopping) return;
+        stopping = true;
+        const deadline = setTimeout(() => {
+          console.error("Timed out closing the isolated AP08 browser fixture");
+          process.exit(1);
+        }, 10_000).unref();
+        try {
+          await api.close();
+          await closeDatabase();
+        } finally {
+          clearTimeout(deadline);
+        }
+        process.exit(0);
+      });
+  }
 }

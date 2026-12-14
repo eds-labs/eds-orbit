@@ -1,4 +1,5 @@
 import { readOrderDraft } from "./order-drafts.ts";
+import { queueSalesDeliveryFollowup } from "./delivery-followup.ts";
 import { assertNoLegacyInvoiceAdvance } from "./invoice-advances.ts";
 import { assertOrderAdvanceDelivery, createSalesOrderAdvanceRequest } from "./order-advances.ts";
 import { assertOrderProcessContent, baselineDraftProcess } from "./order-process-policy.ts";
@@ -1195,7 +1196,9 @@ export async function createOrder(
       required: SALES_PROCESS_PREPAYMENT_REQUIRED,
     });
   await audit(tx, s, "sales.order.created", order.id, { offerId });
-  return { ...(await orderView(tx, s, order.id)), offerId: offer.id };
+  const released = await orderView(tx, s, order.id);
+  await queueSalesDeliveryFollowup(tx, s, released);
+  return { ...released, offerId: offer.id };
 }
 type Quantity = SalesQuantity | { toString(): string };
 

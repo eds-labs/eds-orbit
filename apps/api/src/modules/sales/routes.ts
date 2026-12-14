@@ -134,6 +134,11 @@ import {
 import { readSalesRecord } from "./record.ts";
 import { createSalesOrderAdvanceRequest } from "./order-advances.ts";
 import {
+  salesDeliveryFollowupRetry,
+  salesDeliveryFollowupView,
+} from "../../../../../packages/schemas/src/sales-delivery-followup.ts";
+import { retrySalesDeliveryFollowup } from "./delivery-followup.ts";
+import {
   salesDiscountApprovalPreviewView,
   salesDiscountApprovalView,
   salesDiscountRuleInput,
@@ -1141,6 +1146,24 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     );
   }
   const deliveryAssistant = b + "/sales/orders/:id/delivery-assistant";
+  app.post(
+    b + "/sales/orders/:id/delivery-followup/retry",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        params: salesContract(z.object({ id: z.uuid() }), "input"),
+        body: salesContract(salesDeliveryFollowupRetry, "input"),
+        response: { 200: salesContract(salesDeliveryFollowupView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        retrySalesDeliveryFollowup(tx, s, id(p).toLowerCase(), req.body),
+      );
+    },
+  );
   app.get(
     b + "/sales/deliveries",
     {

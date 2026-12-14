@@ -9,6 +9,7 @@ import {
 } from "./payment-conditions.ts";
 import { salesDeliveryDetails } from "./sales-delivery-details.ts";
 import { salesDeliveryDestination } from "./sales-delivery-assistant.ts";
+import { salesDeliveryFollowupView } from "./sales-delivery-followup.ts";
 import { salesDeliveryKinds } from "./sales-delivery-list.ts";
 import { salesDocumentAddresses } from "./sales-document-addresses.ts";
 import { salesImmediateSaleReference } from "./sales-immediate-sale.ts";
@@ -117,6 +118,7 @@ export const salesRecordView = z.object({
   orderAdvance: salesOrderAdvanceView.optional(),
   processProfile: salesOrderProcessProfile.optional(),
   discountApproval: salesDiscountApprovalView.optional(),
+  deliveryFollowup: salesDeliveryFollowupView.optional(),
   advanceApplication: salesInvoiceAdvanceApplication.optional(),
   representativeReference: salesRepresentativeReference.optional(),
   release: z

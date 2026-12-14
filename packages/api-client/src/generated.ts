@@ -10451,6 +10451,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/finance/sales/orders/{id}/delivery-followup/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/sales/orders/:id/delivery-followup/retry */
+        post: operations["POST__api_projects__projectId_finance_sales_orders__id_delivery_followup_retry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/finance/sales/deliveries": {
         parameters: {
             query?: never;
@@ -130847,6 +130864,210 @@ export interface operations {
             };
         };
     };
+    POST__api_projects__projectId_finance_sales_orders__id_delivery_followup_retry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedAttempt: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        eventId: string;
+                        orderVersion: number;
+                        ruleVersion: number;
+                        attempt: number;
+                        /** @enum {string} */
+                        status: "queued" | "prepared" | "retryable" | "blocked" | "stale" | "unknown";
+                        canRetry: boolean;
+                        errorCode?: string;
+                        draft?: {
+                            /** Format: date */
+                            deliveredOn: string;
+                            destination?: {
+                                /** @enum {string} */
+                                kind: "delivery" | "pickup" | "service";
+                                country: string;
+                            };
+                            transport?: {
+                                /** @enum {string} */
+                                mode: "road" | "rail" | "air" | "sea" | "inland_waterway";
+                                packaging: string;
+                                /** @enum {string} */
+                                condition: "normal" | "damaged" | "defective";
+                                carrier: string;
+                                service: string;
+                                weightGrams: number;
+                                lengthMm: number;
+                                widthMm: number;
+                                heightMm: number;
+                            };
+                            lines: {
+                                /** Format: uuid */
+                                lineId: string;
+                                quantity: number | string;
+                            }[];
+                        };
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        eventId: string;
+                        orderVersion: number;
+                        ruleVersion: number;
+                        attempt: number;
+                        /** @enum {string} */
+                        status: "queued" | "prepared" | "retryable" | "blocked" | "stale" | "unknown";
+                        canRetry: boolean;
+                        errorCode?: string;
+                        draft?: {
+                            /** Format: date */
+                            deliveredOn: string;
+                            destination?: {
+                                /** @enum {string} */
+                                kind: "delivery" | "pickup" | "service";
+                                country: string;
+                            };
+                            transport?: {
+                                /** @enum {string} */
+                                mode: "road" | "rail" | "air" | "sea" | "inland_waterway";
+                                packaging: string;
+                                /** @enum {string} */
+                                condition: "normal" | "damaged" | "defective";
+                                carrier: string;
+                                service: string;
+                                weightGrams: number;
+                                lengthMm: number;
+                                widthMm: number;
+                                heightMm: number;
+                            };
+                            lines: {
+                                /** Format: uuid */
+                                lineId: string;
+                                quantity: number | string;
+                            }[];
+                        };
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
     GET__api_projects__projectId_finance_sales_deliveries: {
         parameters: {
             query?: {
@@ -193493,6 +193714,48 @@ export interface operations {
                                 reason?: string;
                             } | null;
                         };
+                        deliveryFollowup?: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            eventId: string;
+                            orderVersion: number;
+                            ruleVersion: number;
+                            attempt: number;
+                            /** @enum {string} */
+                            status: "queued" | "prepared" | "retryable" | "blocked" | "stale" | "unknown";
+                            canRetry: boolean;
+                            errorCode?: string;
+                            draft?: {
+                                /** Format: date */
+                                deliveredOn: string;
+                                destination?: {
+                                    /** @enum {string} */
+                                    kind: "delivery" | "pickup" | "service";
+                                    country: string;
+                                };
+                                transport?: {
+                                    /** @enum {string} */
+                                    mode: "road" | "rail" | "air" | "sea" | "inland_waterway";
+                                    packaging: string;
+                                    /** @enum {string} */
+                                    condition: "normal" | "damaged" | "defective";
+                                    carrier: string;
+                                    service: string;
+                                    weightGrams: number;
+                                    lengthMm: number;
+                                    widthMm: number;
+                                    heightMm: number;
+                                };
+                                lines: {
+                                    /** Format: uuid */
+                                    lineId: string;
+                                    quantity: number | string;
+                                }[];
+                            };
+                            /** Format: date-time */
+                            updatedAt: string;
+                        };
                     };
                 };
             };
@@ -193902,6 +194165,48 @@ export interface operations {
                                 canDecide: boolean;
                                 reason?: string;
                             } | null;
+                        };
+                        deliveryFollowup?: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            eventId: string;
+                            orderVersion: number;
+                            ruleVersion: number;
+                            attempt: number;
+                            /** @enum {string} */
+                            status: "queued" | "prepared" | "retryable" | "blocked" | "stale" | "unknown";
+                            canRetry: boolean;
+                            errorCode?: string;
+                            draft?: {
+                                /** Format: date */
+                                deliveredOn: string;
+                                destination?: {
+                                    /** @enum {string} */
+                                    kind: "delivery" | "pickup" | "service";
+                                    country: string;
+                                };
+                                transport?: {
+                                    /** @enum {string} */
+                                    mode: "road" | "rail" | "air" | "sea" | "inland_waterway";
+                                    packaging: string;
+                                    /** @enum {string} */
+                                    condition: "normal" | "damaged" | "defective";
+                                    carrier: string;
+                                    service: string;
+                                    weightGrams: number;
+                                    lengthMm: number;
+                                    widthMm: number;
+                                    heightMm: number;
+                                };
+                                lines: {
+                                    /** Format: uuid */
+                                    lineId: string;
+                                    quantity: number | string;
+                                }[];
+                            };
+                            /** Format: date-time */
+                            updatedAt: string;
                         };
                     };
                 };

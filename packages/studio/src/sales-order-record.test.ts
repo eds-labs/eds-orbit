@@ -1108,6 +1108,7 @@ describe("AP08.33 Sales order process status", () => {
         dataNeeds: [
           "sales.order.processProfile",
           "sales.order.discountApproval",
+          "sales.order.deliveryFollowup",
         ],
         state: "none",
       });
@@ -1144,8 +1145,14 @@ describe("AP08.33 Sales order process status", () => {
       )?.node;
       if (write?.kind !== "registered")
         throw new Error("Missing status registration");
-      write.componentId = "sales.order.process-profile.apply";
-      expect(validateStudioLayout(view, layout, "publish").ok).toBe(false);
+      for (const protectedId of [
+        "sales.order.process-profile.apply",
+        "sales.order.delivery-followup.retry",
+        "sales.order.delivery-assistant.book",
+      ]) {
+        write.componentId = protectedId;
+        expect(validateStudioLayout(view, layout, "publish").ok).toBe(false);
+      }
     },
   );
 });

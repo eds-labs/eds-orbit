@@ -27,7 +27,8 @@ const enabled = Boolean(
 const REPRESENTATIVES_TABLES = ["RepresentativeAssignmentRevision", "RepresentativeEventReceipt"];
 const ADVANCE_TABLES = ["SalesAdvanceRequest", "FinanceAdvanceReceipt", "FinanceAdvanceAction", "FinanceAdvanceApplication"];
 const SALES_PROCESS_TABLES = ["SalesProcessProfileRevision", "SalesOrderProcessAssignment", "SalesDiscountApprovalRule"];
-const OPERATIONS_TABLES = [...REPRESENTATIVES_TABLES, ...ADVANCE_TABLES, ...SALES_PROCESS_TABLES,"FinanceRefundIntent","FinanceRefundEvent","LogisticsReturnReplacement","LogisticsReturnDisposition","LogisticsReturnDispositionLine","LogisticsReturnLine","LogisticsReturnReceipt","LogisticsReturnReceiptLine","SalesInvoiceCorrection","SalesInvoiceAllocation","SalesInvoiceDraft","SalesInvoiceSourceFinding","SalesImmediateSale","SalesServiceProof","SalesDeliverySource","SalesOrderRevision","SalesOrderConfirmation","FinanceDocumentHandoff","FinanceShipment","FinanceTrackingEvent","FinanceReturnCase","CustomerPortalMember","CustomerPortalGrant","FinancePaymentNotice","FinanceIssuerRelease", "FinanceSaleOffer", "FinanceStockItem", "FinanceSaleOrder", "FinanceSaleLine", "FinanceStockMovement", "FinanceDelivery", "FinanceIssuedInvoice", "FinanceContract", "FinanceContractRevision", "FinanceSubscription", "FinanceLicenseSeat", "FinanceSubscriptionPeriod", "WorkHrGrant", "WorkEmployee", "WorkAttendance", "WorkTimeCorrection", "WorkAbsence", "WorkEquipment", "WorkEquipmentEvent", "WorkInstructionRevision", "WorkQualityCheck", "WorkQualityMeasure"];
+const SALES_FOLLOWUP_TABLE = "SalesDeliveryFollowup";
+const OPERATIONS_TABLES = [...REPRESENTATIVES_TABLES, ...ADVANCE_TABLES, ...SALES_PROCESS_TABLES, SALES_FOLLOWUP_TABLE, "FinanceRefundIntent","FinanceRefundEvent","LogisticsReturnReplacement","LogisticsReturnDisposition","LogisticsReturnDispositionLine","LogisticsReturnLine","LogisticsReturnReceipt","LogisticsReturnReceiptLine","SalesInvoiceCorrection","SalesInvoiceAllocation","SalesInvoiceDraft","SalesInvoiceSourceFinding","SalesImmediateSale","SalesServiceProof","SalesDeliverySource","SalesOrderRevision","SalesOrderConfirmation","FinanceDocumentHandoff","FinanceShipment","FinanceTrackingEvent","FinanceReturnCase","CustomerPortalMember","CustomerPortalGrant","FinancePaymentNotice","FinanceIssuerRelease", "FinanceSaleOffer", "FinanceStockItem", "FinanceSaleOrder", "FinanceSaleLine", "FinanceStockMovement", "FinanceDelivery", "FinanceIssuedInvoice", "FinanceContract", "FinanceContractRevision", "FinanceSubscription", "FinanceLicenseSeat", "FinanceSubscriptionPeriod", "WorkHrGrant", "WorkEmployee", "WorkAttendance", "WorkTimeCorrection", "WorkAbsence", "WorkEquipment", "WorkEquipmentEvent", "WorkInstructionRevision", "WorkQualityCheck", "WorkQualityMeasure"];
 // AP02 records are populated by their contract-specific HTTP fixtures.
 const AP02_TABLES = [
   "CrmPartnerNote", "CrmPartnerTaxIdentifiers",
@@ -2470,6 +2471,23 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       `;
       expect(auth?.access, name).toBe(false);
     }
+  });
+
+  it("preserves immutable delivery follow-up identity and grants only lifecycle updates", async () => {
+    const table = tables.find((row) => row.relname === SALES_FOLLOWUP_TABLE)!;
+    expect([table.select, table.insert, table.update, table.delete]).toEqual([true, true, false, false]);
+    const [columns] = await db.$queryRaw<{ status: boolean; actor: boolean; event: boolean; scope: boolean }[]>`
+      SELECT
+        has_column_privilege(current_user, '"SalesDeliveryFollowup"', 'status', 'UPDATE') AS status,
+        has_column_privilege(current_user, '"SalesDeliveryFollowup"', 'actorId', 'UPDATE') AS actor,
+        has_column_privilege(current_user, '"SalesDeliveryFollowup"', 'eventId', 'UPDATE') AS event,
+        has_column_privilege(current_user, '"SalesDeliveryFollowup"', 'projectId', 'UPDATE') AS scope
+    `;
+    expect(columns).toEqual({ status: true, actor: false, event: false, scope: false });
+    const [auth] = await authDb.$queryRaw<{ access: boolean }[]>`
+      SELECT has_table_privilege(current_user, '"SalesDeliveryFollowup"', 'SELECT,INSERT,UPDATE,DELETE') AS access
+    `;
+    expect(auth?.access).toBe(false);
   });
 
   it("uses explicit column grants or append-only access for AP02 records", () => {

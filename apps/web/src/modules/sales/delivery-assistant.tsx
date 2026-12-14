@@ -149,12 +149,14 @@ export function DeliveryAssistantAction({
   orderId,
   eligible,
   canWrite,
+  preparedDraft,
   table = false,
   onChange,
 }: {
   orderId: string;
   eligible: boolean;
   canWrite: boolean;
+  preparedDraft?: SalesDeliveryPreviewInput;
   table?: boolean;
   onChange: () => void;
 }) {
@@ -166,9 +168,11 @@ export function DeliveryAssistantAction({
     () => work.read<Attempt | undefined>(key, "attempt", undefined),
     noAttempt,
   );
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<{ draft?: SalesDeliveryPreviewInput }>();
   if (!canWrite || (!eligible && !attempt && !open)) return null;
   const title = locale === "de" ? "Lieferung vorbereiten" : "Prepare delivery";
+  const preparedTitle =
+    locale === "de" ? "Lieferentwurf öffnen" : "Open prepared delivery draft";
   return (
     <>
       <Button
@@ -176,7 +180,7 @@ export function DeliveryAssistantAction({
         variant="outline"
         size="sm"
         className="min-h-11 sm:min-h-9"
-        onClick={() => setOpen(true)}
+        onClick={() => setOpen({})}
       >
         {table
           ? locale === "de"
@@ -184,13 +188,26 @@ export function DeliveryAssistantAction({
             : "Prepare delivery for selected order"
           : title}
       </Button>
+      {preparedDraft && !attempt && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="min-h-11 sm:min-h-9"
+          onClick={() => setOpen({ draft: preparedDraft })}
+        >
+          {preparedTitle}
+        </Button>
+      )}
       {open && (
         <DeliveryAssistant
-          key={orderId}
+          key={`${orderId}:${open.draft ? "prepared" : "manual"}`}
           orderId={orderId}
           workKey={key}
-          title={title}
-          close={() => setOpen(false)}
+          title={open.draft ? preparedTitle : title}
+          preparedDraft={open.draft}
+          useCurrentSelection={() => setOpen({})}
+          close={() => setOpen(undefined)}
           onChange={onChange}
         />
       )}
@@ -202,12 +219,16 @@ function DeliveryAssistant({
   orderId,
   workKey,
   title,
+  preparedDraft,
+  useCurrentSelection,
   close,
   onChange,
 }: {
   orderId: string;
   workKey: string;
   title: string;
+  preparedDraft?: SalesDeliveryPreviewInput;
+  useCurrentSelection: () => void;
   close: () => void;
   onChange: () => void;
 }) {
@@ -233,8 +254,15 @@ function DeliveryAssistant({
   );
   const setAttempt = (value: Attempt | undefined) =>
     work.write(workKey, "attempt", value, undefined);
-  const [advanced, setAdvanced] = useState(false);
-  const [values, setValues] = useState<Record<string, string>>({});
+  const [advanced, setAdvanced] = useState(Boolean(preparedDraft));
+  const [values, setValues] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      (preparedDraft?.lines ?? []).map(({ lineId, quantity }) => [
+        lineId,
+        String(quantity),
+      ]),
+    ),
+  );
   const [reviewed, setReviewed] = useState<Reviewed>();
   const [lastSelection, setLastSelection] =
     useState<SalesDeliveryPreviewInput>();
@@ -243,6 +271,13 @@ function DeliveryAssistant({
   const [error, setError] = useState<string>();
   const activeHeading = useRef<HTMLHeadingElement>(null);
   const busy = pending || attempt?.status === "booking";
+  const preparedLinesChanged = Boolean(
+    preparedDraft &&
+    overview &&
+    preparedDraft.lines.some(
+      ({ lineId }) => !overview.lines.some((line) => line.lineId === lineId),
+    ),
+  );
   useEffect(() => {
     if (reviewed || booked) activeHeading.current?.focus();
   }, [reviewed, booked]);
@@ -255,13 +290,15 @@ function DeliveryAssistant({
 
   async function review(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!overview || pending || currentAttempt()) return;
+    if (!overview || pending || currentAttempt() || preparedLinesChanged)
+      return;
 
     const form = new FormData(event.currentTarget);
     const lines: SalesDeliveryPreviewInput["lines"] = [];
     for (const line of overview.lines) {
       const typed = advanced
-        ? (values[line.lineId] ?? String(line.recommended))
+        ? (values[line.lineId] ??
+          (preparedDraft ? "0" : String(line.recommended)))
         : String(line.recommended);
       if (!typed.trim() || /^0+(?:[.,]0+)?$/u.test(typed.trim())) continue;
       const quantity = parsePositionQuantity(typed);
@@ -444,7 +481,33 @@ function DeliveryAssistant({
             <p className="[overflow-wrap:anywhere]">
               {overview.orderReference}
             </p>
-            {overview.lines.length ? (
+            {preparedDraft && (
+              <>
+                <p>
+                  {preparedLinesChanged
+                    ? L(
+                        "Positionen des vorbereiteten Entwurfs haben sich geändert. Verwende die aktuelle Auswahl.",
+                        "Lines in the prepared draft have changed. Use the current selection.",
+                      )
+                    : L(
+                        "Prüfe die vorbereiteten Angaben vor der Buchung mit einer aktuellen Vorschau.",
+                        "Review the prepared details with a current preview before booking.",
+                      )}
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={pending}
+                  onClick={useCurrentSelection}
+                >
+                  {L(
+                    "Aktuelle Lieferauswahl verwenden",
+                    "Use current delivery selection",
+                  )}
+                </Button>
+              </>
+            )}
+            {overview.lines.length > 0 && !preparedLinesChanged ? (
               <>
                 <DeliveryQuantities
                   lines={overview.lines}
@@ -460,6 +523,7 @@ function DeliveryAssistant({
                       : undefined
                   }
                   values={values}
+                  defaultToZero={Boolean(preparedDraft)}
                 />
                 <label className="work-stack">
                   {L("Lieferdatum", "Delivery date")}
@@ -467,35 +531,44 @@ function DeliveryAssistant({
                     name="deliveredOn"
                     type="date"
                     defaultValue={
-                      lastSelection?.deliveredOn ?? overview.deliveredOn
+                      lastSelection?.deliveredOn ??
+                      preparedDraft?.deliveredOn ??
+                      overview.deliveredOn
                     }
                     required
                   />
                 </label>
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={advanced}
-                    onChange={(event) =>
-                      setAdvanced(event.currentTarget.checked)
-                    }
-                  />
-                  {L(
-                    "Mengen und Lieferdetails auswählen",
-                    "Choose quantities and delivery details",
-                  )}
-                </label>
+                {!preparedDraft && (
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={advanced}
+                      onChange={(event) =>
+                        setAdvanced(event.currentTarget.checked)
+                      }
+                    />
+                    {L(
+                      "Mengen und Lieferdetails auswählen",
+                      "Choose quantities and delivery details",
+                    )}
+                  </label>
+                )}
                 {advanced && (
                   <>
                     <DestinationFields
                       L={L}
                       initial={
-                        lastSelection?.destination ?? overview.destination
+                        lastSelection?.destination ??
+                        (preparedDraft
+                          ? preparedDraft.destination
+                          : overview.destination)
                       }
                     />
                     <SaleTransportFields
                       L={L}
-                      initial={lastSelection?.transport}
+                      initial={
+                        lastSelection?.transport ?? preparedDraft?.transport
+                      }
                     />
                   </>
                 )}
@@ -513,12 +586,14 @@ function DeliveryAssistant({
                 </Button>
               </>
             ) : (
-              <Empty
-                title={L(
-                  "Keine offene Liefermenge.",
-                  "No outstanding quantity to deliver.",
-                )}
-              />
+              !preparedLinesChanged && (
+                <Empty
+                  title={L(
+                    "Keine offene Liefermenge.",
+                    "No outstanding quantity to deliver.",
+                  )}
+                />
+              )
             )}
           </form>
         ) : (
@@ -548,12 +623,14 @@ function DeliveryQuantities({
   L,
   edit,
   values,
+  defaultToZero = false,
 }: {
   lines: DisplayLine[];
   locale: string;
   L: L;
   edit?: (id: string, value: string) => void;
   values?: Record<string, string>;
+  defaultToZero?: boolean;
 }) {
   return (
     <ul className="work-stack min-w-0">
@@ -620,7 +697,9 @@ function DeliveryQuantities({
                   maxLength={14}
                   value={
                     values?.[line.lineId] ??
-                    displaySalesQuantity(line.recommended, locale)
+                    (defaultToZero
+                      ? "0"
+                      : displaySalesQuantity(line.recommended, locale))
                   }
                   onChange={(event) =>
                     edit(line.lineId, event.currentTarget.value)

@@ -6535,3 +6535,25 @@ model SalesDiscountApprovalRule {
 
   @@unique([workspaceId, projectId, version], map: "sales_discount_rule_project_version_key")
 }
+
+/// One retained AP08 delivery follow-up for a released Sales order.
+model SalesDeliveryFollowup {
+  id           String   @id @db.Uuid
+  workspaceId  String   @db.Uuid
+  projectId    String   @db.Uuid
+  orderId      String   @db.Uuid
+  orderVersion Int
+  ruleVersion  Int
+  eventId      String   @db.Uuid
+  actorId      String
+  jobId        String?  @db.Uuid
+  attempt      Int      @default(1)
+  status       String
+  errorCode    String?
+  draft        Json?
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, orderId], map: "sales_followup_order_key")
+  @@unique([workspaceId, projectId, eventId], map: "sales_followup_event_key")
+}

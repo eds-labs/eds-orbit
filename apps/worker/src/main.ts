@@ -37,9 +37,11 @@ import {
   authDb,
   scoped,
   closeDatabase,
+  type DbTx,
 } from "../../../packages/db/src/index.ts";
 import type { Scope } from "../../../packages/schemas/src/index.ts";
 import { redispatchLost } from "./lost-jobs.ts";
+import { isCurrentJobClaim } from "./job-claim.ts";
 import { loadConfig } from "../../../packages/config/src/index.ts";
 import {
   entity,
@@ -167,19 +169,31 @@ const workers = classes.map(
           });
         });
         if (!claimed) return;
+        const claim = data(claimed);
+        const finalizableJob = async (tx: DbTx) => {
+          if (!def.finalizeOnlyCurrentClaim)
+            return entity(tx, scope, "jobs", jobId);
+
+          const job = await tx.entity.findFirst({
+            where: { workspaceId, projectId, kind: "jobs", id: jobId },
+          });
+          return job && isCurrentJobClaim(data(job), claim) ? job : null;
+        };
         try {
           // A handler may report its own terminal status (chat).
           const chatResult =
             (await (recoveryOnly ? def.reconciliation!.handler : def.handler)({
               scope,
               jobId,
-              job: data(claimed),
+              job: claim,
               executionMode: config.EXECUTION_MODE,
             })) ?? null;
           await scoped(workspaceId, projectId, async (tx) => {
-            const job = await entity(tx, scope, "jobs", jobId);
+            const job = await finalizableJob(tx);
+            if (!job) return;
+            const current = data(job);
             await update(tx, scope, job, {
-              ...data(job),
+              ...current,
               status:
                 chatResult?.status === "canceled"
                   ? "canceled"
@@ -193,21 +207,23 @@ const workers = classes.map(
           });
         } catch (error) {
           const code = jobErrorCode(error);
-          let retryable = false;
-          await scoped(workspaceId, projectId, async (tx) => {
-            const job = await entity(tx, scope, "jobs", jobId);
-            retryable =
-              retryableJobError(code) &&
-              data(job).attempts < data(job).maxAttempts;
+          const retryable = await scoped(workspaceId, projectId, async (tx) => {
+            const job = await finalizableJob(tx);
+            if (!job) return;
+            const current = data(job);
+            const canRetry =
+              retryableJobError(code) && current.attempts < current.maxAttempts;
             await update(tx, scope, job, {
-              ...data(job),
-              status: retryable ? "retry_scheduled" : "blocked_dependency",
+              ...current,
+              status: canRetry ? "retry_scheduled" : "blocked_dependency",
               leaseUntil: null,
               error: code.slice(0, 160),
             });
-            if (shouldReportJobException(def, retryable))
+            if (shouldReportJobException(def, canRetry))
               await exception(tx, scope, code.slice(0, 100), jobId);
+            return canRetry;
           });
+          if (retryable === undefined) return;
           if (!retryable) throw new UnrecoverableError("ORBIT_JOB_BLOCKED");
           throw new Error("ORBIT_JOB_FAILED");
         }

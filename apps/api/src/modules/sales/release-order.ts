@@ -34,6 +34,7 @@ import {
 import { selectOfferPaymentConditions } from "./customer-conditions.ts";
 import { configuredDeliveryDefaults } from "./delivery-details.ts";
 import { requireModule } from "./gate.ts";
+import { queueSalesDeliveryFollowup } from "./delivery-followup.ts";
 import type { SalesDiscountSource } from "../../../../../packages/schemas/src/sales-discount-approval.ts";
 import { bindSalesDiscountSource } from "./discount-approval-sources.ts";
 import {
@@ -552,5 +553,7 @@ export async function releaseOrderDraft(
     destination: snapshot.destination.kind,
     lineCount: quantityLines.length,
   });
-  return orderView(tx, s, order.id);
+  const released = await orderView(tx, s, order.id);
+  await queueSalesDeliveryFollowup(tx, s, released);
+  return released;
 }

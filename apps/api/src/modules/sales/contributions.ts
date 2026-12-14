@@ -15,6 +15,10 @@ import { salesReadTools } from "./mcp-tools.ts";
 import { salesMcpProposals } from "./mcp-proposals.ts";
 import { salesAdvanceRequest } from "./order-advances.ts";
 import {
+  SALES_DELIVERY_FOLLOWUP_EVENT,
+  salesDeliveryFollowupJob,
+} from "./delivery-followup.ts";
+import {
   SALES_DISCOUNT_APPROVAL_ACTION,
   salesDiscountApprovalAction,
 } from "./discount-approvals.ts";
@@ -23,6 +27,8 @@ export const salesContributions: ModuleContributions = {
   representativeInvoiceSource,
   representativeEventOrders,
   unavailableCode: "SALES_DISABLED",
+  events: { publishes: [SALES_DELIVERY_FOLLOWUP_EVENT] },
+  jobs: [salesDeliveryFollowupJob],
   tools: [...salesReadTools, ...salesMcpProposals.map(({ tool }) => tool)],
   actionTypes: {
     ...Object.fromEntries(
