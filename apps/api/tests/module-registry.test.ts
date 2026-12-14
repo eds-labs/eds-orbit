@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { moduleRegistry, modules } from "../src/modules/registry.ts";
+import { SALES_DOCUMENT_DISPATCH_KIND } from "../src/modules/sales/manifest.ts";
 
 /** Repository-relative TypeScript sources below `dir`, tests excluded. */
 function sources(dir: string): string[] {
@@ -116,6 +117,21 @@ describe("static module registry", () => {
     expect(module.permissions.every((permission) => permission.sensitive)).toBe(true);
     expect(registry.tableOwner.get("RepresentativeAssignmentRevision")).toBe("representatives");
     expect(registry.tableOwner.get("RepresentativeEventReceipt")).toBe("representatives");
+  });
+
+  it("assigns dispatch intents and Sales workflow tables to Sales", () => {
+    expect(registry.kindOwner.get(SALES_DOCUMENT_DISPATCH_KIND)).toBe("sales");
+    expect(registry.unexportedKinds).toContain(SALES_DOCUMENT_DISPATCH_KIND);
+    expect(registry.collectionKinds).not.toContain(SALES_DOCUMENT_DISPATCH_KIND);
+
+    for (const table of [
+      "FinanceDeliveryBatch",
+      "SalesImmediateSale",
+      "SalesInvoiceCorrection",
+      "SalesServiceProof",
+    ]) {
+      expect(registry.tableOwner.get(table)).toBe("sales");
+    }
   });
 
   it("keeps finance off unless a project enables it", () => {

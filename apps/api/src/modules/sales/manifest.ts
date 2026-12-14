@@ -1,5 +1,8 @@
 import type { ServerModule } from "../../../../../packages/module-contracts/src/index.ts";
 import { permissions } from "./permissions.ts";
+
+export const SALES_DOCUMENT_DISPATCH_KIND = "sales_document_dispatch";
+
 export const salesModule: ServerModule = {
   id: "sales",
   version: "2.0.0",
@@ -8,7 +11,7 @@ export const salesModule: ServerModule = {
   defaultEnabled: false,
   entityKinds: [
     {
-      kind: "sales_document_dispatch",
+      kind: SALES_DOCUMENT_DISPATCH_KIND,
       description: "Sales document dispatch approval and reconciliation",
       exported: false,
     },
@@ -25,9 +28,13 @@ export const salesModule: ServerModule = {
     "FinanceSaleOrder",
     "FinanceSaleLine",
     "FinanceDelivery",
+    "FinanceDeliveryBatch",
     "SalesDeliverySource",
+    "SalesServiceProof",
+    "SalesImmediateSale",
     "FinanceIssuedInvoice",
     "SalesInvoiceAllocation",
+    "SalesInvoiceCorrection",
     "SalesInvoiceDraft",
     "SalesInvoiceSourceFinding",
     "SalesOrderConfirmation",

@@ -21,9 +21,9 @@ import { authorize, can } from "../../platform/tenancy/permissions.ts";
 import { DomainError } from "../../shared.ts";
 import { readSalesDocumentOutput } from "./document-output.ts";
 import { requireModule } from "./gate.ts";
+import { SALES_DOCUMENT_DISPATCH_KIND } from "./manifest.ts";
 import { READ, WRITE } from "./permissions.ts";
 
-const intentKind = "sales_document_dispatch";
 const historyLimit = 25;
 const documentTitles: Record<SalesOutputKind, [string, string]> = {
   offer: ["Angebot", "Offer"],
@@ -39,7 +39,7 @@ function whereIntent(
   return {
     workspaceId: s.workspaceId,
     projectId: s.projectId,
-    kind: intentKind,
+    kind: SALES_DOCUMENT_DISPATCH_KIND,
     AND: filters.map(([key, value]) => ({
       data: { path: [key], equals: value },
     })),
@@ -54,7 +54,7 @@ async function intentForKey(tx: DbTx, s: Scope, key: string) {
   const alias = data(request).aliasOf;
   const original =
     typeof alias === "string"
-      ? await entity(tx, s, intentKind, alias)
+      ? await entity(tx, s, SALES_DOCUMENT_DISPATCH_KIND, alias)
       : request;
   return { request, original };
 }
@@ -225,7 +225,7 @@ export async function planSalesOutputSend(
     if (old.status !== "failed" || data(prior).reconciledStatus !== "failed") {
       // Retain every acknowledged key, including a deduplicated request whose
       // HTTP response might be lost. An alias never appears in document history.
-      await create(tx, s, intentKind, {
+      await create(tx, s, SALES_DOCUMENT_DISPATCH_KIND, {
         key: input.idempotencyKey,
         aliasOf: prior.id,
         recipient: input.recipient,
@@ -247,7 +247,7 @@ export async function planSalesOutputSend(
     },
     { sourceAttachment: { kind, id, sha256: output.sha256 } },
   );
-  const intent = await create(tx, s, intentKind, {
+  const intent = await create(tx, s, SALES_DOCUMENT_DISPATCH_KIND, {
     key: input.idempotencyKey,
     documentKind: kind,
     documentId: id,
