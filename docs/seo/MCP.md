@@ -17,7 +17,8 @@ The [existing SEO MCP tools](../SEO_MCP.md) retain their contracts.
 | `seo_keyword_clusters_list`     | Manual clusters and parent IDs, with offset pagination. Requires SEO read access.                                                                             |
 | `seo_keyword_opportunities`     | Opportunity scores in score order, score version, known factors, derived trend, observed peak months and provenance. Requires SEO read access.                |
 | `seo_keyword_research_estimate` | Local USD estimate for one bounded website, market, capability and input. Requires SEO manage access.                                                         |
-| `seo_keyword_research_status`   | Status, cost and derived count of the saved Orbit run with source and timestamps. Requires SEO manage access.                                                 |
+| `seo_keyword_research_history`  | Paginated history of saved research runs for one website, including status, result availability and an Orbit link. Requires SEO manage access. |
+| `seo_keyword_research_status`   | Status, cost, derived count and the Orbit link for a saved run. Requires SEO manage access. |
 
 External reads require `orbit:read` and `orbit:seo.read`. The keyword list, detail
 and opportunity tools confirm current Google Search Console property access
@@ -32,8 +33,9 @@ themselves establish recurring seasonality.
 
 The paid provider's raw keyword candidates, standalone metrics, monthly
 measurement series, normalized scoring operands and response bodies stay out of
-tool results. Users can inspect research results in Orbit and explicitly select
-terms to add to their own keyword strategy. Export of providers' raw datasets
+tool results. The history and status tools open each saved run in Orbit, where
+users can inspect its retained results and select terms to add to their own
+keyword strategy. These tools reuse saved data and incur no provider calls. Export of providers' raw datasets
 through MCP requires a separate redistribution agreement.
 [DataForSEO legal FAQ, sections 3, 6, 8 and 10](https://dataforseo.com/help-center/quick-answers-to-frequently-asked-legal-questions).
 

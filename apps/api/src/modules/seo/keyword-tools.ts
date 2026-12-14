@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { loadConfig } from "../../../../../packages/config/src/index.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
@@ -25,6 +26,7 @@ import {
   adoptKeywordResearch,
   estimateKeywordResearch,
   getKeywordResearch,
+  listKeywordResearch,
   requestKeywordResearch,
 } from "./keyword-research.ts";
 import {
@@ -625,6 +627,37 @@ const readWithVisibility = {
     prepareKeywordVisibility(scope, websiteId),
 };
 
+const researchHistoryInput = site.extend(page);
+const researchSummary = z.strictObject({
+  researchId: z.uuid(),
+  status: z.enum(["queued", "running", "succeeded", "uncertain", "failed"]),
+  provider: z.string(),
+  capability: z.string(),
+  country: z.string().nullable(),
+  language: z.string().nullable(),
+  resultCount: z.int().nonnegative(),
+  observedAt: z.iso.datetime().nullable(),
+  hasRetainedResults: z.boolean(),
+  errorCode: z.string().nullable(),
+  url: z.url(),
+});
+
+function keywordResearchUrl(
+  projectId: string,
+  websiteId: string,
+  researchId: string,
+) {
+  const url = new URL(
+    `/p/${encodeURIComponent(projectId)}/seo/keyword-research`,
+    loadConfig().APP_ORIGIN,
+  );
+  url.search = new URLSearchParams({
+    website: websiteId,
+    research: researchId,
+  }).toString();
+  return url.href;
+}
+
 export const seoKeywordReadTools = [
   readOperation({
     ...readWithVisibility,
@@ -715,24 +748,61 @@ export const seoKeywordReadTools = [
   readOperation({
     ...read,
     permission: SEO_MANAGE,
+    name: "seo_keyword_research_history",
+    description:
+      "List saved Orbit keyword research runs for one website. Includes status, market, retained result count and links to inspect and adopt terms in Orbit. Use limit (default 10, max 15) and nextOffset. No provider request runs.",
+    input: researchHistoryInput,
+    output: paginationOutput.extend({
+      websiteId: z.uuid(),
+      items: z
+        .array(researchSummary.extend({ createdAt: z.iso.datetime() }))
+        .max(15),
+    }),
+    agent: catalog(
+      "List saved keyword research runs",
+      "Gespeicherte Keyword-Recherchen auflisten",
+    ),
+    async run(
+      tx,
+      scope,
+      { websiteId, offset, limit }: z.output<typeof researchHistoryInput>,
+    ) {
+      const { items, total } = await listKeywordResearch(tx, scope, websiteId, {
+        offset,
+        limit,
+      });
+      return {
+        websiteId,
+        items: items.map((item) => ({
+          researchId: item.id,
+          status: item.status,
+          provider: item.provider,
+          capability: item.capability,
+          country: item.country,
+          language: item.language,
+          resultCount: item.resultCount,
+          createdAt: item.createdAt.toISOString(),
+          observedAt: item.observedAt?.toISOString() ?? null,
+          hasRetainedResults: item.hasRetainedResults,
+          errorCode: item.errorCode,
+          url: keywordResearchUrl(scope.projectId, websiteId, item.id),
+        })),
+        total,
+        nextOffset: nextOffset(offset, limit, total),
+      };
+    },
+  }),
+  readOperation({
+    ...read,
+    permission: SEO_MANAGE,
     name: "seo_keyword_research_status",
     description:
-      "Read the saved status of one Orbit keyword research run. Reports the provider, market, costs, observation date and number of retained results. Actual cost can be unknown. No provider request runs.",
+      "Read the saved status of one Orbit keyword research run. Reports the provider, market, costs, observation date, number of retained results and a link to open the run in Orbit. Actual cost can be unknown. No provider request runs.",
     input: keywordRecord,
-    output: z.strictObject({
+    output: researchSummary.extend({
       websiteId: z.uuid(),
-      researchId: z.uuid(),
-      status: z.enum(["queued", "running", "succeeded", "uncertain", "failed"]),
-      provider: z.string(),
-      capability: z.string(),
-      country: z.string().nullable(),
-      language: z.string().nullable(),
-      resultCount: z.int().nonnegative(),
-      observedAt: z.iso.datetime().nullable(),
-      hasRetainedResults: z.boolean(),
       estimatedCostMicros: z.int().nonnegative(),
       actualCostMicros: z.int().nonnegative().nullable(),
-      errorCode: z.string().nullable(),
     }),
     agent: catalog(
       "Read keyword research status",
@@ -754,6 +824,7 @@ export const seoKeywordReadTools = [
         estimatedCostMicros: row.estimatedCostMicros,
         actualCostMicros: row.actualCostMicros,
         errorCode: row.errorCode,
+        url: keywordResearchUrl(scope.projectId, websiteId, id),
       };
     },
   }),

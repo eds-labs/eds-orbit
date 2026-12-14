@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { loadConfig } from "../../../../../packages/config/src/index.ts";
 import { closeDatabase } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { createIssuesProject } from "../../../tests/support/issues-project.ts";
@@ -340,6 +341,136 @@ describe.skipIf(!enabled)(
         });
         expect(status.output).not.toHaveProperty("result.items");
         expect(status.output).not.toHaveProperty("result.connectionId");
+        expect(providerFetch).not.toHaveBeenCalled();
+      } finally {
+        providerFetch.mockRestore();
+      }
+    });
+
+    it("lists stored research with scoped Orbit links and keeps vendor rows inside Orbit", async () => {
+      const { id: websiteId } = await project.run((tx) =>
+        tx.seoWebsite.create({
+          data: {
+            workspaceId: project.owner.workspaceId,
+            projectId: project.owner.projectId,
+            name: "Synthetic history website",
+            url: "https://keyword-history.example.invalid/",
+          },
+        }),
+      );
+      const requestBase = {
+        workspaceId: project.owner.workspaceId,
+        projectId: project.owner.projectId,
+        websiteId,
+        capability: "keywordResearch",
+        provider: "dataforseo",
+        pricingVersion: "synthetic",
+        actorId: project.owner.userId,
+        status: "succeeded",
+        estimatedCostMicros: 24_000,
+        actualCostMicros: 24_000,
+        input: {
+          country: "DE",
+          language: "de",
+          limit: 1,
+          source: { type: "keywords", keywords: ["internal research seed"] },
+        },
+        result: [{ keyword: "retained vendor keyword", searchVolume: 884271 }],
+        observedAt: new Date(),
+      };
+      const firstId = randomUUID();
+      const secondId = randomUUID();
+      await project.run((tx) =>
+        tx.seoKeywordResearch.createMany({
+          data: [
+            {
+              ...requestBase,
+              id: firstId,
+              requestHash: randomUUID(),
+              createdAt: new Date(Date.now() - 10_000),
+            },
+            {
+              ...requestBase,
+              id: secondId,
+              requestHash: randomUUID(),
+              createdAt: new Date(Date.now() - 20_000),
+            },
+          ],
+        }),
+      );
+      const history = read("seo_keyword_research_history");
+      const status = read("seo_keyword_research_status");
+      const detailUrl = new URL(
+        `/p/${project.owner.projectId}/seo/keyword-research`,
+        loadConfig().APP_ORIGIN,
+      );
+      detailUrl.search = new URLSearchParams({
+        website: websiteId,
+        research: firstId,
+      }).toString();
+      const providerFetch = vi
+        .spyOn(globalThis, "fetch")
+        .mockRejectedValue(
+          new Error("Reading saved data must not call a provider"),
+        );
+      try {
+        const page = await run(history, project.owner, { websiteId, limit: 1 });
+        expect(page.output).toMatchObject({
+          result: {
+            websiteId,
+            nextOffset: 1,
+            items: [
+              {
+                researchId: firstId,
+                status: "succeeded",
+                country: "DE",
+                language: "de",
+                resultCount: 1,
+                hasRetainedResults: true,
+                url: detailUrl.href,
+              },
+            ],
+          },
+        });
+        const following = await run(history, project.owner, {
+          websiteId,
+          limit: 1,
+          offset: 1,
+        });
+        expect(following.output).toMatchObject({
+          result: { items: [{ researchId: secondId }] },
+        });
+        const detail = await run(status, project.owner, {
+          websiteId,
+          id: firstId,
+        });
+        expect(detail.output).toMatchObject({
+          result: {
+            researchId: firstId,
+            actualCostMicros: 24_000,
+            url: detailUrl.href,
+          },
+        });
+        for (const result of [page, following, detail]) {
+          const serialized = JSON.stringify(result.output);
+          expect(serialized).not.toContain("retained vendor keyword");
+          expect(serialized).not.toContain("internal research seed");
+          expect(serialized).not.toContain("884271");
+        }
+        await expect(
+          run(history, project.viewer, { websiteId }),
+        ).rejects.toMatchObject({
+          code: "FORBIDDEN",
+        });
+        await expect(
+          run(history, project.owner, { websiteId: foreignWebsiteId }),
+        ).rejects.toMatchObject({ code: "SEO_WEBSITE_NOT_FOUND" });
+        await expect(
+          run(status, foreign.owner, {
+            websiteId: foreignWebsiteId,
+            id: firstId,
+          }),
+        ).rejects.toMatchObject({ code: "SEO_KEYWORD_RESEARCH_NOT_FOUND" });
         expect(providerFetch).not.toHaveBeenCalled();
       } finally {
         providerFetch.mockRestore();

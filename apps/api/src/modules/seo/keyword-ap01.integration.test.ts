@@ -1061,6 +1061,163 @@ describe.skipIf(!process.env.TEST_DATABASE_URL || !process.env.REDIS_URL)(
       ).toEqual({ budgetMonth: null });
       expect(transport).not.toHaveBeenCalled();
     });
+    it("opens and adopts retained history without contacting the provider", async () => {
+      const transport = mockProvider();
+      const site = await createSite(
+        membership.owner,
+        "seo-ap01-research-history",
+      );
+      const base = `/seo/websites/${site.id}/keyword-intelligence`;
+      const now = new Date();
+      const expiredAt = new Date(+now - 45 * 86_400_000);
+      const ids = {
+        retained: randomUUID(),
+        expired: randomUUID(),
+        failed: randomUUID(),
+        competitive: randomUUID(),
+        advanced: randomUUID(),
+      };
+      const result = [{ keyword: "retained test keyword", searchVolume: 42 }];
+      const values = {
+        workspaceId: site.scope.workspaceId,
+        projectId: site.scope.projectId,
+        websiteId: site.id,
+        actorId: site.scope.userId,
+        provider: "dataforseo",
+        pricingVersion: "synthetic",
+        estimatedCostMicros: observedCost,
+        capability: "keywordResearch",
+        status: "succeeded",
+        input: {
+          country: "DE",
+          language: "de",
+          source: { type: "keywords", keywords: ["explicit test seed"] },
+        },
+        observedAt: now,
+        result,
+      };
+      await site.run((tx) =>
+        tx.seoKeywordResearch.createMany({
+          data: [
+            {
+              ...values,
+              id: ids.retained,
+              idempotencyKey: randomUUID(),
+              requestHash: ids.retained,
+              createdAt: now,
+            },
+            {
+              ...values,
+              id: ids.expired,
+              requestHash: ids.expired,
+              createdAt: expiredAt,
+              observedAt: expiredAt,
+            },
+            {
+              ...values,
+              id: ids.failed,
+              requestHash: ids.failed,
+              status: "failed",
+              errorCode: "SEO_KEYWORD_BUDGET_REQUIRED",
+              createdAt: new Date(+now + 1),
+            },
+            {
+              ...values,
+              id: ids.competitive,
+              requestHash: ids.competitive,
+              capability: "serpAnalysis",
+            },
+            {
+              ...values,
+              id: ids.advanced,
+              requestHash: ids.advanced,
+              capability: "aiSearchVisibility",
+            },
+          ],
+        }),
+      );
+
+      const history = base + "/research";
+      const list = await membership.call("owner", "GET", history + "?limit=2");
+      expect(list.statusCode).toBe(200);
+      expect(list.json()).toMatchObject({
+        total: 3,
+        items: [
+          {
+            id: ids.failed,
+            status: "failed",
+            resultCount: 0,
+            hasRetainedResults: false,
+          },
+          {
+            id: ids.retained,
+            sourceLabel: "explicit test seed",
+            country: "DE",
+            language: "de",
+            resultCount: 1,
+            hasRetainedResults: true,
+          },
+        ],
+      });
+      expect(list.body).not.toContain("retained test keyword");
+      const next = await membership.call("owner", "GET", history + "?offset=2");
+      expect(next.json()).toMatchObject({
+        total: 3,
+        items: [{ id: ids.expired, resultCount: 0, hasRetainedResults: false }],
+      });
+      expect(
+        (await membership.call("owner", "GET", history + "?limit=31"))
+          .statusCode,
+      ).toBe(400);
+      expect((await membership.call("viewer", "GET", history)).statusCode).toBe(
+        403,
+      );
+      expect(
+        (
+          await membership.call(
+            "owner",
+            "GET",
+            `/seo/websites/${foreign.id}/keyword-intelligence/research`,
+          )
+        ).statusCode,
+      ).toBe(404);
+      expect(
+        (
+          await membership.call(
+            "owner",
+            "GET",
+            `/seo/websites/${primary.id}/keyword-intelligence/research/${ids.retained}`,
+          )
+        ).statusCode,
+      ).toBe(404);
+
+      const detail = await membership.call(
+        "owner",
+        "GET",
+        history + "/" + ids.retained,
+      );
+      expect(detail.statusCode).toBe(200);
+      expect(detail.json()).toMatchObject({ adoptable: true, items: result });
+      const adopted = await membership.call(
+        "owner",
+        "POST",
+        history + "/" + ids.retained + "/adopt",
+        {
+          keywords: [result[0].keyword],
+          stage: "selected",
+        },
+      );
+      expect(adopted.statusCode).toBe(200);
+      const selected = await membership.call(
+        "owner",
+        "GET",
+        base + "/keywords?stage=selected",
+      );
+      expect(selected.json()).toMatchObject({
+        items: [{ keyword: result[0].keyword }],
+      });
+      expect(transport).not.toHaveBeenCalled();
+    });
     it("accounts for a confirmed provider price drift and stops subsequent paid requests", async () => {
       let actualCostMicros: number;
       const transport = mockProvider(() => vendorResponse(actualCostMicros));

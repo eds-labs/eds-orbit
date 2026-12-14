@@ -11,6 +11,8 @@ const provider = "google-search-console";
 const keywordApi = `${seo}/websites/other/keyword-intelligence`;
 const rowId = "synthetic-keyword";
 const researchId = "synthetic-research";
+const failedResearchId = "synthetic-failed-research";
+const historySecondaryWebsite = "history-secondary";
 const quoteBinding = "a".repeat(64);
 
 async function fixture(
@@ -19,6 +21,7 @@ async function fixture(
   enabled = true,
   addOns: ("cms" | "work")[] = [],
   studioTables = false,
+  withResearchHistory = false,
 ) {
   const providerBase = `${seo}/providers/${provider}`;
   const websiteName = "Rechercheportal für unabhängige Familienorganisation";
@@ -44,6 +47,14 @@ async function fixture(
       ],
     },
   ];
+  if (withResearchHistory) {
+    websites.push({
+      id: historySecondaryWebsite,
+      name: "Weitere Website",
+      url: "https://secondary.example.test/",
+      properties: [],
+    });
+  }
   const requests: { method: string; path: string; data?: unknown }[] = [];
   const role = access === "owner" ? "owner" : "viewer";
   const capabilities = [
@@ -337,6 +348,63 @@ async function fixture(
             },
           ],
           total: 1,
+        },
+      });
+    if (path === `${keywordApi}/research` && method === "GET") {
+      const completed = {
+        id: researchId,
+        provider: "dataforseo",
+        capability: "keywordResearch",
+        country: "DE",
+        language: "de",
+        createdAt: "2026-12-10T11:59:57Z",
+        observedAt: measurement.observedAt,
+        status: "succeeded",
+        errorCode: null,
+        hasRetainedResults: true,
+        resultCount: 1,
+        sourceLabel: "Familienkalender im Alltag",
+      };
+      return route.fulfill({
+        json: withResearchHistory
+          ? {
+              items: [
+                completed,
+                {
+                  ...completed,
+                  id: failedResearchId,
+                  createdAt: "2026-12-10T11:58:00Z",
+                  observedAt: null,
+                  status: "failed",
+                  errorCode: "SEO_KEYWORD_BUDGET_REQUIRED",
+                  hasRetainedResults: false,
+                  resultCount: 0,
+                  sourceLabel: "Gemeinsame Aufgaben für die Woche",
+                },
+              ],
+              total: 2,
+            }
+          : { items: [], total: 0 },
+      });
+    }
+    if (
+      path ===
+        `${seo}/websites/${historySecondaryWebsite}/keyword-intelligence/research` &&
+      method === "GET"
+    )
+      return route.fulfill({ json: { items: [], total: 0 } });
+    if (path === `${keywordApi}/research/${failedResearchId}`)
+      return route.fulfill({
+        json: {
+          id: failedResearchId,
+          status: "failed",
+          provider: "dataforseo",
+          country: null,
+          language: null,
+          observedAt: null,
+          errorCode: "SEO_KEYWORD_BUDGET_REQUIRED",
+          adoptable: false,
+          items: [],
         },
       });
     if (path === `${keywordApi}/research/estimate` && method === "POST")
@@ -1000,6 +1068,91 @@ test("keyword research binds cost approval to the selected request and adopts re
   await expect(
     page.getByRole("button", { name: "Auswahl übernehmen" }),
   ).toHaveCount(0);
+});
+
+test("saved keyword research opens after reload and adopts selected terms without new research", async ({
+  page,
+}) => {
+  const { requests } = await fixture(page, "owner", true, [], false, true);
+  const researchPage = `${project}/seo/keyword-research`;
+  const runUrl = `${researchPage}?website=other&research=${researchId}`;
+
+  await page.setViewportSize({ width: 2560, height: 1100 });
+  await page.goto(researchPage);
+  const history = page.getByRole("region", { name: "Recherche-Historie" });
+  const completedRun = history.getByRole("link", {
+    name: "Familienkalender im Alltag",
+  });
+  const failedRun = history.getByRole("link", {
+    name: "Gemeinsame Aufgaben für die Woche",
+  });
+  await expect(completedRun).toHaveAttribute("href", runUrl);
+  await expect(history.getByText("1 Ergebnis")).toBeVisible();
+  await completedRun.click();
+  await expect(page).toHaveURL(runUrl);
+  const candidate = page.getByRole("checkbox", {
+    name: "Auswählen Familienkalender Vorlage",
+  });
+  await expect(candidate).toBeVisible();
+  await page.reload();
+  await expect(candidate).toBeVisible();
+
+  await candidate.check();
+  await failedRun.click();
+  await expect(
+    page
+      .getByRole("region", { name: "Gemeinsame Aufgaben für die Woche" })
+      .getByRole("alert"),
+  ).toContainText(/budget/i);
+  await expect(candidate).toHaveCount(0);
+  await page.goBack();
+  await expect(candidate).toBeVisible();
+  await expect(candidate).not.toBeChecked();
+
+  for (const width of [761, 760, 390, 320]) {
+    await page.setViewportSize({ width, height: 850 });
+    await expect(history).toBeVisible();
+    await expect(candidate).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      )
+      .toBe(true);
+  }
+
+  await candidate.check();
+  await page.getByRole("button", { name: "Auswahl übernehmen" }).click();
+  await expect(
+    page.getByText("Auswahl in die Keyword-Verwaltung übernommen."),
+  ).toBeVisible();
+  expect(
+    requests.filter(
+      ({ method, path }) =>
+        method === "POST" && path.startsWith(`${keywordApi}/research`),
+    ),
+  ).toEqual([
+    {
+      method: "POST",
+      path: `${keywordApi}/research/${researchId}/adopt`,
+      data: { keywords: ["Familienkalender Vorlage"], stage: "selected" },
+    },
+  ]);
+
+  await page
+    .getByLabel("Website", { exact: true })
+    .selectOption(historySecondaryWebsite);
+  await expect(page).toHaveURL(
+    `${researchPage}?website=${historySecondaryWebsite}`,
+  );
+  await expect(
+    page.getByText("Für diese Website sind noch keine Recherchen gespeichert."),
+  ).toBeVisible();
+  await expect(candidate).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(runUrl);
+  await expect(candidate).toBeVisible();
 });
 
 test("keyword detail keeps its draft across quick and full presentation", async ({

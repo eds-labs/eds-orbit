@@ -63,6 +63,7 @@ export function SeoWorkspace({
   requireProperty = true,
   showPropertyPicker = true,
   initialWebsiteId,
+  onWebsiteChange,
 }: {
   title: string;
   description: string;
@@ -72,6 +73,7 @@ export function SeoWorkspace({
   requireProperty?: boolean;
   showPropertyPicker?: boolean;
   initialWebsiteId?: string;
+  onWebsiteChange?: (websiteId: string) => void;
 }) {
   const { project, locale } = useWorkspace();
   const { projectCenterHref } = useShell();
@@ -83,10 +85,11 @@ export function SeoWorkspace({
   const data = overview.path === path ? overview.data : null;
   const [websiteId, setWebsiteId] = useState("");
   const [providerId, setProviderId] = useState("");
+  const selectedWebsiteId = onWebsiteChange
+    ? initialWebsiteId
+    : websiteId || initialWebsiteId;
   const website =
-    data?.websites.find(
-      (candidate) => candidate.id === (websiteId || initialWebsiteId),
-    ) ??
+    data?.websites.find((candidate) => candidate.id === selectedWebsiteId) ??
     data?.websites.find((candidate) => candidate.properties.length) ??
     data?.websites[0];
   const provider =
@@ -142,7 +145,8 @@ export function SeoWorkspace({
                 onChange={(event) => {
                   const value = event.currentTarget.value;
                   requestRecordNavigation(() => {
-                    setWebsiteId(value);
+                    if (onWebsiteChange) onWebsiteChange(value);
+                    else setWebsiteId(value);
                     setProviderId("");
                   });
                 }}

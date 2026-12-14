@@ -264,6 +264,20 @@ const copy = {
   settled: ["Bestätigt", "Settled"],
   released: ["Freigegeben", "Released"],
   retryCheck: ["Status aktualisieren", "Refresh status"],
+  researchHistory: ["Recherche-Historie", "Research history"],
+  refreshResearchHistory: ["Historie aktualisieren", "Refresh history"],
+  noResearchHistory: [
+    "Für diese Website sind noch keine Recherchen gespeichert.",
+    "There are no saved research runs for this website.",
+  ],
+  savedResearch: ["Gespeicherte Recherche", "Saved research"],
+  backToResearchHistory: ["Zur Recherche-Historie", "Back to research history"],
+  noRetainedResearchResults: [
+    "Keine gespeicherten Ergebnisse",
+    "No retained results",
+  ],
+  researchResult: ["Ergebnis", "result"],
+  researchResults: ["Ergebnisse", "results"],
   adopt: ["Auswahl übernehmen", "Adopt selection"],
   adopted: [
     "Auswahl in die Keyword-Verwaltung übernommen.",

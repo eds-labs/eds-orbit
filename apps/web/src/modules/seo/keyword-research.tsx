@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Alert,
   Badge,
@@ -13,7 +14,7 @@ import {
   Textarea,
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
-import { api, post, useResource } from "@/lib/api";
+import { api, post, useResource, when } from "@/lib/api";
 import { useShell } from "@/platform/shell/shell-context";
 import { AppLink } from "@/platform/ui/app-link";
 import {
@@ -21,6 +22,7 @@ import {
   keywordStages,
   researchCapabilities,
   type KeywordProvider,
+  type KeywordResearchHistory,
   type KeywordStage,
   type ResearchCapability,
   type ResearchEstimate,
@@ -36,6 +38,8 @@ import {
   KeywordIntelWorkspace,
   KeywordMarketFields,
   KeywordMonthlyHistory,
+  KeywordPager,
+  KeywordResourceState,
   numberLabel,
   providerLabel,
   usdLabel,
@@ -55,20 +59,325 @@ const sourceLabel = {
 const isActive = (status: ResearchStatus) =>
   status === "queued" || status === "running";
 
+function researchHref(base: string, website: string, research?: string) {
+  const params = new URLSearchParams({ website });
+  if (research) params.set("research", research);
+  return `${base}?${params}`;
+}
+
 export function SeoKeywordResearchPage() {
   const { locale } = useWorkspace();
+  const { hrefOf } = useShell();
+  const router = useRouter();
   const t = keywordText(locale);
+  const href = hrefOf("seo-keyword-research");
   return (
     <KeywordIntelWorkspace
       title={keywordViews.research[locale]}
       description={t("researchDescription")}
+      onWebsiteChange={(website) =>
+        router.push(researchHref(href, website), { scroll: false })
+      }
     >
-      {(selection) => <KeywordResearch {...selection} />}
+      {(selection) => <KeywordResearchWorkspace {...selection} href={href} />}
     </KeywordIntelWorkspace>
   );
 }
 
-function KeywordResearch({ website, canManage }: SelectedWebsite) {
+function KeywordResearchWorkspace({
+  href,
+  ...selection
+}: SelectedWebsite & { href: string }) {
+  const { website, canManage } = selection;
+  const { project, locale } = useWorkspace();
+  const search = useSearchParams();
+  const t = keywordText(locale);
+  const headingId = useId();
+  const limit = 10;
+  const [offset, setOffset] = useState(0);
+  const path = keywordIntelligencePath(project.id, website.id, "/research");
+  const historyPath = canManage
+    ? `${path}?limit=${limit}&offset=${offset}`
+    : null;
+  const history = useResource<KeywordResearchHistory>(historyPath);
+  const data = history.path === historyPath ? history.data : null;
+  const selectedId =
+    canManage && search?.get("website") === website.id
+      ? search.get("research")
+      : null;
+  const historyHeading = useRef<HTMLHeadingElement>(null);
+  const lastSelected = useRef(selectedId);
+
+  useEffect(() => {
+    if (lastSelected.current && !selectedId) historyHeading.current?.focus();
+    lastSelected.current = selectedId;
+  }, [selectedId]);
+
+  return (
+    <>
+      {selectedId && (
+        <SavedResearch
+          key={selectedId}
+          id={selectedId}
+          source={data?.items.find(({ id }) => id === selectedId)?.sourceLabel}
+          path={path}
+          backHref={researchHref(href, website.id)}
+          onTerminal={history.refresh}
+        />
+      )}
+      {canManage && (
+        <section className={`card ${styles.form}`} aria-labelledby={headingId}>
+          <div className={intel.detailHeader}>
+            <h2 id={headingId} ref={historyHeading} tabIndex={-1}>
+              {t("researchHistory")}
+            </h2>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={history.loading}
+              onClick={history.refresh}
+            >
+              {t("refreshResearchHistory")}
+            </Button>
+          </div>
+          <KeywordResourceState state={history} path={historyPath} />
+          {data && !data.items.length && (
+            <Empty title={t("noResearchHistory")} />
+          )}
+          {!!data?.items.length && (
+            <ul className={styles.list}>
+              {data.items.map((row) => {
+                const capability = t(row.capability);
+                return (
+                  <li key={row.id} className={styles.row}>
+                    <div className={intel.researchHistoryEntry}>
+                      <AppLink
+                        className={`text-link ${intel.researchHistoryLink}`}
+                        href={researchHref(href, website.id, row.id)}
+                        scroll={false}
+                        prefetch={false}
+                        aria-current={
+                          row.id === selectedId ? "true" : undefined
+                        }
+                      >
+                        {row.sourceLabel ?? capability}
+                      </AppLink>
+                      <span className={intel.help}>
+                        <time dateTime={row.createdAt}>
+                          {when(row.createdAt, locale, project.timezone)}
+                        </time>
+                        {" · "}
+                        {providerLabel(row.provider)}
+                        {row.sourceLabel && ` · ${capability}`}
+                        {row.country &&
+                          row.language &&
+                          ` · ${row.country}/${row.language}`}
+                      </span>
+                    </div>
+                    <div className={styles.actions}>
+                      <Badge tone={researchTone(row.status)}>
+                        {t(row.status)}
+                      </Badge>
+                      {row.status === "succeeded" && (
+                        <span className={intel.help}>
+                          {row.hasRetainedResults
+                            ? `${numberLabel(locale, row.resultCount)} ${t(row.resultCount === 1 ? "researchResult" : "researchResults")}`
+                            : t("noRetainedResearchResults")}
+                        </span>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {data && (
+            <KeywordPager
+              offset={offset}
+              limit={limit}
+              total={data.total}
+              onOffset={setOffset}
+            />
+          )}
+        </section>
+      )}
+      {!selectedId && (
+        <KeywordResearch {...selection} refreshHistory={history.refresh} />
+      )}
+    </>
+  );
+}
+
+function useSavedResearch(
+  path: string | null,
+  onTerminal: () => void,
+  refreshOnFirstResult = false,
+) {
+  const [receipt, setReceipt] = useState<{
+    path: string;
+    result: ResearchResult;
+  } | null>(null);
+  const [fault, setFault] = useState<{ path: string; error: Error } | null>(
+    null,
+  );
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (!path) return;
+    const endpoint = path;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    let waiting = refreshOnFirstResult;
+    async function read() {
+      try {
+        const result = await api<ResearchResult>(endpoint, {
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
+        setReceipt({ path: endpoint, result });
+        setFault(null);
+        if (isActive(result.status)) {
+          waiting = true;
+          timer = setTimeout(read, 2_000);
+        } else if (waiting) {
+          onTerminal();
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setFault({
+            path: endpoint,
+            error:
+              error instanceof Error
+                ? error
+                : new Error("Research status unavailable"),
+          });
+        }
+      }
+    }
+    void read();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [path, attempt, onTerminal, refreshOnFirstResult]);
+
+  return {
+    result: receipt?.path === path ? receipt.result : null,
+    error: fault?.path === path ? fault.error : null,
+    retry: () => setAttempt((value) => value + 1),
+  };
+}
+
+function SavedResearch({
+  id,
+  source,
+  path,
+  backHref,
+  onTerminal,
+}: {
+  id: string;
+  source?: string | null;
+  path: string;
+  backHref: string;
+  onTerminal: () => void;
+}) {
+  const { locale } = useWorkspace();
+  const t = keywordText(locale);
+  const headingId = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const saved = useSavedResearch(
+    `${path}/${encodeURIComponent(id)}`,
+    onTerminal,
+  );
+
+  useEffect(() => {
+    heading.current?.focus();
+  }, []);
+
+  return (
+    <section className={`card ${styles.form}`} aria-labelledby={headingId}>
+      <div className={intel.detailHeader}>
+        <h2 id={headingId} ref={heading} tabIndex={-1}>
+          {source ?? t("savedResearch")}
+        </h2>
+        <Button size="sm" variant="outline" asChild>
+          <AppLink href={backHref} scroll={false}>
+            {t("backToResearchHistory")}
+          </AppLink>
+        </Button>
+      </div>
+      <ResearchRunResult {...saved} path={path} canManage />
+    </section>
+  );
+}
+
+function researchTone(status: ResearchStatus) {
+  switch (status) {
+    case "succeeded":
+      return "success";
+    case "failed":
+      return "danger";
+    case "uncertain":
+      return "warning";
+    default:
+      return "neutral";
+  }
+}
+
+function ResearchRunResult({
+  path,
+  canManage,
+  result,
+  status = result?.status,
+  error,
+  retry,
+}: ReturnType<typeof useSavedResearch> & {
+  path: string;
+  canManage: boolean;
+  status?: ResearchStatus;
+}) {
+  const { locale } = useWorkspace();
+  const t = keywordText(locale);
+  return (
+    <>
+      {status && (
+        <div role="status">
+          <Badge tone={researchTone(status)}>{t(status)}</Badge>
+        </div>
+      )}
+      {error ? (
+        <SeoRequestError error={error} retry={retry} />
+      ) : (
+        (!result || isActive(result.status)) && <Loading label={t("loading")} />
+      )}
+      {result?.status === "succeeded" && (
+        <ResearchItems
+          key={result.id || result.observedAt}
+          result={result}
+          path={path}
+          canAdopt={canManage && result.adoptable && Boolean(result.id)}
+        />
+      )}
+      {result?.status === "succeeded" &&
+        result.errorCode === "SEO_KEYWORD_PRICE_DRIFT" && (
+          <Alert kind="warning">{t("providerPriceChanged")}</Alert>
+        )}
+      {result &&
+        (result.status === "failed" || result.status === "uncertain") && (
+          <Alert kind={result.status === "failed" ? "error" : "warning"}>
+            {keywordFailure(result.errorCode, locale)}
+          </Alert>
+        )}
+    </>
+  );
+}
+
+function KeywordResearch({
+  website,
+  canManage,
+  refreshHistory,
+}: SelectedWebsite & { refreshHistory: () => void }) {
   const { project, locale } = useWorkspace();
   const { hrefOf } = useShell();
   const t = keywordText(locale);
@@ -106,54 +415,30 @@ function KeywordResearch({ website, canManage }: SelectedWebsite) {
     estimate: ResearchEstimate;
     idempotencyKey: string;
   } | null>(null);
-  const [run, setRun] = useState<{
-    id: string | null;
-    status: ResearchStatus;
-  } | null>(null);
-  const [result, setResult] = useState<ResearchResult | null>(null);
+  const [run, setRun] = useState<
+    ResearchResult | { id: string; status: ResearchStatus } | null
+  >(null);
   const [invalid, setInvalid] = useState(false);
-  const [pollError, setPollError] = useState<Error | null>(null);
-  const [pollRetry, setPollRetry] = useState(0);
   const estimateMutation = useKeywordMutation();
   const startMutation = useKeywordMutation();
   const isLocal = form.source === "searchConsole";
   const providerUnavailable =
     !isLocal && Boolean(provider && (!provider.enabled || !provider.connected));
-  const runId = run?.id;
-  const needsResult = Boolean(runId && !result);
+  const inlineResult = run && "items" in run ? run : null;
+  const saved = useSavedResearch(
+    run?.id && !inlineResult ? `${path}/${encodeURIComponent(run.id)}` : null,
+    refreshHistory,
+    true,
+  );
+  const status = (inlineResult ?? saved.result ?? run)?.status;
   const pending =
-    estimateMutation.pending || startMutation.pending || needsResult;
-
-  useEffect(() => {
-    if (!runId || !needsResult) return;
-    const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout>;
-    async function read() {
-      try {
-        const updated = await api<ResearchResult>(
-          `${path}/${encodeURIComponent(runId!)}`,
-          { signal: controller.signal },
-        );
-        if (controller.signal.aborted) return;
-        setPollError(null);
-        setRun(updated);
-        if (!isActive(updated.status)) setResult(updated);
-        else timer = setTimeout(read, 2_000);
-      } catch (error) {
-        if (!controller.signal.aborted)
-          setPollError(
-            error instanceof Error
-              ? error
-              : new Error("Research status unavailable"),
-          );
-      }
-    }
-    void read();
-    return () => {
-      controller.abort();
-      clearTimeout(timer);
-    };
-  }, [path, runId, needsResult, pollRetry]);
+    estimateMutation.pending ||
+    startMutation.pending ||
+    Boolean(
+      run?.id &&
+      !inlineResult &&
+      (!saved.result || isActive(saved.result.status)),
+    );
 
   function update<T extends keyof typeof form>(
     key: T,
@@ -210,9 +495,8 @@ function KeywordResearch({ website, canManage }: SelectedWebsite) {
       }),
     );
     if (!response) return;
-    setPollError(null);
     setRun(response.value);
-    setResult("items" in response.value ? response.value : null);
+    if (response.value.id) refreshHistory();
     setQuote(null);
   }
 
@@ -507,34 +791,13 @@ function KeywordResearch({ website, canManage }: SelectedWebsite) {
           className={`card ${styles.form}`}
           aria-label={keywordViews.research[locale]}
         >
-          <div role="status">
-            <Badge>{t(run.status)}</Badge>
-          </div>
-          {needsResult && !pollError && <Loading label={t("loading")} />}
-          {pollError && (
-            <SeoRequestError
-              error={pollError}
-              retry={() => setPollRetry((value) => value + 1)}
-            />
-          )}
-          {result && result.status === "succeeded" && (
-            <ResearchItems
-              key={result.id || result.observedAt}
-              result={result}
-              path={path}
-              canAdopt={canManage && result.adoptable && Boolean(result.id)}
-            />
-          )}
-          {result?.status === "succeeded" &&
-            result.errorCode === "SEO_KEYWORD_PRICE_DRIFT" && (
-              <Alert kind="warning">{t("providerPriceChanged")}</Alert>
-            )}
-          {result &&
-            (result.status === "failed" || result.status === "uncertain") && (
-              <Alert kind={result.status === "failed" ? "error" : "warning"}>
-                {keywordFailure(result.errorCode, locale)}
-              </Alert>
-            )}
+          <ResearchRunResult
+            {...saved}
+            result={inlineResult ?? saved.result}
+            status={status}
+            path={path}
+            canManage={canManage}
+          />
         </section>
       )}
     </>

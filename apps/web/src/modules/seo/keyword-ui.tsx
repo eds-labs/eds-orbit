@@ -159,10 +159,12 @@ export function KeywordResourceState({
 export function KeywordIntelWorkspace({
   title,
   description,
+  onWebsiteChange,
   children,
 }: {
   title: string;
   description: string;
+  onWebsiteChange?: (websiteId: string) => void;
   children: (value: SelectedWebsite) => ReactNode;
 }) {
   const websiteId = useSearchParams()?.get("website") ?? undefined;
@@ -171,6 +173,7 @@ export function KeywordIntelWorkspace({
       title={title}
       description={description}
       initialWebsiteId={websiteId}
+      onWebsiteChange={onWebsiteChange}
       requireProperty={false}
       showPropertyPicker={false}
     >

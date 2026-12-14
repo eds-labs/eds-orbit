@@ -146,6 +146,24 @@ export type ResearchResult = {
   searchedPeriod?: string | null;
 };
 
+export type KeywordResearchHistory = {
+  items: {
+    id: string;
+    status: ResearchStatus;
+    provider: string;
+    capability: ResearchCapability;
+    country: string | null;
+    language: string | null;
+    createdAt: string;
+    observedAt: string | null;
+    errorCode: string | null;
+    hasRetainedResults: boolean;
+    resultCount: number;
+    sourceLabel: string | null;
+  }[];
+  total: number;
+};
+
 export type KeywordProvider = {
   id: string;
   enabled: boolean;

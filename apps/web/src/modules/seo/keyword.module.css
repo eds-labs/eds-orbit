@@ -109,6 +109,16 @@
   overflow-wrap: anywhere;
 }
 
+.researchHistoryEntry {
+  display: grid;
+  gap: 4px;
+}
+
+.researchHistoryLink {
+  justify-self: start;
+  overflow-wrap: anywhere;
+}
+
 .detailHeader {
   display: flex;
   flex-wrap: wrap;
@@ -124,6 +134,12 @@
 }
 
 @media (max-width: 760px) {
+  .researchHistoryLink {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
   .contextChoice {
     display: grid;
   }

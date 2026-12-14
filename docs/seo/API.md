@@ -13,6 +13,7 @@ apply. API responses use the platform's error envelope.
 | POST `/import` | Import up to 100 structured CSV-derived strategy rows, preserving existing identities. |
 | GET `/favorites`, PUT `/favorites/:id` | Read your favorites or set one favorite for the authenticated viewer. |
 | POST `/research/estimate` | Quote an external request and return its price and binding, with zero estimated cost for a local Search Console suggestion read. |
+| GET `/research` | List saved keyword research runs for the selected website with offset pagination, latest first. Includes the saved input label, status and retained result availability. |
 | POST `/research` | Queue approved paid work, or return temporary Search Console suggestions inline. |
 | GET `/research/:id`, POST `/research/:id/adopt` | Read the run or copy selected external observations into the strategy library. |
 | GET `/providers`, PUT `/providers/dataforseo` | Inspect capabilities and manage the project's customer-owned DataForSEO connection. |
@@ -27,6 +28,11 @@ confirmation requires the approved estimate, quote binding and a UUID
 idempotency key. A successful response may represent an existing run. Poll its
 ID for the result, with `uncertain` treated as a terminal status that may have
 incurred a charge.
+
+History includes previously saved runs from both Orbit and MCP. Open a run in
+Keyword Research with `?website=<websiteId>&research=<researchId>`, then use
+the existing adoption action to copy selected terms into the keyword strategy.
+History, detail and adoption use retained data and incur no provider calls.
 
 Writes and paid-source reads require SEO management. Normal keyword list,
 detail, trends and favorites use SEO read access. Provider and budget settings

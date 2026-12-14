@@ -1,6 +1,10 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
+import {
+  Prisma,
+  scoped,
+  type DbTx,
+} from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import type { JobDef, PeriodicTask } from "../../platform/jobs/types.ts";
 import { notifyMembers } from "../../platform/notifications/members.ts";
@@ -264,15 +268,86 @@ async function researchRow(
   return { row, days: researchEvidenceDays(entitlement, resultRetentionDays) };
 }
 
+function isRetainedResearch(
+  row: Pick<ResearchRow, "status" | "observedAt">,
+  days: number,
+) {
+  return (
+    days > 0 &&
+    row.status === "succeeded" &&
+    row.observedAt !== null &&
+    +row.observedAt >= Date.now() - days * day
+  );
+}
+
 function researchItems(row: ResearchRow, days: number) {
-  if (
-    days === 0 ||
-    row.status !== "succeeded" ||
-    !row.observedAt ||
-    +row.observedAt < Date.now() - days * day
-  )
-    return [];
-  return (row.result ?? []) as unknown as SeoKeywordObservation[];
+  return isRetainedResearch(row, days) && Array.isArray(row.result)
+    ? (row.result as unknown as SeoKeywordObservation[])
+    : [];
+}
+
+type ResearchHistoryRow = Pick<
+  ResearchRow,
+  | "id"
+  | "status"
+  | "provider"
+  | "capability"
+  | "createdAt"
+  | "observedAt"
+  | "errorCode"
+> & {
+  country: string | null;
+  language: string | null;
+  sourceLabel: string | null;
+  resultCount: number;
+};
+
+export async function listKeywordResearch(
+  tx: DbTx,
+  scope: Scope,
+  websiteId: string,
+  { limit, offset }: { limit: number; offset: number },
+) {
+  const entitlement = await requireSeoAccess(
+    tx,
+    scope,
+    SEO_MANAGE,
+    "professional",
+  );
+  await seoSite(tx, scope, websiteId);
+  const days = researchEvidenceDays(entitlement, resultRetentionDays);
+  const filter = Prisma.sql`
+    "workspaceId" = ${scope.workspaceId}::uuid AND "projectId" = ${scope.projectId}::uuid
+    AND "websiteId" = ${websiteId}::uuid AND "capability" IN (${Prisma.join([...seoKeywordOperations])})
+  `;
+  const [rows, [count]] = await Promise.all([
+    tx.$queryRaw<ResearchHistoryRow[]>`
+      SELECT id, status, provider, capability, "createdAt", "observedAt", "errorCode",
+        input ->> 'country' AS country,
+        input ->> 'language' AS language,
+        CASE input #>> '{source,type}'
+          WHEN 'keywords' THEN input #>> '{source,keywords,0}'
+          WHEN 'domain' THEN input #>> '{source,domain}'
+          WHEN 'url' THEN input #>> '{source,url}'
+        END AS "sourceLabel",
+        CASE WHEN jsonb_typeof(result) = 'array' THEN jsonb_array_length(result)
+          ELSE 0 END AS "resultCount"
+      FROM "SeoKeywordResearch"
+      WHERE ${filter}
+      ORDER BY "createdAt" DESC, id DESC
+      LIMIT ${limit} OFFSET ${offset}
+    `,
+    tx.$queryRaw<{ total: number }[]>`
+      SELECT COUNT(*)::int AS total FROM "SeoKeywordResearch" WHERE ${filter}
+    `,
+  ]);
+  return {
+    items: rows.map((row) => {
+      const resultCount = isRetainedResearch(row, days) ? row.resultCount : 0;
+      return { ...row, resultCount, hasRetainedResults: resultCount > 0 };
+    }),
+    total: count?.total ?? 0,
+  };
 }
 
 export async function getKeywordResearch(

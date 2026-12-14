@@ -24,6 +24,7 @@ import {
   adoptKeywordResearch,
   estimateKeywordResearch,
   getKeywordResearch,
+  listKeywordResearch,
   localKeywordResearch,
   requestKeywordResearch,
 } from "./keyword-research.ts";
@@ -49,6 +50,12 @@ const base =
   "/api/projects/:projectId/seo/websites/:websiteId/keyword-intelligence";
 const ids = z.object({ projectId: z.uuid(), websiteId: z.uuid() });
 const withId = ids.extend({ id: z.uuid() });
+const listResearchInput = z
+  .object({
+    limit: z.coerce.number().int().min(1).max(30).default(20),
+    offset: z.coerce.number().int().min(0).max(100_000).default(0),
+  })
+  .strict();
 const listCostInput = z
   .object({
     limit: z.coerce.number().int().min(1).max(100).default(30),
@@ -236,6 +243,13 @@ export const keywordIntelligenceRoutes: RoutesContribution = ({
         site,
         keywordResearchInput.parse(req.body),
       ),
+    ),
+  );
+  app.get(
+    base + "/research",
+    options(60),
+    handler(SEO_MANAGE, (tx, scope, site, req) =>
+      listKeywordResearch(tx, scope, site, listResearchInput.parse(req.query)),
     ),
   );
   app.post(base + "/research", options(12), async (req) => {
