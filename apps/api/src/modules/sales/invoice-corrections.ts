@@ -34,6 +34,7 @@ import {
 } from "../finance/contract.ts";
 import { hasExclusiveCustomerReplacement } from "../logistics/contract.ts";
 import { requireModule } from "./gate.ts";
+import { hasAppliedInvoiceAdvance } from "./invoice-advances.ts";
 import { publishRepresentativeInvoiceEvent } from "./representative-events.ts";
 import { salesLineNet, salesLineTax } from "./line-amounts.ts";
 
@@ -467,7 +468,8 @@ export async function readSalesInvoiceCorrections(
         : undefined,
     })),
   };
-  if (!invoice.invoiceId) return salesInvoiceCorrectionContext.parse(context);
+  if (!invoice.invoiceId || hasAppliedInvoiceAdvance(invoice.snapshot))
+    return salesInvoiceCorrectionContext.parse(context);
   try {
     const target = await readSalesInvoiceCorrectionTarget(
       tx,
@@ -504,6 +506,8 @@ async function prepare(
   const invoice = await originalInvoice(tx, s, originalInvoiceId);
   const header = originalHeader.safeParse(invoice.snapshot);
   if (!header.success) throw sourceUnverified();
+  if (hasAppliedInvoiceAdvance(invoice.snapshot))
+    throw new DomainError("SALES_ADVANCE_INVOICE_CORRECTION_REQUIRED", 409);
   const { currency, issueDate: originalDate } = header.data;
   if (
     proposal.issueDate < originalDate ||

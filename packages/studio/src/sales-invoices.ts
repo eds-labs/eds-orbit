@@ -256,6 +256,7 @@ export const salesInvoiceComponentIds = {
   overview: "sales.invoice.overview",
   positions: "sales.invoice.positions",
   allocations: "sales.invoice.allocations",
+  advanceApplication: "sales.invoice.advance-application",
   settlement: "sales.invoice.settlement",
   corrections: "sales.invoice.corrections",
   refunds: "sales.invoice.refunds",
@@ -290,6 +291,27 @@ const components: readonly StudioComplexComponent[] = [
     preview: "synthetic",
     version: 1,
   })),
+  {
+    id: salesInvoiceComponentIds.advanceApplication,
+    label: text("Anzahlungsverrechnung", "Advance application"),
+    description: text(
+      "Gesamtleistung, verrechnete Anzahlung, Restbetrag und zugehörige Anzahlungsbelege.",
+      "Full service, applied advance, invoice remainder and the related advance receipts.",
+    ),
+    category: "information",
+    entities: ["invoice"],
+    views: [salesInvoiceQuickStudioKey, salesInvoiceDetailStudioKey],
+    modes,
+    permission: salesRead,
+    minSpan: 12,
+    defaultSpan: 12,
+    properties: {},
+    repeatable: false,
+    dataNeeds: ["sales.invoice.advanceApplication"],
+    state: "none",
+    preview: "synthetic",
+    version: 1,
+  },
   {
     id: salesInvoiceComponentIds.settlement,
     label: text("Zahlungen", "Payments"),
@@ -448,6 +470,16 @@ function sectionContent(section: Section, draft: boolean): StudioNode[] {
             id: "panel-draft-positions",
             kind: "registered",
             componentId: salesInvoiceComponentIds.draftPositions,
+            span: 12,
+          } satisfies StudioNode,
+        ]
+      : []),
+    ...(section === (draft ? "positions" : "overview")
+      ? [
+          {
+            id: "panel-advance-application",
+            kind: "registered",
+            componentId: salesInvoiceComponentIds.advanceApplication,
             span: 12,
           } satisfies StudioNode,
         ]

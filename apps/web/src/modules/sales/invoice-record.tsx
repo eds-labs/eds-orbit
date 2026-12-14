@@ -62,6 +62,10 @@ import {
 } from "./document-output";
 import { DocumentAddressDetails } from "./document-address-fields";
 import {
+  InvoiceAdvanceApplication,
+  InvoiceAdvanceApplicationFallback,
+} from "./invoice-advance-application";
+import {
   InvoiceFinanceHandoff,
   invoiceAccountingStatusLabel,
 } from "./invoice-finance-handoff";
@@ -351,6 +355,8 @@ function InvoiceLayout({
     canRead: (field) => field.readPermission === "sales.read",
     canReadComponent: (component) => {
       switch (component.id) {
+        case salesInvoiceComponentIds.advanceApplication:
+          return Boolean(record.advanceApplication);
         case salesInvoiceComponentIds.settlement:
           return financeRead && Boolean(record.settlement);
         case salesInvoiceComponentIds.corrections:
@@ -729,6 +735,15 @@ function InvoiceLayout({
                   return <SalesDocumentDispatchStatus output={output} />;
                 case salesInvoiceComponentIds.settlement:
                   return settlement;
+                case salesInvoiceComponentIds.advanceApplication:
+                  return (
+                    record.advanceApplication && (
+                      <InvoiceAdvanceApplication
+                        application={record.advanceApplication}
+                        locale={locale}
+                      />
+                    )
+                  );
                 case salesInvoiceComponentIds.corrections:
                   return correctionPanel;
                 case salesInvoiceComponentIds.refunds:
@@ -755,6 +770,13 @@ function InvoiceLayout({
           {settlement &&
             !hasPlacement(salesInvoiceComponentIds.settlement) &&
             settlement}
+          {record.advanceApplication &&
+            !hasPlacement(salesInvoiceComponentIds.advanceApplication) && (
+              <InvoiceAdvanceApplicationFallback
+                application={record.advanceApplication}
+                locale={locale}
+              />
+            )}
           {correctionPanel &&
             !hasPlacement(salesInvoiceComponentIds.corrections) &&
             correctionPanel}

@@ -36,6 +36,7 @@ import {
 } from "./customer-replacements.ts";
 import { offerDeliveryDetails } from "./delivery-details.ts";
 import { readSalesOrderAdvance } from "./order-advances.ts";
+import { readIssuedInvoiceAdvance } from "./invoice-advances.ts";
 import { offerSnapshot, orderOutstanding } from "./service.ts";
 import {
   canRecordServiceLine,
@@ -860,6 +861,7 @@ export async function readSalesRecord(
           : invoice.deliveryId
             ? "legacy_unverified"
             : "unavailable";
+      const advanceApplication = readIssuedInvoiceAdvance(invoice.snapshot);
       const settlements = await readIssuedInvoiceSettlements(
         tx,
         s,
@@ -910,6 +912,7 @@ export async function readSalesRecord(
           : undefined,
         currency,
         total,
+        ...(advanceApplication && { advanceApplication }),
         pdfAvailable: invoice.pdfAvailable,
         source: delivery
           ? {

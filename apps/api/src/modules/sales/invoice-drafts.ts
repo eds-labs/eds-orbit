@@ -33,6 +33,11 @@ import {
   recordedDeliveryPositions,
 } from "./delivery-sources.ts";
 import { requireModule } from "./gate.ts";
+import {
+  advanceInvoiceReviewDate,
+  planInvoiceAdvance,
+  readIssuedInvoiceAdvance,
+} from "./invoice-advances.ts";
 import { salesLineNet, salesLineTax } from "./line-amounts.ts";
 import { orderSource, saleDestination } from "./operations-context.ts";
 import { offerSnapshot } from "./service.ts";
@@ -1144,7 +1149,26 @@ export async function previewInvoiceDraft(
   raw: unknown,
 ) {
   await requireModule(tx, s);
-  return prepare(tx, s, { deliveryId }, salesInvoiceDraftProposal.parse(raw));
+  const selected = await prepare(
+    tx,
+    s,
+    { deliveryId },
+    salesInvoiceDraftProposal.parse(raw),
+  );
+  const advance = await planInvoiceAdvance(
+    tx,
+    s,
+    {
+      currency: selected.context.currency,
+      totals: selected.totals,
+      lines: selected.lines,
+    },
+    advanceInvoiceReviewDate(),
+  );
+  return {
+    ...selected,
+    ...(advance && { advanceApplication: advance.expected }),
+  };
 }
 
 export async function previewServiceInvoiceDraft(
@@ -1188,9 +1212,23 @@ function freeze({
   });
 }
 
-function view(row: DraftRow) {
+async function view(tx: DbTx, s: Scope, row: DraftRow) {
+  const snapshot = salesInvoiceDraftSnapshot.parse(row.snapshot);
+  const issued = row.issuedInvoiceId
+    ? await tx.financeIssuedInvoice.findFirst({
+        where: { ...tenant(s), id: row.issuedInvoiceId },
+        select: { snapshot: true },
+      })
+    : null;
+  const advanceApplication = issued
+    ? readIssuedInvoiceAdvance(issued.snapshot)
+    : row.status === "draft"
+      ? (await planInvoiceAdvance(tx, s, snapshot, advanceInvoiceReviewDate()))
+          ?.expected
+      : undefined;
   return salesInvoiceDraftView.parse({
-    ...salesInvoiceDraftSnapshot.parse(row.snapshot),
+    ...snapshot,
+    ...(advanceApplication && { advanceApplication }),
     id: row.id,
     version: row.version,
     status: row.status,
@@ -1220,7 +1258,7 @@ export async function createImmediateSaleInvoiceDraft(
     where: { ...scope, immediateSaleId },
     select: draftSelect,
   });
-  if (previous) return view(previous);
+  if (previous) return view(tx, s, previous);
 
   const source = await resolveImmediateSaleContext(tx, s, immediateSaleId);
   const snapshot = freeze(
@@ -1250,7 +1288,7 @@ export async function createImmediateSaleInvoiceDraft(
     immediateSaleId,
     version: created.version,
   });
-  return view(created);
+  return view(tx, s, created);
 }
 
 export async function createInvoiceDraft(tx: DbTx, s: Scope, raw: unknown) {
@@ -1284,7 +1322,7 @@ export async function createInvoiceDraft(tx: DbTx, s: Scope, raw: unknown) {
   function replay(row: DraftRow) {
     if (row.requestHash !== requestHash)
       throw new DomainError("RETRY_CONFLICT", 409);
-    return view(row);
+    return view(tx, s, row);
   }
   const prior = await tx.salesInvoiceDraft.findFirst({
     where: scopedRequest,
@@ -1322,12 +1360,12 @@ export async function createInvoiceDraft(tx: DbTx, s: Scope, raw: unknown) {
     ...(deliveryId ? { deliveryId } : { serviceProofId }),
     version: created.version,
   });
-  return view(created);
+  return view(tx, s, created);
 }
 
 export async function readInvoiceDraft(tx: DbTx, s: Scope, id: string) {
   await requireModule(tx, s);
-  return view(await findDraft(tx, s, id));
+  return view(tx, s, await findDraft(tx, s, id));
 }
 
 function assertEditable(row: DraftRow, expectedVersion: number) {
@@ -1362,7 +1400,7 @@ export async function patchInvoiceDraft(
   )
     throw groupSelectionRequired();
   const snapshot = freeze(await prepare(tx, s, row, { ...input, deliveryIds }));
-  if (hash(snapshot) === hash(row.snapshot)) return view(row);
+  if (hash(snapshot) === hash(row.snapshot)) return view(tx, s, row);
   const [updated] = await tx.salesInvoiceDraft.updateManyAndReturn({
     where: { ...tenant(s), id, version: expectedVersion, status: "draft" },
     data: { snapshot: json(snapshot), version: { increment: 1 } },
@@ -1372,7 +1410,7 @@ export async function patchInvoiceDraft(
   await audit(tx, s, "sales.invoice_draft.updated", id, {
     version: updated.version,
   });
-  return view(updated);
+  return view(tx, s, updated);
 }
 
 export async function discardInvoiceDraft(
@@ -1394,5 +1432,5 @@ export async function discardInvoiceDraft(
   await audit(tx, s, "sales.invoice_draft.discarded", id, {
     version: discarded.version,
   });
-  return view(discarded);
+  return view(tx, s, discarded);
 }

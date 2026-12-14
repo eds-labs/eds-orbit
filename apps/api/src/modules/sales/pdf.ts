@@ -1,3 +1,4 @@
+import type { SalesInvoiceAdvanceApplication } from "../../../../../packages/schemas/src/sales-order-advance.ts";
 import type { SalesOrderConfirmationSnapshot } from "../../../../../packages/schemas/src/sales-order-confirmation.ts";
 import {
   formattedSalesDocumentAddress,
@@ -100,6 +101,7 @@ export function invoicePdf(snapshot: {
   serviceProof?: { reference: string; performedOn: string };
   immediateSale?: { orderReference: string; soldOn: string };
   total: string;
+  advanceApplication?: SalesInvoiceAdvanceApplication;
   lines: Array<{
     description: string;
     articleName?: string;
@@ -123,6 +125,11 @@ export function invoicePdf(snapshot: {
       );
     return [String(value)];
   };
+  const advance = snapshot.advanceApplication;
+  const advanceAmounts = (
+    title: string,
+    { net, tax, gross }: SalesInvoiceAdvanceApplication["total"],
+  ) => [title, `Netto ${net} EUR`, `USt ${tax} EUR`, `Brutto ${gross} EUR`];
   const discount = snapshot.paymentConditions?.term?.discount;
   const discountRows: string[] = [];
   const german = snapshot.contentLanguage?.split("-")[0].toLowerCase() === "de";
@@ -143,8 +150,13 @@ export function invoicePdf(snapshot: {
     );
   }
   const lines = [
-    `Invoice ${snapshot.number}`,
-    `Issued ${snapshot.issueDate} | Due ${snapshot.dueDate}`,
+    advance
+      ? `TESTBELEG · Schlussrechnung ${snapshot.number}`
+      : `Invoice ${snapshot.number}`,
+    ...(advance ? ["Synthetischer Entwicklungstest F06"] : []),
+    ...(advance
+      ? [`Ausgestellt ${snapshot.issueDate}`, `Fällig ${snapshot.dueDate}`]
+      : [`Issued ${snapshot.issueDate} | Due ${snapshot.dueDate}`]),
     ...discountRows,
     ...installments,
     ...(snapshot.immediateSale
@@ -155,10 +167,19 @@ export function invoicePdf(snapshot: {
         ? [
             `${german ? "Leistungsnachweis" : "Service proof"} ${snapshot.serviceProof.reference} | ${snapshot.serviceProof.performedOn}`,
           ]
-        : (snapshot.deliverySources?.map(
+        : (snapshot.deliverySources?.flatMap(
             ({ deliveryReference, deliveredOn }) =>
-              `Delivery ${deliveryReference} | ${deliveredOn}`,
-          ) ?? [`Delivery ${snapshot.deliveredOn}`])),
+              advance
+                ? [
+                    `Lieferbeleg ${deliveryReference}`,
+                    `Geliefert ${deliveredOn}`,
+                  ]
+                : [`Delivery ${deliveryReference} | ${deliveredOn}`],
+          ) ?? [
+            advance
+              ? `Geliefert ${snapshot.deliveredOn}`
+              : `Delivery ${snapshot.deliveredOn}`,
+          ])),
     "Issuer",
     ...flatten(snapshot.issuer),
     "Recipient",
@@ -176,9 +197,32 @@ export function invoicePdf(snapshot: {
             `${german ? "Nachweis Direktverkauf" : "Direct sale proof"} ${l.serviceProofReference} | ${l.performedOn}`,
           ]
         : []),
-      `${l.quantity}${(snapshot.serviceProof || l.serviceProofReference) && l.unitCode ? ` ${l.unitCode}` : pdfUnitLabel(l.unitCode)} x ${l.unitNet} | net ${l.amount} | tax ${l.tax} (${l.taxBasisPoints / 100}%)`,
+      ...(advance
+        ? [
+            `Menge ${l.quantity}${pdfUnitLabel(l.unitCode)}`,
+            `Einzelpreis ${l.unitNet} EUR`,
+            `Netto ${l.amount} EUR`,
+            `USt ${l.tax} EUR (${l.taxBasisPoints / 100} %)`,
+          ]
+        : [
+            `${l.quantity}${(snapshot.serviceProof || l.serviceProofReference) && l.unitCode ? ` ${l.unitCode}` : pdfUnitLabel(l.unitCode)} x ${l.unitNet} | net ${l.amount} | tax ${l.tax} (${l.taxBasisPoints / 100}%)`,
+          ]),
     ]),
-    `Total ${snapshot.total} ${snapshot.currency}`,
+    ...(advance
+      ? [
+          ...advanceAmounts("Gesamtleistung", advance.total),
+          ...advance.sources.flatMap(
+            ({ documentNumber, valueDate, applied }) => [
+              "Anzahlungsbeleg",
+              documentNumber,
+              `Eingangsdatum ${valueDate}`,
+              ...advanceAmounts("Verrechnet", applied),
+            ],
+          ),
+          ...advanceAmounts("Verrechnete Anzahlungen", advance.applied),
+          ...advanceAmounts("Offener Rest", advance.remaining),
+        ]
+      : [`Total ${snapshot.total} ${snapshot.currency}`]),
   ];
   return renderSalesTextPdf(lines, snapshot.contentLanguage);
 }

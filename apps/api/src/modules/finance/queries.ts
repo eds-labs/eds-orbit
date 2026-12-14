@@ -260,6 +260,9 @@ export async function listInvoices(tx: DbTx, scope: Scope, raw: unknown) {
       ...invoice,
       displayStatus: invoiceStatusView(invoice, now),
       openAmountMicros: balances.get(invoice.id)?.openAmountMicros ?? null,
+      ...(balances.get(invoice.id)?.appliedAdvanceMicros && {
+        appliedAdvanceMicros: balances.get(invoice.id)!.appliedAdvanceMicros,
+      }),
       ...(refundLocks.has(invoice.id) && {
         refundPaymentLocked: true as const,
       }),
@@ -308,6 +311,9 @@ export async function invoiceDetail(tx: DbTx, scope: Scope, id: string) {
     ...invoice,
     displayStatus: invoiceStatusView(invoice, today()),
     openAmountMicros: balances.get(id)?.openAmountMicros ?? null,
+    ...(balances.get(id)?.appliedAdvanceMicros && {
+      appliedAdvanceMicros: balances.get(id)!.appliedAdvanceMicros,
+    }),
     salesCorrectionManaged,
     ...(refundLocks.has(id) && { refundPaymentLocked: true as const }),
     lines,

@@ -3,7 +3,10 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { DbTx, Prisma } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import { f06AdvanceProfileEnabled } from "../../platform/modules/f06-advance-profile.ts";
 import { audit, DomainError } from "../../shared.ts";
+import { F06_FINAL_INVOICE_SOURCE, isF06FinalInvoice } from "./advance-consumption.ts";
+import { f06InvoicePostingAccounts } from "./order-advances-profile.ts";
 import {
   allocationSchema,
   assertLiveCostCenters,
@@ -193,6 +196,8 @@ async function creditTarget(
     target.currency !== input.currency
   )
     throw new DomainError("FINANCE_CREDIT_INVALID", 422);
+  if (await isF06FinalInvoice(tx, scope, target.entryId))
+    throw new DomainError("FINANCE_ADVANCE_INVOICE_CORRECTION_REQUIRED", 409);
   return target;
 }
 
@@ -210,11 +215,17 @@ export async function createInvoice(
   input: BookingInput,
   options: {
     documentId?: string;
+    f06FinalInvoice?: true;
     salesCorrection?: { accountByCategory: ReadonlyMap<string, string> };
   } = {},
 ): Promise<{ invoiceId: string; entryId: string; paymentId?: string }> {
   const { settings } = await readFinanceSettings(tx, scope);
   const { currency } = input;
+  if (options.f06FinalInvoice && (
+    !f06AdvanceProfileEnabled(scope) || currency !== "EUR" ||
+    settings.baseCurrency !== "EUR" || input.kind !== "invoice" ||
+    input.direction !== "receivable" || input.paid
+  )) throw new DomainError("FINANCE_ADVANCE_APPLICATION_UNAVAILABLE", 409);
   if (!(settings.currencies as string[]).includes(currency))
     throw new DomainError("CURRENCY_UNSUPPORTED", 422);
   if (input.kind === "receipt" && !input.paid)
@@ -305,6 +316,15 @@ export async function createInvoice(
     baseCurrency: settings.baseCurrency,
     lines: documentLines,
   };
+  const f06Chart = options.f06FinalInvoice
+    ? await f06InvoicePostingAccounts(tx, scope)
+    : null;
+  if (f06Chart) {
+    // Reuse unit/cost center splits for revenue. F06 reports VAT separately.
+    common.lines = documentLines.map((line) => ({
+      ...line, categoryAccountId: f06Chart.revenue, taxMicros: 0n,
+    }));
+  }
   const draft = postingLines(
     input.kind === "receipt"
       ? { ...common, kind: "receipt", paymentAccountId: input.paid!.accountId }
@@ -314,12 +334,24 @@ export async function createInvoice(
     CURRENCY_DECIMALS[settings.baseCurrency],
   );
 
+  if (f06Chart && taxMicros > 0n) {
+    const receivable = draft.find(({ accountId }) => accountId === roles.receivables);
+    if (!receivable)
+      throw new DomainError("FINANCE_INVOICE_POSTING_INVALID", 409);
+    receivable.amountMicros += taxMicros;
+    receivable.baseAmountMicros += taxMicros;
+    draft.push({
+      ...receivable, accountId: f06Chart.tax, side: "credit",
+      amountMicros: taxMicros, baseAmountMicros: taxMicros,
+    });
+  }
+
   const invoiceId = randomUUID();
   const entry = await postEntry(tx, scope, {
     kind: input.kind,
     entryDate: input.issueDate,
     ...(options.documentId ? { documentId: options.documentId } : {}),
-    sourceType: "invoice",
+    sourceType: f06Chart ? F06_FINAL_INVOICE_SOURCE : "invoice",
     sourceId: invoiceId,
     lines: draft,
   });
@@ -450,6 +482,8 @@ export async function voidInvoice(
   if (invoice.version !== version)
     throw new DomainError("VERSION_CONFLICT", 409);
   if (!invoice.entryId) throw new DomainError("FINANCE_INVOICE_POSTING_INVALID", 409);
+  if (await isF06FinalInvoice(tx, scope, invoice.entryId))
+    throw new DomainError("FINANCE_ADVANCE_INVOICE_CORRECTION_REQUIRED", 409);
   if (await isSalesCorrectionManaged(tx, scope, invoiceId))
     throw new DomainError("FINANCE_SALES_CORRECTION_MANAGED", 409);
   if (

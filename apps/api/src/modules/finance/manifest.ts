@@ -19,6 +19,7 @@ export const financeModule: ServerModule = {
     "FinancePaymentNotice",
     "FinanceAdvanceReceipt",
     "FinanceAdvanceAction",
+    "FinanceAdvanceApplication",
     "FinancePaymentCondition",
     "FinancePartyNumber",
     "FinancePartyNumberCounter",

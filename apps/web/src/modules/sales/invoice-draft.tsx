@@ -56,6 +56,10 @@ import { useFinanceAccess } from "./access";
 import { financePath, salesOrdersResume } from "./api";
 import { resumeDeliveries } from "./delivery-record";
 import {
+  InvoiceAdvanceApplication,
+  InvoiceAdvanceApplicationFallback,
+} from "./invoice-advance-application";
+import {
   InvoiceIssueDialog,
   readInvoiceIssueAttempt,
   storeInvoiceIssueAttempt,
@@ -727,13 +731,20 @@ function InvoiceDraftEditor({
     locale,
     standard,
   );
+  const advanceApplication = result?.data
+    ? result.data.advanceApplication
+    : !dirty && !result?.error
+      ? saved?.advanceApplication
+      : undefined;
   const access: StudioAccess = {
     view,
     mode: saved ? "edit" : "create",
     canRead: (field) => field.readPermission === "sales.read",
     canReadComponent: (component) =>
-      component.permission === "sales.read" ||
-      component.permission === "sales.write",
+      component.id === salesInvoiceComponentIds.advanceApplication
+        ? Boolean(advanceApplication)
+        : component.permission === "sales.read" ||
+          component.permission === "sales.write",
   };
   const effective = studio.layout;
   const reachableComponents = effective
@@ -754,6 +765,9 @@ function InvoiceDraftEditor({
   const fallbackSources =
     layout === effective &&
     !reachableComponents.includes(salesInvoiceComponentIds.draftSources);
+  const fallbackAdvance =
+    layout === effective &&
+    !reachableComponents.includes(salesInvoiceComponentIds.advanceApplication);
   const navigation = useStudioNavigation({
     layout,
     locale,
@@ -822,6 +836,16 @@ function InvoiceDraftEditor({
           );
         if (component.id === salesInvoiceComponentIds.draftSources)
           return sources;
+        if (component.id === salesInvoiceComponentIds.advanceApplication)
+          return (
+            advanceApplication && (
+              <InvoiceAdvanceApplication
+                application={advanceApplication}
+                locale={locale}
+                preview
+              />
+            )
+          );
         if (component.id !== salesInvoiceComponentIds.draftPositions)
           return null;
         return (
@@ -1081,6 +1105,13 @@ function InvoiceDraftEditor({
         <RecordWorkspace navigation={navigation.rail}>
           {runtime}
         </RecordWorkspace>
+      )}
+      {advanceApplication && fallbackAdvance && (
+        <InvoiceAdvanceApplicationFallback
+          application={advanceApplication}
+          locale={locale}
+          preview
+        />
       )}
       {previewTotals && (
         <dl

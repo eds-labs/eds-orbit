@@ -22,6 +22,7 @@ import {
   type SalesInvoiceIssuePreview,
   type SalesInvoiceIssueReceipt,
 } from "../../../../../packages/schemas/src/sales-invoice-issue";
+import { InvoiceAdvanceApplication } from "./invoice-advance-application";
 import { displaySalesQuantity } from "./sales-position-values";
 
 type Localize = (de: string, en: string) => string;
@@ -58,6 +59,26 @@ const reloadCodes = new Set([
   "RETRY_CONFLICT",
 ]);
 const messages: Record<string, [string, string]> = {
+  SALES_ADVANCE_INVOICE_UNAVAILABLE: [
+    "Die Anzahlungsverrechnung ist momentan nicht verfügbar. Prüfe den Finanzstatus und erstelle eine neue Vorschau.",
+    "Advance application is unavailable. Check the Finance status and generate a new preview.",
+  ],
+  SALES_ADVANCE_INVOICE_SOURCE_UNAVAILABLE: [
+    "Die Auftragsrevision oder die zugeordneten Anzahlungen sind nicht mehr abrechenbar. Prüfe die Quellen des Entwurfs.",
+    "The order revision or its assigned advances can no longer be billed. Review the draft sources.",
+  ],
+  SALES_ADVANCE_INVOICE_ISSUER_UNAVAILABLE: [
+    "Die Verrechnung im F06-Testprofil erfordert einen freigegebenen deutschen Aussteller.",
+    "Advance application in the F06 test profile requires an approved German issuer.",
+  ],
+  SALES_ADVANCE_INVOICE_PAYMENT_TERM_UNAVAILABLE: [
+    "Das F06-Testprofil unterstützt bei Anzahlungsverrechnung keine Raten oder Skonti.",
+    "The F06 test profile does not support installments or early-payment discounts with applied advances.",
+  ],
+  SALES_ADVANCE_INVOICE_CATEGORY_REQUIRED: [
+    "Für die Verrechnung müssen alle Rechnungspositionen einer Erlöskategorie zugeordnet sein. Prüfe die Positionen des Auftrags.",
+    "Advance application requires an income category on each invoice line. Review the order positions.",
+  ],
   SALES_INVOICE_ISSUE_APPROVAL_CONFLICT: [
     "Die geprüften Ausgabedaten haben sich geändert. Erstelle eine neue Vorschau.",
     "The reviewed issuance details have changed. Generate a new preview.",
@@ -96,6 +117,11 @@ const termsCodes = new Set([
 
 function describeError(error: unknown, L: Localize, service: boolean) {
   if (error instanceof ApiError) {
+    if (error.code === "SALES_ADVANCE_INVOICE_FINANCE_REQUIRED")
+      return L(
+        "Für die Ausgabe mit Anzahlungsverrechnung ist das Finance-Buchungsrecht erforderlich.",
+        "Issuing an invoice with applied advances requires Finance posting permission.",
+      );
     if ([401, 403, 404].includes(error.status))
       return L(
         "Die Rechnungsausgabe ist für dich nicht verfügbar.",
@@ -623,20 +649,28 @@ function InvoiceIssueReview({
           </tbody>
         </table>
       </div>
-      <dl className="record-detail min-w-0">
-        <div>
-          <dt>{L("Netto", "Net")}</dt>
-          <dd>{amount(review.totals.net)}</dd>
-        </div>
-        <div>
-          <dt>{L("Steuer", "Tax")}</dt>
-          <dd>{amount(review.totals.tax)}</dd>
-        </div>
-        <div>
-          <dt>{L("Brutto", "Gross")}</dt>
-          <dd>{amount(review.totals.gross)}</dd>
-        </div>
-      </dl>
+      {review.advanceApplication ? (
+        <InvoiceAdvanceApplication
+          application={review.advanceApplication}
+          locale={locale}
+          preview
+        />
+      ) : (
+        <dl className="record-detail min-w-0">
+          <div>
+            <dt>{L("Netto", "Net")}</dt>
+            <dd>{amount(review.totals.net)}</dd>
+          </div>
+          <div>
+            <dt>{L("Steuer", "Tax")}</dt>
+            <dd>{amount(review.totals.tax)}</dd>
+          </div>
+          <div>
+            <dt>{L("Brutto", "Gross")}</dt>
+            <dd>{amount(review.totals.gross)}</dd>
+          </div>
+        </dl>
+      )}
     </>
   );
 }

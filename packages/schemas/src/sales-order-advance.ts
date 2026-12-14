@@ -109,3 +109,37 @@ export type FinanceAdvanceReceiptView = z.output<
 export type FinanceAdvanceDetailView = z.output<
   typeof financeAdvanceDetailView
 >;
+
+const advanceAmounts = z.strictObject({
+  net: eurAmount,
+  tax: eurAmount,
+  gross: eurAmount,
+});
+
+const signedEurAmount = z
+  .string()
+  .regex(/^-?(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,2})?$/);
+
+/** Commercial invoice totals and the exact native Finance receipt splits. */
+export const salesInvoiceAdvanceApplication = z.strictObject({
+  profileVersion: z.string().min(1),
+  currency: z.literal("EUR"),
+  total: advanceAmounts,
+  applied: advanceAmounts,
+  remaining: advanceAmounts.extend({
+    net: signedEurAmount,
+    tax: signedEurAmount,
+  }),
+  sources: z.array(
+    z.strictObject({
+      receiptId: z.uuid(),
+      documentNumber: z.string().min(1),
+      valueDate: z.iso.date(),
+      applied: advanceAmounts,
+    }),
+  ),
+});
+
+export type SalesInvoiceAdvanceApplication = z.output<
+  typeof salesInvoiceAdvanceApplication
+>;

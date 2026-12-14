@@ -3,7 +3,11 @@ import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { randomUUID } from "node:crypto";
 import { DomainError } from "../../shared.ts";
 import { renderTechnicalPdf } from "../../platform/documents/technical-pdf.ts";
-import { f06AdvanceProfileEnabled } from "../../platform/modules/f06-advance-profile.ts";
+import {
+  F06_TEST_CUSTOMER_NAME,
+  F06_TEST_ISSUER_NAME,
+  f06AdvanceProfileEnabled,
+} from "../../platform/modules/f06-advance-profile.ts";
 import { localOf } from "../../platform/time/zoned-time.ts";
 import { postEntry, isoDate } from "./ledger/post.ts";
 import type { DraftLine } from "./ledger/posting.ts";
@@ -33,46 +37,62 @@ const accounts = {
     paymentAccount: false,
     currency: null,
   },
+  revenue: {
+    code: "F06-REVENUE",
+    name: "F06 Erlöse",
+    type: "income",
+    paymentAccount: false,
+    currency: null,
+  },
 } as const;
+
+async function resolveTestAccount(
+  tx: DbTx,
+  scope: Scope,
+  spec: (typeof accounts)[keyof typeof accounts],
+) {
+  const existing = await tx.financeAccount.findUnique({
+    where: { projectId_code: { projectId: scope.projectId, code: spec.code } },
+  });
+  if (!existing) {
+    return (
+      await tx.financeAccount.create({
+        data: {
+          id: randomUUID(),
+          workspaceId: scope.workspaceId,
+          projectId: scope.projectId,
+          ...spec,
+        },
+      })
+    ).id;
+  }
+  if (
+    existing.archivedAt ||
+    existing.type !== spec.type ||
+    existing.role !== null ||
+    existing.paymentAccount !== spec.paymentAccount ||
+    existing.currency !== spec.currency
+  )
+    throw new DomainError("FINANCE_ADVANCE_TEST_ACCOUNT_INVALID", 409);
+  return existing.id;
+}
 
 export async function f06PostingAccounts(tx: DbTx, scope: Scope) {
   const { settings } = await readFinanceSettings(tx, scope);
   if (settings.baseCurrency !== currency)
     throw new DomainError("FINANCE_ADVANCE_EUR_LEDGER_REQUIRED", 409);
-
-  async function resolve(spec: (typeof accounts)[keyof typeof accounts]) {
-    const existing = await tx.financeAccount.findUnique({
-      where: {
-        projectId_code: { projectId: scope.projectId, code: spec.code },
-      },
-    });
-    if (!existing) {
-      return (
-        await tx.financeAccount.create({
-          data: {
-            id: randomUUID(),
-            workspaceId: scope.workspaceId,
-            projectId: scope.projectId,
-            ...spec,
-          },
-        })
-      ).id;
-    }
-    if (
-      existing.archivedAt ||
-      existing.type !== spec.type ||
-      existing.role !== null ||
-      existing.paymentAccount !== spec.paymentAccount ||
-      existing.currency !== spec.currency
-    )
-      throw new DomainError("FINANCE_ADVANCE_TEST_ACCOUNT_INVALID", 409);
-    return existing.id;
-  }
-
   return {
-    bank: await resolve(accounts.bank),
-    advance: await resolve(accounts.advance),
-    tax: await resolve(accounts.tax),
+    bank: await resolveTestAccount(tx, scope, accounts.bank),
+    advance: await resolveTestAccount(tx, scope, accounts.advance),
+    tax: await resolveTestAccount(tx, scope, accounts.tax),
+  };
+}
+
+export async function f06InvoicePostingAccounts(tx: DbTx, scope: Scope) {
+  const chart = await f06PostingAccounts(tx, scope);
+  return {
+    ...chart,
+    revenue: await resolveTestAccount(tx, scope, accounts.revenue),
   };
 }
 
@@ -123,6 +143,76 @@ export async function f06BankReferencePosted(
       select: { id: true },
     }),
   );
+}
+
+export async function assertAdvanceSourceNotOrdinaryPayment(
+  tx: DbTx,
+  scope: Scope,
+  bankAccountId: string,
+  sourceReference: string,
+) {
+  const claimed = await tx.financePayment.findFirst({
+    where: {
+      workspaceId: scope.workspaceId,
+      projectId: scope.projectId,
+      accountId: bankAccountId,
+      currency,
+      reference: sourceReference,
+    },
+    select: { id: true },
+  });
+  if (claimed) throw new DomainError("FINANCE_ADVANCE_SOURCE_CONFLICT", 409);
+}
+
+export async function assertOrdinaryPaymentNotAdvanceSource(
+  tx: DbTx,
+  scope: Scope,
+  bankAccountId: string,
+  sourceReference: string,
+) {
+  if (!f06AdvanceProfileEnabled(scope)) return;
+  const tenant = { workspaceId: scope.workspaceId, projectId: scope.projectId };
+  const reversal = await tx.financeAdvanceAction.findFirst({
+    where: { ...tenant, reversalReference: sourceReference },
+    select: { receiptId: true },
+  });
+  const captured = await tx.financeAdvanceReceipt.findFirst({
+    where: {
+      ...tenant,
+      bankAccountId,
+      OR: [
+        { sourceReference },
+        ...(reversal ? [{ id: reversal.receiptId }] : []),
+      ],
+    },
+    select: { id: true },
+  });
+  if (captured) throw new DomainError("FINANCE_ADVANCE_SOURCE_CONFLICT", 409);
+
+  // A previously marked native adjustment might await its receipt binding.
+  const entries = await tx.financeJournalEntry.findMany({
+    where: {
+      ...tenant,
+      sourceType: "manual",
+      kind: "adjustment",
+      memo: testBankSource({ sourceReference }),
+    },
+    select: { id: true },
+  });
+  if (
+    entries.length &&
+    (await tx.financeJournalLine.findFirst({
+      where: {
+        ...tenant,
+        accountId: bankAccountId,
+        side: "debit",
+        currency,
+        entryId: { in: entries.map(({ id }) => id) },
+      },
+      select: { id: true },
+    }))
+  )
+    throw new DomainError("FINANCE_ADVANCE_SOURCE_CONFLICT", 409);
 }
 
 function f06ReceiptLines(
@@ -211,6 +301,12 @@ export async function assertNewF06TestBankPosting(
     throw new DomainError("FINANCE_ADVANCE_TEST_BANK_MARKER_INVALID", 422);
 
   const chart = await f06PostingAccounts(tx, scope);
+  await assertAdvanceSourceNotOrdinaryPayment(
+    tx,
+    scope,
+    chart.bank,
+    identity.sourceReference,
+  );
   const gross = entry.lines.find(
     ({ accountId, side }) => accountId === chart.bank && side === "debit",
   );
@@ -253,6 +349,12 @@ export async function postOrLinkF06Receipt(
     existingJournalId?: string;
   },
 ) {
+  await assertAdvanceSourceNotOrdinaryPayment(
+    tx,
+    scope,
+    input.accounts.bank,
+    input.sourceReference,
+  );
   const expected = f06ReceiptLines(
     input.accounts,
     input.valueDate,
@@ -346,12 +448,12 @@ export function renderF06AdvanceReceipt(input: {
     language: "de-DE",
     heading: "TESTBELEG · Anzahlungsbeleg",
     subtitle: "Synthetischer Entwicklungstest F06",
-    issuer: "F06 Testaussteller Deutschland (fiktiv)",
+    issuer: F06_TEST_ISSUER_NAME,
     generatedAt: input.valueDate.toISOString(),
     revision: input.profileVersion,
     identity: [
       { label: "Testbeleg", value: input.number },
-      { label: "Kunde", value: "F06 Testkunde Deutschland (fiktiv)" },
+      { label: "Kunde", value: F06_TEST_CUSTOMER_NAME },
       { label: "Kundenauftrag", value: input.orderId },
       { label: "Anforderung", value: input.requestId },
       { label: "Bankreferenz", value: input.sourceReference },

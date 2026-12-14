@@ -152,6 +152,7 @@ export type Invoice = {
   status: string;
   displayStatus: string;
   openAmountMicros: string | null;
+  appliedAdvanceMicros?: string;
   documentId: string | null;
   version: number;
   refundPaymentLocked?: boolean;

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { salesInvoiceAdvanceApplication } from "./sales-order-advance.ts";
 import {
   salesCurrencies,
   salesLineQuantity,
@@ -182,6 +183,7 @@ export const salesInvoiceDraftSnapshot = z.strictObject({
 });
 
 export const salesInvoiceDraftPreviewView = z.strictObject({
+  advanceApplication: salesInvoiceAdvanceApplication.optional(),
   context: salesInvoiceDraftContextView,
   lines: z
     .array(salesInvoiceDraftLine.extend({ remaining: salesQuantityValue }))
@@ -191,6 +193,7 @@ export const salesInvoiceDraftPreviewView = z.strictObject({
 });
 
 export const salesInvoiceDraftView = salesInvoiceDraftSnapshot.extend({
+  advanceApplication: salesInvoiceAdvanceApplication.optional(),
   id: uuid,
   version,
   status: z.enum(["draft", "discarded", "issued"]),

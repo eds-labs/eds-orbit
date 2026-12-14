@@ -15,15 +15,22 @@ import {
   type SalesInvoiceIssueInput,
 } from "../../../../../packages/schemas/src/sales-invoice-issue.ts";
 import { salesOrderConfirmationIssuer } from "../../../../../packages/schemas/src/sales-order-confirmation.ts";
+import {
+  F06_TEST_CUSTOMER_NAME,
+  F06_TEST_ISSUER_NAME,
+} from "../../platform/modules/f06-advance-profile.ts";
 import { audit, DomainError, hash } from "../../shared.ts";
 import {
+  canPostIssuedDocument,
   CURRENCY_DECIMALS,
   formatMicros,
   parseAmount,
   paymentCalendarDeadline,
   paymentInstallmentSchedule,
+  postIssuedDocument,
 } from "../finance/contract.ts";
 import { requireModule } from "./gate.ts";
+import { planInvoiceAdvance } from "./invoice-advances.ts";
 import { readInvoiceDraftIssuanceSource } from "./invoice-drafts.ts";
 import { invoicePdf } from "./pdf.ts";
 import { publishRepresentativeInvoiceEvent } from "./representative-events.ts";
@@ -36,6 +43,8 @@ const tenant = ({ workspaceId, projectId }: Scope) => ({
 const draftConflict = () =>
   new DomainError("SALES_INVOICE_DRAFT_CONFLICT", 409);
 const retryConflict = () => new DomainError("RETRY_CONFLICT", 409);
+const billable = ({ amount, tax }: { amount: string; tax: string }) =>
+  /[1-9]/u.test(amount + tax);
 const issuedSelect = {
   id: true,
   number: true,
@@ -165,6 +174,26 @@ async function prepare(
     throw new DomainError("PAYMENT_DISCOUNT_AFTER_DUE", 422);
 
   const { currency } = snapshot;
+  const advance = await planInvoiceAdvance(tx, s, snapshot, issueDate);
+  if (advance) {
+    if (!(await canPostIssuedDocument(tx, s)))
+      throw new DomainError("SALES_ADVANCE_INVOICE_FINANCE_REQUIRED", 403);
+    const issuer = salesOrderConfirmationIssuer.parse(release.snapshot);
+    if (issuer.address.country !== "DE")
+      throw new DomainError("SALES_ADVANCE_INVOICE_ISSUER_UNAVAILABLE", 409);
+    if (term?.installments || term?.discount)
+      throw new DomainError(
+        "SALES_ADVANCE_INVOICE_PAYMENT_TERM_UNAVAILABLE",
+        409,
+      );
+    if (
+      snapshot.lines.some(
+        (line) =>
+          billable(line) && !source.saleLines.get(line.lineId)?.categoryId,
+      )
+    )
+      throw new DomainError("SALES_ADVANCE_INVOICE_CATEGORY_REQUIRED", 409);
+  }
   const gross = parseAmount(snapshot.totals.gross, currency);
   const installments =
     term?.installments && gross > 0n
@@ -182,11 +211,23 @@ async function prepare(
   const document = {
     draftId: draft.id,
     draftVersion: draft.version,
-    issuer: release.snapshot,
-    recipient: original.recipient,
-    ...(original.documentAddresses?.billing && {
-      documentAddresses: { billing: original.documentAddresses.billing },
-    }),
+    issuer: advance
+      ? {
+          legalName: F06_TEST_ISSUER_NAME,
+          address: { street: "Fiktive Testanschrift", country: "DE" },
+        }
+      : release.snapshot,
+    recipient: advance
+      ? {
+          name: F06_TEST_CUSTOMER_NAME,
+          address: "Fiktive Testanschrift",
+          country: "DE",
+        }
+      : original.recipient,
+    ...(!advance &&
+      original.documentAddresses?.billing && {
+        documentAddresses: { billing: original.documentAddresses.billing },
+      }),
     businessType: original.businessType,
     currency,
     ...(original.contentLanguage && {
@@ -225,6 +266,7 @@ async function prepare(
     }),
     totals: snapshot.totals,
     total: snapshot.totals.gross,
+    ...(advance && { advanceApplication: advance.expected }),
     ...(installments && { installments }),
   };
   const sourceKey = ({
@@ -244,15 +286,25 @@ async function prepare(
       reviewedLines.has(sourceKey(line)),
     ),
     ...(source.criteria && { criteria: source.criteria }),
+    ...(advance && {
+      advanceRequest: {
+        id: advance.source.request.id,
+        orderVersion: advance.source.request.orderVersion,
+      },
+    }),
     document,
   });
   return {
     document,
+    advance,
     preview: {
       draftId: draft.id,
       draftVersion: draft.version,
       approvalHash,
-      issuer: { id: release.id, name: issuerName },
+      issuer: {
+        id: release.id,
+        name: advance ? F06_TEST_ISSUER_NAME : issuerName,
+      },
       issueDate,
       dueDate,
       currency,
@@ -264,8 +316,9 @@ async function prepare(
       ...(snapshot.deliverySources && {
         deliverySources: snapshot.deliverySources,
       }),
-      customerName: snapshot.customerName,
+      customerName: advance ? F06_TEST_CUSTOMER_NAME : snapshot.customerName,
       totals: snapshot.totals,
+      ...(advance && { advanceApplication: advance.expected }),
       lines: snapshot.lines,
     },
   };
@@ -360,7 +413,7 @@ export async function issueInvoiceDraft(
     return receipt(id, row);
   }
 
-  const { preview, document } = await prepare(tx, s, id, input);
+  const { preview, document, advance } = await prepare(tx, s, id, input);
   if (preview.approvalHash !== approvalHash)
     throw new DomainError("SALES_INVOICE_ISSUE_APPROVAL_CONFLICT", 409);
 
@@ -395,6 +448,35 @@ export async function issueInvoiceDraft(
       tax: line.tax,
     })),
   });
+  if (advance) {
+    const { invoiceId } = await postIssuedDocument(tx, s, {
+      sourceModule: "sales",
+      sourceDocumentId: issued.id,
+      document: {
+        kind: "invoice",
+        direction: "receivable",
+        number,
+        counterpartyId: advance.source.counterpartyId,
+        currency: snapshot.currency,
+        issueDate: snapshot.issueDate,
+        dueDate: snapshot.dueDate,
+        lines: snapshot.lines
+          .filter(billable)
+          .map(({ description, amount, tax, categoryId }) => ({
+            description,
+            amount,
+            tax,
+            categoryId,
+            allocation: [],
+          })),
+      },
+      advance,
+    });
+    await tx.financeIssuedInvoice.update({
+      where: { id: issued.id },
+      data: { invoiceId },
+    });
+  }
   const updated = await tx.salesInvoiceDraft.updateMany({
     where: { ...scope, id, version: input.expectedVersion, status: "draft" },
     data: {

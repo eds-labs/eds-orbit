@@ -14,10 +14,15 @@ import {
   f06AdvanceProfileEnabled,
 } from "../../platform/modules/f06-advance-profile.ts";
 import { audit, DomainError } from "../../shared.ts";
+import {
+  advancesConsumedByReceipt,
+  assertAdvanceReceiptUnapplied,
+} from "./advance-consumption.ts";
 import { financeActive } from "./gate.ts";
 import { reverseEntry } from "./ledger/reversal.ts";
 import { formatMicros, parseAmount } from "./money.ts";
 import {
+  assertAdvanceSourceNotOrdinaryPayment,
   completedF06BankDate,
   f06BankReferencePosted,
   f06PostingAccounts,
@@ -130,6 +135,19 @@ async function receiptActivity(
   };
 }
 
+/** Resolve only effective Finance assignments in the bank date/reference order. */
+export async function effectiveFinanceAdvanceReceipts(
+  tx: DbTx,
+  scope: Scope,
+  request: SalesAdvanceRequestRef,
+) {
+  const { receipts, actions } = await receiptActivity(tx, scope, request);
+  return receipts.filter((receipt) => {
+    const action = actions.get(receipt.id);
+    return action?.kind === "allocate" && action.requestId === request.id;
+  });
+}
+
 /** Internal aggregate for native Sales. Finance permissions protect details and mutations. */
 export async function financeAdvanceBalance(
   tx: DbTx,
@@ -147,16 +165,23 @@ export async function financeAdvanceBalance(
   )
     return null;
 
-  const { receipts, actions } = await receiptActivity(tx, scope, request);
-  const effectiveMicros = receipts.reduce((sum, receipt) => {
-    const action = actions.get(receipt.id);
-    return action?.kind === "allocate" && action.requestId === request.id
-      ? sum + receipt.grossMicros
-      : sum;
-  }, 0n);
-  // AP08.24 will consume applied credit. Assignment and available credit have
-  // separate meanings even while a confirmed assignment has no applications.
-  return { effectiveMicros, availableMicros: effectiveMicros };
+  const receipts = await effectiveFinanceAdvanceReceipts(tx, scope, request);
+  const consumed = await advancesConsumedByReceipt(
+    tx,
+    scope,
+    receipts.map(({ id }) => id),
+  );
+  const effectiveMicros = receipts.reduce(
+    (sum, { grossMicros }) => sum + grossMicros,
+    0n,
+  );
+  const appliedMicros = [...consumed.values()].reduce(
+    (sum, { grossMicros }) => sum + grossMicros,
+    0n,
+  );
+  if (appliedMicros > effectiveMicros)
+    throw new DomainError("FINANCE_ADVANCE_APPLICATION_INVALID", 409);
+  return { effectiveMicros, availableMicros: effectiveMicros - appliedMicros };
 }
 
 function visibleForRequest(
@@ -299,7 +324,7 @@ export async function actOnFinanceAdvanceReceipt(
       partnerId: request.partnerId,
       profileVersion: F06_ADVANCE_PROFILE_VERSION,
     },
-    select: { ...receiptMetadata, journalEntryId: true },
+    select: { ...receiptMetadata, journalEntryId: true, bankAccountId: true },
   });
   if (!receipt) throw new DomainError("FINANCE_ADVANCE_RECEIPT_NOT_FOUND", 404);
 
@@ -328,6 +353,9 @@ export async function actOnFinanceAdvanceReceipt(
     throw new DomainError("FINANCE_ADVANCE_ALREADY_REVERSED", 409);
   if (state === "assigned" && latest?.requestId !== request.id)
     throw new DomainError("FINANCE_ADVANCE_ALREADY_ASSIGNED", 409);
+
+  if (input.kind !== "allocate")
+    await assertAdvanceReceiptUnapplied(tx, scope, receiptId);
 
   let journalEntryId: string | null = null;
   let reversalReference: string | null = null;
@@ -360,6 +388,12 @@ export async function actOnFinanceAdvanceReceipt(
         throw new DomainError("FINANCE_ADVANCE_RECEIPT_NOT_FOUND", 404);
       completedF06BankDate(input.valueDate);
       reversalReference = input.reversalReference;
+      await assertAdvanceSourceNotOrdinaryPayment(
+        tx,
+        scope,
+        receipt.bankAccountId,
+        reversalReference,
+      );
       const [confirmed, reversed, posted] = await Promise.all([
         tx.financeAdvanceReceipt.findFirst({
           where: { ...where, sourceReference: reversalReference },

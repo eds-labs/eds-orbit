@@ -1,4 +1,5 @@
 import { readOrderDraft } from "./order-drafts.ts";
+import { assertNoLegacyInvoiceAdvance } from "./invoice-advances.ts";
 import { assertOrderAdvanceDelivery } from "./order-advances.ts";
 import { publishRepresentativeInvoiceEvent } from "./representative-events.ts";
 import { freezeOrderRepresentative } from "./order-representative-snapshot.ts";
@@ -1934,6 +1935,7 @@ export async function issueDelivery(
     })
   )
     fail("CONSOLIDATED_DELIVERY_REQUIRES_INVOICE_ALLOCATION");
+  await assertNoLegacyInvoiceAdvance(tx, s, [delivery.orderId]);
   const order = await orderView(tx, s, delivery.orderId);
   if (order.noChargeReplacement) fail("SALES_REPLACEMENT_NOT_INVOICEABLE");
   if (order.immediateSale)
@@ -2257,6 +2259,7 @@ async function invoiceCounterparty(tx: DbTx, s: Scope, invoiceId: string) {
   ]);
   if (finding || !sources.length)
     throw new DomainError("INVOICE_SOURCE_UNVERIFIED", 409);
+  await assertNoLegacyInvoiceAdvance(tx, s, sources.map(({ orderId }) => orderId));
 
   const companies = new Set(
     await Promise.all(

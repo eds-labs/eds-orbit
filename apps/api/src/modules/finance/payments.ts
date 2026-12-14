@@ -16,6 +16,7 @@ import {
   type RateSource,
 } from "./ledger/posting.ts";
 import { CURRENCY_DECIMALS } from "./money.ts";
+import { assertOrdinaryPaymentNotAdvanceSource } from "./order-advances-profile.ts";
 import { readFinanceSettings } from "./settings.ts";
 
 // Payments settle invoices (spec §7). Each allocation settles a share of
@@ -136,11 +137,47 @@ export async function liveAllocations(
   return allocations.filter((a) => live.has(a.paymentId));
 }
 
-type Balance = Omit<PaymentAllocation, "amountMicros">;
+type Balance = Omit<PaymentAllocation, "amountMicros"> & {
+  appliedAdvanceMicros?: bigint;
+};
+
+async function invoiceAdvanceTotals(
+  tx: DbTx,
+  scope: Pick<Scope, "projectId">,
+  invoices: InvoiceRow[],
+  cutoff?: Date,
+) {
+  let ids = invoices
+    .filter(
+      ({ kind, direction, currency }) =>
+        kind === "invoice" && direction === "receivable" && currency === "EUR",
+    )
+    .map(({ id }) => id);
+  if (cutoff && ids.length) {
+    const included = await tx.financeInvoice.findMany({
+      where: {
+        projectId: scope.projectId,
+        id: { in: ids },
+        issueDate: { lte: cutoff },
+      },
+      select: { id: true },
+    });
+    ids = included.map(({ id }) => id);
+  }
+  if (!ids.length) return new Map<string, bigint>();
+  const entries = await tx.financeAdvanceApplication.groupBy({
+    by: ["invoiceId"],
+    where: { projectId: scope.projectId, invoiceId: { in: ids } },
+    _sum: { grossMicros: true },
+  });
+  return new Map(
+    entries.map(({ invoiceId, _sum }) => [invoiceId, _sum.grossMicros ?? 0n]),
+  );
+}
 
 /**
  * What is still open on several invoices, in their currencies and in base:
- * the total less live payment allocations and less the live credit notes
+ * the total less applied advances, live payment allocations and live credit notes
  * crediting each (their totals, and their posted open-item base). A credit
  * note that credits an invoice is applied to it in full, so nothing of it
  * is open. With `asOf` (ISO date) only payments dated and credit notes
@@ -174,6 +211,7 @@ export async function readInvoiceSettlementLedger(
     ? invoices.filter(({ status }) => status !== "void")
     : invoices;
   const plain = balanceInvoices.filter((i) => i.kind !== "credit_note");
+  const advances = await invoiceAdvanceTotals(tx, scope, plain, cutoff);
 
   const credits = plain.length
     ? await tx.financeInvoice.findMany({
@@ -251,8 +289,10 @@ export async function readInvoiceSettlementLedger(
       });
       continue;
     }
-    let openAmountMicros = invoice.totalMicros;
-    let openBaseMicros = counter.baseAmountMicros;
+    const appliedAdvanceMicros = advances.get(invoice.id) ?? 0n;
+    let openAmountMicros = invoice.totalMicros - appliedAdvanceMicros;
+    // The F06 profile posts its invoice and advance offset at EUR identity.
+    let openBaseMicros = counter.baseAmountMicros - appliedAdvanceMicros;
     for (const a of allocations)
       if (a.invoiceId === invoice.id && livePayments.has(a.paymentId)) {
         openAmountMicros -= a.amountMicros;
@@ -272,7 +312,12 @@ export async function readInvoiceSettlementLedger(
       }
       if (!validCredits) continue;
     }
-    balances.set(invoice.id, { openAmountMicros, openBaseMicros, invoiceRate });
+    balances.set(invoice.id, {
+      openAmountMicros,
+      openBaseMicros,
+      invoiceRate,
+      ...(appliedAdvanceMicros > 0n && { appliedAdvanceMicros }),
+    });
   }
   const creditedInvoiceIds = new Set(
     credits.map(({ creditsInvoiceId }) => creditsInvoiceId),
@@ -476,6 +521,13 @@ async function postAllocatedPayment(
   if (!(settings.currencies as string[]).includes(input.currency))
     throw new DomainError("CURRENCY_UNSUPPORTED", 422);
   await livePaymentAccount(tx, scope, input.accountId, input.currency);
+  if (input.currency === "EUR" && input.reference)
+    await assertOrdinaryPaymentNotAdvanceSource(
+      tx,
+      scope,
+      input.accountId,
+      input.reference,
+    );
   const ids = input.allocations.map((a) => a.invoiceId);
   if (new Set(ids).size !== ids.length)
     throw new DomainError("FINANCE_ALLOCATION_INVALID", 422);

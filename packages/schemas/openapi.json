@@ -308055,6 +308055,151 @@
                         "soldOn"
                       ],
                       "additionalProperties": false
+                    },
+                    "advanceApplication": {
+                      "type": "object",
+                      "properties": {
+                        "profileVersion": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "currency": {
+                          "type": "string",
+                          "enum": [
+                            "EUR"
+                          ]
+                        },
+                        "total": {
+                          "type": "object",
+                          "properties": {
+                            "net": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "tax": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "gross": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            }
+                          },
+                          "required": [
+                            "net",
+                            "tax",
+                            "gross"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "applied": {
+                          "type": "object",
+                          "properties": {
+                            "net": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "tax": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "gross": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            }
+                          },
+                          "required": [
+                            "net",
+                            "tax",
+                            "gross"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "remaining": {
+                          "type": "object",
+                          "properties": {
+                            "net": {
+                              "type": "string",
+                              "pattern": "^-?(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "tax": {
+                              "type": "string",
+                              "pattern": "^-?(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "gross": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            }
+                          },
+                          "required": [
+                            "net",
+                            "tax",
+                            "gross"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "receiptId": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "documentNumber": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "valueDate": {
+                                "type": "string",
+                                "format": "date",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                              },
+                              "applied": {
+                                "type": "object",
+                                "properties": {
+                                  "net": {
+                                    "type": "string",
+                                    "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                                  },
+                                  "tax": {
+                                    "type": "string",
+                                    "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                                  },
+                                  "gross": {
+                                    "type": "string",
+                                    "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                                  }
+                                },
+                                "required": [
+                                  "net",
+                                  "tax",
+                                  "gross"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "receiptId",
+                              "documentNumber",
+                              "valueDate",
+                              "applied"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "profileVersion",
+                        "currency",
+                        "total",
+                        "applied",
+                        "remaining",
+                        "sources"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -308983,6 +309128,151 @@
                         "orderId",
                         "orderReference",
                         "soldOn"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "advanceApplication": {
+                      "type": "object",
+                      "properties": {
+                        "profileVersion": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "currency": {
+                          "type": "string",
+                          "enum": [
+                            "EUR"
+                          ]
+                        },
+                        "total": {
+                          "type": "object",
+                          "properties": {
+                            "net": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "tax": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "gross": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            }
+                          },
+                          "required": [
+                            "net",
+                            "tax",
+                            "gross"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "applied": {
+                          "type": "object",
+                          "properties": {
+                            "net": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "tax": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "gross": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            }
+                          },
+                          "required": [
+                            "net",
+                            "tax",
+                            "gross"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "remaining": {
+                          "type": "object",
+                          "properties": {
+                            "net": {
+                              "type": "string",
+                              "pattern": "^-?(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "tax": {
+                              "type": "string",
+                              "pattern": "^-?(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "gross": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            }
+                          },
+                          "required": [
+                            "net",
+                            "tax",
+                            "gross"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "receiptId": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "documentNumber": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "valueDate": {
+                                "type": "string",
+                                "format": "date",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                              },
+                              "applied": {
+                                "type": "object",
+                                "properties": {
+                                  "net": {
+                                    "type": "string",
+                                    "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                                  },
+                                  "tax": {
+                                    "type": "string",
+                                    "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                                  },
+                                  "gross": {
+                                    "type": "string",
+                                    "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                                  }
+                                },
+                                "required": [
+                                  "net",
+                                  "tax",
+                                  "gross"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "receiptId",
+                              "documentNumber",
+                              "valueDate",
+                              "applied"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "profileVersion",
+                        "currency",
+                        "total",
+                        "applied",
+                        "remaining",
+                        "sources"
                       ],
                       "additionalProperties": false
                     }
@@ -309992,6 +310282,151 @@
                         "orderId",
                         "orderReference",
                         "soldOn"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "advanceApplication": {
+                      "type": "object",
+                      "properties": {
+                        "profileVersion": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "currency": {
+                          "type": "string",
+                          "enum": [
+                            "EUR"
+                          ]
+                        },
+                        "total": {
+                          "type": "object",
+                          "properties": {
+                            "net": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "tax": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "gross": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            }
+                          },
+                          "required": [
+                            "net",
+                            "tax",
+                            "gross"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "applied": {
+                          "type": "object",
+                          "properties": {
+                            "net": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "tax": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "gross": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            }
+                          },
+                          "required": [
+                            "net",
+                            "tax",
+                            "gross"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "remaining": {
+                          "type": "object",
+                          "properties": {
+                            "net": {
+                              "type": "string",
+                              "pattern": "^-?(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "tax": {
+                              "type": "string",
+                              "pattern": "^-?(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "gross": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            }
+                          },
+                          "required": [
+                            "net",
+                            "tax",
+                            "gross"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "receiptId": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "documentNumber": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "valueDate": {
+                                "type": "string",
+                                "format": "date",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                              },
+                              "applied": {
+                                "type": "object",
+                                "properties": {
+                                  "net": {
+                                    "type": "string",
+                                    "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                                  },
+                                  "tax": {
+                                    "type": "string",
+                                    "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                                  },
+                                  "gross": {
+                                    "type": "string",
+                                    "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                                  }
+                                },
+                                "required": [
+                                  "net",
+                                  "tax",
+                                  "gross"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "receiptId",
+                              "documentNumber",
+                              "valueDate",
+                              "applied"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "profileVersion",
+                        "currency",
+                        "total",
+                        "applied",
+                        "remaining",
+                        "sources"
                       ],
                       "additionalProperties": false
                     }
@@ -311297,6 +311732,151 @@
                         "orderId",
                         "orderReference",
                         "soldOn"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "advanceApplication": {
+                      "type": "object",
+                      "properties": {
+                        "profileVersion": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "currency": {
+                          "type": "string",
+                          "enum": [
+                            "EUR"
+                          ]
+                        },
+                        "total": {
+                          "type": "object",
+                          "properties": {
+                            "net": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "tax": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "gross": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            }
+                          },
+                          "required": [
+                            "net",
+                            "tax",
+                            "gross"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "applied": {
+                          "type": "object",
+                          "properties": {
+                            "net": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "tax": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "gross": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            }
+                          },
+                          "required": [
+                            "net",
+                            "tax",
+                            "gross"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "remaining": {
+                          "type": "object",
+                          "properties": {
+                            "net": {
+                              "type": "string",
+                              "pattern": "^-?(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "tax": {
+                              "type": "string",
+                              "pattern": "^-?(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "gross": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            }
+                          },
+                          "required": [
+                            "net",
+                            "tax",
+                            "gross"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "receiptId": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "documentNumber": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "valueDate": {
+                                "type": "string",
+                                "format": "date",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                              },
+                              "applied": {
+                                "type": "object",
+                                "properties": {
+                                  "net": {
+                                    "type": "string",
+                                    "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                                  },
+                                  "tax": {
+                                    "type": "string",
+                                    "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                                  },
+                                  "gross": {
+                                    "type": "string",
+                                    "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                                  }
+                                },
+                                "required": [
+                                  "net",
+                                  "tax",
+                                  "gross"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "receiptId",
+                              "documentNumber",
+                              "valueDate",
+                              "applied"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "profileVersion",
+                        "currency",
+                        "total",
+                        "applied",
+                        "remaining",
+                        "sources"
                       ],
                       "additionalProperties": false
                     }
@@ -315669,6 +316249,151 @@
                         "gross"
                       ],
                       "additionalProperties": false
+                    },
+                    "advanceApplication": {
+                      "type": "object",
+                      "properties": {
+                        "profileVersion": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "currency": {
+                          "type": "string",
+                          "enum": [
+                            "EUR"
+                          ]
+                        },
+                        "total": {
+                          "type": "object",
+                          "properties": {
+                            "net": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "tax": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "gross": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            }
+                          },
+                          "required": [
+                            "net",
+                            "tax",
+                            "gross"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "applied": {
+                          "type": "object",
+                          "properties": {
+                            "net": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "tax": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "gross": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            }
+                          },
+                          "required": [
+                            "net",
+                            "tax",
+                            "gross"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "remaining": {
+                          "type": "object",
+                          "properties": {
+                            "net": {
+                              "type": "string",
+                              "pattern": "^-?(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "tax": {
+                              "type": "string",
+                              "pattern": "^-?(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "gross": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            }
+                          },
+                          "required": [
+                            "net",
+                            "tax",
+                            "gross"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "receiptId": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "documentNumber": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "valueDate": {
+                                "type": "string",
+                                "format": "date",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                              },
+                              "applied": {
+                                "type": "object",
+                                "properties": {
+                                  "net": {
+                                    "type": "string",
+                                    "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                                  },
+                                  "tax": {
+                                    "type": "string",
+                                    "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                                  },
+                                  "gross": {
+                                    "type": "string",
+                                    "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                                  }
+                                },
+                                "required": [
+                                  "net",
+                                  "tax",
+                                  "gross"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "receiptId",
+                              "documentNumber",
+                              "valueDate",
+                              "applied"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "profileVersion",
+                        "currency",
+                        "total",
+                        "applied",
+                        "remaining",
+                        "sources"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -318256,6 +318981,151 @@
                         "soldOn"
                       ],
                       "additionalProperties": false
+                    },
+                    "advanceApplication": {
+                      "type": "object",
+                      "properties": {
+                        "profileVersion": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "currency": {
+                          "type": "string",
+                          "enum": [
+                            "EUR"
+                          ]
+                        },
+                        "total": {
+                          "type": "object",
+                          "properties": {
+                            "net": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "tax": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "gross": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            }
+                          },
+                          "required": [
+                            "net",
+                            "tax",
+                            "gross"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "applied": {
+                          "type": "object",
+                          "properties": {
+                            "net": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "tax": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "gross": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            }
+                          },
+                          "required": [
+                            "net",
+                            "tax",
+                            "gross"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "remaining": {
+                          "type": "object",
+                          "properties": {
+                            "net": {
+                              "type": "string",
+                              "pattern": "^-?(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "tax": {
+                              "type": "string",
+                              "pattern": "^-?(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "gross": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            }
+                          },
+                          "required": [
+                            "net",
+                            "tax",
+                            "gross"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "receiptId": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "documentNumber": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "valueDate": {
+                                "type": "string",
+                                "format": "date",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                              },
+                              "applied": {
+                                "type": "object",
+                                "properties": {
+                                  "net": {
+                                    "type": "string",
+                                    "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                                  },
+                                  "tax": {
+                                    "type": "string",
+                                    "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                                  },
+                                  "gross": {
+                                    "type": "string",
+                                    "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                                  }
+                                },
+                                "required": [
+                                  "net",
+                                  "tax",
+                                  "gross"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "receiptId",
+                              "documentNumber",
+                              "valueDate",
+                              "applied"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "profileVersion",
+                        "currency",
+                        "total",
+                        "applied",
+                        "remaining",
+                        "sources"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -320289,6 +321159,151 @@
                         "net",
                         "tax",
                         "gross"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "advanceApplication": {
+                      "type": "object",
+                      "properties": {
+                        "profileVersion": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "currency": {
+                          "type": "string",
+                          "enum": [
+                            "EUR"
+                          ]
+                        },
+                        "total": {
+                          "type": "object",
+                          "properties": {
+                            "net": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "tax": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "gross": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            }
+                          },
+                          "required": [
+                            "net",
+                            "tax",
+                            "gross"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "applied": {
+                          "type": "object",
+                          "properties": {
+                            "net": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "tax": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "gross": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            }
+                          },
+                          "required": [
+                            "net",
+                            "tax",
+                            "gross"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "remaining": {
+                          "type": "object",
+                          "properties": {
+                            "net": {
+                              "type": "string",
+                              "pattern": "^-?(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "tax": {
+                              "type": "string",
+                              "pattern": "^-?(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "gross": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            }
+                          },
+                          "required": [
+                            "net",
+                            "tax",
+                            "gross"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "receiptId": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "documentNumber": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "valueDate": {
+                                "type": "string",
+                                "format": "date",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                              },
+                              "applied": {
+                                "type": "object",
+                                "properties": {
+                                  "net": {
+                                    "type": "string",
+                                    "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                                  },
+                                  "tax": {
+                                    "type": "string",
+                                    "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                                  },
+                                  "gross": {
+                                    "type": "string",
+                                    "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                                  }
+                                },
+                                "required": [
+                                  "net",
+                                  "tax",
+                                  "gross"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "receiptId",
+                              "documentNumber",
+                              "valueDate",
+                              "applied"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "profileVersion",
+                        "currency",
+                        "total",
+                        "applied",
+                        "remaining",
+                        "sources"
                       ],
                       "additionalProperties": false
                     }
@@ -451460,6 +452475,151 @@
                         "canRequest",
                         "canReadFinance",
                         "canWriteFinance"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "advanceApplication": {
+                      "type": "object",
+                      "properties": {
+                        "profileVersion": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "currency": {
+                          "type": "string",
+                          "enum": [
+                            "EUR"
+                          ]
+                        },
+                        "total": {
+                          "type": "object",
+                          "properties": {
+                            "net": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "tax": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "gross": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            }
+                          },
+                          "required": [
+                            "net",
+                            "tax",
+                            "gross"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "applied": {
+                          "type": "object",
+                          "properties": {
+                            "net": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "tax": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "gross": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            }
+                          },
+                          "required": [
+                            "net",
+                            "tax",
+                            "gross"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "remaining": {
+                          "type": "object",
+                          "properties": {
+                            "net": {
+                              "type": "string",
+                              "pattern": "^-?(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "tax": {
+                              "type": "string",
+                              "pattern": "^-?(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            },
+                            "gross": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                            }
+                          },
+                          "required": [
+                            "net",
+                            "tax",
+                            "gross"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "receiptId": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "documentNumber": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "valueDate": {
+                                "type": "string",
+                                "format": "date",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                              },
+                              "applied": {
+                                "type": "object",
+                                "properties": {
+                                  "net": {
+                                    "type": "string",
+                                    "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                                  },
+                                  "tax": {
+                                    "type": "string",
+                                    "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                                  },
+                                  "gross": {
+                                    "type": "string",
+                                    "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$"
+                                  }
+                                },
+                                "required": [
+                                  "net",
+                                  "tax",
+                                  "gross"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "receiptId",
+                              "documentNumber",
+                              "valueDate",
+                              "applied"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "profileVersion",
+                        "currency",
+                        "total",
+                        "applied",
+                        "remaining",
+                        "sources"
                       ],
                       "additionalProperties": false
                     }

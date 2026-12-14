@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.24",
+  "module": "sales",
+  "flag": "ORBIT_STUDIO_SALES_WORKSPACES",
+  "profileFlag": "ORBIT_STUDIO_PROFILES",
+  "views": [
+    {
+      "viewKey": "sales.invoice.quick",
+      "layoutType": "tabs",
+      "modes": ["view", "edit", "create"],
+      "components": ["sales.invoice.advance-application"]
+    },
+    {
+      "viewKey": "sales.invoice.detail",
+      "layoutType": "tree",
+      "modes": ["view", "edit", "create"],
+      "components": ["sales.invoice.advance-application"]
+    }
+  ],
+  "bindings": [
+    {
+      "id": "sales.invoice.advance-application",
+      "status": "read-only",
+      "owner": "Sales",
+      "permission": "Scoped sales.read on the invoice or authorized draft. The API supplies receipt document numbers, dates and applied invoice amounts from the Finance contract.",
+      "source": "Native draft preview, saved draft and issued invoice record. The projection supplies net, tax and gross for full service, advance application and invoice remainder. The registered component displays these values as returned."
+    },
+    {
+      "id": "sales.invoice.issue",
+      "status": "protected",
+      "owner": "Sales",
+      "permission": "Existing scoped invoice issuance and approval",
+      "source": "The native, non-configurable issuance dialog reviews the same server projection. The approval hash and transaction bind the booked application and PDF."
+    },
+    {
+      "id": "finance.invoice.open-amount",
+      "status": "native",
+      "owner": "Finance",
+      "permission": "Scoped finance.read and active Finance module",
+      "source": "The existing Finance invoice view and Sales settlement readout use the native Finance open balance. Issuance posts the remainder to that balance."
+    }
+  ],
+  "compatibility": {
+    "standard": "The invoice draft places the projection with billable positions. The issued record places it in Overview. Existing view keys and standard sections stay valid.",
+    "nativeFallback": "The standard serves flag-off and unlicensed projects. A compatible publication that omits the optional projection exposes it in a native disclosure.",
+    "scope": "The registered component appears when the authorized synthetic F06 projection is present. The invoice list has no new column, search field or filter."
+  },
+  "tests": [
+    "packages/studio/src/sales-invoices.test.ts",
+    "apps/web/tests/ap08-final-invoice.spec.ts"
+  ]
+}

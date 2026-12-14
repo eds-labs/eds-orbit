@@ -241,6 +241,18 @@ function InvoiceDetailPanel({
               {formatMoney(invoice.totalMicros, invoice.currency, locale)}
             </dd>
           </div>
+          {invoice.appliedAdvanceMicros !== undefined && (
+            <div>
+              <dt>{v.appliedAdvances}</dt>
+              <dd>
+                {formatMoney(
+                  invoice.appliedAdvanceMicros,
+                  invoice.currency,
+                  locale,
+                )}
+              </dd>
+            </div>
+          )}
           <div>
             <dt>{v.columns.open}</dt>
             <dd>

@@ -181,7 +181,58 @@ describe("Sales invoice Studio views", () => {
     },
   );
 
-  it.each(["sales.invoice.issue", "sales.invoice.finance-handoff"])(
+  it.each([
+    {
+      view: salesInvoiceQuickStudioView,
+      draft: salesInvoiceQuickDraftStandardLayout,
+    },
+    {
+      view: salesInvoiceDetailStudioView,
+      draft: salesInvoiceDetailDraftStandardLayout,
+    },
+  ])(
+    "projects the native advance application in $view.key with compatible publications",
+    ({ view, draft }) => {
+      const id = salesInvoiceComponentIds.advanceApplication;
+      expect(
+        view.complexComponents.find((component) => component.id === id),
+      ).toMatchObject({
+        permission: "sales.read",
+        modes: ["view", "edit", "create"],
+        preview: "synthetic",
+        state: "none",
+        repeatable: false,
+        dataNeeds: ["sales.invoice.advanceApplication"],
+      });
+      for (const [layout, section] of [
+        [view.standardLayout, "overview"],
+        [draft("en"), "positions"],
+      ] as const) {
+        const nodes = [...walkStudioNodes(layout.nodes)];
+        const placements = nodes.filter(
+          ({ node }) => node.kind === "registered" && node.componentId === id,
+        );
+        expect(placements).toHaveLength(1);
+        expect(placements[0]?.ancestors).toContainEqual(
+          expect.objectContaining({ id: section }),
+        );
+        const previous = structuredClone(layout);
+        for (const { node } of walkStudioNodes(previous.nodes)) {
+          if ("children" in node)
+            node.children = node.children.filter(
+              (child) => child.id !== "panel-advance-application",
+            );
+        }
+        expect(validateStudioLayout(view, previous, "publish").ok).toBe(true);
+      }
+    },
+  );
+
+  it.each([
+    "sales.invoice.issue",
+    "sales.invoice.finance-handoff",
+    "sales.invoice.advance-application.write",
+  ])(
     "rejects the native business action %s in an invoice layout",
     (actionId) => {
       const layout = salesInvoiceDetailStandardLayout("en");

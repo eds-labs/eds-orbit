@@ -5,6 +5,7 @@ import { actorScope } from "../../platform/tenancy/member-scope.ts";
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
 import { authorize } from "../../platform/tenancy/permissions.ts";
 import { audit, DomainError } from "../../shared.ts";
+import { isF06FinalInvoice } from "./advance-consumption.ts";
 import { allocationSchema } from "./common.ts";
 import { requireFinance } from "./gate.ts";
 import { bookingInput, createInvoice } from "./invoices.ts";
@@ -101,6 +102,8 @@ async function correctionTarget(tx: DbTx, s: Scope, salesInvoiceId: string) {
   });
   if (!invoice?.entryId || !invoice.counterpartyId)
     throw new DomainError("SALES_CORRECTION_FINANCE_UNAVAILABLE", 409);
+  if (await isF06FinalInvoice(tx, s, invoice.entryId))
+    throw new DomainError("FINANCE_ADVANCE_INVOICE_CORRECTION_REQUIRED", 409);
 
   const [lines, ledger, previous, journal] = await Promise.all([
     tx.financeInvoiceLine.findMany({

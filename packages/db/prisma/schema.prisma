@@ -6469,3 +6469,23 @@ model FinanceAdvanceAction {
   @@unique([workspaceId, projectId, reversalReference], map: "finance_advance_action_reversal_key")
   @@index([workspaceId, projectId, requestId], map: "finance_advance_action_order_idx")
 }
+
+/// Retained consumption of an advance receipt in a native Finance invoice.
+model FinanceAdvanceApplication {
+  id             String   @id @db.Uuid
+  workspaceId    String   @db.Uuid
+  projectId      String   @db.Uuid
+  receiptId      String   @db.Uuid
+  requestId      String   @db.Uuid
+  invoiceId      String   @db.Uuid
+  journalEntryId String   @db.Uuid
+  grossMicros    BigInt
+  netMicros      BigInt
+  taxMicros      BigInt
+  createdBy      String
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, invoiceId, receiptId], map: "finance_advance_application_invoice_receipt_key")
+  @@index([workspaceId, projectId, receiptId], map: "finance_advance_application_receipt_idx")
+  @@index([workspaceId, projectId, journalEntryId], map: "finance_advance_application_journal_idx")
+}

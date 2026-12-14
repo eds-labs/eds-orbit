@@ -133354,6 +133354,38 @@ export interface operations {
                             /** Format: date */
                             soldOn: string;
                         };
+                        advanceApplication?: {
+                            profileVersion: string;
+                            /** @enum {string} */
+                            currency: "EUR";
+                            total: {
+                                net: string;
+                                tax: string;
+                                gross: string;
+                            };
+                            applied: {
+                                net: string;
+                                tax: string;
+                                gross: string;
+                            };
+                            remaining: {
+                                net: string;
+                                tax: string;
+                                gross: string;
+                            };
+                            sources: {
+                                /** Format: uuid */
+                                receiptId: string;
+                                documentNumber: string;
+                                /** Format: date */
+                                valueDate: string;
+                                applied: {
+                                    net: string;
+                                    tax: string;
+                                    gross: string;
+                                };
+                            }[];
+                        };
                     };
                 };
             };
@@ -133627,6 +133659,38 @@ export interface operations {
                             orderReference: string;
                             /** Format: date */
                             soldOn: string;
+                        };
+                        advanceApplication?: {
+                            profileVersion: string;
+                            /** @enum {string} */
+                            currency: "EUR";
+                            total: {
+                                net: string;
+                                tax: string;
+                                gross: string;
+                            };
+                            applied: {
+                                net: string;
+                                tax: string;
+                                gross: string;
+                            };
+                            remaining: {
+                                net: string;
+                                tax: string;
+                                gross: string;
+                            };
+                            sources: {
+                                /** Format: uuid */
+                                receiptId: string;
+                                documentNumber: string;
+                                /** Format: date */
+                                valueDate: string;
+                                applied: {
+                                    net: string;
+                                    tax: string;
+                                    gross: string;
+                                };
+                            }[];
                         };
                     };
                 };
@@ -133917,6 +133981,38 @@ export interface operations {
                             orderReference: string;
                             /** Format: date */
                             soldOn: string;
+                        };
+                        advanceApplication?: {
+                            profileVersion: string;
+                            /** @enum {string} */
+                            currency: "EUR";
+                            total: {
+                                net: string;
+                                tax: string;
+                                gross: string;
+                            };
+                            applied: {
+                                net: string;
+                                tax: string;
+                                gross: string;
+                            };
+                            remaining: {
+                                net: string;
+                                tax: string;
+                                gross: string;
+                            };
+                            sources: {
+                                /** Format: uuid */
+                                receiptId: string;
+                                documentNumber: string;
+                                /** Format: date */
+                                valueDate: string;
+                                applied: {
+                                    net: string;
+                                    tax: string;
+                                    gross: string;
+                                };
+                            }[];
                         };
                     };
                 };
@@ -134342,6 +134438,38 @@ export interface operations {
                             orderReference: string;
                             /** Format: date */
                             soldOn: string;
+                        };
+                        advanceApplication?: {
+                            profileVersion: string;
+                            /** @enum {string} */
+                            currency: "EUR";
+                            total: {
+                                net: string;
+                                tax: string;
+                                gross: string;
+                            };
+                            applied: {
+                                net: string;
+                                tax: string;
+                                gross: string;
+                            };
+                            remaining: {
+                                net: string;
+                                tax: string;
+                                gross: string;
+                            };
+                            sources: {
+                                /** Format: uuid */
+                                receiptId: string;
+                                documentNumber: string;
+                                /** Format: date */
+                                valueDate: string;
+                                applied: {
+                                    net: string;
+                                    tax: string;
+                                    gross: string;
+                                };
+                            }[];
                         };
                     };
                 };
@@ -135622,6 +135750,38 @@ export interface operations {
                             tax: string;
                             gross: string;
                         };
+                        advanceApplication?: {
+                            profileVersion: string;
+                            /** @enum {string} */
+                            currency: "EUR";
+                            total: {
+                                net: string;
+                                tax: string;
+                                gross: string;
+                            };
+                            applied: {
+                                net: string;
+                                tax: string;
+                                gross: string;
+                            };
+                            remaining: {
+                                net: string;
+                                tax: string;
+                                gross: string;
+                            };
+                            sources: {
+                                /** Format: uuid */
+                                receiptId: string;
+                                documentNumber: string;
+                                /** Format: date */
+                                valueDate: string;
+                                applied: {
+                                    net: string;
+                                    tax: string;
+                                    gross: string;
+                                };
+                            }[];
+                        };
                     };
                 };
             };
@@ -136461,6 +136621,38 @@ export interface operations {
                             /** Format: date */
                             soldOn: string;
                         };
+                        advanceApplication?: {
+                            profileVersion: string;
+                            /** @enum {string} */
+                            currency: "EUR";
+                            total: {
+                                net: string;
+                                tax: string;
+                                gross: string;
+                            };
+                            applied: {
+                                net: string;
+                                tax: string;
+                                gross: string;
+                            };
+                            remaining: {
+                                net: string;
+                                tax: string;
+                                gross: string;
+                            };
+                            sources: {
+                                /** Format: uuid */
+                                receiptId: string;
+                                documentNumber: string;
+                                /** Format: date */
+                                valueDate: string;
+                                applied: {
+                                    net: string;
+                                    tax: string;
+                                    gross: string;
+                                };
+                            }[];
+                        };
                     };
                 };
             };
@@ -137023,6 +137215,38 @@ export interface operations {
                             net: string;
                             tax: string;
                             gross: string;
+                        };
+                        advanceApplication?: {
+                            profileVersion: string;
+                            /** @enum {string} */
+                            currency: "EUR";
+                            total: {
+                                net: string;
+                                tax: string;
+                                gross: string;
+                            };
+                            applied: {
+                                net: string;
+                                tax: string;
+                                gross: string;
+                            };
+                            remaining: {
+                                net: string;
+                                tax: string;
+                                gross: string;
+                            };
+                            sources: {
+                                /** Format: uuid */
+                                receiptId: string;
+                                documentNumber: string;
+                                /** Format: date */
+                                valueDate: string;
+                                applied: {
+                                    net: string;
+                                    tax: string;
+                                    gross: string;
+                                };
+                            }[];
                         };
                     };
                 };
@@ -192688,6 +192912,38 @@ export interface operations {
                             canRequest: boolean;
                             canReadFinance: boolean;
                             canWriteFinance: boolean;
+                        };
+                        advanceApplication?: {
+                            profileVersion: string;
+                            /** @enum {string} */
+                            currency: "EUR";
+                            total: {
+                                net: string;
+                                tax: string;
+                                gross: string;
+                            };
+                            applied: {
+                                net: string;
+                                tax: string;
+                                gross: string;
+                            };
+                            remaining: {
+                                net: string;
+                                tax: string;
+                                gross: string;
+                            };
+                            sources: {
+                                /** Format: uuid */
+                                receiptId: string;
+                                documentNumber: string;
+                                /** Format: date */
+                                valueDate: string;
+                                applied: {
+                                    net: string;
+                                    tax: string;
+                                    gross: string;
+                                };
+                            }[];
                         };
                     };
                 };

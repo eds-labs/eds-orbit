@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { salesInvoiceAdvanceApplication } from "./sales-order-advance.ts";
 import {
   salesInvoiceDraftDeliverySources,
   salesInvoiceDraftLine,
@@ -38,6 +39,7 @@ export const salesInvoiceIssueBookInput = salesInvoiceIssueInput.extend({
 });
 
 export const salesInvoiceIssuePreview = z.strictObject({
+  advanceApplication: salesInvoiceAdvanceApplication.optional(),
   draftId: uuid,
   draftVersion: version,
   approvalHash: hash,

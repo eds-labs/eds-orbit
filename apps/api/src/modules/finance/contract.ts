@@ -13,6 +13,14 @@ import { requireFinance } from "./gate.ts";
 import { FINANCE_READ, FINANCE_WRITE } from "./permissions.ts";
 import { bookingInput, createInvoice } from "./invoices.ts";
 import { readInvoiceSettlementLedger } from "./payments.ts";
+import type { SalesInvoiceAdvanceApplication } from "../../../../../packages/schemas/src/sales-order-advance.ts";
+import {
+  bookSalesInvoiceAdvance,
+  revalidateSalesInvoiceAdvance,
+  type SalesInvoiceAdvanceSource,
+} from "./invoice-advance-application.ts";
+export { planSalesInvoiceAdvance, type SalesInvoiceAdvanceSource } from "./invoice-advance-application.ts";
+
 export { hasGenericCustomerReplacementFinanceConflict } from "./invoices.ts";
 export {
   assertSalesInvoiceCorrectionRead,
@@ -347,14 +355,28 @@ export async function canPostIssuedDocument(tx: DbTx, s: Scope) {
 export async function postIssuedDocument(
   tx: DbTx,
   s: Scope,
-  input: { sourceModule: "sales"; sourceDocumentId: string; document: unknown },
+  input: {
+    sourceModule: "sales";
+    sourceDocumentId: string;
+    document: unknown;
+    advance?: { source: SalesInvoiceAdvanceSource; expected: SalesInvoiceAdvanceApplication };
+  },
 ) {
   await requireFinance(tx, s);
   const actor = await actorScope(s.workspaceId, s.projectId, s.userId);
   if (!actor) throw new DomainError("NOT_FOUND", 404);
   authorize(moduleScope(actor, "finance"), FINANCE_WRITE);
   const document = bookingInput.parse(input.document);
-  const sourceHash = hash(document);
+  const { advance } = input;
+  const sourceHash = advance
+    ? hash({
+        document,
+        requestId: advance.source.request.id,
+        orderId: advance.source.request.orderId,
+        orderVersion: advance.source.request.orderVersion,
+        advance: advance.expected,
+      })
+    : hash(document);
   const old = await tx.financeDocumentHandoff.findFirst({
     where: {
       projectId: s.projectId,
@@ -367,7 +389,9 @@ export async function postIssuedDocument(
       throw new DomainError("FINANCE_HANDOFF_CONFLICT", 409);
     return { invoiceId: old.invoiceId };
   }
-  const result = await createInvoice(tx, s, document);
+  if (advance) await revalidateSalesInvoiceAdvance(tx, s, advance, document);
+  const result = await createInvoice(tx, s, document, advance ? { f06FinalInvoice: true } : undefined);
+  if (advance) await bookSalesInvoiceAdvance(tx, s, result.invoiceId, advance);
   await tx.financeDocumentHandoff.create({
     data: {
       id: randomUUID(),
