@@ -6,6 +6,11 @@ import type { TeamSource } from "../analytics/team-report.ts";
 import type { ZodObject } from "zod";
 import type { AnalyticsSummaryContribution } from "../analytics/summary.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import type {
+  RepresentativeEventReceiptView,
+  RepresentativeOrderEvent,
+  RepresentativeReleaseAssignment,
+} from "../../../../../packages/schemas/src/representatives.ts";
 import type { RecallTrace } from "../../../../../packages/schemas/src/inventory-regulatory.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { FetchLike } from "../../../../../packages/connectors/src/index.ts";
@@ -99,6 +104,23 @@ export type ModuleContributions = {
   productRecallTrace?: (tx: DbTx, scope: Scope, articleIds: string[]) => Promise<RecallTrace>;
   businessPartnerExtension?: BusinessPartnerExtension;
   customerObjects?: readonly CustomerObjectProvider[];
+  /** AP07 owns effective assignment and native event receipts. */
+  representatives?: {
+    resolveAssignmentForRelease(
+      tx: DbTx, scope: Scope, customerId: string, at?: Date,
+    ): Promise<RepresentativeReleaseAssignment>;
+    acceptRepresentativeEvent(
+      tx: DbTx, scope: Scope, event: RepresentativeOrderEvent,
+    ): Promise<RepresentativeEventReceiptView>;
+  };
+  /** Native Sales verifies the order and issued or corrected invoice. */
+  representativeInvoiceSource?: (
+    tx: DbTx, scope: Scope, event: RepresentativeOrderEvent,
+  ) => Promise<{ customerId: string; releasedAt: Date; financeInvoiceId: string | null }>;
+  /** Native Finance verifies its payment allocation for the issued invoice. */
+  representativePaymentSource?: (
+    tx: DbTx, scope: Scope, allocationId: string, invoiceId: string,
+  ) => Promise<void>;
   /** Identifies an ordered product and its frozen component identities after commercial read authorization. */
   orderProductReference?: (tx: DbTx, scope: Scope, lineId: string) => Promise<{
     articleId: string | null;
@@ -1559,6 +1581,18 @@ export function registeredProductRecallTask() {
 
 export function registeredProductRecallTrace(owner: string) {
   return current().byModule.get(owner)?.productRecallTrace;
+}
+
+export function registeredRepresentativesContract() {
+  return current().byModule.get("representatives")?.representatives;
+}
+
+export function registeredRepresentativeInvoiceSource() {
+  return current().byModule.get("sales")?.representativeInvoiceSource;
+}
+
+export function registeredRepresentativePaymentSource() {
+  return current().byModule.get("finance")?.representativePaymentSource;
 }
 
 export function registeredOrderProductReference(owner: string) {

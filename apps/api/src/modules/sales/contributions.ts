@@ -1,3 +1,4 @@
+import { representativeInvoiceSource } from "./representative-invoice-source.ts";
 import { salesCustomerChanges } from "./partner-master-changes.ts";
 import { offerProvider } from "./customer-objects.ts";
 import type { ModuleContributions } from "../../platform/modules/contributions.ts";
@@ -12,6 +13,7 @@ import { resolveSalesEmailAttachment } from "./document-dispatch.ts";
 import { salesReadTools } from "./mcp-tools.ts";
 import { salesMcpProposals } from "./mcp-proposals.ts";
 export const salesContributions: ModuleContributions = {
+  representativeInvoiceSource,
   unavailableCode: "SALES_DISABLED",
   tools: [...salesReadTools, ...salesMcpProposals.map(({ tool }) => tool)],
   actionTypes: Object.fromEntries(

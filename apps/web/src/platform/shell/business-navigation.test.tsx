@@ -67,8 +67,12 @@ describe("business navigation projection", () => {
       const owned = table.routes.filter(
         (entry) => entry.moduleId === definition.id,
       );
-      expect(owned.length).toBeGreaterThan(0);
       expect(BUSINESS_AREAS[definition.navigation.area]).toBeDefined();
+      if (definition.id === "representatives") {
+        expect(owned).toEqual([]);
+        continue;
+      }
+      expect(owned.length).toBeGreaterThan(0);
       if (definition.navigation.mode === "landing")
         expect(owned.some((entry) => entry.path === "" && entry.nav)).toBe(
           true,
@@ -286,7 +290,7 @@ describe("business navigation projection", () => {
   });
 
   it.each(webRegistry.modules.map((module) => module.id))(
-    "keeps %s independently visible without reviving unrelated modules",
+    "uses only the permitted navigation for independently enabled %s",
     (id) => {
       const { nav } = fixture(
         webRegistry.modules
@@ -296,6 +300,11 @@ describe("business navigation projection", () => {
       const businessEntries = nav.groups
         .flatMap((group) => group.entries)
         .filter((entry) => entry.moduleId);
+      if (id === "representatives") {
+        expect(businessEntries).toEqual([]);
+        expect(nav.localModules).toEqual([]);
+        return;
+      }
       expect(businessEntries.length).toBeGreaterThan(0);
       expect(new Set(businessEntries.map((entry) => entry.moduleId))).toEqual(
         new Set([id]),
@@ -341,13 +350,20 @@ describe("business navigation projection", () => {
     const states = [
       { id: "crm", enabled: true, effectiveEnabled: true, access: "viewer" },
       { id: "sales", enabled: true, effectiveEnabled: true, access: "editor" },
-      { id: "purchasing", enabled: true, effectiveEnabled: false, access: "owner" },
+      {
+        id: "purchasing",
+        enabled: true,
+        effectiveEnabled: false,
+        access: "owner",
+      },
     ];
     const projectModules = webRegistry.modules.map((module) => ({
       ...module,
       enabled: moduleShown(states, module.id, module.optIn, module.minAccess),
     }));
-    const nav = businessNavigation(buildNavGroups(table.routes, projectModules));
+    const nav = businessNavigation(
+      buildNavGroups(table.routes, projectModules),
+    );
     expect(
       nav.workspaces.get("customers-suppliers")?.map((entry) => entry.key),
     ).toEqual(["sales-customers"]);
@@ -357,7 +373,9 @@ describe("business navigation projection", () => {
     const off = fixture(["sales", "purchasing", "crm"]).nav;
     expect(off.workspaces.has("customers-suppliers")).toBe(false);
     expect(
-      off.groups.flatMap((group) => group.entries).some((entry) => entry.nav?.workspace),
+      off.groups
+        .flatMap((group) => group.entries)
+        .some((entry) => entry.nav?.workspace),
     ).toBe(false);
   });
 
@@ -391,9 +409,7 @@ describe("business navigation projection", () => {
     expect(localActiveKey(knowledge, route("knowledge-review"))).toBe(
       "knowledge-review",
     );
-    expect(businessActiveKey(nav, route("knowledge-review"))).toBe(
-      "knowledge",
-    );
+    expect(businessActiveKey(nav, route("knowledge-review"))).toBe("knowledge");
     expect(
       businessBreadcrumbs(nav, route("knowledge-review"), effective, "de"),
     ).toEqual(["Wissen & Dokumente", "Projektwissen", "Zu prüfen"]);
@@ -425,7 +441,9 @@ describe("business navigation projection", () => {
 
   it("does not highlight Overview for an unavailable platform destination", () => {
     const { nav, effective } = fixture([], { appDecisions: false });
-    const decisions = effective.routes.find((entry) => entry.key === "decisions")!;
+    const decisions = effective.routes.find(
+      (entry) => entry.key === "decisions",
+    )!;
     expect(businessActiveKey(nav, decisions)).toBeUndefined();
   });
 

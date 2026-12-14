@@ -448,6 +448,12 @@ export const webRegistry: WebRegistry = {
     salesWeb,
     inventoryWeb,
     purchasingWeb,
+    {
+      id: "representatives",
+      optIn: true,
+      minAccess: "editor",
+      views: [],
+    },
     logisticsWeb,
     contractsWeb,
     customer_portalWeb,
@@ -470,7 +476,9 @@ export const webRegistry: WebRegistry = {
   ]),
 };
 
-function catalogWebModules(implementations: readonly WebModule[]): WebModule[] {
+function catalogWebModules(
+  implementations: readonly Omit<WebModule, "displayName" | "description">[],
+): WebModule[] {
   return installedModuleDefinitions.map(definition => {
     const implementation = implementations.find(module => module.id === definition.id);
     if (!implementation) throw new Error(`Missing web module implementation: ${definition.id}`);

@@ -27,8 +27,14 @@ describe("modular architecture compatibility routes", () => {
     expect(JSON.stringify(manifests)).not.toContain('"component"');
     expect(manifests.find(m => m.id === "assets")?.uiRoutes[0]?.path).toBe("");
   });
+  it("registers Representatives without adding project views", () => {
+    const module = webRegistry.modules.find(({ id }) => id === "representatives");
+    expect(module).toMatchObject({ optIn: true, minAccess: "editor", views: [] });
+    expect(table.moduleIds).toContain("representatives");
+    expect(table.routes.some(({ moduleId }) => moduleId === "representatives")).toBe(false);
+  });
   it("has no future module views and separates operating assets from media", () => {
-    for (const id of ["commerce", "service", "representatives"]) expect(table.moduleIds).not.toContain(id);
+    for (const id of ["commerce", "service"]) expect(table.moduleIds).not.toContain(id);
     expect(table.routes.find(route => route.key === "assets")?.moduleId).toBe("marketing");
     expect(table.routes.find(route => route.key === "assets.home")?.moduleId).toBe("assets");
   });

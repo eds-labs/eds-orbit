@@ -72,7 +72,7 @@ describe("static module registry", () => {
   it("validates and orders marketing after knowledge", () => {
     expect(new Set(modules.map((m) => m.id))).toEqual(new Set([
       "knowledge", "marketing", "support", "finance", "work", "issues", "social", "webmail", "ads", "cms", "seo",
-      "crm", "sales", "inventory", "purchasing", "logistics", "contracts", "customer-portal", "hr", "assets", "quality", "collaboration",
+      "crm", "sales", "inventory", "purchasing", "logistics", "contracts", "customer-portal", "hr", "assets", "quality", "collaboration", "representatives",
     ]));
     expect(registry.order.indexOf("marketing")).toBeGreaterThan(registry.order.indexOf("knowledge"));
     expect(registry.tableOwner.get("CrmCompany")).toBe("crm");
@@ -108,6 +108,14 @@ describe("static module registry", () => {
     expect(
       support.permissions.find((p) => p.key === "support.settings.manage"),
     ).toMatchObject({ defaultRoles: ["owner"], sensitive: true });
+  });
+
+  it("owns scoped Representatives revisions and receipts with sensitive permissions", () => {
+    const module = modules.find((candidate) => candidate.id === "representatives")!;
+    expect(module.defaultEnabled).toBe(false);
+    expect(module.permissions.every((permission) => permission.sensitive)).toBe(true);
+    expect(registry.tableOwner.get("RepresentativeAssignmentRevision")).toBe("representatives");
+    expect(registry.tableOwner.get("RepresentativeEventReceipt")).toBe("representatives");
   });
 
   it("keeps finance off unless a project enables it", () => {

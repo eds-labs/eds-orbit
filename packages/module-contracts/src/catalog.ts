@@ -609,8 +609,8 @@ export const moduleCatalog: readonly ModuleDefinition[] = [
       "de": "Vertreter"
     },
     "description": {
-      "en": "Future independent representative and commission administration.",
-      "de": "Künftige unabhängige Vertreter- und Provisionsverwaltung."
+      "en": "Effective representative assignments and commercial event receipts.",
+      "de": "Wirksame Vertreterzuordnungen und Empfang kaufmännischer Ereignisse."
     },
     "group": "sales-commerce",
     "licensable": true,
@@ -621,8 +621,9 @@ export const moduleCatalog: readonly ModuleDefinition[] = [
       "sales",
       "finance"
     ],
-    "status": "planned",
-    "projectScoped": true
+    "status": "implemented",
+    "projectScoped": true,
+    "installationFlag": "ORBIT_REPRESENTATIVES"
   },
   {
     "id": "commerce",

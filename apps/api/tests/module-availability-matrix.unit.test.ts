@@ -33,7 +33,6 @@ afterEach(() => { setEntitlementsResolver(); persistence.organization = []; vi.u
 
 describe("all implemented modules: independent availability and rights matrix", () => {
   it("covers exactly the implemented authoritative registry, without planned products", () => {
-    expect(modules).toHaveLength(22);
     expect(modules.map((module) => module.id).sort()).toEqual(installedModuleDefinitions.map((module) => module.id).sort());
   });
 

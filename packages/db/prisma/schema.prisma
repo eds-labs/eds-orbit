@@ -804,6 +804,43 @@ model FinanceCounterparty {
   @@index([projectId, normalizedName])
 }
 
+/// Immutable changes to the effective customer representative and rule reference.
+model RepresentativeAssignmentRevision {
+  id               String   @id @db.Uuid
+  workspaceId      String   @db.Uuid
+  projectId        String   @db.Uuid
+  customerId       String   @db.Uuid
+  revision         Int
+  representativeId String?  @db.Uuid
+  ruleKey          String?
+  ruleVersion      Int?
+  effectiveAt      DateTime @default(now()) @db.Timestamptz(3)
+  recordedBy       String
+
+  @@unique([workspaceId, projectId, id], map: "representative_assignment_scope_key")
+  @@unique([workspaceId, projectId, customerId, revision], map: "representative_assignment_revision_key")
+  @@index([workspaceId, projectId, customerId, effectiveAt(sort: Desc), revision(sort: Desc)], map: "representative_assignment_effective_idx")
+}
+
+/// An immutable receipt for an authoritative Sales or Finance event.
+model RepresentativeEventReceipt {
+  id                   String   @id @db.Uuid
+  workspaceId          String   @db.Uuid
+  projectId            String   @db.Uuid
+  orderId              String   @db.Uuid
+  assignmentRevisionId String   @db.Uuid
+  sourceId             String   @db.Uuid
+  originalSourceId     String?  @db.Uuid
+  kind                 String
+  schemaVersion        Int
+  releaseVersion       Int
+  createdAt            DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, kind, sourceId, orderId], map: "representative_event_source_order_key")
+  @@index([workspaceId, projectId, orderId], map: "representative_event_order_idx")
+  @@index([workspaceId, projectId, assignmentRevisionId], map: "representative_event_assignment_idx")
+}
+
 model FinanceMailbox {
   id                String   @id @db.Uuid
   workspaceId       String   @db.Uuid

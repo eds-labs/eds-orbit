@@ -176,6 +176,9 @@
     "web-module:inventory": [
       "apps/web/src/modules/inventory/"
     ],
+    "module:representatives": [
+      "apps/api/src/modules/representatives/"
+    ],
     "module:purchasing": [
       "apps/api/src/modules/purchasing/"
     ],
@@ -259,6 +262,9 @@
       "module:crm"
     ],
     "module:crm": [],
+    "module:representatives": [
+      "module:crm"
+    ],
     "module:work": [
       "module:crm"
     ],
