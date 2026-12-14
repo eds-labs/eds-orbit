@@ -139,7 +139,7 @@ function responseFor(
 
 test("shares backlog demand between groups and allocates only stock actually received", async ({
   page,
-}) => {
+}, testInfo) => {
   await signIn(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   const { api, root, other } = fixture();
@@ -233,6 +233,9 @@ test("shares backlog demand between groups and allocates only stock actually rec
 
   const modal = page.getByRole("dialog", { name: "Inventory allocation" });
   await expect(modal).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath("backlog-allocation-preview.png"),
+  });
   expect(
     (await readBacklog("order")).items.every(({ reserved }) => reserved === 0),
   ).toBe(true);

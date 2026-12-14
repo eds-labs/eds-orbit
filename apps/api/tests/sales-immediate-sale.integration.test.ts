@@ -404,54 +404,69 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       await invoice(booked.invoiceDraftId!);
     });
 
-    it("issues service and stock-free goods together while Inventory and Finance are disabled", async () => {
-      vi.stubEnv("ORBIT_INVENTORY", "false");
-      vi.stubEnv("ORBIT_FINANCE", "false");
-      try {
-        const saved = await create([
-          line("Local service", "1.5", "hour"),
-          line("Stock-free brochure", 1, "piece"),
-        ]);
-        const path = orderPath(saved.id);
-        const approved = booking(saved.version);
-        const sale = salesImmediateSaleView.parse(
-          await okay(call("POST", path, approved)),
-        );
-        expect(sale.deliveryId).toBeUndefined();
-        expect(sale.status).toBe("invoicing");
-        const { draft, first } = await invoice(sale.invoiceDraftId!);
-        expect(
-          draft.lines.every(
-            ({ serviceProofId, deliveryId }) => serviceProofId && !deliveryId,
-          ),
-        ).toBe(true);
-        expect(draft.totals.gross).toBe("89.25");
-        expect(await okay(call("POST", path, approved))).toMatchObject({
-          status: "issued",
-          issuedInvoiceId: first.id,
-        });
-        await fixture.run(async (tx) => {
+    it.each([
+      { scenario: "service alone", hasBrochure: false, gross: "53.55" },
+      {
+        scenario: "service and stock-free goods together",
+        hasBrochure: true,
+        gross: "89.25",
+      },
+    ])(
+      "issues $scenario while Inventory and Finance are disabled",
+      async ({ hasBrochure, gross }) => {
+        vi.stubEnv("ORBIT_INVENTORY", "false");
+        vi.stubEnv("ORBIT_FINANCE", "false");
+        try {
+          const movementsBefore = await fixture.run((tx) =>
+            tx.financeStockMovement.count(),
+          );
+          const lines = [line("Local service", "1.5", "hour")];
+          if (hasBrochure) lines.push(line("Stock-free brochure", 1, "piece"));
+          const saved = await create(lines);
+          const path = orderPath(saved.id);
+          const approved = booking(saved.version);
+          const sale = salesImmediateSaleView.parse(
+            await okay(call("POST", path, approved)),
+          );
+          expect(sale.deliveryId).toBeUndefined();
+          expect(sale.status).toBe("invoicing");
+          const { draft, first } = await invoice(sale.invoiceDraftId!);
           expect(
-            await tx.financeDelivery.count({ where: { orderId: saved.id } }),
-          ).toBe(0);
-          expect(
-            await tx.salesServiceProof.count({ where: { orderId: saved.id } }),
-          ).toBe(2);
-          expect(
-            await tx.financeStockMovement.count({
-              where: { reason: saved.id },
-            }),
-          ).toBe(0);
-          expect(
-            await tx.financeDocumentHandoff.count({
-              where: { sourceDocumentId: first.id },
-            }),
-          ).toBe(0);
-        });
-      } finally {
-        vi.stubEnv("ORBIT_INVENTORY", "true");
-        vi.stubEnv("ORBIT_FINANCE", "true");
-      }
-    });
+            draft.lines.every(
+              ({ serviceProofId, deliveryId }) => serviceProofId && !deliveryId,
+            ),
+          ).toBe(true);
+          expect(draft.lines).toEqual(
+            expect.arrayContaining([
+              expect.objectContaining({ quantity: "1.5" }),
+            ]),
+          );
+          expect(draft.totals.gross).toBe(gross);
+          expect(await okay(call("POST", path, approved))).toMatchObject({
+            status: "issued",
+            issuedInvoiceId: first.id,
+          });
+          await fixture.run(async (tx) => {
+            expect(
+              await tx.financeDelivery.count({ where: { orderId: saved.id } }),
+            ).toBe(0);
+            expect(
+              await tx.salesServiceProof.count({
+                where: { orderId: saved.id },
+              }),
+            ).toBe(lines.length);
+            expect(await tx.financeStockMovement.count()).toBe(movementsBefore);
+            expect(
+              await tx.financeDocumentHandoff.count({
+                where: { sourceDocumentId: first.id },
+              }),
+            ).toBe(0);
+          });
+        } finally {
+          vi.stubEnv("ORBIT_INVENTORY", "true");
+          vi.stubEnv("ORBIT_FINANCE", "true");
+        }
+      },
+    );
   },
 );

@@ -623,10 +623,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(await flow(sale.orderId)).toEqual(full);
     });
 
-    it("retains a historical invoice header link without guessing a line allocation", async () => {
+    it("retains a historical invoice header link, PDF and hash without guessing a line allocation", async () => {
       const sale = await delivered(1);
+      const pdf = Buffer.from("%PDF-1.4 Synthetic historical fixture");
+      const sha256 = createHash("sha256").update(pdf).digest("hex");
       const old = await fixture.run(async (tx, { workspaceId, projectId }) => {
-        const pdf = Buffer.from("%PDF-1.4 Synthetic historical fixture");
         return tx.financeIssuedInvoice.create({
           data: {
             workspaceId,
@@ -637,11 +638,18 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             number: `Historical-${randomUUID()}`,
             snapshot: { issueDate: today },
             pdf,
-            sha256: createHash("sha256").update(pdf).digest("hex"),
+            sha256,
           },
           select: { id: true },
         });
       });
+      const pdfPath = `/invoices/${old.id}/pdf`;
+      const original = await call("GET", pdfPath);
+      expect(original.statusCode, original.body).toBe(200);
+      expect(original.rawPayload).toEqual(pdf);
+      expect(
+        createHash("sha256").update(original.rawPayload).digest("hex"),
+      ).toBe(sha256);
       const full = await flow(sale.orderId);
       expect(full.edges.find(({ to }) => to === `invoice:${old.id}`)).toEqual({
         from: `delivery:${sale.deliveryId}`,
@@ -651,6 +659,17 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(
         (await flow(sale.orderId, sale.lineId)).nodes.map(({ id }) => id),
       ).not.toContain(old.id);
+      const retained = await fixture.run((tx) =>
+        tx.financeIssuedInvoice.findUniqueOrThrow({
+          where: { id: old.id },
+          select: { pdf: true, sha256: true },
+        }),
+      );
+      expect(Buffer.from(retained.pdf)).toEqual(pdf);
+      expect(retained.sha256).toBe(sha256);
+      const after = await call("GET", pdfPath);
+      expect(after.statusCode, after.body).toBe(200);
+      expect(after.rawPayload).toEqual(original.rawPayload);
     });
 
     it("allocates only once under concurrent approvals and replays the same actor-bound receipt", async () => {
@@ -1472,6 +1491,110 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       }[];
       return accounts.find(({ code }) => code === "1000")!.id;
     }
+
+    it("A7/F04 closes the EUR 1,190 receivable after a EUR 1,000 payment and EUR 238 correction, leaving EUR 48 credit", async () => {
+      const source = await delivered(50);
+      const draft = await create(source, 50);
+      const fields = input(draft.version);
+      const { approvalHash } = await approval(draft.id, fields);
+      const invoice = salesInvoiceIssueReceipt.parse(
+        await okay(
+          call("POST", draftPath(draft.id) + "/issue", {
+            ...fields,
+            approvalHash,
+            confirmed: true,
+            requestId: randomUUID(),
+          }),
+        ),
+      );
+      const posted = await okay(
+        call("POST", `/invoices/${invoice.id}/accounting`, {}),
+      );
+      const receivablePath = `/invoices/${posted.invoiceId}`;
+      const accountId = await refundBankAccount();
+      const payment = await okay(
+        refundFinance("POST", "/payments", {
+          direction: "incoming",
+          accountId,
+          date: today,
+          currency: "EUR",
+          amountMicros: "1000000000",
+          allocations: [
+            { invoiceId: posted.invoiceId, amountMicros: "1000000000" },
+          ],
+        }),
+      );
+      expect(await okay(refundFinance("GET", receivablePath))).toMatchObject({
+        totalMicros: "1190000000",
+        openAmountMicros: "190000000",
+        status: "partially_paid",
+      });
+
+      const corrections = `/invoices/${invoice.id}/corrections`;
+      const context = await okay(call("GET", corrections));
+      const proposed = {
+        kind: "quantity",
+        taxTreatment: "original_tax",
+        issueDate: today,
+        reason: "Synthetic approved F04 correction",
+        lines: [{ positionId: context.lines[0].positionId, quantity: "10" }],
+      };
+      const preview = await okay(
+        call("POST", corrections + "/preview", proposed),
+      );
+      const approved = {
+        ...proposed,
+        approvalHash: preview.approvalHash,
+        confirmed: true,
+        requestId: randomUUID(),
+      };
+      const correction = await okay(call("POST", corrections, approved));
+      expect(correction).toMatchObject({
+        originalInvoiceId: invoice.id,
+        totalMicros: "238000000",
+        appliedAmountMicros: "190000000",
+        customerCreditAmountMicros: "48000000",
+      });
+      expect(await okay(call("POST", corrections, approved))).toEqual(
+        correction,
+      );
+      expect(await okay(refundFinance("GET", receivablePath))).toMatchObject({
+        status: "paid",
+        openAmountMicros: "0",
+        allocations: [
+          {
+            amountMicros: "1000000000",
+            paymentId: payment.paymentId,
+            voidedAt: null,
+          },
+        ],
+      });
+      const creditId = correction.customerCreditInvoiceId as string;
+      expect(await readRefunds(creditId)).toMatchObject({
+        openMicros: "48000000",
+        availableMicros: "48000000",
+        intents: [],
+      });
+      expect(
+        await okay(refundFinance("GET", `/invoices/${creditId}`)),
+      ).toMatchObject({ openAmountMicros: "48000000", allocations: [] });
+
+      const prepared = financeRefundActionReceipt.parse(
+        await okay(
+          refundFinance("POST", `/invoices/${creditId}/refunds`, {
+            requestId: randomUUID(),
+            amountMicros: "48000000",
+            reason: "Synthetic separate F04 refund request",
+          }),
+        ),
+      );
+      expect(prepared).toMatchObject({ status: "prepared", paymentId: null });
+      expect(await readRefunds(creditId)).toMatchObject({
+        openMicros: "48000000",
+        reservedMicros: "48000000",
+        availableMicros: "0",
+      });
+    });
 
     it("AP08.29 tracks a paid correction until confirmed refund and consumes its 238 EUR once", async () => {
       const source = await delivered(10);

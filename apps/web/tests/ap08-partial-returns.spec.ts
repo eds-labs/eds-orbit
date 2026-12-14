@@ -181,7 +181,7 @@ async function recordReceipt(
 test("requests two partial returns, records physical arrival and opens the owner record from Sales", async ({
   page,
   browser,
-}) => {
+}, testInfo) => {
   await signIn(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   const source = await shippedOrder(page);
@@ -280,6 +280,11 @@ test("requests two partial returns, records physical arrival and opens the owner
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
       .toBeLessThanOrEqual(width + 1);
+    if (width === 390 || width === 2560) {
+      await page.screenshot({
+        path: testInfo.outputPath(`return-record-${width}.png`),
+      });
+    }
   }
   await page.setViewportSize({ width: 1440, height: 900 });
 

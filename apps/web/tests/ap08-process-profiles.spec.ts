@@ -152,6 +152,9 @@ test("versions native Sales settings and explicitly reviews a draft process chan
   const updated = await body<SalesProcessSettingsView>(await saved);
   expect(updated).toMatchObject({ version: 1, defaultKind: "prepayment" });
   await expect(manager).toContainText("Configuration version 1");
+  await page.screenshot({
+    path: testInfo.outputPath("sales-process-configuration.png"),
+  });
   expect(
     (await body<SalesRecord>(await page.request.get(record(original.id))))
       .processProfile,

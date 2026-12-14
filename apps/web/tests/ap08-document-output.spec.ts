@@ -181,8 +181,16 @@ test("exposes all seven registered views and preserves native dispatch across pu
   test.setTimeout(240_000);
   await signIn(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  const { sales } = fixture();
+  const { api, sales } = fixture();
   const { confirmation, delivery, invoice } = await issuedDocuments(page);
+  const archivedInvoice = `${api}/output/invoice/${invoice.id}`;
+  const original = await body<SalesOutput>(
+    await page.request.get(archivedInvoice),
+  );
+  expect(original.sends).toEqual([]);
+  const originalPdf = await page.request.get(`${archivedInvoice}/pdf`);
+  expect(originalPdf.status()).toBe(200);
+  const originalBytes = await originalPdf.body();
   const { projectId: offerProjectId, orderRecord } = JSON.parse(
     readFileSync(SEED, "utf8"),
   ) as {
@@ -353,4 +361,16 @@ test("exposes all seven registered views and preserves native dispatch across pu
       );
   }
   await verify(true);
+  const restored = await body<SalesOutput>(
+    await page.request.get(archivedInvoice),
+  );
+  expect(restored.document).toEqual(original.document);
+  expect(restored.sends).toEqual(original.sends);
+  const pdf = await page.request.get(`${archivedInvoice}/pdf`);
+  expect(pdf.status()).toBe(200);
+  const bytes = await pdf.body();
+  expect(bytes).toEqual(originalBytes);
+  expect(createHash("sha256").update(bytes).digest("hex")).toBe(
+    original.document.sha256,
+  );
 });

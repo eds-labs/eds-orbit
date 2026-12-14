@@ -325,6 +325,34 @@ describe.skipIf(!enabled)(
         expect(response.statusCode, response.body).toBe(200);
         return response.json();
       };
+      const f02IssuerId = await run(async (tx, s) => {
+        const current = await tx.projectCompanyData.findFirstOrThrow({
+          where: { projectId },
+        });
+        const german = await saveCompanyData(tx, s, {
+          version: current.version,
+          profile: {
+            ...emptyCompanyProfile,
+            legalName: "Synthetic F02 DE issuer",
+            legalForm: "GmbH",
+            address: {
+              ...emptyCompanyProfile.address,
+              street: "1 Musterstrasse",
+              postalCode: "10115",
+              city: "Berlin",
+              country: "DE",
+            },
+            taxNumber: "SYNTHETIC-F02",
+          },
+        });
+        const issuer = await sales.releaseIssuer(tx, s, {
+          profileVersion: german.version,
+          confirmed: true,
+          fields: ["legalName", "legalForm", "address", "taxNumber"],
+        });
+        await saveCompanyData(tx, s, { version: german.version, profile });
+        return issuer.id;
+      });
       const article = await api("POST", "/inventory/articles", {
         sku: randomUUID(),
         name: "F02 packable article",
@@ -361,7 +389,7 @@ describe.skipIf(!enabled)(
         unitCode: "carton",
         quantity: "1.50",
         unitNet: "100.00",
-        taxBasisPoints: 0,
+        taxBasisPoints: 1900,
       };
       const frozenUnit = {
         unitCode: "carton",
@@ -380,7 +408,7 @@ describe.skipIf(!enabled)(
         await api("POST", base + "/line-totals", totals("1.50")),
       ).toMatchObject({
         lines: [{ net: "150.00", unitSnapshot: frozenUnit }],
-        totals: { net: "150.00", gross: "150.00" },
+        totals: { net: "150.00", tax: "28.50", gross: "178.50" },
       });
       const offerInput = (quantity: string) => ({
         companyId,
@@ -391,8 +419,8 @@ describe.skipIf(!enabled)(
           currency: "EUR",
           recipient: {
             name: "Synthetic F02 buyer",
-            address: "2 Test Road",
-            country: "US",
+            address: "2 Musterstrasse, 10115 Berlin",
+            country: "DE",
           },
           lines: [{ ...line, quantity, categoryId }],
         },
@@ -485,7 +513,7 @@ describe.skipIf(!enabled)(
       ).toMatchObject({ onHand: 25, reserved: 10 });
       const issue = (deliveryId: string) =>
         api("POST", `${base}/deliveries/${deliveryId}/issue`, {
-          issuerReleaseId: issuerId,
+          issuerReleaseId: f02IssuerId,
           issueDate: "2026-11-30",
           dueDate: "2026-12-30",
           confirmed: true,
@@ -493,13 +521,17 @@ describe.skipIf(!enabled)(
       const firstInvoice = await issue(first.id);
       expect((await issue(first.id)).id).toBe(firstInvoice.id);
       expect(firstInvoice.snapshot).toMatchObject({
-        total: "50.00",
+        currency: "EUR",
+        issuer: { address: { country: "DE" } },
+        recipient: { country: "DE" },
+        total: "59.50",
         lines: [
           {
             lineId,
             quantity: "0.5",
             unitCode: "carton",
             amount: "50.00",
+            tax: "9.50",
             unitSnapshot: { ...frozenUnit, baseQuantity: 5 },
           },
         ],
@@ -515,9 +547,14 @@ describe.skipIf(!enabled)(
       const second = await deliver("1", randomUUID());
       const secondInvoice = await issue(second.id);
       expect(secondInvoice.snapshot).toMatchObject({
-        total: "100.00",
+        total: "119.00",
         lines: [
-          { quantity: 1, unitSnapshot: { ...frozenUnit, baseQuantity: 10 } },
+          {
+            quantity: 1,
+            amount: "100.00",
+            tax: "19.00",
+            unitSnapshot: { ...frozenUnit, baseQuantity: 10 },
+          },
         ],
       });
       expect((await api("GET", orderPath)).lines[0]).toMatchObject({
