@@ -15,7 +15,10 @@ if (loadWorktreeTestEnv() !== worktreeTestDatabase(process.cwd()))
 for (const key of testUrlKeys) process.env[key.slice(5)] = process.env[key];
 
 const directory = ".runtime/ap08";
-const fixtureFile = `${directory}/browser-user.json`;
+const representatives = process.env.E2E_AP08_REPRESENTATIVES === "1";
+const fixtureFile = representatives
+  ? `${directory}/browser-representatives-user.json`
+  : `${directory}/browser-user.json`;
 const mode = process.env.E2E_AP08_MODE ?? "studio";
 const procurement = process.env.E2E_AP08_PROCUREMENT === "1";
 const serviceBilling = process.env.E2E_AP08_SERVICE_BILLING === "1";
@@ -25,6 +28,7 @@ const output = process.env.E2E_AP08_OUTPUT === "1";
 const optionalModules = [
   ...(procurement ? ["purchasing"] : []),
   ...(procurement || returns ? ["logistics"] : []),
+  ...(representatives ? ["representatives"] : []),
 ];
 if (!["studio", "native", "unlicensed"].includes(mode))
   throw new Error("Use studio, native or unlicensed");
@@ -45,6 +49,7 @@ Object.assign(process.env, {
   ORBIT_CRM: "true",
   ORBIT_INVENTORY: "true",
   ORBIT_FINANCE: "true",
+  ...(representatives && { ORBIT_REPRESENTATIVES: "true" }),
   ORBIT_EMAIL: String(output),
   ORBIT_PURCHASING: String(procurement),
   ORBIT_LOGISTICS: String(procurement || returns),
@@ -87,6 +92,10 @@ if (operation === "seed") {
     import("../apps/api/src/modules/finance/invoices.ts"),
     import("../apps/api/src/modules/finance/payments.ts"),
   ]);
+  if (representatives) {
+    const { registerModules } = await import("../apps/api/src/modules/registry.ts");
+    registerModules();
+  }
   try {
     const email = `ap08-${randomUUID()}@example.invalid`;
     const password = randomBytes(24).toString("base64url");
@@ -204,6 +213,16 @@ if (operation === "seed") {
       workspaceId: workspace.id,
       projectId: positionProject.id,
     };
+    if (representatives) {
+      await authDb.projectMemberModuleRole.create({
+        data: {
+          ...positionTenant,
+          userId: editor.id,
+          moduleId: "representatives",
+          role: "none",
+        },
+      });
+    }
     const positions = await scoped(
       workspace.id,
       positionProject.id,
@@ -334,11 +353,33 @@ if (operation === "seed") {
             unit,
           })),
         });
+        const representativePartners = representatives
+          ? [
+              "Synthetic representative with a long regional business name",
+              "Synthetic second representative",
+            ].map((name) => ({
+              id: randomUUID(),
+              name,
+              normalizedName: name.toLowerCase(),
+            }))
+          : [];
+        if (representativePartners.length > 0) {
+          await tx.financeCounterparty.createMany({
+            data: representativePartners.map((representative) => ({
+              ...positionTenant,
+              ...representative,
+            })),
+          });
+        }
         return {
           customerId: customer.id,
           itemId: variants[0]!.id,
           issuerId: issuer.id,
           cartonItemId: cartonPosition.id,
+          ...(representatives && {
+            customerPartnerId: partner.id,
+            representativePartners,
+          }),
         };
       },
     );
@@ -661,7 +702,7 @@ if (operation === "seed") {
     await closeDatabase();
   }
 } else {
-  if (mode === "unlicensed" || procurement) {
+  if (mode === "unlicensed" || procurement || representatives) {
     const { defaultEntitlements, setEntitlementsResolver } =
       await import("../apps/api/src/platform/entitlements/entitlements.ts");
     const { workspaceId } = JSON.parse(readFileSync(fixtureFile, "utf8")) as {
@@ -672,7 +713,16 @@ if (operation === "seed") {
         throw new Error(
           "Only the synthetic orders workspace is licensed in this fixture",
         );
-      return defaultEntitlements(procurement);
+      const entitlements = defaultEntitlements(procurement);
+      if (!representatives) return entitlements;
+      return {
+        ...entitlements,
+        modulesAllowed: new Set([...entitlements.modulesAllowed!, "representatives"]),
+        license: entitlements.license && {
+          ...entitlements.license,
+          modules: { ...entitlements.license.modules, representatives: "active" },
+        },
+      };
     });
   }
   if (returns) {

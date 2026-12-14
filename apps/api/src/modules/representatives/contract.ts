@@ -7,12 +7,15 @@ import {
   representativeOrderEvent,
   type RepresentativeAssignmentResult,
   type RepresentativeEventReceiptView,
+  type RepresentativeOrderEvent,
   type RepresentativeReleaseAssignment,
 } from "../../../../../packages/schemas/src/representatives.ts";
 import {
   registeredRegistry,
+  registeredRepresentativeEventOrders,
   registeredRepresentativeInvoiceSource,
   registeredRepresentativePaymentSource,
+  type RepresentativeNativeSource,
 } from "../../platform/modules/contributions.ts";
 import {
   assertModuleEnabled,
@@ -171,7 +174,40 @@ export async function acceptRepresentativeEvent(
   const payment = event.kind === "payment_recorded";
   await requireProducer(tx, scope, payment ? "finance" : "sales");
   await assertModuleEnabled(tx, scope, "representatives");
+  return recordEventReceipt(tx, scope, event, false);
+}
 
+/** Native producer entry point. Availability is optional at the commercial operation. */
+export async function acceptRepresentativeNativeEvents(
+  tx: DbTx,
+  scope: Scope,
+  source: RepresentativeNativeSource,
+): Promise<void> {
+  if (!(await moduleActive(tx, scope, "representatives"))) return;
+  const payment = source.kind === "payment_recorded";
+  if (payment && !(await moduleActive(tx, scope, "sales"))) return;
+  await requireProducer(tx, scope, payment ? "finance" : "sales");
+  const locateOrders = registeredRepresentativeEventOrders();
+  if (!locateOrders) {
+    throw new DomainError("REPRESENTATIVE_PRODUCER_UNAVAILABLE", 503);
+  }
+  for (const event of await locateOrders(tx, scope, source)) {
+    await recordEventReceipt(
+      tx,
+      scope,
+      representativeOrderEvent.parse(event),
+      true,
+    );
+  }
+}
+
+async function recordEventReceipt(
+  tx: DbTx,
+  scope: Scope,
+  event: RepresentativeOrderEvent,
+  native: boolean,
+): Promise<RepresentativeEventReceiptView> {
+  const payment = event.kind === "payment_recorded";
   const project = tenant(scope);
   const identity = {
     ...project,
@@ -196,20 +232,28 @@ export async function acceptRepresentativeEvent(
     return { status: "replayed", receiptId: previous.id };
   }
 
-  if (originalSourceId) {
-    const original = await tx.representativeEventReceipt.findFirst({
-      where: {
+  const originalIdentity = originalSourceId
+    ? {
         ...project,
         kind: "invoice_issued",
         sourceId: originalSourceId,
         orderId: event.orderId,
-        releaseVersion: event.releaseVersion,
-        assignmentRevisionId: event.assignmentRevisionId,
-      },
-      select: { id: true },
-    });
-    if (!original)
-      throw new DomainError("REPRESENTATIVE_EVENT_ORIGINAL_REQUIRED", 409);
+      }
+    : null;
+  const original = originalIdentity
+    ? await tx.representativeEventReceipt.findFirst({ where: originalIdentity })
+    : null;
+  if (
+    original &&
+    (original.schemaVersion !== event.schemaVersion ||
+      original.releaseVersion !== event.releaseVersion ||
+      original.assignmentRevisionId !== event.assignmentRevisionId ||
+      original.originalSourceId !== null)
+  ) {
+    throw new DomainError("REPRESENTATIVE_EVENT_CONFLICT", 409);
+  }
+  if (originalIdentity && !original && !native) {
+    throw new DomainError("REPRESENTATIVE_EVENT_ORIGINAL_REQUIRED", 409);
   }
 
   const invoiceSource = registeredRepresentativeInvoiceSource();
@@ -217,11 +261,15 @@ export async function acceptRepresentativeEvent(
   if (!invoiceSource || (payment && !paymentSource)) {
     throw new DomainError("REPRESENTATIVE_PRODUCER_UNAVAILABLE", 503);
   }
-  const { customerId, releasedAt, financeInvoiceId } = await invoiceSource(
-    tx,
-    scope,
-    event,
-  );
+  const {
+    customerId,
+    releasedAt,
+    financeInvoiceId,
+    frozenAssignmentRevisionId,
+  } = await invoiceSource(tx, scope, event);
+  if (native && frozenAssignmentRevisionId !== event.assignmentRevisionId) {
+    throw new DomainError("REPRESENTATIVE_ASSIGNMENT_NOT_FOUND", 404);
+  }
   if (payment) {
     if (!financeInvoiceId || !paymentSource) {
       throw new DomainError("REPRESENTATIVE_EVENT_SOURCE_NOT_FOUND", 404);
@@ -229,17 +277,36 @@ export async function acceptRepresentativeEvent(
     await paymentSource(tx, scope, event.sourceId, financeInvoiceId);
   }
 
-  const assignment = await assignmentRevision(
-    tx,
-    scope,
-    customerId,
-    releasedAt,
-  );
+  const assignment = frozenAssignmentRevisionId
+    ? await tx.representativeAssignmentRevision.findFirst({
+        where: {
+          ...project,
+          id: frozenAssignmentRevisionId,
+          customerId,
+          effectiveAt: { lte: releasedAt },
+        },
+      })
+    : await assignmentRevision(tx, scope, customerId, releasedAt);
   if (
     !assignment?.representativeId ||
     assignment.id !== event.assignmentRevisionId
   ) {
     throw new DomainError("REPRESENTATIVE_ASSIGNMENT_NOT_FOUND", 404);
+  }
+  if (originalIdentity && !original) {
+    // The verified native follow-up may encounter issuance during an AP07
+    // outage. Record the persisted issue under its original identity.
+    await tx.representativeEventReceipt.create({
+      data: {
+        ...originalIdentity,
+        id: randomUUID(),
+        originalSourceId: null,
+        schemaVersion: event.schemaVersion,
+        releaseVersion: event.releaseVersion,
+        assignmentRevisionId: assignment.id,
+      },
+      select: { id: true },
+    });
   }
   const receipt = await tx.representativeEventReceipt.create({
     data: {

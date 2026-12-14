@@ -379,6 +379,8 @@ function OrderLayout({
     ? undefined
     : direct.status.data?.requestContext;
   const release = record.release;
+  const representative = record.representativeReference;
+  const hasRepresentativeReference = representative !== undefined;
   const labels = copy[locale];
   const view = detail ? salesOrderDetailStudioView : salesOrderQuickStudioView;
   const standardLayout = detail
@@ -435,12 +437,18 @@ function OrderLayout({
       view,
       mode: "view",
       conditionValues: { [salesOrderPaymentsAvailableId]: payments.length > 0 },
-      canRead: (field) =>
-        field.readPermission === "sales.read" &&
-        (field.id !== salesOrderStudioFieldIds.releaseRevision ||
-          Boolean(release)) &&
-        (field.id !== salesOrderStudioFieldIds.releasedAt ||
-          Boolean(release?.releasedAt)),
+      canRead: (field) => {
+        if (field.id === salesOrderStudioFieldIds.representativeReference) {
+          return hasRepresentativeReference;
+        }
+        return (
+          field.readPermission === "sales.read" &&
+          (field.id !== salesOrderStudioFieldIds.releaseRevision ||
+            Boolean(release)) &&
+          (field.id !== salesOrderStudioFieldIds.releasedAt ||
+            Boolean(release?.releasedAt))
+        );
+      },
       canReadComponent: (component) => {
         switch (component.id) {
           case salesOrderStudioComponentIds.overview:
@@ -481,6 +489,7 @@ function OrderLayout({
       payments.length,
       financeRead,
       release,
+      hasRepresentativeReference,
       hasReservations,
       hasFulfillment,
       hasServiceProofs,
@@ -569,6 +578,21 @@ function OrderLayout({
         timezone={project.timezone}
       />
     ),
+    [salesOrderStudioFieldIds.representativeReference]:
+      representative &&
+      (representative.status === "assigned" ? (
+        <>
+          <span>{representative.representativeName}</span>
+          <span className="field-hint block">
+            {L("Provisionsregel", "Commission rule")} {representative.ruleKey} ·{" "}
+            {L("Version", "version")} {representative.ruleVersion}
+          </span>
+        </>
+      ) : representative.status === "unassigned" ? (
+        L("Bei Freigabe nicht zugeordnet", "Unassigned at release")
+      ) : (
+        L("Bei Freigabe nicht verfügbar", "Unavailable at release")
+      )),
   };
   const fulfillment = (
     <div className="work-stack min-w-0" data-testid="sales-order-fulfillment">
@@ -638,7 +662,14 @@ function OrderLayout({
       navigation={detail ? navigation : undefined}
       canWrite={() => false}
       renderField={(node, field) => (
-        <dl className="record-detail min-w-0">
+        <dl
+          className="record-detail min-w-0"
+          data-testid={
+            field.id === salesOrderStudioFieldIds.representativeReference
+              ? "sales-order-representative-reference"
+              : undefined
+          }
+        >
           <div className="min-w-0">
             <dt>{node.label ?? field.label[locale]}</dt>
             <dd className="[overflow-wrap:anywhere]">

@@ -12,6 +12,10 @@ import {
 } from "../../../packages/schemas/src/sales-order-release.ts";
 import { buildServer } from "../src/server.ts";
 import { fulfilmentReference } from "../src/modules/sales/contract.ts";
+import {
+  defaultEntitlements,
+  setEntitlementsResolver,
+} from "../src/platform/entitlements/entitlements.ts";
 import { shippingFixture } from "./fixtures/customer-shipping.ts";
 
 describe.skipIf(!process.env.TEST_DATABASE_URL)(
@@ -216,6 +220,155 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       releaseVersion: number;
       lines: { id: string; sourceDraftLineId: string; reserved: number }[];
     };
+    it("binds representative changes to direct approval and freezes accepted offer orders on insert", async () => {
+      vi.stubEnv("ORBIT_REPRESENTATIVES", "true");
+      setEntitlementsResolver(() => {
+        const base = defaultEntitlements();
+        return {
+          ...base,
+          modulesAllowed: new Set([...base.modulesAllowed!, "representatives"]),
+          license: {
+            ...base.license!,
+            modules: { ...base.license!.modules, representatives: "active" },
+          },
+        };
+      });
+      const assign = (revision: number) =>
+        fixture.run(async (tx, scope) => {
+          const tenant = {
+            workspaceId: scope.workspaceId,
+            projectId: scope.projectId,
+          };
+          const representativeName = `Synthetic representative ${revision}`;
+          const partner = await tx.financeCounterparty.create({
+            data: {
+              ...tenant,
+              id: randomUUID(),
+              name: representativeName,
+              normalizedName: representativeName.toLowerCase(),
+            },
+          });
+          const assignment = await tx.representativeAssignmentRevision.create({
+            data: {
+              ...tenant,
+              id: randomUUID(),
+              customerId: partnerId,
+              revision,
+              representativeId: partner.id,
+              ruleKey: "AP08-40-TEST",
+              ruleVersion: revision,
+              effectiveAt: new Date(`2020-01-0${revision}T00:00:00Z`),
+              recordedBy: scope.userId,
+            },
+          });
+          return {
+            status: "assigned",
+            assignmentRevisionId: assignment.id,
+            representativeId: partner.id,
+            representativeName,
+            revision,
+            ruleKey: assignment.ruleKey,
+            ruleVersion: assignment.ruleVersion,
+          };
+        });
+
+      try {
+        await fixture.run((tx, scope) =>
+          tx.projectModule.create({
+            data: {
+              workspaceId: scope.workspaceId,
+              projectId: scope.projectId,
+              moduleId: "representatives",
+              moduleVersion: "1.0.0",
+              enabled: true,
+            },
+          }),
+        );
+        await assign(1);
+        const saved = await okay<SalesOrderDraftView>(
+          post("/order-drafts", draft(false)),
+        );
+        const releasePath = `/orders/${saved.id}/release`;
+        const earlier = await preview(saved.id);
+        const frozen = await assign(2);
+        await denied(
+          post(releasePath, approval(earlier)),
+          "ORDER_RELEASE_APPROVAL_CHANGED",
+        );
+        const approved = approval(await preview(saved.id));
+        const bound = await okay<Order>(post(releasePath, approved));
+        expect(bound).not.toHaveProperty("releaseSnapshot");
+        expect(bound).not.toHaveProperty("representative");
+        expect(bound).not.toHaveProperty("offerRepresentativeSnapshot");
+
+        const offer = await okay<{ id: string }>(
+          post("/offers", {
+            companyId: fixture.companies.customerA!.id,
+            externalKey: randomUUID(),
+            revision: 1,
+            lifecycle: "draft",
+            snapshot: {
+              businessType: "B2B",
+              currency: "EUR",
+              recipient: {
+                name: "Synthetic company A",
+                address: "1 Test Street",
+                country: "DE",
+              },
+              lines: [
+                {
+                  description: "Synthetic accepted service",
+                  quantity: 1,
+                  unit: "hour",
+                  unitNet: "30.00",
+                  taxBasisPoints: 1900,
+                },
+              ],
+            },
+          }),
+        );
+        const offerPath = `/offers/${offer.id}`;
+        await okay(post(offerPath + "/release", { confirmed: true }));
+        await okay(post(offerPath + "/accept", { confirmed: true }));
+        const fromOffer = await okay<Order>(
+          post(offerPath + "/order", undefined),
+        );
+        expect(fromOffer).not.toHaveProperty("offerRepresentativeSnapshot");
+
+        await assign(3);
+        expect((await okay<Order>(post(releasePath, approved))).id).toBe(
+          bound.id,
+        );
+        expect(
+          (await okay<Order>(post(offerPath + "/order", undefined))).id,
+        ).toBe(fromOffer.id);
+        await fixture.run(async (tx) => {
+          const direct = await tx.financeSaleOrder.findUniqueOrThrow({
+            where: { id: bound.id },
+          });
+          const accepted = await tx.financeSaleOrder.findUniqueOrThrow({
+            where: { id: fromOffer.id },
+          });
+          expect(direct.releaseSnapshot).toMatchObject({
+            representative: frozen,
+          });
+          expect(accepted.releaseSnapshot).toBeNull();
+          expect(accepted.offerRepresentativeSnapshot).toEqual(frozen);
+        });
+        await expect(
+          fixture.run((tx) =>
+            tx.financeSaleOrder.update({
+              where: { id: fromOffer.id },
+              data: { offerRepresentativeSnapshot: { status: "unassigned" } },
+            }),
+          ),
+        ).rejects.toThrow("SALE_ORDER_OFFER_REPRESENTATIVE_IMMUTABLE");
+      } finally {
+        setEntitlementsResolver();
+        vi.stubEnv("ORBIT_REPRESENTATIVES", "false");
+      }
+    });
+
     it("releases once under parallel requests and proceeds through regular delivery and invoicing", async () => {
       const input = draft();
       const saved = await okay<SalesOrderDraftView>(

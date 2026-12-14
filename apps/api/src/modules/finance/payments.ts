@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import { registeredRepresentativesContract } from "../../platform/modules/contributions.ts";
 import { audit, DomainError } from "../../shared.ts";
 import { isoDate, livePaymentAccount, versionField } from "./common.ts";
 import { rateFor } from "./fx.ts";
@@ -596,17 +597,16 @@ async function postAllocatedPayment(
       entryId: entry.id,
     },
   });
-  await tx.financePaymentAllocation.createMany({
-    data: input.allocations.map((a, index) => ({
-      id: randomUUID(),
-      workspaceId: scope.workspaceId,
-      projectId: scope.projectId,
-      paymentId,
-      invoiceId: a.invoiceId,
-      amountMicros: a.amountMicros,
-      baseMicros: settled[index]!.baseAmountMicros,
-    })),
-  });
+  const paymentAllocations = input.allocations.map((allocation, index) => ({
+    id: randomUUID(),
+    workspaceId: scope.workspaceId,
+    projectId: scope.projectId,
+    paymentId,
+    invoiceId: allocation.invoiceId,
+    amountMicros: allocation.amountMicros,
+    baseMicros: settled[index]!.baseAmountMicros,
+  }));
+  await tx.financePaymentAllocation.createMany({ data: paymentAllocations });
   for (const a of input.allocations)
     await refreshInvoiceStatus(tx, scope, a.invoiceId, input.date);
   await audit(tx, scope, "finance.payment.recorded", paymentId, {
@@ -615,6 +615,19 @@ async function postAllocatedPayment(
     direction: input.direction,
     allocations: input.allocations.length,
   });
+  if (input.direction === "incoming") {
+    await registeredRepresentativesContract()?.acceptRepresentativeNativeEvents(
+      tx,
+      scope,
+      {
+        kind: "payment_recorded",
+        allocations: paymentAllocations.map(({ id, invoiceId }) => ({
+          id,
+          invoiceId,
+        })),
+      },
+    );
+  }
   return { paymentId, entryId: entry.id };
 }
 

@@ -24,6 +24,7 @@ export const salesOrderStudioFieldIds = {
   releaseStatus: "sales.order.releaseStatus",
   releaseRevision: "sales.order.releaseRevision",
   releasedAt: "sales.order.releasedAt",
+  representativeReference: "sales.order.representativeReference",
 } as const;
 
 export const salesOrderStudioComponentIds = {
@@ -108,6 +109,27 @@ const fields: readonly StudioField[] = (
   };
 });
 
+const representativeField = {
+  id: salesOrderStudioFieldIds.representativeReference,
+  module: "sales",
+  entity: "order",
+  binding: "representativeReference",
+  label: text("Vertreterreferenz", "Representative reference"),
+  category: general,
+  sample: "Nordlicht Vertrieb",
+  dataType: "reference",
+  control: "reference",
+  defaultSpan: 6,
+  allowedSpans: [4, 6, 8, 12],
+  requiredIn: [],
+  readOnlyIn: modes,
+  modes,
+  readPermission: "representatives.read",
+  writePermission: null,
+  introducedIn: 4,
+  status: "active",
+} satisfies StudioField;
+
 const draftCustomerField = {
   id: salesOrderDraftStudioFieldIds.customerId,
   module: "sales",
@@ -147,6 +169,7 @@ const detailFields: readonly StudioField[] = [
           }
         : field,
   ),
+  representativeField,
   draftCustomerField,
 ];
 
@@ -601,6 +624,14 @@ function orderSectionContent(
     );
   }
   if (section === "overview") {
+    if (includeReadSections) {
+      content.push({
+        kind: "field",
+        id: "field-representativeReference",
+        fieldId: representativeField.id,
+        span: representativeField.defaultSpan,
+      });
+    }
     content.unshift({
       kind: "field",
       id: "field-customerId",

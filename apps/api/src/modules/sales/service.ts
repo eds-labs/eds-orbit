@@ -1,4 +1,6 @@
 import { readOrderDraft } from "./order-drafts.ts";
+import { publishRepresentativeInvoiceEvent } from "./representative-events.ts";
+import { freezeOrderRepresentative } from "./order-representative-snapshot.ts";
 import { canRecordServiceLine, requiresServiceProof } from "./service-proofs.ts";
 import { requireModule } from "./gate.ts";
 import {
@@ -988,10 +990,20 @@ export async function createOrder(tx: DbTx, s: Scope, offerId: string) {
     snapshot.destination,
   );
   if (sets?.some(Boolean)) await enableSetSalesWrites(tx);
+  const { counterpartyId } = await companyReference(tx, s, offer.companyId);
+  const createdAt = new Date();
+  const offerRepresentativeSnapshot = await freezeOrderRepresentative(
+    tx,
+    s,
+    counterpartyId,
+    createdAt,
+  );
   const order = await tx.financeSaleOrder.create({
     data: {
       ...ids(s),
       offerId,
+      createdAt,
+      offerRepresentativeSnapshot: json(offerRepresentativeSnapshot),
       externalKey: offer.externalKey,
       ...(snapshot.destination
         ? { destination: json(snapshot.destination) }
@@ -1174,6 +1186,7 @@ export async function orderView(tx: DbTx, s: Scope, id: string) {
   assertReleasedOrder(row);
   const {
     releaseSnapshot: _releaseSnapshot,
+    offerRepresentativeSnapshot: _offerRepresentativeSnapshot,
     releaseCompanyId: _releaseCompanyId,
     releasedBy: _releasedBy,
     ...order
@@ -1889,6 +1902,7 @@ export async function issueDelivery(
         : snap.dueDate !== i.dueDate)
     )
       fail("RETRY_CONFLICT");
+    await publishRepresentativeInvoiceEvent(tx, s, "invoice_issued", previous.id);
     return issuedView(tx, s, previous.id);
   }
   const delivery = found(
@@ -2119,6 +2133,7 @@ export async function issueDelivery(
     invoiceId: booking?.invoiceId ?? null,
     issuerReleaseId: issuer.id,
   });
+  await publishRepresentativeInvoiceEvent(tx, s, "invoice_issued", row.id);
   return issuedView(tx, s, row.id);
 }
 export async function issuedView(tx: DbTx, s: Scope, id: string) {

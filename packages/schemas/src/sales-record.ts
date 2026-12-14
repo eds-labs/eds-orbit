@@ -81,6 +81,20 @@ const invoiceAllocation = z.strictObject({
   tax: z.string(),
 });
 
+export const salesRepresentativeReference = z.discriminatedUnion("status", [
+  z.strictObject({
+    status: z.literal("assigned"),
+    representativeId: z.uuid(),
+    representativeName: z.string().min(1),
+    ruleKey: z.string().min(1),
+    ruleVersion: z.int().positive(),
+  }),
+  z.strictObject({ status: z.literal("unassigned") }),
+  z.strictObject({ status: z.literal("unavailable") }),
+]);
+
+export type SalesRepresentativeReference = z.output<typeof salesRepresentativeReference>;
+
 export const salesRecordView = z.object({
   ...salesRecordParams.shape,
   reference: z.string(),
@@ -97,6 +111,7 @@ export const salesRecordView = z.object({
   replacements: z.array(customerReplacement).optional(),
   invoiceImmediateSale: salesImmediateSaleReference.optional(),
   paymentConditions: selectedPaymentConditions.optional(),
+  representativeReference: salesRepresentativeReference.optional(),
   release: z
     .object({
       source: z.enum(["direct", "offer"]),

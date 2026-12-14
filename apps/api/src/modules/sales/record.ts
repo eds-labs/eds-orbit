@@ -12,6 +12,7 @@ import type {
   SalesRecord,
   SalesRecordKind,
 } from "../../../../../packages/schemas/src/sales-record.ts";
+import { registeredRepresentativesContract } from "../../platform/modules/contributions.ts";
 import { DomainError } from "../../shared.ts";
 import { salesDocumentAddresses } from "../../../../../packages/schemas/src/sales-document-addresses.ts";
 import {
@@ -400,6 +401,7 @@ export async function readSalesRecord(
             id: true,
             status: true,
             ...orderSourceSelect,
+            offerRepresentativeSnapshot: true,
             releasedAt: true,
             directFulfillment: true,
             immediateSale: true,
@@ -441,6 +443,13 @@ export async function readSalesRecord(
         };
       }
       const source = await orderSource(tx, s, order);
+      const originalRepresentative = order.offerId
+        ? order.offerRepresentativeSnapshot
+        : z.object({ representative: z.unknown().optional() })
+            .safeParse(order.releaseSnapshot).data?.representative;
+      const representativeReference = originalRepresentative
+        ? await registeredRepresentativesContract()?.projectFrozenReference(s, originalRepresentative)
+        : undefined;
       const releaseRevision = source.orderRevision;
       const confirmation = await tx.salesOrderConfirmation.findFirst({
         where: { ...tenant, orderId: id, orderRevision: releaseRevision },
@@ -506,6 +515,7 @@ export async function readSalesRecord(
           },
         }),
         orderVersion: order.version,
+        ...(representativeReference && { representativeReference }),
         ...(replacements.length && { replacements }),
         ...(order.noChargeReplacement && { noChargeReplacement: true as const }),
         ...(serviceOnly && { serviceOnly }),

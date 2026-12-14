@@ -16,6 +16,7 @@ import {
   salesOrderReleasePreviewQuery,
   type SalesOrderReleasePreview,
 } from "../../../../../packages/schemas/src/sales-order-release.ts";
+import { frozenSalesRepresentativeReference } from "../../../../../packages/schemas/src/sales-representative-reference.ts";
 import { audit, DomainError, hash } from "../../shared.ts";
 import {
   offerCompanyForPartner,
@@ -35,6 +36,7 @@ import { offerScope } from "./offer-lifecycle.ts";
 import { regulatoryItems, saleDestination } from "./operations-context.ts";
 import { legacyDraftUnit } from "./order-drafts.ts";
 import { assertPdfLineText } from "./pdf.ts";
+import { freezeOrderRepresentative } from "./order-representative-snapshot.ts";
 import { offerSnapshot, orderView } from "./service.ts";
 import { enableSetSalesWrites, fulfilmentPositions } from "./set-fulfilment.ts";
 
@@ -48,6 +50,7 @@ export const releasedOrderSnapshot = offerSnapshot.extend({
   deliveryDetails: salesDeliveryDetails.optional(),
   destination: saleDestination,
   approvalHash: salesOrderReleaseApprovalHash.optional(),
+  representative: frozenSalesRepresentativeReference.optional(),
 });
 
 const orderReleaseSelect = {
@@ -80,6 +83,7 @@ async function prepareOrderRelease(
   s: Scope,
   order: ReleaseOrder,
   destinationKind: z.infer<typeof saleDestination>["kind"] | undefined,
+  at: Date,
 ) {
   const scope = offerScope(s);
   if (order.version >= 2_147_483_647)
@@ -232,6 +236,12 @@ async function prepareOrderRelease(
         dispatchInstructions: defaults.dispatchInstructions,
       },
     }),
+    representative: await freezeOrderRepresentative(
+      tx,
+      s,
+      profile.partnerId,
+      at,
+    ),
     lines,
   });
 
@@ -271,6 +281,7 @@ export async function previewOrderRelease(
     s,
     order,
     destinationKind,
+    new Date(),
   );
   return {
     expectedVersion: order.version,
@@ -319,8 +330,9 @@ export async function releaseOrderDraft(
     throw new DomainError("ORDER_ALREADY_RELEASED", 409);
   if (order.version !== input.expectedVersion)
     throw new DomainError("SALES_ORDER_DRAFT_CONFLICT", 409);
+  const releasedAt = new Date();
   const { snapshot, approvalHash, quantityLines, amounts } =
-    await prepareOrderRelease(tx, s, order, input.destinationKind);
+    await prepareOrderRelease(tx, s, order, input.destinationKind, releasedAt);
   if (input.approvalHash !== approvalHash)
     throw new DomainError("ORDER_RELEASE_APPROVAL_CHANGED", 409);
 
@@ -357,7 +369,7 @@ export async function releaseOrderDraft(
       version: releaseVersion,
       releaseVersion,
       releaseCompanyId: company.id,
-      releasedAt: new Date(),
+      releasedAt,
       releasedBy: s.userId,
       releaseSnapshot: json({ ...snapshot, approvalHash }),
       draftPartnerId: null,

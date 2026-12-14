@@ -192566,6 +192566,21 @@ export interface operations {
                                 }[];
                             } | null;
                         }[];
+                        representativeReference?: {
+                            /** @enum {string} */
+                            status: "assigned";
+                            /** Format: uuid */
+                            representativeId: string;
+                            representativeName: string;
+                            ruleKey: string;
+                            ruleVersion: number;
+                        } | {
+                            /** @enum {string} */
+                            status: "unassigned";
+                        } | {
+                            /** @enum {string} */
+                            status: "unavailable";
+                        };
                     };
                 };
             };

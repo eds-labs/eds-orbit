@@ -34,6 +34,7 @@ import {
 } from "../finance/contract.ts";
 import { hasExclusiveCustomerReplacement } from "../logistics/contract.ts";
 import { requireModule } from "./gate.ts";
+import { publishRepresentativeInvoiceEvent } from "./representative-events.ts";
 import { salesLineNet, salesLineTax } from "./line-amounts.ts";
 
 const uuid = z.uuid().toLowerCase();
@@ -686,6 +687,12 @@ export async function bookSalesInvoiceCorrection(
       replay.requestHash !== requestHash
     )
       throw new DomainError("RETRY_CONFLICT", 409);
+    await publishRepresentativeInvoiceEvent(
+      tx,
+      s,
+      "invoice_corrected",
+      replay.id,
+    );
     return view(replay);
   }
 
@@ -734,5 +741,6 @@ export async function bookSalesInvoiceCorrection(
     appliedCreditInvoiceId: row.appliedCreditInvoiceId,
     customerCreditInvoiceId: row.customerCreditInvoiceId,
   });
+  await publishRepresentativeInvoiceEvent(tx, s, "invoice_corrected", row.id);
   return view(row);
 }

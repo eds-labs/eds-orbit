@@ -6,6 +6,7 @@ import type { TeamSource } from "../analytics/team-report.ts";
 import type { ZodObject } from "zod";
 import type { AnalyticsSummaryContribution } from "../analytics/summary.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import type { SalesRepresentativeReference } from "../../../../../packages/schemas/src/sales-record.ts";
 import type {
   RepresentativeEventReceiptView,
   RepresentativeOrderEvent,
@@ -99,6 +100,13 @@ export type WebhookEventDef = {
  * never imports a module; the composition roots (API, worker, test setup)
  * register every module's contributions once at startup.
  */
+export type RepresentativeNativeSource =
+  | { kind: "invoice_issued" | "invoice_corrected"; sourceId: string }
+  | {
+      kind: "payment_recorded";
+      allocations: readonly { id: string; invoiceId: string }[];
+    };
+
 export type ModuleContributions = {
   productRecallTask?: (tx: DbTx, scope: Scope, originPath: string) => Promise<{ id: string }>;
   productRecallTrace?: (tx: DbTx, scope: Scope, articleIds: string[]) => Promise<RecallTrace>;
@@ -106,17 +114,30 @@ export type ModuleContributions = {
   customerObjects?: readonly CustomerObjectProvider[];
   /** AP07 owns effective assignment and native event receipts. */
   representatives?: {
+    projectFrozenReference(scope: Scope, snapshot: unknown): Promise<SalesRepresentativeReference | undefined>;
     resolveAssignmentForRelease(
       tx: DbTx, scope: Scope, customerId: string, at?: Date,
     ): Promise<RepresentativeReleaseAssignment>;
     acceptRepresentativeEvent(
       tx: DbTx, scope: Scope, event: RepresentativeOrderEvent,
     ): Promise<RepresentativeEventReceiptView>;
+    acceptRepresentativeNativeEvents(
+      tx: DbTx, scope: Scope, source: RepresentativeNativeSource,
+    ): Promise<void>;
   };
+  /** Native Sales finds order attribution for persisted commercial operations. */
+  representativeEventOrders?: (
+    tx: DbTx, scope: Scope, source: RepresentativeNativeSource,
+  ) => Promise<readonly RepresentativeOrderEvent[]>;
   /** Native Sales verifies the order and issued or corrected invoice. */
   representativeInvoiceSource?: (
     tx: DbTx, scope: Scope, event: RepresentativeOrderEvent,
-  ) => Promise<{ customerId: string; releasedAt: Date; financeInvoiceId: string | null }>;
+  ) => Promise<{
+    customerId: string;
+    releasedAt: Date;
+    financeInvoiceId: string | null;
+    frozenAssignmentRevisionId?: string;
+  }>;
   /** Native Finance verifies its payment allocation for the issued invoice. */
   representativePaymentSource?: (
     tx: DbTx, scope: Scope, allocationId: string, invoiceId: string,
@@ -1584,7 +1605,11 @@ export function registeredProductRecallTrace(owner: string) {
 }
 
 export function registeredRepresentativesContract() {
-  return current().byModule.get("representatives")?.representatives;
+  return registered?.byModule.get("representatives")?.representatives;
+}
+
+export function registeredRepresentativeEventOrders() {
+  return current().byModule.get("sales")?.representativeEventOrders;
 }
 
 export function registeredRepresentativeInvoiceSource() {

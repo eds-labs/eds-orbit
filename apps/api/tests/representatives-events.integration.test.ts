@@ -10,6 +10,7 @@ import {
 import { bookingInput } from "../src/modules/finance/invoices.ts";
 import { recordPayment } from "../src/modules/finance/payments.ts";
 import { applyFinanceTemplate } from "../src/modules/finance/setup.ts";
+import { publishRepresentativeInvoiceEvent } from "../src/modules/sales/representative-events.ts";
 import {
   defaultEntitlements,
   setEntitlementsResolver,
@@ -30,7 +31,10 @@ function tenant(scope: Scope) {
   return { workspaceId: scope.workspaceId, projectId: scope.projectId };
 }
 
-async function seedNativeEvents(fixture: Fixture, consolidated = false) {
+async function seedNativeEvents(
+  fixture: Fixture,
+  { consolidated = false, freeze = false } = {},
+) {
   const scope = fixture.owner;
   const project = tenant(scope);
 
@@ -90,7 +94,20 @@ async function seedNativeEvents(fixture: Fixture, consolidated = false) {
           releaseVersion,
           version: releaseVersion,
           releaseCompanyId: company.id,
-          releaseSnapshot: { partnerId: customer.id },
+          releaseSnapshot: {
+            partnerId: customer.id,
+            ...(freeze && {
+              representative: {
+                status: "assigned",
+                assignmentRevisionId: assignment.id,
+                representativeId: representative.id,
+                representativeName: representative.name,
+                revision: assignment.revision,
+                ruleKey: assignment.ruleKey!,
+                ruleVersion: assignment.ruleVersion!,
+              },
+            }),
+          },
         },
       });
       const line = await tx.financeSaleLine.create({
@@ -263,6 +280,8 @@ async function seedNativeEvents(fixture: Fixture, consolidated = false) {
     } as const;
 
     return {
+      financeInvoiceId,
+      bankId: bank.id,
       secondOrderId: second?.order.id,
       invoice: {
         ...common,
@@ -487,10 +506,9 @@ describe.skipIf(!enabled)("AP07 Representatives native event receipts", () => {
   });
 
   it("accepts one native consolidated source per affected order without conflating receipts", async () => {
-    const { invoice, payment, secondOrderId } = await seedNativeEvents(
-      home,
-      true,
-    );
+    const { invoice, payment, secondOrderId } = await seedNativeEvents(home, {
+      consolidated: true,
+    });
     if (!secondOrderId) throw new Error("Missing consolidated source order");
     const orderId = secondOrderId;
     const first = await accept(home.owner, invoice);
@@ -543,6 +561,136 @@ describe.skipIf(!enabled)("AP07 Representatives native event receipts", () => {
         }),
       ),
     ).toBe(0);
+  });
+
+  it("recovers a missed issue per frozen order when a Finance-only actor books the next payment", async () => {
+    await home.run((tx) =>
+      tx.projectModule.update({
+        where: {
+          workspaceId_projectId_moduleId: {
+            ...tenant(home.owner),
+            moduleId: "representatives",
+          },
+        },
+        data: { enabled: false },
+      }),
+    );
+    const {
+      invoice,
+      payment: earlierPayment,
+      secondOrderId,
+      financeInvoiceId,
+      bankId,
+    } = await (async () => {
+      try {
+        const seeded = await seedNativeEvents(home, {
+          consolidated: true,
+          freeze: true,
+        });
+        await home.run(async (tx) => {
+          await publishRepresentativeInvoiceEvent(
+            tx,
+            home.owner,
+            "invoice_issued",
+            seeded.invoice.sourceId,
+          );
+          expect(
+            await tx.representativeEventReceipt.count({
+              where: { orderId: seeded.invoice.orderId },
+            }),
+          ).toBe(0);
+        });
+        return seeded;
+      } finally {
+        await home.enable("representatives");
+      }
+    })();
+
+    await home.run(async (tx) => {
+      const first = await tx.representativeAssignmentRevision.findUniqueOrThrow(
+        {
+          where: { id: invoice.assignmentRevisionId },
+        },
+      );
+      // A revision written after release can share its millisecond.
+      await tx.representativeAssignmentRevision.create({
+        data: {
+          ...first,
+          id: randomUUID(),
+          revision: first.revision + 1,
+          ruleVersion: 2,
+          effectiveAt: postedAt,
+        },
+      });
+    });
+
+    const financeOnly: Scope = {
+      ...home.viewer,
+      moduleRoles: {
+        finance: "editor",
+        sales: "none",
+        representatives: "none",
+      },
+    };
+    const source = await home.run(async (tx) => {
+      const { paymentId } = await recordPayment(tx, financeOnly, {
+        direction: "incoming",
+        accountId: bankId,
+        date: day,
+        currency: "EUR",
+        amountMicros: 10_000_000n,
+        allocations: [
+          { invoiceId: financeInvoiceId, amountMicros: 10_000_000n },
+        ],
+      });
+      return tx.financePaymentAllocation.findFirstOrThrow({
+        where: {
+          ...tenant(home.owner),
+          paymentId,
+          invoiceId: financeInvoiceId,
+        },
+        select: { id: true, invoiceId: true },
+      });
+    });
+    const readReceipts = () =>
+      home.run((tx) =>
+        tx.representativeEventReceipt.findMany({
+          where: { orderId: { in: [invoice.orderId, secondOrderId!] } },
+          orderBy: [{ orderId: "asc" }, { kind: "asc" }],
+        }),
+      );
+    const receipts = await readReceipts();
+    expect(receipts).toHaveLength(4);
+    for (const orderId of [invoice.orderId, secondOrderId]) {
+      expect(
+        receipts.filter((receipt) => receipt.orderId === orderId),
+      ).toMatchObject([
+        {
+          kind: "invoice_issued",
+          sourceId: invoice.sourceId,
+          originalSourceId: null,
+          assignmentRevisionId: invoice.assignmentRevisionId,
+        },
+        {
+          kind: "payment_recorded",
+          sourceId: source.id,
+          originalSourceId: invoice.sourceId,
+          assignmentRevisionId: invoice.assignmentRevisionId,
+        },
+      ]);
+    }
+    expect(
+      receipts.some(({ sourceId }) => sourceId === earlierPayment.sourceId),
+    ).toBe(false);
+
+    await home.run((tx) =>
+      registeredRepresentativesContract()!.acceptRepresentativeNativeEvents(
+        tx,
+        financeOnly,
+        { kind: "payment_recorded", allocations: [source] },
+      ),
+    );
+    expect(await readReceipts()).toEqual(receipts);
   });
 
   it("checks source permissions and availability on both initial events and replays", async () => {

@@ -959,3 +959,66 @@ describe("AP08.30 document flow and source list layouts", () => {
     );
   });
 });
+
+describe("AP08.40 Sales order representative reference", () => {
+  const id = salesOrderStudioFieldIds.representativeReference;
+
+  it.each(variants)(
+    "offers the optional reference only in View and keeps existing publications valid in $view.key",
+    ({ view, standard, sectionKind }) => {
+      expect(view.fields.find((field) => field.id === id)).toMatchObject({
+        binding: "representativeReference",
+        modes: ["view"],
+        readOnlyIn: ["view"],
+        requiredIn: [],
+        readPermission: "representatives.read",
+        writePermission: null,
+        introducedIn: 4,
+      });
+
+      for (const locale of ["de", "en"] as const) {
+        const layout = standard(locale);
+        const placements = [...walkStudioNodes(layout.nodes)].filter(
+          ({ node }) => node.kind === "field" && node.fieldId === id,
+        );
+        expect(placements).toHaveLength(1);
+        expect(placements[0]?.ancestors).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ id: "overview", kind: sectionKind }),
+          ]),
+        );
+        expect(validateStudioLayout(view, layout, "publish").ok).toBe(true);
+      }
+
+      const legacy: StudioLayout = {
+        schemaVersion: 1,
+        nodes: [
+          {
+            id: "order-number",
+            kind: "field",
+            fieldId: salesOrderStudioFieldIds.orderNumber,
+            span: 6,
+          },
+        ],
+      };
+      expect(validateStudioLayout(view, legacy, "publish").ok).toBe(true);
+      expect(migrateStudioLayout(view, legacy)).toMatchObject({
+        ok: true,
+        layout: { schemaVersion: 2, layoutType: "form", nodes: legacy.nodes },
+      });
+    },
+  );
+
+  it("does not place the reference in either draft standard", () => {
+    for (const layout of [
+      salesOrderDraftStandardLayout("en"),
+      salesOrderQuickDraftStandardLayout("en"),
+    ]) {
+      expect(
+        [...walkStudioNodes(layout.nodes)].some(
+          ({ node }) => node.kind === "field" && node.fieldId === id,
+        ),
+      ).toBe(false);
+    }
+  });
+});

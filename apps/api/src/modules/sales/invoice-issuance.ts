@@ -26,6 +26,7 @@ import {
 import { requireModule } from "./gate.ts";
 import { readInvoiceDraftIssuanceSource } from "./invoice-drafts.ts";
 import { invoicePdf } from "./pdf.ts";
+import { publishRepresentativeInvoiceEvent } from "./representative-events.ts";
 import { nextSalesInvoiceNumber } from "./service.ts";
 
 const tenant = ({ workspaceId, projectId }: Scope) => ({
@@ -355,6 +356,7 @@ export async function issueInvoiceDraft(
       select: issuedSelect,
     });
     if (!row) throw retryConflict();
+    await publishRepresentativeInvoiceEvent(tx, s, "invoice_issued", row.id);
     return receipt(id, row);
   }
 
@@ -416,5 +418,6 @@ export async function issueInvoiceDraft(
     }),
     issuerReleaseId: input.issuerReleaseId,
   });
+  await publishRepresentativeInvoiceEvent(tx, s, "invoice_issued", issued.id);
   return receipt(id, issued);
 }

@@ -2,8 +2,10 @@ import type { ModuleContributions } from "../../platform/modules/contributions.t
 import { DomainError } from "../../shared.ts";
 import {
   acceptRepresentativeEvent,
+  acceptRepresentativeNativeEvents,
   resolveAssignmentForRelease,
 } from "./contract.ts";
+import { projectFrozenReference } from "./frozen-order-reference.ts";
 import { routes } from "./routes.ts";
 
 export const representativesContributions: ModuleContributions = {
@@ -22,5 +24,10 @@ export const representativesContributions: ModuleContributions = {
       if (row) throw new DomainError("PARTNER_MASTER_IN_USE", 409);
     },
   },
-  representatives: { resolveAssignmentForRelease, acceptRepresentativeEvent },
+  representatives: {
+    projectFrozenReference,
+    resolveAssignmentForRelease,
+    acceptRepresentativeEvent,
+    acceptRepresentativeNativeEvents,
+  },
 };
