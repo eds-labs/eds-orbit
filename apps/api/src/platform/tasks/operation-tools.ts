@@ -59,6 +59,12 @@ type Operation = {
    * `approvalContext` as well.
    */
   summary?(args: any, context?: any): Record<string, unknown>;
+  /** Reads currently authorized evidence to render only in the native inbox. */
+  nativeOperationFields?(
+    tx: DbTx,
+    scope: Scope,
+    args: any,
+  ): Promise<Record<string, unknown>>;
   /**
    * The operation's risk class (ADR 0008 §1), stated per operation; read
    * operations ignore it. Proposals record it, and the approvals list
@@ -341,6 +347,20 @@ export function approvedOperation(
           summary: (p: z.infer<typeof payload>) => {
             const args = op.input.safeParse(p.args);
             return args.success ? op.summary!(args.data, p.approvalContext) : {};
+          },
+        }
+      : {}),
+    ...(op.nativeOperationFields
+      ? {
+          async nativeOperationFields(
+            tx: DbTx,
+            scope: Scope,
+            p: z.infer<typeof payload>,
+          ) {
+            const args = op.input.safeParse(p.args);
+            return args.success
+              ? op.nativeOperationFields!(tx, scope, args.data)
+              : {};
           },
         }
       : {}),

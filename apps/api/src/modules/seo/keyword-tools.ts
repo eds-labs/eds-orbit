@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { loadConfig } from "../../../../../packages/config/src/index.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
@@ -13,7 +12,6 @@ import {
 } from "../../platform/tasks/operation-tools.ts";
 import { DomainError } from "../../shared.ts";
 import {
-  keywordAdoptInput,
   keywordBulkInput,
   keywordClusterInput,
   keywordEntry,
@@ -29,6 +27,17 @@ import {
   listKeywordResearch,
   requestKeywordResearch,
 } from "./keyword-research.ts";
+import {
+  adoptResearchBatch,
+  keywordResearchAdoptionInput,
+  researchAdoptionSelection,
+  reviewResearchAdoption,
+  validateResearchAdoption,
+} from "./keyword-research-adoption.ts";
+import {
+  keywordResearchReadTools,
+  keywordResearchUrl,
+} from "./keyword-research-read-tools.ts";
 import {
   bulkPatchKeywords,
   getKeyword,
@@ -315,10 +324,6 @@ const bulkInput = site.extend({
   ids: z.array(z.uuid()).min(1).max(20),
 });
 const clusterInput = site.extend({ cluster: keywordClusterInput });
-const adoptInput = keywordRecord.extend({
-  ...keywordAdoptInput.shape,
-  keywords: keywordAdoptInput.shape.keywords.max(20),
-});
 
 const createKeyword = approvedOperation({
   ...write,
@@ -439,27 +444,47 @@ const adoptKeywords = approvedOperation({
   ...write,
   name: "seo_keyword_research_adopt_propose",
   description:
-    "Propose adopting up to 20 explicitly supplied terms selected by a user in a saved Orbit research run. Use the Orbit research view to inspect candidates. This does not start a provider request.",
-  input: adoptInput,
+    "Request one owner approval for up to 20 retained keyword candidates. Use selections with researchId and candidateIds from one or more saved runs, or use the legacy id and explicitly selected keywords for a single run. Preserve existing strategy and use saved evidence without a provider request.",
+  input: keywordResearchAdoptionInput,
   agent: catalog(
     "Propose adopting research keywords",
     "Übernahme recherchierter Keywords vorschlagen",
   ),
-  summary: ({
-    websiteId,
-    id,
-    keywords,
-    stage,
-  }: z.output<typeof adoptInput>) => ({
-    operation: { id: undefined, websiteId, researchId: id, keywords, stage },
+  summary: (args: z.output<typeof keywordResearchAdoptionInput>) => ({
+    operation: args.selections
+      ? {
+          websiteId: args.websiteId,
+          stage: args.stage ?? "selected",
+          researchCount: args.selections.length,
+          selections: undefined,
+        }
+      : {
+          id: undefined,
+          websiteId: args.websiteId,
+          researchId: args.id,
+          keywords: args.keywords,
+          stage: args.stage,
+        },
   }),
-  async run(
-    tx,
-    scope,
-    { websiteId, id, keywords, stage }: z.output<typeof adoptInput>,
-  ) {
-    await adoptKeywordResearch(tx, scope, websiteId, id, { keywords, stage });
-    return { websiteId, researchId: id, status: "adopted" };
+  nativeOperationFields: reviewResearchAdoption,
+  validate: validateResearchAdoption,
+  async run(tx, scope, args: z.output<typeof keywordResearchAdoptionInput>) {
+    const { websiteId, stage } = args;
+    const selection = researchAdoptionSelection(args);
+    if (selection.kind === "batch") {
+      return adoptResearchBatch(
+        tx,
+        scope,
+        websiteId,
+        selection.selections,
+        stage,
+      );
+    }
+    await adoptKeywordResearch(tx, scope, websiteId, selection.id, {
+      keywords: selection.keywords,
+      stage,
+    });
+    return { websiteId, researchId: selection.id, status: "adopted" };
   },
 });
 
@@ -642,22 +667,6 @@ const researchSummary = z.strictObject({
   url: z.url(),
 });
 
-function keywordResearchUrl(
-  projectId: string,
-  websiteId: string,
-  researchId: string,
-) {
-  const url = new URL(
-    `/p/${encodeURIComponent(projectId)}/seo/keyword-research`,
-    loadConfig().APP_ORIGIN,
-  );
-  url.search = new URLSearchParams({
-    website: websiteId,
-    research: researchId,
-  }).toString();
-  return url.href;
-}
-
 export const seoKeywordReadTools = [
   readOperation({
     ...readWithVisibility,
@@ -745,6 +754,7 @@ export const seoKeywordReadTools = [
       ),
   }),
   keywordResearchEstimateTool,
+  ...keywordResearchReadTools,
   readOperation({
     ...read,
     permission: SEO_MANAGE,

@@ -18,6 +18,13 @@ payloads identify work by ID. Provider text is data, rendered as text and
 excluded from model instructions. No raw paid responses are exposed over MCP.
 CSV export escapes spreadsheet formula prefixes.
 
+Stored research analysis applies the existing website, entitlement and
+retention checks before processing. Candidate references bind the selected
+observation to the project, website, market and saved run. A batch proposal
+stores references and the owner inbox resolves the exact terms on demand.
+Approval revalidates the references before writing the keyword strategy.
+The MCP result and status paths expose derived analysis and local receipts.
+
 Unknown spend is retained as a budget hold. A lost lease or network ambiguity
 never resends the paid request automatically. The cross-project lock covers
 reservation, limit updates and settlement. Disabling SEO or removing the

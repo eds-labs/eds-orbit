@@ -1070,6 +1070,107 @@ test("keyword research binds cost approval to the selected request and adopts re
   ).toHaveCount(0);
 });
 
+test("owner reviews one keyword adoption across research runs and cannot approve a stale selection", async ({
+  page,
+}) => {
+  await fixture(page, "owner");
+  const actionType = "seo.mcp.seo_keyword_research_adopt_propose";
+  const routeBase = `**/api/projects/${projectId}/action-requests`;
+  const packageHash = "d".repeat(64);
+  const exactKeyword =
+    "Synthetische <b>Familienkalender</b> für die gemeinsame Wochenplanung";
+  const request = {
+    id: "batch-keyword-request",
+    version: 1,
+    actionType,
+    riskClass: "W0_internal",
+    packageHash,
+    costCeilingMicros: 0,
+    expiresAt: "2099-01-01T00:00:00Z",
+    requestedBy: { kind: "mcp", userId: "synthetic-user" },
+    presentation: {
+      module: "seo",
+      effect: "internal",
+      internal: true,
+      mandatable: false,
+    },
+    summary: {
+      operation: {
+        researchCount: 2,
+        stage: "selected",
+        reviewKeywords: [
+          { keyword: exactKeyword, country: "DE", language: "de", researchId },
+          {
+            keyword: "shared family calendar",
+            country: "GB",
+            language: "en",
+            researchId: "synthetic-second-research",
+          },
+        ],
+      },
+    },
+  };
+  const stale = {
+    ...request,
+    id: "stale-keyword-request",
+    summary: { operation: { researchCount: 1, selectionUnavailable: true } },
+  };
+  const legacy = {
+    ...request,
+    id: "legacy-keyword-request",
+    summary: {
+      operation: { researchId, keywords: ["Synthetischer Altbestand"] },
+    },
+  };
+  const decisions: unknown[] = [];
+  await page.route(routeBase, (route) =>
+    route.fulfill({
+      json: {
+        items: decisions.length ? [stale, legacy] : [request, stale, legacy],
+      },
+    }),
+  );
+  await page.route(`${routeBase}/${request.id}/decide`, (route) => {
+    decisions.push(route.request().postDataJSON());
+    return route.fulfill({ json: { id: request.id, status: "consumed" } });
+  });
+  await page.goto(`${project}/decisions`);
+  const inbox = page.getByRole("region", { name: "Offene Freigaben" });
+  const currentCard = inbox
+    .locator("article")
+    .filter({ hasText: exactKeyword });
+  const staleCard = inbox
+    .locator("article")
+    .filter({ hasText: /Rechercheergebnisse sind nicht mehr verfügbar/ });
+
+  await expect(currentCard.getByRole("listitem")).toHaveText([
+    `${exactKeyword} · DE/de`,
+    "shared family calendar · GB/en",
+  ]);
+  await expect(currentCard.getByText("Strategisch ausgewählt")).toBeVisible();
+  await expect(
+    inbox.getByText("Synthetischer Altbestand", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    staleCard.getByRole("button", { name: "Freigeben" }),
+  ).toBeDisabled();
+  await expect(
+    staleCard.getByRole("button", { name: "Ablehnen" }),
+  ).toBeEnabled();
+  for (const width of [320, 390, 760, 761, 1440, 2560]) {
+    await page.setViewportSize({ width, height: 850 });
+    await expect(currentCard.getByRole("listitem").last()).toBeVisible();
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+      .toBeLessThanOrEqual(width);
+  }
+  await currentCard.getByRole("button", { name: "Freigeben" }).click();
+  await expect
+    .poll(() => decisions)
+    .toEqual([{ decision: "approve", version: 1, packageHash }]);
+  await expect(currentCard).toHaveCount(0);
+});
+
 test("saved keyword research opens after reload and adopts selected terms without new research", async ({
   page,
 }) => {

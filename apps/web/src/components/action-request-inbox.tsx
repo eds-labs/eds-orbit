@@ -10,6 +10,8 @@ import {
   ApprovalContext,
   ApprovalDiagnostics,
   approvalTitle,
+  keywordAdoptionReviewUnavailable,
+  keywordAdoptionUnavailableText,
   OperationFields,
   type Presentation,
 } from "@/platform/shell/approval-presentation";
@@ -142,6 +144,8 @@ export function decisionErrorText(cause: unknown, de: boolean) {
     return de
       ? "Die SEO-Datenquelle oder die Kostenschätzung hat sich geändert. Erstelle eine neue Anfrage."
       : "The SEO data source or cost estimate changed. Create a new request.";
+  if (code === "SEO_KEYWORD_RESEARCH_SELECTION_STALE")
+    return keywordAdoptionUnavailableText(de);
   return cause instanceof Error
     ? cause.message
     : de
@@ -344,7 +348,13 @@ export function ActionRequestInbox({
             <div className="chat-links">
               <Button
                 onClick={() => decide(item, "approve")}
-                disabled={Boolean(pending)}
+                disabled={
+                  Boolean(pending) ||
+                  keywordAdoptionReviewUnavailable(
+                    item.actionType,
+                    item.summary.operation,
+                  )
+                }
               >
                 {de ? "Freigeben" : "Approve"}
               </Button>

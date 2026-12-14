@@ -212,6 +212,12 @@ export type ActionDefinition<P> = {
   costCeilingMicros: (payload: P) => number;
   /** Module-owned exact proposal summary for native approval renderers. */
   summary?: (payload: P) => Record<string, unknown>;
+  /** Live operation fields for authorized native approvers, never MCP receipts. */
+  nativeOperationFields?: (
+    tx: DbTx,
+    scope: Scope,
+    payload: P,
+  ) => Promise<Record<string, unknown>>;
   /**
    * Who of the members with the decider role may decide this request, for
    * types only one person may confirm (an assistant delegation is confirmed
@@ -1016,6 +1022,17 @@ export async function listActionRequests(tx: DbTx, scope: Scope) {
           },
         })
       : null;
+    const actionType = String(d.actionType);
+    const isMcpOperation = actionType.includes(".mcp.");
+    const definition = registeredActionType(actionType);
+    const summary = definition?.summary?.(d.payload);
+    const nativeOperationFields = isMcpOperation && definition?.nativeOperationFields
+      ? await definition.nativeOperationFields(
+          tx,
+          moduleScope(scope, registeredActionTypeOwner(actionType)),
+          d.payload,
+        )
+      : undefined;
     items.push({
       id: row.id,
       version: row.version,
@@ -1028,7 +1045,7 @@ export async function listActionRequests(tx: DbTx, scope: Scope) {
       requestedBy: listedRequester(d.requestedBy),
       presentation: actionPresentation(String(d.actionType), String(d.riskClass)),
       summary: {
-        ...registeredActionType(String(d.actionType))?.summary?.(d.payload),
+        ...summary,
         ...(d.actionType === "platform.task.start"
           ? {
               // Either task store (platform/tasks/tasks.ts reads both).
@@ -1047,7 +1064,7 @@ export async function listActionRequests(tx: DbTx, scope: Scope) {
                 ),
             }
           : {}),
-        ...(String(d.actionType).includes(".mcp.")
+        ...(isMcpOperation
           ? {
               operation: {
                 ...d.payload.args,
@@ -1055,9 +1072,8 @@ export async function listActionRequests(tx: DbTx, scope: Scope) {
                   ? {}
                   : { approvalContext: d.payload.approvalContext }),
                 // The module's own summary wins (e.g. a redacted brief).
-                ...((registeredActionType(String(d.actionType))?.summary?.(d.payload)?.operation as
-                  | Record<string, unknown>
-                  | undefined) ?? {}),
+                ...(summary?.operation as Record<string, unknown> | undefined),
+                ...nativeOperationFields,
               },
             }
           : {}),

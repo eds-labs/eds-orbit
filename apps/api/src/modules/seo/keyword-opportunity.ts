@@ -41,16 +41,17 @@ export function keywordTrend(history: Month[]) {
   const lastYear =
     last &&
     sorted.find((row) => monthIndex(row.month) === monthIndex(last.month) - 12);
+  const direction: "growing" | "declining" | "stable" | null =
+    change === null
+      ? null
+      : change >= 0.1
+        ? "growing"
+        : change <= -0.1
+          ? "declining"
+          : "stable";
   return {
     change,
-    direction:
-      change === null
-        ? null
-        : change >= 0.1
-          ? "growing"
-          : change <= -0.1
-            ? "declining"
-            : "stable",
+    direction,
     yearOverYear:
       last && lastYear && lastYear.searchVolume > 0
         ? Math.round((last.searchVolume / lastYear.searchVolume - 1) * 1000) /

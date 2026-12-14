@@ -19,6 +19,8 @@ The [existing SEO MCP tools](../SEO_MCP.md) retain their contracts.
 | `seo_keyword_research_estimate` | Local USD estimate for one bounded website, market, capability and input. Requires SEO manage access.                                                         |
 | `seo_keyword_research_history`  | Paginated history of saved research runs for one website, including status, result availability and an Orbit link. Requires SEO manage access. |
 | `seo_keyword_research_status`   | Status, cost, derived count and the Orbit link for a saved run. Requires SEO manage access. |
+| `seo_keyword_research_results` | Paginated Orbit analysis of retained research for one website. Includes opaque candidate IDs, market, run provenance, business relevance, opportunity, intent group, trend direction and duplicates. Requires SEO manage access. |
+| `seo_keyword_research_recommendations` | Ranked selection of new candidates, with reasons and proposed clusters or thematic groups. Requires SEO manage access. |
 
 External reads require `orbit:read` and `orbit:seo.read`. The keyword list, detail
 and opportunity tools confirm current Google Search Console property access
@@ -31,12 +33,34 @@ mapped landing pages on the detail read. Unknown trend or opportunity values
 remain null. Peak months describe the available observed series and do not by
 themselves establish recurring seasonality.
 
-The paid provider's raw keyword candidates, standalone metrics, monthly
-measurement series, normalized scoring operands and response bodies stay out of
-tool results. The history and status tools open each saved run in Orbit, where
-users can inspect its retained results and select terms to add to their own
-keyword strategy. These tools reuse saved data and incur no provider calls. Export of providers' raw datasets
-through MCP requires a separate redistribution agreement.
+The research results and recommendations tools analyze up to eight retained
+runs for one website and return at most 15 candidates per page. Use
+`seo_keyword_research_history` to discover run IDs. Both analysis tools accept
+market, intent group, trend, business relevance and minimum opportunity score
+filters. Results can also filter saved terms. Sort by business relevance,
+opportunity or observation time. For recommendations, Orbit puts candidates
+eligible for proposal first, then applies the requested sort. Reuse
+`nextOffset` with the same arguments to page.
+
+Every entry has an opaque `candidateId` paired with its originating
+`researchId`. Orbit groups repeated terms by normalized keyword and market,
+keeps the most recent observation and marks existing strategy keywords.
+Application-owned explanation codes cover matches to the optional user focus,
+original research seeds or the existing strategy, existing clusters, local
+themes, commercial signals, demand trends, duplicate observations and data
+coverage. Explicit business relevance, intent and priority on a saved term
+take precedence. An opportunity score of at least 60 with high business
+relevance, or 70 with medium relevance and commercial intent, qualifies a new
+candidate for a proposal. Evidence of demand, difficulty, intent or trend is
+needed for a score.
+
+Exact provider terms, search volume, difficulty, CPC, paid competition,
+monthly observations and scoring inputs are visible in the authorized Orbit
+research view. The MCP projection returns Orbit's ranking, qualitative
+interpretation, group references and source/observation metadata. It applies
+the same access and retention rules as that view. No provider or external
+model calls run. A separate written agreement and an upstream rights review
+are required for raw or near-raw MCP distribution.
 [DataForSEO legal FAQ, sections 3, 6, 8 and 10](https://dataforseo.com/help-center/quick-answers-to-frequently-asked-legal-questions).
 
 ## Proposals and spending
@@ -47,8 +71,17 @@ through MCP requires a separate redistribution agreement.
 | `seo_keyword_update_propose`         | Applies named strategy fields to one saved keyword.                                                     |
 | `seo_keyword_bulk_update_propose`    | Applies the same named strategy fields to up to 20 saved keywords.                                      |
 | `seo_keyword_cluster_save_propose`   | Creates or edits a selected cluster or moves it in the website's tree.                                  |
-| `seo_keyword_research_adopt_propose` | Adds up to 20 user-selected terms from one saved run to the strategy.                                   |
+| `seo_keyword_research_adopt_propose` | Adds up to 20 chosen candidates across up to eight saved runs in one owner approval. Also accepts the original single-run term selection. |
 | `seo_keyword_research_propose`       | Queues approved inputs for the connected provider within the saved cost ceiling and applicable budgets. |
+
+For a batch adoption, send `websiteId`, `selections` (groups of
+`{researchId, candidateIds}`), an optional `stage`, and the usual
+`idempotencyKey`. Reuse returned references from the same website. An owner
+can preview the exact terms and markets in **App approvals**. Orbit rechecks
+the stored results before approval, deduplicates by website and market, and
+preserves the strategy fields and manual assignments of an existing keyword.
+The recorded adoption receipt reports counts and run IDs. This is a local,
+zero-cost action.
 
 Proposals need SEO manage access and individual approval by an Orbit project
 owner. MCP calls require `orbit:propose`, `orbit:seo.read` and `orbit:seo.write`

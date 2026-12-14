@@ -62,6 +62,7 @@ import {
 
 const day = 86_400_000;
 const resultRetentionDays = 30;
+export const maxAnalyzedResearchRuns = 8;
 const ledgerRetentionDays = 400;
 const cacheTtlMs = day;
 const ageLimitMs = 30 * 60_000;
@@ -244,11 +245,10 @@ export async function localKeywordResearch(
   );
 }
 
-async function researchRow(
+async function keywordResearchRetention(
   tx: DbTx,
   scope: Scope,
   websiteId: string,
-  id: string,
 ) {
   const entitlement = await requireSeoAccess(
     tx,
@@ -257,15 +257,31 @@ async function researchRow(
     "professional",
   );
   await seoSite(tx, scope, websiteId);
-  const row = await tx.seoKeywordResearch.findFirst({
+  return researchEvidenceDays(entitlement, resultRetentionDays);
+}
+
+/** Use one access check and one scoped query for every requested run. */
+async function keywordResearchRows(
+  tx: DbTx,
+  scope: Scope,
+  websiteId: string,
+  researchIds: readonly string[],
+) {
+  if (!researchIds.length || researchIds.length > maxAnalyzedResearchRuns)
+    throw new DomainError("SEO_KEYWORD_RESEARCH_SELECTION_INVALID", 409);
+  const ids = [...new Set(researchIds)];
+  const days = await keywordResearchRetention(tx, scope, websiteId);
+  const rows = await tx.seoKeywordResearch.findMany({
     where: {
       ...whereWebsite(scope, websiteId),
-      id,
+      id: { in: ids },
       capability: { in: [...seoKeywordOperations] },
     },
   });
-  if (!row) throw new DomainError("SEO_KEYWORD_RESEARCH_NOT_FOUND", 404);
-  return { row, days: researchEvidenceDays(entitlement, resultRetentionDays) };
+  if (rows.length !== ids.length)
+    throw new DomainError("SEO_KEYWORD_RESEARCH_NOT_FOUND", 404);
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return { rows: ids.map((id) => byId.get(id)!), days };
 }
 
 function isRetainedResearch(
@@ -308,14 +324,7 @@ export async function listKeywordResearch(
   websiteId: string,
   { limit, offset }: { limit: number; offset: number },
 ) {
-  const entitlement = await requireSeoAccess(
-    tx,
-    scope,
-    SEO_MANAGE,
-    "professional",
-  );
-  await seoSite(tx, scope, websiteId);
-  const days = researchEvidenceDays(entitlement, resultRetentionDays);
+  const days = await keywordResearchRetention(tx, scope, websiteId);
   const filter = Prisma.sql`
     "workspaceId" = ${scope.workspaceId}::uuid AND "projectId" = ${scope.projectId}::uuid
     AND "websiteId" = ${websiteId}::uuid AND "capability" IN (${Prisma.join([...seoKeywordOperations])})
@@ -350,19 +359,13 @@ export async function listKeywordResearch(
   };
 }
 
-export async function getKeywordResearch(
-  tx: DbTx,
-  scope: Scope,
-  websiteId: string,
-  id: string,
-) {
-  const { row, days } = await researchRow(tx, scope, websiteId, id);
+function keywordResearchResult(row: ResearchRow, days: number) {
   const items = researchItems(row, days);
   const info = items.length
     ? (row.input as { country?: string; language?: string })
     : null;
   return {
-    id,
+    id: row.id,
     status: row.status,
     provider: row.provider,
     capability: row.capability,
@@ -377,6 +380,30 @@ export async function getKeywordResearch(
   };
 }
 
+export async function getKeywordResearchBatch(
+  tx: DbTx,
+  scope: Scope,
+  websiteId: string,
+  researchIds: readonly string[],
+) {
+  const { rows, days } = await keywordResearchRows(
+    tx,
+    scope,
+    websiteId,
+    researchIds,
+  );
+  return rows.map((row) => keywordResearchResult(row, days));
+}
+
+export async function getKeywordResearch(
+  tx: DbTx,
+  scope: Scope,
+  websiteId: string,
+  id: string,
+) {
+  return (await getKeywordResearchBatch(tx, scope, websiteId, [id]))[0]!;
+}
+
 export async function adoptKeywordResearch(
   tx: DbTx,
   scope: Scope,
@@ -384,7 +411,8 @@ export async function adoptKeywordResearch(
   id: string,
   input: KeywordAdoptInput,
 ) {
-  const { row, days } = await researchRow(tx, scope, websiteId, id);
+  const { rows, days } = await keywordResearchRows(tx, scope, websiteId, [id]);
+  const row = rows[0]!;
   const available = new Map(
     researchItems(row, days).map((item) => [keywordKey(item.keyword), item]),
   );

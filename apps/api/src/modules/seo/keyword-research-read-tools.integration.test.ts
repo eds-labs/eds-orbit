@@ -1,0 +1,304 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { closeDatabase } from "../../../../../packages/db/src/index.ts";
+import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import { createIssuesProject } from "../../../tests/support/issues-project.ts";
+import { executeCapability } from "../../platform/agents/capabilities.ts";
+import { authorizeMcpCall } from "../../platform/mcp/visibility.ts";
+import { keywordEntry } from "./keyword-contract.ts";
+import { seoKeywordReadTools } from "./keyword-tools.ts";
+import { saveKeyword } from "./keyword-store.ts";
+import type { SeoKeywordObservation } from "./provider/index.ts";
+
+const enabled = Boolean(
+  process.env.TEST_DATABASE_URL && process.env.TEST_AUTH_DATABASE_URL,
+);
+const RESULTS = "seo_keyword_research_results";
+const RECOMMENDATIONS = "seo_keyword_research_recommendations";
+
+describe.skipIf(!enabled)("stored SEO research MCP analysis", () => {
+  let project: Awaited<ReturnType<typeof createIssuesProject>>;
+  let foreign: Awaited<ReturnType<typeof createIssuesProject>>;
+  let websiteId: string;
+  let foreignWebsiteId: string;
+  let researchIds: string[];
+  let foreignRun: string;
+  const duplicate = "internal family calendar shared vendor candidate";
+
+  function item(keyword: string): SeoKeywordObservation {
+    return {
+      keyword,
+      intent: "commercial",
+      searchVolume: 884271,
+      organicDifficulty: 8,
+      cpcUsd: 567.89,
+      adsCompetition: 0.97,
+      sourceUpdatedAt: "2026-10-19T13:12:00.000Z",
+      monthlySearchVolumes: [1, 2, 3, 4, 5, 6].map((month) => ({
+        month: `2026-0${month}`,
+        searchVolume: month < 4 ? 1_200 : 1_600,
+      })),
+    };
+  }
+
+  async function website(tenant: typeof project) {
+    return tenant.run(
+      async (tx) =>
+        (
+          await tx.seoWebsite.create({
+            data: {
+              workspaceId: tenant.owner.workspaceId,
+              projectId: tenant.owner.projectId,
+              name: "Synthetic analysis website",
+              url: "https://keyword-analysis.example.invalid",
+            },
+          })
+        ).id,
+    );
+  }
+
+  async function run(
+    tenant: typeof project,
+    site: string,
+    items: SeoKeywordObservation[],
+    offsetMs = 0,
+  ) {
+    return tenant.run(
+      async (tx) =>
+        (
+          await tx.seoKeywordResearch.create({
+            data: {
+              workspaceId: tenant.owner.workspaceId,
+              projectId: tenant.owner.projectId,
+              websiteId: site,
+              provider: "dataforseo",
+              capability: "keywordResearch",
+              pricingVersion: "fixture",
+              actorId: tenant.owner.userId,
+              input: {
+                country: "DE",
+                language: "de",
+                limit: 100,
+                source: {
+                  type: "keywords",
+                  keywords: ["private benchmark seed"],
+                },
+              },
+              requestHash: randomUUID(),
+              estimatedCostMicros: 24000,
+              actualCostMicros: 24000,
+              status: "succeeded",
+              result: items,
+              observedAt: new Date(Date.now() - offsetMs),
+            },
+          })
+        ).id,
+    );
+  }
+
+  beforeAll(async () => {
+    vi.stubEnv("ORBIT_SEO", "true");
+    vi.stubEnv("ORBIT_MODULES", "false");
+    vi.stubEnv("ORBIT_MODULE_ROLES", "true");
+    project = await createIssuesProject({ modules: ["seo"] });
+    foreign = await createIssuesProject({ modules: ["seo"] });
+    websiteId = await website(project);
+    foreignWebsiteId = await website(foreign);
+    researchIds = [];
+    for (let index = 0; index < 4; index++) {
+      researchIds.push(
+        await run(
+          project,
+          websiteId,
+          [
+            item(duplicate),
+            ...Array.from({ length: 99 }, (_, entry) =>
+              item(`family calendar option ${index}-${entry}`),
+            ),
+          ],
+          (3 - index) * 1000,
+        ),
+      );
+    }
+    foreignRun = await run(foreign, foreignWebsiteId, [
+      item("foreign vendor term"),
+    ]);
+    await project.run((tx) =>
+      saveKeyword(
+        tx,
+        project.owner,
+        websiteId,
+        keywordEntry.parse({
+          keyword: duplicate,
+          country: "DE",
+          language: "de",
+          stage: "tracked",
+        }),
+      ),
+    );
+  });
+
+  afterAll(async () => {
+    await foreign?.cleanup();
+    await project?.cleanup();
+    await closeDatabase();
+    vi.unstubAllEnvs();
+  });
+
+  async function call(
+    name: string,
+    scope: Scope,
+    args: Record<string, unknown> = {},
+  ) {
+    const tool = seoKeywordReadTools.find((tool) => tool.name === name)!;
+    const result = await executeCapability(
+      tool,
+      {
+        scope,
+        runId: "saved-research-read-test",
+        conversationId: "saved-research-read-test",
+        callIndex: 1,
+      },
+      { websiteId, researchIds, ...args },
+      { validate: "host" },
+    );
+    return (
+      result.output as {
+        result: {
+          total: number;
+          nextOffset: number | null;
+          items: {
+            candidateId: string;
+            researchId: string;
+            alreadySaved: boolean;
+            duplicateCount: number;
+            trend: string;
+            reasons: string[];
+          }[];
+          runs: unknown[];
+        };
+      }
+    ).result;
+  }
+
+  it("pages and filters derived analysis of four saved runs without vendor data or network calls", async () => {
+    const network = vi
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValue(new Error("network disabled"));
+    try {
+      const first = await call(RESULTS, project.owner, {
+        limit: 4,
+        sort: "observedAt",
+      });
+      const second = await call(RESULTS, project.owner, {
+        limit: 4,
+        offset: first.nextOffset,
+        sort: "observedAt",
+      });
+      const previous = await call(RESULTS, project.owner, {
+        limit: 4,
+        sort: "observedAt",
+        direction: "asc",
+      });
+      expect(first).toMatchObject({
+        dataMode: "orbit_derived",
+        total: 397,
+        nextOffset: 4,
+      });
+      expect(first.runs).toHaveLength(4);
+      expect(
+        first.items.every(
+          (candidate) => candidate.researchId === researchIds[3],
+        ),
+      ).toBe(true);
+      expect(
+        previous.items.every(
+          (candidate) => candidate.researchId === researchIds[0],
+        ),
+      ).toBe(true);
+      expect(first.items.map((row) => row.candidateId)).not.toEqual(
+        second.items.map((row) => row.candidateId),
+      );
+      expect(
+        second.items.every(
+          (row) => !first.items.some((a) => a.candidateId === row.candidateId),
+        ),
+      ).toBe(true);
+
+      const saved = await call(RESULTS, project.owner, {
+        availability: "saved",
+        intentGroup: "commercial",
+        trend: "growing",
+      });
+      expect(saved.items).toMatchObject([
+        { alreadySaved: true, duplicateCount: 3, trend: "growing" },
+      ]);
+      const rejectedMarket = await call(RESULTS, project.owner, {
+        country: "AT",
+      });
+      expect(rejectedMarket.total).toBe(0);
+      const recommended = await call(RECOMMENDATIONS, project.owner, {
+        focusTerms: ["family calendar"],
+        limit: 4,
+      });
+      expect(recommended.total).toBe(396);
+      expect(
+        recommended.items.every(
+          (row) => !row.alreadySaved && row.reasons.length > 0,
+        ),
+      ).toBe(true);
+
+      const payload = JSON.stringify({ first, second, saved, recommended });
+      for (const privateValue of [
+        duplicate,
+        "family calendar option",
+        "private benchmark seed",
+        "884271",
+        "567.89",
+        "monthlySearchVolumes",
+        "sourceUpdatedAt",
+        "adsCompetition",
+        "organicDifficulty",
+      ]) {
+        expect(payload).not.toContain(privateValue);
+      }
+      expect(network).not.toHaveBeenCalled();
+    } finally {
+      network.mockRestore();
+    }
+  });
+
+  it("requires the SEO read consent and rejects viewer and cross-project requests", async () => {
+    const principal = {
+      userId: project.owner.userId,
+      clientId: "synthetic-client",
+      grantId: randomUUID(),
+      workspaceId: project.owner.workspaceId,
+      projectIds: [project.owner.projectId],
+      modules: ["seo"],
+      scopes: new Set(["orbit:read"]),
+    };
+    for (const name of [RESULTS, RECOMMENDATIONS]) {
+      await expect(
+        authorizeMcpCall(principal, name, project.owner.projectId),
+      ).rejects.toMatchObject({ code: "MCP_TOOL_NOT_ALLOWED" });
+      await expect(
+        authorizeMcpCall(
+          { ...principal, scopes: new Set(["orbit:read", "orbit:seo.read"]) },
+          name,
+          project.owner.projectId,
+        ),
+      ).resolves.toMatchObject({ tool: { name } });
+      await expect(call(name, project.viewer)).rejects.toBeDefined();
+      await expect(
+        call(name, project.owner, { researchIds: [foreignRun] }),
+      ).rejects.toMatchObject({ code: "SEO_KEYWORD_RESEARCH_NOT_FOUND" });
+      await expect(
+        call(name, project.owner, {
+          researchIds: [foreignRun],
+          websiteId: foreignWebsiteId,
+        }),
+      ).rejects.toMatchObject({ code: "SEO_WEBSITE_NOT_FOUND" });
+    }
+  });
+});

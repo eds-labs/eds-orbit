@@ -32,6 +32,7 @@ type Text = { en: string; de: string };
 const AGENT_LIFECYCLE = "platform.mcp.agent_lifecycle_propose";
 const AGENT_RUN = "platform.mcp.agent_run_propose";
 const SEO_RESEARCH = "seo.mcp.seo_keyword_research_propose";
+const SEO_RESEARCH_ADOPT = "seo.mcp.seo_keyword_research_adopt_propose";
 const SEO_COMPETITIVE_RESEARCH = "seo.mcp.seo_competitive_research_propose";
 const SEO_TRACK_SAVE = "seo.mcp.seo_competitive_track_save_propose";
 const SEO_TRACK_RUN = "seo.mcp.seo_competitive_track_run_propose";
@@ -176,7 +177,7 @@ const TITLES: Record<string, Text> = {
     en: "Save keyword cluster",
     de: "Keyword-Cluster speichern",
   },
-  "seo.mcp.seo_keyword_research_adopt_propose": {
+  [SEO_RESEARCH_ADOPT]: {
     en: "Add selected research keywords",
     de: "Ausgewählte Recherche-Keywords übernehmen",
   },
@@ -500,6 +501,8 @@ const SEO_KEYWORD_FIELDS: Record<string, Text> = {
   keywordId: { en: "Keyword ID", de: "Keyword-ID" },
   keywordIds: { en: "Keyword IDs", de: "Keyword-IDs" },
   researchId: { en: "Research run ID", de: "Recherchelauf-ID" },
+  researchCount: { en: "Research runs", de: "Rechercheläufe" },
+  reviewKeywords: { en: "Keywords to adopt", de: "Keywords zur Übernahme" },
   provider: { en: "Provider", de: "Anbieter" },
   capability: { en: "Operation", de: "Vorgang" },
   pricingVersion: { en: "Pricing version", de: "Preisstand" },
@@ -540,6 +543,44 @@ const SEO_KEYWORD_FIELDS: Record<string, Text> = {
   enabled: { en: "Activate tracking", de: "Tracking aktivieren" },
 };
 const AGENT_DIAGNOSTIC_FIELDS = new Set(["agentId", "draftHash", "configHash"]);
+
+const SEO_RESEARCH_STAGES = new Map<string, Text>([
+  ["discovered", { en: "Discovered", de: "Entdeckt" }],
+  ["selected", { en: "Strategically selected", de: "Strategisch ausgewählt" }],
+  ["tracked", { en: "Actively tracked", de: "Aktiv überwacht" }],
+]);
+
+export function keywordAdoptionReviewUnavailable(
+  actionType: string | undefined,
+  operation: Record<string, unknown> | undefined,
+) {
+  return (
+    actionType === SEO_RESEARCH_ADOPT && operation?.selectionUnavailable === true
+  );
+}
+
+export function keywordAdoptionUnavailableText(de: boolean) {
+  return de
+    ? "Die ausgewählten Rechercheergebnisse sind nicht mehr verfügbar. Erstelle einen neuen Vorschlag aus verfügbaren Ergebnissen."
+    : "The selected research results are no longer available. Create a new proposal using retained results.";
+}
+
+function isReviewedKeyword(value: unknown): value is {
+  keyword: string;
+  country: string;
+  language: string;
+} {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "keyword" in value &&
+    typeof value.keyword === "string" &&
+    "country" in value &&
+    typeof value.country === "string" &&
+    "language" in value &&
+    typeof value.language === "string"
+  );
+}
 
 function displayedAgentValue(key: string, value: unknown, de: boolean) {
   const locale = de ? "de" : "en";
@@ -593,6 +634,11 @@ export function OperationFields({
   const agentRequest = actionType !== undefined && isAgentRequest(actionType);
   const seoKeywordRequest = actionType?.startsWith("seo.mcp.seo_keyword_") === true ||
     actionType?.startsWith("seo.mcp.seo_competitive_") === true;
+  const isKeywordAdoption = actionType === SEO_RESEARCH_ADOPT;
+  const reviewUnavailable = keywordAdoptionReviewUnavailable(
+    actionType,
+    operation,
+  );
   const reviewDraft = agentRequest && operation.action === "activate" &&
     projectId && typeof operation.agentId === "string"
     ? agentHref(`/p/${encodeURIComponent(projectId)}/agents`, operation.agentId, "configuration")
@@ -600,12 +646,14 @@ export function OperationFields({
   const entries = Object.entries(operation).filter(
     ([key, value]) =>
       !HIDDEN_FIELDS.has(key) &&
+      !(isKeywordAdoption && key === "selectionUnavailable") &&
+      !(reviewUnavailable && key === "reviewKeywords") &&
       !(agentRequest && (AGENT_DIAGNOSTIC_FIELDS.has(key) || key === "action" || value === "")) &&
       value !== undefined &&
       value !== null,
   );
-  if (!entries.length) return null;
-  return (
+  if (!entries.length && !reviewUnavailable) return null;
+  const fields = (
     <dl className="approval-fields">
       {entries.map(([key, value]) => {
         const label = agentRequest
@@ -628,6 +676,22 @@ export function OperationFields({
                 }).join(", ")
               ) : seoKeywordRequest && key.endsWith("Micros") && typeof value === "number" ? (
                 seoApprovalUsd(value, de)
+              ) : isKeywordAdoption &&
+                key === "stage" &&
+                typeof value === "string" ? (
+                SEO_RESEARCH_STAGES.get(value)?.[de ? "de" : "en"] ?? value
+              ) : isKeywordAdoption &&
+                key === "reviewKeywords" &&
+                Array.isArray(value) ? (
+                <ul role="list">
+                  {value
+                    .filter(isReviewedKeyword)
+                    .map(({ keyword, country, language }) => (
+                      <li key={JSON.stringify([keyword, country, language])}>
+                        {keyword} · {country}/{language}
+                      </li>
+                    ))}
+                </ul>
               ) : (
                 fieldValue(key, value)
               )}
@@ -636,5 +700,12 @@ export function OperationFields({
         );
       })}
     </dl>
+  );
+  if (!reviewUnavailable) return fields;
+  return (
+    <>
+      <p role="status">{keywordAdoptionUnavailableText(de)}</p>
+      {entries.length > 0 && fields}
+    </>
   );
 }

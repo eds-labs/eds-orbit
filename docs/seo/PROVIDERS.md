@@ -37,6 +37,18 @@ Search volume is an estimate based on provider coverage. The historical series c
 
 ### Data rights and retention
 
+The 14 December 2026 review of the provider's FAQ sections 3, 6, 8, 10 and 13
+and Terms of Service section 7 confirms the distribution boundary below.
+Orbit keeps its customer-owned credentials model. The FAQ states that the
+standard terms do not require a separate account per end customer, and the
+account holder remains responsible for use. It describes no separate blanket
+rule for AI processing. Upstream search provider terms still apply, and sharing
+personal data with a third-party model can entail additional GDPR duties.
+The research tools use deterministic analysis inside Orbit and send no raw
+provider terms or measurement series to any model. They expose decision
+signals, opaque references and links to Orbit. [DataForSEO legal FAQ](https://dataforseo.com/help-center/quick-answers-to-frequently-asked-legal-questions)
+
+
 The provider's published guidance permits in-product derived dashboards and reports under its standard terms, subject to originating-source rights. It requires a separate written agreement for independent raw or near-raw API access or onward distribution, including through MCP or dataset exports. Use customer-owned accounts for AP01 and AP02. Keep raw responses within the adapter and apply Orbit project access and retention to normalized observations. Review intended display, exports, external tool access and any centrally funded credit arrangement before rollout. The applicable terms and upstream rights control the permitted use. [Terms, section 7](https://dataforseo.com/terms-of-service) · [Data use and commercial rights](https://dataforseo.com/help-center/quick-answers-to-frequently-asked-legal-questions)
 
 DataForSEO documents no standard contractual deadline for the customer's own copies, while the DPA and the originating data source can affect retention. Its Labs results are delivered live and its help center says they cannot be retrieved from historical task results. API task data and payloads can be stored by the provider for up to 365 days. Orbit applies its own scoped retention policy and transmits only the seed and market parameters needed for the query. [Provider result availability](https://dataforseo.com/help-center/how-long-do-you-keep-results) · [Privacy Policy](https://dataforseo.com/privacy-policy) · [Provider retention guidance](https://dataforseo.com/help-center/quick-answers-to-frequently-asked-legal-questions)

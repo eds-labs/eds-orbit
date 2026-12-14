@@ -175,6 +175,12 @@ describe("a failing request renderer", () => {
 });
 
 describe("keyword research approval", () => {
+  it("explains how to replace a stale research selection", () => {
+    const stale = new ApiError("SEO_KEYWORD_RESEARCH_SELECTION_STALE", 409);
+    expect(decisionErrorText(stale, true)).toContain("verfügbaren Ergebnissen");
+    expect(decisionErrorText(stale, false)).toContain("retained results");
+  });
+
   it("explains an outdated quote in both languages", () => {
     const changed = new ApiError("SEO_APPROVAL_SOURCE_CHANGED", 409);
     expect(decisionErrorText(changed, true)).toContain("Erstelle eine neue Anfrage");

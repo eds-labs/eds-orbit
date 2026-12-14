@@ -61,7 +61,7 @@ const stopWords = new Set(
     " ",
   ),
 );
-const words = (value: string) =>
+export const keywordTopicWords = (value: string) =>
   new Set(
     (normalize(value).match(/[\p{L}\p{N}]{2,}/gu) ?? []).filter(
       (term) => !stopWords.has(term),
@@ -210,7 +210,7 @@ export function inferClusterSuggestions(
   for (const members of grouped.values()) {
     const prepared = members.map((row) => ({
       row,
-      words: words(row.keyword),
+      words: keywordTopicWords(row.keyword),
       urls: new Set(
         (mappings.safeParse(row.landingPages).data ?? []).flatMap(({ url }) => {
           const page = seoPageUrl(url, websiteUrl);
