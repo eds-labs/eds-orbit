@@ -32,7 +32,15 @@ import {
 import { evaluateOrderAdvanceEligibility } from "./order-advance-eligibility.ts";
 import { WRITE } from "./permissions.ts";
 import { offerSnapshot } from "./service.ts";
+import {
+  readSalesOrderProcess,
+  salesProcessPrepaymentAvailable,
+} from "./process-profiles.ts";
 import { physicalLine } from "./set-fulfilment.ts";
+import {
+  SALES_PROCESS_PREPAYMENT_REQUIRED,
+  type SalesProcessKind,
+} from "../../../../../packages/schemas/src/sales-process-profiles.ts";
 
 const tenant = ({ workspaceId, projectId }: Scope) => ({
   workspaceId,
@@ -191,9 +199,12 @@ export async function salesAdvanceRequest(
     return null;
   const order = await findOrder(tx, scope, request.orderId);
   if (!order) return null;
+  const prepayment =
+    (await readSalesOrderProcess(tx, scope, order.id))?.kind === "prepayment";
   const current =
     ordinaryOrder(order) &&
     hasDomesticOrderDestination(order) &&
+    (!prepayment || (await salesProcessPrepaymentAvailable(tx, scope))) &&
     (await moduleActive(tx, scope, "sales")) &&
     (await commercialRevision(tx, scope, order)) === request.orderVersion;
   return requestRef(
@@ -236,11 +247,22 @@ export async function assertOrderAdvanceDelivery(
     id: string;
     orderRevision: number;
     destination: SaleDestination | null;
+    processProfile?: { kind: SalesProcessKind };
   },
   destination: SaleDestination | null,
   goodsOnly: boolean,
 ) {
+  const kind = order.processProfile?.kind;
+  if (kind === "service")
+    throw new DomainError("SALES_SERVICE_PROOF_REQUIRED", 409);
   const request = await latestRequest(tx, scope, order.id);
+  if (
+    kind === "prepayment" &&
+    (request?.requiredMicros !==
+      parseAmount(SALES_PROCESS_PREPAYMENT_REQUIRED, "EUR") ||
+      !(await salesProcessPrepaymentAvailable(tx, scope)))
+  )
+    throw new DomainError("SALES_ADVANCE_UNAVAILABLE", 409);
   if (!request) return;
   if (
     !domesticDelivery(order.destination) ||
@@ -267,7 +289,10 @@ export async function assertNoOrderAdvanceForAlternateFulfillment(
   scope: Scope,
   orderId: string,
 ) {
-  if (await latestRequest(tx, scope, orderId))
+  if (
+    (await latestRequest(tx, scope, orderId)) ||
+    (await readSalesOrderProcess(tx, scope, orderId))?.kind === "prepayment"
+  )
     throw new DomainError("SALES_ADVANCE_FULFILLMENT_UNAVAILABLE", 409);
 }
 
@@ -287,17 +312,22 @@ export async function readSalesOrderAdvance(
   if (!request && !enabled) return;
   const order = await findOrder(tx, scope, orderId);
   if (!order) return;
+  const prepayment =
+    (await readSalesOrderProcess(tx, scope, order.id))?.kind === "prepayment";
+  const capability =
+    !prepayment || (await salesProcessPrepaymentAvailable(tx, scope));
   const current =
     request &&
     (await commercialRevision(tx, scope, order)) === request.orderVersion;
   const canRequest = Boolean(
     enabled &&
+    capability &&
     !current &&
     can(scope, WRITE) &&
     (await eligibleSource(tx, scope, order)) &&
     (request || !(await hasFulfillment(tx, scope, orderId))),
   );
-  if (!request && !canRequest) return;
+  if (!request && !canRequest && !prepayment) return;
   const financeAvailable =
     enabled &&
     Boolean(registeredFinanceAdvanceBalance()) &&
@@ -307,7 +337,7 @@ export async function readSalesOrderAdvance(
   const canWriteFinance =
     canReadFinance && financePermission(scope, "finance.write");
   const balance =
-    current && request && hasDomesticOrderDestination(order)
+    current && request && capability && hasDomesticOrderDestination(order)
       ? await readBalance(tx, scope, request)
       : null;
   const previousRequests =
@@ -324,7 +354,9 @@ export async function readSalesOrderAdvance(
       : [];
   return {
     status: !request
-      ? "no_request"
+      ? prepayment
+        ? "unavailable"
+        : "no_request"
       : !current
         ? "revision_changed"
         : eligibility(request, balance).status,
@@ -371,6 +403,16 @@ export async function createSalesOrderAdvanceRequest(
 
   const { source, snapshot, orderGrossMicros } = eligible;
   const requiredMicros = parseAmount(required, "EUR");
+  if (
+    (await readSalesOrderProcess(tx, scope, orderId))?.kind === "prepayment"
+  ) {
+    if (!(await salesProcessPrepaymentAvailable(tx, scope)))
+      throw new DomainError("SALES_ADVANCE_UNAVAILABLE", 409);
+    if (
+      requiredMicros !== parseAmount(SALES_PROCESS_PREPAYMENT_REQUIRED, "EUR")
+    )
+      throw new DomainError("SALES_PROCESS_PREPAYMENT_AMOUNT_FIXED", 409);
+  }
   if (requiredMicros <= 0n || requiredMicros > orderGrossMicros)
     throw new DomainError("SALES_ADVANCE_AMOUNT_INVALID", 422);
   const previous = await latestRequest(tx, scope, orderId);

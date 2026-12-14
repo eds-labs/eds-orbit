@@ -77,9 +77,14 @@ async function resolveTestAccount(
   return existing.id;
 }
 
-export async function f06PostingAccounts(tx: DbTx, scope: Scope) {
+/** Read-only ledger readiness for the pinned synthetic EUR profile. */
+export async function f06AdvanceLedgerReady(tx: DbTx, scope: Scope) {
   const { settings } = await readFinanceSettings(tx, scope);
-  if (settings.baseCurrency !== currency)
+  return settings.baseCurrency === currency;
+}
+
+export async function f06PostingAccounts(tx: DbTx, scope: Scope) {
+  if (!(await f06AdvanceLedgerReady(tx, scope)))
     throw new DomainError("FINANCE_ADVANCE_EUR_LEDGER_REQUIRED", 409);
   return {
     bank: await resolveTestAccount(tx, scope, accounts.bank),

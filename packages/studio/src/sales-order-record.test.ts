@@ -11,6 +11,7 @@ import {
 import {
   canUseSalesOrderDraftStudioLayout,
   hasSalesOrderAdvancePlacement,
+  hasSalesOrderProcessStatusPlacement,
   salesOrderFulfillmentPlacement,
   hasSalesOrderReservationPlacement,
   hasSalesOrderReplacementPlacement,
@@ -73,6 +74,7 @@ describe("AP08.02 Sales order Studio registry", () => {
           "documentFlow",
           "documentFlowSources",
           "advance",
+          "processStatus",
         ]);
         expect(
           navigation.filter(
@@ -286,7 +288,8 @@ describe("AP08.02 Sales order Studio registry", () => {
         id !== salesOrderStudioComponentIds.replacements &&
         id !== salesOrderStudioComponentIds.documentFlow &&
         id !== salesOrderStudioComponentIds.documentFlowSources &&
-        id !== salesOrderStudioComponentIds.advance,
+        id !== salesOrderStudioComponentIds.advance &&
+        id !== salesOrderStudioComponentIds.processStatus,
     );
     expect(coverage.components.map(({ id }: { id: string }) => id)).toEqual(
       originalReadComponents.map(({ id }) => id),
@@ -1087,4 +1090,59 @@ describe("AP08.23 Sales order advance component", () => {
       hasSalesOrderAdvancePlacement(salesOrderQuickDraftStandardLayout("en")),
     ).toBe(false);
   });
+});
+
+describe("AP08.33 Sales order process status", () => {
+  const componentId = salesOrderStudioComponentIds.processStatus;
+
+  it.each(variants)(
+    "places the read-only status in $view.key",
+    ({ view, standard, sectionKind }) => {
+      expect(
+        view.complexComponents.find(({ id }) => id === componentId),
+      ).toMatchObject({
+        permission: "sales.read",
+        views: ["sales.order.quick", "sales.order.detail"],
+        modes: ["view"],
+        preview: "synthetic",
+        dataNeeds: ["sales.order.processProfile"],
+        state: "none",
+      });
+      const layout = standard("en");
+      expect(hasSalesOrderProcessStatusPlacement(layout)).toBe(true);
+      expect(
+        hasSalesOrderProcessStatusPlacement(
+          layout,
+          ({ id }) => id !== "processStatus",
+        ),
+      ).toBe(false);
+      expect([...walkStudioNodes(layout.nodes)]).toContainEqual(
+        expect.objectContaining({
+          node: expect.objectContaining({ componentId }),
+          ancestors: expect.arrayContaining([
+            expect.objectContaining({ id: "processStatus", kind: sectionKind }),
+          ]),
+        }),
+      );
+
+      const earlier = structuredClone(layout);
+      for (const { node } of walkStudioNodes(earlier.nodes)) {
+        if ("children" in node)
+          node.children = node.children.filter(
+            ({ id }) => id !== "processStatus",
+          );
+      }
+      expect(validateStudioLayout(view, earlier, "publish").ok).toBe(true);
+      expect(hasSalesOrderProcessStatusPlacement(earlier)).toBe(false);
+
+      const write = [...walkStudioNodes(layout.nodes)].find(
+        ({ node }) =>
+          node.kind === "registered" && node.componentId === componentId,
+      )?.node;
+      if (write?.kind !== "registered")
+        throw new Error("Missing status registration");
+      write.componentId = "sales.order.process-profile.apply";
+      expect(validateStudioLayout(view, layout, "publish").ok).toBe(false);
+    },
+  );
 });

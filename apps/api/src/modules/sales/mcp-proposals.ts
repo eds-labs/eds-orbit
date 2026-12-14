@@ -182,16 +182,14 @@ const orderDraft = salesProposal({
     "Proposes one unreleased Sales order draft with exact customer, address, currency, quantities, prices and tax. An owner approves the exact draft in Orbit before creation.",
   input: draftInput,
   async approvalContext(tx, scope, raw) {
-    const { approvalHash, snapshot, amounts } = await prepareOrderDraftProposal(
-      tx,
-      scope,
-      nativeDraft.parse(raw),
-    );
+    const { approvalHash, snapshot, amounts, processProfile } =
+      await prepareOrderDraftProposal(tx, scope, nativeDraft.parse(raw));
     return salesMcpDraftApproval.parse({
       kind: "order_draft",
       schemaVersion: 1,
       approvalHash,
       draftVersion: 1,
+      processProfile,
       customerId: snapshot.customerId,
       customerName: snapshot.customerName,
       address: snapshot.address,

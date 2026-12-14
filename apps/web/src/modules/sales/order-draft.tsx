@@ -37,6 +37,7 @@ import {
   type SalesOrderDraftPatch,
   type SalesOrderDraftView,
 } from "../../../../../packages/schemas/src/sales-order-draft";
+import type { SalesProcessKind } from "../../../../../packages/schemas/src/sales-process-profiles";
 import {
   canUseSalesOrderDraftStudioLayout,
   salesOrderDetailStudioView,
@@ -62,6 +63,13 @@ import {
   type OrderPositionCatalog,
 } from "./order-draft-fields";
 import type { Localize } from "./offer-suggestions";
+import {
+  OrderProcessActions,
+  OrderProcessSelection,
+  OrderProcessStatus,
+  orderProcessChoices,
+  useSalesProcessProfiles,
+} from "./order-process-profile";
 import { positionQuoteReference } from "./offer-draft";
 import { salesLineTotalsInput } from "../../../../../packages/schemas/src/sales-line";
 import {
@@ -109,11 +117,17 @@ function formValues(saved: SalesOrderDraftView | null): DraftState {
   };
 }
 
-function draftInput(id: string, values: DraftState, directSale = false) {
+function draftInput(
+  id: string,
+  values: DraftState,
+  directSale = false,
+  processProfileKind?: SalesProcessKind | "",
+) {
   const { address, lines, promisedDeliveryOn, ...header } = values;
   return salesOrderDraftInput.safeParse({
     id,
     ...(directSale && { immediateSale: true }),
+    ...(processProfileKind && { processProfileKind }),
     ...header,
     ...(promisedDeliveryOn && { promisedDeliveryOn }),
     address: {
@@ -447,6 +461,18 @@ function OrderDraftEditor({
       : { ...header, customerId: initialCustomerId };
   });
   const [values, setValues] = useWorkDraft(workKey, "values", baseline);
+  const [processKind, setProcessKind] = useWorkDraft<SalesProcessKind | "">(
+    workKey,
+    "processKind",
+    "",
+  );
+  const processProfiles = useSalesProcessProfiles(
+    canWrite && !saved && !directSale,
+  );
+  const processChoices = orderProcessChoices(
+    processProfiles.data?.profiles ?? [],
+    directSale,
+  );
   const [saving, setSaving] = useWorkDraft(workKey, "saving", false);
   const [conflict, setConflict] = useWorkDraft(workKey, "conflict", false);
   const [issue, setIssue] = useWorkDraft<Issue | undefined>(
@@ -476,7 +502,7 @@ function OrderDraftEditor({
     () => workId ?? crypto.randomUUID(),
   );
   const registered = useRef(false);
-  const dirty = !sameValues(values, baseline);
+  const dirty = !sameValues(values, baseline) || (!saved && processKind !== "");
   const mode = saved ? "edit" : "create";
   const terms = values.lines.map((line) => {
     const amounts = parsePositionTerms(line, currencyDecimals[values.currency]);
@@ -541,6 +567,7 @@ function OrderDraftEditor({
 
   function accept(record: SalesOrderDraftView) {
     setSaved(record);
+    setProcessKind("");
     const next = formValues(record);
     setBaseline(next);
     setValues(next);
@@ -551,7 +578,12 @@ function OrderDraftEditor({
   async function save(): Promise<SalesOrderDraftView | null> {
     if (!canWrite || work.read(workKey, "saving", false) || conflict)
       return null;
-    const result = draftInput(createId, values, directSale);
+    const result = draftInput(
+      createId,
+      values,
+      directSale,
+      !saved ? processKind : undefined,
+    );
     if (!result.success) {
       showIssue(draftValidationIssue(result.error.issues[0]?.path ?? [], L));
       return null;
@@ -622,6 +654,16 @@ function OrderDraftEditor({
           ),
           componentId: salesOrderDraftLineEditorId,
         });
+      } else if (
+        error instanceof ApiError &&
+        error.code.startsWith("SALES_PROCESS_")
+      ) {
+        showIssue({
+          message: L(
+            "Das Prozessprofil passt nicht zu den Positionen oder ist in diesem Projekt nicht verfügbar.",
+            "The process profile is not available for these lines or in this project.",
+          ),
+        });
       } else {
         const denied =
           error instanceof ApiError && [401, 403, 404].includes(error.status);
@@ -662,6 +704,7 @@ function OrderDraftEditor({
 
   function discard() {
     setValues(baseline);
+    setProcessKind("");
     if (!conflict) setIssue(undefined);
     setNotice("");
   }
@@ -1005,6 +1048,42 @@ function OrderDraftEditor({
           <StudioProfilePicker projectId={project.id} locale={locale} />
         )}
       </div>
+      {!saved && processChoices.length > 0 && (
+        <OrderProcessSelection
+          choices={processChoices}
+          value={processKind}
+          automatic
+          disabled={saving}
+          onChange={(kind) => {
+            setProcessKind(kind);
+            if (!conflict) setIssue(undefined);
+            setNotice("");
+          }}
+        />
+      )}
+      {saved?.processProfile && (
+        <div className="work-stack min-w-0">
+          <OrderProcessStatus profile={saved.processProfile} locale={locale} />
+          <div className="work-inline">
+            <OrderProcessActions
+              profile={saved.processProfile}
+              orderId={saved.id}
+              expectedVersion={saved.version}
+              directSale={directSale}
+              disabled={dirty || saving || conflict}
+              onChanged={() => void reload()}
+            />
+            {saved.processProfile.canChange && dirty && (
+              <span className="muted text-sm">
+                {L(
+                  "Speichere oder verwirf deine Änderungen vor dem Profilwechsel.",
+                  "Save or discard your edits before changing profiles.",
+                )}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
       {(issue || conflict) && (
         <div ref={summary} tabIndex={-1}>
           {issue && <Alert kind="error">{issue.message}</Alert>}

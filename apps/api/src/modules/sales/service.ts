@@ -1,6 +1,9 @@
 import { readOrderDraft } from "./order-drafts.ts";
 import { assertNoLegacyInvoiceAdvance } from "./invoice-advances.ts";
-import { assertOrderAdvanceDelivery } from "./order-advances.ts";
+import { assertOrderAdvanceDelivery, createSalesOrderAdvanceRequest } from "./order-advances.ts";
+import { assertOrderProcessContent, baselineDraftProcess } from "./order-process-policy.ts";
+import { persistSalesOrderProcess, readSalesOrderProcess, resolveSalesProcessProfile } from "./process-profiles.ts";
+import { SALES_PROCESS_PREPAYMENT_REQUIRED, type SalesProcessKind } from "../../../../../packages/schemas/src/sales-process-profiles.ts";
 import { publishRepresentativeInvoiceEvent } from "./representative-events.ts";
 import { freezeOrderRepresentative } from "./order-representative-snapshot.ts";
 import { canRecordServiceLine, requiresServiceProof } from "./service-proofs.ts";
@@ -966,7 +969,12 @@ async function assertOfferedRegulations(
   });
 }
 
-export async function createOrder(tx: DbTx, s: Scope, offerId: string) {
+export async function createOrder(
+  tx: DbTx,
+  s: Scope,
+  offerId: string,
+  processProfileKind?: SalesProcessKind,
+) {
   await requireModule(tx, s);
   const offer = found(
     await tx.financeSaleOffer.findFirst({
@@ -977,11 +985,28 @@ export async function createOrder(tx: DbTx, s: Scope, offerId: string) {
   const existing = await tx.financeSaleOrder.findFirst({
     where: { ...offerScope(s), offerId },
   });
-  if (existing)
-    return { ...(await orderView(tx, s, existing.id)), offerId: offer.id };
+  if (existing) {
+    const order = await orderView(tx, s, existing.id);
+    if (processProfileKind && order.processProfile?.kind !== processProfileKind)
+      throw new DomainError("SALES_ORDER_PROCESS_FROZEN", 409);
+    return { ...order, offerId: offer.id };
+  }
   await assertCurrentOffer(tx, s, offer);
   const snapshot = offerSnapshot.parse(offer.snapshot);
   const sets = readOfferSets(offer.setSnapshots, snapshot.lines.length);
+  const processLines = snapshot.lines.map((line, index) => ({ ...line, setSnapshot: sets?.[index] }));
+  const process = await resolveSalesProcessProfile(tx, s, {
+    explicitKind: processProfileKind,
+    ...(snapshot.destination?.kind === "service" && { baselineKind: baselineDraftProcess(processLines) }),
+  });
+  if (process.kind === "direct_sale")
+    throw new DomainError("SALES_IMMEDIATE_SALE_REQUIRED", 409);
+  const destination = snapshot.destination ?? (process.kind === "service" ? {
+    kind: "service" as const, country: snapshot.recipient.country,
+  } : undefined);
+  await assertOrderProcessContent(tx, s, process.kind, { ...snapshot, destination, lines: processLines });
+  if (process.kind === "service")
+    assertDocumentShippingDestination(snapshot.documentAddresses?.shipping, destination);
   await assertOfferedRegulations(
     tx,
     s,
@@ -989,7 +1014,7 @@ export async function createOrder(tx: DbTx, s: Scope, offerId: string) {
     offerId,
     snapshot.lines,
     sets,
-    snapshot.destination,
+    destination,
   );
   if (sets?.some(Boolean)) await enableSetSalesWrites(tx);
   const { counterpartyId } = await companyReference(tx, s, offer.companyId);
@@ -1007,9 +1032,7 @@ export async function createOrder(tx: DbTx, s: Scope, offerId: string) {
       createdAt,
       offerRepresentativeSnapshot: json(offerRepresentativeSnapshot),
       externalKey: offer.externalKey,
-      ...(snapshot.destination
-        ? { destination: json(snapshot.destination) }
-        : {}),
+      ...(destination && { destination: json(destination) }),
     },
   });
   await tx.financeSaleLine.createMany({
@@ -1046,6 +1069,12 @@ export async function createOrder(tx: DbTx, s: Scope, offerId: string) {
       },
     ),
   });
+  await persistSalesOrderProcess(tx, s, order.id, process);
+  if (process.kind === "prepayment")
+    await createSalesOrderAdvanceRequest(tx, s, order.id, {
+      expectedVersion: order.version,
+      required: SALES_PROCESS_PREPAYMENT_REQUIRED,
+    });
   await audit(tx, s, "sales.order.created", order.id, { offerId });
   return { ...(await orderView(tx, s, order.id)), offerId: offer.id };
 }
@@ -1224,9 +1253,11 @@ export async function orderView(tx: DbTx, s: Scope, id: string) {
   });
   const linesForOrder = new Set(lines.map(({ id }) => id));
   const documentContext = await orderDocumentContext(tx, s, row);
+  const processProfile = await readSalesOrderProcess(tx, s, id);
   return {
     ...order,
     ...documentContext,
+    ...(processProfile && { processProfile }),
     lines: lines.map((line) => {
       const { unitSnapshot: _unitSnapshot, ...stored } = line;
       const unitSnapshot = storedSalesUnitSnapshot(line);
@@ -1293,6 +1324,11 @@ export async function changeOrderDestination(
     input.destination,
   );
   if (order.version !== input.expectedVersion) fail("ORDER_VERSION_CONFLICT");
+  if (order.processProfile?.kind === "service" && input.destination.kind !== "service")
+    fail("SALES_PROCESS_SERVICE_ORDER_INELIGIBLE");
+  if (order.processProfile?.kind === "prepayment" &&
+    (input.destination.kind === "service" || input.destination.country !== "DE"))
+    fail("SALES_PROCESS_PREPAYMENT_ORDER_INELIGIBLE");
   if (
     order.status === "closed" ||
     !order.lines.some((line) => compareSalesQuantities(line.outstanding, 0) > 0)

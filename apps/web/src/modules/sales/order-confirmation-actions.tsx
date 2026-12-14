@@ -17,6 +17,7 @@ import type { SalesRecord } from "../../../../../packages/schemas/src/sales-reco
 import { compareSalesQuantities } from "../../../../../packages/module-contracts/src/sales-quantities";
 import { financePath } from "./api";
 import { orderConfirmationHref } from "./order-confirmation-history";
+import { OrderProcessStatus } from "./order-process-profile";
 import { useSalesWork } from "./work-tabs";
 
 type Action = "release" | "confirm";
@@ -512,6 +513,9 @@ function ReleasePreview({
       aria-label={L("Freigabevorschau", "Release preview")}
       data-testid="sales-order-release-preview"
     >
+      {preview.processProfile && (
+        <OrderProcessStatus profile={preview.processProfile} locale={locale} />
+      )}
       <dl className="record-detail grid min-w-0 gap-4 sm:grid-cols-2">
         <div>
           <dt>{L("Empfänger", "Recipient")}</dt>

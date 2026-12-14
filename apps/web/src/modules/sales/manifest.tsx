@@ -9,6 +9,7 @@ import { SalesDeliveriesView } from "./delivery-workspace";
 import { SalesBacklogView } from "./backlog-workspace";
 import { SalesInvoicesView } from "./invoice-workspace";
 import { salesActionRequests } from "./action-requests";
+import { salesProcessSettings } from "./process-settings";
 export const salesWeb: WebModule = {
   id: "sales",
   optIn: true,
@@ -17,6 +18,7 @@ export const salesWeb: WebModule = {
   description: { en: "Sales", de: "Vertrieb" },
   groupOrder: 42,
   actionRequests: salesActionRequests,
+  settings: salesProcessSettings,
   views: [
     {
       key: "sales",

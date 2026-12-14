@@ -6489,3 +6489,36 @@ model FinanceAdvanceApplication {
   @@index([workspaceId, projectId, receiptId], map: "finance_advance_application_receipt_idx")
   @@index([workspaceId, projectId, journalEntryId], map: "finance_advance_application_journal_idx")
 }
+
+/// Immutable version of the project's native Sales process settings.
+model SalesProcessProfileRevision {
+  id          String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  version     Int
+  defaultKind String
+  profiles    Json
+  createdBy   String
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, version], map: "sales_profile_project_version_key")
+  @@unique([workspaceId, projectId, id, version], map: "sales_profile_revision_scope_key")
+}
+
+/// Retained profile choice for an order. Switching appends a reviewed assignment.
+model SalesOrderProcessAssignment {
+  id                   String   @id @db.Uuid
+  workspaceId          String   @db.Uuid
+  projectId            String   @db.Uuid
+  orderId              String   @db.Uuid
+  sequence             Int
+  revisionId           String?  @db.Uuid
+  configurationVersion Int
+  kind                 String
+  label                String
+  source               String
+  createdBy            String
+  createdAt            DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, orderId, sequence], map: "sales_order_profile_sequence_key")
+}

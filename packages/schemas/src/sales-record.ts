@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { salesOrderProcessProfile } from "./sales-process-profiles.ts";
 import { customerReplacement } from "./customer-return-replacement.ts";
 import {
   issuedInstallment,
@@ -113,6 +114,7 @@ export const salesRecordView = z.object({
   invoiceImmediateSale: salesImmediateSaleReference.optional(),
   paymentConditions: selectedPaymentConditions.optional(),
   orderAdvance: salesOrderAdvanceView.optional(),
+  processProfile: salesOrderProcessProfile.optional(),
   advanceApplication: salesInvoiceAdvanceApplication.optional(),
   representativeReference: salesRepresentativeReference.optional(),
   release: z

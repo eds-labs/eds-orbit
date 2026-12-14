@@ -37,6 +37,7 @@ export const salesOrderStudioComponentIds = {
   replacements: "sales.order.replacements",
   payments: "sales.order.payments",
   advance: "sales.order.advance",
+  processStatus: "sales.order.process-status",
   revisionHistory: "sales.order.revision-history",
   reservations: "sales.order.reservations",
   fulfillmentReferences: "sales.order.fulfillment-references",
@@ -302,6 +303,17 @@ const sectionMetadata = {
     permission: salesRead,
     dataNeeds: ["sales.order.orderAdvance"],
   },
+  processStatus: {
+    label: text("Verkaufsprozess", "Sales process"),
+    icon: "details",
+    description: text(
+      "Am Auftrag festgehaltenes Prozessprofil mit Fassung und Auswahlquelle.",
+      "The process profile and its selected version and source recorded on this order.",
+    ),
+    category: "information",
+    permission: salesRead,
+    dataNeeds: ["sales.order.processProfile"],
+  },
   payments: {
     label: text("Zahlungen", "Payments"),
     icon: "documents",
@@ -458,6 +470,7 @@ function orderSections(
         "documentFlow",
         "documentFlowSources",
         "advance",
+        "processStatus",
       ]
     : sections;
 }
@@ -529,6 +542,19 @@ export function hasSalesOrderAdvancePlacement(
     ({ node, ancestors }) =>
       node.kind === "registered" &&
       node.componentId === salesOrderStudioComponentIds.advance &&
+      reachable(node) &&
+      ancestors.every(reachable),
+  );
+}
+
+export function hasSalesOrderProcessStatusPlacement(
+  layout: StudioLayout,
+  reachable: (node: StudioNode) => boolean = (node) => !node.rule,
+) {
+  return [...walkStudioNodes(layout.nodes)].some(
+    ({ node, ancestors }) =>
+      node.kind === "registered" &&
+      node.componentId === salesOrderStudioComponentIds.processStatus &&
       reachable(node) &&
       ancestors.every(reachable),
   );

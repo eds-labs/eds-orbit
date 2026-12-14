@@ -38,6 +38,13 @@ describe("Sales approval review in Decisions", () => {
         countryCode: "DE",
       },
       currency: "EUR",
+      processProfile: {
+        kind: "b2b",
+        label: "Synthetic B2B profile",
+        configurationVersion: 4,
+        source: "explicit",
+        canChange: true,
+      },
       promisedDeliveryOn: "2026-12-14",
       totals: {
         net: "90.00",
@@ -75,6 +82,8 @@ describe("Sales approval review in Decisions", () => {
       "45.00",
       "107.10",
       "Base quantity",
+      "Synthetic B2B profile",
+      "Profile version",
       "Save draft",
     ])
       expect(html).toContain(visible);

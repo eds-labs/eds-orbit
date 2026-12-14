@@ -5,6 +5,7 @@ import { json } from "../../../../../packages/module-contracts/src/domain-values
 import { salesQuantityDecimal } from "../../../../../packages/module-contracts/src/sales-quantities.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { salesDeliveryDetails } from "../../../../../packages/schemas/src/sales-delivery-details.ts";
+import { SALES_PROCESS_PREPAYMENT_REQUIRED } from "../../../../../packages/schemas/src/sales-process-profiles.ts";
 import { formattedSalesDocumentAddress } from "../../../../../packages/schemas/src/sales-document-addresses.ts";
 import {
   salesOrderDraftAddress,
@@ -35,6 +36,12 @@ import { salesLineTotals } from "./line-amounts.ts";
 import { offerScope } from "./offer-lifecycle.ts";
 import { regulatoryItems, saleDestination } from "./operations-context.ts";
 import { legacyDraftUnit } from "./order-drafts.ts";
+import { createSalesOrderAdvanceRequest } from "./order-advances.ts";
+import { assertOrderProcessContent } from "./order-process-policy.ts";
+import {
+  assertSalesProcessProfileAvailable,
+  readSalesOrderProcess,
+} from "./process-profiles.ts";
 import { assertPdfLineText } from "./pdf.ts";
 import { freezeOrderRepresentative } from "./order-representative-snapshot.ts";
 import { offerSnapshot, orderView } from "./service.ts";
@@ -91,6 +98,9 @@ async function prepareOrderRelease(
   const parsed = salesOrderDraftSnapshot.safeParse(order.draftSnapshot);
   if (!parsed.success) throw new DomainError("SALES_ORDER_DRAFT_INVALID", 409);
   const draft = parsed.data;
+  const processProfile = await readSalesOrderProcess(tx, s, order.id);
+  if (processProfile)
+    await assertSalesProcessProfileAvailable(tx, s, processProfile.kind);
 
   const profile = await tx.salesCustomerProfile.findFirst({
     where: { ...scope, id: draft.customerId },
@@ -172,6 +182,13 @@ async function prepareOrderRelease(
     currency: draft.currency,
     lines: draft.lines,
   });
+  if (processProfile)
+    await assertOrderProcessContent(tx, s, processProfile.kind, {
+      businessType: profile.defaultBusinessType ?? "B2B",
+      currency: draft.currency,
+      destination,
+      lines: draft.lines,
+    });
   const paymentConditions =
     profile.defaultPaymentMethodId || profile.defaultPaymentTermId
       ? await selectOfferPaymentConditions(tx, s, {
@@ -250,10 +267,11 @@ async function prepareOrderRelease(
     userId: s.userId,
     orderId: order.id,
     expectedVersion: order.version,
+    ...(processProfile && { processProfile }),
     snapshot,
     setSnapshots: quantityLines.map((line) => line.setSnapshot),
   });
-  return { snapshot, approvalHash, quantityLines, amounts };
+  return { snapshot, approvalHash, quantityLines, amounts, processProfile };
 }
 
 function requireReleaseLane(order: ReleaseOrder, immediateSale: boolean) {
@@ -276,16 +294,12 @@ export async function previewOrderRelease(
   const { destinationKind } = salesOrderReleasePreviewQuery.parse(raw);
   if (order.status !== "draft")
     throw new DomainError("ORDER_ALREADY_RELEASED", 409);
-  const { snapshot, approvalHash, amounts } = await prepareOrderRelease(
-    tx,
-    s,
-    order,
-    destinationKind,
-    new Date(),
-  );
+  const { snapshot, approvalHash, amounts, processProfile } =
+    await prepareOrderRelease(tx, s, order, destinationKind, new Date());
   return {
     expectedVersion: order.version,
     approvalHash,
+    ...(processProfile && { processProfile }),
     businessType: snapshot.businessType,
     currency: snapshot.currency,
     ...(snapshot.promisedDeliveryOn && {
@@ -331,7 +345,7 @@ export async function releaseOrderDraft(
   if (order.version !== input.expectedVersion)
     throw new DomainError("SALES_ORDER_DRAFT_CONFLICT", 409);
   const releasedAt = new Date();
-  const { snapshot, approvalHash, quantityLines, amounts } =
+  const { snapshot, approvalHash, quantityLines, amounts, processProfile } =
     await prepareOrderRelease(tx, s, order, input.destinationKind, releasedAt);
   if (input.approvalHash !== approvalHash)
     throw new DomainError("ORDER_RELEASE_APPROVAL_CHANGED", 409);
@@ -392,6 +406,11 @@ export async function releaseOrderDraft(
       }),
     ),
   });
+  if (processProfile?.kind === "prepayment")
+    await createSalesOrderAdvanceRequest(tx, s, order.id, {
+      expectedVersion: releaseVersion,
+      required: SALES_PROCESS_PREPAYMENT_REQUIRED,
+    });
   await audit(tx, s, "sales.order.released", order.id, {
     draftVersion: input.expectedVersion,
     releaseVersion,

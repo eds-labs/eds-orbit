@@ -199,7 +199,7 @@ const factSchema = z
     resolveConflictIds: z.array(schemas.id).max(50).optional(),
   })
   .strict();
-import { installOpenApiSchemas, contractSchemas } from "./openapi.ts";
+import { installOpenApiSchemas, contractSchemas, preserveOptionalRequestBodies } from "./openapi.ts";
 import {
   publicIngressEnabled,
   registerWebhookRoutes,
@@ -385,6 +385,7 @@ export async function buildServer(
       (["GET", "HEAD"].includes(req.method) ? ":read" : ":write"),
   });
   await app.register(swagger, {
+    transformObject: preserveOptionalRequestBodies,
     openapi: {
       info: { title: "EDS Orbit API", version: "1.0.0" },
       servers: [{ url: config.APP_ORIGIN }],

@@ -15,6 +15,7 @@ import {
   type SalesOrderDraftSnapshot,
   type SalesOrderDraftView,
 } from "../../../../../packages/schemas/src/sales-order-draft.ts";
+import { SALES_PROCESS_PREPAYMENT_REQUIRED } from "../../../../../packages/schemas/src/sales-process-profiles.ts";
 import { audit, DomainError, hash } from "../../shared.ts";
 import { requireCommercialPartner } from "../crm/contract.ts";
 import { formatMicros, parseAmount } from "../finance/contract.ts";
@@ -26,6 +27,15 @@ import {
 } from "../inventory/contract.ts";
 import { fulfilmentPositions } from "./set-fulfilment.ts";
 import { requireModule } from "./gate.ts";
+import {
+  assertDraftOrderProcessProfile,
+  baselineDraftProcess,
+} from "./order-process-policy.ts";
+import {
+  persistSalesOrderProcess,
+  readSalesOrderProcess,
+  resolveSalesProcessProfile,
+} from "./process-profiles.ts";
 import { salesLineAmounts, salesLineTotals } from "./line-amounts.ts";
 import { mergeSalesLineTexts } from "./line-texts.ts";
 
@@ -43,7 +53,14 @@ const draftSelect = {
 type DraftRow = Prisma.FinanceSaleOrderGetPayload<{
   select: typeof draftSelect;
 }>;
-type DraftContent = Omit<SalesOrderDraftInput, "id" | "immediateSale">;
+type DraftContent = Omit<
+  SalesOrderDraftInput,
+  "id" | "immediateSale" | "processProfileKind"
+>;
+type DraftProcessChoice = Pick<
+  SalesOrderDraftInput,
+  "immediateSale" | "processProfileKind"
+>;
 
 function draftScope({ workspaceId, projectId }: Scope) {
   return { workspaceId, projectId, status: "draft" } as const;
@@ -66,14 +83,20 @@ function editableLine({
   return line;
 }
 
-function draftView(row: DraftRow): SalesOrderDraftView {
+async function draftView(
+  tx: DbTx,
+  s: Scope,
+  row: DraftRow,
+): Promise<SalesOrderDraftView> {
   const {
     schemaVersion: _schemaVersion,
     lines,
     ...snapshot
   } = salesOrderDraftSnapshot.parse(row.draftSnapshot);
+  const processProfile = await readSalesOrderProcess(tx, s, row.id);
   return {
     ...snapshot,
+    ...(processProfile && { processProfile }),
     ...(row.immediateSale && { immediateSale: true as const }),
     lines: lines.map(visibleLine),
     amounts: salesLineTotals({ currency: snapshot.currency, lines }),
@@ -260,10 +283,10 @@ async function draftCustomer(tx: DbTx, s: Scope, id: string) {
   return requireCommercialPartner(tx, s, profile.partnerId);
 }
 
-function replay(row: DraftRow, requestHash: string) {
+function replay(tx: DbTx, s: Scope, row: DraftRow, requestHash: string) {
   if (row.draftRequestHash !== requestHash)
     throw new DomainError("RETRY_CONFLICT", 409);
-  return draftView(row);
+  return draftView(tx, s, row);
 }
 
 async function findDraft(tx: DbTx, s: Scope, id: string) {
@@ -275,7 +298,12 @@ async function findDraft(tx: DbTx, s: Scope, id: string) {
   return row;
 }
 
-async function prepareNewDraft(tx: DbTx, s: Scope, content: DraftContent) {
+async function prepareNewDraft(
+  tx: DbTx,
+  s: Scope,
+  content: DraftContent,
+  choice: DraftProcessChoice,
+) {
   const partner = await draftCustomer(tx, s, content.customerId);
   const lines = await draftLines(tx, s, content);
   const snapshot = {
@@ -284,7 +312,13 @@ async function prepareNewDraft(tx: DbTx, s: Scope, content: DraftContent) {
     schemaVersion: 1,
     customerName: partner.name,
   } satisfies SalesOrderDraftSnapshot;
-  return { partnerId: partner.id, snapshot };
+  const process = await resolveSalesProcessProfile(tx, s, {
+    explicitKind: choice.processProfileKind,
+    nativeKind: choice.immediateSale ? "direct_sale" : undefined,
+    baselineKind: baselineDraftProcess(lines),
+  });
+  await assertDraftOrderProcessProfile(tx, s, snapshot, process.kind);
+  return { partnerId: partner.id, snapshot, process };
 }
 
 function draftProposalHash(
@@ -298,12 +332,25 @@ function draftProposalHash(
 export async function prepareOrderDraftProposal(
   tx: DbTx,
   scope: Scope,
-  content: DraftContent,
+  {
+    processProfileKind,
+    ...content
+  }: DraftContent & Pick<DraftProcessChoice, "processProfileKind">,
 ) {
   await requireModule(tx, scope);
-  const prepared = await prepareNewDraft(tx, scope, normalized(content));
+  const prepared = await prepareNewDraft(tx, scope, normalized(content), {
+    processProfileKind,
+  });
+  const { revisionId: _revisionId, ...processProfile } = prepared.process;
   return {
     snapshot: prepared.snapshot,
+    processProfile: {
+      ...processProfile,
+      canChange: processProfile.kind !== "direct_sale",
+      ...(processProfile.kind === "prepayment" && {
+        advanceRequired: SALES_PROCESS_PREPAYMENT_REQUIRED,
+      }),
+    },
     approvalHash: draftProposalHash(scope, prepared),
     amounts: salesLineTotals(prepared.snapshot),
   };
@@ -320,12 +367,15 @@ export async function createOrderDraft(
   const {
     id: draftRequestId,
     immediateSale,
+    processProfileKind,
     ...input
   } = salesOrderDraftInput.parse(raw);
   const content = normalized(input);
-  const requestHash = hash(
-    immediateSale ? { ...content, immediateSale } : content,
-  );
+  const requestHash = hash({
+    ...content,
+    ...(immediateSale && { immediateSale }),
+    ...(processProfileKind && { processProfileKind }),
+  });
   const where = { ...draftScope(s), draftRequestId };
   const existing = await tx.financeSaleOrder.findFirst({
     where,
@@ -333,10 +383,13 @@ export async function createOrderDraft(
   });
   if (existing) {
     if (expectedProposalHash) throw new DomainError("RETRY_CONFLICT", 409);
-    return replay(existing, requestHash);
+    return replay(tx, s, existing, requestHash);
   }
 
-  const prepared = await prepareNewDraft(tx, s, content);
+  const prepared = await prepareNewDraft(tx, s, content, {
+    immediateSale,
+    processProfileKind,
+  });
   if (
     expectedProposalHash &&
     draftProposalHash(s, prepared) !== expectedProposalHash
@@ -349,7 +402,7 @@ export async function createOrderDraft(
         ...where,
         id,
         externalKey: `DRAFT-${id.toUpperCase()}`,
-        ...(immediateSale && { immediateSale }),
+        ...(prepared.process.kind === "direct_sale" && { immediateSale: true }),
         draftPartnerId: prepared.partnerId,
         draftRequestHash: requestHash,
         draftSnapshot: json(prepared.snapshot),
@@ -366,18 +419,19 @@ export async function createOrderDraft(
     });
     if (!committed || expectedProposalHash)
       throw new DomainError("RETRY_CONFLICT", 409);
-    return replay(committed, requestHash);
+    return replay(tx, s, committed, requestHash);
   }
+  await persistSalesOrderProcess(tx, s, id, prepared.process);
   await audit(tx, s, "sales.order_draft.created", id, {
-    ...(immediateSale && { immediateSale }),
+    ...(created.immediateSale && { immediateSale: true }),
     version: created.version,
   });
-  return draftView(created);
+  return draftView(tx, s, created);
 }
 
 export async function readOrderDraft(tx: DbTx, s: Scope, id: string) {
   await requireModule(tx, s);
-  return draftView(await findDraft(tx, s, id));
+  return draftView(tx, s, await findDraft(tx, s, id));
 }
 
 export async function patchOrderDraft(
@@ -425,7 +479,9 @@ export async function patchOrderDraft(
     schemaVersion: snapshot.schemaVersion,
     customerName: selected.name,
   };
-  if (hash(next) === hash(snapshot)) return draftView(row);
+  const process = await readSalesOrderProcess(tx, s, id);
+  if (process) await assertDraftOrderProcessProfile(tx, s, next, process.kind);
+  if (hash(next) === hash(snapshot)) return draftView(tx, s, row);
 
   const [updated] = await tx.financeSaleOrder.updateManyAndReturn({
     where: { ...draftScope(s), id, version: expectedVersion },
@@ -440,5 +496,5 @@ export async function patchOrderDraft(
   await audit(tx, s, "sales.order_draft.updated", id, {
     version: updated.version,
   });
-  return draftView(updated);
+  return draftView(tx, s, updated);
 }

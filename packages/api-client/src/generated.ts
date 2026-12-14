@@ -18381,6 +18381,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/finance/sales/process-profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/sales/process-profiles */
+        get: operations["GET__api_projects__projectId_finance_sales_process_profiles"];
+        /** /api/projects/:projectId/finance/sales/process-profiles */
+        put: operations["PUT__api_projects__projectId_finance_sales_process_profiles"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/sales/orders/{id}/process-profile/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/sales/orders/:id/process-profile/preview */
+        post: operations["POST__api_projects__projectId_finance_sales_orders__id_process_profile_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/sales/orders/{id}/process-profile/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/sales/orders/:id/process-profile/apply */
+        post: operations["POST__api_projects__projectId_finance_sales_orders__id_process_profile_apply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -126427,7 +126479,16 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    processProfileKind?: "b2b" | "prepayment" | "service" | "direct_sale";
+                    /** @enum {boolean} */
+                    confirmed?: true;
+                };
+            };
+        };
         responses: {
             /** @description Default Response */
             200: {
@@ -126984,6 +127045,8 @@ export interface operations {
                     promisedDeliveryOn?: string | null;
                     /** @enum {boolean} */
                     immediateSale?: true;
+                    /** @enum {string} */
+                    processProfileKind?: "b2b" | "prepayment" | "service" | "direct_sale";
                 };
             };
         };
@@ -127075,6 +127138,17 @@ export interface operations {
                         promisedDeliveryOn?: string | null;
                         /** @enum {boolean} */
                         immediateSale?: true;
+                        processProfile?: {
+                            /** @enum {string} */
+                            kind: "b2b" | "prepayment" | "service" | "direct_sale";
+                            label: string;
+                            configurationVersion: number;
+                            /** @enum {string} */
+                            source: "project_default" | "native_default" | "explicit";
+                            canChange: boolean;
+                            /** @enum {string} */
+                            advanceRequired?: "357.00";
+                        };
                     };
                 };
             };
@@ -127165,6 +127239,17 @@ export interface operations {
                         promisedDeliveryOn?: string | null;
                         /** @enum {boolean} */
                         immediateSale?: true;
+                        processProfile?: {
+                            /** @enum {string} */
+                            kind: "b2b" | "prepayment" | "service" | "direct_sale";
+                            label: string;
+                            configurationVersion: number;
+                            /** @enum {string} */
+                            source: "project_default" | "native_default" | "explicit";
+                            canChange: boolean;
+                            /** @enum {string} */
+                            advanceRequired?: "357.00";
+                        };
                     };
                 };
             };
@@ -127353,6 +127438,17 @@ export interface operations {
                         promisedDeliveryOn?: string | null;
                         /** @enum {boolean} */
                         immediateSale?: true;
+                        processProfile?: {
+                            /** @enum {string} */
+                            kind: "b2b" | "prepayment" | "service" | "direct_sale";
+                            label: string;
+                            configurationVersion: number;
+                            /** @enum {string} */
+                            source: "project_default" | "native_default" | "explicit";
+                            canChange: boolean;
+                            /** @enum {string} */
+                            advanceRequired?: "357.00";
+                        };
                     };
                 };
             };
@@ -127443,6 +127539,17 @@ export interface operations {
                         promisedDeliveryOn?: string | null;
                         /** @enum {boolean} */
                         immediateSale?: true;
+                        processProfile?: {
+                            /** @enum {string} */
+                            kind: "b2b" | "prepayment" | "service" | "direct_sale";
+                            label: string;
+                            configurationVersion: number;
+                            /** @enum {string} */
+                            source: "project_default" | "native_default" | "explicit";
+                            canChange: boolean;
+                            /** @enum {string} */
+                            advanceRequired?: "357.00";
+                        };
                     };
                 };
             };
@@ -127682,6 +127789,17 @@ export interface operations {
                         promisedDeliveryOn?: string | null;
                         /** @enum {boolean} */
                         immediateSale?: true;
+                        processProfile?: {
+                            /** @enum {string} */
+                            kind: "b2b" | "prepayment" | "service" | "direct_sale";
+                            label: string;
+                            configurationVersion: number;
+                            /** @enum {string} */
+                            source: "project_default" | "native_default" | "explicit";
+                            canChange: boolean;
+                            /** @enum {string} */
+                            advanceRequired?: "357.00";
+                        };
                     };
                 };
             };
@@ -127772,6 +127890,17 @@ export interface operations {
                         promisedDeliveryOn?: string | null;
                         /** @enum {boolean} */
                         immediateSale?: true;
+                        processProfile?: {
+                            /** @enum {string} */
+                            kind: "b2b" | "prepayment" | "service" | "direct_sale";
+                            label: string;
+                            configurationVersion: number;
+                            /** @enum {string} */
+                            source: "project_default" | "native_default" | "explicit";
+                            canChange: boolean;
+                            /** @enum {string} */
+                            advanceRequired?: "357.00";
+                        };
                     };
                 };
             };
@@ -192945,6 +193074,17 @@ export interface operations {
                                 };
                             }[];
                         };
+                        processProfile?: {
+                            /** @enum {string} */
+                            kind: "b2b" | "prepayment" | "service" | "direct_sale";
+                            label: string;
+                            configurationVersion: number;
+                            /** @enum {string} */
+                            source: "project_default" | "native_default" | "explicit";
+                            canChange: boolean;
+                            /** @enum {string} */
+                            advanceRequired?: "357.00";
+                        };
                     };
                 };
             };
@@ -193295,6 +193435,17 @@ export interface operations {
                                 }[];
                             } | null;
                         }[];
+                        processProfile?: {
+                            /** @enum {string} */
+                            kind: "b2b" | "prepayment" | "service" | "direct_sale";
+                            label: string;
+                            configurationVersion: number;
+                            /** @enum {string} */
+                            source: "project_default" | "native_default" | "explicit";
+                            canChange: boolean;
+                            /** @enum {string} */
+                            advanceRequired?: "357.00";
+                        };
                     };
                 };
             };
@@ -219118,6 +219269,17 @@ export interface operations {
                         };
                         /** Format: date */
                         promisedDeliveryOn?: string;
+                        processProfile?: {
+                            /** @enum {string} */
+                            kind: "b2b" | "prepayment" | "service" | "direct_sale";
+                            label: string;
+                            configurationVersion: number;
+                            /** @enum {string} */
+                            source: "project_default" | "native_default" | "explicit";
+                            canChange: boolean;
+                            /** @enum {string} */
+                            advanceRequired?: "357.00";
+                        };
                     };
                 };
             };
@@ -219211,6 +219373,17 @@ export interface operations {
                         };
                         /** Format: date */
                         promisedDeliveryOn?: string;
+                        processProfile?: {
+                            /** @enum {string} */
+                            kind: "b2b" | "prepayment" | "service" | "direct_sale";
+                            label: string;
+                            configurationVersion: number;
+                            /** @enum {string} */
+                            source: "project_default" | "native_default" | "explicit";
+                            canChange: boolean;
+                            /** @enum {string} */
+                            advanceRequired?: "357.00";
+                        };
                     };
                 };
             };
@@ -221250,6 +221423,597 @@ export interface operations {
                         canRequest: boolean;
                         canReadFinance: boolean;
                         canWriteFinance: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_sales_process_profiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        /** @enum {string} */
+                        defaultKind: "b2b" | "prepayment" | "service" | "direct_sale";
+                        profiles: {
+                            /** @enum {string} */
+                            kind: "b2b" | "prepayment" | "service" | "direct_sale";
+                            label: string;
+                            enabled: boolean;
+                            available: boolean;
+                        }[];
+                        canManage: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        /** @enum {string} */
+                        defaultKind: "b2b" | "prepayment" | "service" | "direct_sale";
+                        profiles: {
+                            /** @enum {string} */
+                            kind: "b2b" | "prepayment" | "service" | "direct_sale";
+                            label: string;
+                            enabled: boolean;
+                            available: boolean;
+                        }[];
+                        canManage: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PUT__api_projects__projectId_finance_sales_process_profiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedVersion: number;
+                    /** @enum {string} */
+                    defaultKind: "b2b" | "prepayment" | "service" | "direct_sale";
+                    profiles: {
+                        /** @enum {string} */
+                        kind: "b2b" | "prepayment" | "service" | "direct_sale";
+                        label: string;
+                        enabled: boolean;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        /** @enum {string} */
+                        defaultKind: "b2b" | "prepayment" | "service" | "direct_sale";
+                        profiles: {
+                            /** @enum {string} */
+                            kind: "b2b" | "prepayment" | "service" | "direct_sale";
+                            label: string;
+                            enabled: boolean;
+                            available: boolean;
+                        }[];
+                        canManage: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        /** @enum {string} */
+                        defaultKind: "b2b" | "prepayment" | "service" | "direct_sale";
+                        profiles: {
+                            /** @enum {string} */
+                            kind: "b2b" | "prepayment" | "service" | "direct_sale";
+                            label: string;
+                            enabled: boolean;
+                            available: boolean;
+                        }[];
+                        canManage: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_sales_orders__id_process_profile_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedVersion: number;
+                    /** @enum {string} */
+                    kind: "b2b" | "prepayment" | "service" | "direct_sale";
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        expectedVersion: number;
+                        target: {
+                            /** @enum {string} */
+                            kind: "b2b" | "prepayment" | "service" | "direct_sale";
+                            label: string;
+                            configurationVersion: number;
+                            /** @enum {string} */
+                            source: "project_default" | "native_default" | "explicit";
+                            canChange: boolean;
+                            /** @enum {string} */
+                            advanceRequired?: "357.00";
+                        };
+                        approvalHash: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        expectedVersion: number;
+                        target: {
+                            /** @enum {string} */
+                            kind: "b2b" | "prepayment" | "service" | "direct_sale";
+                            label: string;
+                            configurationVersion: number;
+                            /** @enum {string} */
+                            source: "project_default" | "native_default" | "explicit";
+                            canChange: boolean;
+                            /** @enum {string} */
+                            advanceRequired?: "357.00";
+                        };
+                        approvalHash: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_sales_orders__id_process_profile_apply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedVersion: number;
+                    /** @enum {string} */
+                    kind: "b2b" | "prepayment" | "service" | "direct_sale";
+                    approvalHash: string;
+                    /** @enum {boolean} */
+                    confirmed: true;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        kind: "b2b" | "prepayment" | "service" | "direct_sale";
+                        label: string;
+                        configurationVersion: number;
+                        /** @enum {string} */
+                        source: "project_default" | "native_default" | "explicit";
+                        canChange: boolean;
+                        /** @enum {string} */
+                        advanceRequired?: "357.00";
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        kind: "b2b" | "prepayment" | "service" | "direct_sale";
+                        label: string;
+                        configurationVersion: number;
+                        /** @enum {string} */
+                        source: "project_default" | "native_default" | "explicit";
+                        canChange: boolean;
+                        /** @enum {string} */
+                        advanceRequired?: "357.00";
                     };
                 };
             };

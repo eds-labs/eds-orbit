@@ -18,7 +18,22 @@ import { scoped } from "../../../../../packages/db/src/index.ts";
 import { DomainError } from "../../shared.ts";
 import { requireModule as requireFinance } from "./gate.ts";
 import { inModule as inFinance } from "./http.ts";
-import { READ as FINANCE_READ, WRITE as FINANCE_WRITE } from "./permissions.ts";
+import { READ as FINANCE_READ, SETTINGS as SALES_SETTINGS, WRITE as FINANCE_WRITE } from "./permissions.ts";
+import {
+  salesOfferProcessOrderInput,
+  salesOrderProcessProfile,
+  salesProcessChangeApplyInput,
+  salesProcessChangeInput,
+  salesProcessChangePreview,
+  salesProcessSettingsInput,
+  salesProcessSettingsView,
+} from "../../../../../packages/schemas/src/sales-process-profiles.ts";
+import {
+  applyProcessChange,
+  previewProcessChange,
+  readProcessSettings,
+  updateProcessSettings,
+} from "./process-profiles.ts";
 import * as sales from "./service.ts";
 import {
   salesInvoiceListQuery,
@@ -544,10 +559,17 @@ export const routes: RoutesContribution = ({ app, auth }) => {
         sales.acceptOffer(tx, s, id(p), req.body),
       ),
   );
-  app.post(b + "/sales/offers/:id/order", (req) =>
-    inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
-      sales.createOrder(tx, s, id(p)),
-    ),
+  const { $schema: _offerOrderSchema, ...offerOrderBody } = z.toJSONSchema(
+    salesOfferProcessOrderInput, { target: "draft-7", io: "input" },
+  );
+  app.post(b + "/sales/offers/:id/order", {
+    schema: { body: offerOrderBody, "x-orbit-optional-request-body": true },
+    validatorCompiler: () => (value) => ({ value }),
+  }, (req) =>
+    inFinance(auth, req, FINANCE_WRITE, (tx, s, p) => {
+      const { processProfileKind } = salesOfferProcessOrderInput.parse(req.body ?? {});
+      return sales.createOrder(tx, s, id(p), processProfileKind);
+    }),
   );
   const { $schema: _lineCatalogView, ...lineCatalogView } = z.toJSONSchema(
     salesLineCatalogView,
@@ -711,6 +733,49 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     });
     return schema;
   };
+  const processSettingsPath = b + "/sales/process-profiles";
+  app.get(processSettingsPath, {
+    config: { openApiResponse: "declared" },
+    schema: {
+      response: { 200: salesContract(salesProcessSettingsView, "output") },
+    },
+  }, (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inFinance(auth, req, FINANCE_READ, readProcessSettings, { readOnly: true });
+  });
+  app.put(processSettingsPath, {
+    config: { openApiResponse: "declared" },
+    schema: {
+      body: salesContract(salesProcessSettingsInput, "input"),
+      response: { 200: salesContract(salesProcessSettingsView, "output") },
+    },
+    validatorCompiler: () => (value) => ({ value }),
+  }, (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inFinance(auth, req, SALES_SETTINGS, (tx, s) =>
+      updateProcessSettings(tx, s, req.body),
+    );
+  });
+
+  const orderProcessPath = b + "/sales/orders/:id/process-profile";
+  for (const [action, input, output, handle] of [
+    ["preview", salesProcessChangeInput, salesProcessChangePreview, previewProcessChange],
+    ["apply", salesProcessChangeApplyInput, salesOrderProcessProfile, applyProcessChange],
+  ] as const) {
+    app.post(`${orderProcessPath}/${action}`, {
+      config: { openApiResponse: "declared" },
+      schema: {
+        body: salesContract(input, "input"),
+        response: { 200: salesContract(output, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    }, (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance<unknown>(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        handle(tx, s, id(p).toLowerCase(), req.body),
+      );
+    });
+  }
   app.post(
     b + "/sales/orders/:id/advance-request",
     {

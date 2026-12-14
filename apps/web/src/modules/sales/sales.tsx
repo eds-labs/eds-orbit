@@ -32,6 +32,7 @@ import { useShell } from "@/platform/shell/shell-context";
 import { useFinanceAccess } from "./access";
 import { SalesDirectFulfillment } from "./direct-fulfillment";
 import type { SetSnapshot } from "../../../../../packages/schemas/src/inventory-bundles";
+import { salesProcessKind } from "../../../../../packages/schemas/src/sales-process-profiles";
 import {
   OfferEditor,
   OfferRevisionPanel,
@@ -60,6 +61,10 @@ import { salesUnitError } from "./sales-position-totals";
 import { SalesWorkTabs, useSalesWork } from "./work-tabs";
 import { offerRecordHref } from "./offer-links";
 import { OfferActions, OfferStatus } from "./offer-record";
+import {
+  orderProcessChoices,
+  useSalesProcessProfiles,
+} from "./order-process-profile";
 import {
   DestinationFields,
   destinationFromForm,
@@ -370,6 +375,13 @@ function SalesOperations() {
     L = (a: string, b: string) => (de ? a : b);
   const { write } = useFinanceAccess();
   const purchasing = shell.modules.find(({ id }) => id === "purchasing");
+  const processProfiles = useSalesProcessProfiles(write);
+  const processChoices = orderProcessChoices(
+    processProfiles.data?.profiles ?? [],
+    false,
+  );
+  const explicitProcessRequired =
+    processProfiles.data?.defaultKind === "direct_sale";
   const logistics = shell.modules.find(({ id }) => id === "logistics");
   // Navigation also hides modules by the current role. Project activation is
   // enough for a Sales handoff, even when the actor cannot open the worklists.
@@ -664,9 +676,49 @@ function SalesOperations() {
                 !s.orders.some((x) => x.offerId === o.id) && (
                   <ActionForm
                     title="create-order"
-                    fields={[]}
+                    fields={
+                      processChoices.length
+                        ? [
+                            {
+                              name: "processProfileKind",
+                              label: L("Verkaufsprozess", "Sales process"),
+                              required: explicitProcessRequired,
+                              options: [
+                                {
+                                  value: "",
+                                  label: explicitProcessRequired
+                                    ? L(
+                                        "Prozessprofil wählen",
+                                        "Choose process profile",
+                                      )
+                                    : L("Automatisch", "Automatic"),
+                                },
+                                ...processChoices.map(({ kind, label }) => ({
+                                  value: kind,
+                                  label,
+                                })),
+                              ],
+                            },
+                          ]
+                        : []
+                    }
                     submit={L("Auftrag erstellen", "Create order")}
-                    onSubmit={() => act(`/offers/${o.id}/order`)}
+                    onSubmit={async (form) => {
+                      const processProfileKind = salesProcessKind.safeParse(
+                        t(form, "processProfileKind"),
+                      ).data;
+                      if (explicitProcessRequired && !processProfileKind)
+                        throw new Error(
+                          L(
+                            "Wähle ein verfügbares Auftragsprofil für dieses Angebot.",
+                            "Choose an available order profile for this offer.",
+                          ),
+                        );
+                      await act(
+                        `/offers/${o.id}/order`,
+                        processProfileKind ? { processProfileKind } : undefined,
+                      );
+                    }}
                   />
                 )}
             </article>

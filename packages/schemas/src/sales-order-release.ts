@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { salesOrderProcessProfile } from "./sales-process-profiles.ts";
 import { isErpCountryCode } from "../../module-contracts/src/countries.ts";
 import { selectedPaymentConditions } from "./payment-conditions.ts";
 import { salesBusinessType } from "./sales-customer-conditions.ts";
@@ -22,6 +23,7 @@ export const salesOrderReleaseInput = salesOrderReleasePreviewQuery.extend({
 });
 
 export const salesOrderReleasePreviewView = z.strictObject({
+  processProfile: salesOrderProcessProfile.optional(),
   expectedVersion,
   approvalHash: salesOrderReleaseApprovalHash,
   businessType: salesBusinessType,

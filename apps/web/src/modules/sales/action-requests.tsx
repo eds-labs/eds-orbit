@@ -24,6 +24,8 @@ const copy = {
     address: "Order address",
     currency: "Currency",
     version: "Draft version",
+    process: "Sales process",
+    processVersion: "Profile version",
     totals: "Totals",
     net: "Net total",
     taxAmount: "Tax amount",
@@ -74,6 +76,8 @@ const copy = {
     address: "Auftragsadresse",
     currency: "Währung",
     version: "Entwurfsversion",
+    process: "Verkaufsprozess",
+    processVersion: "Profilversion",
     totals: "Gesamtbeträge",
     net: "Nettosumme",
     taxAmount: "Steuerbetrag",
@@ -175,6 +179,14 @@ const renderer: ActionRequestRenderer = {
             </Field>
             <Field label={t.currency}>{approval.currency}</Field>
             <Field label={t.version}>{approval.draftVersion}</Field>
+            {approval.processProfile && (
+              <>
+                <Field label={t.process}>{approval.processProfile.label}</Field>
+                <Field label={t.processVersion}>
+                  {approval.processProfile.configurationVersion}
+                </Field>
+              </>
+            )}
             {approval.promisedDeliveryOn && (
               <Field label={t.requestedDate}>
                 {approval.promisedDeliveryOn}

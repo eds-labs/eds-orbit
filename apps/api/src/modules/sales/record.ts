@@ -36,6 +36,7 @@ import {
 } from "./customer-replacements.ts";
 import { offerDeliveryDetails } from "./delivery-details.ts";
 import { readSalesOrderAdvance } from "./order-advances.ts";
+import { readSalesOrderProcess } from "./process-profiles.ts";
 import { readIssuedInvoiceAdvance } from "./invoice-advances.ts";
 import { offerSnapshot, orderOutstanding } from "./service.ts";
 import {
@@ -414,6 +415,7 @@ export async function readSalesRecord(
           },
         }),
       );
+      const processProfile = await readSalesOrderProcess(tx, s, id);
       if (order.status === "draft" && !order.offerId) {
         const draft = salesOrderDraftSnapshot.safeParse(order.draftSnapshot);
         if (!draft.success)
@@ -427,6 +429,7 @@ export async function readSalesRecord(
           state: "draft",
           ...(order.immediateSale && { immediateSale: true as const }),
           revision: order.version,
+          ...(processProfile && { processProfile }),
           customerName,
           draftAddress: address,
           promisedDeliveryOn: draft.data.promisedDeliveryOn ?? undefined,
@@ -517,6 +520,7 @@ export async function readSalesRecord(
           },
         }),
         orderVersion: order.version,
+        ...(processProfile && { processProfile }),
         orderAdvance: await readSalesOrderAdvance(tx, s, id),
         ...(representativeReference && { representativeReference }),
         ...(replacements.length && { replacements }),

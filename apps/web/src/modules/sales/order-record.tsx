@@ -43,6 +43,7 @@ import type { SalesRecord } from "../../../../../packages/schemas/src/sales-reco
 import {
   salesOrderFulfillmentPlacement,
   hasSalesOrderAdvancePlacement,
+  hasSalesOrderProcessStatusPlacement,
   hasSalesOrderDocumentFlowPlacement,
   hasSalesOrderReservationPlacement,
   hasSalesOrderReplacementPlacement,
@@ -68,6 +69,11 @@ import {
   OrderAdvancePanel,
 } from "./order-advance";
 import { OrderConfirmationActions } from "./order-confirmation-actions";
+import {
+  OrderProcessActions,
+  OrderProcessStatus,
+  OrderProcessStatusFallback,
+} from "./order-process-profile";
 import {
   documentFlowSections,
   OrderDocumentFlow,
@@ -389,6 +395,8 @@ function OrderLayout({
   const hasRepresentativeReference = representative !== undefined;
   const advance = record.orderAdvance;
   const hasAdvance = advance !== undefined;
+  const process = record.processProfile;
+  const hasProcess = process !== undefined;
   const labels = copy[locale];
   const view = detail ? salesOrderDetailStudioView : salesOrderQuickStudioView;
   const standardLayout = detail
@@ -474,6 +482,8 @@ function OrderLayout({
             return payments.length > 0;
           case salesOrderStudioComponentIds.advance:
             return hasAdvance;
+          case salesOrderStudioComponentIds.processStatus:
+            return hasProcess;
           case salesOrderStudioComponentIds.revisionHistory:
             return Boolean(release && !noChargeReplacement);
           case salesOrderStudioComponentIds.reservations:
@@ -501,6 +511,7 @@ function OrderLayout({
       release,
       hasRepresentativeReference,
       hasAdvance,
+      hasProcess,
       hasReservations,
       hasFulfillment,
       hasServiceProofs,
@@ -787,6 +798,12 @@ function OrderLayout({
             );
           case salesOrderStudioComponentIds.advance:
             return advance && <OrderAdvancePanel advance={advance} />;
+          case salesOrderStudioComponentIds.processStatus:
+            return (
+              process && (
+                <OrderProcessStatus profile={process} locale={locale} />
+              )
+            );
           case salesOrderStudioComponentIds.revisionHistory:
             return <OrderRevisionHistory orderId={record.id} />;
           case salesOrderStudioComponentIds.reservations:
@@ -885,6 +902,15 @@ function OrderLayout({
             onChanged={onUpdated ?? (() => undefined)}
           />
         )}
+        {process && write && (
+          <OrderProcessActions
+            profile={process}
+            orderId={record.id}
+            expectedVersion={record.orderVersion ?? record.revision}
+            directSale={directSale}
+            onChanged={onUpdated ?? (() => undefined)}
+          />
+        )}
         {goodsFulfillment && (
           <>
             <DeliveryAssistantAction
@@ -962,6 +988,10 @@ function OrderLayout({
         !hasSalesOrderAdvancePlacement(layout, (node) =>
           studioNodeReachable(node, access),
         ) && <OrderAdvanceFallback advance={advance} />}
+      {process &&
+        !hasSalesOrderProcessStatusPlacement(layout, (node) =>
+          studioNodeReachable(node, access),
+        ) && <OrderProcessStatusFallback profile={process} locale={locale} />}
       {!hasHistoryPlacement && history}
       {replacementContent && !replacementPlacement && (
         <details className="work-stack min-w-0">

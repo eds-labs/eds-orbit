@@ -33,6 +33,7 @@ import { requireModule } from "./gate.ts";
 import { orderDestination, orderSource } from "./operations-context.ts";
 import { assertNoOrderAdvanceForAlternateFulfillment } from "./order-advances.ts";
 import { READ, WRITE } from "./permissions.ts";
+import { readSalesOrderProcess } from "./process-profiles.ts";
 import { shipmentLineQuantity } from "./set-fulfilment.ts";
 
 const tenant = ({ workspaceId, projectId }: Scope) => ({
@@ -268,6 +269,8 @@ export async function claimDirectOrder(
 }
 
 async function directSelections(tx: DbTx, scope: Scope, orderId: string) {
+  if ((await readSalesOrderProcess(tx, scope, orderId))?.kind === "service")
+    throw new IneligibleDirectOrder("mixed_order");
   const lines = await untouchedLines(tx, scope, orderId);
   const references = lines.map(({ articleId, itemId }) => {
     if (itemId) return { itemId };

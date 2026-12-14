@@ -29,6 +29,7 @@ import { PageHead, ResourceError } from "@/platform/ui/collection";
 import { EarlyPaymentDiscountFields } from "@/platform/ui/early-payment-discount";
 import { RecordWorkspace } from "@/platform/ui/record-workspace";
 import type { SalesOfferDetailMeta } from "../../../../../packages/schemas/src/sales-offer-list";
+import type { SalesProcessKind } from "../../../../../packages/schemas/src/sales-process-profiles";
 import {
   canUseSalesOfferRecordStudioLayout,
   salesOfferDetailStudioView,
@@ -40,6 +41,11 @@ import {
 } from "../../../../../packages/studio/src/sales-offer-editor";
 import { useFinanceAccess } from "./access";
 import { financePath } from "./api";
+import {
+  OrderProcessSelection,
+  orderProcessChoices,
+  useSalesProcessProfiles,
+} from "./order-process-profile";
 import {
   SalesDocumentDispatchStatus,
   SalesDocumentOutputActions,
@@ -209,11 +215,28 @@ export function OfferActions({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [createdOrder, setCreatedOrder] = useState<string>();
+  const [processKind, setProcessKind] = useState<SalesProcessKind | "">("");
+  const processProfiles = useSalesProcessProfiles(action === "order" && write);
+  const processChoices = orderProcessChoices(
+    processProfiles.data?.profiles ?? [],
+    false,
+  );
+  const explicitProcessRequired =
+    processProfiles.data?.defaultKind === "direct_sale";
+  const processPending =
+    action === "order" && !processProfiles.data && !processProfiles.error;
   const lock = useRef(false);
   const L: Localize = (de, en) => (locale === "de" ? de : en);
 
   async function submit() {
-    if (!action || lock.current || !write) return;
+    if (
+      !action ||
+      lock.current ||
+      !write ||
+      processPending ||
+      (action === "order" && explicitProcessRequired && !processKind)
+    )
+      return;
     lock.current = true;
     setError(null);
     setPending(true);
@@ -221,7 +244,7 @@ export function OfferActions({
       if (action === "order") {
         const created = await post<{ id: string }>(
           `${base}/offers/${offer.id}/order`,
-          {},
+          processKind ? { processProfileKind: processKind } : {},
         );
         setCreatedOrder(created.id);
       } else {
@@ -234,10 +257,15 @@ export function OfferActions({
       setError(
         known
           ? L(...known)
-          : L(
-              "Die Aktion konnte nicht abgeschlossen werden. Prüfe die Fassung oder versuche es erneut.",
-              "The action could not be completed. Review the revision or try again.",
-            ),
+          : issue instanceof ApiError && issue.code.startsWith("SALES_PROCESS_")
+            ? L(
+                "Dieses Prozessprofil ist für die Angebotspositionen oder in diesem Projekt nicht verfügbar.",
+                "This process profile is not available for the offer lines or in this project.",
+              )
+            : L(
+                "Die Aktion konnte nicht abgeschlossen werden. Prüfe die Fassung oder versuche es erneut.",
+                "The action could not be completed. Review the revision or try again.",
+              ),
       );
     } finally {
       lock.current = false;
@@ -267,6 +295,7 @@ export function OfferActions({
             variant={command === "reject" ? "outline" : "default"}
             onClick={() => {
               setError(null);
+              setProcessKind("");
               setAction(command);
             }}
           >
@@ -288,11 +317,34 @@ export function OfferActions({
             if (!pending) setAction(null);
           }}
         >
+          {action === "order" && processChoices.length > 0 && (
+            <OrderProcessSelection
+              choices={processChoices}
+              value={processKind}
+              onChange={setProcessKind}
+              disabled={pending}
+              automatic={!explicitProcessRequired}
+            />
+          )}
+          {action === "order" &&
+            explicitProcessRequired &&
+            !processChoices.length && (
+              <Alert>
+                {L(
+                  "Für dieses Angebot ist kein aktives Auftragsprofil verfügbar.",
+                  "No active order profile is available for this offer.",
+                )}
+              </Alert>
+            )}
           {error && <Alert kind="error">{error}</Alert>}
           <div className="settings-actions flex-wrap">
             <Button
               type="button"
-              disabled={pending}
+              disabled={
+                pending ||
+                processPending ||
+                (action === "order" && explicitProcessRequired && !processKind)
+              }
               onClick={() => void submit()}
             >
               {L("Bestätigen", "Confirm")}

@@ -9,6 +9,7 @@ import {
   salesQuantityValue,
 } from "./sales-line.ts";
 import { salesOrderDraftInput } from "./sales-order-draft.ts";
+import { salesOrderProcessProfile } from "./sales-process-profiles.ts";
 
 const uuid = z.uuid().toLowerCase();
 export const salesMcpProposalLimit = 25;
@@ -21,6 +22,7 @@ export const salesMcpDraftApproval = z.strictObject({
   ...commonApproval,
   kind: z.literal("order_draft"),
   draftVersion: z.literal(1),
+  processProfile: salesOrderProcessProfile.optional(),
   customerId: uuid,
   customerName: z.string(),
   address: salesOrderDraftInput.shape.address,

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { salesOrderProcessProfile, salesProcessKind } from "./sales-process-profiles.ts";
 import { isErpCountryCode } from "../../module-contracts/src/countries.ts";
 import { bomQuery, setSnapshot } from "./inventory-bundles.ts";
 import {
@@ -97,6 +98,7 @@ const draftFields = z.strictObject({
 });
 
 export const salesOrderDraftInput = draftFields.extend({
+  processProfileKind: salesProcessKind.optional(),
   id: z.uuid().describe("Project-scoped key for replaying this create request"),
   immediateSale: z.literal(true).optional(),
 });
@@ -115,6 +117,7 @@ export const salesOrderDraftSnapshot = draftFields.extend({
 });
 
 export const salesOrderDraftView = draftFields.extend({
+  processProfile: salesOrderProcessProfile.optional(),
   lines: draftLines(projectedLine),
   id: z.uuid(),
   reference: z.string(),
