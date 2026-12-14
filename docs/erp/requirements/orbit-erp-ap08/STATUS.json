@@ -2,8 +2,8 @@
   "schema_version": 1,
   "package": "orbit-erp-ap08",
   "baseline_sha": "799b5db33c5faaab2be438f1d12993ca8eecf4a7",
-  "updated_at": "2026-12-14T16:06:36+01:00",
-  "current_task": "AP08.24",
+  "updated_at": "2026-12-14T16:31:35+01:00",
+  "current_task": "AP08.33",
   "overall_status": "IN_PROGRESS",
   "tasks": [
     {
@@ -208,11 +208,11 @@
     },
     {
       "id": "AP08.24",
-      "status": "TODO",
-      "implementation_commit": null,
-      "evidence_file": null,
+      "status": "DONE",
+      "implementation_commit": "3acee09fe9089c7c130b562b2bf0f6b5551389f4",
+      "evidence_file": "evidence/AP08.24.md",
       "blocker": null,
-      "reviewed_at": null
+      "reviewed_at": "2026-12-14T16:31:35+01:00"
     },
     {
       "id": "AP08.25",
@@ -371,7 +371,7 @@
       "status": "BLOCKED",
       "implementation_commit": null,
       "evidence_file": "evidence/AP08.44.md",
-      "blocker": "AP08.24 und AP08.33 fehlen und warten auf die Finance-Freigabe in AP08.23. Zusätzlich fehlt der freigegebene versionierte Abnahmevertrag des fachlichen Quellmoduls für Meilenstein, Kundenauftrag, Betrag, Währung und Leistungsperiode.",
+      "blocker": "AP08.33 fehlt. Für die Meilensteinabrechnung fehlt zudem der freigegebene versionierte Abnahmevertrag des fachlichen Quellmoduls für Meilenstein, Kundenauftrag, Betrag, Währung und Leistungsperiode.",
       "reviewed_at": "2026-12-14T13:38:39+01:00"
     },
     {
