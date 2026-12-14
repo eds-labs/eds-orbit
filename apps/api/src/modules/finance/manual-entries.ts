@@ -14,6 +14,7 @@ import { systemAccounts } from "./ledger/accounts.ts";
 import { postEntry } from "./ledger/post.ts";
 import { postingLines, type PostingInput, type Rate } from "./ledger/posting.ts";
 import { CURRENCY_DECIMALS, parseAmount } from "./money.ts";
+import { assertNewF06TestBankPosting } from "./order-advances-profile.ts";
 import { readFinanceSettings } from "./settings.ts";
 
 // Entries a person posts without a document (spec §7): owner contributions
@@ -164,6 +165,9 @@ export async function postManualEntry(
     rate,
     CURRENCY_DECIMALS[settings.baseCurrency],
   );
+  await assertNewF06TestBankPosting(tx, scope, {
+    memo: input.memo, kind: input.kind, valueDate: input.date, lines,
+  });
   const entry = await postEntry(tx, scope, {
     kind: input.kind,
     entryDate: input.date,

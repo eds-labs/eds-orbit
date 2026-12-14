@@ -6399,3 +6399,73 @@ model StudioOrganizationTemplate {
 
   @@index([workspaceId, createdAt], map: "StudioOrganizationTemplate_workspace_idx")
 }
+
+/// Retained native Sales request for a commercial order revision.
+model SalesAdvanceRequest {
+  id               String   @id @db.Uuid
+  workspaceId      String   @db.Uuid
+  projectId        String   @db.Uuid
+  orderId          String   @db.Uuid
+  orderVersion     Int
+  partnerId        String   @db.Uuid
+  currency         String
+  requiredMicros   BigInt
+  orderGrossMicros BigInt
+  profileVersion   String
+  createdBy        String
+  createdAt        DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, id], map: "sales_advance_request_scope_key")
+  @@unique([workspaceId, projectId, orderId, orderVersion], map: "sales_advance_request_revision_key")
+}
+
+/// Immutable Finance evidence and test document for a confirmed bank movement.
+model FinanceAdvanceReceipt {
+  id               String   @id @db.Uuid
+  workspaceId      String   @db.Uuid
+  projectId        String   @db.Uuid
+  originRequestId  String   @db.Uuid
+  partnerId        String   @db.Uuid
+  bankAccountId    String   @db.Uuid
+  sourceReference  String
+  valueDate        DateTime @db.Date
+  grossMicros      BigInt
+  netMicros        BigInt
+  taxMicros        BigInt
+  journalEntryId   String   @db.Uuid
+  profileVersion   String
+  documentNumber   String
+  pdf              Bytes
+  sha256           String
+  confirmationHash String
+  createdBy        String
+  createdAt        DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, id], map: "finance_advance_receipt_scope_key")
+  @@unique([workspaceId, projectId, bankAccountId, sourceReference], map: "finance_advance_receipt_source_key")
+  @@unique([workspaceId, projectId, journalEntryId], map: "finance_advance_receipt_journal_key")
+  @@unique([workspaceId, projectId, documentNumber], map: "finance_advance_receipt_document_key")
+  @@index([workspaceId, projectId, partnerId], map: "finance_advance_receipt_partner_idx")
+}
+
+/// Append-only assignment and bank reversal history. Sequence is per receipt.
+model FinanceAdvanceAction {
+  id                String   @id @db.Uuid
+  workspaceId       String   @db.Uuid
+  projectId         String   @db.Uuid
+  receiptId         String   @db.Uuid
+  sequence          Int
+  requestId         String?  @db.Uuid
+  kind              String
+  requestKey        String   @db.Uuid
+  requestHash       String
+  journalEntryId    String?  @db.Uuid
+  reversalReference String?
+  createdBy         String
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, receiptId, sequence], map: "finance_advance_action_sequence_key")
+  @@unique([workspaceId, projectId, requestKey], map: "finance_advance_action_request_key")
+  @@unique([workspaceId, projectId, reversalReference], map: "finance_advance_action_reversal_key")
+  @@index([workspaceId, projectId, requestId], map: "finance_advance_action_order_idx")
+}

@@ -35,6 +35,7 @@ import { assertDocumentShippingDestination } from "./document-addresses.ts";
 import { physicalLine } from "./set-fulfilment.ts";
 import { compareSalesQuantities } from "../../../../../packages/module-contracts/src/sales-quantities.ts";
 import { requireModule } from "./gate.ts";
+import { assertOrderAdvanceDelivery } from "./order-advances.ts";
 import {
   readOrderSource,
   regulatoryItems,
@@ -425,6 +426,15 @@ export async function bookConsolidatedDelivery(
     throw new DomainError("DELIVERY_PREVIEW_CHANGED", 409);
   if (plans.some(({ order }) => order.version >= 2_147_483_647))
     throw new DomainError("ORDER_VERSION_CONFLICT", 409);
+
+  for (const { order, selected } of plans)
+    await assertOrderAdvanceDelivery(
+      tx,
+      s,
+      order,
+      destination,
+      selected.every(({ line }) => physicalLine(line)),
+    );
 
   const prefix = reservationReceiptKeys(externalKey).prefix + "consolidated:";
   for (const { order, reservations } of plans)

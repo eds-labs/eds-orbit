@@ -17,6 +17,8 @@ export const financeModule: ServerModule = {
   tables: [
     "FinanceDocumentHandoff",
     "FinancePaymentNotice",
+    "FinanceAdvanceReceipt",
+    "FinanceAdvanceAction",
     "FinancePaymentCondition",
     "FinancePartyNumber",
     "FinancePartyNumberCounter",

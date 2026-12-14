@@ -13,7 +13,9 @@ import { documentOutputRoutes } from "./document-output-routes.ts";
 import { resolveSalesEmailAttachment } from "./document-dispatch.ts";
 import { salesReadTools } from "./mcp-tools.ts";
 import { salesMcpProposals } from "./mcp-proposals.ts";
+import { salesAdvanceRequest } from "./order-advances.ts";
 export const salesContributions: ModuleContributions = {
+  salesAdvanceRequest,
   representativeInvoiceSource,
   representativeEventOrders,
   unavailableCode: "SALES_DISABLED",

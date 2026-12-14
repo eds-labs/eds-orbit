@@ -31,6 +31,7 @@ import {
 } from "../inventory/contract.ts";
 import { requireModule } from "./gate.ts";
 import { orderDestination, orderSource } from "./operations-context.ts";
+import { assertNoOrderAdvanceForAlternateFulfillment } from "./order-advances.ts";
 import { READ, WRITE } from "./permissions.ts";
 import { shipmentLineQuantity } from "./set-fulfilment.ts";
 
@@ -151,6 +152,7 @@ export async function assertDirectOrderPartnerMayCommit(
 ) {
   const order = await directOrder(tx, scope, orderId);
   requireReleased(order);
+  await assertNoOrderAdvanceForAlternateFulfillment(tx, scope, order.id);
   await requireDirectCompany(tx, scope, order);
 }
 
@@ -231,6 +233,7 @@ export async function claimDirectOrder(
     throw new DomainError("ORDER_DIRECT_FULFILLMENT", 409);
   if (order.status !== "open")
     throw new DomainError("ORDER_NOT_ELIGIBLE_FOR_DIRECT_FULFILLMENT", 409);
+  await assertNoOrderAdvanceForAlternateFulfillment(tx, scope, order.id);
   const { companyId, snapshot } = await requireDirectCompany(tx, scope, order);
   const destination = await directDestination(tx, scope, order, snapshot);
   if (
@@ -414,6 +417,7 @@ export async function completeDirectOrder(
   requireReleased(order);
   if (!order.directFulfillment || order.status !== "open")
     throw new DomainError("ORDER_NOT_ELIGIBLE_FOR_DIRECT_FULFILLMENT", 409);
+  await assertNoOrderAdvanceForAlternateFulfillment(tx, scope, order.id);
   const destination = await orderDestination(tx, scope, order);
   if (
     destination?.kind !== "delivery" ||

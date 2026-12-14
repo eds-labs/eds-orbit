@@ -42,6 +42,7 @@ import {
 import type { SalesRecord } from "../../../../../packages/schemas/src/sales-record";
 import {
   salesOrderFulfillmentPlacement,
+  hasSalesOrderAdvancePlacement,
   hasSalesOrderDocumentFlowPlacement,
   hasSalesOrderReservationPlacement,
   hasSalesOrderReplacementPlacement,
@@ -61,6 +62,11 @@ import { financePath, orderDraftHref, salesOrdersResume } from "./api";
 import { DeliveryDetailsReadout, deliveryFields } from "./delivery-details";
 import { DocumentAddressDetails } from "./document-address-fields";
 import { walkStudioNodes } from "../../../../../packages/studio/src/layout";
+import {
+  OrderAdvanceActions,
+  OrderAdvanceFallback,
+  OrderAdvancePanel,
+} from "./order-advance";
 import { OrderConfirmationActions } from "./order-confirmation-actions";
 import {
   documentFlowSections,
@@ -381,6 +387,8 @@ function OrderLayout({
   const release = record.release;
   const representative = record.representativeReference;
   const hasRepresentativeReference = representative !== undefined;
+  const advance = record.orderAdvance;
+  const hasAdvance = advance !== undefined;
   const labels = copy[locale];
   const view = detail ? salesOrderDetailStudioView : salesOrderQuickStudioView;
   const standardLayout = detail
@@ -464,6 +472,8 @@ function OrderLayout({
             return hasReplacements;
           case salesOrderStudioComponentIds.payments:
             return payments.length > 0;
+          case salesOrderStudioComponentIds.advance:
+            return hasAdvance;
           case salesOrderStudioComponentIds.revisionHistory:
             return Boolean(release && !noChargeReplacement);
           case salesOrderStudioComponentIds.reservations:
@@ -490,6 +500,7 @@ function OrderLayout({
       financeRead,
       release,
       hasRepresentativeReference,
+      hasAdvance,
       hasReservations,
       hasFulfillment,
       hasServiceProofs,
@@ -774,6 +785,8 @@ function OrderLayout({
             return (
               <OrderDocuments documents={payments} locale={locale} payment />
             );
+          case salesOrderStudioComponentIds.advance:
+            return advance && <OrderAdvancePanel advance={advance} />;
           case salesOrderStudioComponentIds.revisionHistory:
             return <OrderRevisionHistory orderId={record.id} />;
           case salesOrderStudioComponentIds.reservations:
@@ -863,6 +876,15 @@ function OrderLayout({
             </>
           )
         )}
+        {advance && (
+          <OrderAdvanceActions
+            key={`${project.id}:${record.id}`}
+            advance={advance}
+            orderId={record.id}
+            orderVersion={record.orderVersion}
+            onChanged={onUpdated ?? (() => undefined)}
+          />
+        )}
         {goodsFulfillment && (
           <>
             <DeliveryAssistantAction
@@ -936,6 +958,10 @@ function OrderLayout({
             initialOpen={detail && params.get("studioSection") === section}
           />
         ))}
+      {advance &&
+        !hasSalesOrderAdvancePlacement(layout, (node) =>
+          studioNodeReachable(node, access),
+        ) && <OrderAdvanceFallback advance={advance} />}
       {!hasHistoryPlacement && history}
       {replacementContent && !replacementPlacement && (
         <details className="work-stack min-w-0">

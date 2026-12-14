@@ -10,6 +10,7 @@ import { audit, DomainError, hash } from "../../shared.ts";
 import { bookDelivery, previewDelivery } from "./delivery-assistant.ts";
 import { requireModule } from "./gate.ts";
 import { createImmediateSaleInvoiceDraft } from "./invoice-drafts.ts";
+import { assertNoOrderAdvanceForAlternateFulfillment } from "./order-advances.ts";
 import { previewOrderRelease, releaseOrderDraft } from "./release-order.ts";
 import { recordServiceProof } from "./service-proofs.ts";
 import { orderView } from "./service.ts";
@@ -117,6 +118,7 @@ export async function bookImmediateSale(
       throw new DomainError("RETRY_CONFLICT", 409);
     return bookedView(tx, s, replay);
   }
+  await assertNoOrderAdvanceForAlternateFulfillment(tx, s, orderId);
   if (order.status !== "draft")
     throw new DomainError("SALES_IMMEDIATE_SALE_ORDER_UNAVAILABLE", 409);
   if (order.version !== input.expectedVersion)

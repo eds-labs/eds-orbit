@@ -117,6 +117,11 @@ import {
   salesRecordView,
 } from "../../../../../packages/schemas/src/sales-record.ts";
 import { readSalesRecord } from "./record.ts";
+import { createSalesOrderAdvanceRequest } from "./order-advances.ts";
+import {
+  salesAdvanceRequestInput,
+  salesOrderAdvanceView,
+} from "../../../../../packages/schemas/src/sales-order-advance.ts";
 import {
   salesCockpitQuery,
   salesCockpitView,
@@ -706,6 +711,28 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     });
     return schema;
   };
+  app.post(
+    b + "/sales/orders/:id/advance-request",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        body: salesContract(salesAdvanceRequestInput, "input"),
+        response: { 200: salesContract(salesOrderAdvanceView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        createSalesOrderAdvanceRequest(
+          tx,
+          s,
+          z.uuid().toLowerCase().parse(id(p)),
+          req.body,
+        ),
+      );
+    },
+  );
   app.get(
     b + "/sales/orders/:id/document-flow",
     {

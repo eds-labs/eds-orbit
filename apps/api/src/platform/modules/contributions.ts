@@ -6,6 +6,7 @@ import type { TeamSource } from "../analytics/team-report.ts";
 import type { ZodObject } from "zod";
 import type { AnalyticsSummaryContribution } from "../analytics/summary.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import type { SalesAdvanceRequestRef } from "../../../../../packages/schemas/src/sales-order-advance.ts";
 import type { SalesRepresentativeReference } from "../../../../../packages/schemas/src/sales-record.ts";
 import type {
   RepresentativeEventReceiptView,
@@ -108,6 +109,12 @@ export type RepresentativeNativeSource =
     };
 
 export type ModuleContributions = {
+  salesAdvanceRequest?: (
+    tx: DbTx, scope: Scope, requestId: string,
+  ) => Promise<SalesAdvanceRequestRef | null>;
+  financeAdvanceBalance?: (
+    tx: DbTx, scope: Scope, request: SalesAdvanceRequestRef,
+  ) => Promise<{ effectiveMicros: bigint; availableMicros: bigint } | null>;
   productRecallTask?: (tx: DbTx, scope: Scope, originPath: string) => Promise<{ id: string }>;
   productRecallTrace?: (tx: DbTx, scope: Scope, articleIds: string[]) => Promise<RecallTrace>;
   businessPartnerExtension?: BusinessPartnerExtension;
@@ -1602,6 +1609,14 @@ export function registeredProductRecallTask() {
 
 export function registeredProductRecallTrace(owner: string) {
   return current().byModule.get(owner)?.productRecallTrace;
+}
+
+export function registeredSalesAdvanceRequest() {
+  return current().byModule.get("sales")?.salesAdvanceRequest;
+}
+
+export function registeredFinanceAdvanceBalance() {
+  return current().byModule.get("finance")?.financeAdvanceBalance;
 }
 
 export function registeredRepresentativesContract() {

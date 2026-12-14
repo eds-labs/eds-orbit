@@ -25,7 +25,8 @@ const enabled = Boolean(
 // Populated isolation and restricted-grant fixtures live in sales-operations and customer-shipping integration suites.
 // HR reader policies and immutable records need domain fixtures instead of generic CRUD seeds.
 const REPRESENTATIVES_TABLES = ["RepresentativeAssignmentRevision", "RepresentativeEventReceipt"];
-const OPERATIONS_TABLES = [...REPRESENTATIVES_TABLES,"FinanceRefundIntent","FinanceRefundEvent","LogisticsReturnReplacement","LogisticsReturnDisposition","LogisticsReturnDispositionLine","LogisticsReturnLine","LogisticsReturnReceipt","LogisticsReturnReceiptLine","SalesInvoiceCorrection","SalesInvoiceAllocation","SalesInvoiceDraft","SalesInvoiceSourceFinding","SalesImmediateSale","SalesServiceProof","SalesDeliverySource","SalesOrderRevision","SalesOrderConfirmation","FinanceDocumentHandoff","FinanceShipment","FinanceTrackingEvent","FinanceReturnCase","CustomerPortalMember","CustomerPortalGrant","FinancePaymentNotice","FinanceIssuerRelease", "FinanceSaleOffer", "FinanceStockItem", "FinanceSaleOrder", "FinanceSaleLine", "FinanceStockMovement", "FinanceDelivery", "FinanceIssuedInvoice", "FinanceContract", "FinanceContractRevision", "FinanceSubscription", "FinanceLicenseSeat", "FinanceSubscriptionPeriod", "WorkHrGrant", "WorkEmployee", "WorkAttendance", "WorkTimeCorrection", "WorkAbsence", "WorkEquipment", "WorkEquipmentEvent", "WorkInstructionRevision", "WorkQualityCheck", "WorkQualityMeasure"];
+const ADVANCE_TABLES = ["SalesAdvanceRequest", "FinanceAdvanceReceipt", "FinanceAdvanceAction"];
+const OPERATIONS_TABLES = [...REPRESENTATIVES_TABLES, ...ADVANCE_TABLES,"FinanceRefundIntent","FinanceRefundEvent","LogisticsReturnReplacement","LogisticsReturnDisposition","LogisticsReturnDispositionLine","LogisticsReturnLine","LogisticsReturnReceipt","LogisticsReturnReceiptLine","SalesInvoiceCorrection","SalesInvoiceAllocation","SalesInvoiceDraft","SalesInvoiceSourceFinding","SalesImmediateSale","SalesServiceProof","SalesDeliverySource","SalesOrderRevision","SalesOrderConfirmation","FinanceDocumentHandoff","FinanceShipment","FinanceTrackingEvent","FinanceReturnCase","CustomerPortalMember","CustomerPortalGrant","FinancePaymentNotice","FinanceIssuerRelease", "FinanceSaleOffer", "FinanceStockItem", "FinanceSaleOrder", "FinanceSaleLine", "FinanceStockMovement", "FinanceDelivery", "FinanceIssuedInvoice", "FinanceContract", "FinanceContractRevision", "FinanceSubscription", "FinanceLicenseSeat", "FinanceSubscriptionPeriod", "WorkHrGrant", "WorkEmployee", "WorkAttendance", "WorkTimeCorrection", "WorkAbsence", "WorkEquipment", "WorkEquipmentEvent", "WorkInstructionRevision", "WorkQualityCheck", "WorkQualityMeasure"];
 // AP02 records are populated by their contract-specific HTTP fixtures.
 const AP02_TABLES = [
   "CrmPartnerNote", "CrmPartnerTaxIdentifiers",
@@ -2458,8 +2459,8 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
     }
   });
 
-  it("grants the business role read and append access to Representatives records", async () => {
-    for (const name of REPRESENTATIVES_TABLES) {
+  it("grants the business role read and append access to Representatives and order advance records", async () => {
+    for (const name of [...REPRESENTATIVES_TABLES, ...ADVANCE_TABLES]) {
       const table = tables.find((row) => row.relname === name)!;
       expect({ name, grants: [table.select, table.insert, table.update, table.delete] })
         .toEqual({ name, grants: [true, true, false, false] });

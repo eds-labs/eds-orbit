@@ -3,6 +3,7 @@ import {financePartnerExtension} from "./partner-extension.ts";
 import { financeTeamSource } from "./reports.ts";
 import type { ModuleContributions } from "../../platform/modules/contributions.ts";
 import { financeAttention } from "./attention.ts";
+import { financeAdvanceBalance } from "./order-advances.ts";
 import { financeFxSync } from "./fx.ts";
 import { runFinanceExtraction } from "./extraction/extract.ts";
 import { financeSwitchedOn } from "./gate.ts";
@@ -17,6 +18,7 @@ import { financeTools } from "./tools.ts";
 /** What the finance module plugs into the platform; later tasks add to it. */
 export const financeContributions: ModuleContributions = {
   representativePaymentSource,
+  financeAdvanceBalance,
  businessPartnerExtension: financePartnerExtension,
   teamSource: financeTeamSource,
   available: financeSwitchedOn,

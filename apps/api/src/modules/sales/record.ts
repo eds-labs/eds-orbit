@@ -35,6 +35,7 @@ import {
   readCustomerReplacementOrderReferences,
 } from "./customer-replacements.ts";
 import { offerDeliveryDetails } from "./delivery-details.ts";
+import { readSalesOrderAdvance } from "./order-advances.ts";
 import { offerSnapshot, orderOutstanding } from "./service.ts";
 import {
   canRecordServiceLine,
@@ -515,6 +516,7 @@ export async function readSalesRecord(
           },
         }),
         orderVersion: order.version,
+        orderAdvance: await readSalesOrderAdvance(tx, s, id),
         ...(representativeReference && { representativeReference }),
         ...(replacements.length && { replacements }),
         ...(order.noChargeReplacement && { noChargeReplacement: true as const }),

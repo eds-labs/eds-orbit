@@ -4,6 +4,12 @@ import { partnerReferences, createCounterparty } from "../crm/contract.ts";
 import { withModuleRecovery } from "../../platform/modules/recovery.ts";
 import { z } from "zod";
 import {
+  financeAdvanceActionInput,
+  financeAdvanceDetailView,
+  financeAdvanceReceiptInput,
+  financeAdvanceReceiptView,
+} from "../../../../../packages/schemas/src/sales-order-advance.ts";
+import {
   financeRefundActionReceipt,
   financeRefundApproveInput,
   financeRefundContext,
@@ -74,6 +80,12 @@ import { bindMailbox, unbindMailbox } from "./mailboxes.ts";
 import { postManualEntry } from "./manual-entries.ts";
 import { listFinancePartnerHistory } from "./partner-history.ts";
 import { financePartnerTurnover } from "./partner-turnover.ts";
+import {
+  actOnFinanceAdvanceReceipt,
+  confirmFinanceAdvanceReceipt,
+  financeAdvanceDetail,
+  readFinanceAdvanceReceiptPdf,
+} from "./order-advances.ts";
 import { recordPayment, voidPayment } from "./payments.ts";
 import {
   approveFinanceRefund,
@@ -666,6 +678,11 @@ export const financeRoutes: RoutesContribution = ({ app, auth }) => {
       // A reversal answers FINANCE_REVERSAL_NOT_REVERSIBLE from the service.
       if (entry.kind !== "reversal" && entry.sourceType !== "manual")
         throw new DomainError("FINANCE_USE_VOID", 409);
+      const advance = await tx.financeAdvanceReceipt.findFirst({
+        where: { workspaceId: scope.workspaceId, projectId: scope.projectId, journalEntryId: id },
+        select: { id: true },
+      });
+      if (advance) throw new DomainError("FINANCE_USE_VOID", 409);
       return reverseEntry(tx, scope, id, input.reason, input.date);
     }),
   );
@@ -812,6 +829,98 @@ export const financeRoutes: RoutesContribution = ({ app, auth }) => {
     inFinance(auth, req, FINANCE_WRITE, (tx, scope, p) =>
       voidPayment(tx, scope, idOf(p), req.body as never),
     ),
+  );
+
+  const advanceRoutes = `${BASE}/order-advances/:requestId`;
+  const advanceParams = z.object({ projectId: recordId, requestId: recordId });
+  const advanceReceiptParams = advanceParams.extend({ receiptId: recordId });
+  app.get(
+    advanceRoutes,
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        params: schema(advanceParams, "input"),
+        response: { 200: schema(financeAdvanceDetailView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, scope, params) => {
+        const { requestId } = advanceParams.parse(params);
+        return financeAdvanceDetail(tx, scope, requestId.toLowerCase());
+      });
+    },
+  );
+  app.post(
+    `${advanceRoutes}/receipts`,
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        params: schema(advanceParams, "input"),
+        body: schema(financeAdvanceReceiptInput, "input"),
+        response: { 200: schema(financeAdvanceReceiptView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, scope, params) => {
+        const { requestId } = advanceParams.parse(params);
+        return confirmFinanceAdvanceReceipt(tx, scope, requestId.toLowerCase(), req.body);
+      });
+    },
+  );
+  app.post(
+    `${advanceRoutes}/receipts/:receiptId/actions`,
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        params: schema(advanceReceiptParams, "input"),
+        body: schema(financeAdvanceActionInput, "input"),
+        response: { 200: schema(financeAdvanceReceiptView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, scope, params) => {
+        const { requestId, receiptId } = advanceReceiptParams.parse(params);
+        return actOnFinanceAdvanceReceipt(
+          tx, scope, requestId.toLowerCase(), receiptId.toLowerCase(), req.body,
+        );
+      });
+    },
+  );
+  app.get(
+    `${advanceRoutes}/receipts/:receiptId/pdf`,
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        params: schema(advanceReceiptParams, "input"),
+        produces: ["application/pdf"],
+        response: { 200: { type: "string", format: "binary" } },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    async (req, reply) => {
+      const params = req.params as Params;
+      const scope = await scopeFor(auth, req, params.projectId, FINANCE_READ);
+      const { requestId, receiptId } = advanceReceiptParams.parse(params);
+      const { pdf, documentNumber, sha256 } = await scoped(scope.workspaceId, scope.projectId, async (tx) => {
+        await requireFinance(tx, scope);
+        return readFinanceAdvanceReceiptPdf(tx, scope, requestId.toLowerCase(), receiptId.toLowerCase());
+      });
+      return reply
+        .header("Content-Type", "application/pdf")
+        .header("Content-Length", String(pdf.byteLength))
+        .header("Content-Disposition", contentDisposition("attachment", `${documentNumber}.pdf`))
+        .header("X-Content-Type-Options", "nosniff")
+        .header("Content-Security-Policy", "default-src 'none'; sandbox")
+        .header("Cache-Control", "private, no-store")
+        .header("ETag", `"${sha256}"`)
+        .send(pdf);
+    },
   );
 
   // Master data. Accounts are the owner's; the rest is finance.write.

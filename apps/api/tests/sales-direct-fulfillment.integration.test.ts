@@ -8,6 +8,8 @@ import {
   patchArticle,
 } from "../src/modules/inventory/articles.ts";
 import * as sales from "../src/modules/sales/contract.ts";
+import { createSalesOrderAdvanceRequest } from "../src/modules/sales/order-advances.ts";
+import { recordServiceProof } from "../src/modules/sales/service-proofs.ts";
 import { changeOrderDestination } from "../src/modules/sales/service.ts";
 import { saveCompanyData } from "../src/platform/management/company-data.ts";
 import { shippingFixture } from "./fixtures/customer-shipping.ts";
@@ -377,6 +379,77 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           }),
         ),
       ).rejects.toThrow("ORDER_DIRECT_FULFILLMENT");
+    });
+    it("keeps mixed goods and service orders outside the F06 pilot", async () => {
+      vi.stubEnv("ORBIT_F06_ADVANCES_PROJECT_ID", fixture.projectId);
+      try {
+        const order = await newOrder([
+          { quantity: 1, unitNet: "1000.00" },
+          { itemId: undefined, description: "Synthetic service" },
+        ]);
+        await expect(
+          fixture.run((tx, scope) =>
+            createSalesOrderAdvanceRequest(tx, scope, order.id, {
+              expectedVersion: order.version,
+              required: "357.00",
+            }),
+          ),
+        ).rejects.toMatchObject({ code: "SALES_ADVANCE_ORDER_INELIGIBLE" });
+        expect(
+          await fixture.run((tx) =>
+            tx.salesAdvanceRequest.count({ where: { orderId: order.id } }),
+          ),
+        ).toBe(0);
+      } finally {
+        vi.stubEnv("ORBIT_F06_ADVANCES_PROJECT_ID", undefined);
+      }
+    });
+
+    it("keeps an F06 request out of direct fulfillment and service proof after the test profile is disabled", async () => {
+      vi.stubEnv("ORBIT_F06_ADVANCES_PROJECT_ID", fixture.projectId);
+      const order = await newOrder([{ quantity: 1, unitNet: "1000.00" }]);
+      const payload = { expectedVersion: order.version, required: "357.00" };
+      const request = await fixture.run((tx, scope) =>
+        createSalesOrderAdvanceRequest(tx, scope, order.id, payload),
+      );
+      expect(request).toMatchObject({
+        request: { orderVersion: order.orderRevision, required: "357.00" },
+      });
+      vi.stubEnv("ORBIT_F06_ADVANCES_PROJECT_ID", undefined);
+
+      await expect(
+        fixture.run((tx, scope) =>
+          sales.claimDirectOrder(tx, scope, order.id, order.version),
+        ),
+      ).rejects.toMatchObject({
+        code: "SALES_ADVANCE_FULFILLMENT_UNAVAILABLE",
+      });
+      await expect(
+        fixture.run((tx, scope) =>
+          sales.assertDirectOrderPartnerMayCommit(tx, scope, order.id),
+        ),
+      ).rejects.toMatchObject({
+        code: "SALES_ADVANCE_FULFILLMENT_UNAVAILABLE",
+      });
+      await expect(
+        fixture.run((tx, scope) =>
+          recordServiceProof(tx, scope, order.id, {
+            requestId: randomUUID(),
+            lineId: order.lines[0]!.id,
+            quantity: 1,
+            performedOn: "2026-03-06",
+          }),
+        ),
+      ).rejects.toMatchObject({
+        code: "SALES_ADVANCE_FULFILLMENT_UNAVAILABLE",
+      });
+      expect(
+        await fixture.run((tx, scope) => sales.orderView(tx, scope, order.id)),
+      ).toMatchObject({
+        directFulfillment: false,
+        version: order.version,
+        deliveries: [],
+      });
     });
   },
 );

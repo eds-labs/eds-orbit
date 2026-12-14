@@ -105,6 +105,30 @@ function failureMessage(error: unknown, L: L) {
       "Der Auftrag hat keine offene Liefermenge mehr.",
       "The order no longer has an outstanding delivery quantity.",
     );
+  if (code === "SALES_ADVANCE_HELD") {
+    return L(
+      "Die Anzahlung ist noch nicht ausreichend zugeordnet. Die Lieferung bleibt gesperrt.",
+      "The assigned advance is still below the required amount. Delivery remains blocked.",
+    );
+  }
+  if (code === "SALES_ADVANCE_REVISION_CHANGED") {
+    return L(
+      "Der Auftrag wurde geändert. Erneuere die Anzahlungsanforderung vor der Lieferung.",
+      "The order changed. Renew the advance request before delivery.",
+    );
+  }
+  if (code === "SALES_ADVANCE_UNAVAILABLE") {
+    return L(
+      "Der Vorkassestatus ist nicht verfügbar. Die Lieferung bleibt gesperrt.",
+      "The advance payment status is unavailable. Delivery remains blocked.",
+    );
+  }
+  if (code === "SALES_ADVANCE_FULFILLMENT_UNAVAILABLE") {
+    return L(
+      "Dieser Lieferweg ist im Vorkasse-Testprofil gesperrt.",
+      "This delivery route is blocked by the advance payment test profile.",
+    );
+  }
   if (
     [
       "NONREPRESENTABLE_INTEGER_BASE_QUANTITY",

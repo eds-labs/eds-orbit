@@ -1,4 +1,5 @@
 import { readOrderDraft } from "./order-drafts.ts";
+import { assertOrderAdvanceDelivery } from "./order-advances.ts";
 import { publishRepresentativeInvoiceEvent } from "./representative-events.ts";
 import { freezeOrderRepresentative } from "./order-representative-snapshot.ts";
 import { canRecordServiceLine, requiresServiceProof } from "./service-proofs.ts";
@@ -1608,6 +1609,13 @@ export async function deliver(
     s,
     orderId,
     i,
+  );
+  await assertOrderAdvanceDelivery(
+    tx,
+    s,
+    order,
+    destination,
+    selected.every(({ isPhysical }) => isPhysical),
   );
   await assertDeliveryDispatch(
     tx,

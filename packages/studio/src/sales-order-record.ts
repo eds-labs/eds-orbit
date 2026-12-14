@@ -36,6 +36,7 @@ export const salesOrderStudioComponentIds = {
   documentFlowSources: "sales.order.document-flow-sources",
   replacements: "sales.order.replacements",
   payments: "sales.order.payments",
+  advance: "sales.order.advance",
   revisionHistory: "sales.order.revision-history",
   reservations: "sales.order.reservations",
   fulfillmentReferences: "sales.order.fulfillment-references",
@@ -290,6 +291,17 @@ const sectionMetadata = {
     permission: salesRead,
     dataNeeds: ["sales.order.fulfillmentReferences"],
   },
+  advance: {
+    label: text("Vorkasse", "Advance payment"),
+    icon: "documents",
+    description: text(
+      "Anforderung, wirksam zugeordnete Eingänge und aktueller Vorkassestatus.",
+      "Advance request, effective assigned receipts and the prepayment status.",
+    ),
+    category: "information",
+    permission: salesRead,
+    dataNeeds: ["sales.order.orderAdvance"],
+  },
   payments: {
     label: text("Zahlungen", "Payments"),
     icon: "documents",
@@ -445,6 +457,7 @@ function orderSections(
         "serviceProofs",
         "documentFlow",
         "documentFlowSources",
+        "advance",
       ]
     : sections;
 }
@@ -503,6 +516,19 @@ export function hasSalesOrderDocumentFlowPlacement(
     ({ node, ancestors }) =>
       node.kind === "registered" &&
       node.componentId === salesOrderStudioComponentIds[section] &&
+      reachable(node) &&
+      ancestors.every(reachable),
+  );
+}
+
+export function hasSalesOrderAdvancePlacement(
+  layout: StudioLayout,
+  reachable: (node: StudioNode) => boolean = (node) => !node.rule,
+) {
+  return [...walkStudioNodes(layout.nodes)].some(
+    ({ node, ancestors }) =>
+      node.kind === "registered" &&
+      node.componentId === salesOrderStudioComponentIds.advance &&
       reachable(node) &&
       ancestors.every(reachable),
   );

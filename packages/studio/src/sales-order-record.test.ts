@@ -10,6 +10,7 @@ import {
 } from "./layout.ts";
 import {
   canUseSalesOrderDraftStudioLayout,
+  hasSalesOrderAdvancePlacement,
   salesOrderFulfillmentPlacement,
   hasSalesOrderReservationPlacement,
   hasSalesOrderReplacementPlacement,
@@ -71,6 +72,7 @@ describe("AP08.02 Sales order Studio registry", () => {
           "serviceProofs",
           "documentFlow",
           "documentFlowSources",
+          "advance",
         ]);
         expect(
           navigation.filter(
@@ -283,7 +285,8 @@ describe("AP08.02 Sales order Studio registry", () => {
         id !== salesOrderStudioComponentIds.serviceProofs &&
         id !== salesOrderStudioComponentIds.replacements &&
         id !== salesOrderStudioComponentIds.documentFlow &&
-        id !== salesOrderStudioComponentIds.documentFlowSources,
+        id !== salesOrderStudioComponentIds.documentFlowSources &&
+        id !== salesOrderStudioComponentIds.advance,
     );
     expect(coverage.components.map(({ id }: { id: string }) => id)).toEqual(
       originalReadComponents.map(({ id }) => id),
@@ -1020,5 +1023,68 @@ describe("AP08.40 Sales order representative reference", () => {
         ),
       ).toBe(false);
     }
+  });
+});
+
+describe("AP08.23 Sales order advance component", () => {
+  const componentId = salesOrderStudioComponentIds.advance;
+
+  it.each(variants)(
+    "offers the native read panel and preserves older publications in $view.key",
+    ({ view, standard, sectionKind }) => {
+      expect(
+        view.complexComponents.find(({ id }) => id === componentId),
+      ).toMatchObject({
+        views: ["sales.order.quick", "sales.order.detail"],
+        modes: ["view"],
+        preview: "synthetic",
+        permission: "sales.read",
+        dataNeeds: ["sales.order.orderAdvance"],
+        state: "none",
+      });
+      for (const locale of ["de", "en"] as const) {
+        const layout = standard(locale);
+        expect(validateStudioLayout(view, layout, "publish").ok).toBe(true);
+        expect(hasSalesOrderAdvancePlacement(layout)).toBe(true);
+        expect(
+          hasSalesOrderAdvancePlacement(
+            layout,
+            (node) => node.id !== "advance",
+          ),
+        ).toBe(false);
+        const placements = [...walkStudioNodes(layout.nodes)].filter(
+          ({ node }) =>
+            node.kind === "registered" && node.componentId === componentId,
+        );
+        expect(placements).toHaveLength(1);
+        expect(placements[0]?.ancestors).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ id: "advance", kind: sectionKind }),
+          ]),
+        );
+      }
+      const older = {
+        schemaVersion: 1,
+        nodes: [
+          {
+            id: "order-number",
+            kind: "field",
+            fieldId: salesOrderStudioFieldIds.orderNumber,
+            span: 6,
+          },
+        ],
+      } satisfies StudioLayout;
+      expect(migrateStudioLayout(view, older)).toMatchObject({ ok: true });
+      expect(hasSalesOrderAdvancePlacement(older)).toBe(false);
+    },
+  );
+
+  it("keeps the native advance panel out of draft views", () => {
+    expect(
+      hasSalesOrderAdvancePlacement(salesOrderDraftStandardLayout("en")),
+    ).toBe(false);
+    expect(
+      hasSalesOrderAdvancePlacement(salesOrderQuickDraftStandardLayout("en")),
+    ).toBe(false);
   });
 });

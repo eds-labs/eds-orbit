@@ -65,6 +65,8 @@ const baseConfigSchema = z.object({
   APP_ORIGIN: z.url().default("http://localhost:4310"),
   PORT: z.coerce.number().default(4311),
   EXECUTION_MODE: z.enum(["test", "live"]).default("test"),
+  // Synthetic F06 order advances are only available in this test project.
+  ORBIT_F06_ADVANCES_PROJECT_ID: z.uuid().optional(),
   ENABLE_EXTERNAL_WRITES: z.enum(["false", "true"]).default("false"),
   OPENAI_API_KEY: z.string().optional(),
   // Anthropic Claude API key: a bootstrap fallback only, like OPENAI_API_KEY;

@@ -16,9 +16,8 @@ for (const key of testUrlKeys) process.env[key.slice(5)] = process.env[key];
 
 const directory = ".runtime/ap08";
 const representatives = process.env.E2E_AP08_REPRESENTATIVES === "1";
-const fixtureFile = representatives
-  ? `${directory}/browser-representatives-user.json`
-  : `${directory}/browser-user.json`;
+const advances = process.env.E2E_AP08_ADVANCES === "1";
+const fixtureFile = `${directory}/${advances ? "browser-advances-user.json" : representatives ? "browser-representatives-user.json" : "browser-user.json"}`;
 const mode = process.env.E2E_AP08_MODE ?? "studio";
 const procurement = process.env.E2E_AP08_PROCUREMENT === "1";
 const serviceBilling = process.env.E2E_AP08_SERVICE_BILLING === "1";
@@ -213,14 +212,12 @@ if (operation === "seed") {
       workspaceId: workspace.id,
       projectId: positionProject.id,
     };
-    if (representatives) {
+    for (const moduleId of [
+      ...(representatives ? ["representatives"] : []),
+      ...(advances ? ["finance"] : []),
+    ]) {
       await authDb.projectMemberModuleRole.create({
-        data: {
-          ...positionTenant,
-          userId: editor.id,
-          moduleId: "representatives",
-          role: "none",
-        },
+        data: { ...positionTenant, userId: editor.id, moduleId, role: "none" },
       });
     }
     const positions = await scoped(
@@ -233,12 +230,15 @@ if (operation === "seed") {
             "crm",
             ...(serviceBilling ? [] : ["inventory"]),
             ...optionalModules,
-            ...(invoiceIssuance ? ["finance"] : []),
+            ...(invoiceIssuance || advances ? ["finance"] : []),
           ].map((moduleId) => ({
             ...positionTenant,
             moduleId,
             moduleVersion: "1.0.0",
             enabled: true,
+            ...(advances && moduleId === "finance" && {
+              settings: { baseCurrency: "EUR", currencies: ["EUR"] },
+            }),
           })),
         });
         const name = "AP08 Position Customer";
@@ -702,6 +702,12 @@ if (operation === "seed") {
     await closeDatabase();
   }
 } else {
+  if (advances) {
+    const { positionProjectId } = JSON.parse(readFileSync(fixtureFile, "utf8")) as {
+      positionProjectId: string;
+    };
+    process.env.ORBIT_F06_ADVANCES_PROJECT_ID = positionProjectId;
+  }
   if (mode === "unlicensed" || procurement || representatives) {
     const { defaultEntitlements, setEntitlementsResolver } =
       await import("../apps/api/src/platform/entitlements/entitlements.ts");

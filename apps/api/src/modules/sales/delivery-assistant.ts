@@ -26,6 +26,7 @@ import {
 } from "../inventory/contract.ts";
 import { assertDocumentShippingDestination } from "./document-addresses.ts";
 import { requireModule } from "./gate.ts";
+import { assertOrderAdvanceDelivery } from "./order-advances.ts";
 import { regulatoryItems } from "./operations-context.ts";
 import {
   bookOrderReservations,
@@ -414,6 +415,13 @@ export async function bookDelivery(
     throw new DomainError("DELIVERY_PREVIEW_CHANGED", 409);
   if (plan.order.version >= 2_147_483_647)
     throw new DomainError("ORDER_VERSION_CONFLICT", 409);
+  await assertOrderAdvanceDelivery(
+    tx,
+    s,
+    plan.order,
+    plan.destination,
+    plan.selected.every(({ line }) => physicalLine(line)),
+  );
 
   await bookOrderReservations(
     tx,

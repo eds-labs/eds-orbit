@@ -21,6 +21,7 @@ import {
 import { audit, DomainError, hash } from "../../shared.ts";
 import { requireModule } from "./gate.ts";
 import { orderSource } from "./operations-context.ts";
+import { assertNoOrderAdvanceForAlternateFulfillment } from "./order-advances.ts";
 import { offerSnapshot } from "./service.ts";
 
 type Quantity = SalesQuantity | { toString(): string };
@@ -281,6 +282,7 @@ export async function recordServiceProof(
     });
     return view(previous, order.externalKey, allocations._sum.quantity ?? 0);
   }
+  await assertNoOrderAdvanceForAlternateFulfillment(tx, s, orderId);
 
   if (performedOn > new Date().toISOString().slice(0, 10))
     throw new DomainError("SALES_SERVICE_PROOF_DATE_IN_FUTURE", 422);
