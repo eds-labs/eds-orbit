@@ -6690,13 +6690,14 @@
       "status": {
         "database": "partial",
         "backend": "partial",
-        "frontend": "missing",
+        "frontend": "partial",
         "tests": "partial"
       },
       "evidence": [
         "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-049",
-        "docs/erp/requirements/ap07-representatives-contract.md"
+        "docs/erp/requirements/ap07-representatives-contract.md",
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.40.md#local-ap0840-integration"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -6705,9 +6706,10 @@
         "Gap or follow-up — Approve assignment scope/effective dates and retain commission basis on documents.",
         "Audit dependencies — PRE-019, PRE-020",
         "AP02.8 closeout — AP07 must supply an authorized, effective-dated Representatives-to-partner assignment. Work and Sales memberships do not supply that relationship.",
-        "AP07 contract — Effective project-scoped assignment revisions and owner/editor API are implemented and tested. Sales and CRM record projections remain open."
+        "AP07 contract — Effective project-scoped assignment revisions and owner/editor API are implemented and tested. Sales and CRM record projections remain open.",
+        "AP08.40 — Direct and offer-derived binding orders freeze the AP07 assignment. Authorized historical projection is verified in Sales quick and detail Studio views."
       ],
-      "lastReviewedAt": "2026-12-14T13:52:38Z"
+      "lastReviewedAt": "2026-12-14T14:14:32Z"
     },
     {
       "requirementId": "KUN-050",
@@ -10982,12 +10984,13 @@
       "status": {
         "database": "partial",
         "backend": "partial",
-        "frontend": "missing",
+        "frontend": "partial",
         "tests": "partial"
       },
       "evidence": [
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#pro-020",
-        "docs/erp/requirements/ap07-representatives-contract.md"
+        "docs/erp/requirements/ap07-representatives-contract.md",
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.40.md#local-ap0840-integration"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -10995,9 +10998,10 @@
         "Observed — Sales/Finance snapshots preserve issuer, price/tax and source hashes but have no commission rule/agent provenance.",
         "Gap or follow-up — Pin representative, rule revision, exact rate/basis and event identity before settlement.",
         "Audit dependencies — PRO-005, PRO-006, ARC-006",
-        "AP07 contract — Versioned assignment references and idempotent native issuance, payment and correction receipts are implemented and tested. Frozen Sales snapshots, rates and commission settlement remain open."
+        "AP07 contract — Versioned assignment references and idempotent native issuance, payment and correction receipts are implemented and tested. Frozen Sales snapshots, rates and commission settlement remain open.",
+        "AP08.40 — Frozen representative and commission rule reference feed idempotent native issuance, payment and correction receipts. Commission rates, assessment basis and settlement are separate AP07 scope."
       ],
-      "lastReviewedAt": "2026-12-14T13:52:38Z"
+      "lastReviewedAt": "2026-12-14T14:14:32Z"
     },
     {
       "requirementId": "STD-001",
