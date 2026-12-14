@@ -242,7 +242,13 @@ type ReadOperation<Prepared> = Omit<Operation, "run"> & {
   /** Optional authorized read preflight outside the project transaction. */
   prepare?(scope: Scope, args: any): Promise<Prepared>;
   openWorld?: true;
-  run(tx: DbTx, scope: Scope, args: any, prepared?: Prepared): Promise<unknown>;
+  run(
+    tx: DbTx,
+    scope: Scope,
+    args: any,
+    prepared?: Prepared,
+    channel?: ToolContext["channel"],
+  ): Promise<unknown>;
 };
 
 export function readOperation<Prepared = undefined>(op: ReadOperation<Prepared>) {
@@ -270,7 +276,7 @@ export function readOperation<Prepared = undefined>(op: ReadOperation<Prepared>)
       }
       const { result, images } = await userScoped(ctx.scope, async (tx) => {
         await check(tx, ctx.scope, op);
-        const result = await op.run(tx, ctx.scope, args, prepared);
+        const result = await op.run(tx, ctx.scope, args, prepared, ctx.channel);
         return {
           result,
           images:

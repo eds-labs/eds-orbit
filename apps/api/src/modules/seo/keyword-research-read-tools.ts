@@ -2,6 +2,7 @@ import { z } from "zod";
 import { loadConfig } from "../../../../../packages/config/src/index.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import type { ToolContext } from "../../platform/agents/tools/registry.ts";
 import { SEO_READ_SCOPE } from "../../platform/mcp/scopes.ts";
 import { readOperation } from "../../platform/tasks/operation-tools.ts";
 import {
@@ -20,6 +21,7 @@ const trend = z.enum(["growing", "stable", "declining"]);
 const input = z.strictObject({
   websiteId: z.uuid(),
   researchIds: z.array(z.uuid()).min(1).max(maxAnalyzedResearchRuns),
+  includeProviderKeywordText: z.boolean().default(false),
   focusTerms: z.array(z.string().trim().min(2).max(100)).max(12).default([]),
   country: z
     .string()
@@ -40,6 +42,15 @@ const input = z.strictObject({
   direction: z.enum(["asc", "desc"]).default("desc"),
   limit: z.int().min(1).max(15).default(10),
   offset: z.int().min(0).max(800).default(0),
+});
+
+const providerKeywordTextGrant = z.strictObject({
+  grantId: z.uuid(),
+  projectId: z.uuid(),
+  websiteId: z.uuid(),
+  researchIds: z.array(z.uuid()).min(1).max(maxAnalyzedResearchRuns),
+  expiresAt: z.iso.datetime(),
+  rightsReference: z.string().trim().min(1).max(200),
 });
 
 const output = z.strictObject({
@@ -152,11 +163,39 @@ function compareCandidates(a: Candidate, b: Candidate, args: Input) {
   );
 }
 
+function providerKeywordTextRunIds(
+  scope: Scope,
+  args: Input,
+  channel: ToolContext["channel"],
+) {
+  if (!args.includeProviderKeywordText || channel?.kind !== "mcp") return;
+  const config = loadConfig();
+  if (config.ORBIT_SEO_MCP_PROVIDER_KEYWORD_TEXT !== "true") return;
+  let configured: unknown;
+  try {
+    configured = JSON.parse(config.ORBIT_SEO_MCP_PROVIDER_KEYWORD_TEXT_GRANT);
+  } catch {
+    return;
+  }
+  const grant = providerKeywordTextGrant.safeParse(configured);
+  if (!grant.success) return;
+  const { grantId, projectId, websiteId, researchIds, expiresAt } = grant.data;
+  if (
+    grantId !== channel.grantId ||
+    projectId !== scope.projectId ||
+    websiteId !== args.websiteId ||
+    Date.parse(expiresAt) <= Date.now()
+  )
+    return;
+  return new Set(researchIds);
+}
+
 async function researchPage(
   tx: DbTx,
   scope: Scope,
   args: Input,
   recommendations: boolean,
+  channel: ToolContext["channel"],
 ) {
   const { websiteId, researchIds, focusTerms, limit, offset } = args;
   const { runs, candidates } = await analyzeKeywordResearch(
@@ -165,6 +204,7 @@ async function researchPage(
     websiteId,
     researchIds,
     focusTerms,
+    providerKeywordTextRunIds(scope, args, channel),
   );
   const matching = candidates
     .filter((candidate) => {
@@ -256,23 +296,25 @@ export const keywordResearchReadTools = [
     ...read,
     name: "seo_keyword_research_results",
     description:
-      "Read Orbit-derived results from 1 to 8 retained keyword research runs for one website. Includes opaque candidate IDs, Orbit-owned keyword labels where available, monthly search-volume bands, keyword difficulty bands, scores, intent groups, trends, duplicates and run links. Filter by market, intent, relevance, trend or saved state. Sort and page up to 15 items at a time. Provider terms, measurements and monthly series are available in Orbit. No provider or model call runs.",
+      "Read Orbit-derived results from 1 to 8 retained keyword research runs for one website. Includes opaque candidate IDs, Orbit-owned keyword labels where available, monthly search-volume bands, keyword difficulty bands, scores, intent groups, trends, duplicates and run links. Filter by market, intent, relevance, trend or saved state. Sort and page up to 15 items at a time. Provider keyword text is available only for allowed saved runs and the approved MCP connection when explicitly requested with includeProviderKeywordText. Exact measurements and monthly series are available in Orbit. No provider or model call runs.",
     agent: catalog(
       "Inspect saved research results",
       "Gespeicherte Rechercheergebnisse auswerten",
     ),
-    run: (tx, scope, args: Input) => researchPage(tx, scope, args, false),
+    run: (tx, scope, args: Input, _prepared, channel) =>
+      researchPage(tx, scope, args, false, channel),
   }),
   readOperation({
     ...read,
     input: input.extend({ availability: z.literal("new").default("new") }),
     name: "seo_keyword_research_recommendations",
     description:
-      "Prioritize new candidates across up to 8 saved Orbit keyword research runs. Supply user-authorized focus terms to refine business relevance. Compare derived opportunity, search-volume and difficulty bands, intent, trend and cluster suggestions. Uses Orbit-owned keyword labels where available. Use candidate IDs and their originating research IDs to propose the selected batch. Orbit presents the exact terms for owner approval. No provider or model call runs.",
+      "Prioritize new candidates across up to 8 saved Orbit keyword research runs. Supply user-authorized focus terms to refine business relevance. Compare derived opportunity, search-volume and difficulty bands, intent, trend and cluster suggestions. Uses Orbit-owned labels where available. Request includeProviderKeywordText only for a granted MCP connection and approved saved runs. Use candidate IDs and their originating research IDs to propose the selected batch. Orbit presents the exact terms for owner approval. No provider or model call runs.",
     agent: catalog(
       "Recommend research candidates",
       "Recherche-Kandidaten empfehlen",
     ),
-    run: (tx, scope, args: Input) => researchPage(tx, scope, args, true),
+    run: (tx, scope, args: Input, _prepared, channel) =>
+      researchPage(tx, scope, args, true, channel),
   }),
 ];

@@ -260,6 +260,8 @@ services:
       <<: *api-environment
       # Fixed: expose, healthcheck and SERVICE_URL_MCP_4312 name this port.
       MCP_PORT: "4312"
+      ORBIT_SEO_MCP_PROVIDER_KEYWORD_TEXT: ${ORBIT_SEO_MCP_PROVIDER_KEYWORD_TEXT:-false}
+      ORBIT_SEO_MCP_PROVIDER_KEYWORD_TEXT_GRANT: ${ORBIT_SEO_MCP_PROVIDER_KEYWORD_TEXT_GRANT:-}
       # Token verification stays on the internal network.
       MCP_JWKS_URL: ${MCP_JWKS_URL:-http://api:4311/api/auth/jwks}
       SERVICE_URL_MCP_4312: /mcp

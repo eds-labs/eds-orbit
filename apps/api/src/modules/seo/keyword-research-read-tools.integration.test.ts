@@ -4,6 +4,7 @@ import { closeDatabase } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { createIssuesProject } from "../../../tests/support/issues-project.ts";
 import { executeCapability } from "../../platform/agents/capabilities.ts";
+import type { ToolContext } from "../../platform/agents/tools/registry.ts";
 import { authorizeMcpCall } from "../../platform/mcp/visibility.ts";
 import { keywordEntry } from "./keyword-contract.ts";
 import { seoKeywordReadTools } from "./keyword-tools.ts";
@@ -151,6 +152,7 @@ describe.skipIf(!enabled)("stored SEO research MCP analysis", () => {
     name: string,
     scope: Scope,
     args: Record<string, unknown> = {},
+    channel?: ToolContext["channel"],
   ) {
     const tool = seoKeywordReadTools.find((tool) => tool.name === name)!;
     const result = await executeCapability(
@@ -160,6 +162,7 @@ describe.skipIf(!enabled)("stored SEO research MCP analysis", () => {
         runId: "saved-research-read-test",
         conversationId: "saved-research-read-test",
         callIndex: 1,
+        channel,
       },
       { websiteId, researchIds, ...args },
       { validate: "host" },
@@ -172,6 +175,8 @@ describe.skipIf(!enabled)("stored SEO research MCP analysis", () => {
           items: {
             candidateId: string;
             researchId: string;
+            keyword: string | null;
+            keywordSource: string | null;
             alreadySaved: boolean;
             duplicateCount: number;
             trend: string;
@@ -346,6 +351,112 @@ describe.skipIf(!enabled)("stored SEO research MCP analysis", () => {
       ]) {
         expect(serialized).not.toContain(privateValue);
       }
+    }
+  });
+
+  it("gates saved provider text to four licensed runs and one OAuth grant", async () => {
+    const channel = {
+      kind: "mcp",
+      clientId: "synthetic-client",
+      grantId: randomUUID(),
+      requestId: randomUUID(),
+    } as const;
+    const grant = {
+      grantId: channel.grantId,
+      projectId: project.owner.projectId,
+      websiteId,
+      researchIds,
+      expiresAt: new Date(Date.now() + 60_000).toISOString(),
+      rightsReference: "synthetic fixture only",
+    };
+    const flag = "ORBIT_SEO_MCP_PROVIDER_KEYWORD_TEXT";
+    const grantEnv = "ORBIT_SEO_MCP_PROVIDER_KEYWORD_TEXT_GRANT";
+    const args = { includeProviderKeywordText: true, limit: 3 };
+    const providerText = (result: Awaited<ReturnType<typeof call>>) =>
+      result.items.filter((item) => item.keywordSource === "provider");
+    const network = vi
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValue(new Error("network disabled"));
+    try {
+      vi.stubEnv(flag, "false");
+      vi.stubEnv(grantEnv, JSON.stringify(grant));
+      expect(
+        providerText(await call(RESULTS, project.owner, args, channel)),
+      ).toEqual([]);
+
+      vi.stubEnv(flag, "true");
+      for (const name of [RESULTS, RECOMMENDATIONS]) {
+        for (const researchId of researchIds) {
+          const result = await call(
+            name,
+            project.owner,
+            { ...args, researchIds: [researchId] },
+            channel,
+          );
+          expect(providerText(result)).not.toHaveLength(0);
+          expect(
+            providerText(result).every(
+              (item) =>
+                item.researchId === researchId &&
+                item.keyword?.startsWith("family calendar option"),
+            ),
+          ).toBe(true);
+          expect(JSON.stringify(result)).not.toContain("884271");
+        }
+      }
+
+      const extraRun = await run(project, websiteId, [
+        item("unlicensed fixture"),
+      ]);
+      expect(
+        providerText(
+          await call(
+            RESULTS,
+            project.owner,
+            { ...args, researchIds: [extraRun] },
+            channel,
+          ),
+        ),
+      ).toEqual([]);
+      expect(
+        providerText(
+          await call(RESULTS, project.owner, args, {
+            ...channel,
+            grantId: randomUUID(),
+          }),
+        ),
+      ).toEqual([]);
+      expect(providerText(await call(RESULTS, project.owner, args))).toEqual(
+        [],
+      );
+      expect(
+        providerText(await call(RESULTS, project.owner, { limit: 3 }, channel)),
+      ).toEqual([]);
+
+      for (const invalidGrant of [
+        "",
+        "{",
+        JSON.stringify({ ...grant, rightsReference: "" }),
+        JSON.stringify({ ...grant, expiresAt: new Date(0).toISOString() }),
+        JSON.stringify({ ...grant, projectId: foreign.owner.projectId }),
+        JSON.stringify({ ...grant, websiteId: foreignWebsiteId }),
+      ]) {
+        vi.stubEnv(grantEnv, invalidGrant);
+        expect(
+          providerText(await call(RESULTS, project.owner, args, channel)),
+        ).toEqual([]);
+      }
+
+      vi.stubEnv(grantEnv, JSON.stringify(grant));
+      vi.stubEnv(flag, "false");
+      expect(
+        providerText(await call(RESULTS, project.owner, args, channel)),
+      ).toEqual([]);
+      expect(network).not.toHaveBeenCalled();
+    } finally {
+      vi.stubEnv(flag, "false");
+      vi.stubEnv(grantEnv, "");
+      network.mockRestore();
     }
   });
 

@@ -170,6 +170,10 @@ const baseConfigSchema = z.object({
   // Central switch for MCP proposal tools (Track M, WP-M4): while "false" the
   // gateway neither lists nor runs a P_proposal tool. Status polling stays.
   ORBIT_MCP_PROPOSALS: unset(z.enum(["false", "true"]).default("false")),
+  ORBIT_SEO_MCP_PROVIDER_KEYWORD_TEXT: unset(
+    z.enum(["false", "true"]).default("false"),
+  ),
+  ORBIT_SEO_MCP_PROVIDER_KEYWORD_TEXT_GRANT: unset(z.string().default("")),
   // Project configuration over MCP (plans/project-configuration-mcp.md): the
   // read tool, and the owner-approved update (which also needs proposals).
   ORBIT_MCP_PROJECT_CONFIGURATION: unset(

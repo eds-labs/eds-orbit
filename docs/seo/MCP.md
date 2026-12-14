@@ -49,7 +49,7 @@ Both tools provide a `keyword` label when an exact normalized match exists
 in the site's keyword strategy for the same market or among the original
 seeds of a matching run. `keywordSource` identifies `strategy` or
 `research_seed`. A candidate supplied only by the provider keeps a null
-label. Freeform focus terms do not grant access to vendor terms.
+label by default. Freeform focus terms do not grant access to vendor terms.
 
 `monthlySearchVolumeBand` classifies the saved monthly search volume
 as under 100, 100–999, 1,000–9,999, or 10,000 and above.
@@ -72,6 +72,29 @@ the same access and retention rules as that view. No provider or external
 model calls run. A separate written agreement and an upstream rights review
 are required for raw or near-raw MCP distribution.
 [DataForSEO legal FAQ, sections 3, 6, 8 and 10](https://dataforseo.com/help-center/quick-answers-to-frequently-asked-legal-questions).
+
+## Restricted DataForSEO keyword text
+
+Both research reads accept `includeProviderKeywordText: true`. For an approved
+run on the bound MCP OAuth grant, the candidate can carry the saved DataForSEO
+term with `keywordSource: "provider"`. Existing strategy and seed labels still
+take precedence. The read uses the retained result and existing SEO permissions.
+It returns the same metric bands and makes no provider or model request.
+
+After documenting the rights for this use and recipient, set these backend
+environment values and recreate the MCP service.
+
+- `ORBIT_SEO_MCP_PROVIDER_KEYWORD_TEXT=true` enables the check. The default is
+  `false`.
+- `ORBIT_SEO_MCP_PROVIDER_KEYWORD_TEXT_GRANT` is one JSON object with the OAuth
+  `grantId`, `projectId`, `websiteId` and one to eight `researchIds` as UUIDs,
+  an ISO UTC `expiresAt`, and a `rightsReference` identifying the documented
+  permission. Use only a grant for the authorized recipient. The rights reference
+  stays on the server.
+
+Missing, invalid, expired or mismatched authorization leaves the existing
+projection in place. To stop disclosure, revoke the OAuth grant or set the switch
+to `false` and recreate the MCP service. Revocation applies to future reads.
 
 ## Proposals and spending
 

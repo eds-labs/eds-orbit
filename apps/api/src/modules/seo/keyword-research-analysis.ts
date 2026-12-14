@@ -311,7 +311,11 @@ export const monthlySearchVolumeBands = [
   "10000_or_more",
 ] as const;
 export const keywordDifficultyBands = ["low", "moderate", "high"] as const;
-export const researchKeywordSources = ["strategy", "research_seed"] as const;
+export const researchKeywordSources = [
+  "strategy",
+  "research_seed",
+  "provider",
+] as const;
 
 function monthlySearchVolumeBand(value: number | null) {
   if (value === null) return null;
@@ -350,13 +354,14 @@ export type DerivedResearchCandidate = {
   reasons: ResearchAnalysisReason[];
 };
 
-/** Server-side analysis, with a projection that avoids provider data exports. */
+/** Server-side analysis. Provider labels require an explicit set of granted run IDs. */
 export async function analyzeKeywordResearch(
   tx: DbTx,
   scope: Scope,
   websiteId: string,
   researchIds: readonly string[],
   focusTerms: readonly string[] = [],
+  providerKeywordTextRunIds?: ReadonlySet<string>,
 ) {
   const { candidates: retained, runs } = await loadResearchCandidates(
     tx,
@@ -596,6 +601,11 @@ export async function analyzeKeywordResearch(
       if (!hasMeasurement || opportunity.usedWeight < 55)
         reasons.push("limited_measurements");
       const opportunityScore = hasMeasurement ? opportunity.score : null;
+      const providerKeyword =
+        row.provider === "dataforseo" &&
+        providerKeywordTextRunIds?.has(row.researchId)
+          ? term.keyword
+          : null;
       return {
         candidateId: row.candidateId,
         researchId: row.researchId,
@@ -604,12 +614,14 @@ export async function analyzeKeywordResearch(
         observedAt: row.observedAt,
         provider: row.provider,
         capability: row.capability,
-        keyword: existing?.keyword ?? matchingSeed?.text ?? null,
+        keyword: existing?.keyword ?? matchingSeed?.text ?? providerKeyword,
         keywordSource: existing
           ? "strategy"
           : matchingSeed
             ? "research_seed"
-            : null,
+            : providerKeyword
+              ? "provider"
+              : null,
         monthlySearchVolumeBand: monthlySearchVolumeBand(term.searchVolume),
         keywordDifficultyBand: keywordDifficultyBand(term.organicDifficulty),
         opportunityScore,
