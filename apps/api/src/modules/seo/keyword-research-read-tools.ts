@@ -6,8 +6,11 @@ import { SEO_READ_SCOPE } from "../../platform/mcp/scopes.ts";
 import { readOperation } from "../../platform/tasks/operation-tools.ts";
 import {
   analyzeKeywordResearch,
+  keywordDifficultyBands,
   maxAnalyzedResearchRuns,
+  monthlySearchVolumeBands,
   researchAnalysisReasons,
+  researchKeywordSources,
 } from "./keyword-research-analysis.ts";
 import { SEO_MANAGE } from "./permissions.ts";
 
@@ -64,6 +67,10 @@ const output = z.strictObject({
         country: z.string(),
         language: z.string(),
         observedAt: z.iso.datetime(),
+        keyword: z.string().max(160).nullable(),
+        keywordSource: z.enum(researchKeywordSources).nullable(),
+        monthlySearchVolumeBand: z.enum(monthlySearchVolumeBands).nullable(),
+        keywordDifficultyBand: z.enum(keywordDifficultyBands).nullable(),
         intentGroup: intentGroup.nullable(),
         trend: trend.nullable(),
         businessRelevance: relevance,
@@ -193,6 +200,10 @@ async function researchPage(
     country: candidate.country,
     language: candidate.language,
     observedAt: candidate.observedAt.toISOString(),
+    keyword: candidate.keyword,
+    keywordSource: candidate.keywordSource,
+    monthlySearchVolumeBand: candidate.monthlySearchVolumeBand,
+    keywordDifficultyBand: candidate.keywordDifficultyBand,
     intentGroup: candidate.intentGroup,
     trend: candidate.trend,
     businessRelevance: candidate.businessRelevance,
@@ -245,7 +256,7 @@ export const keywordResearchReadTools = [
     ...read,
     name: "seo_keyword_research_results",
     description:
-      "Read Orbit-derived results from 1 to 8 retained keyword research runs for one website. Includes opaque candidate IDs, scores, intent groups, trends, duplicates and run links. Filter by market, intent, relevance, trend or saved state. Sort and page up to 15 items at a time. Provider terms, measurements and monthly series are available in Orbit. No provider or model call runs.",
+      "Read Orbit-derived results from 1 to 8 retained keyword research runs for one website. Includes opaque candidate IDs, Orbit-owned keyword labels where available, monthly search-volume bands, keyword difficulty bands, scores, intent groups, trends, duplicates and run links. Filter by market, intent, relevance, trend or saved state. Sort and page up to 15 items at a time. Provider terms, measurements and monthly series are available in Orbit. No provider or model call runs.",
     agent: catalog(
       "Inspect saved research results",
       "Gespeicherte Rechercheergebnisse auswerten",
@@ -257,7 +268,7 @@ export const keywordResearchReadTools = [
     input: input.extend({ availability: z.literal("new").default("new") }),
     name: "seo_keyword_research_recommendations",
     description:
-      "Prioritize new candidates across up to 8 saved Orbit keyword research runs. Supply user-authorized focus terms to refine business relevance. Compare derived opportunity, intent, trend and cluster suggestions. Use candidate IDs and their originating research IDs to propose the selected batch. Orbit presents the exact terms for owner approval. No provider or model call runs.",
+      "Prioritize new candidates across up to 8 saved Orbit keyword research runs. Supply user-authorized focus terms to refine business relevance. Compare derived opportunity, search-volume and difficulty bands, intent, trend and cluster suggestions. Uses Orbit-owned keyword labels where available. Use candidate IDs and their originating research IDs to propose the selected batch. Orbit presents the exact terms for owner approval. No provider or model call runs.",
     agent: catalog(
       "Recommend research candidates",
       "Recherche-Kandidaten empfehlen",

@@ -304,6 +304,28 @@ export const researchAnalysisReasons = [
 ] as const;
 type ResearchAnalysisReason = (typeof researchAnalysisReasons)[number];
 
+export const monthlySearchVolumeBands = [
+  "under_100",
+  "100_to_999",
+  "1000_to_9999",
+  "10000_or_more",
+] as const;
+export const keywordDifficultyBands = ["low", "moderate", "high"] as const;
+export const researchKeywordSources = ["strategy", "research_seed"] as const;
+
+function monthlySearchVolumeBand(value: number | null) {
+  if (value === null) return null;
+  if (value < 100) return "under_100";
+  if (value < 1_000) return "100_to_999";
+  return value < 10_000 ? "1000_to_9999" : "10000_or_more";
+}
+
+function keywordDifficultyBand(value: number | null) {
+  if (value === null) return null;
+  if (value < 30) return "low";
+  return value < 60 ? "moderate" : "high";
+}
+
 export type DerivedResearchCandidate = {
   candidateId: string;
   researchId: string;
@@ -312,6 +334,10 @@ export type DerivedResearchCandidate = {
   observedAt: Date;
   provider: string;
   capability: string;
+  keyword: string | null;
+  keywordSource: (typeof researchKeywordSources)[number] | null;
+  monthlySearchVolumeBand: (typeof monthlySearchVolumeBands)[number] | null;
+  keywordDifficultyBand: (typeof keywordDifficultyBands)[number] | null;
   opportunityScore: number | null;
   trend: "growing" | "declining" | "stable" | null;
   intentGroup: "commercial" | "informational" | "navigational" | null;
@@ -376,6 +402,7 @@ export async function analyzeKeywordResearch(
         })),
       },
       select: {
+        keyword: true,
         normalized: true,
         country: true,
         language: true,
@@ -455,7 +482,7 @@ export async function analyzeKeywordResearch(
       ),
     ]);
   }
-  const seeds = new Map<string, TopicWords[]>();
+  const seeds = new Map<string, { text: string; words: TopicWords }[]>();
   for (const { id, input } of inputs) {
     const source = keywordResearchInput.shape.source.safeParse(
       input && typeof input === "object" && "source" in input
@@ -463,7 +490,13 @@ export async function analyzeKeywordResearch(
         : null,
     );
     if (source.success && source.data.type === "keywords")
-      seeds.set(id, source.data.keywords.map(keywordTopicWords));
+      seeds.set(
+        id,
+        source.data.keywords.map((text) => ({
+          text,
+          words: keywordTopicWords(text),
+        })),
+      );
   }
   const focus = focusTerms
     .map(keywordTopicWords)
@@ -501,7 +534,14 @@ export async function analyzeKeywordResearch(
         (original) => seeds.get(original.researchId) ?? [],
       );
       const focusMatch = strongestMatch(words, focus);
-      const seedMatch = strongestMatch(words, keywordSeeds);
+      const seedMatch = strongestMatch(
+        words,
+        keywordSeeds.map((seed) => seed.words),
+      );
+      // Copy an Orbit-owned label rather than using the observation as the display source.
+      const matchingSeed = keywordSeeds.find(
+        (seed) => keywordKey(seed.text) === keywordKey(term.keyword),
+      );
       const strategyMatch = strongestMatch(words, marketAnchors);
       const business = relevance(
         existing?.businessRelevance ?? null,
@@ -564,6 +604,14 @@ export async function analyzeKeywordResearch(
         observedAt: row.observedAt,
         provider: row.provider,
         capability: row.capability,
+        keyword: existing?.keyword ?? matchingSeed?.text ?? null,
+        keywordSource: existing
+          ? "strategy"
+          : matchingSeed
+            ? "research_seed"
+            : null,
+        monthlySearchVolumeBand: monthlySearchVolumeBand(term.searchVolume),
+        keywordDifficultyBand: keywordDifficultyBand(term.organicDifficulty),
         opportunityScore,
         trend: opportunity.trend.direction,
         intentGroup: intentClass,

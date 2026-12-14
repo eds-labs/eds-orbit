@@ -24,6 +24,7 @@ describe.skipIf(!enabled)("stored SEO research MCP analysis", () => {
   let researchIds: string[];
   let foreignRun: string;
   const duplicate = "internal family calendar shared vendor candidate";
+  const strategyKeyword = "Internal Family Calendar Shared Vendor Candidate";
 
   function item(keyword: string): SeoKeywordObservation {
     return {
@@ -62,6 +63,7 @@ describe.skipIf(!enabled)("stored SEO research MCP analysis", () => {
     site: string,
     items: SeoKeywordObservation[],
     offsetMs = 0,
+    seedKeywords = ["private benchmark seed"],
   ) {
     return tenant.run(
       async (tx) =>
@@ -81,7 +83,7 @@ describe.skipIf(!enabled)("stored SEO research MCP analysis", () => {
                 limit: 100,
                 source: {
                   type: "keywords",
-                  keywords: ["private benchmark seed"],
+                  keywords: seedKeywords,
                 },
               },
               requestHash: randomUUID(),
@@ -129,7 +131,7 @@ describe.skipIf(!enabled)("stored SEO research MCP analysis", () => {
         project.owner,
         websiteId,
         keywordEntry.parse({
-          keyword: duplicate,
+          keyword: strategyKeyword,
           country: "DE",
           language: "de",
           stage: "tracked",
@@ -231,7 +233,15 @@ describe.skipIf(!enabled)("stored SEO research MCP analysis", () => {
         trend: "growing",
       });
       expect(saved.items).toMatchObject([
-        { alreadySaved: true, duplicateCount: 3, trend: "growing" },
+        {
+          alreadySaved: true,
+          duplicateCount: 3,
+          trend: "growing",
+          keyword: strategyKeyword,
+          keywordSource: "strategy",
+          monthlySearchVolumeBand: "10000_or_more",
+          keywordDifficultyBand: "low",
+        },
       ]);
       const rejectedMarket = await call(RESULTS, project.owner, {
         country: "AT",
@@ -265,6 +275,77 @@ describe.skipIf(!enabled)("stored SEO research MCP analysis", () => {
       expect(network).not.toHaveBeenCalled();
     } finally {
       network.mockRestore();
+    }
+  });
+
+  it("labels only matching Orbit-owned input and buckets available provider measurements", async () => {
+    const authoredSeed = "Family Calendar for Parents";
+    const vendorOnly = "family calendar additional candidate";
+    const id = await run(
+      project,
+      websiteId,
+      [
+        {
+          ...item(authoredSeed.toLowerCase()),
+          searchVolume: 720,
+          organicDifficulty: 30,
+        },
+        { ...item(vendorOnly), searchVolume: null, organicDifficulty: null },
+        {
+          ...item("provider-only different result"),
+          searchVolume: 1000,
+          organicDifficulty: 60,
+        },
+        {
+          ...item("other provider result"),
+          searchVolume: 0,
+          organicDifficulty: 0,
+        },
+      ],
+      0,
+      [authoredSeed],
+    );
+    for (const tool of [RESULTS, RECOMMENDATIONS]) {
+      const result = await call(tool, project.owner, {
+        researchIds: [id],
+        focusTerms: [vendorOnly],
+      });
+      expect(result.items).toHaveLength(4);
+      expect(result.items).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            keyword: authoredSeed,
+            keywordSource: "research_seed",
+            monthlySearchVolumeBand: "100_to_999",
+            keywordDifficultyBand: "moderate",
+          }),
+          expect.objectContaining({
+            keyword: null,
+            keywordSource: null,
+            monthlySearchVolumeBand: null,
+            keywordDifficultyBand: null,
+          }),
+          expect.objectContaining({
+            keyword: null,
+            monthlySearchVolumeBand: "1000_to_9999",
+            keywordDifficultyBand: "high",
+          }),
+          expect.objectContaining({
+            keyword: null,
+            monthlySearchVolumeBand: "under_100",
+            keywordDifficultyBand: "low",
+          }),
+        ]),
+      );
+      const serialized = JSON.stringify(result);
+      for (const privateValue of [
+        authoredSeed.toLowerCase(),
+        vendorOnly,
+        '"searchVolume"',
+        '"organicDifficulty"',
+      ]) {
+        expect(serialized).not.toContain(privateValue);
+      }
     }
   });
 

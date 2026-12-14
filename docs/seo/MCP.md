@@ -45,6 +45,16 @@ eligible for proposal first, then applies the requested sort. Reuse
 Every entry has an opaque `candidateId` paired with its originating
 `researchId`. Orbit groups repeated terms by normalized keyword and market,
 keeps the most recent observation and marks existing strategy keywords.
+Both tools provide a `keyword` label when an exact normalized match exists
+in the site's keyword strategy for the same market or among the original
+seeds of a matching run. `keywordSource` identifies `strategy` or
+`research_seed`. A candidate supplied only by the provider keeps a null
+label. Freeform focus terms do not grant access to vendor terms.
+
+`monthlySearchVolumeBand` classifies the saved monthly search volume
+as under 100, 100–999, 1,000–9,999, or 10,000 and above.
+`keywordDifficultyBand` is low below 30, moderate from 30 up to 60, and
+high from 60 up. A missing measurement produces null.
 Application-owned explanation codes cover matches to the optional user focus,
 original research seeds or the existing strategy, existing clusters, local
 themes, commercial signals, demand trends, duplicate observations and data
