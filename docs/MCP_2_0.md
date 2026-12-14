@@ -63,6 +63,10 @@ endpoint. Repeating an approval returns the recorded result.
   bounded order lists, order records, Sales document flow and clarification
   in authorized projects. Delegated work orders naming `sales` also need both
   scopes.
+- `orbit:sales.propose`: explicit, initially unchecked consent for the two
+  [Sales proposals](SALES_MCP.md#sales-proposals). With `orbit:propose`, a
+  direct MCP client can submit an order draft or partial/remaining delivery.
+  A project owner approves the exact proposal in Orbit.
 - `orbit:work`: explicit, initially unchecked consent for project management
   (ADR 0016): the five work reads (with `orbit:read`) and the four work
   proposals (with `orbit:propose`), which an owner or editor approves. See

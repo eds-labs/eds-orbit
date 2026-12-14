@@ -14,6 +14,8 @@ export const FINANCE_READ_SCOPE = "orbit:finance.read";
 export const FINANCE_EXTRACT_SCOPE = "orbit:finance.extract";
 /** Bounded Sales orders, document flow and clarification queue (read). */
 export const SALES_READ_SCOPE = "orbit:sales.read";
+/** Proposing a Sales order draft or delivery against an exact Orbit approval. */
+export const SALES_PROPOSE_SCOPE = "orbit:sales.propose";
 /** Project management: initiatives, milestones and tasks (ADR 0016). */
 export const WORK_SCOPE = "orbit:work";
 /** Asking the AI project manager for paid plans and reports (ADR 0017). */

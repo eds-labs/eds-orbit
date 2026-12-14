@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { SALES_READ_SCOPE, SEO_READ_SCOPE } from "../mcp/scopes.ts";
+import { SALES_PROPOSE_SCOPE, SALES_READ_SCOPE, SEO_READ_SCOPE } from "../mcp/scopes.ts";
 import { betterAuth } from "better-auth";
 import {
   APIError,
@@ -40,6 +40,7 @@ export const MCP_SCOPES = [
   "orbit:finance.read",
   "orbit:finance.extract",
   SALES_READ_SCOPE,
+  SALES_PROPOSE_SCOPE,
   // Project management (ADR 0016): explicit and unchecked like the above.
   "orbit:work",
   // The AI project manager's paid requests and coding work orders (ADR 0017).

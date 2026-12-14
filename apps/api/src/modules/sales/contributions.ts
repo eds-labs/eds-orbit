@@ -10,9 +10,13 @@ import { salesCustomerPartnerExtension } from "./customer-master.ts";
 import { documentOutputRoutes } from "./document-output-routes.ts";
 import { resolveSalesEmailAttachment } from "./document-dispatch.ts";
 import { salesReadTools } from "./mcp-tools.ts";
+import { salesMcpProposals } from "./mcp-proposals.ts";
 export const salesContributions: ModuleContributions = {
   unavailableCode: "SALES_DISABLED",
-  tools: salesReadTools,
+  tools: [...salesReadTools, ...salesMcpProposals.map(({ tool }) => tool)],
+  actionTypes: Object.fromEntries(
+    salesMcpProposals.map(({ actionType, action }) => [actionType, action]),
+  ),
   assistant: {
     features: () => ["sales"],
     instructions: () => [

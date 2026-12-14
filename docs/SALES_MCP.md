@@ -44,3 +44,38 @@ member restrictions can be absent from discovery. Calls outside the current
 tool set can receive JSON-RPC `-32602`; project authorization can also return
 `MCP_TOOL_NOT_ALLOWED` or `NOT_FOUND`. Invalid inputs are rejected. Repeat
 requests with the currently allowed project and record reference.
+
+## Sales proposals
+
+The project must allow Sales writes for the proposing member. An external
+client supplies `projectId` and needs `orbit:propose` plus an explicit
+`orbit:sales.propose` grant. The Sales proposal permission starts unchecked.
+Reconnect previously granted clients to request the scope. The OAuth server,
+gateway, MCP tasks and proposal flags must all be on. These Sales tools are
+available to direct MCP clients only. Each proposal requires a decision by
+a project owner in Orbit. The proposal call creates an ActionRequest only.
+
+| Tool | Required business input | Effect after approval |
+| --- | --- | --- |
+| `sales_order_draft_propose` | Sales `customerId`, order `address`, `currency` and `lines`. Each line supplies an ID, description, quantity, unit, net unit price and tax rate. The schema also accepts the documented optional discount, catalog reference, unit code, set location and promised delivery date. | Saves one unreleased order draft using the reviewed customer, quantities, units, prices and tax. |
+| `sales_delivery_propose` | Open `orderId`, `deliveredOn`, and `lines` with exact `lineId` and `quantity`. Use the native destination and transport objects when applicable. | Books one partial or remaining delivery through the native delivery operation. The approved stock reservation and physical movements commit with the delivery. |
+
+Both tools accept up to 25 positions and require `idempotencyKey`. Reuse the
+same key and arguments for retries. Reusing the key with changed arguments
+returns `IDEMPOTENCY_KEY_CONFLICT`. The request binds the project, requester,
+normalized content and server-computed hash. Orbit checks the version/hash
+shown in its inbox and verifies the current consent, rights and native draft
+or delivery data again in the booking transaction. `SALES_DRAFT_PROPOSAL_CHANGED`
+and `DELIVERY_PREVIEW_CHANGED` require a new proposal after reviewing the updated
+source. The owner can still reject a pending request after MCP consent has ended.
+
+A successful proposal returns `actionRequestId`, `approveUrl`, `status`,
+`requiresApproval` and `deduplicated`. An identical retry after execution
+also returns the stored `result`. Use `orbit_action_status` to check the
+request and `orbit_get_action_result` to retrieve the durable result. Both
+are read calls and need `orbit:read`. The result read also checks the Sales
+proposal scope and current project and module access. A consumed request
+returns `{ kind, id, orderId, reference }`, with `id` referring to the real
+draft or delivery. Pending, rejected, expired and canceled requests carry no
+execution receipt. The links and permissions are independent of Studio
+layouts.

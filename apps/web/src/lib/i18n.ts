@@ -234,6 +234,8 @@ export const labels = {
       "Read content entries, drafts, media and websites, create and edit drafts (with write access) and propose publications; the owner or a content editor still approves every publication in Orbit",
     connectScopeSalesRead:
       "Read sales orders, their document flow and orders needing clarification in the selected projects",
+    connectScopeSalesPropose:
+      "Propose order drafts and partial or remaining deliveries for approval by an Orbit project owner",
     connectScopeSeoRead:
       "Read the linked websites and organic search performance of the chosen projects through this external app",
     connectScopeSeoWrite: "Propose SEO jobs and workflow changes for explicit approval in Orbit",
@@ -546,6 +548,8 @@ export const labels = {
       "Inhalte, Entwürfe, Medien und Websites lesen, Entwürfe anlegen und bearbeiten (mit Schreibrecht) und Veröffentlichungen vorschlagen; der Owner oder ein Content-Editor gibt jede Veröffentlichung weiterhin in Orbit frei",
     connectScopeSalesRead:
       "Aufträge, ihre Belegflüsse und Aufträge mit Klärbedarf in den ausgewählten Projekten lesen",
+    connectScopeSalesPropose:
+      "Auftragsentwürfe sowie Teil- und Restlieferungen zur Freigabe durch den Orbit-Projektinhaber vorschlagen",
     connectScopeSeoRead:
       "Verknüpfte Websites und die organische Suchleistung der ausgewählten Projekte über diese externe App lesen",
     connectScopeSeoWrite: "SEO-Jobs und Statusänderungen zur ausdrücklichen Freigabe in Orbit vorschlagen",

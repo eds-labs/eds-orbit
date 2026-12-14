@@ -416,6 +416,17 @@ export async function mcpActionRequestStatus(
   );
 }
 
+/** A pending request stops awaiting approval once its stored deadline passes. */
+export function currentActionRequestStatus(
+  request: { status?: unknown; expiresAt?: unknown },
+  now = new Date(),
+): McpActionStatus {
+  const status = String(request.status) as McpActionStatus;
+  return status === "pending" && Date.parse(String(request.expiresAt)) <= now.getTime()
+    ? "expired"
+    : status;
+}
+
 /**
  * The state of one request as `mcpActionRequestStatus` reports it, for a
  * reader `mayRead` admits: type, status, times, never the payload, hash,
@@ -432,15 +443,10 @@ export async function actionRequestStatus(
   const row = await entity(tx, scope, KIND, id);
   const d = data(row);
   if (!mayRead(row)) throw new DomainError("NOT_FOUND", 404);
-  const stored = String(d.status) as McpActionStatus;
-  const status: McpActionStatus =
-    stored === "pending" && Date.parse(d.expiresAt) <= now.getTime()
-      ? "expired"
-      : stored;
   return {
     actionRequestId: row.id,
     actionType: String(d.actionType),
-    status,
+    status: currentActionRequestStatus(d, now),
     createdAt: row.createdAt.toISOString(),
     expiresAt: String(d.expiresAt),
     decidedAt:

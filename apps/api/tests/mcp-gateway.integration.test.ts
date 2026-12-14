@@ -431,6 +431,7 @@ describe.skipIf(!enabled)("MCP gateway", () => {
             "orbit:finance.read",
             "orbit:finance.extract",
             "orbit:sales.read",
+            "orbit:sales.propose",
             "orbit:work",
             "orbit:work.pm",
             "orbit:work.coding",

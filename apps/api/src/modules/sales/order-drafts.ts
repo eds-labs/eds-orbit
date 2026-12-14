@@ -43,7 +43,7 @@ const draftSelect = {
 type DraftRow = Prisma.FinanceSaleOrderGetPayload<{
   select: typeof draftSelect;
 }>;
-type DraftContent = Omit<SalesOrderDraftInput, "id">;
+type DraftContent = Omit<SalesOrderDraftInput, "id" | "immediateSale">;
 
 function draftScope({ workspaceId, projectId }: Scope) {
   return { workspaceId, projectId, status: "draft" } as const;
@@ -275,8 +275,47 @@ async function findDraft(tx: DbTx, s: Scope, id: string) {
   return row;
 }
 
+async function prepareNewDraft(tx: DbTx, s: Scope, content: DraftContent) {
+  const partner = await draftCustomer(tx, s, content.customerId);
+  const lines = await draftLines(tx, s, content);
+  const snapshot = {
+    ...content,
+    lines,
+    schemaVersion: 1,
+    customerName: partner.name,
+  } satisfies SalesOrderDraftSnapshot;
+  return { partnerId: partner.id, snapshot };
+}
+
+function draftProposalHash(
+  { workspaceId, projectId, userId }: Scope,
+  prepared: Awaited<ReturnType<typeof prepareNewDraft>>,
+) {
+  return hash({ workspaceId, projectId, userId, ...prepared });
+}
+
+/** Resolve the same customer, catalog defaults, units and prices used by create. */
+export async function prepareOrderDraftProposal(
+  tx: DbTx,
+  scope: Scope,
+  content: DraftContent,
+) {
+  await requireModule(tx, scope);
+  const prepared = await prepareNewDraft(tx, scope, normalized(content));
+  return {
+    snapshot: prepared.snapshot,
+    approvalHash: draftProposalHash(scope, prepared),
+    amounts: salesLineTotals(prepared.snapshot),
+  };
+}
+
 /** Persist an unreleased Sales document without offer, commercial number or operational lines. */
-export async function createOrderDraft(tx: DbTx, s: Scope, raw: unknown) {
+export async function createOrderDraft(
+  tx: DbTx,
+  s: Scope,
+  raw: unknown,
+  expectedProposalHash?: string,
+) {
   await requireModule(tx, s);
   const {
     id: draftRequestId,
@@ -292,10 +331,17 @@ export async function createOrderDraft(tx: DbTx, s: Scope, raw: unknown) {
     where,
     select: draftSelect,
   });
-  if (existing) return replay(existing, requestHash);
+  if (existing) {
+    if (expectedProposalHash) throw new DomainError("RETRY_CONFLICT", 409);
+    return replay(existing, requestHash);
+  }
 
-  const partner = await draftCustomer(tx, s, content.customerId);
-  const lines = await draftLines(tx, s, content);
+  const prepared = await prepareNewDraft(tx, s, content);
+  if (
+    expectedProposalHash &&
+    draftProposalHash(s, prepared) !== expectedProposalHash
+  )
+    throw new DomainError("SALES_DRAFT_PROPOSAL_CHANGED", 409);
   const id = randomUUID();
   const [created] = await tx.financeSaleOrder.createManyAndReturn({
     data: [
@@ -304,14 +350,9 @@ export async function createOrderDraft(tx: DbTx, s: Scope, raw: unknown) {
         id,
         externalKey: `DRAFT-${id.toUpperCase()}`,
         ...(immediateSale && { immediateSale }),
-        draftPartnerId: partner.id,
+        draftPartnerId: prepared.partnerId,
         draftRequestHash: requestHash,
-        draftSnapshot: json({
-          ...content,
-          lines,
-          schemaVersion: 1,
-          customerName: partner.name,
-        }),
+        draftSnapshot: json(prepared.snapshot),
       },
     ],
     skipDuplicates: true,
@@ -323,7 +364,8 @@ export async function createOrderDraft(tx: DbTx, s: Scope, raw: unknown) {
       where,
       select: draftSelect,
     });
-    if (!committed) throw new DomainError("RETRY_CONFLICT", 409);
+    if (!committed || expectedProposalHash)
+      throw new DomainError("RETRY_CONFLICT", 409);
     return replay(committed, requestHash);
   }
   await audit(tx, s, "sales.order_draft.created", id, {

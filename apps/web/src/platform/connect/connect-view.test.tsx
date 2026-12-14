@@ -294,6 +294,7 @@ describe("consent step", () => {
   it.each([
     ["orbit:seo.read", "connectScopeSeoRead"],
     ["orbit:sales.read", "connectScopeSalesRead"],
+    ["orbit:sales.propose", "connectScopeSalesPropose"],
   ] as const)("requires explicit consent to grant %s", (scope, label) => {
     const scopes = ["orbit:read", scope];
     for (const locale of ["en", "de"] as const) {

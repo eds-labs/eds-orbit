@@ -380,6 +380,7 @@ export async function bookDelivery(
   s: Scope,
   orderId: string,
   raw: unknown,
+  { requireNewBooking = false }: { requireNewBooking?: boolean } = {},
 ): Promise<SalesDeliveryBooking> {
   await requireModule(tx, s);
   const { externalKey, approvalHash, confirmed, ...fields } =
@@ -400,7 +401,11 @@ export async function bookDelivery(
     where: { ...tenant(s), externalKey: reference },
   });
   if (replay) {
-    if (replay.orderId !== orderId || replay.requestHash !== requestHash)
+    if (
+      requireNewBooking ||
+      replay.orderId !== orderId ||
+      replay.requestHash !== requestHash
+    )
       throw new DomainError("RETRY_CONFLICT", 409);
     return bookingView(replay);
   }

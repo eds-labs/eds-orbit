@@ -8,6 +8,7 @@ import { SalesOffersView } from "./offer-workspace";
 import { SalesDeliveriesView } from "./delivery-workspace";
 import { SalesBacklogView } from "./backlog-workspace";
 import { SalesInvoicesView } from "./invoice-workspace";
+import { salesActionRequests } from "./action-requests";
 export const salesWeb: WebModule = {
   id: "sales",
   optIn: true,
@@ -15,6 +16,7 @@ export const salesWeb: WebModule = {
   displayName: { en: "Sales", de: "Vertrieb" },
   description: { en: "Sales", de: "Vertrieb" },
   groupOrder: 42,
+  actionRequests: salesActionRequests,
   views: [
     {
       key: "sales",

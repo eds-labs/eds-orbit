@@ -138,6 +138,10 @@ export function decisionErrorText(cause: unknown, de: boolean) {
     return de
       ? "Die App, die das vorgeschlagen hat, darf nicht mehr vorschlagen (Verbindung getrennt, Vorschläge gestoppt oder Zugriff geändert). Du kannst den Vorschlag nur noch ablehnen."
       : "The app that proposed this may no longer propose (it was disconnected, its proposals were stopped or its access changed). You can only reject it now.";
+  if (code === "SALES_DRAFT_PROPOSAL_CHANGED" || code === "DELIVERY_PREVIEW_CHANGED")
+    return de
+      ? "Die Vorschau ist veraltet. Lass zuerst einen neuen Verkaufsvorschlag erstellen."
+      : "The preview is out of date. Request a new Sales proposal before approving.";
   return cause instanceof Error
     ? cause.message
     : de
