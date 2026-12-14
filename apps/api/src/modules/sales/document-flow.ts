@@ -142,7 +142,9 @@ type Allocation = {
   unitCode: string | null;
 };
 
-function projectGraph() {
+type OutputLimits = { nodes: number; edges: number; positions: number };
+
+function projectGraph(limits?: OutputLimits) {
   const nodes = new Map<SalesDocumentFlowEdge["from"], SalesDocumentFlowNode>();
   const edges = new Map<string, SalesDocumentFlowEdge>();
   let positions = 0;
@@ -193,6 +195,7 @@ function projectGraph() {
     const root = nodeKey({ kind: "order", id: orderId });
     const connected = new Set([root]);
     const queue = [root];
+    const spanningEdges = new Set<SalesDocumentFlowEdge>();
     const byNode = new Map<string, SalesDocumentFlowEdge[]>();
     for (const edge of edges.values()) {
       for (const key of [edge.from, edge.to]) {
@@ -205,17 +208,46 @@ function projectGraph() {
       for (const edge of byNode.get(key) ?? []) {
         const neighbor = edge.from === key ? edge.to : edge.from;
         if (connected.has(neighbor)) continue;
+        if (
+          limits &&
+          (connected.size >= limits.nodes || spanningEdges.size >= limits.edges)
+        ) {
+          partial = true;
+          continue;
+        }
         connected.add(neighbor);
         queue.push(neighbor);
+        spanningEdges.add(edge);
       }
     }
+    const reachableEdges = [...edges.values()].filter(
+      ({ from, to }) => connected.has(from) && connected.has(to),
+    );
+    // Keep the spanning edges so the narrower result still connects every
+    // returned document to the requested order, even after cutting cycles.
+    if (limits && reachableEdges.length > limits.edges) {
+      partial = true;
+      for (const edge of reachableEdges) {
+        if (spanningEdges.size === limits.edges) break;
+        spanningEdges.add(edge);
+      }
+    }
+    const selected =
+      limits && reachableEdges.length > limits.edges
+        ? reachableEdges.filter((edge) => spanningEdges.has(edge))
+        : reachableEdges;
+    let positionsLeft = limits?.positions ?? positionLimit;
+    const linked = selected.map((edge) => {
+      const retained = edge.positions.slice(0, positionsLeft);
+      positionsLeft -= retained.length;
+      if (retained.length < edge.positions.length) partial = true;
+      return { ...edge, positions: retained };
+    });
     return {
       nodes: [...nodes].flatMap(([key, node]) =>
         connected.has(key) ? [node] : [],
       ),
-      edges: [...edges.values()].filter(
-        ({ from, to }) => connected.has(from) && connected.has(to),
-      ),
+      edges: linked,
       partial,
       deliveryStatus,
       lineId,
@@ -496,14 +528,19 @@ export async function readSalesDocumentFlow(
   s: Scope,
   orderId: string,
   lineId?: string,
+  options: {
+    includeFinance?: boolean;
+    limits?: OutputLimits;
+  } = {},
 ): Promise<SalesDocumentFlow> {
+  const includeFinance = options.includeFinance !== false;
   const scope = tenant(s);
   const order = await tx.financeSaleOrder.findFirst({
     where: { ...scope, id: orderId },
     select: orderSelect,
   });
   if (!order) throw new DomainError("NOT_FOUND", 404);
-  const graph = projectGraph();
+  const graph = projectGraph(options.limits);
   graph.add(orderNode(order));
   if (order.status === "draft") {
     const draft = salesOrderDraftSnapshot.safeParse(order.draftSnapshot);
@@ -751,7 +788,7 @@ export async function readSalesDocumentFlow(
   const allocationsById = new Map(allocations.map((row) => [row.id, row]));
   const postingNodes = new Map<string, SalesDocumentFlowNode[]>();
   function posting(financeId: string | null, node: SalesDocumentFlowNode) {
-    if (!financeId) return;
+    if (!includeFinance || !financeId) return;
     const owners = postingNodes.get(financeId) ?? [];
     owners.push(node);
     postingNodes.set(financeId, owners);
@@ -789,15 +826,17 @@ export async function readSalesDocumentFlow(
     }
   }
 
-  const corrections = graph.bounded(
-    await invoiceCorrections(
-      tx,
-      s,
-      invoiceIds,
-      lineId ? [...allocationsById.keys()] : undefined,
-    ),
-    documentLimit,
-  );
+  const corrections = includeFinance
+    ? graph.bounded(
+        await invoiceCorrections(
+          tx,
+          s,
+          invoiceIds,
+          lineId ? [...allocationsById.keys()] : undefined,
+        ),
+        documentLimit,
+      )
+    : [];
   for (const correction of corrections) {
     const original = {
       kind: "invoice",
@@ -842,7 +881,7 @@ export async function readSalesDocumentFlow(
       );
   }
 
-  if (!lineId) {
+  if (includeFinance && !lineId) {
     // Payments are allocated to whole invoices. A position view never assigns
     // a payment to positions without a Finance-owned position allocation.
     const { payments, partial } = await readIssuedDocumentFlowPayments(tx, s, [

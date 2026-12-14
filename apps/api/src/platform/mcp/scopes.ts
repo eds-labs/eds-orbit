@@ -12,6 +12,8 @@ export const SUPPORT_SCOPE = "orbit:support";
 export const FINANCE_READ_SCOPE = "orbit:finance.read";
 /** Proposing a paid finance extraction retry (with `orbit:propose`). */
 export const FINANCE_EXTRACT_SCOPE = "orbit:finance.extract";
+/** Bounded Sales orders, document flow and clarification queue (read). */
+export const SALES_READ_SCOPE = "orbit:sales.read";
 /** Project management: initiatives, milestones and tasks (ADR 0016). */
 export const WORK_SCOPE = "orbit:work";
 /** Asking the AI project manager for paid plans and reports (ADR 0017). */
@@ -37,6 +39,7 @@ export const SEO_WRITE_SCOPE = "orbit:seo.write";
 export const MODULE_CONTENT_SCOPES: Readonly<Record<string, string>> = {
   support: SUPPORT_SCOPE,
   finance: FINANCE_READ_SCOPE,
+  sales: SALES_READ_SCOPE,
   work: WORK_SCOPE,
   issues: ISSUES_SCOPE,
   social: SOCIAL_SCOPE,

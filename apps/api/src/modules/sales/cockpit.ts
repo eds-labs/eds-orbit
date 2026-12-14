@@ -69,7 +69,11 @@ async function offerTasks(
   }));
 }
 
-async function draftTasks(tx: DbTx, s: Scope): Promise<Candidate[]> {
+async function draftTasks(
+  tx: DbTx,
+  s: Scope,
+  limit?: number,
+): Promise<Candidate[]> {
   const rows = await tx.$queryRaw<SalesWork[]>`
     SELECT sale.id, sale."externalKey" AS reference,
            CASE WHEN jsonb_typeof(sale."draftSnapshot" -> 'customerName') = 'string'
@@ -85,6 +89,11 @@ async function draftTasks(tx: DbTx, s: Scope): Promise<Candidate[]> {
       AND sale."projectId" = ${s.projectId}::uuid
       AND sale.status = 'draft' AND sale."offerId" IS NULL
       AND sale."draftSnapshot" ->> 'schemaVersion' = '1'
+      ${
+        limit === undefined
+          ? Prisma.empty
+          : Prisma.sql`ORDER BY sale."createdAt" DESC, sale.id LIMIT ${limit}`
+      }
   `;
   return rows.map(({ id, ...row }) => ({
     ...row,
@@ -119,8 +128,8 @@ async function salesOwnersForOrders(tx: DbTx, s: Scope, ids: string[]) {
   return new Map(assignments.map(({ id, employeeId }) => [id, employeeId]));
 }
 
-async function stockTasks(tx: DbTx, s: Scope): Promise<Candidate[] | null> {
-  const rows = await readSalesBacklogProjection(tx, s).catch(
+async function stockTasks(tx: DbTx, s: Scope, limit?: number) {
+  const projection = await readSalesBacklogProjection(tx, s, limit).catch(
     (error: unknown) => {
       if (
         error instanceof DomainError &&
@@ -130,7 +139,8 @@ async function stockTasks(tx: DbTx, s: Scope): Promise<Candidate[] | null> {
       throw error;
     },
   );
-  if (!rows) return null;
+  if (!projection) return null;
+  const { rows, partial } = projection;
   const owners = await salesOwnersForOrders(tx, s, [
     ...new Set(
       rows
@@ -138,7 +148,7 @@ async function stockTasks(tx: DbTx, s: Scope): Promise<Candidate[] | null> {
         .map(({ orderId }) => orderId),
     ),
   ]);
-  return rows.flatMap<Candidate>((row) => {
+  const items = rows.flatMap<Candidate>((row) => {
     const available = row.cause === "stock_available";
     if (row.cause === "availability_unknown") return [];
     return [
@@ -162,6 +172,7 @@ async function stockTasks(tx: DbTx, s: Scope): Promise<Candidate[] | null> {
       },
     ];
   });
+  return { items, partial };
 }
 
 async function unbilledDeliveryTasks(
@@ -287,11 +298,12 @@ function taskPriority(
 
 const priorityRank = { urgent: 0, high: 1, normal: 2 } as const;
 
-export async function readSalesCockpit(
+async function projectSalesCockpit(
   tx: DbTx,
   s: Scope,
   raw: unknown,
-): Promise<SalesCockpit> {
+  clarificationLimit?: number,
+): Promise<SalesCockpit & { partial: boolean }> {
   await requireModule(tx, s);
   const { q, kind, team, sort, direction, page, pageSize } =
     salesCockpitQuery.parse(raw);
@@ -308,12 +320,23 @@ export async function readSalesCockpit(
     day: "2-digit",
   }).format(now);
   const [offers, drafts, stock, bills] = await Promise.all([
-    offerTasks(tx, s, now.toISOString().slice(0, 10)),
-    draftTasks(tx, s),
-    stockTasks(tx, s),
-    billingTasks(tx, s, team, search),
+    clarificationLimit === undefined
+      ? offerTasks(tx, s, now.toISOString().slice(0, 10))
+      : [],
+    draftTasks(
+      tx,
+      s,
+      clarificationLimit === undefined ? undefined : clarificationLimit + 1,
+    ),
+    stockTasks(tx, s, clarificationLimit),
+    clarificationLimit === undefined ? billingTasks(tx, s, team, search) : null,
   ]);
-  const candidates = [...offers, ...drafts, ...(stock ?? []), ...(bills ?? [])];
+  const candidates = [
+    ...offers,
+    ...drafts.slice(0, clarificationLimit),
+    ...(stock?.items ?? []),
+    ...(bills ?? []),
+  ];
   const people = candidates.some(({ employeeId }) => employeeId)
     ? new Map(
         (await customerEmployeeChoices(s)).map(({ userId, name }) => [
@@ -373,5 +396,38 @@ export async function readSalesCockpit(
     page,
     pageSize,
     counts,
+    partial:
+      clarificationLimit !== undefined &&
+      (drafts.length > clarificationLimit || Boolean(stock?.partial)),
   };
+}
+
+export async function readSalesCockpit(
+  tx: DbTx,
+  s: Scope,
+  raw: unknown,
+): Promise<SalesCockpit> {
+  const { partial: _partial, ...cockpit } = await projectSalesCockpit(
+    tx,
+    s,
+    raw,
+  );
+  return cockpit;
+}
+
+export async function readSalesClarifications(
+  tx: DbTx,
+  s: Scope,
+  query: Pick<
+    z.input<typeof salesCockpitQuery>,
+    "q" | "sort" | "direction" | "page" | "pageSize"
+  >,
+) {
+  const { counts: _counts, ...page } = await projectSalesCockpit(
+    tx,
+    s,
+    { ...query, kind: "order_clarification", team: "sales" },
+    500,
+  );
+  return page;
 }

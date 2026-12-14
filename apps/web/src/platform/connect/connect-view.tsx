@@ -61,6 +61,7 @@ const SCOPE_TEXT: Record<string, Parameters<Text>[0]> = {
   "orbit:support": "connectScopeSupport",
   "orbit:finance.read": "connectScopeFinanceRead",
   "orbit:finance.extract": "connectScopeFinanceExtract",
+  "orbit:sales.read": "connectScopeSalesRead",
   "orbit:work": "connectScopeWork",
   "orbit:work.pm": "connectScopeWorkPm",
   "orbit:work.coding": "connectScopeWorkCoding",

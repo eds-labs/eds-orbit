@@ -170,7 +170,9 @@ export async function listSalesOrders(
   tx: DbTx,
   s: Scope,
   raw: unknown,
+  options: { includePaymentStates?: boolean } = {},
 ): Promise<SalesOrderList> {
+  const includePaymentStates = options.includePaymentStates !== false;
   const {
     q,
     customerId,
@@ -374,7 +376,7 @@ export async function listSalesOrders(
       SELECT documents."orderId", array_agg(documents."invoiceId") AS "invoiceIds"
       FROM invoice_documents documents
       JOIN page ON page.id = documents."orderId"
-      WHERE documents."invoiceId" IS NOT NULL
+      WHERE documents."invoiceId" IS NOT NULL AND ${includePaymentStates}
       GROUP BY documents."orderId"
     )
     SELECT page.*, facets.counts, facets."groupCounts",
@@ -388,13 +390,14 @@ export async function listSalesOrders(
   const groupCounts = rows[0]?.groupCounts ?? emptyGroupCounts;
   const total = counts[orderStatus ?? "all"];
   const orders = rows.filter((row) => row.id !== null);
-  const states = orders.some(({ payableCount }) => payableCount > 0)
-    ? await readIssuedPaymentStates(
-        tx,
-        s,
-        orders.flatMap(({ invoiceIds }) => invoiceIds),
-      )
-    : null;
+  const states =
+    includePaymentStates && orders.some(({ payableCount }) => payableCount > 0)
+      ? await readIssuedPaymentStates(
+          tx,
+          s,
+          orders.flatMap(({ invoiceIds }) => invoiceIds),
+        )
+      : null;
 
   const items = orders.map((row): SalesOrderListItem => {
     const {

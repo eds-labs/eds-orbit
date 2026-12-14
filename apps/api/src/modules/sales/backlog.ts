@@ -48,7 +48,12 @@ type RowEntry = {
 
 const isoDay = z.iso.date();
 
-async function backlogCandidates(tx: DbTx, s: Scope, q: string | undefined) {
+async function backlogCandidates(
+  tx: DbTx,
+  s: Scope,
+  q: string | undefined,
+  limit?: number,
+) {
   // Treat percent, underscore and backslash as literal characters in search.
   const text = q ? "%" + q.replace(/[\\%_]/gu, "\\$&") + "%" : null;
   return tx.$queryRaw<Candidate[]>`
@@ -93,6 +98,11 @@ async function backlogCandidates(tx: DbTx, s: Scope, q: string | undefined) {
               OR line.description ILIKE ${text}
             )`
           : Prisma.empty
+      }
+      ${
+        limit === undefined
+          ? Prisma.empty
+          : Prisma.sql`ORDER BY sale."createdAt" DESC, sale.id, line."position", line.id LIMIT ${limit}`
       }
   `;
 }
@@ -206,16 +216,30 @@ async function projectBacklogEntries(
 }
 
 /** Scoped position state shared with the Sales cockpit before filtering or paging. */
-export async function readSalesBacklogProjection(tx: DbTx, s: Scope) {
+export async function readSalesBacklogProjection(
+  tx: DbTx,
+  s: Scope,
+  limit?: number,
+) {
   await requireModule(tx, s);
-  const candidates = await backlogCandidates(tx, s, undefined);
+  const candidates = await backlogCandidates(
+    tx,
+    s,
+    undefined,
+    limit === undefined ? undefined : limit + 1,
+  );
   const { entries, inventoryReadable } = await projectBacklogEntries(
     tx,
     s,
-    candidates,
+    candidates.slice(0, limit),
     "order",
   );
-  return inventoryReadable ? entries.map(({ row }) => row) : null;
+  return inventoryReadable
+    ? {
+        rows: entries.map(({ row }) => row),
+        partial: limit !== undefined && candidates.length > limit,
+      }
+    : null;
 }
 
 /** Filter and group the entire scoped projection before server-side pagination.

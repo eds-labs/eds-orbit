@@ -58,6 +58,11 @@ endpoint. Repeating an approval returns the recorded result.
   owner-approved `finance_retry_extraction` proposal. Every scope in a tool's
   `mcpScopes` is required (all-of). Finance tools stay hidden, also from
   discovery, without their scope. See [Finance](FINANCE.md#mcp).
+- `orbit:sales.read`: explicit, initially unchecked consent for the four
+  [Sales reads](SALES_MCP.md). Together with `orbit:read`, it permits access to
+  bounded order lists, order records, Sales document flow and clarification
+  in authorized projects. Delegated work orders naming `sales` also need both
+  scopes.
 - `orbit:work`: explicit, initially unchecked consent for project management
   (ADR 0016): the five work reads (with `orbit:read`) and the four work
   proposals (with `orbit:propose`), which an owner or editor approves. See

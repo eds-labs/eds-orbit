@@ -1,3 +1,4 @@
+import { readOrderDraft } from "./order-drafts.ts";
 import { canRecordServiceLine, requiresServiceProof } from "./service-proofs.ts";
 import { requireModule } from "./gate.ts";
 import {
@@ -1051,9 +1052,9 @@ export function orderOutstanding(line: {
   );
 }
 
-export async function orderView(tx: DbTx, s: Scope, id: string) {
+async function salesOrderRow(tx: DbTx, s: Scope, id: string) {
   await requireModule(tx, s);
-  const row = found(
+  return found(
     await tx.financeSaleOrder.findFirst({
       where: { id, workspaceId: s.workspaceId, projectId: s.projectId },
       omit: {
@@ -1064,8 +1065,113 @@ export async function orderView(tx: DbTx, s: Scope, id: string) {
       },
     }),
   );
-  if (row.status === "draft" || (!row.offerId && !row.releaseVersion))
+}
+
+function assertReleasedOrder(order: Awaited<ReturnType<typeof salesOrderRow>>) {
+  if (order.status === "draft" || (!order.offerId && !order.releaseVersion))
     throw new DomainError("SALES_ORDER_DRAFT_NOT_RELEASED", 409);
+}
+
+function orderLineQuantities(line: {
+  quantity: Quantity;
+  reserved: Quantity;
+  delivered: Quantity;
+  performed: Quantity;
+  canceled: Quantity;
+}) {
+  return {
+    quantity: normalizeSalesQuantity(line.quantity),
+    reserved: normalizeSalesQuantity(line.reserved),
+    delivered: normalizeSalesQuantity(line.delivered),
+    performed: normalizeSalesQuantity(line.performed),
+    canceled: normalizeSalesQuantity(line.canceled),
+    outstanding: orderOutstanding(line),
+  };
+}
+
+/** Read the order and one page of positions without including archived document bodies. */
+export async function readOrderPositionPage(
+  tx: DbTx,
+  s: Scope,
+  id: string,
+  page: number,
+  pageSize: number,
+) {
+  const row = await salesOrderRow(tx, s, id);
+  const skip = (page - 1) * pageSize;
+  const header = {
+    id: row.id,
+    orderNumber: row.externalKey,
+    orderStatus: row.status,
+    createdAt: row.createdAt.toISOString(),
+    page,
+    pageSize,
+  };
+  if (row.status === "draft") {
+    const draft = await readOrderDraft(tx, s, id);
+    return {
+      ...header,
+      customerName: draft.customerName,
+      total: draft.lines.length,
+      lines: draft.lines.slice(skip, skip + pageSize).map((line, index) => ({
+        id: line.id,
+        position: skip + index + 1,
+        description: line.description,
+        unitCode: line.unitSnapshot?.unitCode ?? line.unitCode ?? line.unit,
+        quantity: normalizeSalesQuantity(line.quantity),
+        reserved: 0,
+        delivered: 0,
+        performed: 0,
+        canceled: 0,
+        outstanding: normalizeSalesQuantity(line.quantity),
+      })),
+    };
+  }
+  assertReleasedOrder(row);
+  const where = {
+    orderId: id,
+    projectId: s.projectId,
+    workspaceId: s.workspaceId,
+  };
+  const [lines, total, context] = await Promise.all([
+    tx.financeSaleLine.findMany({
+      where,
+      select: {
+        id: true,
+        position: true,
+        description: true,
+        unitSnapshot: true,
+        quantity: true,
+        reserved: true,
+        delivered: true,
+        performed: true,
+        canceled: true,
+      },
+      orderBy: { position: "asc" },
+      skip,
+      take: pageSize,
+    }),
+    tx.financeSaleLine.count({ where }),
+    orderDocumentContext(tx, s, row),
+  ]);
+  return {
+    ...header,
+    orderRevision: context.orderRevision,
+    customerName: context.recipient?.name ?? null,
+    total,
+    lines: lines.map((line) => ({
+      id: line.id,
+      ...(line.position >= 0 && { position: line.position + 1 }),
+      description: line.description,
+      unitCode: storedSalesUnitSnapshot(line)?.unitCode,
+      ...orderLineQuantities(line),
+    })),
+  };
+}
+
+export async function orderView(tx: DbTx, s: Scope, id: string) {
+  const row = await salesOrderRow(tx, s, id);
+  assertReleasedOrder(row);
   const {
     releaseSnapshot: _releaseSnapshot,
     releaseCompanyId: _releaseCompanyId,
@@ -1112,18 +1218,13 @@ export async function orderView(tx: DbTx, s: Scope, id: string) {
       const serviceUnit = canRecordServiceLine(line);
       return {
         ...stored,
-        quantity: normalizeSalesQuantity(line.quantity),
-        reserved: normalizeSalesQuantity(line.reserved),
-        delivered: normalizeSalesQuantity(line.delivered),
-        performed: normalizeSalesQuantity(line.performed),
-        canceled: normalizeSalesQuantity(line.canceled),
+        ...orderLineQuantities(line),
         serviceEligible: Boolean(serviceUnit),
         requiresServiceProof: requiresServiceProof(
           line.performed,
           serviceUnit,
           documentContext.destination?.kind === "service",
         ),
-        outstanding: orderOutstanding(line),
         ...(unitSnapshot && {
           unitSnapshot: {
             ...unitSnapshot,

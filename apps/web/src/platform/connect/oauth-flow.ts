@@ -127,6 +127,7 @@ export const EXPLICIT_SCOPES = [
   "orbit:support",
   "orbit:finance.read",
   "orbit:finance.extract",
+  "orbit:sales.read",
   "orbit:work",
   "orbit:work.pm",
   "orbit:work.coding",
