@@ -21,6 +21,7 @@ export const DATAFORSEO_PRICING_VERSION = "labs-google-2026-12-13";
 const taskMicros = 12_000;
 const itemMicros = 120;
 const maxItems = 100;
+const maxHistoryMonths = 60;
 
 type RequestPlan = {
   endpoint:
@@ -177,7 +178,6 @@ const keywordSchema = z.object({
             search_volume: z.number().int().nonnegative().nullable(),
           }),
         )
-        .max(60)
         .nullish(),
     })
     .nullish(),
@@ -239,6 +239,7 @@ function observation(
     intent: dataForSeoIntent(row.search_intent_info?.main_intent),
     monthlySearchVolumes: [...months]
       .sort(([left], [right]) => left.localeCompare(right))
+      .slice(-maxHistoryMonths)
       .map(([month, searchVolume]) => ({ month, searchVolume })),
     sourceUpdatedAt: dataForSeoUpdatedAt(info?.last_updated_time),
   };

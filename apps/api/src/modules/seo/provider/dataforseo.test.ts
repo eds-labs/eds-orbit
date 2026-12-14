@@ -265,6 +265,62 @@ describe("DataForSEO keyword provider contract", () => {
     },
   );
 
+  it("keeps the newest 60 months from a longer keyword overview history", async () => {
+    const monthlySearches = Array.from({ length: 97 }, (_, index) => {
+      const date = new Date(Date.UTC(2018, index, 1));
+      return {
+        year: date.getUTCFullYear(),
+        month: date.getUTCMonth() + 1,
+        search_volume: index,
+      };
+    }).reverse();
+    const result = responseBody.tasks[0].result[0];
+    const request = stubResponse({
+      ...responseBody,
+      cost: 0.01212,
+      tasks: [
+        {
+          ...responseBody.tasks[0],
+          cost: 0.01212,
+          result: [
+            {
+              ...result,
+              items: [
+                {
+                  keyword: "familienplaner app",
+                  keyword_info: {
+                    search_volume: 40,
+                    monthly_searches: monthlySearches,
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+
+    const response = await dataForSeoProvider.execute(
+      "keywordMetrics",
+      {
+        ...input,
+        source: { type: "keywords", keywords: ["familienplaner app"] },
+        limit: 1,
+      },
+      credentials,
+    );
+
+    expect(response.actualCostMicros).toBe(12_120);
+    expect(response.providerTaskId).toBe(taskId);
+    expect(response.items).toHaveLength(1);
+    expect(response.items[0].searchVolume).toBe(40);
+    const history = response.items[0].monthlySearchVolumes;
+    expect(history).toHaveLength(60);
+    expect(history[0]).toEqual({ month: "2021-02", searchVolume: 37 });
+    expect(history.at(-1)).toEqual({ month: "2026-01", searchVolume: 96 });
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     { ...input, country: "ZZ" },
     { ...input, language: "zz" },
