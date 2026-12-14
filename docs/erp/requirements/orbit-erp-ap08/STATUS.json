@@ -2,8 +2,8 @@
   "schema_version": 1,
   "package": "orbit-erp-ap08",
   "baseline_sha": "799b5db33c5faaab2be438f1d12993ca8eecf4a7",
-  "updated_at": "2026-12-14T16:31:35+01:00",
-  "current_task": "AP08.33",
+  "updated_at": "2026-12-14T17:18:14+01:00",
+  "current_task": "AP08.34",
   "overall_status": "IN_PROGRESS",
   "tasks": [
     {
@@ -280,11 +280,11 @@
     },
     {
       "id": "AP08.33",
-      "status": "TODO",
-      "implementation_commit": null,
-      "evidence_file": null,
+      "status": "DONE",
+      "implementation_commit": "4615741340e9e7fcbbf58ef71f6e4531f04c4d01",
+      "evidence_file": "evidence/AP08.33.md",
       "blocker": null,
-      "reviewed_at": null
+      "reviewed_at": "2026-12-14T17:18:14+01:00"
     },
     {
       "id": "AP08.34",
@@ -363,7 +363,7 @@
       "status": "BLOCKED",
       "implementation_commit": null,
       "evidence_file": "evidence/AP08.43.md",
-      "blocker": "AP08.33 fehlt und wartet auf die Finance-Freigabe in AP08.23. Für periodische Sales-Auftragsvorlagen fehlt zudem der freigegebene Vertrag zur fachlichen Zuständigkeit, zur Terminierung und zur Ausführung durch den Scheduler.",
+      "blocker": "Für periodische Sales-Auftragsvorlagen fehlt der freigegebene Vertrag zur fachlichen Zuständigkeit, zur Terminierung und zur Ausführung durch den Scheduler.",
       "reviewed_at": "2026-12-14T13:32:24+01:00"
     },
     {
@@ -371,7 +371,7 @@
       "status": "BLOCKED",
       "implementation_commit": null,
       "evidence_file": "evidence/AP08.44.md",
-      "blocker": "AP08.33 fehlt. Für die Meilensteinabrechnung fehlt zudem der freigegebene versionierte Abnahmevertrag des fachlichen Quellmoduls für Meilenstein, Kundenauftrag, Betrag, Währung und Leistungsperiode.",
+      "blocker": "Für die Meilensteinabrechnung fehlt der freigegebene versionierte Abnahmevertrag des fachlichen Quellmoduls für Meilenstein, Kundenauftrag, Betrag, Währung und Leistungsperiode.",
       "reviewed_at": "2026-12-14T13:38:39+01:00"
     },
     {
