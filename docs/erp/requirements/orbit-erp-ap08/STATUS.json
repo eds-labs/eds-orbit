@@ -328,11 +328,11 @@
     },
     {
       "id": "AP08.39",
-      "status": "TODO",
+      "status": "BLOCKED",
       "implementation_commit": null,
-      "evidence_file": null,
-      "blocker": null,
-      "reviewed_at": null
+      "evidence_file": "evidence/AP08.39.md",
+      "blocker": "AP08.38 ist blockiert. Aus AP06 fehlt zudem der freigegebene versionierte Vertrag für Reservierungsautorität, begrenztes kanalübergreifendes Offline-Budget, Ablauf/Verbrauch und Wiederabgleich nach Verbindungsabbruch.",
+      "reviewed_at": "2026-12-14T10:36:20+01:00"
     },
     {
       "id": "AP08.40",
