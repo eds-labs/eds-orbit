@@ -2,7 +2,7 @@
   "schema_version": 1,
   "package": "orbit-erp-ap08",
   "baseline_sha": "799b5db33c5faaab2be438f1d12993ca8eecf4a7",
-  "updated_at": "2026-12-13T17:01:42+01:00",
+  "updated_at": "2026-12-14T10:27:58+01:00",
   "current_task": null,
   "overall_status": "IN_PROGRESS",
   "tasks": [
@@ -320,11 +320,11 @@
     },
     {
       "id": "AP08.38",
-      "status": "TODO",
+      "status": "BLOCKED",
       "implementation_commit": null,
-      "evidence_file": null,
-      "blocker": null,
-      "reviewed_at": null
+      "evidence_file": "evidence/AP08.38.md",
+      "blocker": "EOP #28 führt die Pilotkanalwahl als offen. Aus AP06 fehlt ein freigegebener versionierter Vertrag für autorisierte Quelle, Konto/Kanal, externe Bestell-ID und Revision sowie belastbare Kunden- und Artikelzuordnungen.",
+      "reviewed_at": "2026-12-14T10:27:58+01:00"
     },
     {
       "id": "AP08.39",
