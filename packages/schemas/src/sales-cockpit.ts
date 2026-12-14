@@ -4,6 +4,7 @@ import { salesQuantityValue } from "./sales-line.ts";
 export const salesCockpitKinds = [
   "offer_follow_up",
   "order_clarification",
+  "discount_approval",
   "delivery_available",
   "billing_open",
 ] as const;
@@ -29,6 +30,7 @@ export const salesCockpitTask = z.object({
   cause: z.enum([
     "offer_waiting",
     "draft_needs_release",
+    "discount_approval_pending",
     "stock_shortage",
     "stock_available",
     "delivery_unbilled",

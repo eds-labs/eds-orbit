@@ -15,7 +15,12 @@ import { ApiError, post, useResource } from "@/lib/api";
 import { useShell } from "@/platform/shell/shell-context";
 import { AppLink } from "@/platform/ui/app-link";
 import { financePath, salesOrdersResume } from "./api";
+import {
+  DiscountApprovalPreview,
+  useDiscountApprovalPreview,
+} from "./discount-approval";
 import { useSalesWork, useWorkDraft } from "./work-tabs";
+import { salesDiscountSource } from "../../../../../packages/schemas/src/sales-discount-approval";
 
 import {
   salesImmediateSaleInput,
@@ -125,10 +130,27 @@ export function ImmediateSaleAction({
     !dirty &&
     expectedVersion !== undefined &&
     (state?.status === "draft" || (!state && Boolean(attempt)));
+  const discountSelector =
+    open && canBook && !attempt
+      ? (salesDiscountSource.safeParse({
+          kind: "immediate_sale",
+          id: orderId,
+          version: expectedVersion,
+          soldOn,
+        }).data ?? null)
+      : null;
+  const discountReview = useDiscountApprovalPreview(discountSelector);
+  const allowed = Boolean(attempt) || discountReview.canProceed;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (lock.current || !canBook || !soldOn || expectedVersion === undefined)
+    if (
+      lock.current ||
+      !canBook ||
+      !allowed ||
+      !soldOn ||
+      expectedVersion === undefined
+    )
       return;
     const parsed = salesImmediateSaleInput.safeParse(
       attempt ?? {
@@ -198,6 +220,19 @@ export function ImmediateSaleAction({
       if (!uncertain) {
         setAttempt(null);
         resource.refresh();
+        if (
+          failure instanceof ApiError &&
+          failure.code.startsWith("SALES_DISCOUNT_")
+        ) {
+          discountReview.refresh();
+          setError(
+            L(
+              "Prüfe den aktuellen Rabattfreigabestatus.",
+              "Check the current discount approval status.",
+            ),
+          );
+          return;
+        }
         if (
           failure instanceof ApiError &&
           failure.status === 409 &&
@@ -293,6 +328,12 @@ export function ImmediateSaleAction({
                 onChange={(event) => setSoldOn(event.currentTarget.value)}
               />
             </label>
+            {!attempt && (
+              <DiscountApprovalPreview
+                review={discountReview}
+                disabled={pending || !canBook}
+              />
+            )}
             <p>
               {L(
                 "Beim Buchen wird der erforderliche Warenabgang ausgeführt und der Rechnungsentwurf erstellt.",
@@ -308,7 +349,7 @@ export function ImmediateSaleAction({
               >
                 {L("Schließen", "Close")}
               </Button>
-              <Button type="submit" disabled={pending || !canBook}>
+              <Button type="submit" disabled={pending || !canBook || !allowed}>
                 {pending
                   ? L("Wird gebucht …", "Booking…")
                   : attempt

@@ -1105,7 +1105,10 @@ describe("AP08.33 Sales order process status", () => {
         views: ["sales.order.quick", "sales.order.detail"],
         modes: ["view"],
         preview: "synthetic",
-        dataNeeds: ["sales.order.processProfile"],
+        dataNeeds: [
+          "sales.order.processProfile",
+          "sales.order.discountApproval",
+        ],
         state: "none",
       });
       const layout = standard("en");

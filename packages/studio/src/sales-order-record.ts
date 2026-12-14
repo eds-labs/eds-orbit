@@ -307,12 +307,12 @@ const sectionMetadata = {
     label: text("Verkaufsprozess", "Sales process"),
     icon: "details",
     description: text(
-      "Am Auftrag festgehaltenes Prozessprofil mit Fassung und Auswahlquelle.",
-      "The process profile and its selected version and source recorded on this order.",
+      "Am Auftrag festgehaltenes Prozessprofil und Status der Rabattfreigabe.",
+      "The process profile recorded on the order and the discount approval status.",
     ),
     category: "information",
     permission: salesRead,
-    dataNeeds: ["sales.order.processProfile"],
+    dataNeeds: ["sales.order.processProfile", "sales.order.discountApproval"],
   },
   payments: {
     label: text("Zahlungen", "Payments"),

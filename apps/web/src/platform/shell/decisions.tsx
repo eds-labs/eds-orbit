@@ -1,4 +1,5 @@
 "use client";
+import { useSearchParams } from "next/navigation";
 import { ActionRequestInbox } from "@/components/action-request-inbox";
 import { useWorkspace } from "@/components/workspace-context";
 import { useResource } from "@/lib/api";
@@ -16,6 +17,7 @@ type ProjectDecisions = {
 /** Shared action requests stay reachable independently of any product module. */
 export function Decisions() {
   const { locale, project } = useWorkspace();
+  const selectedRequestId = useSearchParams().get("request");
   const de = locale === "de";
   return (
     <>
@@ -27,7 +29,7 @@ export function Decisions() {
             : "Decisions for support messages and other app actions."
         }
       />
-      <ActionRequestInbox showEmpty />
+      <ActionRequestInbox showEmpty selectedRequestId={selectedRequestId} />
       <OtherProjects currentProjectId={project.id} de={de} />
     </>
   );

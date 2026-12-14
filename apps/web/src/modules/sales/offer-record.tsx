@@ -42,6 +42,10 @@ import {
 import { useFinanceAccess } from "./access";
 import { financePath } from "./api";
 import {
+  DiscountApprovalPreview,
+  useDiscountApprovalPreview,
+} from "./discount-approval";
+import {
   OrderProcessSelection,
   orderProcessChoices,
   useSalesProcessProfiles,
@@ -204,7 +208,7 @@ export function OfferActions({
   commands,
 }: {
   base: string;
-  offer: Pick<OfferDetail, "id" | "status" | "orderId">;
+  offer: Pick<OfferDetail, "id" | "status" | "orderId" | "revision">;
   changed: () => void;
   commands?: readonly Transition[];
 }) {
@@ -225,6 +229,19 @@ export function OfferActions({
     processProfiles.data?.defaultKind === "direct_sale";
   const processPending =
     action === "order" && !processProfiles.data && !processProfiles.error;
+  const discountReview = useDiscountApprovalPreview(
+    action === "order" &&
+      write &&
+      !processPending &&
+      (!explicitProcessRequired || Boolean(processKind))
+      ? {
+          kind: "offer_order",
+          id: offer.id,
+          version: offer.revision,
+          ...(processKind && { processProfileKind: processKind }),
+        }
+      : null,
+  );
   const lock = useRef(false);
   const L: Localize = (de, en) => (locale === "de" ? de : en);
 
@@ -234,7 +251,7 @@ export function OfferActions({
       lock.current ||
       !write ||
       processPending ||
-      (action === "order" && explicitProcessRequired && !processKind)
+      (action === "order" && !discountReview.canProceed)
     )
       return;
     lock.current = true;
@@ -253,6 +270,19 @@ export function OfferActions({
       setAction(null);
       changed();
     } catch (issue) {
+      if (
+        issue instanceof ApiError &&
+        issue.code.startsWith("SALES_DISCOUNT_")
+      ) {
+        discountReview.refresh();
+        setError(
+          L(
+            "Prüfe den aktuellen Rabattfreigabestatus.",
+            "Check the current discount approval status.",
+          ),
+        );
+        return;
+      }
       const known = issue instanceof ApiError && actionErrors[issue.code];
       setError(
         known
@@ -337,13 +367,19 @@ export function OfferActions({
               </Alert>
             )}
           {error && <Alert kind="error">{error}</Alert>}
+          {action === "order" && (
+            <DiscountApprovalPreview
+              review={discountReview}
+              disabled={pending}
+            />
+          )}
           <div className="settings-actions flex-wrap">
             <Button
               type="button"
               disabled={
                 pending ||
                 processPending ||
-                (action === "order" && explicitProcessRequired && !processKind)
+                (action === "order" && !discountReview.canProceed)
               }
               onClick={() => void submit()}
             >
@@ -755,13 +791,13 @@ function OfferReadView({
             </Button>
           ))}
         <OfferActions
-          key={offer.id}
+          key={`offer-actions:${offer.id}`}
           base={base}
           offer={offer}
           changed={changed}
         />
         <SalesDocumentOutputActions
-          key={offer.id}
+          key={`offer-output:${offer.id}`}
           output={output}
           write={write}
         />

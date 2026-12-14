@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { Alert, Button, Loading, Modal } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { ApiError, post, useMutation, useResource } from "@/lib/api";
@@ -189,16 +189,25 @@ export function OrderProcessStatus({ profile, locale, proposal }: StatusProps) {
   );
 }
 
-export function OrderProcessStatusFallback(props: StatusProps) {
+export function OrderProcessStatusFallback({
+  locale,
+  children,
+  initialOpen,
+}: {
+  locale: Locale;
+  children: ReactNode;
+  initialOpen?: boolean;
+}) {
   return (
     <details
       className="work-stack min-w-0"
       data-testid="sales-order-process-status-fallback"
+      open={initialOpen}
     >
       <summary className="min-h-11 cursor-pointer py-2">
-        {copy[props.locale].title}
+        {copy[locale].title}
       </summary>
-      <OrderProcessStatus {...props} />
+      {children}
     </details>
   );
 }

@@ -26,12 +26,20 @@ import {
 import {
   assertOfferReferences,
   assertProductOperation,
+  assessProductOperation,
+  requireProductOperationAllowed,
   offerContentLanguages,
   validateSetOfferSnapshot,
 } from "../inventory/contract.ts";
 import { selectOfferPaymentConditions } from "./customer-conditions.ts";
 import { configuredDeliveryDefaults } from "./delivery-details.ts";
 import { requireModule } from "./gate.ts";
+import type { SalesDiscountSource } from "../../../../../packages/schemas/src/sales-discount-approval.ts";
+import { bindSalesDiscountSource } from "./discount-approval-sources.ts";
+import {
+  readSalesDiscountApproval,
+  requireSalesDiscountApproval,
+} from "./discount-approvals.ts";
 import { salesLineTotals } from "./line-amounts.ts";
 import { offerScope } from "./offer-lifecycle.ts";
 import { regulatoryItems, saleDestination } from "./operations-context.ts";
@@ -62,6 +70,7 @@ export const releasedOrderSnapshot = offerSnapshot.extend({
 
 const orderReleaseSelect = {
   id: true,
+  externalKey: true,
   status: true,
   version: true,
   draftSnapshot: true,
@@ -274,6 +283,116 @@ async function prepareOrderRelease(
   return { snapshot, approvalHash, quantityLines, amounts, processProfile };
 }
 
+type DraftDiscountSource = Extract<
+  SalesDiscountSource,
+  { kind: "draft_release" | "immediate_sale" }
+>;
+type ReleaseLane =
+  { immediateSale?: false } | { immediateSale: true; soldOn: string };
+
+async function draftRegulatoryOperation(
+  tx: DbTx,
+  s: Scope,
+  orderId: string,
+  { quantityLines, snapshot }: Awaited<ReturnType<typeof prepareOrderRelease>>,
+) {
+  const items = await regulatoryItems(
+    tx,
+    s,
+    quantityLines.map((line) => ({
+      line: { ...line, id: line.sourceDraftLineId },
+      quantity: line.quantity,
+    })),
+  );
+  if (!items.length) return undefined;
+  return {
+    action: "order" as const,
+    items,
+    destinationCountry: snapshot.destination.country,
+    reference: { kind: "order" as const, id: orderId },
+  };
+}
+
+function releaseDiscountBinding(
+  scope: Scope,
+  order: ReleaseOrder,
+  prepared: Awaited<ReturnType<typeof prepareOrderRelease>>,
+  lane: ReleaseLane,
+) {
+  const { snapshot, quantityLines, processProfile } = prepared;
+  const source: DraftDiscountSource = lane.immediateSale
+    ? {
+        kind: "immediate_sale",
+        id: order.id,
+        version: order.version,
+        soldOn: lane.soldOn,
+      }
+    : {
+        kind: "draft_release",
+        id: order.id,
+        version: order.version,
+        destinationKind: snapshot.destination.kind,
+      };
+  const { canChange: _canChange, ...frozenProfile } = processProfile ?? {};
+  return bindSalesDiscountSource(scope, source, {
+    reference: order.externalKey,
+    customerName: snapshot.recipient.name,
+    material: {
+      snapshot,
+      setSnapshots: quantityLines.map((line) => line.setSnapshot),
+      ...(processProfile && { processProfile: frozenProfile }),
+    },
+    lines: snapshot.lines,
+  });
+}
+
+export async function readDraftDiscountSource(
+  tx: DbTx,
+  s: Scope,
+  source: DraftDiscountSource,
+) {
+  await requireModule(tx, s);
+  const order = await findOrder(tx, s, source.id);
+  requireReleaseLane(order, source.kind === "immediate_sale");
+  if (order.status !== "draft" || order.version !== source.version)
+    throw new DomainError("SALES_ORDER_DRAFT_CONFLICT", 409);
+  if (
+    source.kind === "immediate_sale" &&
+    source.soldOn > new Date().toISOString().slice(0, 10)
+  )
+    throw new DomainError("SALES_IMMEDIATE_SALE_DATE_IN_FUTURE", 422);
+  const destinationKind =
+    source.kind === "draft_release" ? source.destinationKind : undefined;
+  const prepared = await prepareOrderRelease(
+    tx,
+    s,
+    order,
+    destinationKind,
+    new Date(),
+  );
+  const regulatoryOperation = await draftRegulatoryOperation(
+    tx,
+    s,
+    order.id,
+    prepared,
+  );
+  if (regulatoryOperation)
+    requireProductOperationAllowed(
+      await assessProductOperation(tx, s, regulatoryOperation),
+    );
+  return releaseDiscountBinding(
+    s,
+    order,
+    prepared,
+    source.kind === "immediate_sale"
+      ? {
+          immediateSale: true,
+          soldOn: source.soldOn,
+        }
+      : {},
+  );
+}
+
 function requireReleaseLane(order: ReleaseOrder, immediateSale: boolean) {
   if (order.noChargeReplacement)
     throw new DomainError("SALES_REPLACEMENT_ORDER_IMMUTABLE", 409);
@@ -286,19 +405,31 @@ export async function previewOrderRelease(
   s: Scope,
   id: string,
   raw: unknown,
-  { immediateSale }: { immediateSale?: true } = {},
+  lane: ReleaseLane = {},
 ): Promise<SalesOrderReleasePreview> {
   await requireModule(tx, s);
   const order = await findOrder(tx, s, id);
-  requireReleaseLane(order, immediateSale === true);
+  requireReleaseLane(order, lane.immediateSale === true);
   const { destinationKind } = salesOrderReleasePreviewQuery.parse(raw);
   if (order.status !== "draft")
     throw new DomainError("ORDER_ALREADY_RELEASED", 409);
-  const { snapshot, approvalHash, amounts, processProfile } =
-    await prepareOrderRelease(tx, s, order, destinationKind, new Date());
+  const prepared = await prepareOrderRelease(
+    tx,
+    s,
+    order,
+    destinationKind,
+    new Date(),
+  );
+  const { snapshot, approvalHash, amounts, processProfile } = prepared;
+  const discountApproval = await readSalesDiscountApproval(
+    tx,
+    s,
+    releaseDiscountBinding(s, order, prepared, lane),
+  );
   return {
     expectedVersion: order.version,
     approvalHash,
+    ...(discountApproval && { discountApproval }),
     ...(processProfile && { processProfile }),
     businessType: snapshot.businessType,
     currency: snapshot.currency,
@@ -322,12 +453,12 @@ export async function releaseOrderDraft(
   s: Scope,
   id: string,
   raw: unknown,
-  { immediateSale }: { immediateSale?: true } = {},
+  lane: ReleaseLane = {},
 ) {
   await requireModule(tx, s);
   const scope = offerScope(s);
   const order = await findOrder(tx, s, id);
-  requireReleaseLane(order, immediateSale === true);
+  requireReleaseLane(order, lane.immediateSale === true);
   const input = salesOrderReleaseInput.parse(raw);
   if (order.releaseVersion !== null) {
     const released = releasedOrderSnapshot.parse(order.releaseSnapshot);
@@ -345,27 +476,31 @@ export async function releaseOrderDraft(
   if (order.version !== input.expectedVersion)
     throw new DomainError("SALES_ORDER_DRAFT_CONFLICT", 409);
   const releasedAt = new Date();
-  const { snapshot, approvalHash, quantityLines, amounts, processProfile } =
-    await prepareOrderRelease(tx, s, order, input.destinationKind, releasedAt);
-  if (input.approvalHash !== approvalHash)
-    throw new DomainError("ORDER_RELEASE_APPROVAL_CHANGED", 409);
-
-  const items = await regulatoryItems(
+  const prepared = await prepareOrderRelease(
     tx,
     s,
-    quantityLines.map((line) => ({
-      line: { ...line, id: line.sourceDraftLineId },
-      quantity: line.quantity,
-    })),
+    order,
+    input.destinationKind,
+    releasedAt,
   );
-  if (items.length) {
-    await assertProductOperation(tx, s, {
-      action: "order",
-      items,
-      destinationCountry: snapshot.destination.country,
-      reference: { kind: "order", id: order.id },
-    });
-  }
+  const { snapshot, approvalHash, quantityLines, amounts, processProfile } =
+    prepared;
+  if (input.approvalHash !== approvalHash)
+    throw new DomainError("ORDER_RELEASE_APPROVAL_CHANGED", 409);
+  await requireSalesDiscountApproval(
+    tx,
+    s,
+    releaseDiscountBinding(s, order, prepared, lane),
+  );
+
+  const regulatoryOperation = await draftRegulatoryOperation(
+    tx,
+    s,
+    order.id,
+    prepared,
+  );
+  if (regulatoryOperation)
+    await assertProductOperation(tx, s, regulatoryOperation);
 
   // Company identity is the existing Logistics and Finance bridge for this same partner.
   const company = await offerCompanyForPartner(tx, s, snapshot.partnerId);

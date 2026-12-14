@@ -223,6 +223,7 @@ type Item = {
   expiresAt: string;
   requestedBy: { kind: string; userId: string; clientId?: string };
   presentation?: Presentation;
+  authorizationOnly?: boolean;
 };
 
 /**
@@ -245,7 +246,11 @@ export function ApprovalContext({
     <div className="approval-context">
       <p className="approval-context-badges">
         <Badge tone="neutral">{moduleLabel(p.module, de)}</Badge>{" "}
-        <Badge tone={effect.tone}>{de ? effect.label.de : effect.label.en}</Badge>
+        {item.authorizationOnly ? (
+          <Badge tone="neutral">{de ? "Berechtigungsentscheidung" : "Authorization"}</Badge>
+        ) : (
+          <Badge tone={effect.tone}>{de ? effect.label.de : effect.label.en}</Badge>
+        )}
         {item.costCeilingMicros > 0 && (
           <>
             {" "}
@@ -261,7 +266,9 @@ export function ApprovalContext({
           </time>
         </span>
       </p>
-      <p className="chat-package-note">{de ? effect.reason.de : effect.reason.en}</p>
+      {!item.authorizationOnly && (
+        <p className="chat-package-note">{de ? effect.reason.de : effect.reason.en}</p>
+      )}
       {p.mandatable && (
         <p className="chat-package-note">
           {de

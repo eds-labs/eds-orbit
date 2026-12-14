@@ -305,6 +305,7 @@ describe("adaptModuleSections", () => {
         "cms/sites",
         "cms/publishing",
         "sales/process-profiles",
+        "sales/discount-approvals",
       ].sort(),
     );
     for (const s of sections) {

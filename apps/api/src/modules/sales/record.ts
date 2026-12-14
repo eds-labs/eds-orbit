@@ -35,6 +35,8 @@ import {
   readCustomerReplacementOrderReferences,
 } from "./customer-replacements.ts";
 import { offerDeliveryDetails } from "./delivery-details.ts";
+import { projectDraftDiscountDemand, projectSalesDiscountDemand } from "./discount-approval-sources.ts";
+import { readSalesDiscountApprovalForSource } from "./discount-approvals.ts";
 import { readSalesOrderAdvance } from "./order-advances.ts";
 import { readSalesOrderProcess } from "./process-profiles.ts";
 import { readIssuedInvoiceAdvance } from "./invoice-advances.ts";
@@ -378,6 +380,10 @@ export async function readSalesRecord(
       );
       const { currency, lines, paymentConditions, documentAddresses } =
         snapshot.parse(row.snapshot);
+      const commercial = row.acceptedAt ? offerSnapshot.safeParse(row.snapshot).data : undefined;
+      const discountApproval = commercial ? await projectSalesDiscountDemand(tx, s, {
+        kind: "offer_order", id, version: row.revision,
+      }, commercial.lines) : undefined;
       return {
         kind,
         id,
@@ -385,6 +391,7 @@ export async function readSalesRecord(
         createdAt: row.createdAt.toISOString(),
         revision: row.revision,
         ...(row.acceptedAt && { state: "accepted" }),
+        ...(discountApproval && { discountApproval }),
         currency,
         earlyPaymentDiscount: paymentConditions?.term?.discount ?? undefined,
         documentAddresses,
@@ -421,6 +428,7 @@ export async function readSalesRecord(
         if (!draft.success)
           throw new DomainError("SALES_ORDER_DRAFT_INVALID", 409);
         const { customerName, address, currency, lines } = draft.data;
+        const discountApproval = await projectDraftDiscountDemand(tx, s, order, lines);
         return {
           kind,
           id,
@@ -430,6 +438,7 @@ export async function readSalesRecord(
           ...(order.immediateSale && { immediateSale: true as const }),
           revision: order.version,
           ...(processProfile && { processProfile }),
+          ...(discountApproval && { discountApproval }),
           customerName,
           draftAddress: address,
           promisedDeliveryOn: draft.data.promisedDeliveryOn ?? undefined,
@@ -487,6 +496,10 @@ export async function readSalesRecord(
       const { recipient, currency, paymentConditions, documentAddresses, promisedDeliveryOn } =
         snapshot.parse(source.snapshot);
       const frozenOrder = offerSnapshot.safeParse(source.snapshot).data;
+      const discountApproval = frozenOrder?.lines.some(({ discountBasisPoints }) => discountBasisPoints)
+        ? await readSalesDiscountApprovalForSource(tx, s, order.offerId ? { kind: "offer_order", id: order.offerId }
+          : { kind: order.immediateSale ? "immediate_sale" : "draft_release", id })
+        : undefined;
       const serviceDestination = saleDestination.safeParse(
         order.destination ?? frozenOrder?.destination,
       ).data?.kind === "service";
@@ -521,6 +534,7 @@ export async function readSalesRecord(
         }),
         orderVersion: order.version,
         ...(processProfile && { processProfile }),
+        ...(discountApproval && { discountApproval }),
         orderAdvance: await readSalesOrderAdvance(tx, s, id),
         ...(representativeReference && { representativeReference }),
         ...(replacements.length && { replacements }),

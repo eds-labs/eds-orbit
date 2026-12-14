@@ -27,6 +27,7 @@ import {
 } from "../inventory/contract.ts";
 import { fulfilmentPositions } from "./set-fulfilment.ts";
 import { requireModule } from "./gate.ts";
+import { projectDraftDiscountDemand } from "./discount-approval-sources.ts";
 import {
   assertDraftOrderProcessProfile,
   baselineDraftProcess,
@@ -94,9 +95,11 @@ async function draftView(
     ...snapshot
   } = salesOrderDraftSnapshot.parse(row.draftSnapshot);
   const processProfile = await readSalesOrderProcess(tx, s, row.id);
+  const discountApproval = await projectDraftDiscountDemand(tx, s, row, lines);
   return {
     ...snapshot,
     ...(processProfile && { processProfile }),
+    ...(discountApproval && { discountApproval }),
     ...(row.immediateSale && { immediateSale: true as const }),
     lines: lines.map(visibleLine),
     amounts: salesLineTotals({ currency: snapshot.currency, lines }),

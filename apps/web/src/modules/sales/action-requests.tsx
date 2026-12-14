@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Alert, Button } from "@/components/ui/primitives";
 import type { ActionRequestRenderer } from "@/platform/assistant/extensions";
 import { salesMcpApprovalSummary } from "../../../../../packages/schemas/src/sales-mcp-approval";
+import { salesDiscountApprovalRenderer } from "./discount-approval-request";
 import { SalesQuantityBasis } from "./sales-position-unit";
 import { displaySalesQuantity } from "./sales-position-values";
 
@@ -343,6 +344,7 @@ const renderer: ActionRequestRenderer = {
 };
 
 export const salesActionRequests = {
+  "sales.discount_approval": salesDiscountApprovalRenderer,
   "sales.mcp.sales_order_draft_propose": renderer,
   "sales.mcp.sales_delivery_propose": renderer,
 };

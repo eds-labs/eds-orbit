@@ -16,6 +16,10 @@ import { DeliveryDetailsReadout } from "./delivery-details";
 import type { SalesRecord } from "../../../../../packages/schemas/src/sales-record";
 import { compareSalesQuantities } from "../../../../../packages/module-contracts/src/sales-quantities";
 import { financePath } from "./api";
+import {
+  DiscountApprovalControls,
+  DiscountApprovalStatus,
+} from "./discount-approval";
 import { orderConfirmationHref } from "./order-confirmation-history";
 import { OrderProcessStatus } from "./order-process-profile";
 import { useSalesWork } from "./work-tabs";
@@ -122,6 +126,7 @@ export function OrderConfirmationActions({
   const [outdatedHash, setOutdatedHash] = useState<string>();
   const [requestPending, setRequestPending] = useState(false);
   const pending = useRef(false);
+  const approvalRequested = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const release = record.release;
   const [completedConfirmation, setCompletedConfirmation] = useState<string>();
@@ -174,11 +179,23 @@ export function OrderConfirmationActions({
     preview && isDraft && !isStale && !previewError && !needsReview
       ? preview
       : null;
+  const discountApproval = approval?.discountApproval;
+  const discountBlocksRelease = Boolean(
+    discountApproval && discountApproval.status !== "approved",
+  );
   function open(action: Action) {
     setError(null);
     setDestinationKind("");
     setOutdatedHash(undefined);
     setDialog(action);
+  }
+  function close() {
+    if (pending.current) return;
+    setDialog(null);
+    if (approvalRequested.current) {
+      approvalRequested.current = false;
+      onChange();
+    }
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -187,7 +204,7 @@ export function OrderConfirmationActions({
       !canWrite ||
       !dialog ||
       pending.current ||
-      (dialog === "release" && (dirty || !approval))
+      (dialog === "release" && (dirty || !approval || discountBlocksRelease))
     )
       return;
     const values = new FormData(event.currentTarget);
@@ -236,6 +253,20 @@ export function OrderConfirmationActions({
       ) {
         setOutdatedHash(approval?.approvalHash);
         previewResource.refresh();
+      }
+      if (
+        issue instanceof ApiError &&
+        issue.code.startsWith("SALES_DISCOUNT_")
+      ) {
+        approvalRequested.current = true;
+        previewResource.refresh();
+        setError(
+          L(
+            "Prüfe den aktuellen Rabattfreigabestatus.",
+            "Check the current discount approval status.",
+          ),
+        );
+        return;
       }
       const known = issue instanceof ApiError && knownErrors[issue.code];
       setError(
@@ -307,9 +338,7 @@ export function OrderConfirmationActions({
       {canWrite && dialog && (
         <Modal
           title={dialog === "release" ? releaseLabel : issueLabel}
-          onClose={() => {
-            if (!pending.current) setDialog(null);
-          }}
+          onClose={close}
         >
           <form onSubmit={submit} className="work-stack">
             <p className="min-w-0 [overflow-wrap:anywhere]">
@@ -381,7 +410,20 @@ export function OrderConfirmationActions({
                     </Button>
                   </Alert>
                 ) : approval ? (
-                  <ReleasePreview preview={approval} L={L} locale={locale} />
+                  <>
+                    <ReleasePreview preview={approval} L={L} locale={locale} />
+                    {discountApproval && (
+                      <DiscountApprovalControls
+                        approval={discountApproval}
+                        disabled={requestPending || dirty}
+                        onRequested={() => {
+                          approvalRequested.current = true;
+                          previewResource.refresh();
+                        }}
+                        onRefresh={previewResource.refresh}
+                      />
+                    )}
+                  </>
                 ) : (
                   <Loading
                     label={L(
@@ -452,7 +494,7 @@ export function OrderConfirmationActions({
                 disabled={
                   requestPending ||
                   (dialog === "release"
-                    ? dirty || !approval
+                    ? dirty || !approval || discountBlocksRelease
                     : !issuerChoices.length)
                 }
               >
@@ -464,7 +506,7 @@ export function OrderConfirmationActions({
                 type="button"
                 variant="outline"
                 disabled={requestPending}
-                onClick={() => setDialog(null)}
+                onClick={close}
               >
                 {L("Abbrechen", "Cancel")}
               </Button>
@@ -515,6 +557,12 @@ function ReleasePreview({
     >
       {preview.processProfile && (
         <OrderProcessStatus profile={preview.processProfile} locale={locale} />
+      )}
+      {preview.discountApproval && (
+        <DiscountApprovalStatus
+          approval={preview.discountApproval}
+          locale={locale}
+        />
       )}
       <dl className="record-detail grid min-w-0 gap-4 sm:grid-cols-2">
         <div>

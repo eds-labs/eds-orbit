@@ -46,4 +46,19 @@ describe("useDecideActionRequest", () => {
       [path, { ...base, decision: "reject" }],
     ]);
   });
+
+  it("sends a reason without changing the existing decision scope", async () => {
+    await decider()(request, "reject", undefined, "Price requires correction");
+    expect(posted.calls).toEqual([
+      [
+        "/projects/p1/action-requests/r1/decide",
+        {
+          version: 3,
+          packageHash: "a".repeat(64),
+          decision: "reject",
+          reason: "Price requires correction",
+        },
+      ],
+    ]);
+  });
 });

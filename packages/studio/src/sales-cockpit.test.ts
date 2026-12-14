@@ -18,6 +18,17 @@ import {
 const standard = salesCockpitTable.standardLayout;
 
 describe("Sales cockpit Studio table", () => {
+  it("filters discount approvals through the existing native task kind", () => {
+    expect(
+      salesCockpitTable.filters.find(({ id }) => id === "kind"),
+    ).toMatchObject({
+      values: expect.arrayContaining(["discount_approval"]),
+    });
+    expect(salesCockpitQuery.parse({ kind: "discount_approval" }).kind).toBe(
+      "discount_approval",
+    );
+    expect(salesCockpitTable.actions).toEqual([]);
+  });
   it("uses one registry key and preserves the native task source and opener", () => {
     expect(studioTableRegistry.get(salesCockpitTableId)).toBe(
       salesCockpitTable,

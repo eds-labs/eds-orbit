@@ -6522,3 +6522,16 @@ model SalesOrderProcessAssignment {
 
   @@unique([workspaceId, projectId, orderId, sequence], map: "sales_order_profile_sequence_key")
 }
+
+/// Immutable project revision of the manual Sales discount approval threshold.
+model SalesDiscountApprovalRule {
+  id                   String   @id @db.Uuid
+  workspaceId          String   @db.Uuid
+  projectId            String   @db.Uuid
+  version              Int
+  thresholdBasisPoints Int?
+  createdBy            String
+  createdAt            DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, version], map: "sales_discount_rule_project_version_key")
+}

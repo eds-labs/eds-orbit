@@ -95,6 +95,7 @@ import {
   TERMINAL_RUN_STATUSES,
 } from "./modules/chat.ts";
 import {
+  actionDecision,
   decideActionRequest,
   listActionRequests,
   openDecidableRequests,
@@ -1564,21 +1565,35 @@ export async function buildServer(
   });
   // The member's open decisions: owners' requests (image requests from
   // editors' packages and others) and requests editors decide (ADR 0016).
-  app.get("/api/projects/:projectId/action-requests", async (req) => {
+  const actionRequestQuery = z.object({ request: z.uuid().toLowerCase().optional() });
+  const { $schema: _actionRequestQuerySchema, ...actionRequestQuerystring } =
+    z.toJSONSchema(actionRequestQuery, { target: "draft-7", io: "input" });
+  app.get("/api/projects/:projectId/action-requests", {
+    schema: { querystring: actionRequestQuerystring },
+    validatorCompiler: () => (value) => ({ value }),
+  }, async (req) => {
     const { projectId } = req.params as { projectId: string };
     const scope = await scopeFor(auth, req, projectId);
     // Writers only, in at least one module; each type's rule filters the list.
     authorize({ role: highestRole(scope) }, PROJECT_WRITE);
+    const { request } = actionRequestQuery.parse(req.query);
     return {
       items: await scoped(scope.workspaceId, projectId, (tx) =>
-        listActionRequests(tx, scope),
+        listActionRequests(tx, scope, request),
       ),
     };
   });
   // Decision on one exact action request; role and checks come from its
   // action type and the member's role in the type's module (WP4.5).
+  const { $schema: _actionDecisionSchema, ...actionDecisionBody } = z.toJSONSchema(
+    actionDecision, { target: "draft-7", io: "input" },
+  );
   app.post(
     "/api/projects/:projectId/action-requests/:id/decide",
+    {
+      schema: { body: actionDecisionBody },
+      validatorCompiler: () => (value) => ({ value }),
+    },
     async (req) => {
       const { projectId, id } = req.params as { projectId: string; id: string };
       const scope = await scopeFor(auth, req, projectId);

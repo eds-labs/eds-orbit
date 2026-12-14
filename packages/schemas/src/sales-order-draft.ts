@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { salesDiscountApprovalView } from "./sales-discount-approval.ts";
 import { salesOrderProcessProfile, salesProcessKind } from "./sales-process-profiles.ts";
 import { isErpCountryCode } from "../../module-contracts/src/countries.ts";
 import { bomQuery, setSnapshot } from "./inventory-bundles.ts";
@@ -118,6 +119,7 @@ export const salesOrderDraftSnapshot = draftFields.extend({
 
 export const salesOrderDraftView = draftFields.extend({
   processProfile: salesOrderProcessProfile.optional(),
+  discountApproval: salesDiscountApprovalView.optional(),
   lines: draftLines(projectedLine),
   id: z.uuid(),
   reference: z.string(),

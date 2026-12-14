@@ -1,6 +1,7 @@
 "use client";
 import Image from "next/image";
 import { Component, useContext, useState, type ReactNode } from "react";
+import { z } from "zod";
 import { collectionPath, useResource } from "@/lib/api";
 import { Alert, Badge, Button } from "./ui/primitives";
 import { useWorkspace } from "./workspace-context";
@@ -104,6 +105,8 @@ type ActionRequestItem = {
   requestedBy: Requester;
   /** Module, effect and mandate eligibility (Approval UX v2); absent from older APIs. */
   presentation?: Presentation;
+  requiresReason?: boolean;
+  authorizationOnly?: boolean;
   summary: {
     task?: { description: string; mode: string; modules: string[] };
     operation?: Record<string, unknown>;
@@ -138,10 +141,17 @@ export function decisionErrorText(cause: unknown, de: boolean) {
     return de
       ? "Die App, die das vorgeschlagen hat, darf nicht mehr vorschlagen (Verbindung getrennt, Vorschläge gestoppt oder Zugriff geändert). Du kannst den Vorschlag nur noch ablehnen."
       : "The app that proposed this may no longer propose (it was disconnected, its proposals were stopped or its access changed). You can only reject it now.";
-  if (code === "SALES_DRAFT_PROPOSAL_CHANGED" || code === "DELIVERY_PREVIEW_CHANGED")
+  if (
+    code === "SALES_DRAFT_PROPOSAL_CHANGED" ||
+    code === "DELIVERY_PREVIEW_CHANGED"
+  )
     return de
       ? "Die Vorschau ist veraltet. Lass zuerst einen neuen Verkaufsvorschlag erstellen."
       : "The preview is out of date. Request a new Sales proposal before approving.";
+  if (code === "ACTION_DECISION_REASON_REQUIRED")
+    return de
+      ? "Gib einen Entscheidungsgrund ein."
+      : "Enter a decision reason.";
   return cause instanceof Error
     ? cause.message
     : de
@@ -155,11 +165,16 @@ export function decisionErrorText(cause: unknown, de: boolean) {
  */
 export function ActionRequestInbox({
   showEmpty = false,
-}: { showEmpty?: boolean } = {}) {
+  selectedRequestId,
+}: { showEmpty?: boolean; selectedRequestId?: string | null } = {}) {
   const { locale, project, canEdit, isOwner } = useWorkspace();
   const de = locale === "de";
+  const selected = z.uuid().safeParse(selectedRequestId).data;
+  const path =
+    collectionPath(project.id, "action-requests") +
+    (selected ? `?${new URLSearchParams({ request: selected })}` : "");
   const requests = useResource<{ items: ActionRequestItem[] }>(
-    canEdit ? collectionPath(project.id, "action-requests") : null,
+    canEdit ? path : null,
   );
   const [pending, setPending] = useState("");
   const [error, setError] = useState("");
@@ -170,11 +185,12 @@ export function ActionRequestInbox({
     item: ActionRequestItem,
     decision: "approve" | "reject",
     imageRightsConsent?: boolean,
+    reason?: string,
   ) {
     setPending(item.id);
     setError("");
     try {
-      await decideRequest(item, decision, imageRightsConsent);
+      await decideRequest(item, decision, imageRightsConsent, reason);
       requests.refresh();
     } catch (cause) {
       setError(decisionErrorText(cause, de));
@@ -182,7 +198,7 @@ export function ActionRequestInbox({
       setPending("");
     }
   }
-  const items = requests.data?.items ?? [];
+  const items = requests.path === path ? (requests.data?.items ?? []) : [];
   if (!canEdit)
     return showEmpty ? (
       <Alert kind="info">
@@ -191,7 +207,7 @@ export function ActionRequestInbox({
           : "Only owners and editors can manage approvals."}
       </Alert>
     ) : null;
-  if (showEmpty && requests.error)
+  if (showEmpty && requests.errorPath === path && requests.error)
     return (
       <Alert kind="error">
         {requests.error.message}
@@ -200,7 +216,7 @@ export function ActionRequestInbox({
         </Button>
       </Alert>
     );
-  if (showEmpty && requests.loading && !requests.data)
+  if (showEmpty && (requests.path !== path || requests.loading))
     return (
       <p role="status">
         {de ? "Freigaben werden geladen…" : "Loading approvals…"}
@@ -209,9 +225,13 @@ export function ActionRequestInbox({
   if (!items.length)
     return showEmpty ? (
       <p className="panel-note">
-        {de
-          ? "Keine offenen App- oder Ticketfreigaben."
-          : "No pending app or ticket approvals."}
+        {selected
+          ? de
+            ? "Diese Freigabe steht nicht mehr zur Entscheidung."
+            : "This approval is no longer available for a decision."
+          : de
+            ? "Keine offenen App- oder Ticketfreigaben."
+            : "No pending app or ticket approvals."}
       </p>
     ) : null;
   return (
@@ -232,8 +252,8 @@ export function ActionRequestInbox({
                 item={item}
                 de={de}
                 pending={Boolean(pending)}
-                decide={(decision, consent) =>
-                  void decide(item, decision, consent)
+                decide={(decision, consent, reason) =>
+                  void decide(item, decision, consent, reason)
                 }
               />
             </RequestBoundary>
@@ -329,21 +349,29 @@ export function ActionRequestInbox({
               de={de}
               operation={item.summary.operation}
             />
-            <div className="chat-links">
-              <Button
-                onClick={() => decide(item, "approve")}
-                disabled={Boolean(pending)}
-              >
-                {de ? "Freigeben" : "Approve"}
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => decide(item, "reject")}
-                disabled={Boolean(pending)}
-              >
-                {de ? "Ablehnen" : "Reject"}
-              </Button>
-            </div>
+            {item.requiresReason ? (
+              <Alert kind="info">
+                {de
+                  ? "Für diese Entscheidung muss die zugehörige Fachansicht verfügbar sein."
+                  : "The owning module's review is required for this decision."}
+              </Alert>
+            ) : (
+              <div className="chat-links">
+                <Button
+                  onClick={() => decide(item, "approve")}
+                  disabled={Boolean(pending)}
+                >
+                  {de ? "Freigeben" : "Approve"}
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => decide(item, "reject")}
+                  disabled={Boolean(pending)}
+                >
+                  {de ? "Ablehnen" : "Reject"}
+                </Button>
+              </div>
+            )}
           </article>
         );
       })}

@@ -52,6 +52,10 @@ import {
 } from "../../../../../packages/studio/src/sales-order-record";
 import { financePath, orderDraftHref, salesOrdersResume } from "./api";
 import {
+  DiscountApprovalControls,
+  DiscountApprovalStatus,
+} from "./discount-approval";
+import {
   draftAddressFields,
   draftAddressInputId,
   draftLineFields,
@@ -1082,6 +1086,20 @@ function OrderDraftEditor({
               </span>
             )}
           </div>
+        </div>
+      )}
+      {saved?.discountApproval && (
+        <div className="work-stack min-w-0">
+          <DiscountApprovalStatus
+            approval={saved.discountApproval}
+            locale={locale}
+          />
+          <DiscountApprovalControls
+            approval={saved.discountApproval}
+            disabled={dirty || saving || conflict}
+            onRequested={() => void reload()}
+            onRefresh={() => void reload()}
+          />
         </div>
       )}
       {(issue || conflict) && (

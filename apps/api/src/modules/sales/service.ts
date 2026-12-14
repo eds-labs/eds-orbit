@@ -39,6 +39,7 @@ import {
   validateSetOfferSnapshot,
   assertProductOperation,
   assessProductOperation,
+  requireProductOperationAllowed,
 } from "../inventory/contract.ts";
 import { active as inventoryActive } from "../inventory/contract.ts";
 import {
@@ -63,7 +64,10 @@ import {
 } from "./delivery-sources.ts";
 import { salesDeliverySelection } from "../../../../../packages/schemas/src/sales-delivery-details.ts";
 import { salesReservationTarget } from "../../../../../packages/schemas/src/sales-order-reservation.ts";
-import { pinOfferDeliveryDetails } from "./delivery-details.ts";
+import { offerDeliveryDetails, pinOfferDeliveryDetails } from "./delivery-details.ts";
+import type { SalesDiscountSource } from "../../../../../packages/schemas/src/sales-discount-approval.ts";
+import { bindSalesDiscountSource } from "./discount-approval-sources.ts";
+import { requireSalesDiscountApproval } from "./discount-approvals.ts";
 import type { DbTx, Prisma } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { contentLimits } from "../../../../../packages/schemas/src/inventory-content.ts";
@@ -933,7 +937,10 @@ export async function acceptOffer(
     s,
     offer,
   );
-  await assertOfferedRegulations(tx, s, "accept", id, lines, sets, destination);
+  const regulatoryOperation = await offeredRegulatoryOperation(
+    tx, s, "accept", id, lines, sets, destination,
+  );
+  if (regulatoryOperation) await assertProductOperation(tx, s, regulatoryOperation);
   if (sets?.some(Boolean)) await enableSetSalesWrites(tx);
   const accepted = await tx.financeSaleOffer.update({
     where: { id, ...offerScope(s) },
@@ -943,7 +950,7 @@ export async function acceptOffer(
   await audit(tx, s, "sales.offer.accepted", id, { revision: offer.revision });
   return accepted;
 }
-async function assertOfferedRegulations(
+async function offeredRegulatoryOperation(
   tx: DbTx,
   s: Scope,
   action: "accept" | "order",
@@ -961,12 +968,151 @@ async function assertOfferedRegulations(
     })),
   );
   if (!items.length) return;
-  await assertProductOperation(tx, s, {
+  return {
     action,
     items,
     destinationCountry: destination?.country ?? null,
-    reference: { kind: "offer", id: offerId },
+    reference: { kind: "offer" as const, id: offerId },
+  };
+}
+
+async function orderableOffer(tx: DbTx, s: Scope, offerId: string) {
+  const offer = found(
+    await tx.financeSaleOffer.findFirst({
+      where: { ...offerScope(s), id: offerId },
+    }),
+  );
+  if (!offer.acceptedAt) fail("OFFER_NOT_ACCEPTED");
+  return offer;
+}
+
+async function existingOfferOrder(tx: DbTx, s: Scope, offerId: string) {
+  return tx.financeSaleOrder.findFirst({
+    where: { ...offerScope(s), offerId },
+    select: { id: true },
   });
+}
+
+async function prepareAcceptedOfferOrder(
+  tx: DbTx,
+  s: Scope,
+  offer: Awaited<ReturnType<typeof orderableOffer>>,
+  processProfileKind?: SalesProcessKind,
+) {
+  await assertCurrentOffer(tx, s, offer);
+  const snapshot = offerSnapshot.parse(offer.snapshot);
+  const sets = readOfferSets(offer.setSnapshots, snapshot.lines.length);
+  const processLines = snapshot.lines.map((line, index) => ({
+    ...line,
+    setSnapshot: sets?.[index],
+  }));
+  const process = await resolveSalesProcessProfile(tx, s, {
+    explicitKind: processProfileKind,
+    ...(snapshot.destination?.kind === "service" && {
+      baselineKind: baselineDraftProcess(processLines),
+    }),
+  });
+  if (process.kind === "direct_sale")
+    throw new DomainError("SALES_IMMEDIATE_SALE_REQUIRED", 409);
+  const destination =
+    snapshot.destination ??
+    (process.kind === "service"
+      ? {
+          kind: "service" as const,
+          country: snapshot.recipient.country,
+        }
+      : undefined);
+  await assertOrderProcessContent(tx, s, process.kind, {
+    ...snapshot,
+    destination,
+    lines: processLines,
+  });
+  if (process.kind === "service")
+    assertDocumentShippingDestination(
+      snapshot.documentAddresses?.shipping,
+      destination,
+    );
+  const regulatoryOperation = await offeredRegulatoryOperation(
+    tx,
+    s,
+    "order",
+    offer.id,
+    snapshot.lines,
+    sets,
+    destination,
+  );
+  const { counterpartyId } = await companyReference(tx, s, offer.companyId);
+  const createdAt = new Date();
+  const offerRepresentativeSnapshot = await freezeOrderRepresentative(
+    tx,
+    s,
+    counterpartyId,
+    createdAt,
+  );
+  const discount = bindSalesDiscountSource(
+    s,
+    {
+      kind: "offer_order",
+      id: offer.id,
+      version: offer.revision,
+      ...(processProfileKind && { processProfileKind }),
+    },
+    {
+      reference: offer.externalKey,
+      customerName: snapshot.recipient.name,
+      lines: snapshot.lines,
+      material: {
+        snapshot,
+        sets,
+        destination,
+        process,
+        counterpartyId,
+        offerRepresentativeSnapshot,
+        companyId: offer.companyId,
+        acceptedAt: offer.acceptedAt?.toISOString(),
+        ...(snapshot.lines.some(
+          ({ discountBasisPoints }) => discountBasisPoints,
+        ) && {
+          deliveryDetails: await offerDeliveryDetails(tx, s, offer.id),
+        }),
+      },
+    },
+  );
+  return {
+    snapshot,
+    sets,
+    process,
+    destination,
+    createdAt,
+    offerRepresentativeSnapshot,
+    discount,
+    regulatoryOperation,
+  };
+}
+
+export async function readOfferDiscountSource(
+  tx: DbTx,
+  s: Scope,
+  source: Extract<SalesDiscountSource, { kind: "offer_order" }>,
+) {
+  await requireModule(tx, s);
+  const offer = await orderableOffer(tx, s, source.id);
+  if (
+    offer.revision !== source.version ||
+    (await existingOfferOrder(tx, s, source.id))
+  )
+    throw new DomainError("SALES_DISCOUNT_SOURCE_CHANGED", 409);
+  const { discount, regulatoryOperation } = await prepareAcceptedOfferOrder(
+    tx,
+    s,
+    offer,
+    source.processProfileKind,
+  );
+  if (regulatoryOperation)
+    requireProductOperationAllowed(
+      await assessProductOperation(tx, s, regulatoryOperation),
+    );
+  return discount;
 }
 
 export async function createOrder(
@@ -976,55 +1122,28 @@ export async function createOrder(
   processProfileKind?: SalesProcessKind,
 ) {
   await requireModule(tx, s);
-  const offer = found(
-    await tx.financeSaleOffer.findFirst({
-      where: { ...offerScope(s), id: offerId },
-    }),
-  );
-  if (!offer.acceptedAt) fail("OFFER_NOT_ACCEPTED");
-  const existing = await tx.financeSaleOrder.findFirst({
-    where: { ...offerScope(s), offerId },
-  });
+  const offer = await orderableOffer(tx, s, offerId);
+  const existing = await existingOfferOrder(tx, s, offerId);
   if (existing) {
     const order = await orderView(tx, s, existing.id);
     if (processProfileKind && order.processProfile?.kind !== processProfileKind)
       throw new DomainError("SALES_ORDER_PROCESS_FROZEN", 409);
     return { ...order, offerId: offer.id };
   }
-  await assertCurrentOffer(tx, s, offer);
-  const snapshot = offerSnapshot.parse(offer.snapshot);
-  const sets = readOfferSets(offer.setSnapshots, snapshot.lines.length);
-  const processLines = snapshot.lines.map((line, index) => ({ ...line, setSnapshot: sets?.[index] }));
-  const process = await resolveSalesProcessProfile(tx, s, {
-    explicitKind: processProfileKind,
-    ...(snapshot.destination?.kind === "service" && { baselineKind: baselineDraftProcess(processLines) }),
-  });
-  if (process.kind === "direct_sale")
-    throw new DomainError("SALES_IMMEDIATE_SALE_REQUIRED", 409);
-  const destination = snapshot.destination ?? (process.kind === "service" ? {
-    kind: "service" as const, country: snapshot.recipient.country,
-  } : undefined);
-  await assertOrderProcessContent(tx, s, process.kind, { ...snapshot, destination, lines: processLines });
-  if (process.kind === "service")
-    assertDocumentShippingDestination(snapshot.documentAddresses?.shipping, destination);
-  await assertOfferedRegulations(
-    tx,
-    s,
-    "order",
-    offerId,
-    snapshot.lines,
+  const {
+    snapshot,
     sets,
+    process,
     destination,
-  );
-  if (sets?.some(Boolean)) await enableSetSalesWrites(tx);
-  const { counterpartyId } = await companyReference(tx, s, offer.companyId);
-  const createdAt = new Date();
-  const offerRepresentativeSnapshot = await freezeOrderRepresentative(
-    tx,
-    s,
-    counterpartyId,
     createdAt,
-  );
+    offerRepresentativeSnapshot,
+    discount,
+    regulatoryOperation,
+  } = await prepareAcceptedOfferOrder(tx, s, offer, processProfileKind);
+  await requireSalesDiscountApproval(tx, s, discount);
+  if (regulatoryOperation)
+    await assertProductOperation(tx, s, regulatoryOperation);
+  if (sets?.some(Boolean)) await enableSetSalesWrites(tx);
   const order = await tx.financeSaleOrder.create({
     data: {
       ...ids(s),

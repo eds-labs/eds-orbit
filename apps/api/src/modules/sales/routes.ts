@@ -134,6 +134,19 @@ import {
 import { readSalesRecord } from "./record.ts";
 import { createSalesOrderAdvanceRequest } from "./order-advances.ts";
 import {
+  salesDiscountApprovalPreviewView,
+  salesDiscountApprovalView,
+  salesDiscountRuleInput,
+  salesDiscountRuleSettings,
+  salesDiscountSource,
+} from "../../../../../packages/schemas/src/sales-discount-approval.ts";
+import {
+  previewSalesDiscountApproval,
+  readSalesDiscountRule,
+  requestSalesDiscountApproval,
+  updateSalesDiscountRule,
+} from "./discount-approvals.ts";
+import {
   salesAdvanceRequestInput,
   salesOrderAdvanceView,
 } from "../../../../../packages/schemas/src/sales-order-advance.ts";
@@ -754,6 +767,55 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     reply.header("Cache-Control", "private, no-store");
     return inFinance(auth, req, SALES_SETTINGS, (tx, s) =>
       updateProcessSettings(tx, s, req.body),
+    );
+  });
+
+  const discountRulePath = b + "/sales/discount-approval-rule";
+  app.get(discountRulePath, {
+    config: { openApiResponse: "declared" },
+    schema: { response: { 200: salesContract(salesDiscountRuleSettings, "output") } },
+  }, (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inFinance(auth, req, FINANCE_READ, readSalesDiscountRule, { readOnly: true });
+  });
+  app.put(discountRulePath, {
+    config: { openApiResponse: "declared" },
+    schema: {
+      body: salesContract(salesDiscountRuleInput, "input"),
+      response: { 200: salesContract(salesDiscountRuleSettings, "output") },
+    },
+    validatorCompiler: () => (value) => ({ value }),
+  }, (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inFinance(auth, req, SALES_SETTINGS, (tx, s) =>
+      updateSalesDiscountRule(tx, s, req.body),
+    );
+  });
+  const discountRequestsPath = b + "/sales/discount-approvals";
+  app.post(`${discountRequestsPath}/preview`, {
+    config: { openApiResponse: "declared" },
+    schema: {
+      body: salesContract(salesDiscountSource, "input"),
+      response: { 200: salesContract(salesDiscountApprovalPreviewView, "output") },
+    },
+    validatorCompiler: () => (value) => ({ value }),
+  }, (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inFinance(auth, req, FINANCE_WRITE, (tx, s) =>
+      previewSalesDiscountApproval(tx, s, req.body), { readOnly: true },
+    );
+  });
+  app.post(discountRequestsPath, {
+    config: { openApiResponse: "declared" },
+    schema: {
+      body: salesContract(salesDiscountSource, "input"),
+      response: { 200: salesContract(salesDiscountApprovalView, "output") },
+    },
+    validatorCompiler: () => (value) => ({ value }),
+  }, (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inFinance(auth, req, FINANCE_WRITE, (tx, s) =>
+      requestSalesDiscountApproval(tx, s, req.body),
     );
   });
 

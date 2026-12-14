@@ -309,6 +309,7 @@ try {
   await migrator.query('GRANT SELECT,INSERT ON "SalesOrderConfirmation","SalesOrderRevision","SalesDeliverySource" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT ON "SalesAdvanceRequest","FinanceAdvanceReceipt","FinanceAdvanceAction", "FinanceAdvanceApplication" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT ON "SalesProcessProfileRevision","SalesOrderProcessAssignment" TO orbit_app');
+  await migrator.query('GRANT SELECT,INSERT ON "SalesDiscountApprovalRule" TO orbit_app');
   await migrator.query(
     'GRANT SELECT,INSERT ON "SalesInvoiceAllocation","SalesServiceProof","SalesImmediateSale","SalesInvoiceCorrection" TO orbit_app',
   );

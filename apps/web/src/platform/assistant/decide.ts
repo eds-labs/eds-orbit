@@ -16,6 +16,7 @@ export function decideActionRequest(
   request: DecidableRequest,
   decision: "approve" | "reject",
   imageRightsConsent?: boolean,
+  reason?: string,
 ) {
   return post(
     collectionPath(projectId, `action-requests/${request.id}/decide`),
@@ -24,6 +25,7 @@ export function decideActionRequest(
       packageHash: request.packageHash,
       decision,
       ...(imageRightsConsent === undefined ? {} : { imageRightsConsent }),
+      ...(reason === undefined ? {} : { reason }),
     },
   );
 }
@@ -43,9 +45,16 @@ export function useDecideActionRequest(projectId?: string) {
       request: DecidableRequest,
       decision: "approve" | "reject",
       imageRightsConsent?: boolean,
+      reason?: string,
     ) => {
       if (!target) return Promise.reject(new Error("PROJECT_REQUIRED"));
-      return decideActionRequest(target, request, decision, imageRightsConsent);
+      return decideActionRequest(
+        target,
+        request,
+        decision,
+        imageRightsConsent,
+        reason,
+      );
     },
     [target],
   );

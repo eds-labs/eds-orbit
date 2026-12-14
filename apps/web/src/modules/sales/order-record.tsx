@@ -70,6 +70,10 @@ import {
 } from "./order-advance";
 import { OrderConfirmationActions } from "./order-confirmation-actions";
 import {
+  DiscountApprovalControls,
+  DiscountApprovalStatus,
+} from "./discount-approval";
+import {
   OrderProcessActions,
   OrderProcessStatus,
   OrderProcessStatusFallback,
@@ -396,7 +400,16 @@ function OrderLayout({
   const advance = record.orderAdvance;
   const hasAdvance = advance !== undefined;
   const process = record.processProfile;
-  const hasProcess = process !== undefined;
+  const discountApproval = record.discountApproval;
+  const hasProcess = Boolean(process || discountApproval);
+  const processContent = hasProcess && (
+    <div className="work-stack min-w-0">
+      {process && <OrderProcessStatus profile={process} locale={locale} />}
+      {discountApproval && (
+        <DiscountApprovalStatus approval={discountApproval} locale={locale} />
+      )}
+    </div>
+  );
   const labels = copy[locale];
   const view = detail ? salesOrderDetailStudioView : salesOrderQuickStudioView;
   const standardLayout = detail
@@ -799,11 +812,7 @@ function OrderLayout({
           case salesOrderStudioComponentIds.advance:
             return advance && <OrderAdvancePanel advance={advance} />;
           case salesOrderStudioComponentIds.processStatus:
-            return (
-              process && (
-                <OrderProcessStatus profile={process} locale={locale} />
-              )
-            );
+            return processContent;
           case salesOrderStudioComponentIds.revisionHistory:
             return <OrderRevisionHistory orderId={record.id} />;
           case salesOrderStudioComponentIds.reservations:
@@ -911,6 +920,14 @@ function OrderLayout({
             onChanged={onUpdated ?? (() => undefined)}
           />
         )}
+        {discountApproval && (
+          <DiscountApprovalControls
+            approval={discountApproval}
+            disabled={!write}
+            onRequested={() => onUpdated?.()}
+            onRefresh={onUpdated}
+          />
+        )}
         {goodsFulfillment && (
           <>
             <DeliveryAssistantAction
@@ -988,10 +1005,21 @@ function OrderLayout({
         !hasSalesOrderAdvancePlacement(layout, (node) =>
           studioNodeReachable(node, access),
         ) && <OrderAdvanceFallback advance={advance} />}
-      {process &&
+      {processContent &&
         !hasSalesOrderProcessStatusPlacement(layout, (node) =>
           studioNodeReachable(node, access),
-        ) && <OrderProcessStatusFallback profile={process} locale={locale} />}
+        ) && (
+          <OrderProcessStatusFallback
+            locale={locale}
+            initialOpen={
+              detail && params.get("studioSection") === "processStatus"
+                ? true
+                : undefined
+            }
+          >
+            {processContent}
+          </OrderProcessStatusFallback>
+        )}
       {!hasHistoryPlacement && history}
       {replacementContent && !replacementPlacement && (
         <details className="work-stack min-w-0">

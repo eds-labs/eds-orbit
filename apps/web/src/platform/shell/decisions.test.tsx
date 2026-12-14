@@ -4,9 +4,15 @@ const state = vi.hoisted(() => ({
   owner: true,
   loading: false,
   error: null as Error | null,
+  query: "",
+  path: null as string | null,
   items: [] as any[],
   // Open decisions per project (`/action-requests/summary`).
   summary: [] as any[],
+}));
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  useSearchParams: () => new URLSearchParams(state.query),
 }));
 vi.mock("@/components/workspace-context", async () => ({
   WorkspaceContext: (await import("react")).createContext(null),
@@ -19,14 +25,19 @@ vi.mock("@/components/workspace-context", async () => ({
 }));
 vi.mock("@/lib/api", async (original) => ({
   ...(await original<typeof import("@/lib/api")>()),
-  useResource: (path: string | null) => ({
-    data: state.loading
-      ? null
-      : { items: path === "/action-requests/summary" ? state.summary : state.items },
-    loading: state.loading,
-    error: state.error,
-    refresh: () => {},
-  }),
+  useResource: (path: string | null) => {
+    if (path !== "/action-requests/summary") state.path = path;
+    return {
+      data: state.loading
+        ? null
+        : { items: path === "/action-requests/summary" ? state.summary : state.items },
+      path: state.loading || state.error ? null : path,
+      errorPath: state.error ? path : null,
+      loading: state.loading,
+      error: state.error,
+      refresh: () => {},
+    };
+  },
 }));
 import { Decisions } from "./decisions";
 
@@ -111,5 +122,31 @@ describe("shared decisions page", () => {
     expect(html).toContain("/p/p2/decisions");
     expect(html).not.toContain("This project");
     state.summary = [];
+  });
+  it("loads an exact reason-required request and keeps generic decisions unavailable", () => {
+    const id = "99d89e2e-05bd-4bef-80d3-769a233040eb";
+    state.query = `request=${id}`;
+    state.items = [{
+      id,
+      actionType: "sales.discount_approval",
+      expiresAt: new Date(Date.now() + 3600000).toISOString(),
+      costCeilingMicros: 0,
+      requestedBy: { kind: "user", userId: "u" },
+      presentation: { module: "sales", effect: "internal", internal: true, mandatable: false },
+      requiresReason: true,
+      authorizationOnly: true,
+      summary: {},
+    }];
+    try {
+      const html = renderToStaticMarkup(<Decisions />);
+      expect(state.path).toBe(`/projects/p1/action-requests?request=${id}`);
+      expect(html).toContain("Berechtigungsentscheidung");
+      expect(html).toContain("zugehörige Fachansicht");
+      expect(html).not.toContain(">Freigeben</button>");
+      expect(html).not.toContain(">Ablehnen</button>");
+    } finally {
+      state.items = [];
+      state.query = "";
+    }
   });
 });

@@ -18399,6 +18399,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/finance/sales/discount-approval-rule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/sales/discount-approval-rule */
+        get: operations["GET__api_projects__projectId_finance_sales_discount_approval_rule"];
+        /** /api/projects/:projectId/finance/sales/discount-approval-rule */
+        put: operations["PUT__api_projects__projectId_finance_sales_discount_approval_rule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/sales/discount-approvals/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/sales/discount-approvals/preview */
+        post: operations["POST__api_projects__projectId_finance_sales_discount_approvals_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/sales/discount-approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/sales/discount-approvals */
+        post: operations["POST__api_projects__projectId_finance_sales_discount_approvals"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/finance/sales/orders/{id}/process-profile/preview": {
         parameters: {
             query?: never;
@@ -127149,6 +127201,55 @@ export interface operations {
                             /** @enum {string} */
                             advanceRequired?: "357.00";
                         };
+                        discountApproval?: {
+                            /** @enum {string} */
+                            status: "required" | "pending" | "approved" | "rejected" | "stale";
+                            selector: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** @enum {string} */
+                                kind: "draft_release";
+                                /** @enum {string} */
+                                destinationKind?: "delivery" | "pickup" | "service";
+                            } | {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** @enum {string} */
+                                kind: "immediate_sale";
+                                /** Format: date */
+                                soldOn: string;
+                            } | {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** @enum {string} */
+                                kind: "offer_order";
+                                /** @enum {string} */
+                                processProfileKind?: "b2b" | "prepayment" | "service" | "direct_sale";
+                            };
+                            thresholdBasisPoints: number;
+                            ruleVersion: number;
+                            lines: {
+                                position: number;
+                                /** Format: uuid */
+                                lineId?: string;
+                                description: string;
+                                discountBasisPoints: number;
+                            }[];
+                            canRequest: boolean;
+                            request: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                packageHash: string;
+                                /** Format: date-time */
+                                expiresAt: string;
+                                canDecide: boolean;
+                                reason?: string;
+                            } | null;
+                        };
                     };
                 };
             };
@@ -127249,6 +127350,55 @@ export interface operations {
                             canChange: boolean;
                             /** @enum {string} */
                             advanceRequired?: "357.00";
+                        };
+                        discountApproval?: {
+                            /** @enum {string} */
+                            status: "required" | "pending" | "approved" | "rejected" | "stale";
+                            selector: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** @enum {string} */
+                                kind: "draft_release";
+                                /** @enum {string} */
+                                destinationKind?: "delivery" | "pickup" | "service";
+                            } | {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** @enum {string} */
+                                kind: "immediate_sale";
+                                /** Format: date */
+                                soldOn: string;
+                            } | {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** @enum {string} */
+                                kind: "offer_order";
+                                /** @enum {string} */
+                                processProfileKind?: "b2b" | "prepayment" | "service" | "direct_sale";
+                            };
+                            thresholdBasisPoints: number;
+                            ruleVersion: number;
+                            lines: {
+                                position: number;
+                                /** Format: uuid */
+                                lineId?: string;
+                                description: string;
+                                discountBasisPoints: number;
+                            }[];
+                            canRequest: boolean;
+                            request: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                packageHash: string;
+                                /** Format: date-time */
+                                expiresAt: string;
+                                canDecide: boolean;
+                                reason?: string;
+                            } | null;
                         };
                     };
                 };
@@ -127449,6 +127599,55 @@ export interface operations {
                             /** @enum {string} */
                             advanceRequired?: "357.00";
                         };
+                        discountApproval?: {
+                            /** @enum {string} */
+                            status: "required" | "pending" | "approved" | "rejected" | "stale";
+                            selector: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** @enum {string} */
+                                kind: "draft_release";
+                                /** @enum {string} */
+                                destinationKind?: "delivery" | "pickup" | "service";
+                            } | {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** @enum {string} */
+                                kind: "immediate_sale";
+                                /** Format: date */
+                                soldOn: string;
+                            } | {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** @enum {string} */
+                                kind: "offer_order";
+                                /** @enum {string} */
+                                processProfileKind?: "b2b" | "prepayment" | "service" | "direct_sale";
+                            };
+                            thresholdBasisPoints: number;
+                            ruleVersion: number;
+                            lines: {
+                                position: number;
+                                /** Format: uuid */
+                                lineId?: string;
+                                description: string;
+                                discountBasisPoints: number;
+                            }[];
+                            canRequest: boolean;
+                            request: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                packageHash: string;
+                                /** Format: date-time */
+                                expiresAt: string;
+                                canDecide: boolean;
+                                reason?: string;
+                            } | null;
+                        };
                     };
                 };
             };
@@ -127549,6 +127748,55 @@ export interface operations {
                             canChange: boolean;
                             /** @enum {string} */
                             advanceRequired?: "357.00";
+                        };
+                        discountApproval?: {
+                            /** @enum {string} */
+                            status: "required" | "pending" | "approved" | "rejected" | "stale";
+                            selector: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** @enum {string} */
+                                kind: "draft_release";
+                                /** @enum {string} */
+                                destinationKind?: "delivery" | "pickup" | "service";
+                            } | {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** @enum {string} */
+                                kind: "immediate_sale";
+                                /** Format: date */
+                                soldOn: string;
+                            } | {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** @enum {string} */
+                                kind: "offer_order";
+                                /** @enum {string} */
+                                processProfileKind?: "b2b" | "prepayment" | "service" | "direct_sale";
+                            };
+                            thresholdBasisPoints: number;
+                            ruleVersion: number;
+                            lines: {
+                                position: number;
+                                /** Format: uuid */
+                                lineId?: string;
+                                description: string;
+                                discountBasisPoints: number;
+                            }[];
+                            canRequest: boolean;
+                            request: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                packageHash: string;
+                                /** Format: date-time */
+                                expiresAt: string;
+                                canDecide: boolean;
+                                reason?: string;
+                            } | null;
                         };
                     };
                 };
@@ -127800,6 +128048,55 @@ export interface operations {
                             /** @enum {string} */
                             advanceRequired?: "357.00";
                         };
+                        discountApproval?: {
+                            /** @enum {string} */
+                            status: "required" | "pending" | "approved" | "rejected" | "stale";
+                            selector: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** @enum {string} */
+                                kind: "draft_release";
+                                /** @enum {string} */
+                                destinationKind?: "delivery" | "pickup" | "service";
+                            } | {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** @enum {string} */
+                                kind: "immediate_sale";
+                                /** Format: date */
+                                soldOn: string;
+                            } | {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** @enum {string} */
+                                kind: "offer_order";
+                                /** @enum {string} */
+                                processProfileKind?: "b2b" | "prepayment" | "service" | "direct_sale";
+                            };
+                            thresholdBasisPoints: number;
+                            ruleVersion: number;
+                            lines: {
+                                position: number;
+                                /** Format: uuid */
+                                lineId?: string;
+                                description: string;
+                                discountBasisPoints: number;
+                            }[];
+                            canRequest: boolean;
+                            request: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                packageHash: string;
+                                /** Format: date-time */
+                                expiresAt: string;
+                                canDecide: boolean;
+                                reason?: string;
+                            } | null;
+                        };
                     };
                 };
             };
@@ -127900,6 +128197,55 @@ export interface operations {
                             canChange: boolean;
                             /** @enum {string} */
                             advanceRequired?: "357.00";
+                        };
+                        discountApproval?: {
+                            /** @enum {string} */
+                            status: "required" | "pending" | "approved" | "rejected" | "stale";
+                            selector: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** @enum {string} */
+                                kind: "draft_release";
+                                /** @enum {string} */
+                                destinationKind?: "delivery" | "pickup" | "service";
+                            } | {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** @enum {string} */
+                                kind: "immediate_sale";
+                                /** Format: date */
+                                soldOn: string;
+                            } | {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** @enum {string} */
+                                kind: "offer_order";
+                                /** @enum {string} */
+                                processProfileKind?: "b2b" | "prepayment" | "service" | "direct_sale";
+                            };
+                            thresholdBasisPoints: number;
+                            ruleVersion: number;
+                            lines: {
+                                position: number;
+                                /** Format: uuid */
+                                lineId?: string;
+                                description: string;
+                                discountBasisPoints: number;
+                            }[];
+                            canRequest: boolean;
+                            request: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                packageHash: string;
+                                /** Format: date-time */
+                                expiresAt: string;
+                                canDecide: boolean;
+                                reason?: string;
+                            } | null;
                         };
                     };
                 };
@@ -129025,7 +129371,7 @@ export interface operations {
         parameters: {
             query?: {
                 q?: string;
-                kind?: "offer_follow_up" | "order_clarification" | "delivery_available" | "billing_open";
+                kind?: "offer_follow_up" | "order_clarification" | "discount_approval" | "delivery_available" | "billing_open";
                 team?: "sales" | "warehouse" | "finance";
                 sort?: "priority" | "due" | "reference";
                 direction?: "asc" | "desc";
@@ -129050,9 +129396,9 @@ export interface operations {
                         items: {
                             id: string;
                             /** @enum {string} */
-                            kind: "offer_follow_up" | "order_clarification" | "delivery_available" | "billing_open";
+                            kind: "offer_follow_up" | "order_clarification" | "discount_approval" | "delivery_available" | "billing_open";
                             /** @enum {string} */
-                            cause: "offer_waiting" | "draft_needs_release" | "stock_shortage" | "stock_available" | "delivery_unbilled" | "receivable_open" | "receivable_partially_paid";
+                            cause: "offer_waiting" | "draft_needs_release" | "discount_approval_pending" | "stock_shortage" | "stock_available" | "delivery_unbilled" | "receivable_open" | "receivable_partially_paid";
                             /** @enum {string} */
                             priority: "urgent" | "high" | "normal";
                             reference: string;
@@ -129101,9 +129447,9 @@ export interface operations {
                         items: {
                             id: string;
                             /** @enum {string} */
-                            kind: "offer_follow_up" | "order_clarification" | "delivery_available" | "billing_open";
+                            kind: "offer_follow_up" | "order_clarification" | "discount_approval" | "delivery_available" | "billing_open";
                             /** @enum {string} */
-                            cause: "offer_waiting" | "draft_needs_release" | "stock_shortage" | "stock_available" | "delivery_unbilled" | "receivable_open" | "receivable_partially_paid";
+                            cause: "offer_waiting" | "draft_needs_release" | "discount_approval_pending" | "stock_shortage" | "stock_available" | "delivery_unbilled" | "receivable_open" | "receivable_partially_paid";
                             /** @enum {string} */
                             priority: "urgent" | "high" | "normal";
                             reference: string;
@@ -173216,7 +173562,9 @@ export interface operations {
     };
     GET__api_projects__projectId_action_requests: {
         parameters: {
-            query?: never;
+            query?: {
+                request?: string;
+            };
             header?: never;
             path: {
                 projectId: string;
@@ -173343,7 +173691,18 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                    packageHash: string;
+                    /** @enum {string} */
+                    decision: "approve" | "reject";
+                    reason?: string;
+                    imageRightsConsent?: boolean;
+                };
+            };
+        };
         responses: {
             /** @description Default Response */
             200: {
@@ -193085,6 +193444,55 @@ export interface operations {
                             /** @enum {string} */
                             advanceRequired?: "357.00";
                         };
+                        discountApproval?: {
+                            /** @enum {string} */
+                            status: "required" | "pending" | "approved" | "rejected" | "stale";
+                            selector: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** @enum {string} */
+                                kind: "draft_release";
+                                /** @enum {string} */
+                                destinationKind?: "delivery" | "pickup" | "service";
+                            } | {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** @enum {string} */
+                                kind: "immediate_sale";
+                                /** Format: date */
+                                soldOn: string;
+                            } | {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** @enum {string} */
+                                kind: "offer_order";
+                                /** @enum {string} */
+                                processProfileKind?: "b2b" | "prepayment" | "service" | "direct_sale";
+                            };
+                            thresholdBasisPoints: number;
+                            ruleVersion: number;
+                            lines: {
+                                position: number;
+                                /** Format: uuid */
+                                lineId?: string;
+                                description: string;
+                                discountBasisPoints: number;
+                            }[];
+                            canRequest: boolean;
+                            request: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                packageHash: string;
+                                /** Format: date-time */
+                                expiresAt: string;
+                                canDecide: boolean;
+                                reason?: string;
+                            } | null;
+                        };
                     };
                 };
             };
@@ -193445,6 +193853,55 @@ export interface operations {
                             canChange: boolean;
                             /** @enum {string} */
                             advanceRequired?: "357.00";
+                        };
+                        discountApproval?: {
+                            /** @enum {string} */
+                            status: "required" | "pending" | "approved" | "rejected" | "stale";
+                            selector: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** @enum {string} */
+                                kind: "draft_release";
+                                /** @enum {string} */
+                                destinationKind?: "delivery" | "pickup" | "service";
+                            } | {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** @enum {string} */
+                                kind: "immediate_sale";
+                                /** Format: date */
+                                soldOn: string;
+                            } | {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** @enum {string} */
+                                kind: "offer_order";
+                                /** @enum {string} */
+                                processProfileKind?: "b2b" | "prepayment" | "service" | "direct_sale";
+                            };
+                            thresholdBasisPoints: number;
+                            ruleVersion: number;
+                            lines: {
+                                position: number;
+                                /** Format: uuid */
+                                lineId?: string;
+                                description: string;
+                                discountBasisPoints: number;
+                            }[];
+                            canRequest: boolean;
+                            request: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                packageHash: string;
+                                /** Format: date-time */
+                                expiresAt: string;
+                                canDecide: boolean;
+                                reason?: string;
+                            } | null;
                         };
                     };
                 };
@@ -219280,6 +219737,55 @@ export interface operations {
                             /** @enum {string} */
                             advanceRequired?: "357.00";
                         };
+                        discountApproval?: {
+                            /** @enum {string} */
+                            status: "required" | "pending" | "approved" | "rejected" | "stale";
+                            selector: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** @enum {string} */
+                                kind: "draft_release";
+                                /** @enum {string} */
+                                destinationKind?: "delivery" | "pickup" | "service";
+                            } | {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** @enum {string} */
+                                kind: "immediate_sale";
+                                /** Format: date */
+                                soldOn: string;
+                            } | {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** @enum {string} */
+                                kind: "offer_order";
+                                /** @enum {string} */
+                                processProfileKind?: "b2b" | "prepayment" | "service" | "direct_sale";
+                            };
+                            thresholdBasisPoints: number;
+                            ruleVersion: number;
+                            lines: {
+                                position: number;
+                                /** Format: uuid */
+                                lineId?: string;
+                                description: string;
+                                discountBasisPoints: number;
+                            }[];
+                            canRequest: boolean;
+                            request: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                packageHash: string;
+                                /** Format: date-time */
+                                expiresAt: string;
+                                canDecide: boolean;
+                                reason?: string;
+                            } | null;
+                        };
                     };
                 };
             };
@@ -219383,6 +219889,55 @@ export interface operations {
                             canChange: boolean;
                             /** @enum {string} */
                             advanceRequired?: "357.00";
+                        };
+                        discountApproval?: {
+                            /** @enum {string} */
+                            status: "required" | "pending" | "approved" | "rejected" | "stale";
+                            selector: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** @enum {string} */
+                                kind: "draft_release";
+                                /** @enum {string} */
+                                destinationKind?: "delivery" | "pickup" | "service";
+                            } | {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** @enum {string} */
+                                kind: "immediate_sale";
+                                /** Format: date */
+                                soldOn: string;
+                            } | {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** @enum {string} */
+                                kind: "offer_order";
+                                /** @enum {string} */
+                                processProfileKind?: "b2b" | "prepayment" | "service" | "direct_sale";
+                            };
+                            thresholdBasisPoints: number;
+                            ruleVersion: number;
+                            lines: {
+                                position: number;
+                                /** Format: uuid */
+                                lineId?: string;
+                                description: string;
+                                discountBasisPoints: number;
+                            }[];
+                            canRequest: boolean;
+                            request: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                packageHash: string;
+                                /** Format: date-time */
+                                expiresAt: string;
+                                canDecide: boolean;
+                                reason?: string;
+                            } | null;
                         };
                     };
                 };
@@ -221715,6 +222270,741 @@ export interface operations {
                             available: boolean;
                         }[];
                         canManage: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_sales_discount_approval_rule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        thresholdBasisPoints: number | null;
+                        canManage: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        thresholdBasisPoints: number | null;
+                        canManage: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PUT__api_projects__projectId_finance_sales_discount_approval_rule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedVersion: number;
+                    thresholdBasisPoints: number | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        thresholdBasisPoints: number | null;
+                        canManage: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        thresholdBasisPoints: number | null;
+                        canManage: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_sales_discount_approvals_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    id: string;
+                    version: number;
+                    /** @enum {string} */
+                    kind: "draft_release";
+                    /** @enum {string} */
+                    destinationKind?: "delivery" | "pickup" | "service";
+                } | {
+                    /** Format: uuid */
+                    id: string;
+                    version: number;
+                    /** @enum {string} */
+                    kind: "immediate_sale";
+                    /** Format: date */
+                    soldOn: string;
+                } | {
+                    /** Format: uuid */
+                    id: string;
+                    version: number;
+                    /** @enum {string} */
+                    kind: "offer_order";
+                    /** @enum {string} */
+                    processProfileKind?: "b2b" | "prepayment" | "service" | "direct_sale";
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        approval: {
+                            /** @enum {string} */
+                            status: "required" | "pending" | "approved" | "rejected" | "stale";
+                            selector: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** @enum {string} */
+                                kind: "draft_release";
+                                /** @enum {string} */
+                                destinationKind?: "delivery" | "pickup" | "service";
+                            } | {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** @enum {string} */
+                                kind: "immediate_sale";
+                                /** Format: date */
+                                soldOn: string;
+                            } | {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** @enum {string} */
+                                kind: "offer_order";
+                                /** @enum {string} */
+                                processProfileKind?: "b2b" | "prepayment" | "service" | "direct_sale";
+                            };
+                            thresholdBasisPoints: number;
+                            ruleVersion: number;
+                            lines: {
+                                position: number;
+                                /** Format: uuid */
+                                lineId?: string;
+                                description: string;
+                                discountBasisPoints: number;
+                            }[];
+                            canRequest: boolean;
+                            request: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                packageHash: string;
+                                /** Format: date-time */
+                                expiresAt: string;
+                                canDecide: boolean;
+                                reason?: string;
+                            } | null;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        approval: {
+                            /** @enum {string} */
+                            status: "required" | "pending" | "approved" | "rejected" | "stale";
+                            selector: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** @enum {string} */
+                                kind: "draft_release";
+                                /** @enum {string} */
+                                destinationKind?: "delivery" | "pickup" | "service";
+                            } | {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** @enum {string} */
+                                kind: "immediate_sale";
+                                /** Format: date */
+                                soldOn: string;
+                            } | {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** @enum {string} */
+                                kind: "offer_order";
+                                /** @enum {string} */
+                                processProfileKind?: "b2b" | "prepayment" | "service" | "direct_sale";
+                            };
+                            thresholdBasisPoints: number;
+                            ruleVersion: number;
+                            lines: {
+                                position: number;
+                                /** Format: uuid */
+                                lineId?: string;
+                                description: string;
+                                discountBasisPoints: number;
+                            }[];
+                            canRequest: boolean;
+                            request: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                packageHash: string;
+                                /** Format: date-time */
+                                expiresAt: string;
+                                canDecide: boolean;
+                                reason?: string;
+                            } | null;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_sales_discount_approvals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    id: string;
+                    version: number;
+                    /** @enum {string} */
+                    kind: "draft_release";
+                    /** @enum {string} */
+                    destinationKind?: "delivery" | "pickup" | "service";
+                } | {
+                    /** Format: uuid */
+                    id: string;
+                    version: number;
+                    /** @enum {string} */
+                    kind: "immediate_sale";
+                    /** Format: date */
+                    soldOn: string;
+                } | {
+                    /** Format: uuid */
+                    id: string;
+                    version: number;
+                    /** @enum {string} */
+                    kind: "offer_order";
+                    /** @enum {string} */
+                    processProfileKind?: "b2b" | "prepayment" | "service" | "direct_sale";
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        status: "required" | "pending" | "approved" | "rejected" | "stale";
+                        selector: {
+                            /** Format: uuid */
+                            id: string;
+                            version: number;
+                            /** @enum {string} */
+                            kind: "draft_release";
+                            /** @enum {string} */
+                            destinationKind?: "delivery" | "pickup" | "service";
+                        } | {
+                            /** Format: uuid */
+                            id: string;
+                            version: number;
+                            /** @enum {string} */
+                            kind: "immediate_sale";
+                            /** Format: date */
+                            soldOn: string;
+                        } | {
+                            /** Format: uuid */
+                            id: string;
+                            version: number;
+                            /** @enum {string} */
+                            kind: "offer_order";
+                            /** @enum {string} */
+                            processProfileKind?: "b2b" | "prepayment" | "service" | "direct_sale";
+                        };
+                        thresholdBasisPoints: number;
+                        ruleVersion: number;
+                        lines: {
+                            position: number;
+                            /** Format: uuid */
+                            lineId?: string;
+                            description: string;
+                            discountBasisPoints: number;
+                        }[];
+                        canRequest: boolean;
+                        request: {
+                            /** Format: uuid */
+                            id: string;
+                            version: number;
+                            packageHash: string;
+                            /** Format: date-time */
+                            expiresAt: string;
+                            canDecide: boolean;
+                            reason?: string;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        status: "required" | "pending" | "approved" | "rejected" | "stale";
+                        selector: {
+                            /** Format: uuid */
+                            id: string;
+                            version: number;
+                            /** @enum {string} */
+                            kind: "draft_release";
+                            /** @enum {string} */
+                            destinationKind?: "delivery" | "pickup" | "service";
+                        } | {
+                            /** Format: uuid */
+                            id: string;
+                            version: number;
+                            /** @enum {string} */
+                            kind: "immediate_sale";
+                            /** Format: date */
+                            soldOn: string;
+                        } | {
+                            /** Format: uuid */
+                            id: string;
+                            version: number;
+                            /** @enum {string} */
+                            kind: "offer_order";
+                            /** @enum {string} */
+                            processProfileKind?: "b2b" | "prepayment" | "service" | "direct_sale";
+                        };
+                        thresholdBasisPoints: number;
+                        ruleVersion: number;
+                        lines: {
+                            position: number;
+                            /** Format: uuid */
+                            lineId?: string;
+                            description: string;
+                            discountBasisPoints: number;
+                        }[];
+                        canRequest: boolean;
+                        request: {
+                            /** Format: uuid */
+                            id: string;
+                            version: number;
+                            packageHash: string;
+                            /** Format: date-time */
+                            expiresAt: string;
+                            canDecide: boolean;
+                            reason?: string;
+                        } | null;
                     };
                 };
             };

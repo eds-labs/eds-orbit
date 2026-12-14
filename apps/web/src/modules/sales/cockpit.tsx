@@ -119,6 +119,8 @@ function kindLabel(kind: SalesCockpitTask["kind"], L: Localize) {
       return L("Bestand verfügbar", "Stock available");
     case "billing_open":
       return L("Abrechnung offen", "Billing open");
+    case "discount_approval":
+      return L("Rabattfreigaben", "Discount approvals");
   }
 }
 
@@ -155,6 +157,11 @@ function causeLabel(cause: string, L: Localize) {
       return L(
         "Auftragsentwurf wartet auf Freigabe",
         "Order draft awaits release",
+      );
+    case "discount_approval_pending":
+      return L(
+        "Kaufmännische Rabattfreigabe steht aus",
+        "Commercial discount approval pending",
       );
     case "stock_shortage":
       return L(
@@ -450,6 +457,8 @@ function CockpitWorklist({
     if (kind === "invoice_draft") return newInvoiceDraftHref(salesHref, id);
     const params = new URLSearchParams({ kind: "order", id });
     if (row.cause === "draft_needs_release") params.set("mode", "draft");
+    if (row.cause === "discount_approval_pending")
+      params.set("studioSection", "processStatus");
     return `${salesHref}?${params}`;
   }
 

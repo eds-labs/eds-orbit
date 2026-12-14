@@ -14,15 +14,22 @@ import { resolveSalesEmailAttachment } from "./document-dispatch.ts";
 import { salesReadTools } from "./mcp-tools.ts";
 import { salesMcpProposals } from "./mcp-proposals.ts";
 import { salesAdvanceRequest } from "./order-advances.ts";
+import {
+  SALES_DISCOUNT_APPROVAL_ACTION,
+  salesDiscountApprovalAction,
+} from "./discount-approvals.ts";
 export const salesContributions: ModuleContributions = {
   salesAdvanceRequest,
   representativeInvoiceSource,
   representativeEventOrders,
   unavailableCode: "SALES_DISABLED",
   tools: [...salesReadTools, ...salesMcpProposals.map(({ tool }) => tool)],
-  actionTypes: Object.fromEntries(
-    salesMcpProposals.map(({ actionType, action }) => [actionType, action]),
-  ),
+  actionTypes: {
+    ...Object.fromEntries(
+      salesMcpProposals.map(({ actionType, action }) => [actionType, action]),
+    ),
+    [SALES_DISCOUNT_APPROVAL_ACTION]: salesDiscountApprovalAction,
+  },
   assistant: {
     features: () => ["sales"],
     instructions: () => [

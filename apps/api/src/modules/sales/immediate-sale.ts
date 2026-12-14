@@ -16,8 +16,6 @@ import { recordServiceProof } from "./service-proofs.ts";
 import { orderView } from "./service.ts";
 import { physicalLine } from "./set-fulfilment.ts";
 
-const saleReleaseLane = { immediateSale: true } as const;
-
 const tenant = ({ workspaceId, projectId }: Scope) => ({
   workspaceId,
   projectId,
@@ -126,6 +124,7 @@ export async function bookImmediateSale(
   if (soldOn > new Date().toISOString().slice(0, 10))
     throw new DomainError("SALES_IMMEDIATE_SALE_DATE_IN_FUTURE", 422);
 
+  const saleReleaseLane = { immediateSale: true, soldOn } as const;
   const release = await previewOrderRelease(
     tx,
     s,

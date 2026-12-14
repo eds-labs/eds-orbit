@@ -12,6 +12,7 @@ import { readSalesOpenReceivables } from "../finance/contract.ts";
 import { DomainError } from "../../shared.ts";
 import { can } from "../../platform/tenancy/permissions.ts";
 import { readSalesBacklogProjection } from "./backlog.ts";
+import { listOpenSalesDiscountApprovals } from "./discount-approvals.ts";
 import { customerEmployeeChoices } from "./customer-master.ts";
 import { requireModule } from "./gate.ts";
 import { readReadyDeliveryInvoiceReferences } from "./invoice-drafts.ts";
@@ -282,6 +283,29 @@ async function billingTasks(
   ];
 }
 
+async function discountApprovalTasks(tx: DbTx, s: Scope): Promise<Candidate[]> {
+  const approvals = await listOpenSalesDiscountApprovals(tx, s);
+  return approvals.flatMap(({ selector, reference, customerName, request }) =>
+    request
+      ? [
+          {
+            id: `discount_approval:${request.id}`,
+            kind: "discount_approval",
+            cause: "discount_approval_pending",
+            team: "sales",
+            reference,
+            subject: customerName ?? null,
+            dueOn: request.expiresAt.slice(0, 10),
+            action: {
+              kind: selector.kind === "offer_order" ? "offer" : "order",
+              id: selector.id,
+            },
+          },
+        ]
+      : [],
+  );
+}
+
 function taskPriority(
   task: Pick<Candidate, "dueOn" | "cause" | "kind">,
   today: string,
@@ -319,7 +343,7 @@ async function projectSalesCockpit(
     month: "2-digit",
     day: "2-digit",
   }).format(now);
-  const [offers, drafts, stock, bills] = await Promise.all([
+  const [offers, drafts, stock, bills, discounts] = await Promise.all([
     clarificationLimit === undefined
       ? offerTasks(tx, s, now.toISOString().slice(0, 10))
       : [],
@@ -330,10 +354,14 @@ async function projectSalesCockpit(
     ),
     stockTasks(tx, s, clarificationLimit),
     clarificationLimit === undefined ? billingTasks(tx, s, team, search) : null,
+    clarificationLimit === undefined && (!team || team === "sales")
+      ? discountApprovalTasks(tx, s)
+      : null,
   ]);
   const candidates = [
     ...offers,
     ...drafts.slice(0, clarificationLimit),
+    ...(discounts ?? []),
     ...(stock?.items ?? []),
     ...(bills ?? []),
   ];
@@ -348,6 +376,7 @@ async function projectSalesCockpit(
   const counts: SalesCockpit["counts"] = {
     offer_follow_up: 0,
     order_clarification: 0,
+    ...(discounts && { discount_approval: 0 }),
     ...(stock && { delivery_available: 0 }),
     ...(bills && { billing_open: 0 }),
   };
