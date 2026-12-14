@@ -2,8 +2,8 @@
   "schema_version": 1,
   "package": "orbit-erp-ap08",
   "baseline_sha": "799b5db33c5faaab2be438f1d12993ca8eecf4a7",
-  "updated_at": "2026-12-14T15:14:32+01:00",
-  "current_task": null,
+  "updated_at": "2026-12-14T15:34:00+01:00",
+  "current_task": "AP08.23",
   "overall_status": "IN_PROGRESS",
   "tasks": [
     {
@@ -200,11 +200,11 @@
     },
     {
       "id": "AP08.23",
-      "status": "BLOCKED",
+      "status": "TODO",
       "implementation_commit": null,
       "evidence_file": "evidence/AP08.23.md",
-      "blocker": "Der Ablauf für den synthetischen Entwicklungstest F06 ist bestätigt. Die isolierte Vorkasseprüfung ist implementiert. Offen sind das freigegebene Aussteller-, Steuer- und Buchungsprofil und der native Finance-Vertrag für Bestätigung, Auftragszuordnung, Rücknahme und verfügbares Guthaben. Darauf warten die transaktionale Liefersperre und die Studio-Abnahme.",
-      "reviewed_at": "2026-12-14T14:06:01+01:00"
+      "blocker": null,
+      "reviewed_at": "2026-12-14T15:34:00+01:00"
     },
     {
       "id": "AP08.24",
