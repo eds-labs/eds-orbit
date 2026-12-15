@@ -2,8 +2,8 @@
   "schema_version": 1,
   "package": "orbit-erp-ap08",
   "baseline_sha": "799b5db33c5faaab2be438f1d12993ca8eecf4a7",
-  "updated_at": "2026-12-15T22:26:59+01:00",
-  "current_task": "AP08.37",
+  "updated_at": "2026-12-15T22:42:14+01:00",
+  "current_task": "AP08.38",
   "overall_status": "BLOCKED",
   "tasks": [
     {
@@ -312,11 +312,11 @@
     },
     {
       "id": "AP08.37",
-      "status": "BLOCKED",
-      "implementation_commit": null,
+      "status": "DONE",
+      "implementation_commit": "74f4f97f224c496098f69991f38b980e45337d6b",
       "evidence_file": "evidence/AP08.37.md",
-      "blocker": "Die Freigabe für den eigenständigen synthetischen AP08.37-Pilot fehlt. Der Vorschlag enthält einen deutschen B2B-Warenfall in EUR mit 19 % Test-Umsatzsteuer, Originalrechnung und referenzierter Teilkorrektur sowie XRechnung UBL 3.0.2 mit KoSIT Validator 1.6.3 und Regelpaket vom 31.08.2026.",
-      "reviewed_at": "2026-12-15T22:26:59+01:00"
+      "blocker": null,
+      "reviewed_at": "2026-12-15T22:42:14+01:00"
     },
     {
       "id": "AP08.38",
