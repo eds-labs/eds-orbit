@@ -27,6 +27,38 @@ import { displaySalesQuantity } from "./sales-position-values";
 
 type Localize = (de: string, en: string) => string;
 
+const xrechnungFields = [
+  {
+    name: "buyerReference",
+    label: ["Käuferreferenz", "Buyer reference"],
+    type: "text",
+  },
+  {
+    name: "issuerEmail",
+    label: [
+      "Elektronische Adresse des Ausstellers",
+      "Issuer electronic address",
+    ],
+    type: "email",
+  },
+  {
+    name: "buyerEmail",
+    label: ["Elektronische Adresse des Käufers", "Buyer electronic address"],
+    type: "email",
+  },
+  {
+    name: "issuerContactName",
+    label: ["Kontaktname des Ausstellers", "Issuer contact name"],
+    type: "text",
+  },
+  {
+    name: "issuerContactPhone",
+    label: ["Telefon des Ausstellers", "Issuer phone"],
+    type: "tel",
+  },
+  { name: "paymentIban", label: ["Test-IBAN", "Test IBAN"], type: "text" },
+] as const;
+
 export function readInvoiceIssueAttempt(key: string) {
   try {
     const raw = sessionStorage.getItem(key);
@@ -78,6 +110,14 @@ const messages: Record<string, [string, string]> = {
   SALES_ADVANCE_INVOICE_CATEGORY_REQUIRED: [
     "Für die Verrechnung müssen alle Rechnungspositionen einer Erlöskategorie zugeordnet sein. Prüfe die Positionen des Auftrags.",
     "Advance application requires an income category on each invoice line. Review the order positions.",
+  ],
+  SALES_XRECHNUNG_SOURCE_INELIGIBLE: [
+    "Dieser Beleg erfüllt das freigegebene synthetische XRechnungsprofil nicht. Prüfe Aussteller, Rechnungsadresse, Steuer und Lieferquelle.",
+    "This document does not meet the approved synthetic XRechnung profile. Check the issuer, billing address, tax and delivery source.",
+  ],
+  SALES_XRECHNUNG_PILOT_UNAVAILABLE: [
+    "Der synthetische XRechnungspilot ist für dieses Projekt nicht verfügbar.",
+    "The synthetic XRechnung pilot is unavailable for this project.",
   ],
   SALES_INVOICE_ISSUE_APPROVAL_CONFLICT: [
     "Die geprüften Ausgabedaten haben sich geändert. Erstelle eine neue Vorschau.",
@@ -185,6 +225,7 @@ export function InvoiceIssueDialog({
   const options =
     optionsResource.path === optionsPath ? optionsResource.data : null;
   const [input, setInput] = useState<SalesInvoiceIssueInput>();
+  const [useXRechnung, setUseXRechnung] = useState(false);
   const [review, setReview] = useState<SalesInvoiceIssuePreview>();
   const [error, setError] = useState("");
   const [reloadRequired, setReloadRequired] = useState(false);
@@ -233,13 +274,24 @@ export function InvoiceIssueDialog({
       issueDate: form.get("issueDate"),
       dueDate: form.get("dueDate") || undefined,
       expectedVersion: version,
+      ...(options?.xrechnungPilot &&
+        useXRechnung && {
+          xrechnung: Object.fromEntries(
+            xrechnungFields.map(({ name }) => [name, form.get(name)]),
+          ),
+        }),
     });
     if (!parsed.success) {
       setError(
-        L(
-          "Wähle einen freigegebenen Aussteller und prüfe die Datumsangaben.",
-          "Select an approved issuer and check the dates.",
-        ),
+        parsed.error.issues.some(({ path }) => path[0] === "xrechnung")
+          ? L(
+              "Prüfe die XRechnungsdaten. Beide elektronischen Adressen benötigen die Testdomain .invalid.",
+              "Check the XRechnung details. Both electronic addresses require the .invalid test domain.",
+            )
+          : L(
+              "Wähle einen freigegebenen Aussteller und prüfe die Datumsangaben.",
+              "Select an approved issuer and check the dates.",
+            ),
       );
       return;
     }
@@ -257,7 +309,11 @@ export function InvoiceIssueDialog({
           approval.draftVersion !== selection.expectedVersion ||
           approval.issuer.id !== selection.issuerReleaseId ||
           approval.issueDate !== selection.issueDate ||
-          (selection.dueDate && approval.dueDate !== selection.dueDate)
+          (selection.dueDate && approval.dueDate !== selection.dueDate) ||
+          xrechnungFields.some(
+            ({ name }) =>
+              approval.xrechnung?.[name] !== selection.xrechnung?.[name],
+          )
         ) {
           setReloadRequired(true);
           setError(
@@ -489,6 +545,51 @@ export function InvoiceIssueDialog({
                 )}
               </p>
             )}
+            {options.xrechnungPilot && (
+              <>
+                <label className="flex min-h-11 items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={useXRechnung}
+                    onChange={(event) => setUseXRechnung(event.target.checked)}
+                    disabled={busy}
+                  />
+                  {L(
+                    "Synthetische XRechnung vorbereiten",
+                    "Prepare synthetic XRechnung",
+                  )}
+                </label>
+                {useXRechnung && (
+                  <fieldset
+                    className="work-stack min-w-0"
+                    data-testid="sales-xrechnung-inputs"
+                  >
+                    <legend className="font-semibold">
+                      XRechnung UBL 3.0.2
+                    </legend>
+                    <p className="muted text-sm">
+                      {L(
+                        "Verwende fiktive Testdaten und elektronische Adressen unter .invalid.",
+                        "Use fictional test data and electronic addresses under .invalid.",
+                      )}
+                    </p>
+                    {xrechnungFields.map(({ name, label, type }) => (
+                      <label key={name}>
+                        {L(label[0], label[1])}
+                        <Input
+                          type={type}
+                          name={name}
+                          defaultValue={input?.xrechnung?.[name]}
+                          disabled={busy}
+                          autoComplete="off"
+                          required
+                        />
+                      </label>
+                    ))}
+                  </fieldset>
+                )}
+              </>
+            )}
             <div className="work-inline">
               <Button type="submit" disabled={busy}>
                 {L("Ausgabevorschau prüfen", "Preview issuance")}
@@ -597,6 +698,29 @@ function InvoiceIssueReview({
           </dd>
         </div>
       </dl>
+      {review.xrechnung && (
+        <section
+          className="work-stack min-w-0"
+          data-testid="sales-xrechnung-issue-preview"
+        >
+          <h4 className="font-semibold">
+            {L(
+              "XRechnung UBL 3.0.2 · Testdaten",
+              "XRechnung UBL 3.0.2 · Test data",
+            )}
+          </h4>
+          <dl className="record-detail min-w-0">
+            {xrechnungFields.map(({ name, label }) => (
+              <div key={name}>
+                <dt>{L(label[0], label[1])}</dt>
+                <dd className="[overflow-wrap:anywhere]">
+                  {review.xrechnung?.[name]}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
       <div
         className="table-wrap max-w-full"
         role="region"

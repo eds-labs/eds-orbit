@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.37",
+  "module": "sales",
+  "flag": "ORBIT_STUDIO_SALES_WORKSPACES",
+  "profileFlag": "ORBIT_STUDIO_PROFILES",
+  "views": [
+    {
+      "viewKey": "sales.invoice.quick",
+      "layoutType": "tabs",
+      "components": ["sales.invoice.xrechnung-status"]
+    },
+    {
+      "viewKey": "sales.invoice.detail",
+      "layoutType": "tree",
+      "components": ["sales.invoice.xrechnung-status"]
+    }
+  ],
+  "bindings": [
+    {
+      "id": "sales.invoice.xrechnung-status",
+      "status": "read-only",
+      "permission": "sales.read; correction projections also observe native correction authorization",
+      "source": "Scoped XRechnung format and validation status for the issued invoice and authorized corrections from native Sales. The standard component is placed in Overview."
+    },
+    {
+      "id": "xrechnungPilotIssueInput",
+      "status": "protected",
+      "permission": "sales.write and eligibility for the synthetic issuance profile",
+      "source": "Native issuance dialog takes an explicit opt-in and typed synthetic payment, contact and buyer reference inputs. The reviewed values become part of the issued document."
+    },
+    {
+      "id": "xrechnungNativeDocumentOutput",
+      "status": "protected",
+      "permission": "sales.read for authorized XML retrieval; sales.write for native validation and export",
+      "source": "The invoice header and existing native correction detail provide an authorized document action regardless of layout. The dialog exposes the stored validation status and rule findings. Downloads return native archive bytes."
+    },
+    {
+      "id": "xrechnungValidator",
+      "status": "dependency",
+      "permission": "Synthetic pilot scope and authorized native Sales export",
+      "source": "KoSIT validates XML from the frozen invoice and native correction records. Studio displays the resulting status."
+    }
+  ],
+  "compatibility": {
+    "registry": "Existing view and section IDs are retained. The optional status component uses synthetic Designer preview and is excluded from draft layouts.",
+    "fallback": "The existing standard supplies the status without Studio. Native document actions work with custom or historical layouts and without the Designer entitlement."
+  },
+  "tests": [
+    "packages/studio/src/sales-xrechnung.test.ts",
+    "apps/web/src/modules/sales/invoice-xrechnung.test.tsx",
+    "apps/web/tests/ap08-xrechnung.spec.ts"
+  ]
+}

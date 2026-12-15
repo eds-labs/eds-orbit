@@ -20,11 +20,13 @@ for (const key of testUrlKeys) process.env[key.slice(5)] = process.env[key];
 const directory = ".runtime/ap08";
 const representatives = process.env.E2E_AP08_REPRESENTATIVES === "1";
 const advances = process.env.E2E_AP08_ADVANCES === "1";
-const fixtureFile = `${directory}/${advances ? "browser-advances-user.json" : representatives ? "browser-representatives-user.json" : "browser-user.json"}`;
+const xrechnung = process.env.E2E_AP08_XRECHNUNG === "1";
+const fixtureFile = `${directory}/${xrechnung ? "browser-xrechnung-user.json" : advances ? "browser-advances-user.json" : representatives ? "browser-representatives-user.json" : "browser-user.json"}`;
 const mode = process.env.E2E_AP08_MODE ?? "studio";
 const procurement = process.env.E2E_AP08_PROCUREMENT === "1";
 const serviceBilling = process.env.E2E_AP08_SERVICE_BILLING === "1";
-const invoiceIssuance = process.env.E2E_AP08_INVOICE_ISSUANCE === "1";
+const invoiceIssuance =
+  xrechnung || process.env.E2E_AP08_INVOICE_ISSUANCE === "1";
 const returns = process.env.E2E_AP08_RETURNS === "1";
 const output = process.env.E2E_AP08_OUTPUT === "1";
 const optionalModules = [
@@ -266,6 +268,22 @@ if (operation === "seed") {
         await tx.salesCustomerNumber.create({
           data: { ...positionTenant, lastNumber: customer.number },
         });
+        if (xrechnung) {
+          await tx.businessPartnerAddress.create({
+            data: {
+              ...positionTenant,
+              id: randomUUID(),
+              partnerId: partner.id,
+              audience: "crm",
+              kind: "billing",
+              street: "14 Synthetic Accounts Avenue",
+              city: "Berlin",
+              postalCode: "10115",
+              countryCode: "DE",
+              isDefault: true,
+            },
+          });
+        }
         const sku = "AP08-GRID";
         const unit = "piece";
         const article = await tx.inventoryArticle.create({
@@ -325,10 +343,14 @@ if (operation === "seed") {
             profileVersion: 1,
             approvedBy: user.id,
             snapshot: {
-              legalName: "Synthetic AP08 Quantity Issuer",
+              legalName: xrechnung
+                ? "Synthetic AP08 XRechnung Issuer"
+                : "Synthetic AP08 Quantity Issuer",
+              ...(xrechnung && { vatId: "DE123456789" }),
               address: {
                 street: "1 Example Avenue",
                 city: "Berlin",
+                ...(xrechnung && { postalCode: "10115" }),
                 country: "DE",
               },
               bankAccounts: [],
@@ -728,6 +750,12 @@ if (operation === "seed") {
       positionProjectId: string;
     };
     process.env.ORBIT_F06_ADVANCES_PROJECT_ID = positionProjectId;
+  }
+  if (xrechnung) {
+    const { positionProjectId } = JSON.parse(readFileSync(fixtureFile, "utf8")) as {
+      positionProjectId: string;
+    };
+    process.env.ORBIT_XRECHNUNG_PILOT_PROJECT_ID = positionProjectId;
   }
   if (mode === "unlicensed" || procurement || representatives) {
     const { defaultEntitlements, setEntitlementsResolver } =

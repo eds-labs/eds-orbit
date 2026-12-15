@@ -261,6 +261,7 @@ export const salesInvoiceComponentIds = {
   corrections: "sales.invoice.corrections",
   refunds: "sales.invoice.refunds",
   dispatchStatus: "sales.invoice.dispatch-status",
+  xrechnungStatus: "sales.invoice.xrechnung-status",
   draftPositions: "sales.invoice.draft-positions",
   draftSources: "sales.invoice.draft-sources",
 } as const;
@@ -384,6 +385,27 @@ const components: readonly StudioComplexComponent[] = [
     [salesInvoiceQuickStudioKey, salesInvoiceDetailStudioKey],
   ),
   {
+    id: salesInvoiceComponentIds.xrechnungStatus,
+    label: text("XRechnung-Prüfstatus", "XRechnung validation status"),
+    description: text(
+      "Zeigt Format und Validierungsstatus der Rechnung und freigegebener Korrekturen.",
+      "Displays the format and validation status of the invoice and authorized corrections.",
+    ),
+    category: "information",
+    entities: ["invoice"],
+    views: [salesInvoiceQuickStudioKey, salesInvoiceDetailStudioKey],
+    modes: issueModes,
+    permission: salesRead,
+    minSpan: 12,
+    defaultSpan: 12,
+    properties: {},
+    repeatable: false,
+    dataNeeds: ["sales.invoice.xrechnung.status"],
+    state: "none",
+    preview: "synthetic",
+    version: 1,
+  },
+  {
     id: salesInvoiceComponentIds.draftSources,
     label: text("Quelllieferungen", "Source deliveries"),
     category: "information",
@@ -438,6 +460,12 @@ function sectionContent(section: Section, draft: boolean): StudioNode[] {
     ...(section === "overview" && !draft
       ? [
           salesDispatchStatusNode(salesInvoiceComponentIds.dispatchStatus),
+          {
+            id: "panel-xrechnung-status",
+            kind: "registered",
+            componentId: salesInvoiceComponentIds.xrechnungStatus,
+            span: 12,
+          } satisfies StudioNode,
           {
             id: "panel-settlement",
             kind: "registered",

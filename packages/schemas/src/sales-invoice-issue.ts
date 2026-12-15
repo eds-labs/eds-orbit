@@ -7,6 +7,7 @@ import {
 } from "./sales-invoice-draft.ts";
 import { salesCurrencies } from "./sales-line.ts";
 import { salesImmediateSaleReference } from "./sales-immediate-sale.ts";
+import { salesXRechnungIssueData } from "./sales-xrechnung.ts";
 import { salesServiceProofReference } from "./sales-service-proof.ts";
 
 const uuid = z.uuid().toLowerCase();
@@ -21,6 +22,7 @@ const issuer = z.strictObject({
 
 export const salesInvoiceIssueOptions = z.strictObject({
   issueDate: day,
+  xrechnungPilot: z.literal(true).optional(),
   dueDate: day.nullable(),
   issuers: z.array(issuer.extend({ releasedAt: z.iso.datetime() })).max(100),
 });
@@ -30,6 +32,7 @@ export const salesInvoiceIssueInput = z.strictObject({
   issuerReleaseId: uuid,
   issueDate: day,
   dueDate: day.optional(),
+  xrechnung: salesXRechnungIssueData.optional(),
 });
 
 export const salesInvoiceIssueBookInput = salesInvoiceIssueInput.extend({
@@ -40,6 +43,7 @@ export const salesInvoiceIssueBookInput = salesInvoiceIssueInput.extend({
 
 export const salesInvoiceIssuePreview = z.strictObject({
   advanceApplication: salesInvoiceAdvanceApplication.optional(),
+  xrechnung: salesXRechnungIssueData.optional(),
   draftId: uuid,
   draftVersion: version,
   approvalHash: hash,

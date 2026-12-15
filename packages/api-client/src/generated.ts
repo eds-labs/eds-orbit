@@ -10999,6 +10999,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/finance/sales/invoices/{id}/xrechnung": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/sales/invoices/:id/xrechnung */
+        get: operations["GET__api_projects__projectId_finance_sales_invoices__id_xrechnung"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/sales/invoices/{id}/xrechnung/{kind}/{documentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/sales/invoices/:id/xrechnung/:kind/:documentId */
+        post: operations["POST__api_projects__projectId_finance_sales_invoices__id_xrechnung__kind__documentId"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/sales/invoices/{id}/xrechnung/{kind}/{documentId}/xml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/sales/invoices/:id/xrechnung/:kind/:documentId/xml */
+        get: operations["GET__api_projects__projectId_finance_sales_invoices__id_xrechnung__kind__documentId_xml"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/finance/sales/invoices/{id}/corrections": {
         parameters: {
             query?: never;
@@ -134916,6 +134967,8 @@ export interface operations {
                             /** Format: date-time */
                             releasedAt: string;
                         }[];
+                        /** @enum {boolean} */
+                        xrechnungPilot?: true;
                     };
                 };
             };
@@ -134936,6 +134989,8 @@ export interface operations {
                             /** Format: date-time */
                             releasedAt: string;
                         }[];
+                        /** @enum {boolean} */
+                        xrechnungPilot?: true;
                     };
                 };
             };
@@ -135045,6 +135100,16 @@ export interface operations {
                     issueDate: string;
                     /** Format: date */
                     dueDate?: string;
+                    xrechnung?: {
+                        buyerReference: string;
+                        /** Format: email */
+                        issuerEmail: string;
+                        /** Format: email */
+                        buyerEmail: string;
+                        issuerContactName: string;
+                        issuerContactPhone: string;
+                        paymentIban: string;
+                    };
                 };
             };
         };
@@ -135167,6 +135232,16 @@ export interface operations {
                                 };
                             }[];
                         };
+                        xrechnung?: {
+                            buyerReference: string;
+                            /** Format: email */
+                            issuerEmail: string;
+                            /** Format: email */
+                            buyerEmail: string;
+                            issuerContactName: string;
+                            issuerContactPhone: string;
+                            paymentIban: string;
+                        };
                     };
                 };
             };
@@ -135255,6 +135330,16 @@ export interface operations {
                             orderReference: string;
                             /** Format: date */
                             soldOn: string;
+                        };
+                        xrechnung?: {
+                            buyerReference: string;
+                            /** Format: email */
+                            issuerEmail: string;
+                            /** Format: email */
+                            buyerEmail: string;
+                            issuerContactName: string;
+                            issuerContactPhone: string;
+                            paymentIban: string;
                         };
                     };
                 };
@@ -135370,6 +135455,16 @@ export interface operations {
                     approvalHash: string;
                     /** @enum {boolean} */
                     confirmed: true;
+                    xrechnung?: {
+                        buyerReference: string;
+                        /** Format: email */
+                        issuerEmail: string;
+                        /** Format: email */
+                        buyerEmail: string;
+                        issuerContactName: string;
+                        issuerContactPhone: string;
+                        paymentIban: string;
+                    };
                 };
             };
         };
@@ -138541,6 +138636,458 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_sales_invoices__id_xrechnung: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        active: boolean;
+                        invoice: {
+                            /** @enum {string} */
+                            kind: "invoice" | "correction";
+                            /** Format: uuid */
+                            documentId: string;
+                            /** @enum {string} */
+                            status: "not_exported" | "valid" | "invalid" | "not_eligible";
+                            sha256?: string;
+                            issues: {
+                                code: string;
+                                /** @enum {string} */
+                                severity: "error" | "warning";
+                                message: string;
+                            }[];
+                        };
+                        corrections: {
+                            /** @enum {string} */
+                            kind: "invoice" | "correction";
+                            /** Format: uuid */
+                            documentId: string;
+                            /** @enum {string} */
+                            status: "not_exported" | "valid" | "invalid" | "not_eligible";
+                            sha256?: string;
+                            issues: {
+                                code: string;
+                                /** @enum {string} */
+                                severity: "error" | "warning";
+                                message: string;
+                            }[];
+                        }[];
+                        /** @enum {string} */
+                        profile: "XRechnung UBL 3.0.2";
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        active: boolean;
+                        invoice: {
+                            /** @enum {string} */
+                            kind: "invoice" | "correction";
+                            /** Format: uuid */
+                            documentId: string;
+                            /** @enum {string} */
+                            status: "not_exported" | "valid" | "invalid" | "not_eligible";
+                            sha256?: string;
+                            issues: {
+                                code: string;
+                                /** @enum {string} */
+                                severity: "error" | "warning";
+                                message: string;
+                            }[];
+                        };
+                        corrections: {
+                            /** @enum {string} */
+                            kind: "invoice" | "correction";
+                            /** Format: uuid */
+                            documentId: string;
+                            /** @enum {string} */
+                            status: "not_exported" | "valid" | "invalid" | "not_eligible";
+                            sha256?: string;
+                            issues: {
+                                code: string;
+                                /** @enum {string} */
+                                severity: "error" | "warning";
+                                message: string;
+                            }[];
+                        }[];
+                        /** @enum {string} */
+                        profile: "XRechnung UBL 3.0.2";
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_sales_invoices__id_xrechnung__kind__documentId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+                kind: string;
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        kind: "invoice" | "correction";
+                        /** Format: uuid */
+                        documentId: string;
+                        /** @enum {string} */
+                        status: "not_exported" | "valid" | "invalid" | "not_eligible";
+                        sha256?: string;
+                        issues: {
+                            code: string;
+                            /** @enum {string} */
+                            severity: "error" | "warning";
+                            message: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        kind: "invoice" | "correction";
+                        /** Format: uuid */
+                        documentId: string;
+                        /** @enum {string} */
+                        status: "not_exported" | "valid" | "invalid" | "not_eligible";
+                        sha256?: string;
+                        issues: {
+                            code: string;
+                            /** @enum {string} */
+                            severity: "error" | "warning";
+                            message: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_sales_invoices__id_xrechnung__kind__documentId_xml: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+                kind: string;
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/xml": string;
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/xml": string;
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/xml": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/xml": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/xml": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/xml": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/xml": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/xml": {
                         error: {
                             code: string;
                             message: string;

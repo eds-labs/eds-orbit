@@ -10,6 +10,7 @@ import { customerTerritoryRoutes } from "./customer-territories.ts";
 import { customerMasterRoutes } from "./customer-master-routes.ts";
 import { salesCustomerPartnerExtension } from "./customer-master.ts";
 import { documentOutputRoutes } from "./document-output-routes.ts";
+import { xrechnungRoutes } from "./xrechnung-routes.ts";
 import { resolveSalesEmailAttachment } from "./document-dispatch.ts";
 import { salesReadTools } from "./mcp-tools.ts";
 import { salesMcpProposals } from "./mcp-proposals.ts";
@@ -45,6 +46,7 @@ export const salesContributions: ModuleContributions = {
   routes: (context) => {
     routes(context);
     documentOutputRoutes(context);
+    xrechnungRoutes(context);
     customerMasterRoutes(context);
     customerTerritoryRoutes(context);
   },

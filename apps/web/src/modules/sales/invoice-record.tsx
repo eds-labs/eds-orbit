@@ -74,6 +74,11 @@ import {
   InvoiceCorrectionsPanel,
 } from "./invoice-corrections";
 import { InvoiceRefundsPanel } from "./invoice-refunds";
+import {
+  SalesXRechnungAction,
+  SalesXRechnungStatus,
+  useSalesXRechnung,
+} from "./invoice-xrechnung";
 import { SalesQuantityBasis } from "./sales-position-unit";
 import { displaySalesQuantity } from "./sales-position-values";
 import { SalesWorkTabs } from "./work-tabs";
@@ -313,6 +318,9 @@ function InvoiceLayout({
     "invoice",
     !correctionRequested && record.pdfAvailable ? record.id : undefined,
   );
+  const xrechnung = useSalesXRechnung(
+    record.pdfAvailable ? record.id : undefined,
+  );
   const correctionPath =
     financeRead &&
     accountingStatus === "posted" &&
@@ -331,6 +339,13 @@ function InvoiceLayout({
     corrections.data?.originalInvoiceId === record.id
       ? corrections.data
       : null;
+  const xrechnungCorrections =
+    correctionContext?.corrections.flatMap(({ id, number }) => {
+      const artifact = xrechnung.view?.corrections.find(
+        (result) => result.kind === "correction" && result.documentId === id,
+      );
+      return artifact ? [{ reference: number, artifact }] : [];
+    }) ?? [];
   const hasRefunds =
     showCorrections &&
     correctionContext?.corrections.some(
@@ -357,6 +372,8 @@ function InvoiceLayout({
       switch (component.id) {
         case salesInvoiceComponentIds.advanceApplication:
           return Boolean(record.advanceApplication);
+        case salesInvoiceComponentIds.xrechnungStatus:
+          return xrechnung.view !== null;
         case salesInvoiceComponentIds.settlement:
           return financeRead && Boolean(record.settlement);
         case salesInvoiceComponentIds.corrections:
@@ -519,6 +536,9 @@ function InvoiceLayout({
     const hasCorrection = correctionContext?.corrections.some(
       ({ id }) => id === correctionId,
     );
+    const correctionExport = xrechnungCorrections.find(
+      ({ artifact }) => artifact.documentId === correctionId,
+    );
     return (
       <div
         className="work-stack min-w-0"
@@ -529,6 +549,21 @@ function InvoiceLayout({
           description=""
         >
           <BackToCustomerSales href={customerSalesReturn} locale={locale} />
+          {showCorrections &&
+            xrechnung.path &&
+            xrechnung.view &&
+            correctionExport && (
+              <SalesXRechnungAction
+                key={`xrechnung:${correctionExport.artifact.documentId}`}
+                path={xrechnung.path}
+                profile={xrechnung.view.profile}
+                artifact={correctionExport.artifact}
+                reference={correctionExport.reference}
+                write={write}
+                onExported={xrechnung.onExported}
+                refresh={xrechnung.refresh}
+              />
+            )}
           <Button asChild size="sm" variant="outline">
             <CustomerSalesDocumentLink
               href={invoiceRecordHref(recordHref, record.id)}
@@ -652,6 +687,18 @@ function InvoiceLayout({
           output={output}
           write={write}
         />
+        {xrechnung.path && xrechnung.view && (
+          <SalesXRechnungAction
+            key={`xrechnung:${xrechnung.view.invoice.documentId}`}
+            path={xrechnung.path}
+            profile={xrechnung.view.profile}
+            artifact={xrechnung.view.invoice}
+            reference={record.reference}
+            write={write}
+            onExported={xrechnung.onExported}
+            refresh={xrechnung.refresh}
+          />
+        )}
         {accountingStatus === "pending" &&
           record.financeHandoffAvailable &&
           record.invoiceFinanceCategoryNeeds && (
@@ -733,6 +780,16 @@ function InvoiceLayout({
                   return allocations;
                 case salesInvoiceComponentIds.dispatchStatus:
                   return <SalesDocumentDispatchStatus output={output} />;
+                case salesInvoiceComponentIds.xrechnungStatus:
+                  return (
+                    xrechnung.view && (
+                      <SalesXRechnungStatus
+                        profile={xrechnung.view.profile}
+                        invoice={xrechnung.view.invoice}
+                        corrections={xrechnungCorrections}
+                      />
+                    )
+                  );
                 case salesInvoiceComponentIds.settlement:
                   return settlement;
                 case salesInvoiceComponentIds.advanceApplication:

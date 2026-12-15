@@ -35,6 +35,11 @@ import { readInvoiceDraftIssuanceSource } from "./invoice-drafts.ts";
 import { invoicePdf } from "./pdf.ts";
 import { publishRepresentativeInvoiceEvent } from "./representative-events.ts";
 import { nextSalesInvoiceNumber } from "./service.ts";
+import { salesXRechnungProfile } from "../../../../../packages/schemas/src/sales-xrechnung.ts";
+import {
+  frozenXRechnungSource,
+  xrechnungPilotEnabled,
+} from "./xrechnung-source.ts";
 
 const tenant = ({ workspaceId, projectId }: Scope) => ({
   workspaceId,
@@ -117,6 +122,8 @@ export async function readInvoiceIssueOptions(tx: DbTx, s: Scope, id: string) {
   });
   return salesInvoiceIssueOptions.parse({
     issueDate,
+    ...(draft.deliveryId &&
+      xrechnungPilotEnabled(s) && { xrechnungPilot: true }),
     dueDate: term ? paymentCalendarDeadline(issueDate, term.dueDays) : null,
     issuers: rows.flatMap((row) => {
       const name = approvedIssuer(row);
@@ -133,6 +140,8 @@ async function prepare(
   id: string,
   input: SalesInvoiceIssueInput,
 ) {
+  if (input.xrechnung && !xrechnungPilotEnabled(s))
+    throw new DomainError("SALES_XRECHNUNG_PILOT_UNAVAILABLE", 404);
   const draft = await findEditableDraft(tx, s, id, input.expectedVersion);
   const source = await readInvoiceDraftIssuanceSource(tx, s, draft);
   const release = await tx.financeIssuerRelease.findFirst({
@@ -268,7 +277,12 @@ async function prepare(
     total: snapshot.totals.gross,
     ...(advance && { advanceApplication: advance.expected }),
     ...(installments && { installments }),
+    ...(input.xrechnung && {
+      xrechnung: { ...input.xrechnung, profile: salesXRechnungProfile },
+    }),
   };
+  if (input.xrechnung && !frozenXRechnungSource.safeParse(document).success)
+    throw new DomainError("SALES_XRECHNUNG_SOURCE_INELIGIBLE", 422);
   const sourceKey = ({
     deliveryId,
     lineId,
@@ -300,6 +314,7 @@ async function prepare(
     preview: {
       draftId: draft.id,
       draftVersion: draft.version,
+      ...(input.xrechnung && { xrechnung: input.xrechnung }),
       approvalHash,
       issuer: {
         id: release.id,

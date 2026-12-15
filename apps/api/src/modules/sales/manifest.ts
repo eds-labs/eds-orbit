@@ -2,6 +2,7 @@ import type { ServerModule } from "../../../../../packages/module-contracts/src/
 import { permissions } from "./permissions.ts";
 
 export const SALES_DOCUMENT_DISPATCH_KIND = "sales_document_dispatch";
+export const SALES_XRECHNUNG_KIND = "sales_xrechnung";
 
 export const salesModule: ServerModule = {
   id: "sales",
@@ -13,6 +14,11 @@ export const salesModule: ServerModule = {
     {
       kind: SALES_DOCUMENT_DISPATCH_KIND,
       description: "Sales document dispatch approval and reconciliation",
+      exported: false,
+    },
+    {
+      kind: SALES_XRECHNUNG_KIND,
+      description: "Private archived XRechnung artifact and validator result",
       exported: false,
     },
   ],

@@ -67,6 +67,8 @@ const baseConfigSchema = z.object({
   EXECUTION_MODE: z.enum(["test", "live"]).default("test"),
   // Synthetic F06 order advances are only available in this test project.
   ORBIT_F06_ADVANCES_PROJECT_ID: z.uuid().optional(),
+  // Synthetic AP08.37 XRechnung is available only in the selected test project.
+  ORBIT_XRECHNUNG_PILOT_PROJECT_ID: z.uuid().optional(),
   ENABLE_EXTERNAL_WRITES: z.enum(["false", "true"]).default("false"),
   OPENAI_API_KEY: z.string().optional(),
   // Anthropic Claude API key: a bootstrap fallback only, like OPENAI_API_KEY;
