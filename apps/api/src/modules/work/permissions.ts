@@ -24,6 +24,15 @@ export const WORK_SETTINGS = permission(
   ["owner"],
 );
 
+export const WORK_MILESTONE_BILLING_APPROVE = {
+  ...permission(
+    "work.milestone.billing.approve",
+    "Approve commercial milestone acceptance",
+    ["owner"],
+  ),
+  sensitive: true,
+};
+
 // AI project manager (ADR 0017, plan §4.2).
 export const WORK_PM_USE = permission(
   "work.pm.use",
@@ -55,6 +64,7 @@ export const workPermissions = [
   WORK_WRITE,
   WORK_DELETE,
   WORK_SETTINGS,
+  WORK_MILESTONE_BILLING_APPROVE,
   WORK_PM_USE,
   WORK_PM_APPLY,
   WORK_PM_MANAGE,

@@ -71,6 +71,7 @@ describe("AP08.02 Sales order Studio registry", () => {
           "reservations",
           "fulfillmentReferences",
           "serviceProofs",
+          "milestoneBilling",
           "documentFlow",
           "documentFlowSources",
           "advance",
@@ -285,6 +286,7 @@ describe("AP08.02 Sales order Studio registry", () => {
         id !== salesOrderStudioComponentIds.reservations &&
         id !== salesOrderStudioComponentIds.fulfillmentReferences &&
         id !== salesOrderStudioComponentIds.serviceProofs &&
+        id !== salesOrderStudioComponentIds.milestoneBilling &&
         id !== salesOrderStudioComponentIds.replacements &&
         id !== salesOrderStudioComponentIds.documentFlow &&
         id !== salesOrderStudioComponentIds.documentFlowSources &&

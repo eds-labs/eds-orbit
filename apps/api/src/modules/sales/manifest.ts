@@ -5,6 +5,7 @@ export const SALES_DOCUMENT_DISPATCH_KIND = "sales_document_dispatch";
 export const SALES_XRECHNUNG_KIND = "sales_xrechnung";
 export const SALES_RECURRING_TEMPLATE_KIND = "sales_recurring_template";
 export const SALES_RECURRING_PERIOD_KIND = "sales_recurring_period";
+export const SALES_MILESTONE_BILLING_KIND = "sales_milestone_billing_source";
 
 export const salesModule: ServerModule = {
   id: "sales",
@@ -32,6 +33,11 @@ export const salesModule: ServerModule = {
     {
       kind: SALES_RECURRING_PERIOD_KIND,
       description: "Private Sales recurring draft period receipt",
+      exported: false,
+    },
+    {
+      kind: SALES_MILESTONE_BILLING_KIND,
+      description: "Private Work acceptance bound to its native Sales billing source",
       exported: false,
     },
   ],

@@ -264,6 +264,7 @@ export const salesInvoiceComponentIds = {
   xrechnungStatus: "sales.invoice.xrechnung-status",
   draftPositions: "sales.invoice.draft-positions",
   draftSources: "sales.invoice.draft-sources",
+  milestoneBilling: "sales.invoice.milestone-billing",
 } as const;
 
 const sections = {
@@ -423,6 +424,27 @@ const components: readonly StudioComplexComponent[] = [
     version: 1,
   },
   {
+    id: salesInvoiceComponentIds.milestoneBilling,
+    label: text("Meilensteinabrechnung", "Milestone billing"),
+    description: text(
+      "Zeigt die autorisierte Meilensteinabnahme als Rechnungsquelle.",
+      "Displays authorized milestone acceptance as the invoice source.",
+    ),
+    category: "information",
+    entities: ["invoice"],
+    views: [salesInvoiceQuickStudioKey, salesInvoiceDetailStudioKey],
+    modes: draftModes,
+    permission: salesRead,
+    minSpan: 12,
+    defaultSpan: 12,
+    properties: {},
+    repeatable: false,
+    dataNeeds: ["sales.invoice.milestoneBilling"],
+    state: "none",
+    preview: "synthetic",
+    version: 1,
+  },
+  {
     id: salesInvoiceComponentIds.draftPositions,
     label: text("Abrechenbare Positionen", "Billable positions"),
     category: "table",
@@ -498,6 +520,17 @@ function sectionContent(section: Section, draft: boolean): StudioNode[] {
             id: "panel-draft-positions",
             kind: "registered",
             componentId: salesInvoiceComponentIds.draftPositions,
+            span: 12,
+          } satisfies StudioNode,
+        ]
+      : []),
+
+    ...(draft && section === "positions"
+      ? [
+          {
+            id: "panel-milestone-billing",
+            kind: "registered",
+            componentId: salesInvoiceComponentIds.milestoneBilling,
             span: 12,
           } satisfies StudioNode,
         ]

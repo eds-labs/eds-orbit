@@ -18622,6 +18622,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/finance/sales/orders/{id}/milestone-billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/sales/orders/:id/milestone-billing */
+        get: operations["GET__api_projects__projectId_finance_sales_orders__id_milestone_billing"];
+        put?: never;
+        /** /api/projects/:projectId/finance/sales/orders/:id/milestone-billing */
+        post: operations["POST__api_projects__projectId_finance_sales_orders__id_milestone_billing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/sales/invoice-drafts/{id}/milestone-billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/sales/invoice-drafts/:id/milestone-billing */
+        get: operations["GET__api_projects__projectId_finance_sales_invoice_drafts__id_milestone_billing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/work/milestones/{id}/billing-acceptance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/work/milestones/:id/billing-acceptance */
+        get: operations["GET__api_projects__projectId_work_milestones__id_billing_acceptance"];
+        put?: never;
+        /** /api/projects/:projectId/work/milestones/:id/billing-acceptance */
+        post: operations["POST__api_projects__projectId_work_milestones__id_billing_acceptance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/work/milestones/{id}/billing-acceptance/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/work/milestones/:id/billing-acceptance/revoke */
+        post: operations["POST__api_projects__projectId_work_milestones__id_billing_acceptance_revoke"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -225138,6 +225208,1075 @@ export interface operations {
                         createdAt: string;
                         /** @enum {string} */
                         mode: "schedule" | "backfill";
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_sales_orders__id_milestone_billing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        active: boolean;
+                        items: {
+                            acceptance: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** Format: uuid */
+                                milestoneId: string;
+                                milestoneVersion: number;
+                                title: string;
+                                /** Format: uuid */
+                                orderId: string;
+                                netAmount: string;
+                                /** @enum {string} */
+                                currency: "EUR";
+                                /** Format: date */
+                                serviceFrom: string;
+                                /** Format: date */
+                                serviceTo: string;
+                                /** @enum {string} */
+                                status: "approved" | "revoked";
+                                approvedBy: string;
+                                /** Format: date-time */
+                                approvedAt: string;
+                                revokeReason?: string;
+                            };
+                            /** @enum {string} */
+                            status: "available" | "linked" | "invoiced" | "unavailable";
+                            /** Format: uuid */
+                            serviceProofId?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        active: boolean;
+                        items: {
+                            acceptance: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** Format: uuid */
+                                milestoneId: string;
+                                milestoneVersion: number;
+                                title: string;
+                                /** Format: uuid */
+                                orderId: string;
+                                netAmount: string;
+                                /** @enum {string} */
+                                currency: "EUR";
+                                /** Format: date */
+                                serviceFrom: string;
+                                /** Format: date */
+                                serviceTo: string;
+                                /** @enum {string} */
+                                status: "approved" | "revoked";
+                                approvedBy: string;
+                                /** Format: date-time */
+                                approvedAt: string;
+                                revokeReason?: string;
+                            };
+                            /** @enum {string} */
+                            status: "available" | "linked" | "invoiced" | "unavailable";
+                            /** Format: uuid */
+                            serviceProofId?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_sales_orders__id_milestone_billing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    milestoneId: string;
+                    acceptanceVersion: number;
+                    /** @enum {boolean} */
+                    confirmed: true;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        acceptance: {
+                            /** Format: uuid */
+                            id: string;
+                            version: number;
+                            /** Format: uuid */
+                            milestoneId: string;
+                            milestoneVersion: number;
+                            title: string;
+                            /** Format: uuid */
+                            orderId: string;
+                            netAmount: string;
+                            /** @enum {string} */
+                            currency: "EUR";
+                            /** Format: date */
+                            serviceFrom: string;
+                            /** Format: date */
+                            serviceTo: string;
+                            /** @enum {string} */
+                            status: "approved" | "revoked";
+                            approvedBy: string;
+                            /** Format: date-time */
+                            approvedAt: string;
+                            revokeReason?: string;
+                        };
+                        /** @enum {string} */
+                        status: "available" | "linked" | "invoiced" | "unavailable";
+                        /** Format: uuid */
+                        serviceProofId?: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        acceptance: {
+                            /** Format: uuid */
+                            id: string;
+                            version: number;
+                            /** Format: uuid */
+                            milestoneId: string;
+                            milestoneVersion: number;
+                            title: string;
+                            /** Format: uuid */
+                            orderId: string;
+                            netAmount: string;
+                            /** @enum {string} */
+                            currency: "EUR";
+                            /** Format: date */
+                            serviceFrom: string;
+                            /** Format: date */
+                            serviceTo: string;
+                            /** @enum {string} */
+                            status: "approved" | "revoked";
+                            approvedBy: string;
+                            /** Format: date-time */
+                            approvedAt: string;
+                            revokeReason?: string;
+                        };
+                        /** @enum {string} */
+                        status: "available" | "linked" | "invoiced" | "unavailable";
+                        /** Format: uuid */
+                        serviceProofId?: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_sales_invoice_drafts__id_milestone_billing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        active: boolean;
+                        item: {
+                            acceptance: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** Format: uuid */
+                                milestoneId: string;
+                                milestoneVersion: number;
+                                title: string;
+                                /** Format: uuid */
+                                orderId: string;
+                                netAmount: string;
+                                /** @enum {string} */
+                                currency: "EUR";
+                                /** Format: date */
+                                serviceFrom: string;
+                                /** Format: date */
+                                serviceTo: string;
+                                /** @enum {string} */
+                                status: "approved" | "revoked";
+                                approvedBy: string;
+                                /** Format: date-time */
+                                approvedAt: string;
+                                revokeReason?: string;
+                            };
+                            /** @enum {string} */
+                            status: "available" | "linked" | "invoiced" | "unavailable";
+                            /** Format: uuid */
+                            serviceProofId?: string;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        active: boolean;
+                        item: {
+                            acceptance: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                /** Format: uuid */
+                                milestoneId: string;
+                                milestoneVersion: number;
+                                title: string;
+                                /** Format: uuid */
+                                orderId: string;
+                                netAmount: string;
+                                /** @enum {string} */
+                                currency: "EUR";
+                                /** Format: date */
+                                serviceFrom: string;
+                                /** Format: date */
+                                serviceTo: string;
+                                /** @enum {string} */
+                                status: "approved" | "revoked";
+                                approvedBy: string;
+                                /** Format: date-time */
+                                approvedAt: string;
+                                revokeReason?: string;
+                            };
+                            /** @enum {string} */
+                            status: "available" | "linked" | "invoiced" | "unavailable";
+                            /** Format: uuid */
+                            serviceProofId?: string;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_work_milestones__id_billing_acceptance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        active: boolean;
+                        canManage: boolean;
+                        /** @enum {string} */
+                        state: "missing" | "approved" | "revoked" | "stale";
+                        acceptance: {
+                            /** Format: uuid */
+                            id: string;
+                            version: number;
+                            /** Format: uuid */
+                            milestoneId: string;
+                            milestoneVersion: number;
+                            title: string;
+                            /** Format: uuid */
+                            orderId: string;
+                            netAmount: string;
+                            /** @enum {string} */
+                            currency: "EUR";
+                            /** Format: date */
+                            serviceFrom: string;
+                            /** Format: date */
+                            serviceTo: string;
+                            /** @enum {string} */
+                            status: "approved" | "revoked";
+                            approvedBy: string;
+                            /** Format: date-time */
+                            approvedAt: string;
+                            revokeReason?: string;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        active: boolean;
+                        canManage: boolean;
+                        /** @enum {string} */
+                        state: "missing" | "approved" | "revoked" | "stale";
+                        acceptance: {
+                            /** Format: uuid */
+                            id: string;
+                            version: number;
+                            /** Format: uuid */
+                            milestoneId: string;
+                            milestoneVersion: number;
+                            title: string;
+                            /** Format: uuid */
+                            orderId: string;
+                            netAmount: string;
+                            /** @enum {string} */
+                            currency: "EUR";
+                            /** Format: date */
+                            serviceFrom: string;
+                            /** Format: date */
+                            serviceTo: string;
+                            /** @enum {string} */
+                            status: "approved" | "revoked";
+                            approvedBy: string;
+                            /** Format: date-time */
+                            approvedAt: string;
+                            revokeReason?: string;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_work_milestones__id_billing_acceptance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedVersion: number;
+                    milestoneVersion: number;
+                    /** Format: uuid */
+                    orderId: string;
+                    netAmount: string;
+                    /** @enum {string} */
+                    currency: "EUR";
+                    /** Format: date */
+                    serviceFrom: string;
+                    /** Format: date */
+                    serviceTo: string;
+                    /** @enum {boolean} */
+                    confirmed: true;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                        /** Format: uuid */
+                        milestoneId: string;
+                        milestoneVersion: number;
+                        title: string;
+                        /** Format: uuid */
+                        orderId: string;
+                        netAmount: string;
+                        /** @enum {string} */
+                        currency: "EUR";
+                        /** Format: date */
+                        serviceFrom: string;
+                        /** Format: date */
+                        serviceTo: string;
+                        /** @enum {string} */
+                        status: "approved" | "revoked";
+                        approvedBy: string;
+                        /** Format: date-time */
+                        approvedAt: string;
+                        revokeReason?: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                        /** Format: uuid */
+                        milestoneId: string;
+                        milestoneVersion: number;
+                        title: string;
+                        /** Format: uuid */
+                        orderId: string;
+                        netAmount: string;
+                        /** @enum {string} */
+                        currency: "EUR";
+                        /** Format: date */
+                        serviceFrom: string;
+                        /** Format: date */
+                        serviceTo: string;
+                        /** @enum {string} */
+                        status: "approved" | "revoked";
+                        approvedBy: string;
+                        /** Format: date-time */
+                        approvedAt: string;
+                        revokeReason?: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_work_milestones__id_billing_acceptance_revoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedVersion: number;
+                    reason: string;
+                    /** @enum {boolean} */
+                    confirmed: true;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                        /** Format: uuid */
+                        milestoneId: string;
+                        milestoneVersion: number;
+                        title: string;
+                        /** Format: uuid */
+                        orderId: string;
+                        netAmount: string;
+                        /** @enum {string} */
+                        currency: "EUR";
+                        /** Format: date */
+                        serviceFrom: string;
+                        /** Format: date */
+                        serviceTo: string;
+                        /** @enum {string} */
+                        status: "approved" | "revoked";
+                        approvedBy: string;
+                        /** Format: date-time */
+                        approvedAt: string;
+                        revokeReason?: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                        /** Format: uuid */
+                        milestoneId: string;
+                        milestoneVersion: number;
+                        title: string;
+                        /** Format: uuid */
+                        orderId: string;
+                        netAmount: string;
+                        /** @enum {string} */
+                        currency: "EUR";
+                        /** Format: date */
+                        serviceFrom: string;
+                        /** Format: date */
+                        serviceTo: string;
+                        /** @enum {string} */
+                        status: "approved" | "revoked";
+                        approvedBy: string;
+                        /** Format: date-time */
+                        approvedAt: string;
+                        revokeReason?: string;
                     };
                 };
             };

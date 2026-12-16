@@ -22,7 +22,8 @@ const representatives = process.env.E2E_AP08_REPRESENTATIVES === "1";
 const advances = process.env.E2E_AP08_ADVANCES === "1";
 const xrechnung = process.env.E2E_AP08_XRECHNUNG === "1";
 const recurring = process.env.E2E_AP08_RECURRING === "1";
-const fixtureFile = `${directory}/${recurring ? "browser-recurring-user.json" : xrechnung ? "browser-xrechnung-user.json" : advances ? "browser-advances-user.json" : representatives ? "browser-representatives-user.json" : "browser-user.json"}`;
+const milestone = process.env.E2E_AP08_MILESTONE === "1";
+const fixtureFile = `${directory}/${milestone ? "browser-milestone-user.json" : recurring ? "browser-recurring-user.json" : xrechnung ? "browser-xrechnung-user.json" : advances ? "browser-advances-user.json" : representatives ? "browser-representatives-user.json" : "browser-user.json"}`;
 const mode = process.env.E2E_AP08_MODE ?? "studio";
 const procurement = process.env.E2E_AP08_PROCUREMENT === "1";
 const serviceBilling = process.env.E2E_AP08_SERVICE_BILLING === "1";
@@ -31,6 +32,7 @@ const invoiceIssuance =
 const returns = process.env.E2E_AP08_RETURNS === "1";
 const output = process.env.E2E_AP08_OUTPUT === "1";
 const optionalModules = [
+  ...(milestone ? ["work"] : []),
   ...(procurement ? ["purchasing"] : []),
   ...(procurement || returns ? ["logistics"] : []),
   ...(representatives ? ["representatives"] : []),
@@ -55,6 +57,7 @@ Object.assign(process.env, {
   ORBIT_CRM: "true",
   ORBIT_INVENTORY: "true",
   ORBIT_FINANCE: "true",
+  ...(milestone && { ORBIT_WORK: "true" }),
   ...(representatives && { ORBIT_REPRESENTATIVES: "true" }),
   ORBIT_EMAIL: String(output),
   ORBIT_PURCHASING: String(procurement),
@@ -763,6 +766,12 @@ if (operation === "seed") {
       positionProjectId: string;
     };
     process.env.ORBIT_SALES_RECURRING_PILOT_PROJECT_ID = positionProjectId;
+  }
+  if (milestone) {
+    const { positionProjectId } = JSON.parse(readFileSync(fixtureFile, "utf8")) as {
+      positionProjectId: string;
+    };
+    process.env.ORBIT_SALES_MILESTONE_PILOT_PROJECT_ID = positionProjectId;
   }
   if (mode === "unlicensed" || procurement || representatives) {
     const { defaultEntitlements, setEntitlementsResolver } =

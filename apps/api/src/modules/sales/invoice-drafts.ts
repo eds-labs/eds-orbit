@@ -33,6 +33,8 @@ import {
   recordedDeliveryPositions,
 } from "./delivery-sources.ts";
 import { requireModule } from "./gate.ts";
+import type { WorkMilestoneBillingAcceptance } from "../../../../../packages/schemas/src/work-milestone-billing.ts";
+import { verifiedMilestoneInvoiceSource } from "./milestone-billing.ts";
 import {
   advanceInvoiceReviewDate,
   planInvoiceAdvance,
@@ -702,13 +704,24 @@ function serviceProofLine(
   };
 }
 
-async function resolveServiceContext(tx: DbTx, s: Scope, proofId: string) {
+async function resolveServiceContext(
+  tx: DbTx,
+  s: Scope,
+  proofId: string,
+  options?: { lock?: true },
+) {
   const scope = tenant(s);
   const proof = await tx.salesServiceProof.findFirst({
     where: { ...scope, id: proofId },
     select: serviceProofSelect,
   });
   if (!proof) throw new DomainError("NOT_FOUND", 404);
+  const milestoneBilling = await verifiedMilestoneInvoiceSource(
+    tx,
+    s,
+    proof,
+    options,
+  );
 
   const order = await tx.financeSaleOrder.findFirst({
     where: { ...scope, id: proof.orderId },
@@ -770,6 +783,7 @@ async function resolveServiceContext(tx: DbTx, s: Scope, proofId: string) {
     criteria: null,
     original,
     sourceDate,
+    milestoneBilling,
   };
 }
 
@@ -945,6 +959,7 @@ async function resolveProposalSource(
   s: Scope,
   { deliveryId: anchor, serviceProofId, immediateSaleId }: DraftAnchor,
   deliveryIds?: string[],
+  options?: { lock?: true },
 ) {
   if (immediateSaleId) {
     if (anchor || serviceProofId || deliveryIds) throw groupSelectionRequired();
@@ -952,7 +967,7 @@ async function resolveProposalSource(
   }
   if (serviceProofId) {
     if (anchor || deliveryIds) throw groupSelectionRequired();
-    return resolveServiceContext(tx, s, serviceProofId);
+    return resolveServiceContext(tx, s, serviceProofId, options);
   }
   if (!anchor) throw unavailable();
   if (!deliveryIds) return resolveContext(tx, s, anchor);
@@ -973,15 +988,19 @@ function prepareSelection(
   {
     context,
     saleLines,
+    milestoneBilling,
   }: {
     context: SalesInvoiceDraftContext;
+    milestoneBilling?: WorkMilestoneBillingAcceptance;
     saleLines: ReadonlyMap<
       string,
       Prisma.FinanceSaleLineGetPayload<{ select: typeof invoiceLineSelect }>
     >;
   },
   input: SalesInvoiceDraftProposal,
-): SalesInvoiceDraftPreview {
+): SalesInvoiceDraftPreview & {
+  milestoneBilling?: WorkMilestoneBillingAcceptance;
+} {
   if (context.currency !== input.currency)
     throw new DomainError("SALES_INVOICE_DRAFT_CURRENCY_MISMATCH", 409);
   if (context.sourceStatus !== "ready")
@@ -1011,6 +1030,23 @@ function prepareSelection(
     [...requested.keys()].some((key) => !availableKeys.has(key))
   )
     throw unavailable();
+
+  if (milestoneBilling) {
+    const [line] = context.lines;
+    const quantity = line && requested.get(sourceKey(anchor, line));
+    if (
+      !line ||
+      context.lines.length !== 1 ||
+      requested.size !== 1 ||
+      quantity === undefined ||
+      compareSalesQuantities(quantity, line.delivered) !== 0 ||
+      compareSalesQuantities(quantity, line.available) !== 0
+    )
+      throw new DomainError(
+        "SALES_MILESTONE_BILLING_FULL_AMOUNT_REQUIRED",
+        409,
+      );
+  }
 
   let totalNet = 0n;
   let totalTax = 0n;
@@ -1056,12 +1092,22 @@ function prepareSelection(
       },
     ];
   });
+  if (
+    milestoneBilling &&
+    totalNet !== parseAmount(milestoneBilling.netAmount, input.currency)
+  )
+    throw new DomainError("SALES_MILESTONE_BILLING_AMOUNT_MISMATCH", 409);
   const totals = {
     net: formatMicros(totalNet, input.currency),
     tax: formatMicros(totalTax, input.currency),
     gross: formatMicros(totalNet + totalTax, input.currency),
   };
-  return { context, lines, totals };
+  return {
+    context,
+    lines,
+    totals,
+    ...(milestoneBilling && { milestoneBilling }),
+  };
 }
 
 async function prepare(
@@ -1069,9 +1115,10 @@ async function prepare(
   s: Scope,
   anchor: DraftAnchor,
   input: SalesInvoiceDraftProposal,
+  options?: { lock?: true },
 ) {
   return prepareSelection(
-    await resolveProposalSource(tx, s, anchor, input.deliveryIds),
+    await resolveProposalSource(tx, s, anchor, input.deliveryIds, options),
     input,
   );
 }
@@ -1102,6 +1149,7 @@ export async function readInvoiceDraftIssuanceSource(
     DraftRow,
     "deliveryId" | "serviceProofId" | "immediateSaleId" | "snapshot"
   >,
+  options?: { lock?: true },
 ) {
   const changed = () =>
     new DomainError("SALES_INVOICE_ISSUE_SOURCE_CHANGED", 409);
@@ -1118,7 +1166,13 @@ export async function readInvoiceDraftIssuanceSource(
     const deliveryIds = stored.data.deliverySources?.map(
       ({ deliveryId }) => deliveryId,
     );
-    const source = await resolveProposalSource(tx, s, draft, deliveryIds);
+    const source = await resolveProposalSource(
+      tx,
+      s,
+      draft,
+      deliveryIds,
+      options,
+    );
     const snapshot = freeze(
       prepareSelection(source, {
         currency: stored.data.currency,
@@ -1149,7 +1203,7 @@ export async function previewInvoiceDraft(
   raw: unknown,
 ) {
   await requireModule(tx, s);
-  const selected = await prepare(
+  const { milestoneBilling: _milestoneBilling, ...selected } = await prepare(
     tx,
     s,
     { deliveryId },
@@ -1178,18 +1232,20 @@ export async function previewServiceInvoiceDraft(
   raw: unknown,
 ) {
   await requireModule(tx, s);
-  return prepare(
+  const { milestoneBilling: _milestoneBilling, ...selected } = await prepare(
     tx,
     s,
     { serviceProofId },
     salesInvoiceDraftProposal.parse(raw),
   );
+  return selected;
 }
 
 function freeze({
   context,
   lines,
   totals,
+  milestoneBilling,
 }: Awaited<ReturnType<typeof prepare>>): SalesInvoiceDraftSnapshot {
   const {
     deliveryId,
@@ -1204,6 +1260,7 @@ function freeze({
     ...(deliveryId && { deliveryId, deliveryReference }),
     ...(deliverySources && { deliverySources }),
     ...(serviceProof && { serviceProof }),
+    ...(milestoneBilling && { milestoneBilling }),
     ...(immediateSale && { immediateSale }),
     currency,
     customerName,
@@ -1213,7 +1270,9 @@ function freeze({
 }
 
 async function view(tx: DbTx, s: Scope, row: DraftRow) {
-  const snapshot = salesInvoiceDraftSnapshot.parse(row.snapshot);
+  // Work owns visibility of the accepted milestone; the dedicated projection rechecks its rights.
+  const { milestoneBilling: _milestoneBilling, ...snapshot } =
+    salesInvoiceDraftSnapshot.parse(row.snapshot);
   const issued = row.issuedInvoiceId
     ? await tx.financeIssuedInvoice.findFirst({
         where: { ...tenant(s), id: row.issuedInvoiceId },
@@ -1319,9 +1378,14 @@ export async function createInvoiceDraft(tx: DbTx, s: Scope, raw: unknown) {
       .sort((a, b) => sourceKey(anchor, a).localeCompare(sourceKey(anchor, b))),
   });
   const scopedRequest = { ...tenant(s), requestId };
-  function replay(row: DraftRow) {
+  async function replay(row: DraftRow) {
     if (row.requestHash !== requestHash)
       throw new DomainError("RETRY_CONFLICT", 409);
+    if (
+      row.status === "draft" &&
+      salesInvoiceDraftSnapshot.parse(row.snapshot).milestoneBilling
+    )
+      await readInvoiceDraftIssuanceSource(tx, s, row, { lock: true });
     return view(tx, s, row);
   }
   const prior = await tx.salesInvoiceDraft.findFirst({
@@ -1330,8 +1394,21 @@ export async function createInvoiceDraft(tx: DbTx, s: Scope, raw: unknown) {
   });
   if (prior) return replay(prior);
   const snapshot = freeze(
-    await prepare(tx, s, { deliveryId, serviceProofId }, proposal),
+    await prepare(tx, s, { deliveryId, serviceProofId }, proposal, {
+      lock: true,
+    }),
   );
+  if (snapshot.milestoneBilling && serviceProofId) {
+    const current = await tx.salesInvoiceDraft.findFirst({
+      where: { ...tenant(s), serviceProofId, status: "draft" },
+      select: draftSelect,
+    });
+    if (current) {
+      if (hash(current.snapshot) !== hash(snapshot))
+        throw new DomainError("SALES_MILESTONE_BILLING_SOURCE_CHANGED", 409);
+      return view(tx, s, current);
+    }
+  }
 
   const [created] = await tx.salesInvoiceDraft.createManyAndReturn({
     data: [
@@ -1399,7 +1476,11 @@ export async function patchInvoiceDraft(
         hash(pinnedDeliveryIds(row.deliveryId, deliveryIds)))
   )
     throw groupSelectionRequired();
-  const snapshot = freeze(await prepare(tx, s, row, { ...input, deliveryIds }));
+  const snapshot = freeze(
+    await prepare(tx, s, row, { ...input, deliveryIds }, { lock: true }),
+  );
+  if (hash(snapshot.milestoneBilling) !== hash(stored.milestoneBilling))
+    throw new DomainError("SALES_MILESTONE_BILLING_SOURCE_CHANGED", 409);
   if (hash(snapshot) === hash(row.snapshot)) return view(tx, s, row);
   const [updated] = await tx.salesInvoiceDraft.updateManyAndReturn({
     where: { ...tenant(s), id, version: expectedVersion, status: "draft" },

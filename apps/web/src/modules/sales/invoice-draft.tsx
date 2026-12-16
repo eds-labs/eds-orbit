@@ -70,6 +70,11 @@ import {
   serviceProofOrderHref,
 } from "./invoice-record";
 import {
+  MilestoneBillingProjection,
+  useDraftMilestoneBilling,
+  useOrderMilestoneBilling,
+} from "./milestone-billing";
+import {
   displaySalesQuantity,
   parsePositionQuantity,
   type SalesQuantity,
@@ -191,6 +196,19 @@ function describeError(error: unknown, L: Localize) {
       return L(
         "Wähle mindestens eine Rechnungsmenge je Lieferung.",
         "Set at least one invoice quantity for each delivery.",
+      );
+    if (
+      error.code === "SALES_MILESTONE_BILLING_FULL_AMOUNT_REQUIRED" ||
+      error.code === "SALES_MILESTONE_BILLING_AMOUNT_MISMATCH"
+    )
+      return L(
+        "Übernimm den Meilenstein vollständig mit dem freigegebenen Nettobetrag.",
+        "Include the complete milestone at its approved net amount.",
+      );
+    if (error.code === "SALES_MILESTONE_BILLING_SOURCE_CHANGED")
+      return L(
+        "Prüfe die Meilensteinabnahme in Orbit Work und lade die Quelle erneut.",
+        "Review milestone acceptance in Orbit Work and reload the source.",
       );
     if (error.status === 409)
       return L(
@@ -736,15 +754,37 @@ function InvoiceDraftEditor({
     : !dirty && !result?.error
       ? saved?.advanceApplication
       : undefined;
+  const context = result?.data?.context ?? fallbackContext;
+  const serviceProof = context?.serviceProof ?? saved?.serviceProof;
+  const draftMilestone = useDraftMilestoneBilling(
+    !closed && serviceProofId ? saved?.id : undefined,
+  );
+  const orderMilestone = useOrderMilestoneBilling(
+    serviceProof?.orderId ?? "",
+    Boolean(!closed && !saved && serviceProof),
+  );
+  const milestoneItem = saved
+    ? draftMilestone.view?.item
+    : orderMilestone.view?.items.find(
+        (item) => item.serviceProofId === serviceProof?.id,
+      );
+  const milestoneProjection = milestoneItem ? (
+    <MilestoneBillingProjection items={[milestoneItem]} invoice />
+  ) : null;
   const access: StudioAccess = {
     view,
     mode: saved ? "edit" : "create",
     canRead: (field) => field.readPermission === "sales.read",
-    canReadComponent: (component) =>
-      component.id === salesInvoiceComponentIds.advanceApplication
-        ? Boolean(advanceApplication)
-        : component.permission === "sales.read" ||
-          component.permission === "sales.write",
+    canReadComponent: (component) => {
+      if (component.id === salesInvoiceComponentIds.advanceApplication)
+        return Boolean(advanceApplication);
+      if (component.id === salesInvoiceComponentIds.milestoneBilling)
+        return Boolean(milestoneItem);
+      return (
+        component.permission === "sales.read" ||
+        component.permission === "sales.write"
+      );
+    },
   };
   const effective = studio.layout;
   const reachableComponents = effective
@@ -774,13 +814,14 @@ function InvoiceDraftEditor({
     canOpen: (node) => studioNodeReachable(node, access),
     syncUrl: false,
   });
-  const context = result?.data?.context ?? fallbackContext;
+  const fallbackMilestone =
+    layout === effective &&
+    !reachableComponents.includes(salesInvoiceComponentIds.milestoneBilling);
   const previewTotals =
     result?.data?.totals ?? (!dirty ? saved?.totals : undefined);
   const source = context?.deliveryReference ?? saved?.deliveryReference;
   const customer = context?.customerName ?? saved?.customerName;
   const deliverySources = context?.deliverySources ?? saved?.deliverySources;
-  const serviceProof = context?.serviceProof ?? saved?.serviceProof;
   const directSale = context?.immediateSale ?? saved?.immediateSale;
   const sources = directSale ? (
     <DraftImmediateSale sale={directSale} recordHref={recordHref} L={L} />
@@ -836,6 +877,8 @@ function InvoiceDraftEditor({
           );
         if (component.id === salesInvoiceComponentIds.draftSources)
           return sources;
+        if (component.id === salesInvoiceComponentIds.milestoneBilling)
+          return milestoneProjection;
         if (component.id === salesInvoiceComponentIds.advanceApplication)
           return (
             advanceApplication && (
@@ -1099,6 +1142,7 @@ function InvoiceDraftEditor({
       {(grouped || serviceProofId || immediateSaleId) &&
         fallbackSources &&
         sources}
+      {fallbackMilestone && milestoneProjection}
       {quick ? (
         runtime
       ) : (

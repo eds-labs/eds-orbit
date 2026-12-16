@@ -139,11 +139,12 @@ async function prepare(
   s: Scope,
   id: string,
   input: SalesInvoiceIssueInput,
+  options?: { lock?: true },
 ) {
   if (input.xrechnung && !xrechnungPilotEnabled(s))
     throw new DomainError("SALES_XRECHNUNG_PILOT_UNAVAILABLE", 404);
   const draft = await findEditableDraft(tx, s, id, input.expectedVersion);
-  const source = await readInvoiceDraftIssuanceSource(tx, s, draft);
+  const source = await readInvoiceDraftIssuanceSource(tx, s, draft, options);
   const release = await tx.financeIssuerRelease.findFirst({
     where: { ...tenant(s), id: input.issuerReleaseId },
     select: issuerSelect,
@@ -255,6 +256,9 @@ async function prepare(
       deliveredOn: sourceDate,
     }),
     ...(snapshot.serviceProof && { serviceProof: snapshot.serviceProof }),
+    ...(snapshot.milestoneBilling && {
+      milestoneBilling: snapshot.milestoneBilling,
+    }),
     ...(snapshot.immediateSale && { immediateSale: snapshot.immediateSale }),
     ...(snapshot.deliverySources && {
       deliverySources: snapshot.deliverySources,
@@ -428,7 +432,9 @@ export async function issueInvoiceDraft(
     return receipt(id, row);
   }
 
-  const { preview, document, advance } = await prepare(tx, s, id, input);
+  const { preview, document, advance } = await prepare(tx, s, id, input, {
+    lock: true,
+  });
   if (preview.approvalHash !== approvalHash)
     throw new DomainError("SALES_INVOICE_ISSUE_APPROVAL_CONFLICT", 409);
 

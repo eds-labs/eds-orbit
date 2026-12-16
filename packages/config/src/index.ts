@@ -70,6 +70,7 @@ const baseConfigSchema = z.object({
   // Synthetic AP08.37 XRechnung is available only in the selected test project.
   ORBIT_XRECHNUNG_PILOT_PROJECT_ID: z.uuid().optional(),
   ORBIT_SALES_RECURRING_PILOT_PROJECT_ID: z.uuid().optional(),
+  ORBIT_SALES_MILESTONE_PILOT_PROJECT_ID: z.uuid().optional(),
   ENABLE_EXTERNAL_WRITES: z.enum(["false", "true"]).default("false"),
   OPENAI_API_KEY: z.string().optional(),
   // Anthropic Claude API key: a bootstrap fallback only, like OPENAI_API_KEY;

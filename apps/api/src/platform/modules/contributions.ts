@@ -6,6 +6,7 @@ import type { TeamSource } from "../analytics/team-report.ts";
 import type { ZodObject } from "zod";
 import type { AnalyticsSummaryContribution } from "../analytics/summary.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import type { WorkMilestoneBillingAcceptance } from "../../../../../packages/schemas/src/work-milestone-billing.ts";
 import type { SalesAdvanceRequestRef } from "../../../../../packages/schemas/src/sales-order-advance.ts";
 import type { SalesRepresentativeReference } from "../../../../../packages/schemas/src/sales-record.ts";
 import type {
@@ -109,6 +110,15 @@ export type RepresentativeNativeSource =
     };
 
 export type ModuleContributions = {
+  /** Work owns current commercial acceptance and its visibility. */
+  workMilestoneBilling?: {
+    read(
+      tx: DbTx, scope: Scope, milestoneId: string, options?: { lock?: true },
+    ): Promise<WorkMilestoneBillingAcceptance>;
+    list(tx: DbTx, scope: Scope, orderId: string): Promise<WorkMilestoneBillingAcceptance[]>;
+  };
+  /** Sales checks a proposed order reference for the commercial Work approval. */
+  salesMilestoneOrderReference?: (tx: DbTx, scope: Scope, orderId: string) => Promise<void>;
   salesAdvanceRequest?: (
     tx: DbTx, scope: Scope, requestId: string,
   ) => Promise<SalesAdvanceRequestRef | null>;
@@ -1609,6 +1619,14 @@ export function registeredProductRecallTask() {
 
 export function registeredProductRecallTrace(owner: string) {
   return current().byModule.get(owner)?.productRecallTrace;
+}
+
+export function registeredWorkMilestoneBilling() {
+  return current().byModule.get("work")?.workMilestoneBilling;
+}
+
+export function registeredSalesMilestoneOrderReference() {
+  return current().byModule.get("sales")?.salesMilestoneOrderReference;
 }
 
 export function registeredSalesAdvanceRequest() {

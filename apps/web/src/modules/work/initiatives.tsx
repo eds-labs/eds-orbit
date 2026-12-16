@@ -23,6 +23,9 @@ import { workText, type WorkText } from "./labels";
 import { memberName, ProgressBar, TaskRow, useWorkAccess, useWorkLists } from "./shared";
 import { TaskForm } from "./tasks";
 import { NewPlans, PlanReview, PlanWithAiButton, PmPanel } from "./pm";
+import { WorkMilestoneBillingAction } from "./milestone-billing";
+
+type InitiativeMilestones = { items: Milestone[]; billingPilot?: true };
 
 // Initiatives ("Vorhaben", plan §5.1): the list with progress, and one
 // initiative (?initiative=<id>) with its fields, milestones and tasks.
@@ -124,7 +127,7 @@ function InitiativeDetail({ id, onBack, onOpenPlan }: { id: string; onBack: () =
   const access = useWorkAccess();
   const lists = useWorkLists();
   const detail = useResource<{ initiative: Initiative }>(workPath(project.id, `/initiatives/${id}`));
-  const milestones = useResource<{ items: Milestone[] }>(workPath(project.id, `/milestones?initiativeId=${id}`));
+  const milestones = useResource<InitiativeMilestones>(workPath(project.id, `/milestones?initiativeId=${id}`));
   const tasks = useResource<TaskPage>(workPath(project.id, `/tasks?initiative=${id}&parent=none&sort=rank&limit=100`));
   const [editing, setEditing] = useState(false);
   const [creatingTask, setCreatingTask] = useState(false);
@@ -226,7 +229,7 @@ function InitiativeDetail({ id, onBack, onOpenPlan }: { id: string; onBack: () =
   );
 }
 
-function MilestoneList({ milestones, t, write }: { milestones: ReturnType<typeof useResource<{ items: Milestone[] }>>; t: WorkText; write: boolean }) {
+function MilestoneList({ milestones, t, write }: { milestones: ReturnType<typeof useResource<InitiativeMilestones>>; t: WorkText; write: boolean }) {
   const { project, locale } = useWorkspace();
   const mutation = useMutation(milestones.refresh);
   if (milestones.loading) return <Loading />;
@@ -254,6 +257,9 @@ function MilestoneList({ milestones, t, write }: { milestones: ReturnType<typeof
             </select>
           ) : (
             <Badge>{t.milestoneStatus[m.status]}</Badge>
+          )}
+          {milestones.data?.billingPilot && (
+            <WorkMilestoneBillingAction milestone={m} onReload={milestones.refresh} />
           )}
         </li>
       ))}

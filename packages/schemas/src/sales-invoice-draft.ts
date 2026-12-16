@@ -10,6 +10,7 @@ import {
 
 import { salesImmediateSaleReference } from "./sales-immediate-sale.ts";
 import { salesServiceProofReference } from "./sales-service-proof.ts";
+import { workMilestoneBillingAcceptance } from "./work-milestone-billing.ts";
 
 const uuid = z.uuid().toLowerCase();
 const version = z.int().positive().max(2_147_483_647);
@@ -178,6 +179,7 @@ export const salesInvoiceDraftTotals = z.strictObject({
 
 export const salesInvoiceDraftSnapshot = z.strictObject({
   ...contextHeader,
+  milestoneBilling: workMilestoneBillingAcceptance.optional(),
   lines: z.array(salesInvoiceDraftLine).min(1).max(100),
   totals: salesInvoiceDraftTotals,
 });
@@ -192,15 +194,17 @@ export const salesInvoiceDraftPreviewView = z.strictObject({
   totals: salesInvoiceDraftTotals,
 });
 
-export const salesInvoiceDraftView = salesInvoiceDraftSnapshot.extend({
-  advanceApplication: salesInvoiceAdvanceApplication.optional(),
-  id: uuid,
-  version,
-  status: z.enum(["draft", "discarded", "issued"]),
-  issuedInvoiceId: uuid.nullable().optional(),
-  createdAt: z.iso.datetime(),
-  updatedAt: z.iso.datetime(),
-});
+export const salesInvoiceDraftView = salesInvoiceDraftSnapshot
+  .omit({ milestoneBilling: true })
+  .extend({
+    advanceApplication: salesInvoiceAdvanceApplication.optional(),
+    id: uuid,
+    version,
+    status: z.enum(["draft", "discarded", "issued"]),
+    issuedInvoiceId: uuid.nullable().optional(),
+    createdAt: z.iso.datetime(),
+    updatedAt: z.iso.datetime(),
+  });
 
 export type SalesInvoiceDraftSelection = z.output<
   typeof salesInvoiceDraftSelection

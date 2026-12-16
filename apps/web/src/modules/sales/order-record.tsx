@@ -105,6 +105,11 @@ import {
   useOrderServiceProofs,
 } from "./order-service-proofs";
 import {
+  MilestoneBillingProjection,
+  OrderMilestoneBillingActions,
+  useOrderMilestoneBilling,
+} from "./milestone-billing";
+import {
   directFulfillmentBlockLabel,
   SalesDirectFulfillmentAction,
   SalesDirectFulfillmentStatus,
@@ -372,6 +377,13 @@ function OrderLayout({
   const hasServiceProofs =
     releasedOrder && record.lines.some((line) => line.serviceEligible === true);
   const serviceProofs = useOrderServiceProofs(record.id, hasServiceProofs);
+  const milestoneBilling = useOrderMilestoneBilling(
+    record.id,
+    hasServiceProofs && !noChargeReplacement,
+  );
+  const milestoneItems = milestoneBilling.view?.items ?? [];
+  const hasMilestoneBilling = milestoneItems.length > 0;
+
   const direct = useSalesDirectFulfillment(
     record.id,
     releasedOrder && goodsFulfillment && !noChargeReplacement,
@@ -513,6 +525,8 @@ function OrderLayout({
             return hasFulfillment;
           case salesOrderStudioComponentIds.serviceProofs:
             return hasServiceProofs;
+          case salesOrderStudioComponentIds.milestoneBilling:
+            return hasMilestoneBilling;
           default:
             return false;
         }
@@ -536,6 +550,7 @@ function OrderLayout({
       hasReservations,
       hasFulfillment,
       hasServiceProofs,
+      hasMilestoneBilling,
       inventoryRead,
     ],
   );
@@ -829,6 +844,8 @@ function OrderLayout({
             return fulfillment;
           case salesOrderStudioComponentIds.serviceProofs:
             return serviceProofContent;
+          case salesOrderStudioComponentIds.milestoneBilling:
+            return <MilestoneBillingProjection items={milestoneItems} />;
           default:
             return null;
         }
@@ -899,6 +916,20 @@ function OrderLayout({
                 canWrite={write}
                 onChange={onUpdated ?? (() => undefined)}
               />
+              {write && milestoneBilling.view && (
+                <OrderMilestoneBillingActions
+                  key={record.id}
+                  resource={milestoneBilling}
+                  orderId={record.id}
+                  resumeOrders={
+                    mode === "quick" || params.get(salesOrdersResume) === "1"
+                  }
+                  onLinked={() => {
+                    serviceProofs.refresh();
+                    onUpdated?.();
+                  }}
+                />
+              )}
               {hasServiceProofs && (
                 <OrderServiceRecording
                   orderId={record.id}

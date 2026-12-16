@@ -6,12 +6,14 @@ import type { ModuleContributions } from "../../platform/modules/contributions.t
 import { routes } from "./routes.ts";
 import { productRecallTrace } from "./regulatory-recall-trace.ts";
 import { orderProductReference } from "./contract.ts";
+import { assertSalesMilestoneOrderReference } from "./service-proofs.ts";
 import { customerTerritoryRoutes } from "./customer-territories.ts";
 import { customerMasterRoutes } from "./customer-master-routes.ts";
 import { salesCustomerPartnerExtension } from "./customer-master.ts";
 import { documentOutputRoutes } from "./document-output-routes.ts";
 import { xrechnungRoutes } from "./xrechnung-routes.ts";
 import { recurringOrderRoutes } from "./recurring-order-routes.ts";
+import { salesMilestoneBillingRoutes } from "./milestone-billing-routes.ts";
 import { recurringOrderScheduler } from "./recurring-orders.ts";
 import { resolveSalesEmailAttachment } from "./document-dispatch.ts";
 import { salesReadTools } from "./mcp-tools.ts";
@@ -27,6 +29,7 @@ import {
 } from "./discount-approvals.ts";
 export const salesContributions: ModuleContributions = {
   salesAdvanceRequest,
+  salesMilestoneOrderReference: assertSalesMilestoneOrderReference,
   scheduler: recurringOrderScheduler,
   representativeInvoiceSource,
   representativeEventOrders,
@@ -51,6 +54,7 @@ export const salesContributions: ModuleContributions = {
     documentOutputRoutes(context);
     xrechnungRoutes(context);
     recurringOrderRoutes(context);
+    salesMilestoneBillingRoutes(context);
     customerMasterRoutes(context);
     customerTerritoryRoutes(context);
   },

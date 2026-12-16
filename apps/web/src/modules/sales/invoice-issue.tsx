@@ -119,6 +119,18 @@ const messages: Record<string, [string, string]> = {
     "Der synthetische XRechnungspilot ist für dieses Projekt nicht verfügbar.",
     "The synthetic XRechnung pilot is unavailable for this project.",
   ],
+  SALES_MILESTONE_BILLING_SOURCE_CHANGED: [
+    "Die Meilensteinabnahme wurde geändert oder widerrufen. Prüfe die freigegebene Quelle in Orbit Work.",
+    "The milestone acceptance changed or was revoked. Review the approved source in Orbit Work.",
+  ],
+  SALES_MILESTONE_BILLING_AMOUNT_MISMATCH: [
+    "Der Rechnungsbetrag weicht von der freigegebenen Meilensteinabnahme ab.",
+    "The invoice amount differs from the approved milestone acceptance.",
+  ],
+  SALES_MILESTONE_BILLING_ORDER_INELIGIBLE: [
+    "Der Auftrag ist für die Meilensteinabrechnung nicht verfügbar.",
+    "The order is no longer eligible for milestone billing.",
+  ],
   SALES_INVOICE_ISSUE_APPROVAL_CONFLICT: [
     "Die geprüften Ausgabedaten haben sich geändert. Erstelle eine neue Vorschau.",
     "The reviewed issuance details have changed. Generate a new preview.",

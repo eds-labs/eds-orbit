@@ -23,6 +23,7 @@ import { requireModule } from "./gate.ts";
 import { orderSource } from "./operations-context.ts";
 import { assertNoOrderAdvanceForAlternateFulfillment } from "./order-advances.ts";
 import { offerSnapshot } from "./service.ts";
+import { readSalesOrderProcess } from "./process-profiles.ts";
 
 type Quantity = SalesQuantity | { toString(): string };
 type ServiceLine = {
@@ -124,6 +125,22 @@ async function orderForProofs(tx: DbTx, s: Scope, orderId: string) {
   if (order.status === "draft" || (!order.offerId && !order.releaseVersion))
     throw new DomainError("SALES_ORDER_DRAFT_NOT_RELEASED", 409);
   return order;
+}
+
+/** Work passes a scoped reference only; Sales exposes no commercial order data here. */
+export async function assertSalesMilestoneOrderReference(
+  tx: DbTx,
+  s: Scope,
+  orderId: string,
+) {
+  await requireModule(tx, s);
+  const order = await orderForProofs(tx, s, orderId);
+  if (
+    !order.releaseVersion ||
+    order.directFulfillment ||
+    (await readSalesOrderProcess(tx, s, orderId))?.kind !== "service"
+  )
+    throw new DomainError("SALES_MILESTONE_BILLING_ORDER_INELIGIBLE", 409);
 }
 
 export function releasedLineUnit(

@@ -8,6 +8,7 @@ import { pmMcpActionTypes, pmMcpTools } from "./pm/mcp-tools.ts";
 import { workLinkTypes } from "./links.ts";
 import { workUserNotifications } from "./notifications.ts";
 import { workRoutes } from "./routes.ts";
+import { listWorkMilestoneBilling, readWorkMilestoneBilling } from "./milestone-billing.ts";
 import { workActionTypes, workInstructions, workTools } from "./tools.ts";
 import { pmActionTypes } from "./pm/apply.ts";
 import { pmJobs } from "./pm/jobs.ts";
@@ -60,6 +61,7 @@ export const WORK_EVENTS = [
 /** What the project management module plugs into the platform. */
 export const workContributions: ModuleContributions = {
   productRecallTask,
+  workMilestoneBilling: { read: readWorkMilestoneBilling, list: listWorkMilestoneBilling },
   teamSource: workTeamSource,
   available: workSwitchedOn,
   unavailableCode: "WORK_DISABLED",

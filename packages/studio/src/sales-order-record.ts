@@ -31,6 +31,7 @@ export const salesOrderStudioComponentIds = {
   overview: "sales.order.overview",
   positions: "sales.order.positions",
   serviceProofs: "sales.order.service-proofs",
+  milestoneBilling: "sales.order.milestone-billing",
   documents: "sales.order.documents",
   documentFlow: "sales.order.document-flow",
   documentFlowSources: "sales.order.document-flow-sources",
@@ -213,6 +214,17 @@ const sectionMetadata = {
     category: "table",
     permission: salesRead,
     dataNeeds: ["sales.order.serviceProofs"],
+  },
+  milestoneBilling: {
+    label: text("Meilensteinabrechnung", "Milestone billing"),
+    icon: "documents",
+    description: text(
+      "Zeigt die Meilensteinabnahme und den Abrechnungsstand.",
+      "Displays milestone acceptance and billing status.",
+    ),
+    category: "information",
+    permission: salesRead,
+    dataNeeds: ["sales.order.milestoneBilling"],
   },
   documents: {
     label: text("Belege", "Documents"),
@@ -471,6 +483,7 @@ function orderSections(
         "reservations",
         "fulfillmentReferences",
         "serviceProofs",
+        "milestoneBilling",
         "documentFlow",
         "documentFlowSources",
         "advance",
