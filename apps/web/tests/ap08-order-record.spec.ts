@@ -65,7 +65,7 @@ test("shares persisted order data in the quick pane and full record, then restor
     exact: true,
   });
   const marked = table.getByRole("checkbox", {
-    name: "Select order AP08-ORDER-027",
+    name: "Select order AP08-ORDER-028",
   });
   await marked.check();
   await orderButton.press("Enter");
@@ -77,6 +77,8 @@ test("shares persisted order data in the quick pane and full record, then restor
   await expect(lineItems.getByRole("row").last()).toContainText(
     "Synthetic consulting service",
   );
+  await expect(orderButton).toBeInViewport();
+  await expect(quick).toBeInViewport();
   const quickLine = await lineItems.getByRole("row").last().innerText();
 
   const documentsTab = quick.getByRole("tab", {
@@ -159,9 +161,10 @@ test("shares persisted order data in the quick pane and full record, then restor
   const scrollport = table.locator(".table-wrap").first();
   const scrollBefore = await scrollport.evaluate((element) => {
     element.scrollTop = 94;
-    return element.scrollTop;
+    element.scrollLeft = 76;
+    return [element.scrollTop, element.scrollLeft];
   });
-  expect(scrollBefore).toBeGreaterThan(0);
+  expect(scrollBefore).toEqual([94, 76]);
   await pane.getByRole("link", { name: "Open order", exact: true }).click();
   await expect
     .poll(() => new URL(page.url()).searchParams.get("id"))
@@ -198,8 +201,10 @@ test("shares persisted order data in the quick pane and full record, then restor
   await expect(orderButton).toBeFocused();
   await expect(marked).toBeChecked();
   await expect
-    .poll(() => scrollport.evaluate((element) => element.scrollTop))
-    .toBe(scrollBefore);
+    .poll(() =>
+      scrollport.evaluate((element) => [element.scrollTop, element.scrollLeft]),
+    )
+    .toEqual(scrollBefore);
   await expect(
     quick.getByRole("heading", { name: orderRecord.number, exact: true }),
   ).toBeVisible();

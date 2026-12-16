@@ -1,6 +1,13 @@
 "use client";
 
-import { ExternalLink, Plus, Search } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  Plus,
+  Search,
+  X,
+} from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useWorkspace } from "@/components/workspace-context";
@@ -30,6 +37,7 @@ import { PageHead } from "@/platform/ui/collection";
 import { MasterDetailWorkspace } from "@/platform/ui/master-detail-workspace";
 import { SALES_DELIVERY_BATCH_LIMIT } from "../../../../../packages/schemas/src/sales-delivery-batch";
 import { salesOrderQuickStudioView } from "../../../../../packages/studio/src/sales-order-record";
+import { OrderIndicator, OrderNet, Fulfillment } from "./order-indicators";
 import { OrderRecordContent } from "./order-record";
 import { DeliveryAssistantAction } from "./delivery-assistant";
 import { DeliveryBatchAction } from "./delivery-batch";
@@ -95,7 +103,7 @@ const sorts = new Set<string>(salesOrderSorts);
 const statuses = ["all", ...salesOrderStatuses] as const;
 const workGroups = ["all", ...salesOrderWorkGroups] as const;
 const pageSizes = [10, salesOrderListTable.pagination.pageSize, 50, 100];
-const selectableColumn = { id: "selection", width: 84, visible: true } as const;
+const selectableColumn = { id: "selection", width: 62, visible: true } as const;
 const emptySelection: readonly string[] = [];
 const selectionLimitId = "sales-order-selection-limit";
 
@@ -109,10 +117,32 @@ const toWorkGroup = (value: unknown): WorkGroup =>
 
 const workGroupNames = {
   all: { de: "Alle Auftragsgruppen", en: "All work groups" },
+  clarification: { de: "Klärung nötig", en: "Needs clarification" },
+  missing_stock: { de: "Ware fehlt", en: "Missing stock" },
+  deliverable: { de: "Lieferfähig", en: "Deliverable" },
   awaiting_delivery: { de: "Lieferung ausstehend", en: "Awaiting delivery" },
   partially_delivered: { de: "Teilgeliefert", en: "Partially delivered" },
   awaiting_invoice: { de: "Rechnung ausstehend", en: "Awaiting invoice" },
 } satisfies Record<WorkGroup, { de: string; en: string }>;
+
+const groupHints = {
+  clarification: {
+    de: "Entwürfe und offene Aufträge mit fehlender Freigabe, Fehlbestand, Prüfbedarf oder überfälligem Termin.",
+    en: "Drafts and open orders with a missing release, stock shortage, required review or overdue date.",
+  },
+  missing_stock: {
+    de: "Der freie Bestand reicht für mindestens eine offene Position dieses Auftrags nicht aus.",
+    en: "Free stock cannot cover at least one outstanding item on this order.",
+  },
+  deliverable: {
+    de: "Reservierungen und freier Bestand decken den offenen Warenbedarf dieses Auftrags ohne bekannten Prüfvorbehalt. Die Versandfreigabe wird separat geprüft.",
+    en: "Reservations and free stock cover each order’s remaining goods with no known review holds. Dispatch requires a separate check.",
+  },
+  partially_delivered: {
+    de: "Mindestens ein Lieferschein liegt vor und es steht noch Ware aus.",
+    en: "At least one delivery is recorded and goods are still outstanding.",
+  },
+};
 
 const statusNames = {
   all: { de: "Alle Aufträge", en: "All orders" },
@@ -229,18 +259,25 @@ function OrderFacet<Id extends string>({
   mobileLabel?: string;
   heading?: string;
   value: Id;
-  items: ReadonlyArray<{ id: Id; label: string; count?: string }>;
+  items: ReadonlyArray<{
+    id: Id;
+    label: string;
+    count?: string;
+    mobileText?: string;
+    disabled?: boolean;
+  }>;
   onChange: (value: Id) => void;
 }) {
   return (
     <div className={styles.facets}>
       <nav className={styles.desktopFacets} aria-label={label}>
         <h2>{heading}</h2>
-        {items.map(({ id, label, count }) => (
+        {items.map(({ id, label, count, disabled }) => (
           <Button
             key={id}
             type="button"
             variant={value === id ? "outline" : "ghost"}
+            disabled={disabled}
             aria-pressed={value === id}
             onClick={() => onChange(id)}
           >
@@ -266,9 +303,9 @@ function OrderFacet<Id extends string>({
             if (item) onChange(item.id);
           }}
         >
-          {items.map(({ id, label, count }) => (
-            <option key={id} value={id}>
-              {label}
+          {items.map(({ id, label, mobileText, count, disabled }) => (
+            <option key={id} value={id} disabled={disabled}>
+              {mobileText ?? label}
               {count === undefined ? "" : ` (${count})`}
             </option>
           ))}
@@ -289,7 +326,7 @@ function OrderPage({
   const { hrefOf } = useShell();
   const router = useRouter();
   return (
-    <>
+    <div className={styles.workspace}>
       <PageHead title={locale === "de" ? "Aufträge" : "Orders"} description="">
         {create && (
           <Button asChild size="sm" variant="outline">
@@ -351,7 +388,7 @@ function OrderPage({
         )}
       </PageHead>
       {children}
-    </>
+    </div>
   );
 }
 
@@ -375,13 +412,17 @@ export function SalesOrdersView() {
     );
   }
   const scope = [project.workspaceId, project.id, identity.user.id].join(":");
+  const projectionScope = modules
+    .filter(({ id }) => id === "inventory" || id === "logistics")
+    .map((m) => [m.id, moduleUsable(m), m.access].join(":"))
+    .join("|");
   const finance = modules.find(({ id }) => id === "finance");
   const financeRead = Boolean(
     finance && moduleUsable(finance) && accessReaches(finance.access, "editor"),
   );
   return (
     <ScopedOrders
-      key={`${scope}:${sales.access}:${financeRead}`}
+      key={`${scope}:${sales.access}:${financeRead}:${projectionScope}`}
       scope={scope}
       financeRead={financeRead}
     />
@@ -516,6 +557,15 @@ function OrderWorklist({
   const list =
     resource.path === path && !resource.loading ? resource.data : null;
   const error = resource.errorPath === path ? resource.error : null;
+  const unavailableGroup = Boolean(
+    list &&
+    context.workGroup !== "all" &&
+    list.groupCounts[context.workGroup] === null,
+  );
+  const hint =
+    context.workGroup !== "all" && context.workGroup in groupHints
+      ? groupHints[context.workGroup as keyof typeof groupHints][locale]
+      : undefined;
   const lastPage = list
     ? Math.max(1, Math.ceil(list.total / list.pageSize))
     : 1;
@@ -561,15 +611,32 @@ function OrderWorklist({
 
   const items = !pending && list ? list.items : [];
   const active = items.find(({ id }) => id === selectedId);
+  // Marking is independent of the record shown in the quick pane.
+  const canPrepareDelivery = (row: SalesOrderListItem) =>
+    write &&
+    !row.serviceOnly &&
+    !row.immediateSale &&
+    row.orderStatus === "open" &&
+    row.deliveryStatus !== "delivered";
   const deliveryExcludedIds = new Set(
-    items
-      .filter((row) => row.serviceOnly || row.immediateSale)
-      .map(({ id }) => id),
+    items.filter((row) => !canPrepareDelivery(row)).map(({ id }) => id),
   );
   const batchMarked = marked.filter((id) => !deliveryExcludedIds.has(id));
+  const deliveryTarget =
+    batchMarked.length === 0
+      ? active
+      : batchMarked.length === 1
+        ? items.find((row) => row.id === batchMarked[0])
+        : undefined;
   const atSelectionLimit = batchMarked.length >= SALES_DELIVERY_BATCH_LIMIT;
-  const noDeliveryRows =
-    items.length > 0 && deliveryExcludedIds.size === items.length;
+  const noSelectableRows =
+    !write || (items.length > 0 && deliveryExcludedIds.size === items.length);
+  // Completed deliveries can still need reconciliation from batch history.
+  const showBatchHistory =
+    write &&
+    (batchMarked.length > 0 ||
+      !items.length ||
+      items.some((row) => !row.serviceOnly && !row.immediateSale));
   const visibleMarkedCount = items.filter(({ id }) =>
     batchMarked.includes(id),
   ).length;
@@ -690,14 +757,22 @@ function OrderWorklist({
       mobileLabel={L("Auftragsgruppe", "Order work group")}
       heading={L("Auftragsgruppen", "Work groups")}
       value={context.workGroup}
-      items={workGroups.map((group) => ({
-        id: group,
-        label: workGroupNames[group][locale],
-        count:
-          group !== "all" && groupCounts
-            ? number.format(groupCounts[group])
-            : undefined,
-      }))}
+      items={workGroups.map((group) => {
+        const count = group === "all" ? undefined : groupCounts?.[group];
+        return {
+          id: group,
+          label: workGroupNames[group][locale],
+          mobileText:
+            group === "all" ? L("Alle Gruppen", "All groups") : undefined,
+          disabled: count === null,
+          count:
+            count === null
+              ? L("N/V", "N/A")
+              : count === undefined
+                ? undefined
+                : number.format(count),
+        };
+      })}
       onChange={(workGroup) => {
         if (workGroup !== context.workGroup) changeQuery({ workGroup });
       }}
@@ -732,26 +807,48 @@ function OrderWorklist({
     isOrderColumn(column.id) ? [{ ...column, id: column.id }] : [],
   );
   const view: TableView<Column> = {
-    columns: noDeliveryRows ? settings : [selectableColumn, ...settings],
+    columns: noSelectableRows ? settings : [selectableColumn, ...settings],
     sort,
   };
 
   function cell(row: SalesOrderListItem, id: OrderColumn) {
-    const value = row[id];
     switch (id) {
       case "orderNumber":
-      case "customerName":
-        return value ?? "—";
-      case "createdAt": {
-        const format = optionsById.get(id)?.format;
-        const dateStyle =
-          format === "long" || format === "short" ? format : "medium";
+      case "customerName": {
+        const text = row[id] ?? "—";
+        if (optionsById.get(id)?.format === "wrap") return text;
         return (
-          <time dateTime={row.createdAt}>
+          <span className={styles.truncate} title={text}>
+            {text}
+          </span>
+        );
+      }
+      case "orderValue":
+        return <OrderNet value={row.orderValue} locale={locale} />;
+      case "fulfillment":
+        return <Fulfillment value={row.fulfillment} locale={locale} />;
+      case "source":
+      case "availability":
+      case "clarification":
+      case "shippingStatus":
+        return <OrderIndicator value={row[id]} locale={locale} />;
+      case "deliveryDate":
+      case "createdAt": {
+        const date = row[id];
+        if (!date)
+          return (
+            <span className={styles.secondary}>
+              {L("Ohne Termin", "No date")}
+            </span>
+          );
+        const format = optionsById.get(id)?.format;
+        const dateStyle = format === "long" ? format : "short";
+        return (
+          <time dateTime={date}>
             {new Intl.DateTimeFormat(locale, {
               dateStyle,
-              timeZone: project.timezone,
-            }).format(new Date(row.createdAt))}
+              timeZone: id === "deliveryDate" ? "UTC" : project.timezone,
+            }).format(new Date(date))}
           </time>
         );
       }
@@ -769,7 +866,7 @@ function OrderWorklist({
       id: "selection",
       label: L("Auswahl", "Select"),
       render: (row) =>
-        row.serviceOnly || row.immediateSale ? null : (
+        !canPrepareDelivery(row) ? null : (
           <label
             className={styles.rowCheck}
             onClick={(event) => event.stopPropagation()}
@@ -859,6 +956,13 @@ function OrderWorklist({
               </>
             )}
           </Alert>
+        ) : unavailableGroup ? (
+          <Alert>
+            {L(
+              "Bestandsdaten sind für diese Auftragsgruppe nicht verfügbar.",
+              "Inventory data is unavailable for this work group.",
+            )}
+          </Alert>
         ) : (
           <ConfigurableTable
             label={title}
@@ -867,6 +971,7 @@ function OrderWorklist({
             view={view}
             defaults={view}
             presentation={{
+              stackOnMobile: true,
               id: studio ? salesOrderListTable.id : undefined,
               className: studioTableClassName(layout),
               sortColumns,
@@ -907,7 +1012,7 @@ function OrderWorklist({
           />
         )}
       </div>
-      {!pending && list && (
+      {!pending && list && !unavailableGroup && (
         <div className={styles.pager}>
           <span role="status">
             {list.total > 0
@@ -943,7 +1048,10 @@ function OrderWorklist({
                 disabled={list.page === 1}
                 onClick={() => changeQuery({ page: list.page - 1 })}
               >
-                {L("Vorherige Seite", "Previous page")}
+                <ChevronLeft size={16} aria-hidden="true" />
+                <span className="sr-only">
+                  {L("Vorherige Seite", "Previous page")}
+                </span>
               </Button>
               <span>
                 {L(
@@ -958,7 +1066,10 @@ function OrderWorklist({
                 disabled={list.page === lastPage}
                 onClick={() => changeQuery({ page: list.page + 1 })}
               >
-                {L("Nächste Seite", "Next page")}
+                <ChevronRight size={16} aria-hidden="true" />
+                <span className="sr-only">
+                  {L("Nächste Seite", "Next page")}
+                </span>
               </Button>
             </nav>
           )}
@@ -988,71 +1099,93 @@ function OrderWorklist({
           showNewOrder={false}
           onCloseActive={() => setQuickEditId(null)}
         />
-        <StudioNativeFilters
-          filters={studio ? layout.filters : undefined}
-          locale={locale}
-        >
-          <form
-            key="q"
-            onSubmit={runSearch}
-            role="search"
-            className={styles.search}
+        <div className={styles.toolbar}>
+          <StudioNativeFilters
+            filters={studio ? layout.filters : undefined}
+            locale={locale}
           >
-            <label>
-              <span className="sr-only">
-                {L("Aufträge suchen", "Search orders")}
-              </span>
-              <Input
-                type="search"
-                maxLength={160}
-                value={draftQuery}
-                placeholder={L(
-                  "Auftrag, Kunde oder Position",
-                  "Order, customer or item",
-                )}
-                onChange={(event) => setDraftQuery(event.currentTarget.value)}
-              />
-            </label>
-            <Button type="submit" variant="outline">
-              <Search size={16} aria-hidden="true" />
-              {L("Suchen", "Search")}
-            </Button>
-          </form>
-        </StudioNativeFilters>
-        {studio && (
-          <div className={styles.actions}>
-            <StudioTableTools
-              model={studio}
-              locale={locale}
-              returnTo={orderHref}
-              workingLayout={workingLayout}
-            />
-            {canResetPersonalTable && (
-              <Button
-                variant="outline"
-                size="sm"
-                type="button"
-                disabled={studio.pending}
-                onClick={resetPersonalTable}
-              >
-                {L("Persönliche Tabelle zurücksetzen", "Reset personal table")}
+            <form
+              key="q"
+              onSubmit={runSearch}
+              role="search"
+              className={styles.search}
+            >
+              <label>
+                <span className="sr-only">
+                  {L("Aufträge suchen", "Search orders")}
+                </span>
+                <Input
+                  type="search"
+                  maxLength={160}
+                  value={draftQuery}
+                  placeholder={L(
+                    "Auftrag, Kunde, Position",
+                    "Order, customer, item",
+                  )}
+                  onChange={(event) => setDraftQuery(event.currentTarget.value)}
+                />
+              </label>
+              <Button type="submit" variant="outline">
+                <Search size={16} aria-hidden="true" />
+                <span className="sr-only">{L("Suchen", "Search")}</span>
               </Button>
-            )}
-            <StudioProfilePicker projectId={project.id} locale={locale} />
+            </form>
+          </StudioNativeFilters>
+          {studio && (
+            <div className={styles.tools}>
+              <StudioTableTools
+                compact
+                model={studio}
+                locale={locale}
+                returnTo={orderHref}
+                workingLayout={workingLayout}
+              />
+              {canResetPersonalTable && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  type="button"
+                  disabled={studio.pending}
+                  onClick={resetPersonalTable}
+                >
+                  {L(
+                    "Persönliche Tabelle zurücksetzen",
+                    "Reset personal table",
+                  )}
+                </Button>
+              )}
+              <StudioProfilePicker projectId={project.id} locale={locale} />
+            </div>
+          )}
+        </div>
+        {(context.q ||
+          context.workGroup !== "all" ||
+          context.status !== "all") && (
+          <div className={styles.filterState}>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setDraftQuery("");
+                changeQuery({ q: "", status: "all", workGroup: "all" });
+              }}
+            >
+              <X size={14} aria-hidden="true" />
+              {L("Filter zurücksetzen", "Clear filters")}
+            </Button>
+            <span>
+              {[
+                context.q,
+                context.workGroup !== "all" &&
+                  workGroupNames[context.workGroup][locale],
+                context.status !== "all" && statusNames[context.status][locale],
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+            {hint && !unavailableGroup && <span>{hint}</span>}
           </div>
-        )}
-        {active && !active.serviceOnly && !active.immediateSale && (
-          <DeliveryAssistantAction
-            key={active.id}
-            orderId={active.id}
-            eligible={
-              active.orderStatus === "open" &&
-              active.deliveryStatus !== "delivered"
-            }
-            canWrite={write}
-            table
-            onChange={resource.refresh}
-          />
         )}
         {missing && (
           <Alert>
@@ -1062,7 +1195,7 @@ function OrderWorklist({
             )}
           </Alert>
         )}
-        <div className={styles.actions} data-testid="sales-order-selection">
+        <div className={styles.selection} data-testid="sales-order-selection">
           {batchMarked.length > 0 && (
             <>
               <span role="status">
@@ -1102,7 +1235,19 @@ function OrderWorklist({
               </Button>
             </>
           )}
-          {write && (!noDeliveryRows || batchMarked.length > 0) && (
+          {deliveryTarget &&
+            !deliveryTarget.serviceOnly &&
+            !deliveryTarget.immediateSale && (
+              <DeliveryAssistantAction
+                key={deliveryTarget.id}
+                orderId={deliveryTarget.id}
+                eligible={canPrepareDelivery(deliveryTarget)}
+                canWrite={write}
+                table
+                onChange={resource.refresh}
+              />
+            )}
+          {showBatchHistory && (
             <>
               <DeliveryBatchAction
                 orderIds={batchMarked}

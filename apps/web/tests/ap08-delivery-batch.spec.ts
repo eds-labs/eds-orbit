@@ -315,7 +315,7 @@ test("retains marked order identities across server pages and an active layout p
     .check();
   await page.getByRole("button", { name: "Next page", exact: true }).click();
   await table
-    .getByRole("checkbox", { name: "Select order AP08-ORDER-027", exact: true })
+    .getByRole("checkbox", { name: "Select order AP08-ORDER-028", exact: true })
     .check();
   const selection = page.getByTestId("sales-order-selection");
   await expect(

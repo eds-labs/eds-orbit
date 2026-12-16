@@ -168024,8 +168024,8 @@ export interface operations {
                 q?: string;
                 customerId?: string;
                 orderStatus?: "open" | "closed" | "draft";
-                workGroup?: "awaiting_delivery" | "partially_delivered" | "awaiting_invoice";
-                sort?: "orderNumber" | "customerName" | "createdAt" | "orderStatus";
+                workGroup?: "awaiting_delivery" | "partially_delivered" | "awaiting_invoice" | "clarification" | "missing_stock" | "deliverable";
+                sort?: "orderNumber" | "customerName" | "createdAt" | "orderStatus" | "deliveryDate";
                 direction?: "asc" | "desc";
                 page?: number;
                 pageSize?: number;
@@ -168057,6 +168057,26 @@ export interface operations {
                             createdAt: string;
                             /** @enum {string} */
                             orderStatus: "open" | "closed" | "draft";
+                            orderValue: {
+                                amount: string;
+                                /** @enum {string} */
+                                currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                                /** @enum {string} */
+                                basis: "net";
+                            } | null;
+                            deliveryDate: string | null;
+                            /** @enum {string} */
+                            source: "offer" | "direct_sale" | "order_draft" | "replacement" | "unavailable";
+                            /** @enum {string} */
+                            availability: "reserved" | "available" | "missing_stock" | "not_applicable" | "unavailable";
+                            fulfillment: {
+                                completeLines: number;
+                                totalLines: number;
+                                partialLines: number;
+                            } | null;
+                            clarification: ("missing_stock" | "release_missing" | "delivery_overdue" | "review_required" | "unavailable") | null;
+                            /** @enum {string} */
+                            shippingStatus: "pending" | "label_created" | "in_transit" | "out_for_delivery" | "delivered" | "mixed" | "unavailable";
                             /** @enum {string} */
                             releaseStatus: "offer_accepted" | "released" | "unavailable" | "not_released";
                             /** @enum {string} */
@@ -168079,6 +168099,9 @@ export interface operations {
                             awaiting_delivery: number;
                             partially_delivered: number;
                             awaiting_invoice: number;
+                            clarification: number;
+                            missing_stock: number | null;
+                            deliverable: number | null;
                         };
                     };
                 };
@@ -168102,6 +168125,26 @@ export interface operations {
                             createdAt: string;
                             /** @enum {string} */
                             orderStatus: "open" | "closed" | "draft";
+                            orderValue: {
+                                amount: string;
+                                /** @enum {string} */
+                                currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                                /** @enum {string} */
+                                basis: "net";
+                            } | null;
+                            deliveryDate: string | null;
+                            /** @enum {string} */
+                            source: "offer" | "direct_sale" | "order_draft" | "replacement" | "unavailable";
+                            /** @enum {string} */
+                            availability: "reserved" | "available" | "missing_stock" | "not_applicable" | "unavailable";
+                            fulfillment: {
+                                completeLines: number;
+                                totalLines: number;
+                                partialLines: number;
+                            } | null;
+                            clarification: ("missing_stock" | "release_missing" | "delivery_overdue" | "review_required" | "unavailable") | null;
+                            /** @enum {string} */
+                            shippingStatus: "pending" | "label_created" | "in_transit" | "out_for_delivery" | "delivered" | "mixed" | "unavailable";
                             /** @enum {string} */
                             releaseStatus: "offer_accepted" | "released" | "unavailable" | "not_released";
                             /** @enum {string} */
@@ -168124,6 +168167,9 @@ export interface operations {
                             awaiting_delivery: number;
                             partially_delivered: number;
                             awaiting_invoice: number;
+                            clarification: number;
+                            missing_stock: number | null;
+                            deliverable: number | null;
                         };
                     };
                 };

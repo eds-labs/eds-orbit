@@ -12,12 +12,22 @@ import {
   readIssuedPaymentStates,
   type IssuedPaymentState,
 } from "../finance/contract.ts";
+import { salesStockIndicators } from "../inventory/contract.ts";
+import { salesShipmentStatus } from "../logistics/contract.ts";
+import {
+  advanceReview,
+  orderNet,
+  orderShipments,
+  orderStock,
+  type PageAmounts,
+} from "./order-list-operations.ts";
 import { DomainError } from "../../shared.ts";
 import { serviceProofTimeUnitCodes } from "./service-proofs.ts";
 
 type OrderRow = Omit<
   SalesOrderListItem,
   | "createdAt"
+  | "orderValue"
   | "releaseStatus"
   | "deliveryStatus"
   | "invoiceStatus"
@@ -28,7 +38,7 @@ type OrderRow = Omit<
   explicitlyReleased: boolean;
   directFulfillment: boolean;
   serviceDestination: boolean;
-};
+} & PageAmounts;
 
 type DeliverySummary = {
   deliveredCount: number;
@@ -51,12 +61,16 @@ const sortColumns = {
   customerName: Prisma.sql`lower("customerName")`,
   createdAt: Prisma.sql`"createdAt"`,
   orderStatus: Prisma.sql`"orderStatus"`,
+  deliveryDate: Prisma.sql`"deliveryDate"`,
 } satisfies Record<SalesOrderSort, Prisma.Sql>;
 
 const workGroupMatch = {
   awaiting_delivery: Prisma.sql`"awaitingDelivery"`,
   partially_delivered: Prisma.sql`"partiallyDelivered"`,
   awaiting_invoice: Prisma.sql`"awaitingInvoice"`,
+  missing_stock: Prisma.sql`availability='missing_stock'`,
+  deliverable: Prisma.sql`deliverable`,
+  clarification: Prisma.sql`clarification IS NOT NULL AND clarification <> 'unavailable'`,
 } satisfies Record<SalesOrderWorkGroup, Prisma.Sql>;
 
 const emptyCounts = { all: 0, open: 0, closed: 0, draft: 0 };
@@ -64,6 +78,9 @@ const emptyGroupCounts = {
   awaiting_delivery: 0,
   partially_delivered: 0,
   awaiting_invoice: 0,
+  missing_stock: null,
+  deliverable: null,
+  clarification: 0,
 } satisfies SalesOrderList["groupCounts"];
 
 const customerName = Prisma.sql`
@@ -98,6 +115,14 @@ function matchingOrders(
            (sale."releaseVersion" IS NOT NULL) AS "explicitlyReleased",
            sale."directFulfillment",
            sale."immediateSale",
+           CASE WHEN sale."immediateSale" THEN 'direct_sale'
+                WHEN offer.id IS NOT NULL THEN 'offer'
+                WHEN sale."noChargeReplacement" THEN 'replacement'
+                WHEN sale."draftRequestId" IS NOT NULL OR sale.status='draft' THEN 'order_draft'
+                ELSE 'unavailable' END AS source,
+           CASE WHEN sale.status='draft' THEN sale."draftSnapshot"
+                WHEN sale."releaseVersion" IS NOT NULL THEN sale."releaseSnapshot"
+                ELSE offer.snapshot END AS document,
            COALESCE(
              sale.destination->>'kind',
              sale."releaseSnapshot"#>>'{destination,kind}',
@@ -170,9 +195,9 @@ export async function listSalesOrders(
   tx: DbTx,
   s: Scope,
   raw: unknown,
-  options: { includePaymentStates?: boolean } = {},
+  options: { webProjection?: boolean } = {},
 ): Promise<SalesOrderList> {
-  const includePaymentStates = options.includePaymentStates !== false;
+  const webProjection = options.webProjection !== false;
   const {
     q,
     customerId,
@@ -184,6 +209,8 @@ export async function listSalesOrders(
     pageSize,
   } = salesOrderListQuery.parse(raw);
   const companyId = await orderCompanyId(tx, s, customerId);
+  const stock = webProjection ? await salesStockIndicators(tx, s) : null;
+  const shipments = webProjection ? await salesShipmentStatus(tx, s) : null;
   const statusFilter = orderStatus
     ? Prisma.sql`"orderStatus" = ${orderStatus}`
     : Prisma.sql`TRUE`;
@@ -194,9 +221,23 @@ export async function listSalesOrders(
   const offset = (page - 1) * pageSize;
   // Facets and page membership share one statement snapshot of Sales-owned facts.
   const rows = await tx.$queryRaw<PageRow[]>`
-    WITH matching AS (${matchingOrders(s, q, customerId, companyId)}),
+    WITH sources AS (${matchingOrders(s, q, customerId, companyId)}),
+    matching AS (
+      SELECT sources.id, "orderNumber","customerName","createdAt","orderStatus","offerAccepted",
+             "explicitlyReleased","directFulfillment","immediateSale","serviceDestination",source,
+             document->>'currency' AS currency,
+             CASE WHEN "orderStatus"='draft' AND ${webProjection} THEN document END AS draft,
+             CASE WHEN document->>'promisedDeliveryOn' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+                    AND pg_input_is_valid(document->>'promisedDeliveryOn','date')
+                  THEN document->>'promisedDeliveryOn' END AS "deliveryDate"
+      FROM sources
+    ),
     line_state AS (
-      SELECT line."orderId",
+      SELECT line.id, line."orderId", line."itemId", line."articleId", line."unitSnapshot",
+        line."setSnapshot", line."unitNet", line.quantity - line.canceled AS effective,
+        line.delivered + line.performed AS done,
+        line.quantity - line.delivered - line.performed - line.canceled - line.reserved AS need,
+        (line."itemId" IS NOT NULL OR line."setSnapshot" IS NOT NULL) AS physical,
         line.quantity > line.delivered + line.performed + line.canceled AS pending,
         line."itemId" IS NULL AND line."setSnapshot" IS NULL
           AND line.reserved = 0 AND line.delivered = 0
@@ -218,7 +259,13 @@ export async function listSalesOrders(
     line_totals AS (
       SELECT "orderId", bool_or(pending) AS outstanding,
              bool_or(pending AND NOT service) AS warehouse,
-             bool_and(service) AS "serviceOnly"
+             bool_or(pending AND NOT service AND NOT physical) AS "unlinkedDemand",
+             bool_and(service) AS "serviceOnly",
+             CASE WHEN bool_or(effective>0) THEN jsonb_build_object(
+               'totalLines', count(*) FILTER (WHERE effective>0),
+               'completeLines', count(*) FILTER (WHERE effective>0 AND NOT pending),
+               'partialLines', count(*) FILTER (WHERE pending AND done>0)
+             ) END AS fulfillment
       FROM line_state GROUP BY "orderId"
     ),
     service_unbilled AS (
@@ -331,8 +378,16 @@ export async function listSalesOrders(
       FROM delivery_coverage
       GROUP BY "orderId"
     ),
-    classified AS (
+    stock AS (${orderStock(stock)}),
+    facts AS (
       SELECT matching.*,
+             line_totals.fulfillment,
+             CASE WHEN matching."orderStatus"='draft' THEN 'unavailable'
+                  WHEN matching."orderStatus" <> 'open' OR matching."directFulfillment"
+                    OR NOT COALESCE(line_totals.warehouse,false) THEN 'not_applicable'
+                  WHEN line_totals."unlinkedDemand" THEN 'unavailable'
+                  ELSE COALESCE(stock.availability,'unavailable') END AS availability,
+             (COALESCE(stock.review,false) OR COALESCE((${advanceReview(s)}),false)) AS review,
              COALESCE(delivery."deliveredCount", 0) AS "deliveredCount",
              COALESCE(delivery."invoicedDeliveryCount", 0) AS "invoicedDeliveryCount",
              COALESCE(invoices."issuedCount", 0) AS "issuedCount",
@@ -347,10 +402,28 @@ export async function listSalesOrders(
                (delivery."deliveredCount" > delivery."invoicedDeliveryCount") IS TRUE
              ) AS "awaitingInvoice"
       FROM matching
+      LEFT JOIN stock ON stock."orderId" = matching.id
       LEFT JOIN line_totals ON line_totals."orderId" = matching.id
       LEFT JOIN service_unbilled ON service_unbilled."orderId" = matching.id
       LEFT JOIN delivery_counts delivery ON delivery."orderId" = matching.id
       LEFT JOIN invoice_counts invoices ON invoices."orderId" = matching.id
+    ),
+    classified AS (
+      SELECT facts.*,
+        ("orderStatus"='open' AND ("offerAccepted" OR "explicitlyReleased")
+          AND availability IN ('available','reserved') AND NOT review) AS deliverable,
+        CASE WHEN "orderStatus"='draft' THEN 'release_missing'
+             WHEN "orderStatus"<>'open' THEN NULL
+             WHEN NOT ("offerAccepted" OR "explicitlyReleased") THEN 'release_missing'
+             WHEN availability='missing_stock' THEN 'missing_stock'
+             WHEN review THEN 'review_required'
+             WHEN "hasOutstanding" AND "deliveryDate" < (
+               SELECT to_char(now() AT TIME ZONE timezone,'YYYY-MM-DD')
+               FROM "Project" WHERE id=${s.projectId}::uuid AND "workspaceId"=${s.workspaceId}::uuid
+             ) THEN 'delivery_overdue'
+             WHEN availability='unavailable' THEN 'unavailable'
+        END AS clarification
+      FROM facts
     ),
     facets AS (
       SELECT jsonb_build_object(
@@ -362,7 +435,10 @@ export async function listSalesOrders(
       jsonb_build_object(
         'awaiting_delivery', (count(*) FILTER (WHERE ${statusFilter} AND "awaitingDelivery"))::int,
         'partially_delivered', (count(*) FILTER (WHERE ${statusFilter} AND "partiallyDelivered"))::int,
-        'awaiting_invoice', (count(*) FILTER (WHERE ${statusFilter} AND "awaitingInvoice"))::int
+        'awaiting_invoice', (count(*) FILTER (WHERE ${statusFilter} AND "awaitingInvoice"))::int,
+        'clarification', (count(*) FILTER (WHERE ${statusFilter} AND ${workGroupMatch.clarification}))::int,
+        'missing_stock', CASE WHEN ${!!stock} THEN (count(*) FILTER (WHERE ${statusFilter} AND ${workGroupMatch.missing_stock}))::int END,
+        'deliverable', CASE WHEN ${!!stock} THEN (count(*) FILTER (WHERE ${statusFilter} AND deliverable))::int END
       ) AS "groupCounts"
       FROM classified
     ),
@@ -372,18 +448,29 @@ export async function listSalesOrders(
       ORDER BY ${orderSequence}
       OFFSET ${offset} LIMIT ${pageSize}
     ),
+    shipment_status AS (${orderShipments(shipments)}),
+    page_amounts AS (
+      SELECT line."orderId", jsonb_agg(jsonb_build_object(
+        'unitNet', line."unitNet", 'quantity', trim_scale(line.effective)::text
+      )) AS "effectiveLines"
+      FROM line_state line JOIN page ON line."orderId" = page.id
+      WHERE ${webProjection} GROUP BY line."orderId"
+    ),
     page_finance_links AS (
       SELECT documents."orderId", array_agg(documents."invoiceId") AS "invoiceIds"
       FROM invoice_documents documents
       JOIN page ON page.id = documents."orderId"
-      WHERE documents."invoiceId" IS NOT NULL AND ${includePaymentStates}
+      WHERE documents."invoiceId" IS NOT NULL AND ${webProjection}
       GROUP BY documents."orderId"
     )
-    SELECT page.*, facets.counts, facets."groupCounts",
+    SELECT page.*, facets.counts, facets."groupCounts",page_amounts."effectiveLines",
+           COALESCE(shipment_status.status,'unavailable') AS "shippingStatus",
            COALESCE(page_finance_links."invoiceIds", '{}'::uuid[]) AS "invoiceIds"
     FROM facets
     LEFT JOIN page ON TRUE
     LEFT JOIN page_finance_links ON page_finance_links."orderId" = page.id
+    LEFT JOIN shipment_status ON shipment_status."orderId" = page.id
+    LEFT JOIN page_amounts ON page_amounts."orderId" = page.id
     ORDER BY ${orderSequence}
   `;
   const counts = rows[0]?.counts ?? emptyCounts;
@@ -391,7 +478,7 @@ export async function listSalesOrders(
   const total = counts[orderStatus ?? "all"];
   const orders = rows.filter((row) => row.id !== null);
   const states =
-    includePaymentStates && orders.some(({ payableCount }) => payableCount > 0)
+    webProjection && orders.some(({ payableCount }) => payableCount > 0)
       ? await readIssuedPaymentStates(
           tx,
           s,
@@ -424,7 +511,9 @@ export async function listSalesOrders(
         : "delivered";
     const invoiceStatus = !issuedCount
       ? "not_issued"
-      : hasOutstanding || serviceUnbilled || invoicedDeliveryCount < deliveredCount
+      : hasOutstanding ||
+          serviceUnbilled ||
+          invoicedDeliveryCount < deliveredCount
         ? "partially_issued"
         : "issued";
     return {
@@ -432,6 +521,13 @@ export async function listSalesOrders(
       orderNumber,
       customerName,
       createdAt: createdAt.toISOString(),
+      orderValue: orderNet(row),
+      deliveryDate: row.deliveryDate,
+      source: row.source,
+      availability: row.availability,
+      fulfillment: row.fulfillment,
+      clarification: row.clarification,
+      shippingStatus: row.shippingStatus,
       orderStatus,
       ...(serviceOnly && { serviceOnly }),
       ...(immediateSale && { immediateSale: true as const }),

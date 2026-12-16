@@ -542,7 +542,19 @@ describe.skipIf(!enabled)("AP08.41 Sales reads through the MCP gateway", () => {
       id: orderId,
       orderNumber: "AP08.41-001",
     });
-    expect(page.items[0]).not.toHaveProperty("paymentStatus");
+    for (const field of [
+      "paymentStatus",
+      "availability",
+      "shippingStatus",
+      "orderValue",
+      "clarification",
+      "source",
+      "fulfillment",
+      "deliveryDate",
+    ])
+      expect(page.items[0]).not.toHaveProperty(field);
+    expect(page.groupCounts).not.toHaveProperty("missing_stock");
+    assertDenied(await call("sales_orders_list", { workGroup: "deliverable" }));
     expect(native.items[0].customerName).toBe(longCustomerName);
     expect(page.items).toHaveLength(25);
     for (const { customerName } of page.items) {

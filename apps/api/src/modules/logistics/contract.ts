@@ -10,3 +10,4 @@ export {
   hasExclusiveCustomerReplacement,
   readSalesCustomerReplacementLinks,
 } from "./return-replacements.ts";
+export { salesShipmentStatus } from "./sales-shipment-status.ts";

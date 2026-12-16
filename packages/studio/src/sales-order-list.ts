@@ -23,12 +23,19 @@ const tableId = "sales.orders";
 export const salesOrderListColumns = [
   "orderNumber",
   "customerName",
-  "createdAt",
+  "deliveryDate",
+  "orderValue",
+  "availability",
+  "fulfillment",
+  "clarification",
   "orderStatus",
-  "releaseStatus",
+  "createdAt",
   "deliveryStatus",
   "invoiceStatus",
   "paymentStatus",
+  "source",
+  "shippingStatus",
+  "releaseStatus",
 ] as const;
 
 const columnDetails = {
@@ -37,14 +44,57 @@ const columnDetails = {
     identity,
     "reference",
     "AU-2026-1042",
-    140,
+    130,
   ],
   customerName: [
     text("Kunde", "Customer"),
     identity,
     "text",
     "Nordlicht Technik GmbH",
-    214,
+    126,
+  ],
+  deliveryDate: [
+    text("Liefertermin", "Delivery date"),
+    lifecycle,
+    "date",
+    "2026-12-10",
+    96,
+  ],
+  orderValue: [
+    text("Nettowert", "Net value"),
+    accounting,
+    "currency",
+    "1,260.00 EUR",
+    104,
+  ],
+  availability: [
+    text("Verfügbarkeit", "Availability"),
+    lifecycle,
+    "status",
+    "Missing stock",
+    108,
+  ],
+  fulfillment: [
+    text("Erfüllung", "Fulfillment"),
+    lifecycle,
+    "composite",
+    "2 / 3 lines",
+    100,
+  ],
+  clarification: [
+    text("Klärungsgrund", "Clarification"),
+    lifecycle,
+    "status",
+    "Missing stock",
+    108,
+  ],
+  source: [text("Quelle", "Source"), identity, "status", "Offer", 122],
+  shippingStatus: [
+    text("Erfasste Sendungen", "Recorded shipments"),
+    lifecycle,
+    "status",
+    "In transit",
+    138,
   ],
   createdAt: [
     text("Auftragsdatum", "Order date"),
@@ -72,7 +122,7 @@ const columnDetails = {
     text("Rechnung", "Invoice"),
     accounting,
     "status",
-    "Issued",
+    "Partly issued",
     128,
   ],
   paymentStatus: [
@@ -103,7 +153,8 @@ const columns: StudioTableColumn[] = salesOrderListColumns.map(
       minWidth: 80,
       maxWidth: 600,
       defaultPosition,
-      defaultVisible: true,
+      defaultVisible:
+        id !== "source" && id !== "shippingStatus" && id !== "releaseStatus",
       protected: id === "orderNumber",
       sortable: salesOrderSorts.some((value) => value === id),
       filterable:
@@ -113,9 +164,9 @@ const columns: StudioTableColumn[] = salesOrderListColumns.map(
       formats:
         renderer === "date"
           ? ["default", "short", "long"]
-          : renderer === "status"
-            ? ["default"]
-            : ["default", "truncate", "wrap"],
+          : renderer === "text" || renderer === "reference"
+            ? ["default", "truncate", "wrap"]
+            : ["default"],
       introducedIn: 1,
       status: "active",
       ...(id === "paymentStatus" && {
@@ -193,6 +244,7 @@ export const salesOrderListTable = {
       id,
       visible: defaultVisible,
       width: defaultWidth,
+      ...(id === "orderValue" && { align: "right" as const }),
     })),
     sorting: [{ id: "createdAt", direction: "desc" }],
     filters: filters.map(({ id, standardVisible }) => ({
