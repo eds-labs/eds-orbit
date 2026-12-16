@@ -2,8 +2,8 @@
   "schema_version": 1,
   "package": "orbit-erp-ap08",
   "baseline_sha": "799b5db33c5faaab2be438f1d12993ca8eecf4a7",
-  "updated_at": "2026-12-16T05:54:23+01:00",
-  "current_task": "AP08.38",
+  "updated_at": "2026-12-16T05:58:50+01:00",
+  "current_task": "AP08.43",
   "overall_status": "BLOCKED",
   "tasks": [
     {
@@ -363,16 +363,16 @@
       "status": "BLOCKED",
       "implementation_commit": null,
       "evidence_file": "evidence/AP08.43.md",
-      "blocker": "Für periodische Sales-Auftragsvorlagen fehlt der freigegebene Vertrag zur fachlichen Zuständigkeit, zur Terminierung und zur Ausführung durch den Scheduler.",
-      "reviewed_at": "2026-12-14T13:32:24+01:00"
+      "blocker": "Freigabe für den vorgeschlagenen lokalen Testvertrag fehlt. Sales verantwortet versionierte Vorlagen, der Scheduler erzeugt pro Monat einen Entwurf. Termin, Ausführungsrechte und Nachholung sind im Vorschlag festgelegt.",
+      "reviewed_at": "2026-12-16T05:58:50+01:00"
     },
     {
       "id": "AP08.44",
       "status": "BLOCKED",
       "implementation_commit": null,
       "evidence_file": "evidence/AP08.44.md",
-      "blocker": "Für die Meilensteinabrechnung fehlt der freigegebene versionierte Abnahmevertrag des fachlichen Quellmoduls für Meilenstein, Kundenauftrag, Betrag, Währung und Leistungsperiode.",
-      "reviewed_at": "2026-12-14T13:38:39+01:00"
+      "blocker": "Freigabe für den vorgeschlagenen lokalen Abnahmevertrag fehlt. Orbit Work soll die kaufmännische Meilensteinabnahme versioniert mit Kundenauftrag, Betrag, EUR und Leistungsperiode an Sales liefern.",
+      "reviewed_at": "2026-12-16T05:58:50+01:00"
     },
     {
       "id": "AP08.45",
