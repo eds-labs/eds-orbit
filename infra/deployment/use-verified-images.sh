@@ -4,6 +4,12 @@
 # trusted code; this guard prevents accidental stale-image deployment, not sabotage.
 set -eu
 cd "$(dirname "$0")/../.."
+# The manifest is public release metadata, pinned independently in Coolify.
+: "${ORBIT_APPROVED_IMAGE_MANIFEST_SHA256:?approved image manifest digest required}"
+manifest=infra/deployment/prebuilt-images.env
+[ "$(sha256sum "$manifest" | cut -d ' ' -f1)" = "$ORBIT_APPROVED_IMAGE_MANIFEST_SHA256" ]
+. "./$manifest"
+export ORBIT_APPROVED_SCHEMA_SHA256
 : "${ORBIT_APPROVED_SOURCE_SHA256:?approved source digest required}"
 : "${ORBIT_APPROVED_RUNNER_IMAGE_ID:?approved runner image ID required}"
 : "${ORBIT_APPROVED_BACKUP_IMAGE_ID:?approved backup image ID required}"
