@@ -1,5 +1,14 @@
 # Implementation status
 
+## AP08-UX.02 Operational order list (2026-12-16, local)
+
+Sales orders show net values, delivery dates, stock coverage, line progress
+and clarification reasons. Work groups count matching orders before paging.
+Recorded shipments and source are optional Studio columns. Stock coverage
+alone never authorizes dispatch.
+See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.02.md)
+and [Studio coverage](erp/requirements/orbit-erp-ap08-ux/studio-ap08-ux.02-coverage.json).
+
 ## AP08-UX.01 Sales navigation (2026-12-16, local)
 
 Sales opens the cockpit. One ERP context tree links to the document lists,
