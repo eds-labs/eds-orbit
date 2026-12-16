@@ -1,3 +1,7 @@
+## Native Analytics AP02 (2026-12-16, local)
+
+AP01 and AP02 are locally complete and tested. Native reports, exact range identities, hourly/day aggregation, comparisons, realtime, optional trusted coarse geography, 11 widgets and Studio tables/layouts are implemented. Durable aggregate retries preserve independent raw capture. [Product/API guide](ANALYTICS.md), [metrics](plans/orbit-analytics/METRICS.md), [acceptance evidence](plans/orbit-analytics/VALIDATION.md). Full build/typecheck/lint and targeted SQL, browser, access and regression suites pass. Not deployed; AP03 integrations and AP04 migration/parallel observation follow in sequence.
+
 ## Native Analytics AP01 (2026-12-16, local)
 
 [Plan](plans/orbit-analytics/README.md) and [verification](plans/orbit-analytics/VALIDATION.md).

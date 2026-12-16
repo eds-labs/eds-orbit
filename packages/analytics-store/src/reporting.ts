@@ -1,0 +1,444 @@
+import { z } from "zod";
+import type { PoolClient } from "pg";
+import type { AnalyticsScope } from "./index.ts";
+const date = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((v) => {
+    const d = new Date(v + "T00:00:00Z");
+    return Number.isFinite(+d) && d.toISOString().slice(0, 10) === v;
+  }, "INVALID_CALENDAR_DATE");
+export const reportDimensions = [
+  "date",
+  "page",
+  "entry",
+  "exit",
+  "source",
+  "searchEngine",
+  "referrer",
+  "social",
+  "campaign",
+  "device",
+  "browser",
+  "os",
+  "event",
+  "country",
+  "region",
+] as const;
+export const reportInputSchema = z
+  .strictObject({
+    startDate: date,
+    endDate: date,
+    timezone: z.string().max(100).optional(),
+    dimension: z.enum(reportDimensions).default("date"),
+    filters: z
+      .strictObject({
+        page: z.string().max(2048).optional(),
+        source: z.string().max(100).optional(),
+        referrer: z.string().max(2048).optional(),
+        campaign: z.string().max(100).optional(),
+        device: z.string().max(30).optional(),
+        browser: z.string().max(30).optional(),
+        os: z.string().max(30).optional(),
+        event: z.string().max(100).optional(),
+        country: z.string().max(100).optional(),
+        region: z.string().max(100).optional(),
+        searchEngine: z.string().max(100).optional(),
+        social: z.string().max(100).optional(),
+      })
+      .default({}),
+    comparison: z.enum(["previous", "year"]).optional(),
+    limit: z.number().int().min(1).max(200).default(50),
+    offset: z.number().int().min(0).max(10000).default(0),
+  })
+  .superRefine((v, c) => {
+    const days = (+new Date(v.endDate) - +new Date(v.startDate)) / 86400000 + 1;
+    if (days < 1 || days > 366)
+      c.addIssue({ code: "custom", message: "ANALYTICS_DATE_RANGE_INVALID" });
+    if (v.timezone) {
+      try {
+        new Intl.DateTimeFormat("en", { timeZone: v.timezone });
+      } catch {
+        c.addIssue({ code: "custom", message: "ANALYTICS_TIMEZONE_INVALID" });
+      }
+    }
+  });
+export type AnalyticsReportInput = z.input<typeof reportInputSchema>;
+export type AnalyticsMetrics = {
+  pageviews: number;
+  events: number;
+  sessions: number | null;
+  visitors: number | null;
+  identifiedSessions: number;
+  identifiedVisitors: number;
+  averageDurationSeconds: number | null;
+  bounceRate: number | null;
+  conversions: null;
+};
+export type AnalyticsReportRow = {
+  key: string;
+  label: string;
+  pageviews: number;
+  events: number;
+  sessions: number | null;
+  visitors: number | null;
+};
+export type AnalyticsReportResult = {
+  metrics: AnalyticsMetrics;
+  rows: AnalyticsReportRow[];
+  totalRows: number;
+  source: "orbit-native";
+  metricDefinition: "orbit-native-v1";
+  dataThrough: string | null;
+  period: {
+    start: string;
+    end: string;
+    timezone: string;
+    startDate?: string;
+    endDate?: string;
+  };
+  quality: {
+    status: "empty" | "partial" | "observed";
+    reasons: string[];
+    missingDays: string[];
+    coverage: {
+      sessionIdentifiedEvents: number;
+      visitorIdentifiedEvents: number;
+      totalEvents: number;
+      countryIdentifiedEvents: number;
+      regionIdentifiedEvents: number;
+    };
+  };
+  comparison?: {
+    startDate: string;
+    endDate: string;
+    metrics: AnalyticsMetrics;
+    quality: AnalyticsReportResult["quality"];
+    dataThrough: string | null;
+  };
+};
+type Scoped = <T>(
+  scope: AnalyticsScope,
+  work: (c: PoolClient) => Promise<T>,
+) => Promise<T>;
+const values = (s: AnalyticsScope) => [s.workspaceId, s.projectId, s.siteId];
+const number = (v: unknown) => Number(v ?? 0);
+const iso = (v: unknown) => (v ? new Date(String(v)).toISOString() : null);
+function priorYear(value: string) {
+  const d = new Date(value + "T00:00:00Z");
+  const month = d.getUTCMonth();
+  d.setUTCFullYear(d.getUTCFullYear() - 1);
+  if (d.getUTCMonth() !== month) d.setUTCDate(0);
+  return d.toISOString().slice(0, 10);
+}
+export function comparisonPeriod(
+  input: Pick<AnalyticsReportInput, "startDate" | "endDate" | "comparison">,
+) {
+  if (input.comparison === "year")
+    return {
+      startDate: priorYear(input.startDate),
+      endDate: priorYear(input.endDate),
+    };
+  const days =
+    (+new Date(input.endDate) - +new Date(input.startDate)) / 86400000 + 1;
+  return {
+    startDate: new Date(+new Date(input.startDate) - days * 86400000)
+      .toISOString()
+      .slice(0, 10),
+    endDate: new Date(+new Date(input.startDate) - 86400000)
+      .toISOString()
+      .slice(0, 10),
+  };
+}
+
+// First-observed session acquisition is reused across its events; cookieless events retain event attribution.
+function reportCte(
+  filters: Record<string, string | undefined>,
+  params: unknown[],
+) {
+  const predicates: string[] = [];
+  const fields: Record<string, string> = {
+    page: "payload->>'url'",
+    source: "source",
+    referrer: "coalesce(acquisition->>'referrer','')",
+    campaign: "coalesce(acquisition#>>'{campaign,name}','')",
+    device: "coalesce(payload#>>'{device,kind}','unknown')",
+    browser: "coalesce(payload#>>'{device,browser}','unknown')",
+    os: "coalesce(payload#>>'{device,os}','unknown')",
+    event: "coalesce(payload->>'name','')",
+    country:
+      "CASE WHEN payload->>'source'='server' AND payload#>>'{geography,source}'='server' THEN coalesce(payload#>>'{geography,country}','unknown') ELSE 'unknown' END",
+    region:
+      "CASE WHEN payload->>'source'='server' AND payload#>>'{geography,source}'='server' THEN coalesce(payload#>>'{geography,region}','unknown') ELSE 'unknown' END",
+    searchEngine: "search_engine",
+    social: "social_network",
+  };
+  for (const [key, value] of Object.entries(filters)) {
+    if (value !== undefined) {
+      params.push(value);
+      predicates.push(`${fields[key]}=$${params.length}`);
+    }
+  }
+  return `WITH window_events AS MATERIALIZED (SELECT * FROM analytics.events WHERE occurred_at>=$1 AND occurred_at<$2 AND $3::text IS NOT NULL),
+ ids AS (SELECT DISTINCT payload->>'sessionId' sid FROM window_events WHERE payload ? 'sessionId'),
+ session_events AS MATERIALIZED (SELECT e.* FROM analytics.events e JOIN ids ON e.payload->>'sessionId'=ids.sid),
+ firsts AS (SELECT DISTINCT ON (payload->>'sessionId') payload->>'sessionId' sid,payload first_payload,occurred_at first_at FROM session_events ORDER BY payload->>'sessionId',occurred_at,event_id),
+ lasts AS (SELECT DISTINCT ON (payload->>'sessionId') payload->>'sessionId' sid,payload last_payload,occurred_at last_at FROM session_events ORDER BY payload->>'sessionId',occurred_at DESC,event_id DESC),
+ page_firsts AS (SELECT DISTINCT ON (payload->>'sessionId') payload->>'sessionId' sid,payload first_payload,occurred_at first_at FROM session_events WHERE payload->>'type'='pageview' ORDER BY payload->>'sessionId',occurred_at,event_id),
+ page_lasts AS (SELECT DISTINCT ON (payload->>'sessionId') payload->>'sessionId' sid,payload last_payload,occurred_at last_at FROM session_events WHERE payload->>'type'='pageview' ORDER BY payload->>'sessionId',occurred_at DESC,event_id DESC),
+ session_stats AS (SELECT payload->>'sessionId' sid,min(occurred_at) first_at,max(occurred_at) last_at,count(*) event_count,count(*) FILTER(WHERE payload->>'type'='pageview') pageviews FROM session_events GROUP BY 1),
+ attributed AS (SELECT w.*,coalesce(f.first_payload,w.payload) acquisition FROM window_events w LEFT JOIN firsts f ON w.payload->>'sessionId'=f.sid),
+ classified AS (SELECT a.*,analytics.acquisition_source(acquisition) source,analytics.search_engine(acquisition) search_engine,analytics.social_network(acquisition) social_network FROM attributed a),
+ filtered AS MATERIALIZED (SELECT * FROM classified ${predicates.length ? "WHERE " + predicates.join(" AND ") : ""})`;
+}
+function metricsFrom(r: Record<string, unknown>): AnalyticsMetrics {
+  const all = number(r.total),
+    sessionIdentified = number(r.session_identified),
+    visitorIdentified = number(r.visitor_identified);
+  return {
+    pageviews: number(r.pageviews),
+    events: number(r.custom_events),
+    sessions: all > 0 && sessionIdentified === all ? number(r.sessions) : null,
+    visitors: all > 0 && visitorIdentified === all ? number(r.visitors) : null,
+    identifiedSessions: number(r.sessions),
+    identifiedVisitors: number(r.visitors),
+    averageDurationSeconds:
+      all > 0 && sessionIdentified === all && r.duration !== null
+        ? number(r.duration)
+        : null,
+    bounceRate:
+      all > 0 && sessionIdentified === all && r.bounce !== null
+        ? number(r.bounce)
+        : null,
+    conversions: null,
+  };
+}
+const dimensions: Record<string, string> = {
+  date: "to_char(occurred_at AT TIME ZONE $3,'YYYY-MM-DD')",
+  page: "payload->>'url'",
+  source: "source",
+  searchEngine: "search_engine",
+  referrer: "coalesce(acquisition->>'referrer','direct')",
+  social: "social_network",
+  campaign: "coalesce(acquisition#>>'{campaign,name}','unassigned')",
+  device: "coalesce(payload#>>'{device,kind}','unknown')",
+  browser: "coalesce(payload#>>'{device,browser}','unknown')",
+  os: "coalesce(payload#>>'{device,os}','unknown')",
+  event:
+    "CASE WHEN payload->>'type'='outbound' THEN 'outbound:'||coalesce(payload->>'name','unknown') ELSE coalesce(payload->>'name','unnamed') END",
+  country:
+    "CASE WHEN payload->>'source'='server' AND payload#>>'{geography,source}'='server' THEN coalesce(payload#>>'{geography,country}','unknown') ELSE 'unknown' END",
+  region:
+    "CASE WHEN payload->>'source'='server' AND payload#>>'{geography,source}'='server' THEN coalesce(payload#>>'{geography,region}','unknown') ELSE 'unknown' END",
+};
+
+export function analyticsReporting(scoped: Scoped) {
+  async function query(
+    c: PoolClient,
+    input: z.output<typeof reportInputSchema>,
+    range?: { start: Date; end: Date },
+  ): Promise<AnalyticsReportResult> {
+    const site = (await c.query("SELECT * FROM analytics.sites")).rows[0];
+    if (!site) throw new Error("ANALYTICS_SITE_NOT_FOUND");
+    const timezone = range ? "UTC" : (input.timezone ?? site.timezone);
+    try {
+      new Intl.DateTimeFormat("en", { timeZone: timezone });
+    } catch {
+      throw new Error("ANALYTICS_TIMEZONE_INVALID");
+    }
+    const dates =
+      range ??
+      (
+        await c.query(
+          "SELECT ($1::date::timestamp AT TIME ZONE $3) start,(($2::date+1)::timestamp AT TIME ZONE $3) AS end",
+          [input.startDate, input.endDate, timezone],
+        )
+      ).rows[0];
+    const params: unknown[] = [dates.start, dates.end, timezone];
+    const cte = reportCte(input.filters, params);
+    const totals = (
+      await c.query(
+        `${cte} SELECT count(*) total,count(*) FILTER(WHERE payload->>'type'='pageview') pageviews,count(*) FILTER(WHERE payload->>'type' IN ('event','outbound')) custom_events,count(*) FILTER(WHERE payload ? 'sessionId') session_identified,count(*) FILTER(WHERE payload ? 'visitorId') visitor_identified,count(DISTINCT payload->>'sessionId') sessions,count(DISTINCT payload->>'visitorId') visitors,max(received_at) data_through,count(*) FILTER(WHERE payload->>'source'='server' AND payload#>>'{geography,source}'='server' AND payload#>>'{geography,country}' IS NOT NULL) country_identified,count(*) FILTER(WHERE payload->>'source'='server' AND payload#>>'{geography,source}'='server' AND payload#>>'{geography,region}' IS NOT NULL) region_identified,
+  (SELECT avg(extract(epoch FROM s.last_at-s.first_at)) FROM session_stats s WHERE s.sid IN (SELECT payload->>'sessionId' FROM filtered)) duration,
+  (SELECT avg((s.event_count=1 AND s.pageviews=1)::integer)::double precision FROM session_stats s WHERE s.sid IN (SELECT payload->>'sessionId' FROM filtered) AND s.pageviews>0) bounce FROM filtered`,
+        params,
+      )
+    ).rows[0];
+    let rows: AnalyticsReportRow[] = [];
+    let totalRows = 0;
+    const geo = ["country", "region"].includes(input.dimension);
+    const geoKnown = number(
+      input.dimension === "country"
+        ? totals.country_identified
+        : totals.region_identified,
+    );
+    if (!geo || geoKnown > 0) {
+      let groups: string;
+      if (["entry", "exit"].includes(input.dimension)) {
+        const entry = input.dimension === "entry";
+        const table = entry ? "page_firsts" : "page_lasts";
+        const payload = entry ? "first_payload" : "last_payload";
+        const at = entry ? "first_at" : "last_at";
+        groups = `SELECT endpoints.*,coalesce(p.pageviews,0)::bigint pageviews FROM (SELECT f.${payload}->>'url' key,count(*)::bigint total,0::bigint custom_events,count(*)::bigint session_identified,count(*) FILTER(WHERE f.${payload} ? 'visitorId') visitor_identified,count(*)::bigint sessions,count(DISTINCT f.${payload}->>'visitorId') visitors FROM ${table} f WHERE f.${at}>=$1 AND f.${at}<$2 AND f.sid IN (SELECT payload->>'sessionId' FROM filtered) GROUP BY 1) endpoints LEFT JOIN (SELECT payload->>'url' key,count(*) pageviews FROM filtered WHERE payload->>'type'='pageview' GROUP BY 1) p USING(key)`;
+      } else {
+        const extra =
+          input.dimension === "event"
+            ? "WHERE payload->>'type' IN ('event','outbound')"
+            : input.dimension === "searchEngine"
+              ? "WHERE search_engine<>'unknown'"
+              : input.dimension === "social"
+                ? "WHERE social_network<>'unknown'"
+                : "";
+        groups = `SELECT ${dimensions[input.dimension]} key,count(*) total,count(*) FILTER(WHERE payload->>'type'='pageview') pageviews,count(*) FILTER(WHERE payload->>'type' IN ('event','outbound')) custom_events,count(*) FILTER(WHERE payload ? 'sessionId') session_identified,count(*) FILTER(WHERE payload ? 'visitorId') visitor_identified,count(DISTINCT payload->>'sessionId') sessions,count(DISTINCT payload->>'visitorId') visitors FROM filtered ${extra} GROUP BY 1`;
+      }
+      const result = await c.query(
+        `${cte},groups AS (${groups}) SELECT *,count(*) OVER() total_rows FROM groups ORDER BY ${input.dimension === "date" ? "key ASC" : "pageviews DESC,total DESC,key ASC"} LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+        [...params, input.limit, input.offset],
+      );
+      rows = result.rows.map((r) => ({
+        key: r.key ?? "unknown",
+        label: r.key ?? "unknown",
+        pageviews: number(r.pageviews),
+        events: number(r.custom_events),
+        sessions:
+          number(r.total) === number(r.session_identified)
+            ? number(r.sessions)
+            : null,
+        visitors:
+          number(r.total) === number(r.visitor_identified)
+            ? number(r.visitors)
+            : null,
+      }));
+      totalRows = result.rows[0]
+        ? number(result.rows[0].total_rows)
+        : number(
+            (
+              await c.query(
+                `${cte},groups AS (${groups}) SELECT count(*) n FROM groups`,
+                params,
+              )
+            ).rows[0].n,
+          );
+    }
+    const quality = (await c.query("SELECT * FROM analytics.report_quality()"))
+      .rows[0];
+    const observed = (
+      await c.query(
+        `SELECT DISTINCT to_char(occurred_at AT TIME ZONE $3,'YYYY-MM-DD') AS day_label FROM analytics.events WHERE occurred_at>=$1 AND occurred_at<$2`,
+        [dates.start, dates.end, timezone],
+      )
+    ).rows.map((r) => r.day_label);
+    const observedDays = new Set(observed);
+    const missingDays: string[] = [];
+    if (!range)
+      for (
+        let d = new Date(input.startDate + "T00:00:00Z");
+        d <= new Date(input.endDate + "T00:00:00Z");
+        d.setUTCDate(d.getUTCDate() + 1)
+      ) {
+        const day = d.toISOString().slice(0, 10);
+        if (!observedDays.has(day)) missingDays.push(day);
+      }
+    const reasons = [
+      "OBSERVATION_COVERAGE_UNKNOWN",
+      "CONVERSIONS_NOT_IMPLEMENTED",
+    ];
+    if (number(totals.total) === 0) reasons.push("NO_OBSERVATIONS");
+    if (number(totals.session_identified) < number(totals.total))
+      reasons.push("SESSION_IDENTIFIERS_INCOMPLETE");
+    if (number(totals.visitor_identified) < number(totals.total))
+      reasons.push("VISITOR_IDENTIFIERS_INCOMPLETE");
+    if (number(quality.pending)) reasons.push("PENDING_EVENTS");
+    if (number(quality.derivedPending)) reasons.push("AGGREGATES_PENDING");
+    if (number(quality.quarantined)) reasons.push("QUARANTINED_EVENTS");
+    if (+new Date(site.valid_until) < Date.now())
+      reasons.push("CONFIGURATION_STALE");
+    if (!site.enabled || site.suspended) reasons.push("TRACKING_DISABLED");
+    if (+new Date(dates.start) < Date.now() - site.retention_days * 86400000)
+      reasons.push("RETENTION_LIMIT");
+    if (+new Date(dates.end) > Date.now()) reasons.push("OPEN_PERIOD");
+    if (geo) {
+      if (geoKnown === 0) reasons.push("GEOGRAPHY_UNAVAILABLE");
+      else if (geoKnown < number(totals.total))
+        reasons.push("GEOGRAPHY_PARTIAL");
+    }
+    return {
+      metrics: metricsFrom(totals),
+      rows,
+      totalRows,
+      source: "orbit-native",
+      metricDefinition: "orbit-native-v1",
+      dataThrough: iso(totals.data_through),
+      period: {
+        start: new Date(dates.start).toISOString(),
+        end: new Date(dates.end).toISOString(),
+        timezone,
+        ...(!range && { startDate: input.startDate, endDate: input.endDate }),
+      },
+      quality: {
+        status:
+          number(totals.total) === 0
+            ? "empty"
+            : reasons.some((r) =>
+                  [
+                    "PENDING_EVENTS",
+                    "AGGREGATES_PENDING",
+                    "QUARANTINED_EVENTS",
+                    "RETENTION_LIMIT",
+                    "TRACKING_DISABLED",
+                    "CONFIGURATION_STALE",
+                  ].includes(r),
+                )
+              ? "partial"
+              : "observed",
+        reasons,
+        missingDays,
+        coverage: {
+          sessionIdentifiedEvents: number(totals.session_identified),
+          visitorIdentifiedEvents: number(totals.visitor_identified),
+          totalEvents: number(totals.total),
+          countryIdentifiedEvents: number(totals.country_identified),
+          regionIdentifiedEvents: number(totals.region_identified),
+        },
+      },
+    };
+  }
+  return {
+    async readReport(scope: AnalyticsScope, raw: AnalyticsReportInput) {
+      const input = reportInputSchema.parse(raw);
+      return scoped(scope, async (c) => {
+        const result = await query(c, input);
+        if (input.comparison) {
+          const period = comparisonPeriod(input);
+          const previous = await query(c, {
+            ...input,
+            ...period,
+            comparison: undefined,
+          });
+          result.comparison = {
+            ...period,
+            metrics: previous.metrics,
+            quality: previous.quality,
+            dataThrough: previous.dataThrough,
+          };
+        }
+        return result;
+      });
+    },
+    async readRealtime(scope: AnalyticsScope) {
+      const end = new Date();
+      const start = new Date(+end - 5 * 60000);
+      return scoped(scope, (c) =>
+        query(
+          c,
+          reportInputSchema.parse({
+            startDate: start.toISOString().slice(0, 10),
+            endDate: end.toISOString().slice(0, 10),
+            dimension: "page",
+          }),
+          { start, end },
+        ),
+      );
+    },
+  };
+}

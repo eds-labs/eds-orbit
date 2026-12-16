@@ -350,6 +350,141 @@
       }
     },
     {
+      "module": "analytics",
+      "permission": "analytics.read",
+      "id": "analytics.overview",
+      "area": "marketing",
+      "routeKey": "analytics-dashboard",
+      "title": {
+        "en": "Analytics dashboard",
+        "de": "Analytics-Dashboard"
+      },
+      "description": {
+        "en": "Native website and app measurement with source and completeness.",
+        "de": "Native Website- und App-Messung mit Datenstand und Vollständigkeit."
+      },
+      "defaultWidgets": [
+        "analytics.visitors",
+        "analytics.pageviews",
+        "analytics.trend",
+        "analytics.active",
+        "analytics.duration",
+        "analytics.bounce",
+        "analytics.pages",
+        "analytics.sources",
+        "analytics.countries",
+        "analytics.devices",
+        "analytics.conversions"
+      ],
+      "filters": true,
+      "translationKey": "dashboard.analytics.overview",
+      "version": 1,
+      "licensing": "module",
+      "categories": [
+        "kpi",
+        "chart",
+        "list",
+        "navigation",
+        "status"
+      ],
+      "responsiveColumns": [
+        12,
+        6,
+        1
+      ],
+      "standardLayout": {
+        "schemaVersion": 1,
+        "dashboardId": "analytics.overview",
+        "filters": {},
+        "sections": [
+          {
+            "id": "main",
+            "title": "",
+            "collapsible": false,
+            "widgets": [
+              {
+                "id": "analytics.visitors",
+                "widgetId": "analytics.visitors",
+                "width": 3,
+                "height": "compact",
+                "config": {}
+              },
+              {
+                "id": "analytics.pageviews",
+                "widgetId": "analytics.pageviews",
+                "width": 3,
+                "height": "compact",
+                "config": {}
+              },
+              {
+                "id": "analytics.trend",
+                "widgetId": "analytics.trend",
+                "width": 6,
+                "height": "compact",
+                "config": {}
+              },
+              {
+                "id": "analytics.active",
+                "widgetId": "analytics.active",
+                "width": 3,
+                "height": "compact",
+                "config": {}
+              },
+              {
+                "id": "analytics.duration",
+                "widgetId": "analytics.duration",
+                "width": 3,
+                "height": "compact",
+                "config": {}
+              },
+              {
+                "id": "analytics.bounce",
+                "widgetId": "analytics.bounce",
+                "width": 3,
+                "height": "compact",
+                "config": {}
+              },
+              {
+                "id": "analytics.pages",
+                "widgetId": "analytics.pages",
+                "width": 6,
+                "height": "compact",
+                "config": {}
+              },
+              {
+                "id": "analytics.sources",
+                "widgetId": "analytics.sources",
+                "width": 6,
+                "height": "compact",
+                "config": {}
+              },
+              {
+                "id": "analytics.countries",
+                "widgetId": "analytics.countries",
+                "width": 6,
+                "height": "compact",
+                "config": {}
+              },
+              {
+                "id": "analytics.devices",
+                "widgetId": "analytics.devices",
+                "width": 6,
+                "height": "compact",
+                "config": {}
+              },
+              {
+                "id": "analytics.conversions",
+                "widgetId": "analytics.conversions",
+                "width": 3,
+                "height": "compact",
+                "config": {}
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "module": "seo",
       "permission": "seo.read",
       "id": "seo.overview",
@@ -838,6 +973,810 @@
     }
   ],
   "widgets": [
+    {
+      "id": "analytics.visitors",
+      "module": "analytics",
+      "category": "kpi",
+      "title": {
+        "en": "Visitors and sessions",
+        "de": "Besucher und Sitzungen"
+      },
+      "description": {
+        "en": "Observed native Analytics facts; unavailable measurements stay unavailable.",
+        "de": "Beobachtete native Analytics-Daten; nicht messbare Werte bleiben als solche erkennbar."
+      },
+      "translationKey": "widget.analytics.visitors",
+      "icon": "kpi",
+      "dashboards": [
+        "orbit.home",
+        "analytics.overview"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 3,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": true,
+      "periods": [
+        "1d",
+        "7d",
+        "28d",
+        "90d",
+        "custom"
+      ],
+      "variants": [],
+      "metrics": [],
+      "refreshIntervals": [
+        0,
+        300,
+        900
+      ],
+      "routeKey": "analytics-dashboard",
+      "dataSource": "Orbit Native Analytics / definition v1",
+      "renderer": "analytics.visitors",
+      "refresh": "resource",
+      "version": 2,
+      "status": "active",
+      "permission": "analytics.read",
+      "defaultConfig": {
+        "period": "28d"
+      },
+      "resourceSelector": {
+        "path": "/projects/{projectId}/analytics/sites",
+        "label": {
+          "en": "Website or app",
+          "de": "Website oder App"
+        }
+      },
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "module",
+        "minimumRole": "viewer",
+        "permission": "analytics.read",
+        "feature": null,
+        "erpTarget": null
+      }
+    },
+    {
+      "id": "analytics.pageviews",
+      "module": "analytics",
+      "category": "kpi",
+      "title": {
+        "en": "Page views",
+        "de": "Seitenaufrufe"
+      },
+      "description": {
+        "en": "Observed native Analytics facts; unavailable measurements stay unavailable.",
+        "de": "Beobachtete native Analytics-Daten; nicht messbare Werte bleiben als solche erkennbar."
+      },
+      "translationKey": "widget.analytics.pageviews",
+      "icon": "kpi",
+      "dashboards": [
+        "orbit.home",
+        "analytics.overview"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 3,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": true,
+      "periods": [
+        "1d",
+        "7d",
+        "28d",
+        "90d",
+        "custom"
+      ],
+      "variants": [],
+      "metrics": [],
+      "refreshIntervals": [
+        0,
+        300,
+        900
+      ],
+      "routeKey": "analytics-dashboard",
+      "dataSource": "Orbit Native Analytics / definition v1",
+      "renderer": "analytics.pageviews",
+      "refresh": "resource",
+      "version": 2,
+      "status": "active",
+      "permission": "analytics.read",
+      "defaultConfig": {
+        "period": "28d"
+      },
+      "resourceSelector": {
+        "path": "/projects/{projectId}/analytics/sites",
+        "label": {
+          "en": "Website or app",
+          "de": "Website oder App"
+        }
+      },
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "module",
+        "minimumRole": "viewer",
+        "permission": "analytics.read",
+        "feature": null,
+        "erpTarget": null
+      }
+    },
+    {
+      "id": "analytics.trend",
+      "module": "analytics",
+      "category": "chart",
+      "title": {
+        "en": "Visitor trend",
+        "de": "Besucherentwicklung"
+      },
+      "description": {
+        "en": "Observed native Analytics facts; unavailable measurements stay unavailable.",
+        "de": "Beobachtete native Analytics-Daten; nicht messbare Werte bleiben als solche erkennbar."
+      },
+      "translationKey": "widget.analytics.trend",
+      "icon": "chart",
+      "dashboards": [
+        "orbit.home",
+        "analytics.overview"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 6,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": true,
+      "periods": [
+        "1d",
+        "7d",
+        "28d",
+        "90d",
+        "custom"
+      ],
+      "variants": [],
+      "metrics": [],
+      "refreshIntervals": [
+        0,
+        300,
+        900
+      ],
+      "routeKey": "analytics-dashboard",
+      "dataSource": "Orbit Native Analytics / definition v1",
+      "renderer": "analytics.trend",
+      "refresh": "resource",
+      "version": 2,
+      "status": "active",
+      "permission": "analytics.read",
+      "defaultConfig": {
+        "period": "28d"
+      },
+      "resourceSelector": {
+        "path": "/projects/{projectId}/analytics/sites",
+        "label": {
+          "en": "Website or app",
+          "de": "Website oder App"
+        }
+      },
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "module",
+        "minimumRole": "viewer",
+        "permission": "analytics.read",
+        "feature": null,
+        "erpTarget": null
+      }
+    },
+    {
+      "id": "analytics.active",
+      "module": "analytics",
+      "category": "kpi",
+      "title": {
+        "en": "Active visitors",
+        "de": "Aktive Besucher"
+      },
+      "description": {
+        "en": "Observed native Analytics facts; unavailable measurements stay unavailable.",
+        "de": "Beobachtete native Analytics-Daten; nicht messbare Werte bleiben als solche erkennbar."
+      },
+      "translationKey": "widget.analytics.active",
+      "icon": "kpi",
+      "dashboards": [
+        "orbit.home",
+        "analytics.overview"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 3,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": true,
+      "periods": [
+        "1d",
+        "7d",
+        "28d",
+        "90d",
+        "custom"
+      ],
+      "variants": [],
+      "metrics": [],
+      "refreshIntervals": [
+        0,
+        30,
+        300,
+        900
+      ],
+      "routeKey": "analytics-dashboard",
+      "dataSource": "Orbit Native Analytics / definition v1",
+      "renderer": "analytics.active",
+      "refresh": "resource",
+      "version": 2,
+      "status": "active",
+      "permission": "analytics.read",
+      "defaultConfig": {
+        "period": "28d"
+      },
+      "resourceSelector": {
+        "path": "/projects/{projectId}/analytics/sites",
+        "label": {
+          "en": "Website or app",
+          "de": "Website oder App"
+        }
+      },
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "module",
+        "minimumRole": "viewer",
+        "permission": "analytics.read",
+        "feature": null,
+        "erpTarget": null
+      }
+    },
+    {
+      "id": "analytics.duration",
+      "module": "analytics",
+      "category": "kpi",
+      "title": {
+        "en": "Observed visit duration",
+        "de": "Beobachtete Besuchsdauer"
+      },
+      "description": {
+        "en": "Observed native Analytics facts; unavailable measurements stay unavailable.",
+        "de": "Beobachtete native Analytics-Daten; nicht messbare Werte bleiben als solche erkennbar."
+      },
+      "translationKey": "widget.analytics.duration",
+      "icon": "kpi",
+      "dashboards": [
+        "orbit.home",
+        "analytics.overview"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 3,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": true,
+      "periods": [
+        "1d",
+        "7d",
+        "28d",
+        "90d",
+        "custom"
+      ],
+      "variants": [],
+      "metrics": [],
+      "refreshIntervals": [
+        0,
+        300,
+        900
+      ],
+      "routeKey": "analytics-dashboard",
+      "dataSource": "Orbit Native Analytics / definition v1",
+      "renderer": "analytics.duration",
+      "refresh": "resource",
+      "version": 2,
+      "status": "active",
+      "permission": "analytics.read",
+      "defaultConfig": {
+        "period": "28d"
+      },
+      "resourceSelector": {
+        "path": "/projects/{projectId}/analytics/sites",
+        "label": {
+          "en": "Website or app",
+          "de": "Website oder App"
+        }
+      },
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "module",
+        "minimumRole": "viewer",
+        "permission": "analytics.read",
+        "feature": null,
+        "erpTarget": null
+      }
+    },
+    {
+      "id": "analytics.bounce",
+      "module": "analytics",
+      "category": "kpi",
+      "title": {
+        "en": "Bounce rate",
+        "de": "Absprungrate"
+      },
+      "description": {
+        "en": "Observed native Analytics facts; unavailable measurements stay unavailable.",
+        "de": "Beobachtete native Analytics-Daten; nicht messbare Werte bleiben als solche erkennbar."
+      },
+      "translationKey": "widget.analytics.bounce",
+      "icon": "kpi",
+      "dashboards": [
+        "orbit.home",
+        "analytics.overview"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 3,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": true,
+      "periods": [
+        "1d",
+        "7d",
+        "28d",
+        "90d",
+        "custom"
+      ],
+      "variants": [],
+      "metrics": [],
+      "refreshIntervals": [
+        0,
+        300,
+        900
+      ],
+      "routeKey": "analytics-dashboard",
+      "dataSource": "Orbit Native Analytics / definition v1",
+      "renderer": "analytics.bounce",
+      "refresh": "resource",
+      "version": 2,
+      "status": "active",
+      "permission": "analytics.read",
+      "defaultConfig": {
+        "period": "28d"
+      },
+      "resourceSelector": {
+        "path": "/projects/{projectId}/analytics/sites",
+        "label": {
+          "en": "Website or app",
+          "de": "Website oder App"
+        }
+      },
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "module",
+        "minimumRole": "viewer",
+        "permission": "analytics.read",
+        "feature": null,
+        "erpTarget": null
+      }
+    },
+    {
+      "id": "analytics.pages",
+      "module": "analytics",
+      "category": "list",
+      "title": {
+        "en": "Top pages",
+        "de": "Top-Seiten"
+      },
+      "description": {
+        "en": "Observed native Analytics facts; unavailable measurements stay unavailable.",
+        "de": "Beobachtete native Analytics-Daten; nicht messbare Werte bleiben als solche erkennbar."
+      },
+      "translationKey": "widget.analytics.pages",
+      "icon": "list",
+      "dashboards": [
+        "orbit.home",
+        "analytics.overview"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 6,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": true,
+      "periods": [
+        "1d",
+        "7d",
+        "28d",
+        "90d",
+        "custom"
+      ],
+      "variants": [],
+      "metrics": [],
+      "refreshIntervals": [
+        0,
+        300,
+        900
+      ],
+      "routeKey": "analytics-dashboard",
+      "dataSource": "Orbit Native Analytics / definition v1",
+      "renderer": "analytics.pages",
+      "refresh": "resource",
+      "version": 2,
+      "status": "active",
+      "permission": "analytics.read",
+      "defaultConfig": {
+        "period": "28d"
+      },
+      "resourceSelector": {
+        "path": "/projects/{projectId}/analytics/sites",
+        "label": {
+          "en": "Website or app",
+          "de": "Website oder App"
+        }
+      },
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "module",
+        "minimumRole": "viewer",
+        "permission": "analytics.read",
+        "feature": null,
+        "erpTarget": null
+      }
+    },
+    {
+      "id": "analytics.sources",
+      "module": "analytics",
+      "category": "list",
+      "title": {
+        "en": "Visitor sources",
+        "de": "Besucherquellen"
+      },
+      "description": {
+        "en": "Observed native Analytics facts; unavailable measurements stay unavailable.",
+        "de": "Beobachtete native Analytics-Daten; nicht messbare Werte bleiben als solche erkennbar."
+      },
+      "translationKey": "widget.analytics.sources",
+      "icon": "list",
+      "dashboards": [
+        "orbit.home",
+        "analytics.overview"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 6,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": true,
+      "periods": [
+        "1d",
+        "7d",
+        "28d",
+        "90d",
+        "custom"
+      ],
+      "variants": [],
+      "metrics": [],
+      "refreshIntervals": [
+        0,
+        300,
+        900
+      ],
+      "routeKey": "analytics-dashboard",
+      "dataSource": "Orbit Native Analytics / definition v1",
+      "renderer": "analytics.sources",
+      "refresh": "resource",
+      "version": 2,
+      "status": "active",
+      "permission": "analytics.read",
+      "defaultConfig": {
+        "period": "28d"
+      },
+      "resourceSelector": {
+        "path": "/projects/{projectId}/analytics/sites",
+        "label": {
+          "en": "Website or app",
+          "de": "Website oder App"
+        }
+      },
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "module",
+        "minimumRole": "viewer",
+        "permission": "analytics.read",
+        "feature": null,
+        "erpTarget": null
+      }
+    },
+    {
+      "id": "analytics.countries",
+      "module": "analytics",
+      "category": "list",
+      "title": {
+        "en": "Countries",
+        "de": "Länder"
+      },
+      "description": {
+        "en": "Observed native Analytics facts; unavailable measurements stay unavailable.",
+        "de": "Beobachtete native Analytics-Daten; nicht messbare Werte bleiben als solche erkennbar."
+      },
+      "translationKey": "widget.analytics.countries",
+      "icon": "list",
+      "dashboards": [
+        "orbit.home",
+        "analytics.overview"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 6,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": true,
+      "periods": [
+        "1d",
+        "7d",
+        "28d",
+        "90d",
+        "custom"
+      ],
+      "variants": [],
+      "metrics": [],
+      "refreshIntervals": [
+        0,
+        300,
+        900
+      ],
+      "routeKey": "analytics-dashboard",
+      "dataSource": "Orbit Native Analytics / definition v1",
+      "renderer": "analytics.countries",
+      "refresh": "resource",
+      "version": 2,
+      "status": "active",
+      "permission": "analytics.read",
+      "defaultConfig": {
+        "period": "28d"
+      },
+      "resourceSelector": {
+        "path": "/projects/{projectId}/analytics/sites",
+        "label": {
+          "en": "Website or app",
+          "de": "Website oder App"
+        }
+      },
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "module",
+        "minimumRole": "viewer",
+        "permission": "analytics.read",
+        "feature": null,
+        "erpTarget": null
+      }
+    },
+    {
+      "id": "analytics.devices",
+      "module": "analytics",
+      "category": "list",
+      "title": {
+        "en": "Devices",
+        "de": "Geräte"
+      },
+      "description": {
+        "en": "Observed native Analytics facts; unavailable measurements stay unavailable.",
+        "de": "Beobachtete native Analytics-Daten; nicht messbare Werte bleiben als solche erkennbar."
+      },
+      "translationKey": "widget.analytics.devices",
+      "icon": "list",
+      "dashboards": [
+        "orbit.home",
+        "analytics.overview"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 6,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": true,
+      "periods": [
+        "1d",
+        "7d",
+        "28d",
+        "90d",
+        "custom"
+      ],
+      "variants": [],
+      "metrics": [],
+      "refreshIntervals": [
+        0,
+        300,
+        900
+      ],
+      "routeKey": "analytics-dashboard",
+      "dataSource": "Orbit Native Analytics / definition v1",
+      "renderer": "analytics.devices",
+      "refresh": "resource",
+      "version": 2,
+      "status": "active",
+      "permission": "analytics.read",
+      "defaultConfig": {
+        "period": "28d"
+      },
+      "resourceSelector": {
+        "path": "/projects/{projectId}/analytics/sites",
+        "label": {
+          "en": "Website or app",
+          "de": "Website oder App"
+        }
+      },
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "module",
+        "minimumRole": "viewer",
+        "permission": "analytics.read",
+        "feature": null,
+        "erpTarget": null
+      }
+    },
+    {
+      "id": "analytics.conversions",
+      "module": "analytics",
+      "category": "kpi",
+      "title": {
+        "en": "Conversions",
+        "de": "Conversions"
+      },
+      "description": {
+        "en": "Observed native Analytics facts; unavailable measurements stay unavailable.",
+        "de": "Beobachtete native Analytics-Daten; nicht messbare Werte bleiben als solche erkennbar."
+      },
+      "translationKey": "widget.analytics.conversions",
+      "icon": "kpi",
+      "dashboards": [
+        "orbit.home",
+        "analytics.overview"
+      ],
+      "widths": [
+        3,
+        4,
+        6,
+        8,
+        9,
+        12
+      ],
+      "defaultWidth": 3,
+      "heights": [
+        "compact",
+        "tall"
+      ],
+      "defaultHeight": "compact",
+      "repeatable": true,
+      "periods": [
+        "1d",
+        "7d",
+        "28d",
+        "90d",
+        "custom"
+      ],
+      "variants": [],
+      "metrics": [],
+      "refreshIntervals": [
+        0,
+        300,
+        900
+      ],
+      "routeKey": "analytics-dashboard",
+      "dataSource": "Orbit Native Analytics / definition v1",
+      "renderer": "analytics.conversions",
+      "refresh": "resource",
+      "version": 2,
+      "status": "active",
+      "permission": "analytics.read",
+      "defaultConfig": {
+        "period": "28d"
+      },
+      "resourceSelector": {
+        "path": "/projects/{projectId}/analytics/sites",
+        "label": {
+          "en": "Website or app",
+          "de": "Website oder App"
+        }
+      },
+      "globalPlacement": true,
+      "authorization": {
+        "entitlement": "module",
+        "minimumRole": "viewer",
+        "permission": "analytics.read",
+        "feature": null,
+        "erpTarget": null
+      }
+    },
     {
       "id": "seo.organic-performance",
       "module": "seo",

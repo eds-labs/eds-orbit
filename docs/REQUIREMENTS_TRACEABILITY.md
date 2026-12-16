@@ -1278,3 +1278,17 @@ competitive research, topic grouping, inventory and recommendations to the
 | Consent browser SDK and authenticated server events | SDK, collector | SDK, HTTP/auth and actual browser tests | PASS_LOCAL |
 | Operating lifecycle | independent Compose/image, worker/maintenance, monitor probe | local load, dump/restore, image smoke | PASS_LOCAL; production receiver/rollout separately gated |
 | Analytics engine/integrations/migration | AP02–AP04 | [plan](plans/orbit-analytics/README.md) | NEXT |
+
+
+## Native Analytics AP02 (local, 2026-12-16)
+
+| Requirement | Implementation | Evidence | Status |
+|---|---|---|---|
+| Exact metrics and flexible time comparisons | independent reporting SQL, metric definition v1 | real-role SQL DST/leap/range-unique fixtures | PASS_LOCAL |
+| Late events and repeatable hour/day aggregates | durable derived queue and bounded recomputation | failure/restart/replay/timezone fixtures | PASS_LOCAL |
+| Geography without invented identity/location | authenticated consented coarse backend codes; unknown coverage | collector and SQL negative/partial tests | PASS_LOCAL |
+| Native UI, realtime and quality | module reports and11widgets | 9UIunit/4report-browser scenarios,6viewport widths | PASS_LOCAL |
+| Studio tables/layouts/site/date settings | analytics.report and analytics.overview registries | 31shared tests, API Studio authorization and browser layouts | PASS_LOCAL |
+| Existing Matomo/tenancy/queue behavior | existing owning modules preserved | 44regressions plus7access-matrix tests | PASS_LOCAL |
+
+See [AP02](plans/orbit-analytics/AP02.md) and [validation](plans/orbit-analytics/VALIDATION.md). No deployment, primary-provider activation or seven-day comparison is claimed.

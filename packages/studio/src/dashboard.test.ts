@@ -9,6 +9,7 @@ import {
   migrateHomeDashboard,
   standardDashboardLayout,
   seoDashboardWidgetIds,
+  analyticsDashboardWidgetIds,
   validateDashboardLayout,
 } from "./dashboard.ts";
 
@@ -140,5 +141,82 @@ describe("Studio dashboard contract", () => {
         settings,
       ),
     ).toEqual({});
+  });
+});
+
+describe("Analytics dashboard configuration", () => {
+  it("keeps licensed analytics widgets optional on Home and allows repeated site widgets", () => {
+    expect(analyticsDashboardWidgetIds).toHaveLength(11);
+    const home = standardDashboardLayout("orbit.home");
+    expect(
+      home.sections[0]!.widgets.some((entry) =>
+        entry.widgetId.startsWith("analytics."),
+      ),
+    ).toBe(false);
+    const definition = getDashboardWidget("analytics.visitors")!;
+    expect(definition.permission).toBe("analytics.read");
+    expect(definition.resourceSelector?.path).toBe(
+      "/projects/{projectId}/analytics/sites",
+    );
+    home.sections[0]!.widgets.push(
+      createDashboardInstance(definition, "site-a"),
+      createDashboardInstance(definition, "site-b"),
+    );
+    expect(validateDashboardLayout("orbit.home", home).ok).toBe(true);
+  });
+  it("validates exact custom date ranges and rejects unsupported site selection", () => {
+    const layout = standardDashboardLayout("analytics.overview");
+    const entry = layout.sections[0]!.widgets[0]!;
+    entry.config = {
+      siteId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      filterMode: "own",
+      period: "custom",
+      startDate: "2024-01-01",
+      endDate: "2024-12-31",
+    };
+    expect(validateDashboardLayout(layout.dashboardId, layout).ok).toBe(true);
+    entry.config.endDate = "2025-01-01";
+    expect(validateDashboardLayout(layout.dashboardId, layout).ok).toBe(false);
+    entry.config.endDate = "2024-02-30";
+    expect(validateDashboardLayout(layout.dashboardId, layout).ok).toBe(false);
+    entry.config.endDate = "2023-12-31";
+    expect(validateDashboardLayout(layout.dashboardId, layout).ok).toBe(false);
+    delete entry.config.endDate;
+    expect(validateDashboardLayout(layout.dashboardId, layout).ok).toBe(false);
+    const legacy = standardDashboardLayout("marketing.overview");
+    legacy.sections[0]!.widgets[0]!.config.siteId =
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    expect(validateDashboardLayout(legacy.dashboardId, legacy).ok).toBe(false);
+  });
+  it("inherits custom dates only when supported and retains own site/range", () => {
+    const entry = createDashboardInstance(
+      getDashboardWidget("analytics.trend")!,
+      "trend",
+    );
+    const filters = {
+      period: "custom",
+      startDate: "2026-03-29",
+      endDate: "2026-03-30",
+    } as const;
+    expect(dashboardWidgetFilters(entry, filters)).toEqual(filters);
+    entry.config = { filterMode: "own", period: "7d" };
+    expect(dashboardWidgetFilters(entry, filters)).toEqual({ period: "7d" });
+    const legacy = createDashboardInstance(
+      getDashboardWidget("marketing.matomo")!,
+      "legacy",
+    );
+    expect(dashboardWidgetFilters(legacy, filters)).toEqual({});
+  });
+  it("limits 30 second refresh to the realtime widget", () => {
+    const layout = standardDashboardLayout("analytics.overview");
+    const widgets = layout.sections[0]!.widgets;
+    widgets.find(
+      (entry) => entry.widgetId === "analytics.active",
+    )!.config.refreshSeconds = 30;
+    expect(validateDashboardLayout(layout.dashboardId, layout).ok).toBe(true);
+    widgets.find(
+      (entry) => entry.widgetId === "analytics.visitors",
+    )!.config.refreshSeconds = 30;
+    expect(validateDashboardLayout(layout.dashboardId, layout).ok).toBe(false);
   });
 });

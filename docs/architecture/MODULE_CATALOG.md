@@ -28,6 +28,7 @@ for route validation and contributed views.
 | quality | work/operations/quality | WorkInstructionRevision, WorkQualityCheck, WorkQualityMeasure | people-operations |
 | work | initiatives, milestones, tasks, personal capture, project allocation time, PM | WorkInitiative/Milestone/TaskCounter/CountChange/TimeEntry/Task/ChecklistItem/TaskDependency/Comment/Attachment/TaskWatcher/Event/PmState/PlanProposal/PmFinding/PmReport/CodingRun/Handoff | projects-collaboration |
 | collaboration | work meetings, team-chat | WorkMeetingSeries, WorkMeetingSession, WorkMeetingDecision, WorkChatRoom, WorkChatMessage | projects-collaboration |
+| analytics | native Analytics manifest/contributions; independent collector and PostgreSQL store | opt-in separately licensed site administration, ingestion and reporting; [implementation guide](../ANALYTICS.md) | marketing-communication |
 | marketing | existing marketing manifest/contributions | campaigns, content workflow, brand/media assets, analytics; reuse existing ownership | marketing-communication |
 | social | existing social manifest/contributions | provider accounts, native publishing/scheduling | marketing-communication |
 | ads | existing ads manifest/contributions | ad accounts/provider infrastructure; planned placeholders must not appear in menus | marketing-communication |

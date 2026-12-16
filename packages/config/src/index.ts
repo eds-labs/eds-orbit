@@ -312,6 +312,7 @@ const baseConfigSchema = z.object({
   ORBIT_CMS: z.enum(["false", "true"]).default("false"),
   // SEO is available only by installation and project opt-in.
   ORBIT_ANALYTICS: z.enum(["false", "true"]).default("false"),
+  ANALYTICS_REPORT_DATABASE_URL: unset(z.string().url().optional()),
   ANALYTICS_PROVISION_DATABASE_URL: unset(z.string().url().optional()),
   ANALYTICS_PUBLIC_COLLECTOR_URL: unset(z.string().url().optional()),
   ANALYTICS_PUBLIC_SDK_URL: unset(z.string().url().optional()),

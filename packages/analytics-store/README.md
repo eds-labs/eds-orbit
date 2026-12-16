@@ -27,7 +27,7 @@ Core authorization, license checks and durable configuration delivery remain the
 
 Accepted timestamps are at most seven days late / five minutes future. Dedupe uses workspace/project/site/event ID independent of time partitions; changing content under a repeated ID does not overwrite the original event. `processBatch`/`processPending` claim 60-second SKIP LOCKED leases, atomically insert events and delete inbox records, recover expired leases, exponentially retry transient failures and quarantine invalid payloads or ten failed attempts. No raw payload is logged.
 
-The schema provides sites, private credentials, inbox, dedupe, partitioned events, explicit visitor IDs, sessions, campaigns, goals, conversions, hourly/daily aggregates and provider import checkpoints. Source, metric definition version, watermark and completeness are explicit aggregate fields. Metrics computation and conversion/funnel behavior belong to later APs; the schema does not claim their implementation. No fingerprint-derived visitor identity exists.
+The schema provides sites, private credentials, inbox, dedupe, partitioned events, explicit visitor IDs, sessions, campaigns, goals, conversions, hourly/daily aggregates and provider import checkpoints. Source, metric definition version, watermark and completeness are explicit aggregate fields. AP02 implements raw SQL reports and asynchronous derived identities/campaigns/hourly/daily aggregates. Conversion/funnel behavior remains AP03. See `docs/plans/orbit-analytics/METRICS.md` for the versioned definitions. No fingerprint-derived visitor identity exists.
 
 ## Retention and partitions
 
@@ -35,7 +35,7 @@ The schema provides sites, private credentials, inbox, dedupe, partitioned event
 
 `maintainAnalyticsPartitions(adminUrl,{month?:'YYYY-MM',batchSize?:number})` creates one UTC monthly partition. Default month is current UTC month +2; bootstrap covers previous/current/next two months. Parent reads retain every event throughout maintenance. A fallback month with at most batchSize rows is moved and attached atomically. If more rows exist, returns `{moved:0,attached:false,requiresMaintenanceWindow:true}` without moving data; alert and perform an approved larger maintenance window. Maximum batch is 10,000, statement timeout 10 seconds, lock timeout 2 seconds. A default partition prevents capture loss if maintenance is delayed. Runtime roles receive no direct child grants.
 
-`metrics()` returns numeric pending/quarantined/stale-active-site counts (`expiredSites` retains its compatibility field name) and nullable oldest-pending age seconds. `health()` requires migration 003’s suspension projection and checks required schema and effective runtime access. Monitoring endpoint authentication, scheduling and alarms are owned by the independent service deployment.
+`metrics()` returns numeric pending/quarantined/stale-active-site counts (`expiredSites` retains its compatibility field name) and nullable oldest-pending age seconds. `health()` requires migration 004’s reporting/dirty-work schema and migration 003’s suspension projection and checks required schema and effective runtime access. Monitoring endpoint authentication, scheduling and alarms are owned by the independent service deployment.
 
 ## Validation
 
@@ -48,3 +48,11 @@ Independent config loads only worktree `.runtime/test.env`. Real DB tests refuse
 Tests cover actual HTTP→DB durable acknowledgement/sanitization/replay, tenant isolation, absent scope, forged writes, connection restart, lease recovery, SQL failure/retry, quarantine, configuration concurrency versions, atomic credential rotation rollback, scope-bound authentication, capture after a two-day stale refresh deadline, explicit suspension/rejection and authorized resume, disabled-site bounded retention, model RLS and partition maintenance parent-count invariance. Process-level outage, deployment load and backup/restore evidence is maintained by the collector operations tests/runbook.
 
 Rollback: stop collector/worker and disable native module; preserve this database and existing Matomo behavior. Schema changes are additive; use forward fixes. Never drop production statistics as a code rollback.
+
+## AP02 reports and materialization
+
+`readReport(scope,input)` supports 1–366 inclusive local dates, optional timezone/comparison, exact filters and bounded row pagination. `readRealtime(scope)` returns the last five minutes. SQL counts/deduplicates the complete selected range in a read-only repeatable-read RLS transaction. No summing daily unique visitors. Unknown identity/geography and unsupported conversions stay explicit; see the metric definitions document for all denominators.
+
+Raw insertion transactionally records dirty event-instants/identities. At most 300 due marker rows are coalesced after each processing batch. Materialization failure never quarantines accepted raw events; dirty work backs off and remains discoverable when the inbox is empty. `metrics()` includes `derivedPending` and nullable `derivedOldestAgeSeconds`; report quality includes `AGGREGATES_PENDING`. The worker resolves dirty UTC instants using current site timezone, and aggregate keys retain timezone. `rebuildAggregates` offers an explicit idempotent bounded repair path. Reporting reads raw observed data while caches catch up.
+
+Authenticated server publishers may supply optional coarse `geography` with assigned ISO country/region and `source:server`. The store rejects browser provenance, invalid country codes and mismatched region prefixes. No provider, raw IP or language inference is introduced.

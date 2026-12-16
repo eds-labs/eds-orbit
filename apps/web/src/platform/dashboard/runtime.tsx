@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Button, Loading } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { api, ApiError, post, put, useMutation, useResource } from "@/lib/api";
+import { dashboardDesignerText } from "../studio/dashboard-designer-text";
 import { WidgetBoundary } from "@/platform/ui/widget-boundary";
 import { widgetText } from "@/platform/shell/home-widget-text";
 import { useShell } from "@/platform/shell/shell-context";
@@ -273,9 +274,11 @@ function PersonalDashboard({
 export function DashboardSurface({
   dashboardId,
   ownHeading = false,
+  externalFilters,
 }: {
   dashboardId: string;
   ownHeading?: boolean;
+  externalFilters?: DashboardFilters;
 }) {
   const { project, identity, locale, revision } = useWorkspace();
   const { features, modules } = useShell();
@@ -372,14 +375,18 @@ export function DashboardSurface({
       });
     });
   }
-  const filters = { ...state.layout.filters, ...overrides };
+  const filters = externalFilters ?? { ...state.layout.filters, ...overrides };
   const inheriting = state.layout.sections.flatMap((group) =>
     group.widgets.flatMap(({ widgetId, config }) => {
       const widget = available.has(widgetId) && getDashboardWidget(widgetId);
       return widget && config.filterMode !== "own" ? [widget] : [];
     }),
   );
-  const hasPeriod = inheriting.some(({ periods }) => periods.length > 0);
+  const availablePeriods = [
+    ...new Set(inheriting.flatMap(({ periods }) => periods)),
+  ];
+  const periodText = dashboardDesignerText(locale).periods;
+  const hasPeriod = availablePeriods.length > 0;
   const hasMetric = inheriting.some(({ metrics }) => metrics.length > 0);
   const homePosting =
     dashboardId !== "orbit.home" &&
@@ -439,67 +446,91 @@ export function DashboardSurface({
         />
       ) : (
         <>
-          {(hasPeriod || hasMetric) && definition.filters && (
-            <div
-              className={styles.toolbar}
-              aria-label={de ? "Dashboard-Filter" : "Dashboard filters"}
-            >
-              {hasPeriod && (
-                <label>
-                  {de ? "Zeitraum" : "Period"}{" "}
-                  <select
-                    className="input"
-                    value={filters.period ?? ""}
-                    onChange={(event) => {
-                      const value = event.target.value;
-                      setOverrides((old) => ({
-                        ...old,
-                        period:
-                          value === "7d" || value === "28d" ? value : undefined,
-                      }));
-                    }}
-                  >
-                    <option value="">
-                      {de ? "Widget-Standard" : "Widget default"}
-                    </option>
-                    <option value="7d">
-                      {de ? "Letzte 7 Tage" : "Last 7 days"}
-                    </option>
-                    <option value="28d">
-                      {de ? "Letzte 28 Tage" : "Last 28 days"}
-                    </option>
-                  </select>
-                </label>
-              )}
-              {hasMetric && (
-                <label>
-                  {de ? "Kennzahl" : "Metric"}{" "}
-                  <select
-                    className="input"
-                    value={filters.metric ?? ""}
-                    onChange={(event) => {
-                      const value = event.target.value;
-                      setOverrides((old) => ({
-                        ...old,
-                        metric:
-                          value === "visits" || value === "pageviews"
-                            ? value
-                            : undefined,
-                      }));
-                    }}
-                  >
-                    <option value="">
-                      {de ? "Widget-Standard" : "Widget default"}
-                    </option>
-                    <option value="visits">{de ? "Besuche" : "Visits"}</option>
-                    <option value="pageviews">
-                      {de ? "Seitenaufrufe" : "Page views"}
-                    </option>
-                  </select>
-                </label>
-              )}
-            </div>
-          )}
+          {externalFilters === undefined &&
+            (hasPeriod || hasMetric) &&
+            definition.filters && (
+              <div
+                className={styles.toolbar}
+                aria-label={de ? "Dashboard-Filter" : "Dashboard filters"}
+              >
+                {hasPeriod && (
+                  <label>
+                    {de ? "Zeitraum" : "Period"}{" "}
+                    <select
+                      className="input"
+                      value={filters.period ?? ""}
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        setOverrides((old) => ({
+                          ...old,
+                          period: availablePeriods.find(
+                            (period) => period === value,
+                          ),
+                          startDate:
+                            value === "custom" ? old.startDate : undefined,
+                          endDate: value === "custom" ? old.endDate : undefined,
+                        }));
+                      }}
+                    >
+                      <option value="">
+                        {de ? "Widget-Standard" : "Widget default"}
+                      </option>
+                      {availablePeriods.map((period) => (
+                        <option value={period} key={period}>
+                          {periodText[period]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {filters.period === "custom" &&
+                  (["startDate", "endDate"] as const).map((field) => (
+                    <label key={field}>
+                      {dashboardDesignerText(locale)[field]}{" "}
+                      <input
+                        type="date"
+                        className="input"
+                        value={filters[field] ?? ""}
+                        onChange={(event) =>
+                          setOverrides((old) => ({
+                            ...old,
+                            [field]: event.target.value || undefined,
+                          }))
+                        }
+                      />
+                    </label>
+                  ))}
+                {hasMetric && (
+                  <label>
+                    {de ? "Kennzahl" : "Metric"}{" "}
+                    <select
+                      className="input"
+                      value={filters.metric ?? ""}
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        setOverrides((old) => ({
+                          ...old,
+                          metric:
+                            value === "visits" || value === "pageviews"
+                              ? value
+                              : undefined,
+                        }));
+                      }}
+                    >
+                      <option value="">
+                        {de ? "Widget-Standard" : "Widget default"}
+                      </option>
+                      <option value="visits">
+                        {de ? "Besuche" : "Visits"}
+                      </option>
+                      <option value="pageviews">
+                        {de ? "Seitenaufrufe" : "Page views"}
+                      </option>
+                    </select>
+                  </label>
+                )}
+              </div>
+            )}
           {mutation.error && <Alert kind="error">{mutation.error}</Alert>}
           {mutation.success && (
             <Alert>
@@ -541,9 +572,11 @@ export function DashboardSurface({
 export function StandardDashboardGrid({
   dashboardId,
   available,
+  externalFilters,
 }: {
   dashboardId: string;
   available: ReadonlySet<string>;
+  externalFilters?: DashboardFilters;
 }) {
   const { identity, project, revision } = useWorkspace();
   const definition = getDashboard(dashboardId);
@@ -562,7 +595,7 @@ export function StandardDashboardGrid({
         <DashboardSectionRuntime
           key={group.id}
           group={group}
-          filters={layout.filters}
+          filters={externalFilters ?? layout.filters}
           available={available}
           requests={requests}
         />

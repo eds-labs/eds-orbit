@@ -47,6 +47,19 @@ it("signals healthy, backlog/quarantine and unreachable monitoring without leaki
     expect(alert.code).toBe(2);
     expect(alert.output).toContain("PROCESSING_LAG");
     expect(alert.output).not.toContain(token);
+    queue = {
+      pending: 0,
+      quarantined: 0,
+      expiredSites: 0,
+      oldestPendingAgeSeconds: null,
+      derivedPending: 2,
+      derivedOldestAgeSeconds: 120,
+    };
+    const derived = await run();
+    expect(derived.code).toBe(2);
+    expect(derived.output).toContain("AGGREGATION_LAG");
+    queue = {};
+    expect((await run()).code).toBe(1);
     queue = null;
     expect((await run()).code).toBe(1);
   } finally {

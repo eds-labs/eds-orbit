@@ -1,3 +1,4 @@
+import { analyticsReportRoutes } from "./report-routes.ts";
 import { z } from "zod";
 import { scoped } from "../../../../../packages/db/src/index.ts";
 import { loadConfig } from "../../../../../packages/config/src/index.ts";
@@ -19,7 +20,9 @@ import {
 const BASE = "/api/projects/:projectId/analytics";
 const project = z.object({ projectId: z.uuid() });
 const siteParams = project.extend({ siteId: z.uuid() });
-export const analyticsRoutes: RoutesContribution = ({ app, auth }) => {
+export const analyticsRoutes: RoutesContribution = (context) => {
+  analyticsReportRoutes(context);
+  const { app, auth } = context;
   const getScope = (req: Parameters<typeof scopeFor>[1], write = false) =>
     scopeFor(
       auth,

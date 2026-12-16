@@ -161,7 +161,7 @@ test("manages synthetic sites, credentials and responsive native shell", async (
   page,
 }) => {
   const { requests } = await fixture(page);
-  await page.goto(`/p/${projectId}/analytics`);
+  await page.goto(`/p/${projectId}/analytics/sites`);
   await expect(
     page.getByRole("heading", { level: 1, name: "Websites und Apps" }),
   ).toBeVisible();
@@ -300,7 +300,7 @@ test("shows an overdue configuration warning and pending disable without claimin
 }) => {
   await fixture(page, { stale: true, enabled: false });
   await page.setViewportSize({ width: 390, height: 900 });
-  await page.goto(`/p/${projectId}/analytics`);
+  await page.goto(`/p/${projectId}/analytics/sites`);
   await expect(
     page.getByText("Konfigurationsprüfung überfällig", { exact: true }),
   ).toBeVisible();

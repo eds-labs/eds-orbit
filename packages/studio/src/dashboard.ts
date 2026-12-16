@@ -5,10 +5,10 @@ export const MAX_DASHBOARD_SECTIONS = 24;
 export const dashboardWidths = [3, 4, 6, 8, 9, 12] as const;
 const widths = z.literal(dashboardWidths);
 const heights = z.enum(["compact", "tall"]);
-const periods = z.enum(["7d", "28d"]);
+const periods = z.enum(["1d", "7d", "28d", "90d", "custom"]);
 const variants = z.enum(["line", "bar"]);
 const metrics = z.enum(["visits", "pageviews"]);
-const refreshIntervals = z.literal([0, 300, 900]);
+const refreshIntervals = z.literal([0, 30, 300, 900]);
 const stableId = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,127}$/);
 const title = z.string().trim().max(120);
 
@@ -20,8 +20,13 @@ const widgetConfig = z.strictObject({
   metric: metrics.optional(),
   filterMode: z.enum(["dashboard", "own"]).optional(),
   refreshSeconds: refreshIntervals.optional(),
+  siteId: z.uuid().optional(),
+  startDate: z.iso.date().optional(),
+  endDate: z.iso.date().optional(),
 });
 const dashboardFilters = z.strictObject({
+  startDate: z.iso.date().optional(),
+  endDate: z.iso.date().optional(),
   period: periods.optional(),
   metric: metrics.optional(),
 });
@@ -104,6 +109,7 @@ export type DashboardWidgetDefinition = Gate & {
   metrics: readonly z.infer<typeof metrics>[];
   refreshIntervals: readonly z.infer<typeof refreshIntervals>[];
   routeKey: string;
+  resourceSelector?: { path: string; label: Label };
   dashboardErpTargets?: Readonly<Record<string, string>>;
   dataSource: string;
   renderer: string;
@@ -143,6 +149,23 @@ function dashboard(
     responsiveColumns: [12, 6, 1],
   };
 }
+
+const analyticsWidgets = [
+  ["visitors", "kpi", "Visitors and sessions", "Besucher und Sitzungen"],
+  ["pageviews", "kpi", "Page views", "Seitenaufrufe"],
+  ["trend", "chart", "Visitor trend", "Besucherentwicklung"],
+  ["active", "kpi", "Active visitors", "Aktive Besucher"],
+  ["duration", "kpi", "Observed visit duration", "Beobachtete Besuchsdauer"],
+  ["bounce", "kpi", "Bounce rate", "Absprungrate"],
+  ["pages", "list", "Top pages", "Top-Seiten"],
+  ["sources", "list", "Visitor sources", "Besucherquellen"],
+  ["countries", "list", "Countries", "Länder"],
+  ["devices", "list", "Devices", "Geräte"],
+  ["conversions", "kpi", "Conversions", "Conversions"],
+] as const;
+export const analyticsDashboardWidgetIds = analyticsWidgets.map(
+  ([id]) => `analytics.${id}`,
+);
 
 const seoWidgets = [
   [
@@ -338,6 +361,19 @@ export const dashboardRegistry = [
     true,
   ),
   dashboard(
+    "analytics.overview",
+    "marketing",
+    "analytics-dashboard",
+    { en: "Analytics dashboard", de: "Analytics-Dashboard" },
+    {
+      en: "Native website and app measurement with source and completeness.",
+      de: "Native Website- und App-Messung mit Datenstand und Vollständigkeit.",
+    },
+    analyticsDashboardWidgetIds,
+    { module: "analytics", permission: "analytics.read" },
+    true,
+  ),
+  dashboard(
     "seo.overview",
     "marketing",
     "dashboard-seo",
@@ -457,6 +493,33 @@ function widget(
 }
 
 export const dashboardWidgetRegistry = [
+  ...analyticsWidgets.map(([id, category, en, de]) =>
+    widget(
+      `analytics.${id}`,
+      category,
+      { en, de },
+      {
+        en: "Observed native Analytics facts; unavailable measurements stay unavailable.",
+        de: "Beobachtete native Analytics-Daten; nicht messbare Werte bleiben als solche erkennbar.",
+      },
+      ["orbit.home", "analytics.overview"],
+      "analytics-dashboard",
+      "Orbit Native Analytics / definition v1",
+      {
+        permission: "analytics.read",
+        repeatable: true,
+        version: 2,
+        defaultWidth: category === "kpi" ? 3 : 6,
+        periods: ["1d", "7d", "28d", "90d", "custom"],
+        refreshIntervals: id === "active" ? [0, 30, 300, 900] : [0, 300, 900],
+        defaultConfig: { period: "28d" },
+        resourceSelector: {
+          path: "/projects/{projectId}/analytics/sites",
+          label: { en: "Website or app", de: "Website oder App" },
+        },
+      },
+    ),
+  ),
   ...seoWidgets.map(
     ([id, category, en, de, enDescription, deDescription, routeKey]) =>
       widget(
@@ -781,9 +844,13 @@ export function dashboardWidgetFilters(
   const own = instance.config.filterMode === "own";
   const period = (!own && filters.period) || instance.config.period;
   const metric = (!own && filters.metric) || instance.config.metric;
+  const dates = !own && filters.period === "custom" ? filters : instance.config;
   return {
     ...(period && definition?.periods.includes(period) ? { period } : {}),
     ...(metric && definition?.metrics.includes(metric) ? { metric } : {}),
+    ...(period === "custom" && definition?.periods.includes("custom")
+      ? { startDate: dates.startDate, endDate: dates.endDate }
+      : {}),
   };
 }
 
@@ -813,6 +880,27 @@ export function validateDashboardLayout(
     });
   if (!definition?.filters && Object.keys(layout.filters).length)
     issues.push({ path: "filters", message: "Dashboard filters unavailable" });
+  const checkDates = (
+    value: { period?: string; startDate?: string; endDate?: string },
+    path: string,
+  ) => {
+    if (value.period !== "custom") {
+      if (value.startDate || value.endDate)
+        issues.push({ path, message: "Dates require custom period" });
+      return;
+    }
+    if (
+      !value.startDate ||
+      !value.endDate ||
+      value.startDate > value.endDate ||
+      Date.parse(value.endDate) - Date.parse(value.startDate) > 365 * 86400000
+    )
+      issues.push({
+        path,
+        message: "Custom period requires an ordered range of at most 366 days",
+      });
+  };
+  checkDates(layout.filters, "filters");
   const sections = new Set<string>();
   const instances = new Set<string>();
   const used = new Set<string>();
@@ -845,6 +933,9 @@ export function validateDashboardLayout(
         return;
       }
       const { config } = entry;
+      checkDates(config, `${path}.config`);
+      if (config.siteId && !widget.resourceSelector)
+        issues.push({ path, message: "Resource selection unavailable" });
       if (
         !widget.widths.includes(entry.width) ||
         !widget.heights.includes(entry.height)

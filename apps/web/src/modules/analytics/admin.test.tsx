@@ -88,13 +88,13 @@ describe("analytics administration", () => {
     }
   });
   it("keeps native route keys separate from existing marketing analytics", () => {
-    expect(analyticsWeb.views.map((view) => view.key)).toEqual([
+    expect(analyticsWeb.views.filter(view => ["analytics-sites", "analytics-tracking", "analytics-privacy"].includes(view.key)).map((view) => view.key)).toEqual([
       "analytics-sites",
       "analytics-tracking",
       "analytics-privacy",
     ]);
-    expect(analyticsWeb.views.map((view) => view.path)).toEqual([
-      "",
+    expect(analyticsWeb.views.filter(view => ["analytics-sites", "analytics-tracking", "analytics-privacy"].includes(view.key)).map((view) => view.path)).toEqual([
+      "sites",
       "tracking",
       "privacy",
     ]);

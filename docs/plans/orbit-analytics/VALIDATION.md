@@ -1,3 +1,23 @@
+# Local validation — AP02 completion, 2026-12-16
+
+AP02 is locally accepted. Risk high; isolated local infrastructure only. No deployment, live collection, provider requests or provider switching.
+
+- `ORBIT_ANALYTICS_ACCEPTANCE=1 ORBIT_ANALYTICS_DB_TEST=1 pnpm test:analytics`: **8 files /77 tests passed**, no skipped acceptance. Real non-owner PostgreSQL roles verify exact reporting, scope separation, DST/leap/non-hour timezone boundaries, late/replayed events, derived failure/recovery, geography and null/zero coverage. Actual external browser capture, Core outage beyond configuration refresh deadline, process restarts, 1,000 events across 50 concurrent requests and pg_dump/restore passed; final exact count 1,002. Recorded 15,041ms includes processing and restore, not an HTTP latency SLA.
+- API: **14 AP02 tests plus 11 AP01 management regressions passed**. Separate report role, live pre/post-read authorization, disabled/entitlement/revoked binding and Studio runtime access covered.
+- Shared Studio/contracts/request loader: **31 tests passed**. Custom periods, dates, resource selection, legacy layouts and prior-project withholding covered.
+- Access matrix: **7 tests passed**; only two new read routes. Prior route values remain identical. RLS/queue/Matomo connector/summary: **44 tests passed**.
+- Native UI: **9 unit tests, 4 AP02 browser scenarios and 3 AP01 administration regressions passed**. DE/EN, six viewport widths, personal/Studio table layouts, own/inherited widget dates and scoped site selection. Browser APIs are synthetic fixtures; real SQL semantics are tested separately.
+- Full `pnpm lint`, `pnpm typecheck`, `pnpm build`, independent Docker image build and container liveness smoke passed. SDK remains 10,514 bytes uncompressed. Secret-pattern scan passed 5,101 candidate text files; bounded scan is not proof against every secret format. Import boundaries and diff checks passed.
+- OpenAPI/client regenerated; exactly two new paths, no existing path differences. Dashboard catalog regenerated and checked.
+
+Logs: `.runtime/analytics-ap02-{acceptance,api-tests,studio-tests,access,regression,collector,lint,typecheck-final,build,image-build,image-smoke,secrets}.log`. Screenshots and browser test scope are recorded in [UI inventory](REPOSITORY_UI.md). [Metric definitions](METRICS.md) are normative for native source v1.
+
+Independent review corrected per-event day rebuilding, UUID casing, page-only endpoints, non-hour timezone buckets and configuration-timezone races. Durable derived tasks isolate raw ingestion from materialization errors, survive restart with no inbox rows, and expose lag in quality/monitoring. Countries/regions accept consented authenticated backend facts; no geographic provider or inferred residence is enabled.
+
+AP03/AP04 remain subsequent gates. Production alarms, live consent rollout and seven complete FamilyPlan comparison days require the separately authorized deployment and real observation period.
+
+---
+
 # Local validation — AP01 completion, 2026-12-16
 
 Risk high; isolated local environment. No deployment, real provider requests or live collection. Current implementation supersedes the earlier infrastructure-only checkpoint below.

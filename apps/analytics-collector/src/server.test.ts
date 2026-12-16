@@ -170,10 +170,7 @@ describe("independent analytics collector", () => {
     });
   });
   it("rejects explicitly disabled or unknown site configurations", async () => {
-    for (const value of [
-      null,
-      { ...site, enabled: false },
-    ]) {
+    for (const value of [null, { ...site, enabled: false }]) {
       const { app, store } = await fixture();
       vi.mocked(store.lookupSite).mockResolvedValue(value);
       expect(
@@ -190,9 +187,21 @@ describe("independent analytics collector", () => {
     }
   });
   it("continues capture with last confirmed configuration after its refresh deadline", async () => {
-    const {app,store}=await fixture();
-    vi.mocked(store.lookupSite).mockResolvedValue({...site,validUntil:new Date(now.getTime()-3600000)});
-    expect((await app.inject({method:"POST",url:"/v1/events",headers,payload:batch})).statusCode).toBe(202);
+    const { app, store } = await fixture();
+    vi.mocked(store.lookupSite).mockResolvedValue({
+      ...site,
+      validUntil: new Date(now.getTime() - 3600000),
+    });
+    expect(
+      (
+        await app.inject({
+          method: "POST",
+          url: "/v1/events",
+          headers,
+          payload: batch,
+        })
+      ).statusCode,
+    ).toBe(202);
     expect(store.enqueue).toHaveBeenCalled();
   });
   it("returns retryable failure when durability fails and never exposes database errors", async () => {
@@ -380,5 +389,72 @@ describe("independent analytics collector", () => {
     expect(() =>
       collectorConfig({ ANALYTICS_DATABASE_URL: "secret-value" }),
     ).toThrow("ANALYTICS_COLLECTOR_CONFIG_INVALID");
+  });
+});
+
+describe("coarse server geography", () => {
+  it("rejects browser geography, mismatched regions and nonconsented enrichment", async () => {
+    const { app, store } = await fixture();
+    const geography = { country: "DE", region: "DE-BW" };
+    const browser = await app.inject({
+      method: "POST",
+      url: "/v1/events",
+      headers,
+      payload: { ...batch, events: [{ ...event, geography }] },
+    });
+    expect(browser.statusCode).toBe(403);
+    expect(store.enqueue).not.toHaveBeenCalled();
+    const invalid = await app.inject({
+      method: "POST",
+      url: "/v1/events",
+      headers,
+      payload: {
+        ...batch,
+        events: [{ ...event, geography: { country: "DE", region: "US-CA" } }],
+      },
+    });
+    expect(invalid.statusCode).toBe(400);
+    const serverStore = {
+      ...store,
+      authenticateServer: vi.fn(async () => ({
+        ...site,
+        consentRequired: false,
+      })),
+    };
+    const server = await buildCollector({ store: serverStore, now: () => now });
+    apps.push(server);
+    const response = await server.inject({
+      method: "POST",
+      url: "/v1/server-events",
+      headers: { authorization: `Bearer ${"s".repeat(43)}` },
+      payload: { ...batch, consent: false, events: [{ ...event, geography }] },
+    });
+    expect(response.statusCode).toBe(403);
+    expect(serverStore.enqueue).not.toHaveBeenCalled();
+  });
+  it("persists only authenticated consented coarse codes with server provenance", async () => {
+    const store: CollectorStore = {
+      lookupSite: async () => site,
+      authenticateServer: async () => site,
+      enqueue: vi.fn(async () => ({})),
+      health: async () => true,
+    };
+    const { app } = await fixture({ store });
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/server-events",
+      headers: { authorization: `Bearer ${"s".repeat(43)}` },
+      payload: {
+        ...batch,
+        events: [{ ...event, geography: { country: "DE", region: "DE-BW" } }],
+      },
+    });
+    expect(response.statusCode).toBe(202);
+    expect(store.enqueue).toHaveBeenCalledWith(site, [
+      expect.objectContaining({
+        source: "server",
+        geography: { country: "DE", region: "DE-BW", source: "server" },
+      }),
+    ]);
   });
 });

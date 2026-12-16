@@ -1108,6 +1108,69 @@ export const seoKeywordTable = registeredView(
   "keyword",
 );
 
+export const analyticsReportTable = registeredView(
+  {
+    id: "analytics.report",
+    viewKey: "analytics.report",
+    module: "analytics",
+    entity: "report",
+    label: text("Analytics · Auswertung", "Analytics · Report"),
+    adapterId: "analytics.report",
+    permission: "analytics.read",
+    writePermission: "analytics.manage",
+    rowSelection: "none",
+    actions: [],
+    pagination: { mode: "embedded", pageSize: 0, maxPageSize: 0 },
+    features: tableFeatures,
+    filters: [],
+  },
+  [
+    nativeColumn(
+      "label",
+      text("Dimension", "Dimension"),
+      identity,
+      "text",
+      "/features",
+      { defaultWidth: 280, protected: true },
+    ),
+    nativeColumn(
+      "pageviews",
+      text("Seitenaufrufe", "Page views"),
+      commercial,
+      "quantity",
+      120,
+    ),
+    nativeColumn(
+      "sessions",
+      text("Sitzungen", "Sessions"),
+      commercial,
+      "quantity",
+      85,
+    ),
+    nativeColumn(
+      "visitors",
+      text("Besucher", "Visitors"),
+      commercial,
+      "quantity",
+      72,
+    ),
+    nativeColumn(
+      "events",
+      text("Ereignisse", "Events"),
+      commercial,
+      "quantity",
+      140,
+    ),
+    nativeColumn(
+      "conversions",
+      text("Conversions", "Conversions"),
+      commercial,
+      "quantity",
+      4,
+    ),
+  ].map((entry) => ({ ...entry, defaultVisible: true, sortable: false })),
+);
+
 export const studioTableDefinitions = [
   articleListTable,
   partnerListTable,
@@ -1124,6 +1187,7 @@ export const studioTableDefinitions = [
   ...supplierStudioTables,
   articleStockTable,
   seoKeywordTable,
+  analyticsReportTable,
 ] as const;
 export const studioTableRegistry: ReadonlyMap<string, StudioTableDefinition> =
   new Map(

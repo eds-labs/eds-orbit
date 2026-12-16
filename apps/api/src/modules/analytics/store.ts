@@ -6,3 +6,10 @@ export function analyticsProvisionStore() {
   if (!url) throw new DomainError("ANALYTICS_STORE_UNCONFIGURED", 503);
   return createAnalyticsStore(url);
 }
+
+/** Reporting has its own read-only database role; never falls back to ingestion or provision credentials. */
+export function analyticsReportStore() {
+  const url = loadConfig().ANALYTICS_REPORT_DATABASE_URL;
+  if (!url) throw new DomainError("ANALYTICS_REPORT_STORE_UNCONFIGURED", 503);
+  return createAnalyticsStore(url);
+}

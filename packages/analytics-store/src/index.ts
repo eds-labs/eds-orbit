@@ -1,6 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { Pool, type PoolClient } from "pg";
 import { z } from "zod";
+import { isErpCountryCode } from "../../module-contracts/src/countries.ts";
+import { analyticsReporting } from "./reporting.ts";
+import {
+  stageDerived,
+  refreshDerived,
+  retryDerived,
+  rebuildDerived,
+} from "./aggregation.ts";
 
 export type AnalyticsScope = {
   workspaceId: string;
@@ -45,31 +53,59 @@ const label = z
   .string()
   .max(100)
   .regex(/^[\p{L}\p{N} _:.-]+$/u);
-export const sanitizedEventSchema = z.strictObject({
-  id: z.uuid(),
-  source: z.enum(["browser", "server"]).optional(),
-  device: z
-    .strictObject({
-      kind: z.enum(["desktop", "mobile", "tablet", "unknown"]),
-      browser: z.enum(["firefox", "edge", "chrome", "safari", "other"]),
-      os: z.enum(["windows", "macos", "linux", "android", "ios", "other"]),
-    })
-    .optional(),
-  occurredAt: z.iso.datetime(),
-  type: z.enum(["pageview", "event", "outbound"]),
-  url: cleanUrl,
-  referrer: cleanUrl.optional(),
-  name: label.optional(),
-  sessionId: z.uuid().optional(),
-  visitorId: z.uuid().optional(),
-  campaign: z
-    .strictObject({
-      source: label.optional(),
-      medium: label.optional(),
-      name: label.optional(),
-    })
-    .optional(),
-});
+export const analyticsGeographySchema = z
+  .strictObject({
+    country: z
+      .string()
+      .regex(/^[A-Z]{2}$/)
+      .refine(isErpCountryCode),
+    region: z
+      .string()
+      .regex(/^[A-Z]{2}-[A-Z0-9]{1,3}$/)
+      .optional(),
+    source: z.literal("server"),
+  })
+  .refine(
+    (v) => !v.region || v.region.startsWith(v.country + "-"),
+    "GEOGRAPHY_REGION_COUNTRY_MISMATCH",
+  );
+export const sanitizedEventSchema = z
+  .strictObject({
+    id: z.uuid().transform((v) => v.toLowerCase()),
+    source: z.enum(["browser", "server"]).optional(),
+    geography: analyticsGeographySchema.optional(),
+    device: z
+      .strictObject({
+        kind: z.enum(["desktop", "mobile", "tablet", "unknown"]),
+        browser: z.enum(["firefox", "edge", "chrome", "safari", "other"]),
+        os: z.enum(["windows", "macos", "linux", "android", "ios", "other"]),
+      })
+      .optional(),
+    occurredAt: z.iso.datetime(),
+    type: z.enum(["pageview", "event", "outbound"]),
+    url: cleanUrl,
+    referrer: cleanUrl.optional(),
+    name: label.optional(),
+    sessionId: z
+      .uuid()
+      .transform((v) => v.toLowerCase())
+      .optional(),
+    visitorId: z
+      .uuid()
+      .transform((v) => v.toLowerCase())
+      .optional(),
+    campaign: z
+      .strictObject({
+        source: label.optional(),
+        medium: label.optional(),
+        name: label.optional(),
+      })
+      .optional(),
+  })
+  .refine(
+    (v) => !v.geography || v.source === "server",
+    "GEOGRAPHY_REQUIRES_AUTHENTICATED_SERVER",
+  );
 export type SanitizedEvent = z.infer<typeof sanitizedEventSchema>;
 const scopeSchema = z.strictObject({
   workspaceId: z.uuid(),
@@ -156,6 +192,28 @@ export function createAnalyticsStore(connectionString: string) {
     s.projectId,
     s.siteId,
   ];
+  async function reportScoped<T>(
+    scope: AnalyticsScope,
+    fn: (c: PoolClient) => Promise<T>,
+  ): Promise<T> {
+    scopeSchema.parse(scope);
+    const c = await pool.connect();
+    try {
+      await c.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+      await c.query(
+        "SELECT set_config('app.workspace_id',$1,true),set_config('app.project_id',$2,true),set_config('app.site_id',$3,true)",
+        [scope.workspaceId, scope.projectId, scope.siteId],
+      );
+      const r = await fn(c);
+      await c.query("COMMIT");
+      return r;
+    } catch (e) {
+      await c.query("ROLLBACK");
+      throw e;
+    } finally {
+      c.release();
+    }
+  }
   async function projectScoped<T>(
     project: { workspaceId: string; projectId: string },
     fn: (c: PoolClient) => Promise<T>,
@@ -189,6 +247,7 @@ export function createAnalyticsStore(connectionString: string) {
       for (const [table, column] of [
         ["events", "received_at"],
         ["inbox", "received_at"],
+        ["derived_dirty", "dirty_at"],
         ["sessions", "last_seen_at"],
         ["visitors", "last_seen_at"],
         ["campaigns", "last_seen_at"],
@@ -237,7 +296,7 @@ export function createAnalyticsStore(connectionString: string) {
     for (const row of rows) {
       try {
         const event = sanitizedEventSchema.parse(row.payload);
-        if (event.id !== row.event_id)
+        if (event.id !== String(row.event_id).toLowerCase())
           throw new InvalidEventIdentity("ANALYTICS_EVENT_ID_MISMATCH");
         const committed = await scoped(scope, async (c) => {
           const owned = await c.query(
@@ -256,6 +315,7 @@ export function createAnalyticsStore(connectionString: string) {
               event,
             ],
           );
+          await stageDerived(c, scope, event);
           await c.query(
             "DELETE FROM analytics.inbox WHERE event_id=$1 AND lease_token=$2",
             [event.id, token],
@@ -281,10 +341,24 @@ export function createAnalyticsStore(connectionString: string) {
         );
       }
     }
+    // Derived failures are retryable independently and never roll back/quarantine accepted raw events.
+    try {
+      await scoped(scope, (c) => refreshDerived(c, scope));
+    } catch {
+      await scoped(scope, (c) => retryDerived(c));
+    }
     return { processed, failed };
   }
   return {
     scoped,
+    ...analyticsReporting(reportScoped),
+    async rebuildAggregates(
+      scope: AnalyticsScope,
+      startDate: string,
+      endDate: string,
+    ) {
+      return scoped(scope, (c) => rebuildDerived(c, scope, startDate, endDate));
+    },
     async lookupSite(trackingId: string): Promise<AnalyticsSite | null> {
       if (!/^[A-Za-z0-9_-]{16,128}$/.test(trackingId)) return null;
       const result = await pool.query(
@@ -372,11 +446,16 @@ export function createAnalyticsStore(connectionString: string) {
     async metrics() {
       const r = (await pool.query("SELECT * FROM analytics.monitor_status()"))
         .rows[0];
+      const derived = (
+        await pool.query("SELECT * FROM analytics.derived_monitor()")
+      ).rows[0];
       return {
         pending: Number(r.pending),
         quarantined: Number(r.quarantined),
         oldestPendingAgeSeconds: r.oldestPendingAgeSeconds as number | null,
         expiredSites: Number(r.expiredSites),
+        derivedPending: Number(derived.pending),
+        derivedOldestAgeSeconds: derived.oldestAgeSeconds as number | null,
       };
     },
     async listSites(project: { workspaceId: string; projectId: string }) {
@@ -568,7 +647,7 @@ export function createAnalyticsStore(connectionString: string) {
     async health() {
       try {
         const r = await pool.query(
-          "SELECT EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('analytics.sites') AND attname='suspended' AND NOT attisdropped) AND to_regclass('analytics.server_credentials') IS NOT NULL AND to_regclass('analytics.inbox') IS NOT NULL AND to_regclass('analytics.events') IS NOT NULL AND has_schema_privilege(current_user,'analytics','USAGE') AND (has_function_privilege(current_user,'analytics.lookup_site(text)','EXECUTE') OR has_function_privilege(current_user,'analytics.pending_scopes(integer)','EXECUTE') OR has_table_privilege(current_user,'analytics.events','SELECT')) AS ready",
+          "SELECT to_regprocedure('analytics.derived_monitor()') IS NOT NULL AND to_regclass('analytics.derived_dirty') IS NOT NULL AND to_regprocedure('analytics.acquisition_source(jsonb)') IS NOT NULL AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('analytics.sites') AND attname='suspended' AND NOT attisdropped) AND to_regclass('analytics.server_credentials') IS NOT NULL AND to_regclass('analytics.inbox') IS NOT NULL AND to_regclass('analytics.events') IS NOT NULL AND has_schema_privilege(current_user,'analytics','USAGE') AND (has_function_privilege(current_user,'analytics.lookup_site(text)','EXECUTE') OR has_function_privilege(current_user,'analytics.pending_scopes(integer)','EXECUTE') OR has_table_privilege(current_user,'analytics.events','SELECT')) AS ready",
         );
         return r.rows[0]?.ready === true;
       } catch {
@@ -583,3 +662,11 @@ export {
   migrateAnalyticsStore,
   maintainAnalyticsPartitions,
 } from "./maintenance.ts";
+
+export { reportInputSchema, comparisonPeriod } from "./reporting.ts";
+export type {
+  AnalyticsReportInput,
+  AnalyticsReportResult,
+  AnalyticsReportRow,
+  AnalyticsMetrics,
+} from "./reporting.ts";

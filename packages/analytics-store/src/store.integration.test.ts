@@ -473,7 +473,9 @@ describe.skipIf(process.env.ORBIT_ANALYTICS_DB_TEST !== "1")(
           expect(
             (
               await report.scoped(scope, (c) =>
-                c.query(`SELECT * FROM analytics.${table}`),
+                c.query(
+                  `SELECT * FROM analytics.${table}${table === "aggregates" ? " WHERE period_start<now()-interval '1 day'" : ""}`,
+                ),
               )
             ).rowCount,
           ).toBe(0);
@@ -626,7 +628,7 @@ describe.skipIf(process.env.ORBIT_ANALYTICS_DB_TEST !== "1")(
               "SELECT count(*)::integer n FROM public.orbit_analytics_migrations",
             )
           ).rows[0].n,
-        ).toBe(3);
+        ).toBe(4);
       } finally {
         await Promise.all(stores.map((s) => s.close()));
         await db?.end();

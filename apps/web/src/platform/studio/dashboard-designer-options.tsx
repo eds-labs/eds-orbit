@@ -9,6 +9,8 @@ import {
   Modal,
   Textarea,
 } from "@/components/ui/primitives";
+import { useResource } from "@/lib/api";
+import { useWorkspace } from "@/components/workspace-context";
 import type { Locale } from "@/lib/i18n";
 import {
   BUSINESS_AREAS,
@@ -68,6 +70,75 @@ export function DashboardSelect<T extends string | number>({
           </option>
         ))}
       </select>
+    </div>
+  );
+}
+
+function DashboardResourceSelector({
+  selector,
+  value,
+  disabled,
+  locale,
+  text,
+  onChange,
+}: {
+  selector: NonNullable<DashboardWidgetDefinition["resourceSelector"]>;
+  value?: string;
+  disabled: boolean;
+  locale: Locale;
+  text: DashboardDesignerText;
+  onChange: (value: string | undefined) => void;
+}) {
+  const { project } = useWorkspace();
+  const path = project
+    ? selector.path.replace("{projectId}", encodeURIComponent(project.id))
+    : null;
+  const resource = useResource<{ sites: { id: string; name: string }[] }>(path);
+  const sites = resource.path === path ? (resource.data?.sites ?? []) : [];
+  return (
+    <>
+      <DashboardSelect
+        label={selector.label[locale]}
+        value={value}
+        options={sites.map(({ id }) => id)}
+        optionLabel={(id) => sites.find((site) => site.id === id)?.name ?? id}
+        emptyLabel={text.selectResource}
+        disabled={disabled || resource.loading}
+        onChange={onChange}
+      />
+      {resource.errorPath === path && resource.error && (
+        <p role="alert">{text.resourceError}</p>
+      )}
+    </>
+  );
+}
+
+function DashboardDateRange({
+  value,
+  disabled,
+  text,
+  onChange,
+}: {
+  value: Pick<DashboardFilters, "startDate" | "endDate">;
+  disabled?: boolean;
+  text: DashboardDesignerText;
+  onChange: (key: "startDate" | "endDate", value: string | undefined) => void;
+}) {
+  const id = useId();
+  return (
+    <div className={styles.twoFields}>
+      {(["startDate", "endDate"] as const).map((key) => (
+        <div className={styles.field} key={key}>
+          <FieldLabel htmlFor={`${id}-${key}`}>{text[key]}</FieldLabel>
+          <Input
+            id={`${id}-${key}`}
+            type="date"
+            value={value[key] ?? ""}
+            disabled={disabled}
+            onChange={(event) => onChange(key, event.target.value || undefined)}
+          />
+        </div>
+      ))}
     </div>
   );
 }
@@ -296,6 +367,10 @@ export function DashboardProperties({
     const config = { ...placement.config };
     if (value === undefined) delete config[key];
     else config[key] = value;
+    if (key === "period" && value !== "custom") {
+      delete config.startDate;
+      delete config.endDate;
+    }
     onChange({ ...placement, config });
   }
 
@@ -382,6 +457,16 @@ export function DashboardProperties({
               onChange={(value) => changeConfig("variant", value)}
             />
           )}
+          {definition.resourceSelector && (
+            <DashboardResourceSelector
+              selector={definition.resourceSelector}
+              value={placement.config.siteId}
+              disabled={!configEnabled}
+              locale={locale}
+              text={text}
+              onChange={(value) => changeConfig("siteId", value)}
+            />
+          )}
           {supportedFilters && (
             <>
               <DashboardSelect
@@ -405,6 +490,16 @@ export function DashboardProperties({
                     !configEnabled || placement.config.filterMode !== "own"
                   }
                   onChange={(value) => changeConfig("period", value)}
+                />
+              )}
+              {placement.config.period === "custom" && (
+                <DashboardDateRange
+                  value={placement.config}
+                  disabled={
+                    !configEnabled || placement.config.filterMode !== "own"
+                  }
+                  text={text}
+                  onChange={changeConfig}
                 />
               )}
               {definition.metrics.length > 0 && (
@@ -431,7 +526,9 @@ export function DashboardProperties({
               optionLabel={(seconds) =>
                 seconds === 0
                   ? text.onRequest
-                  : `${seconds / 60} ${text.minutes}`
+                  : seconds < 60
+                    ? `${seconds} ${text.seconds}`
+                    : `${seconds / 60} ${text.minutes}`
               }
               disabled={!configEnabled}
               onChange={(value) => changeConfig("refreshSeconds", value)}
@@ -558,6 +655,10 @@ export function DashboardFilterOptions({
     const next = { ...filters };
     if (value === undefined) delete next[name];
     else next[name] = value;
+    if (name === "period" && value !== "custom") {
+      delete next.startDate;
+      delete next.endDate;
+    }
     onChange(next);
   }
   return (
@@ -587,6 +688,14 @@ export function DashboardFilterOptions({
           />
         )}
       </div>
+      {filters.period === "custom" && (
+        <DashboardDateRange
+          value={filters}
+          disabled={disabled}
+          text={text}
+          onChange={changeFilter}
+        />
+      )}
       <p>{text.inherits}</p>
     </fieldset>
   );

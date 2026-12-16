@@ -2,6 +2,7 @@ import Fastify from "fastify";
 import rateLimit from "@fastify/rate-limit";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
+import { analyticsGeographySchema } from "../../../packages/analytics-store/src/index.ts";
 import type {
   AnalyticsSite,
   SanitizedEvent,
@@ -32,6 +33,18 @@ const inputEvent = z.strictObject({
   name: label.optional(),
   sessionId: z.uuid().optional(),
   visitorId: z.uuid().optional(),
+  geography: z
+    .strictObject({
+      country: analyticsGeographySchema.shape.country,
+      region: z
+        .string()
+        .regex(/^[A-Z]{2}-[A-Z0-9]{1,3}$/)
+        .optional(),
+    })
+    .refine(
+      (value) => !value.region || value.region.startsWith(`${value.country}-`),
+    )
+    .optional(),
   device: z
     .strictObject({
       kind: z.enum(["desktop", "mobile", "tablet", "unknown"]),
@@ -241,7 +254,7 @@ export async function buildCollector(options: {
         if (
           !site ||
           !site.enabled ||
-              (!server && !site.allowedOrigins.includes(origin!))
+          (!server && !site.allowedOrigins.includes(origin!))
         )
           return reject(403, "SITE_UNAVAILABLE");
         if (!server && origin)
@@ -264,6 +277,10 @@ export async function buildCollector(options: {
               return reject(403, "EVENT_ORIGIN_REJECTED");
             if (event.type === "event" && !event.name)
               return reject(400, "EVENT_NAME_REQUIRED");
+            if (event.geography && !server)
+              return reject(403, "SERVER_GEOGRAPHY_REQUIRED");
+            if (event.geography && !parsed.data.consent)
+              return reject(403, "GEOGRAPHY_CONSENT_REQUIRED");
             // Identifier storage always requires explicit consent, including sites
             // that permit anonymous cookieless page/event counts.
             if ((event.sessionId || event.visitorId) && !parsed.data.consent)
@@ -281,6 +298,14 @@ export async function buildCollector(options: {
               ...(event.sessionId ? { sessionId: event.sessionId } : {}),
               ...(event.visitorId ? { visitorId: event.visitorId } : {}),
               ...(event.device ? { device: event.device } : {}),
+              ...(event.geography
+                ? {
+                    geography: {
+                      ...event.geography,
+                      source: "server" as const,
+                    },
+                  }
+                : {}),
               source: server ? "server" : "browser",
             });
           }
