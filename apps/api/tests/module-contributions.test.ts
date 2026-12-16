@@ -7,6 +7,7 @@ import {
   registeredAction,
   registeredActionNames,
   registeredActionType,
+  registeredActionTypeOwner,
   registeredChannelDirectories,
   registeredReadiness,
   registeredHooks,
@@ -21,6 +22,7 @@ import {
   registeredPeriodicTasks,
   registeredUserNotification,
   registeredRetention,
+  registeredRegistry,
   registeredRoutes,
   registeredRoutesByOwner,
   registeredAgentListings,
@@ -75,7 +77,7 @@ describe("module contributions", () => {
     ).toEqual(chatTools.map((t) => t.name));
   });
 
-  it("registers the four action types and every worker queue class once", () => {
+  it("registers the action types and every worker queue class with their expected authority", () => {
     for (const type of [
       "image.generate",
       "content_package.start",
@@ -84,6 +86,26 @@ describe("module contributions", () => {
     ])
       expect(registeredActionType(type)).toBeDefined();
     expect(registeredActionType("unknown.type")).toBeUndefined();
+    const salesApproval = "sales.discount_approval";
+    expect(registeredActionTypeOwner(salesApproval)).toBe("sales");
+    expect(registeredActionType(salesApproval)).toMatchObject({
+      deciderRole: "owner",
+      humanOnly: true,
+      requiresDecisionReason: true,
+      authorizationOnly: true,
+    });
+    expect(registeredActionType(salesApproval)?.mcpProposable).toBeUndefined();
+    for (const type of [
+      "sales.mcp.sales_order_draft_propose",
+      "sales.mcp.sales_delivery_propose",
+    ]) {
+      expect(registeredActionTypeOwner(type)).toBe("sales");
+      expect(registeredActionType(type)).toMatchObject({
+        approvalMode: "approval_required",
+        deciderRole: "owner",
+      });
+      expect(registeredActionType(type)?.mandate).toBeUndefined();
+    }
     expect([...registeredJobs().keys()].sort()).toEqual(
       [
         "agent",
@@ -121,6 +143,7 @@ describe("module contributions", () => {
         "purchasing_supplier_feed",
         "reconciliation",
         "reindex",
+        "sales_delivery_followup",
         "slack_notification",
         "seo_intelligence",
         "seo_keyword_research",
@@ -140,6 +163,13 @@ describe("module contributions", () => {
       ].sort(),
     );
     const jobs = registeredJobs();
+    expect(registeredJobOwner("sales_delivery_followup")).toBe("sales");
+    expect(jobs.get("sales_delivery_followup")).toMatchObject({
+      finalizeOnlyCurrentClaim: true,
+      onBlockedByPause: expect.any(Function),
+      onBlockedByModule: expect.any(Function),
+    });
+    expect(jobs.get("sales_delivery_followup")?.runWhilePaused).toBeUndefined();
     expect(jobs.get("publishing")?.concurrency).toBe(2);
     expect(jobs.get("telegram_notification")?.runWhilePaused).toBe(true);
     expect([
@@ -159,6 +189,14 @@ describe("module contributions", () => {
   });
 
   it("keeps internal and operational entity kinds out of project exports", () => {
+    const privateSalesKinds = [
+      "sales_document_dispatch",
+      "sales_milestone_billing_source",
+      "sales_recurring_period",
+      "sales_recurring_template",
+      "sales_xrechnung",
+    ];
+    const privateWorkKind = "work_milestone_billing_acceptance";
     expect([...unexportedKinds()].sort()).toEqual([
       "agent_failure_notices",
       // The personal space's own records (ADR 0022): settings, run steps, context.
@@ -197,15 +235,24 @@ describe("module contributions", () => {
       "personal_context",
       "proactive_state",
       "public_sessions",
+      ...privateSalesKinds,
       // MCP media idempotency receipts and one-time upload sessions (Social).
       "social_media_receipt",
       "social_media_upload",
       // Widget visitors (WP5.4): bound to sessions, never exported.
       "support_widget_sessions",
       "telegram_connections",
+      privateWorkKind,
       // Automation workflow runs (ADR 0014): status and codes only.
       "workflow_runs",
     ]);
+    const { kindOwner, collectionKinds } = registeredRegistry();
+    for (const kind of privateSalesKinds) {
+      expect(kindOwner.get(kind)).toBe("sales");
+      expect(collectionKinds).not.toContain(kind);
+    }
+    expect(kindOwner.get(privateWorkKind)).toBe("work");
+    expect(collectionKinds).not.toContain(privateWorkKind);
   });
 
   it("receives Slack and the owner's bot through the hooks route too (WP4.2)", () => {
