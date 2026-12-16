@@ -21,7 +21,8 @@ const directory = ".runtime/ap08";
 const representatives = process.env.E2E_AP08_REPRESENTATIVES === "1";
 const advances = process.env.E2E_AP08_ADVANCES === "1";
 const xrechnung = process.env.E2E_AP08_XRECHNUNG === "1";
-const fixtureFile = `${directory}/${xrechnung ? "browser-xrechnung-user.json" : advances ? "browser-advances-user.json" : representatives ? "browser-representatives-user.json" : "browser-user.json"}`;
+const recurring = process.env.E2E_AP08_RECURRING === "1";
+const fixtureFile = `${directory}/${recurring ? "browser-recurring-user.json" : xrechnung ? "browser-xrechnung-user.json" : advances ? "browser-advances-user.json" : representatives ? "browser-representatives-user.json" : "browser-user.json"}`;
 const mode = process.env.E2E_AP08_MODE ?? "studio";
 const procurement = process.env.E2E_AP08_PROCUREMENT === "1";
 const serviceBilling = process.env.E2E_AP08_SERVICE_BILLING === "1";
@@ -756,6 +757,12 @@ if (operation === "seed") {
       positionProjectId: string;
     };
     process.env.ORBIT_XRECHNUNG_PILOT_PROJECT_ID = positionProjectId;
+  }
+  if (recurring) {
+    const { positionProjectId } = JSON.parse(readFileSync(fixtureFile, "utf8")) as {
+      positionProjectId: string;
+    };
+    process.env.ORBIT_SALES_RECURRING_PILOT_PROJECT_ID = positionProjectId;
   }
   if (mode === "unlicensed" || procurement || representatives) {
     const { defaultEntitlements, setEntitlementsResolver } =

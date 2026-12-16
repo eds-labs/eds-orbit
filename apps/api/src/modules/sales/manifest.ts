@@ -3,6 +3,8 @@ import { permissions } from "./permissions.ts";
 
 export const SALES_DOCUMENT_DISPATCH_KIND = "sales_document_dispatch";
 export const SALES_XRECHNUNG_KIND = "sales_xrechnung";
+export const SALES_RECURRING_TEMPLATE_KIND = "sales_recurring_template";
+export const SALES_RECURRING_PERIOD_KIND = "sales_recurring_period";
 
 export const salesModule: ServerModule = {
   id: "sales",
@@ -19,6 +21,17 @@ export const salesModule: ServerModule = {
     {
       kind: SALES_XRECHNUNG_KIND,
       description: "Private archived XRechnung artifact and validator result",
+      exported: false,
+    },
+    {
+      kind: SALES_RECURRING_TEMPLATE_KIND,
+      description:
+        "Private approved Sales recurring draft template and revisions",
+      exported: false,
+    },
+    {
+      kind: SALES_RECURRING_PERIOD_KIND,
+      description: "Private Sales recurring draft period receipt",
       exported: false,
     },
   ],

@@ -100,7 +100,8 @@ import {
 } from "../../../../packages/studio/src/logistics-returns.ts";
 import { READ as logisticsRead, WRITE as logisticsWrite } from "./logistics/permissions.ts";
 import { READ as purchasingRead, WRITE as purchasingWrite } from "./purchasing/permissions.ts";
-import { READ as salesRead, WRITE as salesWrite } from "./sales/permissions.ts";
+import { READ as salesRead, WRITE as salesWrite, SETTINGS as salesSettings } from "./sales/permissions.ts";
+import { salesRecurringOrdersStudioView } from "../../../../packages/studio/src/sales-recurring-orders.ts";
 import { partnerContactStudioView } from "../../../../packages/studio/src/crm.ts";
 import { quickArticleStudioView } from "../../../../packages/studio/src/inventory-quick.ts";
 import { quickPartnerStudioView } from "../../../../packages/studio/src/crm-quick.ts";
@@ -227,6 +228,7 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
           { view: salesDeliveryDetailStudioView, runtimeRead: salesRead, runtimeWrite: salesWrite },
           { view: salesInvoiceQuickStudioView, runtimeRead: salesRead, runtimeWrite: salesWrite },
           { view: salesInvoiceDetailStudioView, runtimeRead: salesRead, runtimeWrite: salesWrite },
+          { view: salesRecurringOrdersStudioView, runtimeRead: salesSettings, runtimeWrite: salesSettings },
         ]
       : []),
     ...(ORBIT_STUDIO_RETURNS === "true"

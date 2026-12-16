@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { z } from "zod";
 import type { DbTx, Prisma } from "../../../../../packages/db/src/index.ts";
 import { json } from "../../../../../packages/module-contracts/src/domain-values.ts";
 import {
@@ -15,7 +16,11 @@ import {
   type SalesOrderDraftSnapshot,
   type SalesOrderDraftView,
 } from "../../../../../packages/schemas/src/sales-order-draft.ts";
-import { SALES_PROCESS_PREPAYMENT_REQUIRED } from "../../../../../packages/schemas/src/sales-process-profiles.ts";
+import {
+  SALES_PROCESS_PREPAYMENT_REQUIRED,
+  salesProcessKind,
+  salesProcessSource,
+} from "../../../../../packages/schemas/src/sales-process-profiles.ts";
 import { audit, DomainError, hash } from "../../shared.ts";
 import { requireCommercialPartner } from "../crm/contract.ts";
 import { formatMicros, parseAmount } from "../finance/contract.ts";
@@ -359,6 +364,49 @@ export async function prepareOrderDraftProposal(
   };
 }
 
+async function persistOrderDraft(
+  tx: DbTx,
+  s: Scope,
+  draftRequestId: string,
+  requestHash: string,
+  prepared: Awaited<ReturnType<typeof prepareNewDraft>>,
+  previewBound = false,
+) {
+  const where = { ...draftScope(s), draftRequestId };
+  const id = randomUUID();
+  const [created] = await tx.financeSaleOrder.createManyAndReturn({
+    data: [
+      {
+        ...where,
+        id,
+        externalKey: `DRAFT-${id.toUpperCase()}`,
+        ...(prepared.process.kind === "direct_sale" && { immediateSale: true }),
+        draftPartnerId: prepared.partnerId,
+        draftRequestHash: requestHash,
+        draftSnapshot: json(prepared.snapshot),
+      },
+    ],
+    skipDuplicates: true,
+    select: draftSelect,
+  });
+  if (!created) {
+    // A concurrent retry may have won the unique project/request key.
+    const committed = await tx.financeSaleOrder.findFirst({
+      where,
+      select: draftSelect,
+    });
+    if (!committed || previewBound)
+      throw new DomainError("RETRY_CONFLICT", 409);
+    return replay(tx, s, committed, requestHash);
+  }
+  await persistSalesOrderProcess(tx, s, id, prepared.process);
+  await audit(tx, s, "sales.order_draft.created", id, {
+    ...(created.immediateSale && { immediateSale: true }),
+    version: created.version,
+  });
+  return draftView(tx, s, created);
+}
+
 /** Persist an unreleased Sales document without offer, commercial number or operational lines. */
 export async function createOrderDraft(
   tx: DbTx,
@@ -398,38 +446,118 @@ export async function createOrderDraft(
     draftProposalHash(s, prepared) !== expectedProposalHash
   )
     throw new DomainError("SALES_DRAFT_PROPOSAL_CHANGED", 409);
-  const id = randomUUID();
-  const [created] = await tx.financeSaleOrder.createManyAndReturn({
-    data: [
-      {
-        ...where,
-        id,
-        externalKey: `DRAFT-${id.toUpperCase()}`,
-        ...(prepared.process.kind === "direct_sale" && { immediateSale: true }),
-        draftPartnerId: prepared.partnerId,
-        draftRequestHash: requestHash,
-        draftSnapshot: json(prepared.snapshot),
-      },
-    ],
-    skipDuplicates: true,
-    select: draftSelect,
+  return persistOrderDraft(
+    tx,
+    s,
+    draftRequestId,
+    requestHash,
+    prepared,
+    Boolean(expectedProposalHash),
+  );
+}
+
+export const recurringOrderDraftSource = z.strictObject({
+  partnerId: z.uuid(),
+  snapshot: salesOrderDraftSnapshot,
+  process: z.strictObject({
+    revisionId: z.uuid().nullable(),
+    configurationVersion: z.int().nonnegative(),
+    kind: salesProcessKind,
+    label: z.string().min(1).max(80),
+    source: salesProcessSource,
+  }),
+});
+
+export type RecurringOrderDraftSource = z.output<
+  typeof recurringOrderDraftSource
+>;
+
+export async function checkRecurringOrderDraftSource(
+  tx: DbTx,
+  s: Scope,
+  { partnerId, snapshot, process }: RecurringOrderDraftSource,
+) {
+  const partner = await draftCustomer(tx, s, snapshot.customerId);
+  if (partner.id !== partnerId)
+    throw new DomainError("SALES_RECURRING_SOURCE_CHANGED", 409);
+  await resolveSalesProcessProfile(tx, s, { explicitKind: process.kind });
+  const lines = await draftLines(tx, s, {
+    ...snapshot,
+    lines: snapshot.lines.map((line) => editableLine(visibleLine(line))),
   });
-  if (!created) {
-    // A concurrent retry may have won the unique project/request key.
-    const committed = await tx.financeSaleOrder.findFirst({
-      where,
-      select: draftSelect,
-    });
-    if (!committed || expectedProposalHash)
-      throw new DomainError("RETRY_CONFLICT", 409);
-    return replay(tx, s, committed, requestHash);
+  for (const [index, original] of snapshot.lines.entries()) {
+    const current = lines[index]!;
+    if (
+      hash(original.unitSnapshot ?? legacyDraftUnit(original)) !==
+        hash(current.unitSnapshot) ||
+      hash(original.setSnapshot) !== hash(current.setSnapshot)
+    )
+      throw new DomainError("SALES_RECURRING_SOURCE_CHANGED", 409);
   }
-  await persistSalesOrderProcess(tx, s, id, prepared.process);
-  await audit(tx, s, "sales.order_draft.created", id, {
-    ...(created.immediateSale && { immediateSale: true }),
-    version: created.version,
+  await assertDraftOrderProcessProfile(tx, s, snapshot, process.kind);
+}
+
+export async function freezeRecurringOrderDraft(
+  tx: DbTx,
+  s: Scope,
+  id: string,
+  expectedVersion: number,
+) {
+  // The native draft and process-profile transitions take the same row lock.
+  const [locked] = await tx.$queryRaw<{ version: number }[]>`
+    SELECT version FROM "FinanceSaleOrder"
+    WHERE id = ${id}::uuid AND "workspaceId" = ${s.workspaceId}::uuid
+      AND "projectId" = ${s.projectId}::uuid AND status = 'draft'
+    FOR SHARE
+  `;
+  if (!locked) throw new DomainError("NOT_FOUND", 404);
+  if (locked.version !== expectedVersion)
+    throw new DomainError("SALES_ORDER_DRAFT_CONFLICT", 409);
+  const row = await findDraft(tx, s, id);
+  const snapshot = salesOrderDraftSnapshot.parse(row.draftSnapshot);
+  const assigned = await tx.salesOrderProcessAssignment.findFirst({
+    where: { workspaceId: s.workspaceId, projectId: s.projectId, orderId: id },
+    orderBy: { sequence: "desc" },
+    select: {
+      revisionId: true,
+      configurationVersion: true,
+      kind: true,
+      label: true,
+      source: true,
+    },
   });
-  return draftView(tx, s, created);
+  const process =
+    assigned ??
+    (await resolveSalesProcessProfile(tx, s, {
+      baselineKind: baselineDraftProcess(snapshot.lines),
+    }));
+  if (
+    row.immediateSale ||
+    process.kind === "direct_sale" ||
+    snapshot.promisedDeliveryOn
+  )
+    throw new DomainError("SALES_RECURRING_SOURCE_UNSUPPORTED", 409);
+  const frozen = recurringOrderDraftSource.parse({
+    partnerId: row.draftPartnerId,
+    snapshot,
+    process,
+  });
+  await checkRecurringOrderDraftSource(tx, s, frozen);
+  return frozen;
+}
+
+/** Write the checked template through the normal native draft storage and profile assignment. */
+export async function createRecurringOrderDraft(
+  tx: DbTx,
+  s: Scope,
+  draftRequestId: string,
+  source: RecurringOrderDraftSource,
+) {
+  const requestHash = hash({
+    operation: "sales.recurring_order.draft",
+    ...source,
+  });
+  return persistOrderDraft(tx, s, draftRequestId, requestHash, source);
 }
 
 export async function readOrderDraft(tx: DbTx, s: Scope, id: string) {

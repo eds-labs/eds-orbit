@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.43",
+  "module": "sales",
+  "flag": "ORBIT_STUDIO_SALES_WORKSPACES",
+  "profileFlag": "ORBIT_STUDIO_PROFILES",
+  "views": [
+    {
+      "viewKey": "sales.recurring.orders.settings",
+      "layoutType": "form",
+      "components": ["sales.recurring.orders.status"]
+    }
+  ],
+  "bindings": [
+    {
+      "id": "sales.recurring.orders.status",
+      "status": "read-only",
+      "permission": "sales.settings",
+      "source": "Scoped approved template metadata, customer, process, validity dates and fixed schedule from native Sales. Designer uses synthetic metadata."
+    },
+    {
+      "id": "recurringTemplateApproval",
+      "status": "protected",
+      "permission": "sales.settings and the active local pilot",
+      "source": "Native Sales settings selects an existing editable draft, reviews its current version and commercial terms, and submits an explicit versioned approval."
+    },
+    {
+      "id": "recurringTemplateLifecycle",
+      "status": "protected",
+      "permission": "sales.settings and the active local pilot",
+      "source": "Native pause, resume, withdrawal and preview/confirm backfill use the current authorized template version. Generated draft links are native."
+    },
+    {
+      "id": "recurringOrderScheduler",
+      "status": "dependency",
+      "permission": "Current named Sales write scope in the active local pilot",
+      "source": "The project sweep uses the approved template, calendar and period ledger. Studio presentation can only read the resulting status."
+    }
+  ],
+  "compatibility": {
+    "registry": "The template gets an independent read-only form key in the existing Sales process-profile settings view. Published layouts can omit the schedule projection.",
+    "fallback": "Native actions and generated draft links operate independently of layout. The delivered form provides the schedule projection when Studio is unavailable."
+  },
+  "tests": [
+    "packages/studio/src/sales-recurring-orders.test.ts",
+    "apps/web/tests/ap08-recurring-orders.spec.ts"
+  ]
+}

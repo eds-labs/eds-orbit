@@ -11,6 +11,8 @@ import { customerMasterRoutes } from "./customer-master-routes.ts";
 import { salesCustomerPartnerExtension } from "./customer-master.ts";
 import { documentOutputRoutes } from "./document-output-routes.ts";
 import { xrechnungRoutes } from "./xrechnung-routes.ts";
+import { recurringOrderRoutes } from "./recurring-order-routes.ts";
+import { recurringOrderScheduler } from "./recurring-orders.ts";
 import { resolveSalesEmailAttachment } from "./document-dispatch.ts";
 import { salesReadTools } from "./mcp-tools.ts";
 import { salesMcpProposals } from "./mcp-proposals.ts";
@@ -25,6 +27,7 @@ import {
 } from "./discount-approvals.ts";
 export const salesContributions: ModuleContributions = {
   salesAdvanceRequest,
+  scheduler: recurringOrderScheduler,
   representativeInvoiceSource,
   representativeEventOrders,
   unavailableCode: "SALES_DISABLED",
@@ -47,6 +50,7 @@ export const salesContributions: ModuleContributions = {
     routes(context);
     documentOutputRoutes(context);
     xrechnungRoutes(context);
+    recurringOrderRoutes(context);
     customerMasterRoutes(context);
     customerTerritoryRoutes(context);
   },

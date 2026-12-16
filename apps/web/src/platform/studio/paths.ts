@@ -9,20 +9,23 @@ export function studioReturnHref(
   value: string | null,
 ): string {
   const fallback = studioProjectHref(projectId);
+  const scope = encodeURIComponent(projectId);
+  const settings = `/manage/p/${scope}/modules/sales/process-profiles`;
   if (
     !value ||
-    !value.startsWith(`/p/${encodeURIComponent(projectId)}/`) ||
+    (!value.startsWith(`/p/${scope}/`) &&
+      value.split(/[?#]/u, 1)[0] !== settings) ||
     /[\\\u0000-\u0020]/u.test(value)
   ) {
     return fallback;
   }
   const normalized = new URL(value, "https://orbit.local");
-  return normalized.pathname.startsWith(
-    `/p/${encodeURIComponent(projectId)}/`,
-  ) &&
-    normalized.pathname !== fallback &&
-    !normalized.pathname.startsWith(`${fallback}/`)
-    ? `${normalized.pathname}${normalized.search}${normalized.hash}`
+  const path = normalized.pathname;
+  return path === settings ||
+    (path.startsWith(`/p/${scope}/`) &&
+      path !== fallback &&
+      !path.startsWith(`${fallback}/`))
+    ? `${path}${normalized.search}${normalized.hash}`
     : fallback;
 }
 

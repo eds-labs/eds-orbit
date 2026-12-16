@@ -18,6 +18,7 @@ import {
 } from "../../../../../packages/schemas/src/sales-process-profiles";
 import { useFinanceAccess } from "./access";
 import { useSalesProcessProfiles } from "./order-process-profile";
+import { RecurringOrderSettings } from "./recurring-orders";
 
 const copy = {
   de: {
@@ -292,6 +293,13 @@ export const salesProcessSettings: readonly SettingsSection[] = [
     },
     description: { en: copy.en.description, de: copy.de.description },
     order: 10,
-    useSection: () => ({ content: <ProcessProfileSettings /> }),
+    useSection: () => ({
+      content: (
+        <div className="work-stack min-w-0">
+          <ProcessProfileSettings />
+          <RecurringOrderSettings />
+        </div>
+      ),
+    }),
   },
 ];
