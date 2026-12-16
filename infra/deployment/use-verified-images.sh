@@ -14,7 +14,8 @@ export ORBIT_APPROVED_SCHEMA_SHA256
 : "${ORBIT_APPROVED_RUNNER_IMAGE_ID:?approved runner image ID required}"
 : "${ORBIT_APPROVED_BACKUP_IMAGE_ID:?approved backup image ID required}"
 : "${ORBIT_PREBUILT_TAG:?prebuilt image tag required}"
-actual=$(git ls-tree -r HEAD -- apps packages scripts infra/Dockerfile infra/backup package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json patches .dockerignore | sha256sum | cut -d ' ' -f1)
+# Coolify removes .git. Hash actual file contents, including added files, instead.
+actual=$(find apps packages scripts infra/Dockerfile infra/backup package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json patches .dockerignore -type f -exec sha256sum {} + | LC_ALL=C sort | sha256sum | cut -d ' ' -f1)
 if [ "$actual" != "$ORBIT_APPROVED_SOURCE_SHA256" ]; then
   echo 'Source differs from the approved prebuilt images; rebuild off-host before deployment.' >&2
   exit 1
