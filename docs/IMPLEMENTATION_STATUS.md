@@ -1,5 +1,12 @@
 # Implementation status
 
+## AP08-UX.01 Sales navigation (2026-12-16, local)
+
+Sales opens the cockpit. One ERP context tree links to the document lists,
+backlog, native operations and authorized Logistics workspaces. The original
+Sales operations favorite and offer draft URLs still open the native editor.
+See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.01.md).
+
 ## Orbit Studio 04 table designer (2026-12-09, local)
 
 Studio table registries and project publications cover the Inventory article

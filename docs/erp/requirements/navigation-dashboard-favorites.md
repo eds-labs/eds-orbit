@@ -9,7 +9,8 @@ filter-view store.
 
 | Previous entry | Project-relative route | ERP location and supported views | Read gate |
 | --- | --- | --- | --- |
-| Sales pilot | `/sales` | Sales → Offers and orders, with existing fulfillment and invoice actions | `sales.read` |
+| Sales | `/sales` | Sales → Cockpit, Offers, Orders, Delivery notes, Invoices, Backlog & clarification | `sales.read` |
+| Sales pilot | `/sales?erpView=sales-operations` | Sales → Sales operations retains offer, fulfillment and invoice actions | `sales.read` and the existing action gates |
 | Finance → Invoices | `/finance/invoices` | Sales → Outgoing invoices, Purchasing → Incoming invoices, Payments → Invoices and payments. Outgoing invoices include overdue, paid and voided presets. Existing direct status queries retain their behavior | `finance.read` |
 | Customers & suppliers | `/crm/partners`, `/sales/customers`, `/purchasing`, `/crm` | Administration → Business partners, Customers, Suppliers, Contacts and documents | `crm.read`, `sales.read`, `purchasing.read`, `crm.read` respectively |
 | From supplier or article workspace | `/purchasing/orders` | Purchasing → Purchase orders. The list supports open, partial, completed and cancelled statuses | `purchasing.prices.read` |
@@ -60,6 +61,22 @@ preference row.
   their supported filters. Reopening a favorite restores its canonical filter state.
   Returning from article details restores the preceding list context. Existing route
   and legacy compatibility mappings remain in the route table.
+
+## AP08-UX.01 Sales context (2026-12-16)
+
+The Sales tree uses the same server-authorized targets and scoped favorites as
+the dashboard. The existing `sales-operations` favorite keeps opening the native
+actions. Bare `/sales` and `sales-cockpit` open the cockpit. Valid `customer`,
+`offerDraft` and `offerRevision` links still enter the original editor. Sales
+invoices are distinct from Finance's existing outgoing invoice presets.
+`shipments` and `customer-returns` open the owning Logistics views only when
+the shell and the current project's authorized target list both allow them.
+
+Above 1020 px the selected entry hosts the native list filters through the
+existing record navigation slot. On narrower screens a disclosure above the
+list opens the tree and the filter selectors stay accessible when it closes.
+A full record keeps its own section navigation. The [coverage and browser
+checks](orbit-erp-ap08-ux/evidence/AP08-UX.01.md) cover this change.
 
 ## Deferred views
 
