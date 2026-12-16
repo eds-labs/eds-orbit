@@ -1,5 +1,14 @@
 # Implementation status
 
+## AP08-UX.03 Sales document headers (2026-12-16, local)
+
+Offers, orders, deliveries and invoices share a compact header in Quick
+and detail. It shows the amount basis, independent states, blockers and
+the next authorized action. Native assistants retain confirmations and
+recovery. Five optional Studio fields preserve existing publications.
+See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.03.md)
+and [Studio coverage](erp/requirements/orbit-erp-ap08-ux/studio-ap08-ux.03-coverage.json).
+
 ## AP08-UX.02 Operational order list (2026-12-16, local)
 
 Sales orders show net values, delivery dates, stock coverage, line progress

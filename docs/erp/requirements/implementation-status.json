@@ -13569,6 +13569,9 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.03.md#acceptance",
+        "apps/web/tests/ap08-document-header.spec.ts",
+        "packages/studio/src/sales-document-header.test.ts",
         "docs/erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.02.md#acceptance",
         "apps/web/tests/ap08-order-operations.spec.ts",
         "docs/erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.01.md#acceptance",
@@ -13585,12 +13588,13 @@
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08-UX.03 verifies the shared header for offers, orders, deliveries and invoices in Quick and detail. Native next actions respect permissions, blockers and billing sources. Five optional Studio fields preserve existing layouts.",
         "AP08-UX.02 covers operational order values, fulfillment, scoped Inventory and Logistics indicators, work groups, selection, return context and Studio compatibility. Existing layer evaluations are retained.",
         "AP08-UX.01 verifies the Sales navigation slice with native list filters, scoped favorites, Studio publication and fallback. Existing layer evaluations are retained.",
         "AP08.01 verifies the scoped, server-paginated order list. AP08.02 verifies the native quick pane and full record with separate Studio layouts. AP08.03 verifies personal preferences, work-group facets and all three Orders profiles in the same local workspace.",
         "The requirement adds no independent database deliverable. The list and record read existing Sales and Finance data. The list also uses authorized Inventory and Logistics projections. Presentation settings use existing Studio persistence."
       ],
-      "lastReviewedAt": "2026-12-16T15:55:45+01:00"
+      "lastReviewedAt": "2026-12-16T18:51:33+01:00"
     },
     {
       "requirementId": "SAL-002",
