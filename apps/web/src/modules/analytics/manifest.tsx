@@ -16,6 +16,7 @@ import {
   Users,
 } from "lucide-react";
 import type { WebModule } from "@/platform/shell/types";
+import { AnalyticsConversionConfiguration } from "./conversion-config";
 import { AnalyticsAdministration } from "./admin";
 import { analyticsText } from "./labels";
 import { reportText } from "./report-labels";
@@ -113,6 +114,7 @@ const reports: Array<{
     section: group("acquisitionGroup"),
   },
   { view: "conversions", path: "conversions", icon: Target },
+  { view: "funnels", path: "funnels", icon: Target },
   { view: "reports", path: "reports", icon: FileBarChart },
 ];
 export const analyticsWeb: WebModule = {
@@ -129,6 +131,17 @@ export const analyticsWeb: WebModule = {
       component: () => <AnalyticsReportPage view={view} />,
       nav: { label: reportLabel(view), icon, section, order: index * 10 },
     })),
+    {
+      key: "analytics-goals",
+      path: "goals",
+      component: AnalyticsConversionConfiguration,
+      nav: {
+        label: { en: "Goals and funnels", de: "Ziele und Funnels" },
+        icon: Target,
+        section: group("adminGroup"),
+        order: 190,
+      },
+    },
     {
       key: "analytics-sites",
       path: "sites",

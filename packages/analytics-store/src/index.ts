@@ -1,6 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { Pool, type PoolClient } from "pg";
 import { z } from "zod";
+import {
+  conversionConfigSchema,
+  serverConversionSchema,
+  type GoalDefinition,
+  type FunnelDefinition,
+} from "./conversion-contract.ts";
+import {
+  provisionConversions,
+  siteConversionConfig,
+} from "./conversion-config.ts";
 import { isErpCountryCode } from "../../module-contracts/src/countries.ts";
 import { analyticsReporting } from "./reporting.ts";
 import {
@@ -27,6 +37,8 @@ export type AnalyticsSite = {
   configVersion: number;
   validUntil: Date;
   suspended?: boolean;
+  goals?: GoalDefinition[];
+  funnels?: FunnelDefinition[];
   name?: string;
   kind?: "website" | "app";
   timezone?: string;
@@ -74,6 +86,7 @@ export const sanitizedEventSchema = z
     id: z.uuid().transform((v) => v.toLowerCase()),
     source: z.enum(["browser", "server"]).optional(),
     geography: analyticsGeographySchema.optional(),
+    conversion: serverConversionSchema.optional(),
     device: z
       .strictObject({
         kind: z.enum(["desktop", "mobile", "tablet", "unknown"]),
@@ -105,6 +118,18 @@ export const sanitizedEventSchema = z
   .refine(
     (v) => !v.geography || v.source === "server",
     "GEOGRAPHY_REQUIRES_AUTHENTICATED_SERVER",
+  )
+  .refine(
+    (v) => !v.conversion || v.source === "server",
+    "CONVERSION_VALUES_REQUIRE_AUTHENTICATED_SERVER",
+  )
+  .refine(
+    (v) =>
+      !(
+        v.source === "server" &&
+        ["purchase", "subscription"].includes(v.name ?? "")
+      ) || Boolean(v.conversion),
+    "PURCHASE_CONVERSION_KEY_REQUIRED",
   );
 export type SanitizedEvent = z.infer<typeof sanitizedEventSchema>;
 const scopeSchema = z.strictObject({
@@ -126,6 +151,7 @@ function siteFromRow(r: Record<string, any>): AnalyticsSite {
     configVersion: r.config_version,
     validUntil: new Date(r.valid_until),
     suspended: r.suspended ?? false,
+    ...siteConversionConfig(r.conversion_config),
     name: r.name ?? "Website",
     kind: r.kind ?? "website",
     timezone: r.timezone ?? "UTC",
@@ -156,6 +182,8 @@ const siteInput = z.object({
   name: z.string().min(1).max(120).default("Website"),
   kind: z.enum(["website", "app"]).default("website"),
   timezone: z.string().max(100).default("UTC"),
+  goals: conversionConfigSchema.shape.goals,
+  funnels: conversionConfigSchema.shape.funnels,
 });
 class InvalidEventIdentity extends Error {}
 export function createAnalyticsStore(connectionString: string) {
@@ -252,18 +280,18 @@ export function createAnalyticsStore(connectionString: string) {
         ["visitors", "last_seen_at"],
         ["campaigns", "last_seen_at"],
         ["conversions", "occurred_at"],
+        ["conversion_facts", "received_at"],
+        ["conversion_keys", "received_at"],
         ["aggregates", "period_start"],
         ["import_checkpoints", "updated_at"],
         ["dedupe", "received_at"],
       ]) {
-        const days =
-          table === "dedupe"
-            ? Math.max(8, site.retention_days)
-            : site.retention_days;
-        const filter =
-          table === "dedupe"
-            ? " AND NOT EXISTS(SELECT 1 FROM analytics.inbox i WHERE i.event_id=t.event_id)"
-            : "";
+        const days = ["dedupe", "conversion_keys"].includes(table)
+          ? Math.max(8, site.retention_days)
+          : site.retention_days;
+        const filter = ["dedupe", "conversion_keys"].includes(table)
+          ? " AND NOT EXISTS(SELECT 1 FROM analytics.inbox i WHERE i.event_id=t.event_id)"
+          : "";
         const r = await c.query(
           `WITH selected AS (SELECT tableoid,ctid FROM analytics.${table} t WHERE ${column}<now()-make_interval(days=>$1)${filter} LIMIT $2) DELETE FROM analytics.${table} t USING selected s WHERE t.tableoid=s.tableoid AND t.ctid=s.ctid`,
           [days, limit],
@@ -389,15 +417,33 @@ export function createAnalyticsStore(connectionString: string) {
           throw new Error("ANALYTICS_SITE_UNAVAILABLE");
         let accepted = 0;
         for (const event of events) {
+          if (event.conversion) await c.query("SAVEPOINT conversion_event");
           const ledger = await c.query(
             `INSERT INTO analytics.dedupe(workspace_id,project_id,site_id,event_id) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING event_id`,
             [...scopeValues(scope), event.id],
           );
-          if (!ledger.rowCount) continue;
+          if (!ledger.rowCount) {
+            if (event.conversion)
+              await c.query("RELEASE SAVEPOINT conversion_event");
+            continue;
+          }
+          if (event.conversion) {
+            const key = await c.query(
+              "INSERT INTO analytics.conversion_keys(workspace_id,project_id,site_id,business_key,event_id) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING business_key",
+              [...scopeValues(scope), event.conversion.key, event.id],
+            );
+            if (!key.rowCount) {
+              await c.query("ROLLBACK TO SAVEPOINT conversion_event");
+              await c.query("RELEASE SAVEPOINT conversion_event");
+              continue;
+            }
+          }
           await c.query(
             `INSERT INTO analytics.inbox(workspace_id,project_id,site_id,event_id,payload) VALUES($1,$2,$3,$4,$5)`,
             [...scopeValues(scope), event.id, event],
           );
+          if (event.conversion)
+            await c.query("RELEASE SAVEPOINT conversion_event");
           accepted++;
         }
         return { accepted, duplicates: events.length - accepted };
@@ -519,6 +565,7 @@ export function createAnalyticsStore(connectionString: string) {
           v.name,
           v.kind,
           v.timezone,
+          { goals: v.goals, funnels: v.funnels },
         ];
         if (existing) {
           const same =
@@ -531,6 +578,7 @@ export function createAnalyticsStore(connectionString: string) {
               existing.name,
               existing.kind,
               existing.timezone,
+              siteConversionConfig(existing.conversion_config),
             ]) === JSON.stringify(settings);
           if (v.configVersion === existing.config_version && !same)
             throw new Error("ANALYTICS_CONFIG_CONFLICT");
@@ -589,6 +637,12 @@ export function createAnalyticsStore(connectionString: string) {
             ],
           );
         }
+        await provisionConversions(
+          c,
+          scope,
+          existing?.conversion_config ?? { goals: [], funnels: [] },
+          { goals: v.goals, funnels: v.funnels },
+        );
         if (secretHash === null)
           await c.query("DELETE FROM analytics.server_credentials");
         else if (secretHash !== undefined)
@@ -647,7 +701,7 @@ export function createAnalyticsStore(connectionString: string) {
     async health() {
       try {
         const r = await pool.query(
-          "SELECT to_regprocedure('analytics.derived_monitor()') IS NOT NULL AND to_regclass('analytics.derived_dirty') IS NOT NULL AND to_regprocedure('analytics.acquisition_source(jsonb)') IS NOT NULL AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('analytics.sites') AND attname='suspended' AND NOT attisdropped) AND to_regclass('analytics.server_credentials') IS NOT NULL AND to_regclass('analytics.inbox') IS NOT NULL AND to_regclass('analytics.events') IS NOT NULL AND has_schema_privilege(current_user,'analytics','USAGE') AND (has_function_privilege(current_user,'analytics.lookup_site(text)','EXECUTE') OR has_function_privilege(current_user,'analytics.pending_scopes(integer)','EXECUTE') OR has_table_privilege(current_user,'analytics.events','SELECT')) AS ready",
+          "SELECT to_regclass('analytics.conversion_facts') IS NOT NULL AND to_regprocedure('analytics.derived_monitor()') IS NOT NULL AND to_regclass('analytics.derived_dirty') IS NOT NULL AND to_regprocedure('analytics.acquisition_source(jsonb)') IS NOT NULL AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('analytics.sites') AND attname='suspended' AND NOT attisdropped) AND to_regclass('analytics.server_credentials') IS NOT NULL AND to_regclass('analytics.inbox') IS NOT NULL AND to_regclass('analytics.events') IS NOT NULL AND has_schema_privilege(current_user,'analytics','USAGE') AND (has_function_privilege(current_user,'analytics.lookup_site(text)','EXECUTE') OR has_function_privilege(current_user,'analytics.pending_scopes(integer)','EXECUTE') OR has_table_privilege(current_user,'analytics.events','SELECT')) AS ready",
         );
         return r.rows[0]?.ready === true;
       } catch {
@@ -670,3 +724,27 @@ export type {
   AnalyticsReportRow,
   AnalyticsMetrics,
 } from "./reporting.ts";
+
+export {
+  goalDefinitionSchema,
+  funnelDefinitionSchema,
+  conversionConfigSchema,
+  assertConversionConfigRevision,
+  currencyMinorUnitExponent,
+  serverConversionSchema,
+} from "./conversion-contract.ts";
+export type {
+  GoalDefinition,
+  FunnelDefinition,
+  ConversionConfig,
+  ConversionTotals,
+  GoalConversionRow,
+  RevenueAmount,
+  ServerConversion,
+} from "./conversion-contract.ts";
+
+export type {
+  ConversionsReport,
+  ConversionReportInput,
+} from "./conversion-report.ts";
+export type { FunnelReportInput, FunnelReportResult } from "./funnel-report.ts";

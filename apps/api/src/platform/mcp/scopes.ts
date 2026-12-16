@@ -30,6 +30,8 @@ export const ISSUES_SCOPE = "orbit:issues";
 export const SOCIAL_SCOPE = "orbit:social";
 /** Content entries, drafts, media and sites, and proposals to publish (ADR 0029). */
 export const CMS_SCOPE = "orbit:cms";
+/** Native website/app analytics, goals, conversions and data quality (read). */
+export const ANALYTICS_READ_SCOPE = "orbit:analytics.read";
 /** Project websites and organic search performance (SEO). */
 export const SEO_READ_SCOPE = "orbit:seo.read";
 /** SEO proposals still require explicit Orbit owner approval. */
@@ -51,6 +53,7 @@ export const MODULE_CONTENT_SCOPES: Readonly<Record<string, string>> = {
   social: SOCIAL_SCOPE,
   cms: CMS_SCOPE,
   seo: SEO_READ_SCOPE,
+  analytics: ANALYTICS_READ_SCOPE,
 };
 
 /** True when a task's modules need a content scope the principal lacks. */

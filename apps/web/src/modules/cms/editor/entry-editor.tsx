@@ -1,4 +1,5 @@
 "use client";
+import { WebsiteAnalyticsPanel } from "@/platform/analytics/website-analytics";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
@@ -138,7 +139,13 @@ function SaveIndicator({ state, t }: { state: SaveState; t: EditorText }) {
 }
 
 type Tab =
-  "publish" | "seo" | "social" | "taxonomy" | "translations" | "history";
+  | "publish"
+  | "seo"
+  | "social"
+  | "taxonomy"
+  | "translations"
+  | "history"
+  | "analytics";
 
 function EditorBody({
   initial,
@@ -445,6 +452,7 @@ function EditorBody({
     { key: "taxonomy", label: t.tabs.taxonomy },
     { key: "translations", label: t.tabs.translations },
     { key: "history", label: text.history.tab },
+    { key: "analytics", label: "Analytics" },
   ];
 
   return (
@@ -572,6 +580,17 @@ function EditorBody({
             role="tabpanel"
             aria-label={tabs.find((x) => x.key === tab)?.label}
           >
+            {tab === "analytics" && (
+              <WebsiteAnalyticsPanel
+                key={detail.entry.id}
+                module="cms"
+                articleId={detail.entry.id}
+                cmsSites={sites.filter(
+                  (site) =>
+                    detail.siteIds.includes(site.id) && !site.archived,
+                )}
+              />
+            )}
             {tab === "publish" && (
               <PublishPanel
                 detail={detail}

@@ -1,3 +1,4 @@
+import { socialWebsiteAnalyticsRoutes } from "./analytics/website-routes.ts";
 import { z } from "zod";
 import { scoped } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
@@ -56,6 +57,7 @@ const errorCode = (error: unknown) => {
 
 /** Social module routes (plan §6.2); later phases add accounts, posts and media. */
 export const socialRoutes: RoutesContribution = (context) => {
+  socialWebsiteAnalyticsRoutes(context);
   const { app, auth } = context;
   app.get(`${BASE}/status`, (req) =>
     inSocial(auth, req, SOCIAL_READ, async (tx, scope) => {

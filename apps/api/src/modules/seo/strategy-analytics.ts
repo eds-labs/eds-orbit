@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
+import {
+  scoped,
+  scopedRead,
+  type DbTx,
+} from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
   type AnalyticsPeriod,
@@ -96,6 +100,11 @@ function ownUrl(value: string, siteUrl: string) {
 }
 
 function sourceBinding(settings: ReturnType<typeof seoSettings.parse>) {
+  if (settings.analytics)
+    return {
+      provider: settings.analytics.provider,
+      binding: settings.analytics satisfies OrganicAnalyticsBinding,
+    };
   if (!settings.matomo) return null;
   return {
     provider: "matomo",
@@ -129,7 +138,9 @@ function goalScope(scope: Scope, websiteId: string, target: OutcomeSource) {
     ...seoTenant(scope),
     websiteId,
     provider: target.provider,
-    ...target.binding,
+    connectionId:
+      "connectionId" in target.binding ? target.binding.connectionId : null,
+    siteId: target.binding.siteId,
   };
 }
 
@@ -261,14 +272,20 @@ export async function saveSeoOutcomeGoal(
     updatedBy: scope.userId,
     archivedAt: null,
   };
-  const saved = await tx.seoConversionGoalMapping.upsert({
-    where: {
-      workspaceId_projectId_websiteId_provider_connectionId_siteId_externalGoalId:
-        key,
-    },
-    create: { ...key, ...fields, createdBy: scope.userId },
-    update: fields,
+  // Nullable native connection identity needs a null-safe unique index and serialized upsert.
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${JSON.stringify(key)},0))`;
+  const existing = await tx.seoConversionGoalMapping.findFirst({
+    where: key,
+    select: { id: true },
   });
+  const saved = existing
+    ? await tx.seoConversionGoalMapping.update({
+        where: { id: existing.id },
+        data: fields,
+      })
+    : await tx.seoConversionGoalMapping.create({
+        data: { ...key, ...fields, createdBy: scope.userId },
+      });
 
   const after = await prepareSeoOutcomeGoal(tx, scope, websiteId, input);
   if (before.policyFingerprint !== after.policyFingerprint)
@@ -574,11 +591,13 @@ export function organicGoalResults(
       ? "not_imported"
       : goal.coverage.missingDays.length
         ? "partial"
-        : facts.state === "stale"
-          ? "stale"
-          : goal.visits === 0
-            ? "no_traffic"
-            : "complete";
+        : facts.state === "partial"
+          ? "partial"
+          : facts.state === "stale"
+            ? "stale"
+            : goal.visits === 0
+              ? "no_traffic"
+              : "complete";
     return [
       {
         mapping: displayMapping(mapping),
@@ -632,6 +651,13 @@ export async function readSeoOutcomeAnalytics(
     websiteId,
     searchConsole: finalGoogle.facts,
     analytics: {
+      metricDefinition:
+        facts?.metricDefinition ??
+        (target?.provider === "matomo"
+          ? "matomo-import-v1"
+          : target?.provider === "native"
+            ? "orbit-native-v1"
+            : null),
       source: target?.provider ?? null,
       state: changed
         ? "permission_denied"
@@ -688,7 +714,7 @@ export async function loadSeoOutcomeAnalytics(
   const actor = await currentSeoActor(scope);
   const proof = await prepareSeoPropertyProof(actor, websiteId);
   const current = await currentSeoActor(scope);
-  return scoped(current.workspaceId, current.projectId, (tx) =>
+  return scopedRead(current.workspaceId, current.projectId, (tx) =>
     readSeoOutcomeAnalytics(tx, current, websiteId, input, proof),
   );
 }

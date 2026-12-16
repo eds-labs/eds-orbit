@@ -114,7 +114,9 @@ export async function getSeoMatomoSummary(
     : unavailableMatomoSummary("MATOMO_UNAVAILABLE", "unconfigured");
 }
 
-export type OrganicAnalyticsBinding = { connectionId: string; siteId: string };
+export type OrganicAnalyticsBinding =
+  | { provider?: "matomo"; connectionId: string; siteId: string }
+  | { provider: "native"; siteId: string; connectionId?: never };
 export type OrganicAnalyticsCoverage = {
   expectedDays: number;
   importedDays: number;
@@ -140,6 +142,7 @@ export type OrganicAnalyticsGoalFact = {
   coverage: OrganicAnalyticsCoverage;
 };
 export type OrganicAnalyticsFacts = {
+  metricDefinition?: string;
   state: AnalyticsSummaryState;
   timezone: string | null;
   visits: number | null;

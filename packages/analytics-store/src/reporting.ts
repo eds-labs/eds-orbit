@@ -1,4 +1,14 @@
 import { z } from "zod";
+import {
+  readFunnelResults,
+  type FunnelReportInput,
+  type FunnelReportResult,
+} from "./funnel-report.ts";
+import {
+  readConversionTotals,
+  type ConversionReportInput,
+  type ConversionsReport,
+} from "./conversion-report.ts";
 import type { PoolClient } from "pg";
 import type { AnalyticsScope } from "./index.ts";
 const date = z
@@ -73,9 +83,12 @@ export type AnalyticsMetrics = {
   identifiedVisitors: number;
   averageDurationSeconds: number | null;
   bounceRate: number | null;
-  conversions: null;
+  conversions: number | null;
+  conversionRate?: number | null;
+  convertedSessions?: number;
 };
 export type AnalyticsReportRow = {
+  conversions?: number | null;
   key: string;
   label: string;
   pageviews: number;
@@ -152,7 +165,7 @@ export function comparisonPeriod(
 }
 
 // First-observed session acquisition is reused across its events; cookieless events retain event attribution.
-function reportCte(
+export function reportCte(
   filters: Record<string, string | undefined>,
   params: unknown[],
 ) {
@@ -237,6 +250,7 @@ export function analyticsReporting(scoped: Scoped) {
     c: PoolClient,
     input: z.output<typeof reportInputSchema>,
     range?: { start: Date; end: Date },
+    selection: { goalId?: string; goalRevision?: number } = {},
   ): Promise<AnalyticsReportResult> {
     const site = (await c.query("SELECT * FROM analytics.sites")).rows[0];
     if (!site) throw new Error("ANALYTICS_SITE_NOT_FOUND");
@@ -339,10 +353,7 @@ export function analyticsReporting(scoped: Scoped) {
         const day = d.toISOString().slice(0, 10);
         if (!observedDays.has(day)) missingDays.push(day);
       }
-    const reasons = [
-      "OBSERVATION_COVERAGE_UNKNOWN",
-      "CONVERSIONS_NOT_IMPLEMENTED",
-    ];
+    const reasons = ["OBSERVATION_COVERAGE_UNKNOWN"];
     if (number(totals.total) === 0) reasons.push("NO_OBSERVATIONS");
     if (number(totals.session_identified) < number(totals.total))
       reasons.push("SESSION_IDENTIFIERS_INCOMPLETE");
@@ -362,7 +373,7 @@ export function analyticsReporting(scoped: Scoped) {
       else if (geoKnown < number(totals.total))
         reasons.push("GEOGRAPHY_PARTIAL");
     }
-    return {
+    const result: AnalyticsReportResult = {
       metrics: metricsFrom(totals),
       rows,
       totalRows,
@@ -402,8 +413,151 @@ export function analyticsReporting(scoped: Scoped) {
         },
       },
     };
+    const conversions = await readConversionTotals(
+      c,
+      cte,
+      params,
+      result,
+      selection,
+    );
+    result.metrics.conversions = conversions.totals.conversions;
+    result.metrics.conversionRate = conversions.totals.conversionRate;
+    result.metrics.convertedSessions = conversions.totals.convertedSessions;
+    if (!conversions.available)
+      result.quality.reasons.push("GOALS_NOT_CONFIGURED_FOR_PERIOD");
+    if (conversions.totals.unvaluedConversions)
+      result.quality.reasons.push("CONVERSION_VALUE_PARTIAL");
+    if (conversions.totals.currencyMismatchConversions)
+      result.quality.reasons.push("CONVERSION_CURRENCY_MISMATCH");
+    if (conversions.pending) {
+      result.quality.reasons.push("CONVERSIONS_PENDING");
+      if (result.quality.status !== "empty") result.quality.status = "partial";
+    }
+    // Row conversion counts use the same event-filter cohort and dimension key.
+    let dimension = dimensions[input.dimension];
+    if (input.dimension === "source") dimension = "f.source";
+    if (input.dimension === "entry")
+      dimension =
+        "(SELECT first_payload->>'url' FROM page_firsts s WHERE s.sid=payload->>'sessionId')";
+    if (input.dimension === "exit")
+      dimension =
+        "(SELECT last_payload->>'url' FROM page_lasts s WHERE s.sid=payload->>'sessionId')";
+    if (dimension && result.rows.length) {
+      const grouping = dimension
+        .replaceAll(/(?<![a-z_])payload/g, "f.payload")
+        .replaceAll(/(?<![a-z_])acquisition/g, "f.acquisition")
+        .replaceAll(/(?<![a-z_])occurred_at/g, "f.occurred_at");
+      const groupParams = [...params];
+      let goalFilter = "";
+      if (selection.goalId) {
+        groupParams.push(selection.goalId);
+        goalFilter += ` AND cf.goal_id=$${groupParams.length}::uuid`;
+      }
+      if (selection.goalRevision !== undefined) {
+        groupParams.push(selection.goalRevision);
+        goalFilter += ` AND cf.goal_revision=$${groupParams.length}`;
+      }
+      const groups = (
+        await c.query(
+          `${cte} SELECT ${grouping} key,count(cf.event_id) conversions FROM filtered f JOIN analytics.conversion_facts cf ON cf.event_id=f.event_id WHERE true${goalFilter} GROUP BY 1`,
+          groupParams,
+        )
+      ).rows;
+      for (const row of result.rows)
+        row.conversions =
+          conversions.available && !conversions.pending
+            ? Number(groups.find((g) => g.key === row.key)?.conversions ?? 0)
+            : null;
+    } else
+      for (const row of result.rows)
+        row.conversions =
+          conversions.available && !conversions.pending ? 0 : null;
+    return result;
   }
   return {
+    async readFunnels(
+      scope: AnalyticsScope,
+      raw: FunnelReportInput,
+    ): Promise<FunnelReportResult> {
+      const { funnelId, ...rest } = raw;
+      const id = z.uuid().optional().parse(funnelId);
+      const input = reportInputSchema.parse(rest);
+      return scoped(scope, async (c) => {
+        const base = await query(c, input);
+        const params: unknown[] = [
+          base.period.start,
+          base.period.end,
+          base.period.timezone,
+        ];
+        const cte = reportCte(input.filters, params);
+        return readFunnelResults(c, cte, params, base, id);
+      });
+    },
+    async readConversions(
+      scope: AnalyticsScope,
+      raw: ConversionReportInput,
+    ): Promise<ConversionsReport> {
+      const { goalId, goalRevision, ...rest } = raw;
+      const selection = z
+        .strictObject({
+          goalId: z.uuid().optional(),
+          goalRevision: z.number().int().positive().optional(),
+        })
+        .parse({ goalId, goalRevision });
+      const input = reportInputSchema.parse(rest);
+      return scoped(scope, async (c) => {
+        const base = await query(c, input, undefined, selection);
+        const params: unknown[] = [
+          base.period.start,
+          base.period.end,
+          base.period.timezone,
+        ];
+        const cte = reportCte(input.filters, params);
+        const r = await readConversionTotals(c, cte, params, base, selection);
+        base.quality.reasons = base.quality.reasons.filter(
+          (x) =>
+            ![
+              "CONVERSION_VALUE_PARTIAL",
+              "CONVERSION_CURRENCY_MISMATCH",
+            ].includes(x),
+        );
+        if (r.totals.unvaluedConversions)
+          base.quality.reasons.push("CONVERSION_VALUE_PARTIAL");
+        if (r.totals.currencyMismatchConversions)
+          base.quality.reasons.push("CONVERSION_CURRENCY_MISMATCH");
+        base.metrics.conversions = r.totals.conversions;
+        base.metrics.convertedSessions = r.totals.convertedSessions;
+        base.metrics.conversionRate = r.totals.conversionRate;
+        if (
+          !r.available &&
+          !base.quality.reasons.includes("GOALS_NOT_CONFIGURED_FOR_PERIOD")
+        )
+          base.quality.reasons.push("GOALS_NOT_CONFIGURED_FOR_PERIOD");
+        return { ...base, totals: r.totals, goals: r.goals };
+      });
+    },
+    async readGoals(scope: AnalyticsScope) {
+      return scoped(scope, async (c) => {
+        const site = (
+          await c.query(
+            "SELECT conversion_config,config_version,valid_until FROM analytics.sites",
+          )
+        ).rows[0];
+        if (!site) throw new Error("ANALYTICS_SITE_NOT_FOUND");
+        return {
+          ...site.conversion_config,
+          source: "orbit-native" as const,
+          metricDefinition: "orbit-native-v1",
+          dataThrough: null,
+          quality: {
+            status: "observed",
+            reasons: [],
+            configVersion: site.config_version,
+            refreshDueAt: new Date(site.valid_until).toISOString(),
+          },
+        };
+      });
+    },
     async readReport(scope: AnalyticsScope, raw: AnalyticsReportInput) {
       const input = reportInputSchema.parse(raw);
       return scoped(scope, async (c) => {

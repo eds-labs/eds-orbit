@@ -36,6 +36,7 @@ export type ReportRow = {
   events: number;
   sessions: number | null;
   visitors: number | null;
+  conversions?: number | null;
 };
 export type AnalyticsReport = {
   site: { id: string; name: string; timezone: string };

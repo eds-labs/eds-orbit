@@ -1292,3 +1292,16 @@ competitive research, topic grouping, inventory and recommendations to the
 | Existing Matomo/tenancy/queue behavior | existing owning modules preserved | 44regressions plus7access-matrix tests | PASS_LOCAL |
 
 See [AP02](plans/orbit-analytics/AP02.md) and [validation](plans/orbit-analytics/VALIDATION.md). No deployment, primary-provider activation or seven-day comparison is claimed.
+
+## Native Analytics AP03 (local, 2026-12-16)
+
+| Requirement | Implementation / evidence | State |
+| --- | --- | --- |
+| Versioned goals, exact values, authenticated replay protection | Store migration005, conversion contract/materialization,89-test independent suite | LOCAL_PASS |
+| Ordered funnels, unknown identities and pending work | Funnel SQL/algorithm fixtures and final browser scenarios | LOCAL_PASS |
+| Native/Matomo modular consumers and SEO mapping | Registered provider contracts, additive nullable binding migration; final45 regressions +3 contract cases | LOCAL_PASS |
+| Fourteen MCP reads with explicit consent and provenance | Analytics tools and scope metadata;47 gateway tests | LOCAL_PASS |
+| Native configuration/reporting UI and Studio tables |12 UI +12 Studio tests,5 final AP03 browser scenarios | LOCAL_PASS |
+| Deployment, live parallel comparison, primary-provider activation | AP04 and separate owner decisions | NOT_AUTHORIZED_NOT_EXECUTED |
+
+See [AP03](plans/orbit-analytics/AP03.md) and [validation](plans/orbit-analytics/VALIDATION.md). No live traffic or migration is implied by local acceptance.

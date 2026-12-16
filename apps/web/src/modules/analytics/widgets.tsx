@@ -201,11 +201,7 @@ function SiteWidget({
                   {metricNumber(report.metrics[metric], metric, locale)}
                 </p>
                 {report.metrics[metric] == null && (
-                  <p className="field-hint">
-                    {definition.id === "analytics.conversions"
-                      ? t.conversionsHint
-                      : t.missing}
-                  </p>
+                  <p className="field-hint">{t.missing}</p>
                 )}
               </>
             )}

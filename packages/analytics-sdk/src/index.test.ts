@@ -283,3 +283,19 @@ describe("native browser analytics", () => {
     ).toBeUndefined();
   });
 });
+
+it("provides named standard browser events without backend revenue metadata", async () => {
+  const { client, fetch } = make();
+  client.grantConsent();
+  client.standardEvent("registration");
+  client.standardEvent("download");
+  await client.flush();
+  expect(
+    payload(fetch)
+      .events.map((e: { name?: string }) => e.name)
+      .filter(Boolean),
+  ).toEqual(["registration", "download"]);
+  expect(() => client.standardEvent("purchase" as never)).toThrow(
+    "BACKEND_OR_UNKNOWN_STANDARD_EVENT",
+  );
+});

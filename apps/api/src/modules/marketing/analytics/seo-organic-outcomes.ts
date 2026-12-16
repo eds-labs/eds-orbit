@@ -87,7 +87,7 @@ async function matomoOrganicTarget(
   binding: OrganicAnalyticsBinding,
 ) {
   const numeric = {
-    connectionId: binding.connectionId,
+    connectionId: binding.connectionId ?? "",
     siteId: Number(binding.siteId),
   };
   const blank = (code: string, state: AnalyticsSummaryState) => ({
@@ -103,7 +103,7 @@ async function matomoOrganicTarget(
       warnings: [code],
     } satisfies OrganicAnalyticsCatalog,
   });
-  if (!Number.isSafeInteger(numeric.siteId) || numeric.siteId <= 0)
+  if (binding.provider === "native" || !binding.connectionId || !Number.isSafeInteger(numeric.siteId) || numeric.siteId <= 0)
     return blank("MATOMO_CONNECTION_OR_SITE_NOT_MAPPED", "unconfigured");
   const access = await importedMatomoAccess(tx, scope, numeric);
   if (access.issue) return blank(access.issue.code, access.issue.state);
@@ -332,6 +332,7 @@ export const matomoOrganicAnalytics: OrganicAnalyticsContribution = {
     const after = await matomoOrganicTarget(tx, scope, binding);
     if (after.catalog.version !== version) return null;
     return {
+      metricDefinition: "matomo-import-v1",
       state: summary.state ?? "not_imported",
       visits: summary.metrics.organicVisits ?? null,
       pageViews: summary.metrics.pageViews,

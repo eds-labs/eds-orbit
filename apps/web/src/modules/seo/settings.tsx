@@ -10,15 +10,13 @@ import {
   Loading,
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
-import {
-  collectionPath,
-  patch,
-  useMutation,
-  useResource,
-  type Entity,
-} from "@/lib/api";
+import { collectionPath, patch, useMutation, useResource } from "@/lib/api";
 import { useShell } from "@/platform/shell/shell-context";
-import { AppLink } from "@/platform/ui/app-link";
+import {
+  AnalyticsBindingFields,
+  providerText,
+  type AnalyticsBinding,
+} from "@/platform/analytics/website-analytics";
 import { intelligencePath, type SeoSettings } from "./api";
 import { seoIntelligenceText } from "./workspace-labels";
 import { seoError, seoText } from "./labels";
@@ -167,7 +165,6 @@ const thresholds = [
   },
 ];
 type CmsSiteOption = { id: string; name: string; baseUrl: string };
-type MatomoConnection = { id: string; label: string; siteId?: number };
 
 function SettingsForm({
   selection,
@@ -183,39 +180,29 @@ function SettingsForm({
   const t = seoIntelligenceText(locale);
   const labels = seoText(locale);
   const id = useId();
-  const [connection, setConnection] = useState(
-    settings.matomo?.connectionId ?? "",
+  const initialBinding: AnalyticsBinding | null = settings.analytics
+    ? settings.analytics
+    : settings.matomo
+      ? {
+          provider: "matomo",
+          connectionId: settings.matomo.connectionId,
+          siteId: String(settings.matomo.siteId),
+        }
+      : null;
+  const [binding, setBinding] = useState<AnalyticsBinding | null>(
+    initialBinding,
   );
-  const [matomoSite, setMatomoSite] = useState(
-    settings.matomo?.siteId?.toString() ?? "",
-  );
+  const [savedBinding, setSavedBinding] = useState(initialBinding);
   const [cmsId, setCmsId] = useState(settings.cmsSiteId ?? "");
   const readableModule = (id: string) =>
     shell.modules.some(
       (module) =>
         module.id === id && module.enabled && module.access !== "none",
     );
-  const connectors = useResource<{ items: Entity[] }>(
-    readableModule("marketing")
-      ? collectionPath(project.id, "connectors")
-      : null,
-  );
   const sites = useResource<{ items: CmsSiteOption[] }>(
     readableModule("cms") ? collectionPath(project.id, "cms/sites") : null,
   );
   const mutation = useMutation();
-  const connections: MatomoConnection[] = (connectors.data?.items ?? [])
-    .filter(
-      (item) =>
-        item.data.provider === "matomo" && item.data.status !== "revoked",
-    )
-    .map((item) => ({
-      id: item.id,
-      label:
-        typeof item.data.baseUrl === "string" ? item.data.baseUrl : item.id,
-      siteId:
-        typeof item.data.siteId === "number" ? item.data.siteId : undefined,
-    }));
   const cmsSites = (sites.data?.items ?? []).filter(
     (site) =>
       URL.parse(site.baseUrl)?.origin ===
@@ -264,12 +251,10 @@ function SettingsForm({
                 : [];
             }),
           ),
-          ...(connection !== (settings.matomo?.connectionId ?? "") ||
-          matomoSite !== (settings.matomo?.siteId?.toString() ?? "")
+          ...(JSON.stringify(binding) !== JSON.stringify(savedBinding)
             ? {
-                matomo: connection
-                  ? { connectionId: connection, siteId: Number(matomoSite) }
-                  : null,
+                analytics: binding,
+                ...(binding === null ? { matomo: null } : {}),
               }
             : {}),
           ...(cmsId !== (settings.cmsSiteId ?? "")
@@ -278,7 +263,9 @@ function SettingsForm({
         };
         void mutation.run(async () => {
           try {
-            return await patch<SeoSettings>(path, payload);
+            const result = await patch<SeoSettings>(path, payload);
+            setSavedBinding(binding);
+            return result;
           } catch (error) {
             throw new Error(seoError(error, labels));
           }
@@ -312,67 +299,12 @@ function SettingsForm({
           <h3>{t.analyticsMapping}</h3>
         </div>
         <div className={`panel-body ${styles.body}`}>
-          <div className={styles.fields}>
-            <Field>
-              <FieldLabel htmlFor={`${id}-connection`}>
-                {t.matomoConnection}
-              </FieldLabel>
-              <select
-                className="input"
-                id={`${id}-connection`}
-                value={connection}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  setConnection(value);
-                  setMatomoSite(
-                    connections
-                      .find((item) => item.id === value)
-                      ?.siteId?.toString() ?? "",
-                  );
-                }}
-              >
-                <option value="">{labels.choose}</option>
-                {connection &&
-                  !connections.some((item) => item.id === connection) && (
-                    <option value={connection}>{connection}</option>
-                  )}
-                {connections.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor={`${id}-matomo-site`}>
-                {t.matomoSiteId}
-              </FieldLabel>
-              <Input
-                id={`${id}-matomo-site`}
-                type="number"
-                min={1}
-                step={1}
-                disabled={!connection}
-                required={Boolean(connection)}
-                value={matomoSite}
-                onChange={(event) => setMatomoSite(event.target.value)}
-              />
-            </Field>
-          </div>
-          <p className="field-hint">{t.matomoHelp}</p>
-          {connectors.error && readableModule("marketing") && (
-            <SeoRequestError
-              error={connectors.error}
-              retry={connectors.refresh}
-            />
-          )}
-          {readableModule("marketing") &&
-            connectors.data &&
-            !connections.length && (
-              <AppLink className="text-link" href={shell.connectionsHref()}>
-                {labels.projectConnections}
-              </AppLink>
-            )}
+          <AnalyticsBindingFields
+            value={binding}
+            onChange={setBinding}
+            disabled={mutation.pending}
+          />
+          <p className="field-hint">{providerText(locale).mapping}</p>
         </div>
       </section>
       {(readableModule("cms") || cmsId) && (

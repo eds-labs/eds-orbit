@@ -1,3 +1,4 @@
+import { canReadWebsiteAnalytics } from "../../platform/analytics/providers.ts";
 import { z } from "zod";
 import { scoped } from "../../../../../packages/db/src/index.ts";
 import type { RoutesContribution } from "../../platform/http/routes.ts";
@@ -88,6 +89,8 @@ export const seoIntelligenceRoutes: RoutesContribution = ({ app, auth }) => {
           "SEO_KEYWORD_RETENTION_EXCEEDS_AGGREGATE_RETENTION",
           400,
         );
+      if (patch.analytics && !(await canReadWebsiteAnalytics(tx, scope, patch.analytics)))
+        throw new DomainError("SEO_ANALYTICS_SITE_NOT_AVAILABLE", 400);
       if (
         patch.matomo &&
         !(await canReadSeoMatomoSummary(tx, scope, patch.matomo))

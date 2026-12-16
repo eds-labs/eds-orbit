@@ -458,3 +458,58 @@ describe("coarse server geography", () => {
     ]);
   });
 });
+
+describe("authenticated conversion metadata", () => {
+  it("requires server authentication, opaque keys, paired money and consent", async () => {
+    const store: CollectorStore = {
+      lookupSite: async () => site,
+      authenticateServer: async () => site,
+      enqueue: vi.fn(async () => ({ accepted: 1, duplicates: 0 })),
+      health: async () => true,
+    };
+    const { app } = await fixture({ store });
+    const conversion = {
+      key: "00000000-0000-4000-8000-000000000009",
+      amountMinor: 1234,
+      currency: "EUR",
+    };
+    const input = { ...event, type: "event", name: "purchase", conversion };
+    const browser = await app.inject({
+      method: "POST",
+      url: "/v1/events",
+      headers,
+      payload: { ...batch, events: [input] },
+    });
+    expect(browser.statusCode).toBe(403);
+    expect(store.enqueue).not.toHaveBeenCalled();
+    const send = (changes: Record<string, unknown> = {}, consent = true) =>
+      app.inject({
+        method: "POST",
+        url: "/v1/server-events",
+        headers: { ...headers, authorization: "Bearer " + "x".repeat(43) },
+        payload: { ...batch, consent, events: [{ ...input, ...changes }] },
+      });
+    expect((await send()).statusCode).toBe(202);
+    expect(store.enqueue).toHaveBeenLastCalledWith(site, [
+      expect.objectContaining({ source: "server", conversion }),
+    ]);
+    expect((await send({ conversion: undefined })).statusCode).toBe(400);
+    expect(
+      (await send({ conversion: { key: "order-customer-private" } }))
+        .statusCode,
+    ).toBe(400);
+    expect(
+      (await send({ conversion: { ...conversion, customerId: "private" } }))
+        .statusCode,
+    ).toBe(400);
+    expect(
+      (await send({ conversion: { key: conversion.key, amountMinor: 1 } }))
+        .statusCode,
+    ).toBe(400);
+    expect(
+      (await send({ conversion: { ...conversion, amountMinor: -1 } }))
+        .statusCode,
+    ).toBe(400);
+    expect((await send({}, false)).statusCode).toBe(403);
+  });
+});

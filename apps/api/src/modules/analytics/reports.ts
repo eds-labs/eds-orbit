@@ -33,14 +33,16 @@ async function authorizedSite(scope: Scope, id: string) {
   });
 }
 
-/** A public tracking ID is never sufficient authority to read analytics. */
-export async function readAnalyticsReport(
+/** Every consumer uses the same live checks around the independent database read. */
+export async function withAuthorizedAnalyticsStore<T>(
   scope: Scope,
   id: string,
-  input: unknown,
-  realtime = false,
+  read: (
+    store: ReturnType<typeof analyticsReportStore>,
+    tenant: { workspaceId: string; projectId: string; siteId: string },
+    site: Awaited<ReturnType<typeof authorizedSite>>,
+  ) => Promise<T>,
 ) {
-  const query = analyticsReportQuery.parse(input);
   const site = await authorizedSite(scope, id);
   const tenant = {
     workspaceId: scope.workspaceId,
@@ -63,8 +65,37 @@ export async function readAnalyticsReport(
       (remote.timezone ?? "UTC") !== site.timezone
     )
       throw new DomainError("ANALYTICS_CONFIGURATION_PENDING", 409);
-    const period = reportPeriod(query, site.timezone);
-    const filters = {
+    const result = await read(store, tenant, site);
+    const after = await authorizedSite(scope, id);
+    if (
+      after.configVersion !== site.configVersion ||
+      after.trackingId !== site.trackingId
+    )
+      throw new DomainError("ANALYTICS_CONFIGURATION_CHANGED", 409);
+    return {
+      result,
+      site: { id: site.id, name: site.name, timezone: site.timezone },
+      remote,
+    };
+  } catch (error) {
+    if (error instanceof DomainError) throw error;
+    throw new DomainError("ANALYTICS_REPORT_UNAVAILABLE", 503);
+  } finally {
+    await store.close();
+  }
+}
+
+export function analyticsStoreInput(
+  query: ReturnType<typeof analyticsReportQuery.parse>,
+  timezone: string,
+) {
+  return {
+    ...reportPeriod(query, timezone),
+    timezone,
+    dimension: query.dimension,
+    limit: query.limit,
+    offset: query.offset,
+    filters: {
       page: query.filterPage,
       source: query.filterSource,
       referrer: query.filterReferrer,
@@ -77,48 +108,55 @@ export async function readAnalyticsReport(
       region: query.filterRegion,
       searchEngine: query.filterSearchEngine,
       social: query.filterSocial,
-    };
-    const report = realtime
-      ? await store.readRealtime(tenant)
-      : await store.readReport(tenant, {
-          ...period,
-          timezone: site.timezone,
-          dimension: query.dimension,
-          filters,
-          limit: query.limit,
-          offset: query.offset,
-          ...(query.compare !== "none" ? { comparison: query.compare } : {}),
-        });
-    // Recheck both membership/module access and desired binding after the external
-    // database read. Revoked or changed authority must not release stale facts.
-    const after = await authorizedSite(scope, id);
-    if (
-      after.configVersion !== site.configVersion ||
-      after.trackingId !== site.trackingId
-    )
-      throw new DomainError("ANALYTICS_CONFIGURATION_CHANGED", 409);
-    const reasons = [...report.quality.reasons];
-    const configurationStale = remote.validUntil.getTime() < Date.now();
-    const captureDisabled = !remote.enabled || remote.suspended;
-    if (configurationStale) reasons.push("CONFIGURATION_STALE");
-    if (captureDisabled) reasons.push("TRACKING_DISABLED");
-    return {
-      ...report,
-      site: { id: site.id, name: site.name, timezone: site.timezone },
-      quality: {
-        ...report.quality,
-        reasons: [...new Set(reasons)],
-        status:
-          (configurationStale || captureDisabled) &&
-          report.quality.status === "observed"
-            ? "partial"
-            : report.quality.status,
-      },
-    };
-  } catch (error) {
-    if (error instanceof DomainError) throw error;
-    throw new DomainError("ANALYTICS_REPORT_UNAVAILABLE", 503);
-  } finally {
-    await store.close();
-  }
+    },
+    ...(query.compare !== "none" ? { comparison: query.compare } : {}),
+  };
+}
+
+export function analyticsConfigurationQuality<
+  T extends {
+    quality: { reasons: string[]; status: "empty" | "partial" | "observed" };
+  },
+>(
+  result: T,
+  remote: { validUntil: Date; enabled: boolean; suspended?: boolean },
+) {
+  const stale = remote.validUntil.getTime() < Date.now();
+  const disabled = !remote.enabled || remote.suspended;
+  return {
+    ...result,
+    quality: {
+      ...result.quality,
+      reasons: [
+        ...new Set([
+          ...result.quality.reasons,
+          ...(stale ? ["CONFIGURATION_STALE"] : []),
+          ...(disabled ? ["TRACKING_DISABLED"] : []),
+        ]),
+      ],
+      status:
+        (stale || disabled) && result.quality.status === "observed"
+          ? "partial"
+          : result.quality.status,
+    },
+  };
+}
+
+/** A public tracking ID is never sufficient authority to read analytics. */
+export async function readAnalyticsReport(
+  scope: Scope,
+  id: string,
+  input: unknown,
+  realtime = false,
+) {
+  const query = analyticsReportQuery.parse(input);
+  const { result, site, remote } = await withAuthorizedAnalyticsStore(
+    scope,
+    id,
+    (store, tenant, site) =>
+      realtime
+        ? store.readRealtime(tenant)
+        : store.readReport(tenant, analyticsStoreInput(query, site.timezone)),
+  );
+  return { ...analyticsConfigurationQuality(result, remote), site };
 }

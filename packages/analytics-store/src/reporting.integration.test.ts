@@ -493,7 +493,7 @@ describe.skipIf(!enabled)(
             c.query("SELECT * FROM analytics.derived_dirty"),
           )
         ).rowCount,
-      ).toBe(3);
+      ).toBe(4);
       await db.query("DROP TRIGGER fail_derived ON analytics.aggregates");
       await db.query("DROP FUNCTION analytics.fail_derived()");
       await db.query("UPDATE analytics.derived_dirty SET available_at=now()");

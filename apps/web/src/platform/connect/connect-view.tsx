@@ -71,6 +71,7 @@ const SCOPE_TEXT: Record<string, Parameters<Text>[0]> = {
   "orbit:social": "connectScopeSocial",
   "orbit:cms": "connectScopeCms",
   "orbit:seo.read": "connectScopeSeoRead",
+  "orbit:analytics.read": "connectScopeAnalyticsRead",
   "orbit:seo.write": "connectScopeSeoWrite",
   "orbit:seo.research": "connectScopeSeoResearch",
 };

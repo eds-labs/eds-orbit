@@ -384,7 +384,7 @@ test("uses native and Studio dashboards while respecting configured site and tab
   ).toBeVisible();
 });
 
-test("shows unavailable geography/conversions, realtime window and refuses explicit unauthorized sites", async ({
+test("shows unavailable geography, realtime window and refuses explicit unauthorized sites", async ({
   page,
 }) => {
   const requests = await fixture(page);
@@ -396,10 +396,6 @@ test("shows unavailable geography/conversions, realtime window and refuses expli
         { exact: true },
       )
       .first(),
-  ).toBeVisible();
-  await page.goto(`${routePrefix}/conversions?site=${siteId}`);
-  await expect(
-    page.getByText("Conversion-Ziele und Zuordnung", { exact: false }),
   ).toBeVisible();
   await page.goto(`${routePrefix}/realtime?site=${siteId}`);
   await expect(

@@ -43,6 +43,7 @@ import {
   SOCIAL_SCOPE,
   CMS_SCOPE,
   SEO_READ_SCOPE,
+  ANALYTICS_READ_SCOPE,
   SEO_WRITE_SCOPE,
   SEO_RESEARCH_SCOPE,
 } from "./scopes.ts";
@@ -235,6 +236,7 @@ export async function visibleMcpToolsForDiscovery(
         SOCIAL_SCOPE,
         CMS_SCOPE,
         SEO_READ_SCOPE,
+  ANALYTICS_READ_SCOPE,
         SEO_WRITE_SCOPE,
         SEO_RESEARCH_SCOPE,
       ]),

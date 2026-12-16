@@ -1,3 +1,7 @@
+## Native Analytics AP03 (2026-12-16, local)
+
+AP01–AP03 are locally complete and tested. Versioned goals, authenticated conversions, exact currency totals, ordered funnels, native/Matomo provider contracts, SEO/Marketing/Social/Ads/CMS consumers and fourteen consent-scoped MCP reads are implemented. Studio conversion/funnel tables preserve identity and ordered/money semantics. [AP03](plans/orbit-analytics/AP03.md), [MCP guide](ANALYTICS_MCP.md), [validation](plans/orbit-analytics/VALIDATION.md). Existing Matomo regressions pass. Ads cost-derived metrics remain unavailable without trustworthy matching cost facts. No deployment or provider switch; AP04 migration and live-observation preparation follows.
+
 ## Native Analytics AP02 (2026-12-16, local)
 
 AP01 and AP02 are locally complete and tested. Native reports, exact range identities, hourly/day aggregation, comparisons, realtime, optional trusted coarse geography, 11 widgets and Studio tables/layouts are implemented. Durable aggregate retries preserve independent raw capture. [Product/API guide](ANALYTICS.md), [metrics](plans/orbit-analytics/METRICS.md), [acceptance evidence](plans/orbit-analytics/VALIDATION.md). Full build/typecheck/lint and targeted SQL, browser, access and regression suites pass. Not deployed; AP03 integrations and AP04 migration/parallel observation follow in sequence.

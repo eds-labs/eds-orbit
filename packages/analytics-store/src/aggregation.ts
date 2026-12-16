@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { PoolClient } from "pg";
 import type { AnalyticsScope, SanitizedEvent } from "./index.ts";
+import { materializeConversion } from "./conversion-materialization.ts";
 import { reportInputSchema } from "./reporting.ts";
 const ids = (s: AnalyticsScope) => [s.workspaceId, s.projectId, s.siteId];
 async function lock(c: PoolClient, s: AnalyticsScope) {
@@ -98,7 +99,10 @@ export async function stageDerived(
   if (event.campaign)
     await saveCampaign(c, s, event.campaign, event.occurredAt);
   // Keep the UTC event instant, not a local date that a later timezone edit could invalidate.
-  const tasks: [string, string][] = [["day", event.occurredAt]];
+  const tasks: [string, string][] = [
+    ["day", event.occurredAt],
+    ["conversion", event.id],
+  ];
   if (event.sessionId) tasks.push(["session", event.sessionId]);
   if (event.visitorId) tasks.push(["visitor", event.visitorId]);
   for (const [kind, key] of tasks)
@@ -123,7 +127,8 @@ export async function refreshDerived(
   if (!tasks.length) return { tasks: 0 };
   const unique = new Map(tasks.map((t) => [t.kind + ":" + t.item_key, t]));
   for (const t of unique.values()) {
-    if (t.kind === "session") await session(c, s, t.item_key);
+    if (t.kind === "conversion") await materializeConversion(c, t.item_key);
+    else if (t.kind === "session") await session(c, s, t.item_key);
     else if (t.kind === "visitor") await visitor(c, s, t.item_key);
     else {
       const day = (
@@ -135,7 +140,7 @@ export async function refreshDerived(
       await buckets(c, s, day.start, day.end, site.timezone);
     }
   }
-  for (const kind of ["day", "session", "visitor"])
+  for (const kind of ["day", "session", "visitor", "conversion"])
     await c.query(
       "DELETE FROM analytics.derived_dirty WHERE kind=$1 AND event_id=ANY($2::uuid[])",
       [kind, tasks.filter((t) => t.kind === kind).map((t) => t.event_id)],

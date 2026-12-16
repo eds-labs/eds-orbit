@@ -1,3 +1,4 @@
+import type { WebsiteAnalyticsProvider } from "../analytics/providers.ts";
 import { registerBusinessPartnerExtensions, type BusinessPartnerExtension } from "./business-partner-extension.ts";
 import { registerCustomerObjectProviders, type CustomerObjectProvider } from "./customer-objects.ts";
 import { moduleDefinition } from "../../../../../packages/module-contracts/src/catalog.ts";
@@ -204,6 +205,7 @@ export type ModuleContributions = {
   teamSource?: TeamSource;
   /** Optional, permission-checked read of imported analytics; no provider writes. */
   analyticsSummaries?: Readonly<Record<string, AnalyticsSummaryContribution>>;
+  websiteAnalytics?: Readonly<Record<string, WebsiteAnalyticsProvider>>;
   /** Optional organic reports and conversion goals backed by an authorized source. */
   organicAnalytics?: Readonly<Record<string, OrganicAnalyticsContribution>>;
   /** Assistant tools, in the order they are offered. */
@@ -1713,4 +1715,10 @@ export function registeredModuleManifests() {
       agentCapabilities: (contribution.tools ?? []).map(tool => tool.name),
     };
   });
+}
+
+export function registeredWebsiteAnalytics(source:string):WebsiteAnalyticsProvider|undefined {
+ const matches=fromOwners(c=>c.websiteAnalytics?.[source]);
+ if(matches.length>1) throw new Error("Duplicate website analytics source contribution");
+ return matches[0];
 }

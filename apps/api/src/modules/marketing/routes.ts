@@ -1,3 +1,4 @@
+import { marketingWebsiteAnalyticsRoutes } from "./analytics/website-routes.ts";
 import { matomoDataCoverage, matomoSyncStatus } from "./analytics/matomo-sync.ts";
 import { matomoCoverageInput, matomoSyncDays } from "./analytics/matomo-sync-data.ts";
 import { readMatomoTrend } from "./analytics/matomo.ts";
@@ -98,6 +99,7 @@ import { confirmProposal } from "./assistant/proposals.ts";
  * onRequest hook, keyed by these route patterns.
  */
 export const marketingRoutes: RoutesContribution = (context) => {
+  marketingWebsiteAnalyticsRoutes(context);
   const { app, auth } = context;
   marketingPlanRoutes(context);
   marketingReportRoutes(context);

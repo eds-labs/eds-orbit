@@ -65,6 +65,7 @@ import { resolvePrincipal } from "./principal.ts";
 import { McpProposalDayCache } from "./proposals.ts";
 import {
   AGENTS_SCOPE,
+  ANALYTICS_READ_SCOPE,
   SALES_PROPOSE_SCOPE,
   SALES_READ_SCOPE,
   SEO_READ_SCOPE,
@@ -88,6 +89,7 @@ export const MCP_RESOURCE_SCOPES = [
   "orbit:work.pm",
   "orbit:work.coding",
   AGENTS_SCOPE,
+  ANALYTICS_READ_SCOPE,
   "orbit:issues",
   "orbit:social",
   "orbit:cms",

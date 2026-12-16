@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { buildServer } from "../../server.ts";
 import { authDb, closeDatabase } from "../../../../../packages/db/src/index.ts";
@@ -367,6 +367,158 @@ describe.skipIf(!process.env.TEST_DATABASE_URL || !process.env.REDIS_URL)(
       vi.stubEnv("ANALYTICS_PROVISION_DATABASE_URL", "");
       await analyticsRevocationTask.run(project.owner);
       expect(remote.suspended).toBe(before + 2);
+    });
+    it("versions goal/funnel intent, preserves historical semantics and synchronizes atomically", async () => {
+      const created = await project.run((tx) =>
+        createSite(tx, project.owner, {
+          name: "Conversions",
+          allowedOrigins: ["https://convert.test"],
+          enabled: true,
+        }),
+      );
+      const path = `/analytics/sites/${created.id}/conversion-config`;
+      expect((await project.call("viewer", "GET", path)).json()).toMatchObject({
+        site: { id: created.id, version: 1 },
+        goals: [],
+        funnels: [],
+        canManage: false,
+      });
+      const goal = {
+        id: randomUUID(),
+        revision: 1,
+        name: "Registration",
+        kind: "event",
+        match: "registration",
+        category: "registration",
+        enabled: true,
+        requireServer: false,
+      };
+      expect(
+        (
+          await project.call("viewer", "PUT", path, {
+            version: 1,
+            goals: [goal],
+            funnels: [],
+          })
+        ).statusCode,
+      ).toBe(403);
+      expect(
+        (
+          await project.call("owner", "PUT", path, {
+            version: 1,
+            goals: [{ ...goal, kind: "url", match: "https://foreign.test/" }],
+            funnels: [],
+          })
+        ).statusCode,
+      ).toBe(400);
+      const saved = await project.call("owner", "PUT", path, {
+        version: 1,
+        goals: [goal],
+        funnels: [],
+      });
+      expect(saved.statusCode).toBe(200);
+      expect(saved.json()).toMatchObject({
+        site: { version: 2, sync: { state: "pending" } },
+        goals: [goal],
+        canManage: true,
+      });
+      expect(
+        (
+          await project.call("owner", "PUT", path, {
+            version: 1,
+            goals: [goal],
+            funnels: [],
+          })
+        ).statusCode,
+      ).toBe(409);
+      expect(
+        (
+          await project.call("owner", "PUT", path, {
+            version: 2,
+            goals: [{ ...goal, match: "changed" }],
+            funnels: [],
+          })
+        ).statusCode,
+      ).toBe(409);
+      expect(
+        (
+          await project.call("owner", "PUT", path, {
+            version: 2,
+            goals: [{ ...goal, name: "Renamed", enabled: false }],
+            funnels: [],
+          })
+        ).statusCode,
+      ).toBe(200);
+      expect(
+        (
+          await project.call("owner", "PUT", path, {
+            version: 3,
+            goals: [],
+            funnels: [],
+          })
+        ).statusCode,
+      ).toBe(200);
+      expect(
+        (
+          await project.call("owner", "PUT", path, {
+            version: 4,
+            goals: [{ ...goal, match: "changed" }],
+            funnels: [],
+          })
+        ).statusCode,
+      ).toBe(409);
+      const next = { ...goal, revision: 2, match: "confirmed_registration" };
+      expect(
+        (
+          await project.call("owner", "PUT", path, {
+            version: 4,
+            goals: [next],
+            funnels: [],
+          })
+        ).statusCode,
+      ).toBe(200);
+      const second = {
+        ...goal,
+        id: randomUUID(),
+        match: "download",
+        category: "download",
+      };
+      const funnel = {
+        id: randomUUID(),
+        revision: 1,
+        name: "Activation",
+        enabled: true,
+        steps: [
+          { goalId: goal.id, goalRevision: 2 },
+          { goalId: second.id, goalRevision: 1 },
+        ],
+        windowSeconds: 3600,
+      };
+      expect(
+        (
+          await project.call("owner", "PUT", path, {
+            version: 5,
+            goals: [next, second],
+            funnels: [funnel],
+          })
+        ).statusCode,
+      ).toBe(200);
+      await syncSite(project.owner, created.id);
+      expect(remote.sites.get(created.id)).toMatchObject({
+        goals: [next, second],
+        funnels: [funnel],
+      });
+      const own = await project.call("viewer", "GET", path);
+      expect(own.json().site.sync.state).toBe("synced");
+      expect(JSON.stringify(own.json())).not.toContain(
+        "conversionRevisionHistory",
+      );
+      const cross = await app.inject({
+        method: "GET",
+        url: `/api/projects/${other.projectId}/analytics/sites/${created.id}/conversion-config`,
+        headers: { cookie: project.cookies.owner },
+      });
+      expect(cross.statusCode).toBe(404);
     });
     it("rolls back configuration and outbox together on transaction failure", async () => {
       const before = await project.run((tx) =>

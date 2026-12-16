@@ -1,6 +1,6 @@
 # Orbit Native Analytics
 
-Status: AP01 and AP02 implemented and locally accepted; AP03 and AP04 follow in sequence. Not deployed or live-accepted.
+Status: AP01–AP03 implemented and locally accepted; AP04 follows next. Not deployed or live-accepted.
 Baseline: origin/main `b1bf1fe28a84e0dad4959a1dbc17744670ea2475`, inspected 2026-12-16.
 Branch: `codex/orbit-native-analytics`. The website checkout is not the target.
 

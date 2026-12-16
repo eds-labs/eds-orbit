@@ -74,6 +74,29 @@ vi.mock("./store.ts", () => ({
       if (fake.failure) throw new Error("postgres password=private");
       return result();
     },
+    readConversions: async (scope: unknown, input: unknown) => {
+      fake.reportCalls.push({ scope, input, kind: "conversions" });
+      if (fake.hook) await fake.hook();
+      if (fake.failure) throw new Error("postgres password=private");
+      return { ...result(), totals: { conversions: null }, goals: [] };
+    },
+    readFunnels: async (scope: unknown, input: unknown) => {
+      fake.reportCalls.push({ scope, input, kind: "funnels" });
+      if (fake.hook) await fake.hook();
+      if (fake.failure) throw new Error("postgres password=private");
+      return { ...result(), funnels: [] };
+    },
+    readGoals: async (scope: unknown) => {
+      fake.reportCalls.push({ scope, kind: "goals" });
+      if (fake.hook) await fake.hook();
+      if (fake.failure) throw new Error("postgres password=private");
+      return {
+        source: "orbit-native",
+        metricDefinition: "orbit-native-v1",
+        goals: [],
+        funnels: [],
+      };
+    },
     readRealtime: async (scope: unknown) => {
       fake.reportCalls.push({ scope, realtime: true });
       return {
@@ -187,7 +210,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL || !process.env.REDIS_URL)(
           endDate: "2026-12-01",
           comparison: "year",
           dimension: "page",
-          filters: { source: "search", country: "DE", region: "DE-BW", searchEngine: "google", social: "unknown" },
+          filters: {
+            source: "search",
+            country: "DE",
+            region: "DE-BW",
+            searchEngine: "google",
+            social: "unknown",
+          },
         },
       });
     });
@@ -344,6 +373,36 @@ describe.skipIf(!process.env.TEST_DATABASE_URL || !process.env.REDIS_URL)(
         roles: { analytics: null },
       });
     });
+    it.each(["conversions", "funnels", "goals"])(
+      "guards %s reads, rejects foreign bindings and withholds revoked results",
+      async (path) => {
+        const suffix = path === "goals" ? "" : query;
+        const url = `/analytics/sites/${siteId}/${path}${suffix}`;
+        const read = await project.call("viewer", "GET", url);
+        expect(read.statusCode).toBe(200);
+        expect(read.json()).toMatchObject({
+          source: "orbit-native",
+          quality: { status: expect.any(String) },
+          site: { id: siteId },
+        });
+        const old = fake.sites.get(siteId);
+        fake.sites.set(siteId, { ...old, projectId: other.projectId });
+        expect((await project.call("viewer", "GET", url)).statusCode).toBe(403);
+        fake.sites.set(siteId, old);
+        fake.failure = true;
+        const failed = await project.call("viewer", "GET", url);
+        expect(failed.statusCode).toBe(503);
+        expect(failed.body).not.toContain("private");
+        fake.failure = false;
+        fake.hook = async () => {
+          granted = false;
+        };
+        const revoked = await project.call("viewer", "GET", url);
+        granted = true;
+        expect(revoked.statusCode).toBe(403);
+        expect(revoked.body).not.toContain("orbit-native");
+      },
+    );
     it("does not release facts after a concurrent Core configuration change", async () => {
       fake.hook = async () => {
         await project.run(async (tx) => {

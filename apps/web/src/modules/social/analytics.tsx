@@ -1,4 +1,5 @@
 "use client";
+import { WebsiteAnalyticsPanel } from "@/platform/analytics/website-analytics";
 import { BarChart3 } from "lucide-react";
 import { useResource } from "@/lib/api";
 import { Empty, Loading } from "@/components/ui/primitives";
@@ -76,6 +77,7 @@ export function AnalyticsView() {
   return (
     <div className="support-page">
       <PageHead title={t.title} description={t.intro} />
+      <WebsiteAnalyticsPanel module="social" />
       <ResourceError error={page.error} retry={page.refresh} />
       {page.loading && !page.data && <Loading label={t.title} />}
       {page.data && <AnalyticsTable items={page.data.items} timeZone={project.timezone} locale={locale} />}

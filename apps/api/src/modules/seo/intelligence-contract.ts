@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { websiteAnalyticsBinding } from "../../platform/analytics/providers.ts";
 import { seoRecommendationThresholds } from "./recommendation-rules.ts";
 
 export const analyticsBinding = z.strictObject({
@@ -19,6 +20,7 @@ const settingsFields = z.strictObject({
   crawlMaxPages: z.int().min(1).max(30),
   crawlMaxDepth: z.int().min(0).max(3),
   matomo: analyticsBinding.nullable(),
+  analytics: websiteAnalyticsBinding.nullable(),
   cmsSiteId: z.uuid().nullable(),
   thresholds: seoRecommendationThresholds.partial(),
 });
@@ -36,6 +38,7 @@ const defaults = {
   crawlMaxPages: 15,
   crawlMaxDepth: 2,
   matomo: null,
+  analytics: null,
   cmsSiteId: null,
   thresholds: {},
 } satisfies z.output<typeof settingsFields>;

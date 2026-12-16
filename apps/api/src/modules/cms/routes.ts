@@ -1,3 +1,4 @@
+import { cmsWebsiteAnalyticsRoutes } from "./website-analytics.ts";
 import { z } from "zod";
 import type { RoutesContribution } from "../../platform/http/routes.ts";
 import { CMS_BASE, inCms } from "./http-scope.ts";
@@ -28,6 +29,7 @@ const SHOWN = ["visible", "notified", "live_verified"] as const;
 
 /** Content module routes; later steps add sites and the versioned API. */
 export const cmsRoutes: RoutesContribution = (context) => {
+  cmsWebsiteAnalyticsRoutes(context);
   const { app, auth } = context;
   app.get(`${CMS_BASE}/status`, (req) =>
     inCms(auth, req, CMS_READ, async (tx, scope) => {

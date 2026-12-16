@@ -1,3 +1,11 @@
+export const browserStandardEvents = [
+  "registration",
+  "download",
+  "store_click",
+  "lead_created",
+  "cart_abandoned",
+] as const;
+export type BrowserStandardEvent = (typeof browserStandardEvents)[number];
 /** Browser-only, dependency-free native analytics client. Never persists browser data. */
 export type AnalyticsEvent = {
   id: string;
@@ -344,6 +352,11 @@ export function createAnalytics(
       granted = false;
       revoked = true;
       clear();
+    },
+    standardEvent(name: BrowserStandardEvent) {
+      if (!browserStandardEvents.includes(name))
+        throw new Error("BACKEND_OR_UNKNOWN_STANDARD_EVENT");
+      capture("event", name);
     },
     event(name: string) {
       capture("event", name);

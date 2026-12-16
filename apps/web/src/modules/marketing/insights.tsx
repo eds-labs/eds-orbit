@@ -1,4 +1,5 @@
 "use client";
+import { WebsiteAnalyticsPanel } from "@/platform/analytics/website-analytics";
 import { PeriodicReports } from "./reports";
 // Marketing analytics and memory views (WP2.3b), moved unchanged from components/management.tsx.
 import { RecordDetail } from "@/platform/ui/record-detail";
@@ -100,6 +101,7 @@ export function Analytics() {
       {trend.loading && <Loading />}
       <ResourceError error={trend.error} retry={trend.refresh} />
       {trend.data && <MatomoTrend data={trend.data} locale={locale} />}
+      <WebsiteAnalyticsPanel module="marketing" />
       <PeriodicReports />
       <Tabs
         tabs={[

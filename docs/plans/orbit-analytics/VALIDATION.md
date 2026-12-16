@@ -1,3 +1,21 @@
+# Local validation — AP03 completion, 2026-12-16
+
+AP03 is locally accepted. High risk, isolated local infrastructure only; no deployment, live tracking, external provider requests or provider switching.
+
+- Independent suite: **10 files / 89 tests passed** with `ORBIT_ANALYTICS_DB_TEST=1 ORBIT_ANALYTICS_ACCEPTANCE=1 pnpm test:analytics`. Real PostgreSQL roles, browser capture, Core outage, worker reconnect, load and dump/restore all executed. New fixtures cover definition history, authenticated business-key replay, currency exponents/overflow, duplicate monetary attribution, pending conversion work and ordered/simultaneous funnel steps.
+- Core group: **132 passed** and one MCP resource-scope metadata omission found. After its correction, **47/47 MCP cases pass**, including all fourteen new reads. Management **12/12**, report authority **12/12**, RLS/queue/consent regressions passed in the group. Counts overlap; do not sum as unique cases.
+- Access matrix **7/7**, nine additive routes only. Existing route expectations compare identical. Live authorization checks cover concurrent configuration changes, revoked membership/entitlement, narrowed module roles and separate report credentials.
+- Provider/SEO/Matomo final regression **45/45** and contract **3/3**; expanded earlier regression **57/57**. Actual native adapters run with real Core DB plus a synthetic independent store. Exact independent SQL semantics are covered separately. Cross-module reads no longer hold a Core project mutation lock while entering a nested native query.
+- UI **12 unit**, Studio **12**, final AP03 browser **5** passed. Earlier combined AP01–03 browser run **11** passed. See [UI evidence](REPOSITORY_UI.md) for final fixture scope; browser APIs are synthetic.
+- Full lint/typecheck/build, strict standalone TypeScript, Docker image build and isolated liveness smoke200 passed. SDK build 10,855 bytes uncompressed. Secret-pattern scan passed5,136 candidate files. Source/import guards and whitespace checks pass.
+- OpenAPI/client regenerated: eight additive paths/nine operations, no existing contract or operation-body changes. Access fixture likewise preserves prior values. Additive Prisma migration was applied only to the isolated worktree Core DB; independent migration005 ran in dedicated temporary Analytics databases.
+
+Logs: `.runtime/analytics-ap03-{acceptance,core-final,mcp-regression,report-tests,access,consumer-regression,matomo-final,contract-final,provider-final,lint,typecheck,build,image-build,image-smoke,secrets}.log`. The initial failing MCP run is retained as review evidence; the final rerun proves the corrected scope declaration. No skipped acceptance is counted as a pass.
+
+AP04 implementation follows. Seven complete real FamilyPlan comparison days and production/provider activation remain separately gated and cannot be replaced by synthetic evidence.
+
+---
+
 # Local validation — AP02 completion, 2026-12-16
 
 AP02 is locally accepted. Risk high; isolated local infrastructure only. No deployment, live collection, provider requests or provider switching.

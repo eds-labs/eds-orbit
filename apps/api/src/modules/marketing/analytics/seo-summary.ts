@@ -144,6 +144,12 @@ export async function importedMatomoAccess(
   const issue = (code: string, state: AccessIssue["state"]) => ({
     issue: { code, state },
   });
+  // A fresh membership lookup must not widen a deliberately narrowed caller scope.
+  try {
+    authorize(moduleScope(scope, "marketing"), PROJECT_READ);
+  } catch {
+    return issue("MATOMO_PERMISSION_DENIED", "permission_denied");
+  }
   const current = await actorScope(
     scope.workspaceId,
     scope.projectId,

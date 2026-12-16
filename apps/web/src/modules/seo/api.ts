@@ -213,6 +213,7 @@ export const intelligencePath = (
 ) => seoPath(projectId, `${websitePath(websiteId)}/intelligence${suffix}`);
 
 export type SeoSettings = {
+  analytics?: import("@/platform/analytics/website-analytics").AnalyticsBinding | null;
   retentionDays: number;
   keywordRetentionDays: number;
   dailySync: boolean;

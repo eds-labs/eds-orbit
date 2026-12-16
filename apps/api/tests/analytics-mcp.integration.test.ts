@@ -1,0 +1,331 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { authDb, closeDatabase } from "../../../packages/db/src/index.ts";
+import {
+  setEntitlementsResolver,
+  defaultEntitlements,
+} from "../src/platform/entitlements/entitlements.ts";
+import { loadConfig } from "../../../packages/config/src/index.ts";
+import { buildServer } from "../src/server.ts";
+import { buildMcpServer } from "../src/platform/mcp/server.ts";
+import { createAdsProject, type AdsProject } from "./support/ads-fixtures.ts";
+import {
+  cimdFetchFor,
+  createFlowDriver,
+  metadata,
+  type Json,
+} from "./mcp-oauth-flow-helpers.ts";
+import { createSite } from "../src/modules/analytics/service.ts";
+import { analyticsTools } from "../src/modules/analytics/tools.ts";
+import { lacksModuleConsent } from "../src/platform/mcp/scopes.ts";
+const remote = vi.hoisted(() => ({ sites: new Map<string, any>(), reads: 0 }));
+function facts() {
+  return {
+    source: "orbit-native",
+    metricDefinition: "orbit-native-v1",
+    period: { startDate: "2026-12-01", endDate: "2026-12-02", timezone: "UTC" },
+    dataThrough: "2026-12-02T12:00:00Z",
+    metrics: {
+      pageviews: 3,
+      events: 1,
+      visitors: null,
+      sessions: null,
+      conversions: 0,
+    },
+    rows: [],
+    totalRows: 0,
+    quality: {
+      status: "partial",
+      reasons: ["VISITOR_IDENTIFIERS_INCOMPLETE"],
+      missingDays: [],
+      coverage: {
+        totalEvents: 4,
+        visitorIdentifiedEvents: 0,
+        sessionIdentifiedEvents: 0,
+      },
+    },
+  };
+}
+vi.mock("../src/modules/analytics/store.ts", () => ({
+  analyticsReportStore: () => ({
+    getSite: async ({ siteId }: { siteId: string }) => remote.sites.get(siteId),
+    readReport: async () => {
+      remote.reads++;
+      return facts();
+    },
+    readRealtime: async () => facts(),
+    readGoals: async () => ({
+      goals: [],
+      funnels: [],
+      source: "orbit-native",
+      metricDefinition: "orbit-native-v1",
+    }),
+    readConversions: async () => ({
+      ...facts(),
+      totals: {
+        conversions: 0,
+        convertedSessions: 0,
+        conversionRate: null,
+        revenueByCurrency: [],
+        unvaluedConversions: 0,
+        currencyMismatchConversions: 0,
+      },
+      goals: [],
+    }),
+    readFunnels: async () => ({ ...facts(), funnels: [] }),
+    close: async () => {},
+  }),
+  analyticsProvisionStore: () => {
+    throw new Error("REPORT_MUST_NOT_PROVISION");
+  },
+}));
+const required = [
+  "analytics_sites_list",
+  "analytics_overview",
+  "analytics_realtime",
+  "analytics_visitors",
+  "analytics_pages",
+  "analytics_landing_pages",
+  "analytics_sources",
+  "analytics_campaigns",
+  "analytics_events",
+  "analytics_goals",
+  "analytics_conversions",
+  "analytics_funnels",
+  "analytics_data_quality",
+  "analytics_sync_status",
+];
+const scopes =
+  "openid email profile offline_access orbit:read orbit:analytics.read";
+const client = `https://client.test/analytics-${randomUUID()}.json`,
+  limitedClient = `https://client.test/analytics-limited-${randomUUID()}.json`;
+const cimdFetch = cimdFetchFor(
+  Object.fromEntries(
+    [client, limitedClient].map((id) => [id, metadata(id, { scope: scopes })]),
+  ),
+);
+describe.skipIf(
+  !process.env.TEST_DATABASE_URL || !process.env.TEST_AUTH_DATABASE_URL,
+)("native Analytics MCP with actual OAuth and gateway", () => {
+  let api: Awaited<ReturnType<typeof buildServer>>,
+    gateway: Awaited<ReturnType<typeof buildMcpServer>>,
+    project: AdsProject,
+    foreign: AdsProject,
+    config: ReturnType<typeof loadConfig>,
+    token: string,
+    limitedToken: string,
+    siteId: string,
+    foreignId: string;
+  const driver = createFlowDriver({
+    app: () => api,
+    config: () => config,
+    cookie: () => project.cookies.viewer,
+    selection: () => ({
+      workspaceId: project.workspaceId,
+      projectIds: [project.projectId],
+    }),
+    defaultClientId: client,
+  });
+  async function rpc(method: string, params: Json, bearer = token) {
+    const response = await gateway.inject({
+      method: "POST",
+      url: "/mcp",
+      headers: {
+        "content-type": "application/json",
+        "mcp-protocol-version": "2026-07-28",
+        "mcp-method": method,
+        ...(method === "tools/call" ? { "mcp-name": String(params.name) } : {}),
+        authorization: `Bearer ${bearer}`,
+      },
+      payload: {
+        jsonrpc: "2.0",
+        id: 1,
+        method,
+        params: {
+          ...params,
+          _meta: {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientInfo": {
+              name: "synthetic-native-analytics",
+              version: "1",
+            },
+            "io.modelcontextprotocol/clientCapabilities": {},
+          },
+        },
+      },
+    });
+    expect(response.statusCode).toBe(200);
+    return response.json() as Json;
+  }
+  const call = (name: string, args: Json = {}, bearer = token) =>
+    rpc(
+      "tools/call",
+      { name, arguments: { projectId: project.projectId, ...args } },
+      bearer,
+    );
+  beforeAll(async () => {
+    for (const [key, value] of Object.entries({
+      ORBIT_ANALYTICS: "true",
+      ORBIT_MODULES: "true",
+      ORBIT_MODULE_ROLES: "true",
+      ORBIT_MCP_OAUTH: "true",
+      ORBIT_MCP_GATEWAY: "true",
+      ORBIT_MCP_CIMD_HOSTS: "client.test",
+    }))
+      vi.stubEnv(key, value);
+    setEntitlementsResolver(() => ({
+      ...defaultEntitlements(),
+      modulesAllowed: new Set(["analytics"]),
+    }));
+    config = loadConfig();
+    api = await buildServer(undefined, { cimdFetch });
+    await api.listen({ port: 0, host: "127.0.0.1" });
+    gateway = await buildMcpServer({
+      cimdFetch,
+      jwksUrl: `http://127.0.0.1:${(api.server.address() as { port: number }).port}/api/auth/jwks`,
+    });
+    project = await createAdsProject({ app: api, enabled: false });
+    foreign = await createAdsProject({ enabled: false });
+    for (const p of [project, foreign]) {
+      await p.run((tx) =>
+        tx.projectModule.create({
+          data: {
+            workspaceId: p.workspaceId,
+            projectId: p.projectId,
+            moduleId: "analytics",
+            enabled: true,
+            moduleVersion: "0.1.0",
+          },
+        }),
+      );
+      const site = await p.run((tx) =>
+        createSite(tx, p.owner, {
+          name: "Synthetic analytics site",
+          allowedOrigins: ["https://analytics.invalid"],
+          enabled: true,
+        }),
+      );
+      remote.sites.set(site.id, {
+        ...site,
+        workspaceId: p.workspaceId,
+        projectId: p.projectId,
+        configVersion: 1,
+        validUntil: new Date(Date.now() + 900000),
+      });
+      if (p === project) siteId = site.id;
+      else foreignId = site.id;
+    }
+    for (const [id, scope] of [
+      [client, scopes],
+      [limitedClient, "openid email profile offline_access orbit:read"],
+    ] as const) {
+      const flow = await driver.connect({
+        clientId: id,
+        scope,
+        consent: { scopes: scope.split(" ") },
+      });
+      const response = await driver.exchange(flow, { client_id: id });
+      expect(response.statusCode).toBe(200);
+      if (id === client) token = response.json().access_token;
+      else limitedToken = response.json().access_token;
+    }
+  }, 180000);
+  afterAll(async () => {
+    await gateway?.close();
+    await api?.close();
+    if (project)
+      await authDb.mcpGrantEvent.deleteMany({
+        where: { userId: project.viewer.userId },
+      });
+    await project?.cleanup();
+    await foreign?.cleanup();
+    await authDb.oauthClient.deleteMany({
+      where: { clientId: { in: [client, limitedClient] } },
+    });
+    setEntitlementsResolver();
+    vi.unstubAllEnvs();
+    await closeDatabase();
+  });
+  it("advertises14 read-only tools with explicit initially ungranted content scope", async () => {
+    const result = await rpc("tools/list", {});
+    const tools = result.result.tools as Json[];
+    expect(analyticsTools).toHaveLength(14);
+    for (const name of required) {
+      const tool = tools.find((t) => t.name === name);
+      expect(tool, name).toBeDefined();
+      expect(tool!.annotations.readOnlyHint).toBe(true);
+      expect(tool!._meta.securitySchemes).toEqual([
+        { type: "oauth2", scopes: ["orbit:read", "orbit:analytics.read"] },
+      ]);
+      expect(tool!.inputSchema.additionalProperties).toBe(false);
+      expect(tool!.inputSchema.required).toContain("projectId");
+      expect(tool!.outputSchema.additionalProperties).toBe(false);
+    }
+    expect(lacksModuleConsent(["analytics"], new Set(["orbit:read"]))).toBe(
+      true,
+    );
+    expect(
+      lacksModuleConsent(
+        ["analytics"],
+        new Set(["orbit:read", "orbit:analytics.read"]),
+      ),
+    ).toBe(false);
+  });
+  it("reads every authorized surface with provenance and no action approval", async () => {
+    const before = await project.run((tx) =>
+      tx.entity.count({ where: { kind: "action_requests" } }),
+    );
+    for (const name of required) {
+      const response = await call(
+        name,
+        name === "analytics_sites_list" || name === "analytics_sync_status"
+          ? {}
+          : { siteId },
+      );
+      expect(response.result.isError, name).not.toBe(true);
+      const output = response.result.structuredContent.result;
+      expect(output.source, name).toBe("orbit-native");
+      expect(output).toHaveProperty("metricDefinition");
+      expect(output).toHaveProperty("dataThrough");
+      expect(output).toHaveProperty("quality");
+    }
+    expect(
+      await project.run((tx) =>
+        tx.entity.count({ where: { kind: "action_requests" } }),
+      ),
+    ).toBe(before);
+  });
+  it("refuses missing consent, foreign site and extra tenant arguments before report reads", async () => {
+    const reads = remote.reads;
+    const denied = await call("analytics_overview", { siteId }, limitedToken);
+    expect(denied.result.structuredContent.code).toBe("INSUFFICIENT_SCOPE");
+    expect(
+      (await call("analytics_overview", { siteId: foreignId })).result.isError,
+    ).toBe(true);
+    const extra = await call("analytics_overview", {
+      siteId,
+      workspaceId: foreign.workspaceId,
+    });
+    expect(extra.result?.isError).toBe(true);
+    expect(remote.reads).toBe(reads);
+  });
+  it("fails closed after module revocation", async () => {
+    await project.run((tx) =>
+      tx.projectModule.updateMany({
+        where: { moduleId: "analytics" },
+        data: { enabled: false },
+      }),
+    );
+    try {
+      const denied = await call("analytics_overview", { siteId });
+      expect(denied.error?.code).toBe(-32602);
+    } finally {
+      await project.run((tx) =>
+        tx.projectModule.updateMany({
+          where: { moduleId: "analytics" },
+          data: { enabled: true },
+        }),
+      );
+    }
+  });
+});

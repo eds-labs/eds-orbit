@@ -137,6 +137,7 @@ export const EXPLICIT_SCOPES = [
   "orbit:social",
   "orbit:cms",
   "orbit:seo.read",
+  "orbit:analytics.read",
   "orbit:seo.write",
   "orbit:seo.research",
 ] as const;

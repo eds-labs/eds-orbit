@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import {
   AGENTS_SCOPE,
+  ANALYTICS_READ_SCOPE,
   SALES_PROPOSE_SCOPE,
   SALES_READ_SCOPE,
   SEO_READ_SCOPE,
@@ -54,6 +55,7 @@ export const MCP_SCOPES = [
   "orbit:work.pm",
   "orbit:work.coding",
   AGENTS_SCOPE,
+  ANALYTICS_READ_SCOPE,
   // The issue center (ADR 0018): explicit and unchecked like the above.
   "orbit:issues",
   // Social accounts, posts and publishing proposals (ADR 0020).

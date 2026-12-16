@@ -35,3 +35,6 @@ Protocol validation (local, 2026-12-16): the built ES module was connected to th
 Optional safety controls: `pathAllowlist` limits capture to exact sanitized pathnames, and `eventAllowlist` limits custom events to exact approved names. An empty allowlist permits none. These apply before events enter the queue. Use them on pages whose paths may contain personal data. `visitors: true` additionally creates a random memory-only visitor ID after consent. It lives only for this SDK instance, is cleared on revocation, and does not provide cross-page-load unique people counts. Neither identity option writes browser storage.
 
 Use HTTPS (or localhost during development) and a browser with `crypto.randomUUID`. When secure random UUID support is absent, capture stays off; the SDK never substitutes a fingerprint or weak identifier.
+
+
+Named browser events: `analytics.standardEvent('registration' | 'download' | 'store_click' | 'lead_created' | 'cart_abandoned')` follows the same consent, allowlist and transport controls as `event(name)`. Arbitrary ordinary safe custom event names remain supported. Purchases, payments, orders and subscriptions must be emitted by the authenticated backend integration when the corresponding business operation actually completes; no workflow is inferred from a click and no money/business key is accepted by the browser helper.

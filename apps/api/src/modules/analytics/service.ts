@@ -1,6 +1,19 @@
+import {
+  goalSemantics,
+  funnelSemantics,
+} from "../../../../../packages/analytics-store/src/conversion-contract.ts";
 import { randomBytes, createHash } from "node:crypto";
 import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import {
+  conversionConfigSchema,
+  assertConversionConfigRevision,
+  goalDefinitionSchema,
+  funnelDefinitionSchema,
+} from "../../../../../packages/analytics-store/src/index.ts";
+import { can } from "../../platform/tenancy/permissions.ts";
+import { moduleScope } from "../../platform/tenancy/module-roles.ts";
+import { z } from "zod";
 import type { AnalyticsSite } from "../../../../../packages/analytics-store/src/index.ts";
 import {
   audit,
@@ -158,6 +171,7 @@ export async function syncSite(scope: Scope, id: string, at = new Date()) {
         workspaceId: scope.workspaceId,
         projectId: scope.projectId,
         ...config,
+        ...conversionConfigSchema.parse(d.conversionConfig ?? {}),
         trackingId: d.trackingId,
         configVersion: d.configVersion,
         validUntil,
@@ -244,4 +258,104 @@ export async function recordSyncFailure(
       },
     });
   });
+}
+
+export const conversionConfigInput = conversionConfigSchema.safeExtend({
+  version: z.int().positive(),
+});
+export async function readAnalyticsConversionConfig(
+  tx: DbTx,
+  scope: Scope,
+  id: string,
+) {
+  await requireAnalyticsAccess(tx, scope, ANALYTICS_READ);
+  const row = await entity(tx, scope, SITE_KIND, id);
+  return {
+    site: publicSite(row),
+    ...conversionConfigSchema.parse(data(row).conversionConfig ?? {}),
+    canManage: can(moduleScope(scope, "analytics"), ANALYTICS_MANAGE),
+  };
+}
+export async function changeAnalyticsConversionConfig(
+  tx: DbTx,
+  scope: Scope,
+  id: string,
+  input: unknown,
+) {
+  await requireAnalyticsAccess(tx, scope, ANALYTICS_MANAGE);
+  const { version, ...config } = conversionConfigInput.parse(input);
+  const row = await entity(tx, scope, SITE_KIND, id);
+  if (row.version !== version) throw new DomainError("VERSION_CONFLICT", 409);
+  const d = data(row);
+  try {
+    assertConversionConfigRevision(d.conversionConfig ?? {}, config);
+  } catch {
+    throw new DomainError("ANALYTICS_DEFINITION_REVISION_CONFLICT", 409);
+  }
+  const previous = conversionConfigSchema.parse(d.conversionConfig ?? {});
+  const history = {
+    goals: z
+      .array(goalDefinitionSchema)
+      .max(500)
+      .parse(d.conversionRevisionHistory?.goals ?? previous.goals),
+    funnels: z
+      .array(funnelDefinitionSchema)
+      .max(500)
+      .parse(d.conversionRevisionHistory?.funnels ?? previous.funnels),
+  };
+  for (const [oldRows, nextRows, semantic] of [
+    [history.goals, config.goals, goalSemantics],
+    [history.funnels, config.funnels, funnelSemantics],
+  ] as const) {
+    for (const next of nextRows) {
+      const old = oldRows.find((row) => row.id === next.id);
+      if (
+        old &&
+        (next.revision < old.revision ||
+          (next.revision === old.revision &&
+            semantic(next as never) !== semantic(old as never)))
+      )
+        throw new DomainError("ANALYTICS_DEFINITION_REVISION_CONFLICT", 409);
+    }
+  }
+  const mergedGoals = [
+    ...new Map(
+      [...history.goals, ...config.goals].map((goal) => [goal.id, goal]),
+    ).values(),
+  ];
+  const mergedFunnels = [
+    ...new Map(
+      [...history.funnels, ...config.funnels].map((funnel) => [
+        funnel.id,
+        funnel,
+      ]),
+    ).values(),
+  ];
+  if (mergedGoals.length > 500 || mergedFunnels.length > 500)
+    throw new DomainError("ANALYTICS_DEFINITION_HISTORY_LIMIT", 409);
+  // URL rules are site-bound, just like capture. No foreign URL may become an implicit site mapping.
+  const allowed = siteInput.parse(d.config).allowedOrigins;
+  if (
+    config.goals.some(
+      (goal) =>
+        goal.kind === "url" && !allowed.includes(new URL(goal.match).origin),
+    )
+  )
+    throw new DomainError("ANALYTICS_GOAL_ORIGIN_REJECTED", 400);
+  const changed = await update(tx, scope, row, {
+    ...d,
+    conversionConfig: config,
+    conversionRevisionHistory: { goals: mergedGoals, funnels: mergedFunnels },
+    configVersion: d.configVersion + 1,
+    syncState: "pending",
+    syncError: null,
+    requestedBy: scope.userId,
+  });
+  await queue(tx, scope, changed);
+  await audit(tx, scope, "analytics.conversion_config_updated", id, {
+    version,
+    goals: config.goals.length,
+    funnels: config.funnels.length,
+  });
+  return { site: publicSite(changed), ...config, canManage: true };
 }

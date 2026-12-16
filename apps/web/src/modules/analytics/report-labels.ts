@@ -13,6 +13,7 @@ const en = {
   social: "Social media",
   campaigns: "Campaigns",
   conversions: "Conversions",
+  funnels: "Funnels",
   reports: "Reports",
   sources: "Sources",
   visitorGroup: "Visitors",
@@ -110,6 +111,7 @@ const de: typeof en = {
   social: "Social Media",
   campaigns: "Kampagnen",
   conversions: "Conversions",
+  funnels: "Funnels",
   reports: "Berichte",
   sources: "Besucherquellen",
   visitorGroup: "Besucher",
@@ -194,6 +196,35 @@ const de: typeof en = {
 };
 export const reportText = (locale: "en" | "de") => (locale === "de" ? de : en);
 const reasons: Record<string, [string, string]> = {
+  CONVERSIONS_PENDING: [
+    "Conversion processing is catching up. Counts and values are not yet available.",
+    "Conversions werden noch verarbeitet. Anzahl und Werte sind noch nicht verfügbar.",
+  ],
+  CONVERSION_VALUE_PARTIAL: [
+    "Some conversions have no authenticated value.",
+    "Für einige Conversions fehlt ein authentifizierter Wert.",
+  ],
+  CONVERSION_CURRENCY_MISMATCH: [
+    "Some values do not match the goal currency.",
+    "Einige Werte entsprechen nicht der Zielwährung.",
+  ],
+  GOALS_NOT_CONFIGURED_FOR_PERIOD: [
+    "No goal definitions exist for this period.",
+    "Für diesen Zeitraum sind keine Zieldefinitionen vorhanden.",
+  ],
+  FUNNEL_IDENTIFIERS_INCOMPLETE: [
+    "Some funnel conversions have no session identity.",
+    "Einigen Funnel-Conversions fehlt eine Sitzungskennung.",
+  ],
+  FUNNEL_WINDOW_INCOMPLETE: [
+    "Some funnel time windows are still open.",
+    "Einige Funnel-Zeitfenster sind noch offen.",
+  ],
+  FUNNELS_NOT_CONFIGURED_FOR_PERIOD: [
+    "No funnel definitions exist for this period.",
+    "Für diesen Zeitraum sind keine Funnel-Definitionen vorhanden.",
+  ],
+
   SESSION_IDENTIFIERS_INCOMPLETE: [
     "Some events lack session identifiers.",
     "Für einige Ereignisse fehlen Sitzungskennungen.",
@@ -205,6 +236,38 @@ const reasons: Record<string, [string, string]> = {
   NO_OBSERVATIONS: [
     "No observations exist for this selection.",
     "Für diese Auswahl liegen keine Beobachtungen vor.",
+  ],
+  MATOMO_IMPORTED_AGGREGATES: [
+    "Imported Matomo aggregates; provider definitions apply.",
+    "Importierte Matomo-Summen; die Definitionen des Providers gelten.",
+  ],
+  MATOMO_RANGE_UNIQUE_VISITORS_UNAVAILABLE: [
+    "Unique visitors cannot be added across imported days.",
+    "Eindeutige Besucher lassen sich nicht über importierte Tage addieren.",
+  ],
+  MATOMO_CURRENCY_OPERATOR_SUPPLIED: [
+    "Currency labels originate from the imported report.",
+    "Währungsangaben stammen aus dem importierten Bericht.",
+  ],
+  MATOMO_INCOMPATIBLE_REPORT_DENOMINATORS: [
+    "Imported report denominators are incompatible.",
+    "Die Bezugsgrößen der importierten Berichte sind nicht kompatibel.",
+  ],
+  MATOMO_DIMENSION_UNAVAILABLE: [
+    "This breakdown is unavailable in the imported reports.",
+    "Diese Aufschlüsselung ist in den importierten Berichten nicht verfügbar.",
+  ],
+  MISSING_OBSERVATION_DAYS: [
+    "Some days have no observations.",
+    "Für einige Tage fehlen Beobachtungen.",
+  ],
+  MATOMO_ROW_LIMIT: [
+    "The imported report row limit was reached.",
+    "Das Zeilenlimit des importierten Berichts wurde erreicht.",
+  ],
+  COST_DATA_UNAVAILABLE: [
+    "Matching campaign cost and click data are unavailable.",
+    "Passende Kampagnenkosten und Klickdaten sind nicht verfügbar.",
   ],
   AGGREGATES_PENDING: [
     "Hourly and daily summary tables are catching up. Raw report queries remain current.",

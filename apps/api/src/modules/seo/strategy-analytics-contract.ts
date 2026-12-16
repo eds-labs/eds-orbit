@@ -68,6 +68,7 @@ export type SeoOutcomeAnalytics = {
     warnings: string[];
   };
   analytics: {
+    metricDefinition?: string | null;
     source: string | null;
     state: SeoOutcomeState;
     period: AnalyticsPeriod;

@@ -6688,7 +6688,7 @@ model SeoConversionGoalMapping {
   projectId      String   @db.Uuid
   websiteId      String   @db.Uuid
   provider       String
-  connectionId   String   @db.Uuid
+  connectionId   String?  @db.Uuid
   siteId         String
   externalGoalId String
   label          String

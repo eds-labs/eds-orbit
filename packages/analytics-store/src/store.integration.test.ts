@@ -628,7 +628,7 @@ describe.skipIf(process.env.ORBIT_ANALYTICS_DB_TEST !== "1")(
               "SELECT count(*)::integer n FROM public.orbit_analytics_migrations",
             )
           ).rows[0].n,
-        ).toBe(4);
+        ).toBe(5);
       } finally {
         await Promise.all(stores.map((s) => s.close()));
         await db?.end();

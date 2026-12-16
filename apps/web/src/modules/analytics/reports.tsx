@@ -35,6 +35,7 @@ import {
 import { reportText } from "./report-labels";
 import { MetricsTable, Quality, ReportRows } from "./report-ui";
 import { AnalyticsDashboardSelection, analyticsWidgetIds } from "./widgets";
+import { ConversionResults } from "./conversion-results";
 import styles from "./reports.module.css";
 
 export type ReportView =
@@ -52,6 +53,7 @@ export type ReportView =
   | "social"
   | "campaigns"
   | "conversions"
+  | "funnels"
   | "reports"
   | "sources";
 const viewDimensions: Record<ReportView, Dimension> = {
@@ -68,7 +70,8 @@ const viewDimensions: Record<ReportView, Dimension> = {
   referrers: "referrer",
   social: "social",
   campaigns: "campaign",
-  conversions: "date",
+  conversions: "campaign",
+  funnels: "date",
   reports: "date",
   sources: "source",
 };
@@ -100,6 +103,7 @@ function ReportWorkspace({ view }: { view: ReportView }) {
   const [dimension, setDimension] = useState<Dimension>(viewDimensions[view]);
   const [offset, setOffset] = useState(0);
   const [invalid, setInvalid] = useState(false);
+  const [conversionRefresh, setConversionRefresh] = useState(0);
   // Only an absent selection may default. A denied/unknown explicit site must never silently become another site's data.
   const chosen =
     sites.data?.sites.find((site) => site.id === selection.siteId) ??
@@ -120,7 +124,9 @@ function ReportWorkspace({ view }: { view: ReportView }) {
   );
   const rangeValid = validReportRange(effective.startDate, effective.endDate);
   const path =
-    view !== "dashboard" && chosen && (rangeValid || view === "realtime")
+    !["dashboard", "conversions", "funnels"].includes(view) &&
+    chosen &&
+    (rangeValid || view === "realtime")
       ? view === "realtime"
         ? sitePath(project.id, chosen.id, "/realtime")
         : reportPath(project.id, effective, dimension, offset)
@@ -175,7 +181,13 @@ function ReportWorkspace({ view }: { view: ReportView }) {
         <Button
           variant="outline"
           disabled={!chosen || (view !== "dashboard" && resource.loading)}
-          onClick={view === "dashboard" ? refreshWorkspace : resource.refresh}
+          onClick={
+            view === "dashboard"
+              ? refreshWorkspace
+              : view === "conversions" || view === "funnels"
+                ? () => setConversionRefresh((value) => value + 1)
+                : resource.refresh
+          }
         >
           {t.refresh}
         </Button>
@@ -239,23 +251,27 @@ function ReportWorkspace({ view }: { view: ReportView }) {
                   required
                 />
               </Field>
-              <Field>
-                <FieldLabel htmlFor="report-compare">{t.comparison}</FieldLabel>
-                <select
-                  id="report-compare"
-                  value={draft.compare}
-                  onChange={(event) =>
-                    setDraft((value) => ({
-                      ...value,
-                      compare: event.target.value as Comparison,
-                    }))
-                  }
-                >
-                  <option value="none">{t.none}</option>
-                  <option value="previous">{t.previous}</option>
-                  <option value="year">{t.year}</option>
-                </select>
-              </Field>
+              {view !== "funnels" && (
+                <Field>
+                  <FieldLabel htmlFor="report-compare">
+                    {t.comparison}
+                  </FieldLabel>
+                  <select
+                    id="report-compare"
+                    value={draft.compare}
+                    onChange={(event) =>
+                      setDraft((value) => ({
+                        ...value,
+                        compare: event.target.value as Comparison,
+                      }))
+                    }
+                  >
+                    <option value="none">{t.none}</option>
+                    <option value="previous">{t.previous}</option>
+                    <option value="year">{t.year}</option>
+                  </select>
+                </Field>
+              )}
             </>
           )}
           {filterNames[dimension] && view !== "dashboard" && (
@@ -332,29 +348,37 @@ function ReportWorkspace({ view }: { view: ReportView }) {
           )}
         </AnalyticsDashboardSelection.Provider>
       )}
+      {chosen &&
+        rangeValid &&
+        (view === "conversions" || view === "funnels") && (
+          <ConversionResults
+            key={conversionRefresh}
+            projectId={project.id}
+            site={chosen}
+            selection={effective}
+            locale={locale}
+            funnels={view === "funnels"}
+          />
+        )}
       {report && view !== "dashboard" && (
         <>
-          {view === "conversions" ? (
-            <Alert>{t.conversionsHint}</Alert>
-          ) : (
-            <section className="panel">
-              <div className="panel-head">
-                <h2>{view === "realtime" ? t.active : t.visitors}</h2>
+          <section className="panel">
+            <div className="panel-head">
+              <h2>{view === "realtime" ? t.active : t.visitors}</h2>
+            </div>
+            {view === "realtime" ? (
+              <div className={`panel-body ${styles.body}`}>
+                <p className={styles.metric}>
+                  {metricNumber(report.metrics.visitors, "visitors", locale)}
+                </p>
+                <p className="field-hint">
+                  {report.period.start} – {report.period.end}
+                </p>
               </div>
-              {view === "realtime" ? (
-                <div className={`panel-body ${styles.body}`}>
-                  <p className={styles.metric}>
-                    {metricNumber(report.metrics.visitors, "visitors", locale)}
-                  </p>
-                  <p className="field-hint">
-                    {report.period.start} – {report.period.end}
-                  </p>
-                </div>
-              ) : (
-                <MetricsTable report={report} locale={locale} />
-              )}
-            </section>
-          )}
+            ) : (
+              <MetricsTable report={report} locale={locale} />
+            )}
+          </section>
           {report.comparison && (
             <p className="field-hint">
               {t.comparisonPeriod}: {report.comparison.startDate} –{" "}

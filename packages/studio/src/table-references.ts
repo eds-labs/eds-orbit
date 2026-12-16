@@ -1171,6 +1171,136 @@ export const analyticsReportTable = registeredView(
   ].map((entry) => ({ ...entry, defaultVisible: true, sortable: false })),
 );
 
+export const analyticsConversionsTable = registeredView(
+  {
+    id: "analytics.conversions",
+    viewKey: "analytics.conversions",
+    module: "analytics",
+    entity: "conversions",
+    label: text("Analytics · Conversions", "Analytics · Conversions"),
+    adapterId: "analytics.conversions",
+    permission: "analytics.read",
+    writePermission: "analytics.manage",
+    rowSelection: "none",
+    actions: [],
+    pagination: { mode: "embedded", pageSize: 0, maxPageSize: 0 },
+    features: tableFeatures,
+    filters: [],
+  },
+  [
+    nativeColumn(
+      "name",
+      text("Ziel", "Goal"),
+      identity,
+      "text",
+      "Registrierung",
+      { defaultWidth: 240, protected: true },
+    ),
+    nativeColumn(
+      "goalRevision",
+      text("Definitionsversion", "Definition revision"),
+      identity,
+      "quantity",
+      1,
+      { protected: true },
+    ),
+    nativeColumn(
+      "category",
+      text("Kategorie", "Category"),
+      classification,
+      "text",
+      "registration",
+    ),
+    nativeColumn(
+      "conversions",
+      text("Conversions", "Conversions"),
+      commercial,
+      "quantity",
+      4,
+    ),
+    nativeColumn(
+      "convertedSessions",
+      text("Sitzungen mit Conversion", "Converted sessions"),
+      commercial,
+      "quantity",
+      3,
+    ),
+    nativeColumn(
+      "conversionRate",
+      text("Conversion-Rate", "Conversion rate"),
+      commercial,
+      "quantity",
+      0.2,
+    ),
+  ].map((entry) => ({ ...entry, defaultVisible: true, sortable: false })),
+);
+export const analyticsFunnelsTable = registeredView(
+  {
+    id: "analytics.funnels",
+    viewKey: "analytics.funnels",
+    module: "analytics",
+    entity: "funnels",
+    label: text("Analytics · Funnels", "Analytics · Funnels"),
+    adapterId: "analytics.funnels",
+    permission: "analytics.read",
+    writePermission: "analytics.manage",
+    rowSelection: "none",
+    actions: [],
+    pagination: { mode: "embedded", pageSize: 0, maxPageSize: 0 },
+    features: tableFeatures,
+    filters: [],
+  },
+  [
+    nativeColumn(
+      "name",
+      text("Funnel", "Funnel"),
+      identity,
+      "text",
+      "Registrierungsablauf",
+      { defaultWidth: 240, protected: true },
+    ),
+    nativeColumn(
+      "revision",
+      text("Definitionsversion", "Definition revision"),
+      identity,
+      "quantity",
+      1,
+      { protected: true },
+    ),
+    nativeColumn(
+      "entrants",
+      text("Einstiege", "Entrants"),
+      commercial,
+      "quantity",
+      12,
+    ),
+    nativeColumn(
+      "completed",
+      text("Abgeschlossen", "Completed"),
+      commercial,
+      "quantity",
+      4,
+    ),
+    nativeColumn(
+      "completionRate",
+      text("Abschlussrate", "Completion rate"),
+      commercial,
+      "quantity",
+      0.33,
+    ),
+    nativeColumn(
+      "unknownIdentityConversions",
+      text(
+        "Conversions ohne Sitzungskennung",
+        "Conversions without session identity",
+      ),
+      commercial,
+      "quantity",
+      2,
+    ),
+  ].map((entry) => ({ ...entry, defaultVisible: true, sortable: false })),
+);
+
 export const studioTableDefinitions = [
   articleListTable,
   partnerListTable,
@@ -1188,6 +1318,8 @@ export const studioTableDefinitions = [
   articleStockTable,
   seoKeywordTable,
   analyticsReportTable,
+  analyticsConversionsTable,
+  analyticsFunnelsTable,
 ] as const;
 export const studioTableRegistry: ReadonlyMap<string, StudioTableDefinition> =
   new Map(

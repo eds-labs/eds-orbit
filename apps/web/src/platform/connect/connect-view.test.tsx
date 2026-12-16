@@ -293,6 +293,7 @@ describe("consent step", () => {
 
   it.each([
     ["orbit:seo.read", "connectScopeSeoRead"],
+    ["orbit:analytics.read", "connectScopeAnalyticsRead"],
     ["orbit:sales.read", "connectScopeSalesRead"],
     ["orbit:sales.propose", "connectScopeSalesPropose"],
   ] as const)("requires explicit consent to grant %s", (scope, label) => {

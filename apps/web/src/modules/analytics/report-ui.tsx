@@ -223,6 +223,7 @@ function NativeReportRows({
             <th scope="col">{t.events}</th>
             <th scope="col">{t.sessions}</th>
             <th scope="col">{t.visitorsMetric}</th>
+            <th scope="col">{t.conversions}</th>
           </tr>
         </thead>
         <tbody>
@@ -231,13 +232,19 @@ function NativeReportRows({
               <th scope="row" className={styles.rowLabel}>
                 {row.label || "—"}
               </th>
-              {(["pageviews", "events", "sessions", "visitors"] as const).map(
-                (metric) => (
-                  <td key={metric}>
-                    {metricNumber(row[metric], metric, locale)}
-                  </td>
-                ),
-              )}
+              {(
+                [
+                  "pageviews",
+                  "events",
+                  "sessions",
+                  "visitors",
+                  "conversions",
+                ] as const
+              ).map((metric) => (
+                <td key={metric}>
+                  {metricNumber(row[metric], metric, locale)}
+                </td>
+              ))}
             </tr>
           ))}
         </tbody>
@@ -319,7 +326,7 @@ function StudioReportRows({
                       ) : (
                         metricNumber(
                           column.id === "conversions"
-                            ? null
+                            ? (row.conversions ?? null)
                             : row[
                                 column.id as
                                   | "pageviews"

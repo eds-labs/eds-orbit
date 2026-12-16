@@ -2,7 +2,10 @@ import Fastify from "fastify";
 import rateLimit from "@fastify/rate-limit";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
-import { analyticsGeographySchema } from "../../../packages/analytics-store/src/index.ts";
+import {
+  analyticsGeographySchema,
+  serverConversionSchema,
+} from "../../../packages/analytics-store/src/index.ts";
 import type {
   AnalyticsSite,
   SanitizedEvent,
@@ -33,6 +36,7 @@ const inputEvent = z.strictObject({
   name: label.optional(),
   sessionId: z.uuid().optional(),
   visitorId: z.uuid().optional(),
+  conversion: serverConversionSchema.optional(),
   geography: z
     .strictObject({
       country: analyticsGeographySchema.shape.country,
@@ -277,6 +281,16 @@ export async function buildCollector(options: {
               return reject(403, "EVENT_ORIGIN_REJECTED");
             if (event.type === "event" && !event.name)
               return reject(400, "EVENT_NAME_REQUIRED");
+            if (event.conversion && !server)
+              return reject(403, "SERVER_CONVERSION_REQUIRED");
+            if (
+              server &&
+              ["purchase", "subscription"].includes(event.name ?? "") &&
+              !event.conversion
+            )
+              return reject(400, "CONVERSION_KEY_REQUIRED");
+            if (event.conversion && !parsed.data.consent)
+              return reject(403, "CONVERSION_CONSENT_REQUIRED");
             if (event.geography && !server)
               return reject(403, "SERVER_GEOGRAPHY_REQUIRED");
             if (event.geography && !parsed.data.consent)
@@ -294,6 +308,7 @@ export async function buildCollector(options: {
                 ? { referrer: sanitizedUrl(event.referrer) }
                 : {}),
               ...(event.campaign ? { campaign: event.campaign } : {}),
+              ...(event.conversion ? { conversion: event.conversion } : {}),
               ...(event.name ? { name: event.name } : {}),
               ...(event.sessionId ? { sessionId: event.sessionId } : {}),
               ...(event.visitorId ? { visitorId: event.visitorId } : {}),

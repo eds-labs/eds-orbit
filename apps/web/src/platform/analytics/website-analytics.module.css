@@ -1,0 +1,132 @@
+.workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  width: 100%;
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 16px;
+}
+.filters > div {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.filters > div:first-child {
+  flex-basis: 260px;
+}
+.filters input,
+.filters select {
+  width: 100%;
+  min-width: 0;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.scroll {
+  max-width: 100%;
+  overflow: auto;
+}
+.rowLabel {
+  text-transform: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 160px;
+  max-width: 500px;
+}
+.quality {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.quality details {
+  overflow-wrap: anywhere;
+}
+.quality ul {
+  margin: 12px 0 0;
+  padding-left: 20px;
+}
+.coverage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+.coverage dt {
+  color: var(--muted-foreground);
+}
+.coverage dd {
+  margin: 4px 0 0;
+}
+.metric {
+  font-size: clamp(24px, 3vw, 36px);
+  font-weight: 700;
+  margin: 0;
+}
+.rows {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.rows li {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: space-between;
+}
+.rows li > span {
+  overflow-wrap: anywhere;
+}
+.bar {
+  height: 4px;
+  background: var(--primary);
+  border-radius: 4px;
+}
+@media (max-width: 760px) {
+  .filters > div {
+    flex-basis: 100%;
+  }
+  .filters input,
+  .filters select {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .filters > button {
+    width: 100%;
+    min-height: 44px;
+  }
+  .actions button {
+    min-height: 44px;
+  }
+}
+.fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.definition {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}

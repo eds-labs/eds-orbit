@@ -238,6 +238,7 @@ export const labels = {
       "Read sales orders, their document flow and orders needing clarification in the selected projects",
     connectScopeSalesPropose:
       "Propose order drafts and partial or remaining deliveries for approval by an Orbit project owner",
+    connectScopeAnalyticsRead: "Read native Analytics sites, reports, goals and conversions",
     connectScopeSeoRead:
       "Read the linked websites and organic search performance of the chosen projects through this external app",
     connectScopeSeoWrite: "Propose SEO jobs and workflow changes for explicit approval in Orbit",
@@ -555,6 +556,7 @@ export const labels = {
       "Aufträge, ihre Belegflüsse und Aufträge mit Klärbedarf in den ausgewählten Projekten lesen",
     connectScopeSalesPropose:
       "Auftragsentwürfe sowie Teil- und Restlieferungen zur Freigabe durch den Orbit-Projektinhaber vorschlagen",
+    connectScopeAnalyticsRead: "Native Analytics-Sites, Berichte, Ziele und Conversions lesen",
     connectScopeSeoRead:
       "Verknüpfte Websites und die organische Suchleistung der ausgewählten Projekte über diese externe App lesen",
     connectScopeSeoWrite: "SEO-Jobs und Statusänderungen zur ausdrücklichen Freigabe in Orbit vorschlagen",

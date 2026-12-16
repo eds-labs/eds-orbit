@@ -108,4 +108,72 @@ The `analytics.overview` dashboard and optional Orbit Home widgets cover visitor
 - [SQL reporting fixtures](../packages/analytics-store/src/reporting.integration.test.ts): independent database metric, calendar, identity, replay and reporting behavior; consult the delivery validation record for executed results.
 - [Store contract](../packages/analytics-store/README.md), [architecture](plans/orbit-analytics/ARCHITECTURE.md) and [operations](../infra/analytics/OPERATIONS.md): durable capture, separate roles, maintenance and recovery.
 
-AP03 goals/conversions/funnels/MCP and AP04 provider/import/comparison work are separate delivery gates. Existing Matomo capture/imports remain unchanged by merely installing this native module. No seven-day provider parity, production consent rollout or live geographic provider activation is claimed here.
+AP03 goals/conversions/funnels/provider integrations and [MCP reads](ANALYTICS_MCP.md) are locally accepted. AP04 import/comparison remains the next delivery gate. Existing Matomo capture/imports remain unchanged by merely installing this native module. No seven-day provider parity, production consent rollout or live geographic provider activation is claimed here.
+
+## AP03 provider and consumer integrations
+
+The AP03 changes below are implemented locally. Local acceptance is recorded in [validation](plans/orbit-analytics/VALIDATION.md); it does not claim a production provider switch. Existing Matomo imports, schedules and deep links remain available. No request in these consumer routes imports Matomo data or calls an external provider.
+
+### Discriminated bindings and SEO migration
+
+The shared website-analytics contract accepts exactly one of:
+
+```json
+{"provider":"native","siteId":"NATIVE_SITE_UUID"}
+```
+
+```json
+{"provider":"matomo","connectionId":"REAL_CONNECTION_UUID","siteId":"17"}
+```
+
+The native site ID is an existing project-scoped native site, not a tracking ID. Native bindings cannot carry a connection ID. Matomo site IDs are positive numeric strings and require the actual verified, granted connection. Result provenance uses `source: "orbit-native"` for native facts and `source: "matomo"` for imported facts. The binding discriminator and fact provenance are intentionally separate fields.
+
+SEO's existing `PATCH /api/projects/:projectId/seo/websites/:websiteId/intelligence/settings` accepts `analytics: binding | null` under the existing `seo.manage` permission. Reads validate the configured provider's current rights independently of SEO rights. The legacy `matomo: {connectionId,siteId:number}` setting remains compatible. A non-null `analytics` binding takes precedence; clearing both `analytics` and `matomo` unconfigures analytics rather than reactivating a preserved legacy fallback. This code makes owner selection possible; it does not change any live site's provider.
+
+The additive migration `202612160001_native_analytics_goal_bindings` makes `SeoConversionGoalMapping.connectionId` nullable. A database CHECK preserves real non-null Matomo connection identities and requires null connection plus a UUID site for native identities. Existing Matomo uniqueness remains; an additional partial unique index makes native identities null-safe. Mapping writes serialize and update the existing identity instead of creating duplicates. A native external goal ID is `goalUuid:revision`, so changing goal semantics does not silently reinterpret an existing SEO mapping. No existing Matomo mapping is rewritten to a native goal.
+
+Existing SEO organic analytics and goal-catalog/mapping routes consume the selected provider through the shared contribution registry. Native organic visits, entry pages and conversions use first-observed session acquisition classified as `organic_search`; a custom event URL does not become an entry page. Goal conversion rates use the engine's reliable session denominator and remain unavailable when identity is incomplete. Search Console clicks/impressions retain their own source, timezone, coverage and access checks. DataForSEO research remains optional and does not become measured visits or person attribution. SEO output includes the provider, metric definition, data watermark, coverage, state and warnings; missing native observations remain unavailable or partial.
+
+### Consumer REST reads
+
+These routes require both their owning module's current access and the selected analytics provider's current access:
+
+| Route suffix after `/api/projects/:projectId` | Consumer permission |
+| --- | --- |
+| `/marketing/website-analytics` | Marketing project read with module role/availability checks |
+| `/social/website-analytics` | `social.analytics.read` |
+| `/ads/website-analytics` | `ads.analytics.read`; project viewers are denied |
+| `/cms/articles/:articleId/analytics` | `cms.read`; `articleId` is the CMS entry UUID |
+
+All are GET, limited to 30 requests per minute, with `Cache-Control: no-store`. They accept `provider`, `siteId`, optional Matomo `connectionId`, required paired `startDate`/`endDate` (inclusive, at most 366 days), optional exact `campaign`, optional sanitized exact `page`, and `dimension` (`date`, `page`, `entry`, `source`, `campaign`, `event`; default `campaign`). Native campaign attribution comes from explicit allowlisted campaign observations, with first-observed session attribution where an identifier exists. Social website visitors remain distinct from publication impressions/reach/engagement.
+
+CMS forbids a client-supplied `page`. It derives the URL from a scoped live publication, its published revision and the active CMS site's route rules. Optional `cmsSiteId` selects a published site; multiple eligible sites without selection return `CMS_ANALYTICS_SITE_REQUIRED` (409). A draft, withdrawn publication or foreign entry cannot supply an arbitrary URL. CMS defaults to a source breakdown when no dimension is supplied, and rechecks publication identity after reading analytics. Its response adds `article: {id,cmsSiteId,url}`.
+
+The common result contains:
+
+- `binding`, `source`, `metricDefinition`, `period: {startDate,endDate,timezone,...}`, and nullable `dataThrough`.
+- `quality: {status,reasons,missingDays}`; status is `empty`, `partial`, `observed` or `unavailable`. Reasons preserve engine and provider limitations.
+- `metrics: {pageviews,sessions,visitors,conversions,convertedSessions,revenue}`. Counts are nullable when unsupported. Revenue is `null` or a list of `{currency,revenueMicros}`; native currency-specific minor units are converted only when the resulting integer is safe. Pending, unvalued or currency-mismatched conversions cannot masquerade as fully measured revenue.
+- `rows: [{key,label,pageviews,sessions,visitors,events}]`, bounded to 200 rows.
+
+Matomo consumers read bounded imported aggregate records with the same connection/site and exact calendar range. They never add page-level session counts into a fabricated site total, mix report denominators, or sum daily unique visitors into range uniques. Missing observations, incompatible timezone/report identities and row limits remain explicit. Unsupported dimensions have no invented breakdown. Imported currency provenance remains operator-supplied, so this adapter does not expose it as verified attribution revenue for ROAS.
+
+### Ads cost boundary and domain extension contract
+
+The current Ads module has account linking/health data but no measured campaign/day spend ingestion. Its website-analytics response therefore adds:
+
+```json
+{"performance":{"costMicros":null,"currency":null,"cpcMicros":null,"cpaMicros":null,"roas":null,"reasons":["COST_DATA_UNAVAILABLE"]}}
+```
+
+Account lifetime spend is not used as period campaign spend. The exported `CampaignCostFact` and tested `campaignPerformance` join require exact workspace, project, campaign, calendar interval and timezone, measured complete cost, valid integer amounts and a source/data watermark. CPC requires measured positive clicks; CPA requires a positive measured conversion denominator and eligible analytics coverage. ROAS additionally requires exactly matching revenue currency, reliable revenue and positive cost. Mismatched currencies are never converted or added; absent data remains `null`. The contract prepares integration with a future real Ads cost source and does not claim that such ingestion exists today.
+
+The shared `analyticsBusinessEvent` schema defines future domain event vocabulary for `lead_created`, `registration`, `order_created`, `payment_completed`, `subscription` and `cart_abandoned`, with event identity/time, goal identity/revision and optional paired amount in minor units/currency. It is an extension contract, not an installed CRM/ERP/Commerce workflow or an alternative collector wire protocol. Each owning domain must explicitly decide when an event is factual, bind it to a configured goal and use the authenticated server capture path. No order, payment or abandonment is inferred from a page visit.
+
+### Authority and transaction boundaries
+
+The platform registry resolves module-owned providers; platform code does not import Analytics or Marketing implementations. Provider availability does not grant access to Marketing, Social, Ads, CMS or SEO. Generic consumer reads perform short Core authority checks, release the Core project transaction, execute the independent native report, then recheck provider and consumer rights. Native report reads use the common before/after membership, entitlement and site-revision guard.
+
+SEO's native catalog reads its desired Core configuration using the caller's existing transaction; it never reacquires the same project advisory lock. HTTP outcome reads use a scoped read transaction without the project mutation lock while reading the independent database. Native organic facts validate the provisioned tenant/site/tracking/configuration binding and current authorization before and after the database read, then SEO checks that the selected binding is still current. Changed configuration returns a pending/change conflict; revoked or replaced authority withholds facts. Matomo continues to validate its verified connection, grants and connection revision before and after imported reads. CMS independently rechecks its publication URL/revision identity.
+
+Local evidence is covered by [provider contract/arithmetic tests](../apps/api/src/platform/analytics/providers.test.ts), [provider/consumer integration tests](../apps/api/src/platform/analytics/providers.integration.test.ts), and the existing [SEO organic integration suite](../apps/api/src/modules/seo/strategy-analytics.integration.test.ts). The new integration suite uses actual Core SQL and native adapters with a synthetic independent-store adapter; it proves authorization and orchestration, not native conversion SQL arithmetic. Independent engine fixtures remain the evidence for conversion mathematics and replay. No external provider request or live configuration switch is part of these tests.
