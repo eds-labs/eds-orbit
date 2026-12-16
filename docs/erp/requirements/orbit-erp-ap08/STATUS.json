@@ -2,7 +2,7 @@
   "schema_version": 1,
   "package": "orbit-erp-ap08",
   "baseline_sha": "799b5db33c5faaab2be438f1d12993ca8eecf4a7",
-  "updated_at": "2026-12-16T06:43:58+01:00",
+  "updated_at": "2026-12-16T06:50:25+01:00",
   "current_task": "AP08.38",
   "overall_status": "BLOCKED",
   "tasks": [
@@ -331,8 +331,8 @@
       "status": "BLOCKED",
       "implementation_commit": null,
       "evidence_file": "evidence/AP08.39.md",
-      "blocker": "AP08.38 ist blockiert. Aus AP06 fehlt zudem der freigegebene versionierte Vertrag für Reservierungsautorität, begrenztes kanalübergreifendes Offline-Budget, Ablauf/Verbrauch und Wiederabgleich nach Verbindungsabbruch.",
-      "reviewed_at": "2026-12-14T10:36:20+01:00"
+      "blocker": "Am 16.12.2026 auf Marios Entscheidung zurückgestellt. AP08.38 ist blockiert. Aus AP06 fehlt zudem der freigegebene versionierte Vertrag für Reservierungsautorität, begrenztes kanalübergreifendes Offline-Budget, Ablauf/Verbrauch und Wiederabgleich nach Verbindungsabbruch.",
+      "reviewed_at": "2026-12-16T06:50:25+01:00"
     },
     {
       "id": "AP08.40",
