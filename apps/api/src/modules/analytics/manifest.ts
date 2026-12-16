@@ -8,6 +8,11 @@ export const analyticsModule: ServerModule = {
   dependsOn: [],
   entityKinds: [
     {
+      kind: "analytics_imports",
+      description: "Durable authorized historical aggregate transfer",
+      exported: false,
+    },
+    {
       kind: "analytics_sites",
       description:
         "Durable native Analytics site configuration and convergence status",

@@ -1,3 +1,9 @@
+## Native Analytics AP04 (2026-12-16, local technical acceptance)
+
+AP01–AP03 are complete locally; AP04 implementation and technical acceptance are complete. Historical Matomo transfers preserve source definitions, correction revisions and resumable checkpoints under a dedicated database role. Authorized preview/import/history/comparison UI and Studio tables, seven-consecutive-closed-day review gating, explicit primary selection and Matomo rollback are implemented. The separate FamilyPlan pilot is committed (`3a5a0a06`), default off and requires fresh additional consent. Full Orbit lint/typecheck/build, isolated SQL/process/browser acceptance and affected regressions pass. See [AP04](plans/orbit-analytics/AP04.md), [validation](plans/orbit-analytics/VALIDATION.md) and [release/rollback plan](plans/orbit-analytics/RELEASE_PLAN.md).
+
+Nothing is deployed or switched. Seven real completed comparison days are not started and cannot be replaced by local fixtures. Production deployment and provider selection require the separate approvals Mario reserved. Existing explicit consumer bindings remain unchanged; only the new `/primary-report` route follows a saved primary selection.
+
 ## Native Analytics AP03 (2026-12-16, local)
 
 AP01–AP03 are locally complete and tested. Versioned goals, authenticated conversions, exact currency totals, ordered funnels, native/Matomo provider contracts, SEO/Marketing/Social/Ads/CMS consumers and fourteen consent-scoped MCP reads are implemented. Studio conversion/funnel tables preserve identity and ordered/money semantics. [AP03](plans/orbit-analytics/AP03.md), [MCP guide](ANALYTICS_MCP.md), [validation](plans/orbit-analytics/VALIDATION.md). Existing Matomo regressions pass. Ads cost-derived metrics remain unavailable without trustworthy matching cost facts. No deployment or provider switch; AP04 migration and live-observation preparation follows.

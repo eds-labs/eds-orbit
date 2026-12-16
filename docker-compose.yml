@@ -23,6 +23,13 @@ x-runtime: &runtime
       max-file: "3"
 
 x-api-environment: &api-environment
+  # Optional independent Analytics; values stay empty/off until a separately approved rollout.
+  ORBIT_ANALYTICS: ${ORBIT_ANALYTICS:-false}
+  ANALYTICS_PROVISION_DATABASE_URL: ${ANALYTICS_PROVISION_DATABASE_URL:-}
+  ANALYTICS_REPORT_DATABASE_URL: ${ANALYTICS_REPORT_DATABASE_URL:-}
+  ANALYTICS_IMPORT_DATABASE_URL: ${ANALYTICS_IMPORT_DATABASE_URL:-}
+  ANALYTICS_PUBLIC_COLLECTOR_URL: ${ANALYTICS_PUBLIC_COLLECTOR_URL:-}
+  ANALYTICS_PUBLIC_SDK_URL: ${ANALYTICS_PUBLIC_SDK_URL:-}
   DATABASE_URL: ${DATABASE_URL:-postgresql://orbit_app:${SERVICE_PASSWORD_64_DBAPP}@postgres:5432/${POSTGRES_DB:-orbit}}
   AUTH_DATABASE_URL: ${AUTH_DATABASE_URL:-postgresql://orbit_auth:${SERVICE_PASSWORD_64_DBAUTH}@postgres:5432/${POSTGRES_DB:-orbit}}
   REDIS_URL: ${REDIS_URL:-redis://redis:6379}

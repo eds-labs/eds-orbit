@@ -196,6 +196,80 @@ const de: typeof en = {
 };
 export const reportText = (locale: "en" | "de") => (locale === "de" ? de : en);
 const reasons: Record<string, [string, string]> = {
+  OPEN_CALENDAR_DAY: [
+    "This calendar day is not yet closed.",
+    "Dieser Kalendertag ist noch nicht abgeschlossen.",
+  ],
+  MATOMO_DAILY_SUMMARY_AMBIGUOUS: [
+    "Multiple Matomo daily totals prevent an unambiguous comparison.",
+    "Mehrere Matomo-Tagessummen verhindern einen eindeutigen Vergleich.",
+  ],
+  MATOMO_DAILY_SUMMARY_MISSING: [
+    "The Matomo daily summary is missing.",
+    "Die Matomo-Tagessumme fehlt.",
+  ],
+  NATIVE_OBSERVATIONS_MISSING: [
+    "Native observations are missing for this day.",
+    "Für diesen Tag fehlen native Beobachtungen.",
+  ],
+  TIMEZONE_MISMATCH: [
+    "The reporting timezones differ.",
+    "Die Berichtszeitzonen weichen voneinander ab.",
+  ],
+  MATOMO_COVERAGE_NOT_CONFIRMED: [
+    "Matomo coverage is not marked complete.",
+    "Die Matomo-Abdeckung ist nicht als vollständig gekennzeichnet.",
+  ],
+  MATOMO_CLOSED_DAY_FETCH_UNCONFIRMED: [
+    "A Matomo summary fetched after this calendar day closed has not been confirmed.",
+    "Ein nach Abschluss dieses Kalendertags abgerufener Matomo-Tagesbericht ist nicht bestätigt.",
+  ],
+  GOAL_MAPPING_NOT_ONE_TO_ONE: [
+    "Goal mapping is not one to one.",
+    "Die Zielzuordnung ist nicht eindeutig eins zu eins.",
+  ],
+  MAPPED_GOAL_OBSERVATIONS_INCOMPLETE: [
+    "Mapped goal observations are incomplete.",
+    "Beobachtungen für die zugeordneten Ziele sind unvollständig.",
+  ],
+  GOAL_MAPPING_REQUIRED_FOR_CONVERSION_COMPARISON: [
+    "Conversion comparison requires explicit goal mapping.",
+    "Der Conversion-Vergleich benötigt eine ausdrückliche Zielzuordnung.",
+  ],
+
+  IMPORTED_AGGREGATES_NOT_NATIVE_EVENTS: [
+    "Imported aggregates are not native events.",
+    "Importierte Summen sind keine nativen Ereignisse.",
+  ],
+  SOURCE_DEFINITIONS_PRESERVED: [
+    "Original source metric definitions are preserved.",
+    "Die ursprünglichen Kennzahlendefinitionen bleiben erhalten.",
+  ],
+  DAILY_UNIQUES_NOT_ADDITIVE: [
+    "Daily unique visitors must not be added across days.",
+    "Eindeutige Tagesbesucher dürfen nicht über Tage addiert werden.",
+  ],
+  NO_IMPORTED_OBSERVATIONS: [
+    "No imported observations for this selection.",
+    "Für diese Auswahl fehlen importierte Beobachtungen.",
+  ],
+  IMPORT_DAYS_MISSING: [
+    "Some selected days have no imported observations.",
+    "Für einige ausgewählte Tage fehlen importierte Beobachtungen.",
+  ],
+  SOURCE_COVERAGE_PARTIAL: [
+    "The source marks this coverage as partial.",
+    "Die Quelle kennzeichnet die Abdeckung als eingeschränkt.",
+  ],
+  MIXED_SOURCE_TIMEZONES: [
+    "Imported rows use different source timezones.",
+    "Importierte Zeilen verwenden unterschiedliche Quellzeitzonen.",
+  ],
+  MIXED_SOURCE_DEFINITIONS: [
+    "Imported rows use different metric definitions.",
+    "Importierte Zeilen verwenden unterschiedliche Kennzahlendefinitionen.",
+  ],
+
   CONVERSIONS_PENDING: [
     "Conversion processing is catching up. Counts and values are not yet available.",
     "Conversions werden noch verarbeitet. Anzahl und Werte sind noch nicht verfügbar.",
@@ -305,6 +379,8 @@ const reasons: Record<string, [string, string]> = {
   ],
   OBSERVATION_COVERAGE_UNKNOWN: [en.observedHint, de.observedHint],
 };
-export const reasonText = (reason: string, locale: "en" | "de") =>
+export const reasonText = (reason: string, locale: "en" | "de"): string =>
   reasons[reason]?.[locale === "de" ? 1 : 0] ??
-  reportText(locale).unknownReason;
+  (reason.startsWith("NATIVE_")
+    ? `Orbit Native: ${reasonText(reason.slice(7), locale)}`
+    : reportText(locale).unknownReason);

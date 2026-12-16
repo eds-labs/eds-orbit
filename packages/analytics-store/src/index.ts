@@ -12,6 +12,7 @@ import {
   siteConversionConfig,
 } from "./conversion-config.ts";
 import { isErpCountryCode } from "../../module-contracts/src/countries.ts";
+import { analyticsImports } from "./import-history.ts";
 import { analyticsReporting } from "./reporting.ts";
 import {
   stageDerived,
@@ -285,6 +286,10 @@ export function createAnalyticsStore(connectionString: string) {
         ["aggregates", "period_start"],
         ["import_checkpoints", "updated_at"],
         ["dedupe", "received_at"],
+        ["historical_rows", "imported_at"],
+        ["historical_row_versions", "created_at"],
+        ["historical_batches", "created_at"],
+        ["historical_imports", "updated_at"],
       ]) {
         const days = ["dedupe", "conversion_keys"].includes(table)
           ? Math.max(8, site.retention_days)
@@ -380,6 +385,7 @@ export function createAnalyticsStore(connectionString: string) {
   return {
     scoped,
     ...analyticsReporting(reportScoped),
+    ...analyticsImports(scoped, reportScoped),
     async rebuildAggregates(
       scope: AnalyticsScope,
       startDate: string,
@@ -701,7 +707,7 @@ export function createAnalyticsStore(connectionString: string) {
     async health() {
       try {
         const r = await pool.query(
-          "SELECT to_regclass('analytics.conversion_facts') IS NOT NULL AND to_regprocedure('analytics.derived_monitor()') IS NOT NULL AND to_regclass('analytics.derived_dirty') IS NOT NULL AND to_regprocedure('analytics.acquisition_source(jsonb)') IS NOT NULL AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('analytics.sites') AND attname='suspended' AND NOT attisdropped) AND to_regclass('analytics.server_credentials') IS NOT NULL AND to_regclass('analytics.inbox') IS NOT NULL AND to_regclass('analytics.events') IS NOT NULL AND has_schema_privilege(current_user,'analytics','USAGE') AND (has_function_privilege(current_user,'analytics.lookup_site(text)','EXECUTE') OR has_function_privilege(current_user,'analytics.pending_scopes(integer)','EXECUTE') OR has_table_privilege(current_user,'analytics.events','SELECT')) AS ready",
+          "SELECT to_regclass('analytics.historical_rows') IS NOT NULL AND to_regprocedure('analytics.lock_import_site(integer)') IS NOT NULL AND to_regclass('analytics.conversion_facts') IS NOT NULL AND to_regprocedure('analytics.derived_monitor()') IS NOT NULL AND to_regclass('analytics.derived_dirty') IS NOT NULL AND to_regprocedure('analytics.acquisition_source(jsonb)') IS NOT NULL AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('analytics.sites') AND attname='suspended' AND NOT attisdropped) AND to_regclass('analytics.server_credentials') IS NOT NULL AND to_regclass('analytics.inbox') IS NOT NULL AND to_regclass('analytics.events') IS NOT NULL AND has_schema_privilege(current_user,'analytics','USAGE') AND (has_function_privilege(current_user,'analytics.lookup_site(text)','EXECUTE') OR has_function_privilege(current_user,'analytics.pending_scopes(integer)','EXECUTE') OR has_table_privilege(current_user,'analytics.events','SELECT') OR has_table_privilege(current_user,'analytics.historical_imports','INSERT')) AS ready",
         );
         return r.rows[0]?.ready === true;
       } catch {
@@ -748,3 +754,21 @@ export type {
   ConversionReportInput,
 } from "./conversion-report.ts";
 export type { FunnelReportInput, FunnelReportResult } from "./funnel-report.ts";
+
+export {
+  importSpecSchema,
+  importBatchSchema,
+  importedRowSchema,
+  importedHistoryInputSchema,
+} from "./import-contract.ts";
+export type {
+  ImportSpec,
+  ImportBatchResult,
+  ImportStatus,
+  ImportBatchInput,
+  ImportCursor,
+  ImportedRow,
+  ImportedHistoryInput,
+  ImportedHistoryRow,
+  ImportedHistoryResult,
+} from "./import-contract.ts";

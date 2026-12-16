@@ -91,3 +91,78 @@ it("classifies Matomo error envelopes without exposing provider text", async () 
     ).rejects.toMatchObject({ code, message: code });
   }
 });
+
+it("marks only a valid unsegmented singleton daily summary complete without claiming period closure", async () => {
+  const fetch = vi.fn();
+  const client = createMatomoClient({
+    baseUrl: "https://analytics.example.invalid",
+    token: "synthetic-token",
+    allowedSiteIds: [17],
+    fetch,
+  });
+  const input = {
+    siteId: 17,
+    method: "VisitsSummary.get" as const,
+    period: "day" as const,
+    date: "2026-12-01",
+    siteTimezone: "UTC",
+  };
+  for (const [body, complete] of [
+    [{ nb_visits: 3, nb_actions: 7, nb_uniq_visitors: 2 }, true],
+    [{ nb_visits: "0", nb_actions: "0" }, true],
+    [{ nb_visits: 3 }, false],
+    [{ nb_visits: -1, nb_actions: 2 }, false],
+    [{ nb_visits: 1, nb_actions: 2, nb_uniq_visitors: "invalid" }, false],
+    [{ nb_visits: 1, nb_actions: 2, nested: { nb_visits: 1 } }, false],
+    [[{ nb_visits: 1, nb_actions: 2 }], false],
+    [{ "2026-12-01": { nb_visits: 1, nb_actions: 2 } }, false],
+  ] as const) {
+    fetch.mockResolvedValueOnce(Response.json(body));
+    expect((await client.report(input)).complete).toBe(complete);
+  }
+  fetch.mockImplementation(async () =>
+    Response.json({ nb_visits: 3, nb_actions: 7 }),
+  );
+  expect(
+    (await client.report({ ...input, segment: "organic_search" })).complete,
+  ).toBe(false);
+  expect((await client.report({ ...input, period: "month" })).complete).toBe(
+    false,
+  );
+  expect(
+    (await client.report({ ...input, method: "Goals.get" })).complete,
+  ).toBe(false);
+  expect((await client.report({ ...input, date: "2099-12-01" })).complete).toBe(
+    false,
+  );
+});
+
+it("uses the source timezone to distinguish an open day from a closed day", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-03-29T22:30:00Z"));
+  try {
+    const fetch = vi.fn(async () =>
+      Response.json({ nb_visits: 1, nb_actions: 2 }),
+    );
+    const client = createMatomoClient({
+      baseUrl: "https://analytics.example.invalid",
+      token: "synthetic-token",
+      allowedSiteIds: [17],
+      fetch,
+    });
+    const input = {
+      siteId: 17,
+      method: "VisitsSummary.get" as const,
+      period: "day" as const,
+      date: "2026-03-29",
+      siteTimezone: "Europe/Berlin",
+    };
+    expect((await client.report(input)).complete).toBe(true);
+    expect(
+      (await client.report({ ...input, siteTimezone: "America/New_York" }))
+        .complete,
+    ).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
+});

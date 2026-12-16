@@ -1,3 +1,5 @@
+import { analyticsImportJob } from "./import-jobs.ts";
+import { publicImport } from "./imports.ts";
 import { analyticsTools } from "./tools.ts";
 import { nativeAnalyticsProvider, nativeOrganicAnalytics } from "./provider.ts";
 import { analyticsRevocationTask } from "./revocation.ts";
@@ -21,9 +23,13 @@ export const analyticsContributions: ModuleContributions = {
   websiteAnalytics: { native: nativeAnalyticsProvider },
   organicAnalytics: { native: nativeOrganicAnalytics },
   scheduler: analyticsScheduler,
-  jobs: [analyticsSyncJob],
+  jobs: [analyticsSyncJob, analyticsImportJob],
   periodic: [analyticsRevocationTask],
   publicViews: {
+    analytics_imports: (row) => ({
+      ...row,
+      data: publicImport(row as Parameters<typeof publicImport>[0]),
+    }),
     analytics_sites: (row) => ({
       ...row,
       data: publicSite(row as Parameters<typeof publicSite>[0]),

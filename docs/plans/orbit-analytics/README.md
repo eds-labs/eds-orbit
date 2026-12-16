@@ -1,6 +1,6 @@
 # Orbit Native Analytics
 
-Status: AP01–AP03 implemented and locally accepted; AP04 follows next. Not deployed or live-accepted.
+Status: AP01–AP03 complete; AP04 local implementation/technical acceptance complete. Real seven-day FamilyPlan observation and production/provider approval remain pending. Not deployed or live-accepted.
 Baseline: origin/main `b1bf1fe28a84e0dad4959a1dbc17744670ea2475`, inspected 2026-12-16.
 Branch: `codex/orbit-native-analytics`. The website checkout is not the target.
 
@@ -22,3 +22,5 @@ High risk, local environment. Primary profile: fullstack SaaS; supplementary bac
 ## State distinctions
 
 Implemented, locally tested, committed, merged, deployed, enabled and live-accepted are distinct. Seven complete days of FamilyPlan comparison and explicit primary-provider approval cannot be replaced by synthetic tests or a documentation checkbox.
+
+Local delivery: AP01 `827a62cc`, AP02 `e3c16ea9`, AP03 `6a23e983`; AP04 is the subsequent local commit. FamilyPlan disabled pilot: `3a5a0a06` in its separate repository. See [release plan](RELEASE_PLAN.md) for the concrete remaining decisions.

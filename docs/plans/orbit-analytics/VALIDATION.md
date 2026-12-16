@@ -1,3 +1,20 @@
+# Local validation — AP04 technical completion, 2026-12-16
+
+AP01–AP03 are locally complete. AP04 implementation and technical acceptance are complete; the real seven-day pilot and production acceptance remain pending separate deployment approval. No production deployment, external provider request, live import or provider switch was executed.
+
+- Independent acceptance: **12 files / 98 tests passed**, with actual PostgreSQL roles, browser capture, Core outage, restart, bounded load and dump/restore. Imported latest rows, both correction revisions and checkpoint survive restore alongside 1,002 native events. Strict standalone TypeScript passed.
+- Core/MCP/report/selection/RLS/queue regression: **8 files / 116 tests passed**. Access matrix **7/7**, with eleven additive operations and unchanged existing expectations. Import/source/connector/legacy Matomo regression **41/41**, actual Core import **7/7**, plus two focused closed-day correction and revoked initiating-member checks passed (31 unrelated cases filtered out in that focused run). These suites overlap and are not a unique-case total.
+- UI: **15 unit**, **15 Studio**, **15 combined AP01–AP04 browser scenarios**, and **3 final AP04 browser scenarios** after coverage/retention wording changes. See [UI evidence](REPOSITORY_UI.md) for synthetic API scope and responsive checks.
+- FamilyPlan pilot commit `3a5a0a06`: **218 web tests**, typecheck, enabled synthetic and default-off builds, 62-route performance budget, Chromium/WebKit public and dual-conversion browser tests and layout checks passed. Pilot remains off by default; fresh additional consent is required. Requests were intercepted locally.
+- Independent review reproduced and then verified fixes for a consent-withdrawal retry race and an overly permissive comparison day gate. SDK **19/19** passed; retry after cross-tab withdrawal produces no second request. Incomplete/midday/missing-fetch Matomo snapshots cannot qualify, and incomplete mapped goals remain null.
+- Full Orbit `pnpm lint`, `pnpm typecheck`, `pnpm build`, Compose guards, independent image build, isolated liveness HTTP 200, five-role Compose validation, secret-pattern scan and whitespace checks passed. No source-boundary violations. Generated OpenAPI adds nine paths/eleven operations without changing existing path contracts; all 2,623 pre-existing generated client members compare unchanged.
+
+Orbit logs: `.runtime/analytics-ap04-{acceptance,core-final,access,import-final,core-import-final,import-extra,lint,typecheck,build,compose,secrets,openapi,openapi-client}.log`. FamilyPlan logs: `/tmp/familyplan-orbit-pilot-{typecheck,tests,build,default-build,budget,browser,dual-conversions}.log`. Logs and screenshots are local evidence, not production observations.
+
+The seven real consecutive closed-day comparisons are **not started**. Synthetic day fixtures verify the gate but do not satisfy it. Production alarm receiver, backup operations and final provider approval remain release acceptance items in the [concrete release plan](RELEASE_PLAN.md). Only `/primary-report` follows the new per-site selection; explicit consumer bindings and both trackers stay independent.
+
+---
+
 # Local validation — AP03 completion, 2026-12-16
 
 AP03 is locally accepted. High risk, isolated local infrastructure only; no deployment, live tracking, external provider requests or provider switching.

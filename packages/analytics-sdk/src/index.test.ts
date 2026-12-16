@@ -299,3 +299,33 @@ it("provides named standard browser events without backend revenue metadata", as
     "BACKEND_OR_UNKNOWN_STANDARD_EVENT",
   );
 });
+
+
+it("supports explicit publisher capture with origin-only referrers", async () => {
+  const state = fixture();
+  const push = state.history.pushState;
+  const {client,fetch} = make({automaticPageviews:false,automaticOutbound:false,referrerPolicy:"origin"},state);
+  client.grantConsent();
+  state.history.pushState(null,"","/next");
+  state.browser.dispatchEvent(new Event("popstate"));
+  await client.flush();
+  expect(fetch).not.toHaveBeenCalled();
+  expect(state.history.pushState).toBe(push);
+  client.pageview();
+  client.event("approved_click");
+  await client.flush();
+  expect(payload(fetch).events).toHaveLength(2);
+  expect(payload(fetch).events[0]).toMatchObject({url:"https://site.test/next",referrer:"https://ref.test/"});
+  expect(JSON.stringify(payload(fetch))).not.toContain("/path");
+  client.revokeConsent();
+  client.pageview();
+  await client.flush();
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+
+it("rechecks a live publisher policy before retry transport",async()=>{
+ vi.useFakeTimers();let allowed=true;const state=fixture();state.fetch.mockResolvedValue({status:503});
+ const {client,fetch}=make({captureAllowed:()=>allowed},state);client.grantConsent();await client.flush();expect(fetch).toHaveBeenCalledTimes(1);
+ allowed=false;await vi.advanceTimersByTimeAsync(5000);await client.flush();expect(fetch).toHaveBeenCalledTimes(1);
+});

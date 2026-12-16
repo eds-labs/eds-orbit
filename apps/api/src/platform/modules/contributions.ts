@@ -1,3 +1,4 @@
+import type { AnalyticsHistorySource } from "../analytics/history-source.ts";
 import type { WebsiteAnalyticsProvider } from "../analytics/providers.ts";
 import { registerBusinessPartnerExtensions, type BusinessPartnerExtension } from "./business-partner-extension.ts";
 import { registerCustomerObjectProviders, type CustomerObjectProvider } from "./customer-objects.ts";
@@ -206,6 +207,7 @@ export type ModuleContributions = {
   /** Optional, permission-checked read of imported analytics; no provider writes. */
   analyticsSummaries?: Readonly<Record<string, AnalyticsSummaryContribution>>;
   websiteAnalytics?: Readonly<Record<string, WebsiteAnalyticsProvider>>;
+  analyticsHistorySources?: Readonly<Record<string, AnalyticsHistorySource>>;
   /** Optional organic reports and conversion goals backed by an authorized source. */
   organicAnalytics?: Readonly<Record<string, OrganicAnalyticsContribution>>;
   /** Assistant tools, in the order they are offered. */
@@ -1721,4 +1723,13 @@ export function registeredWebsiteAnalytics(source:string):WebsiteAnalyticsProvid
  const matches=fromOwners(c=>c.websiteAnalytics?.[source]);
  if(matches.length>1) throw new Error("Duplicate website analytics source contribution");
  return matches[0];
+}
+
+export function registeredAnalyticsHistorySource(
+  source: string,
+): AnalyticsHistorySource | undefined {
+  const matches = fromOwners(c => c.analyticsHistorySources?.[source]);
+  if (matches.length > 1)
+    throw new Error("Duplicate analytics history source contribution");
+  return matches[0];
 }

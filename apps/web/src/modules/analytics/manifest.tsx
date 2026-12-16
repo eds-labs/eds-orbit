@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import type { WebModule } from "@/platform/shell/types";
 import { AnalyticsConversionConfiguration } from "./conversion-config";
+import { AnalyticsImports } from "./imports";
 import { AnalyticsAdministration } from "./admin";
 import { analyticsText } from "./labels";
 import { reportText } from "./report-labels";
@@ -173,6 +174,17 @@ export const analyticsWeb: WebModule = {
         icon: ShieldCheck,
         section: group("adminGroup"),
         order: 220,
+      },
+    },
+    {
+      key: "analytics-imports",
+      path: "imports",
+      component: AnalyticsImports,
+      nav: {
+        label: reportLabel("imports"),
+        icon: FileBarChart,
+        section: group("adminGroup"),
+        order: 240,
       },
     },
     {

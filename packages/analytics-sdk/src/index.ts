@@ -20,6 +20,13 @@ export type AnalyticsEvent = {
   campaign?: { source?: string; medium?: string; name?: string };
 };
 export type AnalyticsOptions = {
+  /** Publisher-controlled hooks may disable automatic navigation/click capture. */
+  automaticPageviews?: boolean;
+  /** Optional live publisher policy, checked before capture, transport and retries. */
+  captureAllowed?: () => boolean;
+  automaticOutbound?: boolean;
+  /** Optional stricter referrer minimization. Default retains sanitized URL. */
+  referrerPolicy?: "origin" | "url";
   endpoint: string;
   trackingId: string;
   /** Consent is required by default, including in cookieless mode. */
@@ -130,7 +137,11 @@ export function createAnalytics(
   let sessionLastSeen = 0;
   let lastPage: string | undefined;
   let generation = 0;
+  const publisherAllowed = () => {
+    try { return options.captureAllowed?.() !== false; } catch { return false; }
+  };
   const allowed = () =>
+    publisherAllowed() &&
     !destroyed &&
     !revoked &&
     !options.excluded &&
@@ -201,6 +212,9 @@ export function createAnalytics(
       )
         campaign[key] = value;
     }
+    const cleanReferrer = sanitizedUrl(browser.document.referrer);
+    const referrer = cleanReferrer && options.referrerPolicy === "origin"
+      ? new URL(cleanReferrer).origin + "/" : cleanReferrer;
     queue.push({
       attempts: 0,
       event: {
@@ -208,9 +222,7 @@ export function createAnalytics(
         type,
         timestamp: new Date(now).toISOString(),
         url,
-        ...(sanitizedUrl(browser.document.referrer)
-          ? { referrer: sanitizedUrl(browser.document.referrer) }
-          : {}),
+        ...(referrer ? { referrer } : {}),
         ...(Object.keys(campaign).length ? { campaign } : {}),
         ...(name ? { name: name.trim() } : {}),
         ...(sessionId && granted ? { sessionId } : {}),
@@ -303,10 +315,12 @@ export function createAnalytics(
     originalReplace.call(browser.history, data, unused, url);
     pageview();
   };
-  browser.history.pushState = push;
-  browser.history.replaceState = replace;
-  browser.addEventListener("popstate", pageview);
-  if (options.hashRouting) browser.addEventListener("hashchange", pageview);
+  if (options.automaticPageviews !== false) {
+    browser.history.pushState = push;
+    browser.history.replaceState = replace;
+    browser.addEventListener("popstate", pageview);
+    if (options.hashRouting) browser.addEventListener("hashchange", pageview);
+  }
   const click = (event: Event) => {
     const target = event.target as Element | null;
     const link =
@@ -328,7 +342,7 @@ export function createAnalytics(
       /* Invalid links are not analytics events. */
     }
   };
-  browser.document.addEventListener("click", click);
+  if (options.automaticOutbound !== false) browser.document.addEventListener("click", click);
   function clear() {
     generation++;
     queue = [];
@@ -340,13 +354,13 @@ export function createAnalytics(
     visitorId = undefined;
     lastPage = undefined;
   }
-  pageview();
+  if (options.automaticPageviews !== false) pageview();
   return {
     grantConsent() {
       if (destroyed || (granted && !revoked)) return;
       granted = true;
       revoked = false;
-      pageview();
+      if (options.automaticPageviews !== false) pageview();
     },
     revokeConsent() {
       granted = false;

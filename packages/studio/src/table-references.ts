@@ -1301,6 +1301,20 @@ export const analyticsFunnelsTable = registeredView(
   ].map((entry) => ({ ...entry, defaultVisible: true, sortable: false })),
 );
 
+export const analyticsComparisonTable = registeredView(
+ {id:"analytics.comparison",viewKey:"analytics.comparison",module:"analytics",entity:"comparison",label:text("Analytics · Tagesvergleich","Analytics · Daily comparison"),adapterId:"analytics.comparison",permission:"analytics.read",writePermission:"analytics.manage",rowSelection:"none",actions:[],pagination:{mode:"embedded",pageSize:0,maxPageSize:0},features:tableFeatures,filters:[]},
+ [nativeColumn("date",text("Tag","Day"),identity,"text","2026-12-01",{defaultWidth:140,protected:true}),nativeColumn("comparable",text("Beobachteter Vergleichstag","Observed comparison day"),audit,"text","Ja",{protected:true}),nativeColumn("nativePageviews",text("Native Seitenaufrufe","Native pageviews"),commercial,"quantity",120),nativeColumn("matomoPageviews",text("Matomo-Seitenaufrufe","Matomo pageviews"),commercial,"quantity",125),nativeColumn("pageviewsDifference",text("Abweichung Seitenaufrufe","Pageview difference"),commercial,"quantity",-5),nativeColumn("pageviewsRelative",text("Relative Abweichung Seitenaufrufe","Relative pageview difference"),commercial,"quantity",-0.04),nativeColumn("nativeSessions",text("Native Sitzungen","Native sessions"),commercial,"quantity",80),nativeColumn("matomoSessions",text("Matomo-Sitzungen","Matomo sessions"),commercial,"quantity",82),nativeColumn("sessionsDifference",text("Abweichung Sitzungen","Session difference"),commercial,"quantity",-2)].map(entry=>({...entry,defaultVisible:true,sortable:false})),
+);
+
+export const analyticsImportsTable = registeredView(
+ {id:"analytics.imports",viewKey:"analytics.imports",module:"analytics",entity:"imports",label:text("Analytics · Importläufe","Analytics · Import runs"),adapterId:"analytics.imports",permission:"analytics.read",writePermission:"analytics.manage",rowSelection:"none",actions:[],pagination:{mode:"embedded",pageSize:0,maxPageSize:0},features:tableFeatures,filters:[]},
+ [nativeColumn("id",text("Importlauf","Import run"),identity,"text","import-123",{defaultWidth:180,protected:true}),nativeColumn("status",text("Status","Status"),audit,"text","queued",{protected:true}),nativeColumn("processedRows",text("Verarbeitete Zeilen","Processed rows"),commercial,"quantity",50),nativeColumn("totalRows",text("Quellzeilen","Source rows"),commercial,"quantity",100),nativeColumn("startDate",text("Startdatum","Start date"),audit,"text","2026-12-01"),nativeColumn("endDate",text("Enddatum","End date"),audit,"text","2026-12-07"),nativeColumn("updatedAt",text("Aktualisiert","Updated"),audit,"dateTime","2026-12-08T10:00:00Z")].map(entry=>({...entry,defaultVisible:true,sortable:false})),
+);
+export const analyticsHistoryTable = registeredView(
+ {id:"analytics.history",viewKey:"analytics.history",module:"analytics",entity:"history",label:text("Analytics · Importierte Historie","Analytics · Imported history"),adapterId:"analytics.history",permission:"analytics.read",writePermission:"analytics.manage",rowSelection:"none",actions:[],pagination:{mode:"embedded",pageSize:0,maxPageSize:0},features:tableFeatures,filters:[]},
+ [nativeColumn("date",text("Tag","Day"),identity,"text","2026-12-01",{defaultWidth:140,protected:true}),nativeColumn("label",text("Dimension","Dimension"),identity,"text","/features",{defaultWidth:240,protected:true}),nativeColumn("reportMethod",text("Matomo-Bericht","Matomo report"),classification,"text","VisitsSummary.get",{protected:true}),nativeColumn("pageviews",text("Seitenaufrufe","Pageviews"),commercial,"quantity",120),nativeColumn("sessions",text("Sitzungen","Sessions"),commercial,"quantity",80),nativeColumn("conversions",text("Conversions","Conversions"),commercial,"quantity",4),nativeColumn("metricDefinition",text("Quellendefinition","Source definition"),audit,"text","matomo-import-v1",{protected:true}),nativeColumn("correctionVersion",text("Korrekturversion","Correction version"),audit,"quantity",1)].map(entry=>({...entry,defaultVisible:true,sortable:false})),
+);
+
 export const studioTableDefinitions = [
   articleListTable,
   partnerListTable,
@@ -1320,6 +1334,9 @@ export const studioTableDefinitions = [
   analyticsReportTable,
   analyticsConversionsTable,
   analyticsFunnelsTable,
+  analyticsComparisonTable,
+  analyticsImportsTable,
+  analyticsHistoryTable,
 ] as const;
 export const studioTableRegistry: ReadonlyMap<string, StudioTableDefinition> =
   new Map(

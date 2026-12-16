@@ -1305,3 +1305,18 @@ See [AP02](plans/orbit-analytics/AP02.md) and [validation](plans/orbit-analytics
 | Deployment, live parallel comparison, primary-provider activation | AP04 and separate owner decisions | NOT_AUTHORIZED_NOT_EXECUTED |
 
 See [AP03](plans/orbit-analytics/AP03.md) and [validation](plans/orbit-analytics/VALIDATION.md). No live traffic or migration is implied by local acceptance.
+
+## Native Analytics AP04 (local, 2026-12-16)
+
+| Requirement | Implementation / evidence | State |
+| --- | --- | --- |
+| Historical source identity, original definitions and corrections | Independent migration006/import role; real-role history/revision/RLS tests | LOCAL_PASS |
+| Resumable, idempotent and authorized migration | Core preview/run/outbox, persisted exact pending batch; lost acknowledgement, correction and revocation tests | LOCAL_PASS |
+| Import UI, provenance and Studio compatibility | Three migration table profiles; 15 UI, 15 Studio and final browser fixtures | LOCAL_PASS |
+| Daily comparison with honest missing data | Closed-day provider-fetch completeness, native coverage and mapped-goal fixtures; seven consecutive days and fresh fingerprint gate | LOCAL_PASS; real observations pending |
+| Explicit provider selection and rollback | Authorized versioned selection and primary-report routing; current authority/stale fingerprint tests | LOCAL_PASS; no production switch |
+| FamilyPlan consented parallel pilot | Separate commit `3a5a0a06`; 218 web tests, two browser engines, fresh consent/withdrawal and Matomo regression | LOCAL_PASS; default off |
+| Restore, outage, restart and operating guidance | 98-test independent acceptance, imported revisions/checkpoint restore; release/rollback plan | LOCAL_PASS; production operations pending |
+| Seven completed real comparison days and provider decision | Separate approved deployment and subsequent live evidence | NOT_STARTED_NOT_AUTHORIZED |
+
+See [AP04](plans/orbit-analytics/AP04.md), [validation](plans/orbit-analytics/VALIDATION.md) and [release plan](plans/orbit-analytics/RELEASE_PLAN.md). All automated evidence is local; no synthetic fixture counts toward the live observation period.

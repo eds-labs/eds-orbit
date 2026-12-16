@@ -4,7 +4,7 @@ import { migrateAnalyticsStore } from "../../../packages/analytics-store/src/mai
 // Explicit operator command. Passwords never appear in output or error diagnostics.
 const url = process.env.ANALYTICS_ADMIN_DATABASE_URL;
 if (!url) throw new Error("ANALYTICS_ADMIN_CONFIG_REQUIRED");
-const roles = ["ingest", "worker", "report", "provision"] as const;
+const roles = ["ingest", "worker", "report", "provision", "import"] as const;
 const passwords = roles.map(
   (role) => process.env[`ANALYTICS_${role.toUpperCase()}_PASSWORD`],
 );

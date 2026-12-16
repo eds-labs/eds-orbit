@@ -13,3 +13,10 @@ export function analyticsReportStore() {
   if (!url) throw new DomainError("ANALYTICS_REPORT_STORE_UNCONFIGURED", 503);
   return createAnalyticsStore(url);
 }
+
+/** Historical transfer has its own role; never falls back to report/provision credentials. */
+export function analyticsImportStore() {
+  const url = loadConfig().ANALYTICS_IMPORT_DATABASE_URL;
+  if (!url) throw new DomainError("ANALYTICS_IMPORT_STORE_UNCONFIGURED", 503);
+  return createAnalyticsStore(url);
+}

@@ -906,6 +906,40 @@ describe.skipIf(!enabled)(
         ),
       ).toBe(2);
     });
+    it("records a new correction revision when an open summary is verified after its day closes", async () => {
+      const early = "2026-09-16T10:00:00.000Z",
+        late = "2026-09-17T01:00:00.000Z";
+      transport.report.mockImplementation(async () => ({
+        ...snapshot(input, { nb_visits: 3, nb_actions: 7 }),
+        fetchedAt: early,
+        complete: false,
+      }));
+      const first = await importMatomoReport(scope, input);
+      transport.report.mockImplementation(async () => ({
+        ...snapshot(input, { nb_visits: 3, nb_actions: 7 }),
+        fetchedAt: late,
+        complete: true,
+      }));
+      expect(await importMatomoReport(scope, input)).toMatchObject({
+        created: 0,
+        corrected: 1,
+        unchanged: 0,
+      });
+      const metric = await run((tx) =>
+        entity(tx, scope, "metrics", first.metricIds[0]!),
+      );
+      expect(metric.version).toBe(2);
+      expect(data(metric)).toMatchObject({
+        complete: true,
+        providerFetchedAt: late,
+        sessions: 3,
+      });
+      expect(await importMatomoReport(scope, input)).toMatchObject({
+        corrected: 0,
+        unchanged: 1,
+      });
+    });
+
     it("reports an unavailable Google search report without writing metrics or exposing provider details", async () => {
       const search: MatomoImportInput = {
         ...input,

@@ -50,6 +50,54 @@ function matomoReportError(result: { message?: unknown }) {
   return new ConnectorError("REPORT_UNAVAILABLE", "rejected");
 }
 
+/** Complete means the unpaginated daily summary response was observed, never a visitor census. */
+function completeDailySummary(input: MatomoReportInput, result: unknown) {
+  if (
+    input.method !== "VisitsSummary.get" ||
+    input.period !== "day" ||
+    input.segment ||
+    !result ||
+    typeof result !== "object" ||
+    Array.isArray(result)
+  )
+    return false;
+  const parts = new Intl.DateTimeFormat("en", {
+    timeZone: input.siteTimezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const part = (type: string) => parts.find((p) => p.type === type)?.value;
+  if (`${part("year")}-${part("month")}-${part("day")}` <= input.date)
+    return false;
+  const row = result as Record<string, unknown>;
+  const validCount = (value: unknown) => {
+    if (
+      typeof value !== "number" &&
+      !(typeof value === "string" && /^\d+$/.test(value))
+    )
+      return false;
+    const number = Number(value);
+    return Number.isSafeInteger(number) && number >= 0;
+  };
+  if (!validCount(row.nb_visits) || !validCount(row.nb_actions)) return false;
+  const counts = [
+    "nb_uniq_visitors",
+    "nb_users",
+    "max_actions",
+    "bounce_count",
+    "sum_visit_length",
+    "nb_visits_converted",
+    "nb_pageviews",
+  ];
+  return (
+    counts.every((key) => row[key] === undefined || validCount(row[key])) &&
+    Object.values(row).every(
+      (value) => value === null || typeof value !== "object",
+    )
+  );
+}
+
 export function createMatomoClient(
   options: HttpOptions & { allowedSiteIds: number[] },
 ) {
@@ -147,7 +195,7 @@ export function createMatomoClient(
         ...(input.segment ? { segment: input.segment } : {}),
         fetchedAt: new Date().toISOString(),
         data: result,
-        complete: false,
+        complete: completeDailySummary(input, result),
         limit: 1000,
         goalsConfigured:
           input.method === "Goals.getGoals" && Array.isArray(result)

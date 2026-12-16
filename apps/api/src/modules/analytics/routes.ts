@@ -1,3 +1,5 @@
+import { analyticsComparisonRoutes } from "./comparison-routes.ts";
+import { analyticsImportRoutes } from "./import-routes.ts";
 import { analyticsConversionRoutes } from "./conversion-routes.ts";
 import { analyticsReportRoutes } from "./report-routes.ts";
 import { z } from "zod";
@@ -22,6 +24,8 @@ const BASE = "/api/projects/:projectId/analytics";
 const project = z.object({ projectId: z.uuid() });
 const siteParams = project.extend({ siteId: z.uuid() });
 export const analyticsRoutes: RoutesContribution = (context) => {
+  analyticsImportRoutes(context);
+  analyticsComparisonRoutes(context);
   analyticsReportRoutes(context);
   analyticsConversionRoutes(context);
   const { app, auth } = context;

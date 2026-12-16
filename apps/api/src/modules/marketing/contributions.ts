@@ -1,3 +1,4 @@
+import { matomoHistorySource } from "./analytics/history-source.ts";
 import { matomoWebsiteAnalytics } from "./analytics/website-provider.ts";
 import { marketingSeoEvidenceTool } from "./agents/specialists/analytics-seo-tool.ts";
 import { agentImageTool } from "./brand/agent-image-tool.ts";
@@ -50,6 +51,7 @@ import { marketingAttention, marketingAttentionStatus } from "./attention.ts";
  * the contributed code still lives in the flat api modules until WP2.1.
  */
 export const marketingContributions: ModuleContributions = {
+  analyticsHistorySources: { matomo: matomoHistorySource },
   websiteAnalytics: { matomo: matomoWebsiteAnalytics },
   analyticsSummaries: { matomo: { read: readImportedMatomoSummary, canRead: canReadImportedMatomoSummary } },
   organicAnalytics: { matomo: matomoOrganicAnalytics },

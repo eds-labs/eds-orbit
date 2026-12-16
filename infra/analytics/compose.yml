@@ -38,6 +38,7 @@ services:
       ANALYTICS_WORKER_PASSWORD: ${ANALYTICS_WORKER_PASSWORD:?required}
       ANALYTICS_REPORT_PASSWORD: ${ANALYTICS_REPORT_PASSWORD:?required}
       ANALYTICS_PROVISION_PASSWORD: ${ANALYTICS_PROVISION_PASSWORD:?required}
+      ANALYTICS_IMPORT_PASSWORD: ${ANALYTICS_IMPORT_PASSWORD:?required}
     depends_on: { postgres: { condition: service_healthy } }
   collector:
     <<: *runtime

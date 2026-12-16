@@ -9,6 +9,7 @@ import { Client } from "pg";
 import { chromium } from "@playwright/test";
 import { describe, expect, it } from "vitest";
 import { migrateAnalyticsStore } from "../../../packages/analytics-store/src/maintenance.ts";
+import { createAnalyticsStore } from "../../../packages/analytics-store/src/index.ts";
 
 async function port() {
   const server = createSocket();
@@ -171,7 +172,10 @@ describe.skipIf(process.env.ORBIT_ANALYTICS_ACCEPTANCE !== "1")(
               .rows[0].n >= 1,
         );
         await stop(core);
-    await db.query("UPDATE analytics.sites SET valid_until=now()-interval '1 hour' WHERE site_id=$1",[site]);
+        await db.query(
+          "UPDATE analytics.sites SET valid_until=now()-interval '1 hour' WHERE site_id=$1",
+          [site],
+        );
         expect(
           await fetch(`http://127.0.0.1:${ap}/health`)
             .then(() => true)
@@ -254,6 +258,53 @@ describe.skipIf(process.env.ORBIT_ANALYTICS_ACCEPTANCE !== "1")(
         expect(JSON.stringify(rows)).not.toContain("token=private");
         await stop(work);
         await stop(collect);
+        const importScope = {
+          workspaceId: workspace,
+          projectId: project,
+          siteId: site,
+        };
+        const historySpec = {
+          id: randomUUID(),
+          connectionId: randomUUID(),
+          externalSiteId: "1",
+          metricDefinition: "synthetic-matomo-test-v1",
+          timezone: "Europe/Berlin",
+          startDate: "2024-03-31",
+          endDate: "2024-03-31",
+          targetConfigVersion: 1,
+          reports: ["daily" as const],
+          goalMappings: [],
+        };
+        const importStore = createAnalyticsStore(await runtime("import"));
+        const restoredReportUrl = new URL(await runtime("report"));
+        restoredReportUrl.pathname = "/" + restore;
+        try {
+          await importStore.createImport(importScope, historySpec);
+          for (const version of [1, 2])
+            await importStore.applyImportBatch(importScope, {
+              importId: historySpec.id,
+              batchId: randomUUID(),
+              expectedCheckpoint: version - 1,
+              correctionVersion: version,
+              rows: [
+                {
+                  report: "daily",
+                  reportMethod: "VisitsSummary.get",
+                  date: "2024-03-31",
+                  rowKey: "summary",
+                  label: "Synthetic summary",
+                  metrics: { sessions: 30 + version },
+                  sourceReceivedAt: new Date().toISOString(),
+                  complete: true,
+                  limitations: ["SYNTHETIC_TEST_FIXTURE"],
+                },
+              ],
+              cursor: { date: "2024-03-31", report: "daily", offset: 1 },
+              complete: version === 2,
+            });
+        } finally {
+          await importStore.close();
+        }
         // Server-native logical backup/restore; only random synthetic database names reach Docker.
         const dump = execFileSync(
           "docker",
@@ -297,6 +348,39 @@ describe.skipIf(process.env.ORBIT_ANALYTICS_ACCEPTANCE !== "1")(
               )
             ).rows[0].n,
           ).toBe(1002);
+          expect(
+            (
+              await restored.query(
+                "SELECT count(*)::int n FROM analytics.historical_row_versions",
+              )
+            ).rows[0].n,
+          ).toBe(2);
+          const restoredReport = createAnalyticsStore(
+            restoredReportUrl.toString(),
+          );
+          try {
+            const history = await restoredReport.readHistory(importScope, {
+              connectionId: historySpec.connectionId,
+              externalSiteId: historySpec.externalSiteId,
+              startDate: historySpec.startDate,
+              endDate: historySpec.endDate,
+            });
+            expect(history.rows).toHaveLength(1);
+            expect(history.rows[0]).toMatchObject({
+              source: "matomo-import",
+              correctionVersion: 2,
+              metrics: { sessions: 32 },
+              metricDefinition: "synthetic-matomo-test-v1",
+            });
+            expect(
+              await restoredReport.readImportStatus(
+                importScope,
+                historySpec.id,
+              ),
+            ).toMatchObject({ checkpoint: 2, status: "complete" });
+          } finally {
+            await restoredReport.close();
+          }
         } finally {
           await restored.end();
         }
@@ -313,6 +397,8 @@ describe.skipIf(process.env.ORBIT_ANALYTICS_ACCEPTANCE !== "1")(
             collectorRestarted: true,
             workerRestarted: true,
             backupRestore: true,
+            importedHistoryRestored: true,
+            importedCorrectionRevisions: 2,
           }),
         );
       } finally {

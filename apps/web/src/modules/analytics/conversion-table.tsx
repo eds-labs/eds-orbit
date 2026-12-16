@@ -12,31 +12,42 @@ import {
   analyticsConversionsTable,
   analyticsFunnelsTable,
 } from "../../../../../packages/studio/src/table-references";
+import type { StudioTableDefinition } from "../../../../../packages/studio/src/table";
 import styles from "./reports.module.css";
-export function ConversionTable<T>({
-  kind,
-  projectId,
-  locale,
-  rows,
-  rowKey,
-  cell,
-}: {
-  kind: "conversions" | "funnels";
+type ProfileTableProps<T> = {
   projectId: string;
   locale: "de" | "en";
   rows: T[];
   rowKey: (row: T) => string;
   cell: (row: T, column: string) => ReactNode;
-}) {
+};
+export function ConversionTable<T>({
+  kind,
+  ...props
+}: ProfileTableProps<T> & { kind: "conversions" | "funnels" }) {
+  return (
+    <AnalyticsProfileTable
+      {...props}
+      definition={
+        kind === "conversions"
+          ? analyticsConversionsTable
+          : analyticsFunnelsTable
+      }
+    />
+  );
+}
+export function AnalyticsProfileTable<T>({
+  definition: standard,
+  projectId,
+  locale,
+  rows,
+  rowKey,
+  cell,
+}: ProfileTableProps<T> & { definition: StudioTableDefinition }) {
   const enabled = useShell().features?.studioTables === true;
   const path = usePathname();
-  const model = useStudioTable(projectId, `analytics.${kind}`, enabled);
-  const definition =
-    enabled && model.definition
-      ? model.definition
-      : kind === "conversions"
-        ? analyticsConversionsTable
-        : analyticsFunnelsTable;
+  const model = useStudioTable(projectId, standard.id, enabled);
+  const definition = enabled && model.definition ? model.definition : standard;
   const layout =
     enabled && model.layout ? model.layout : definition.standardLayout;
   const columns = (
