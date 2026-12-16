@@ -32,6 +32,7 @@ architecture:
   - Imported knowledge never authorizes tool actions
   - Live providers require budget and exact owner mandate
   - Desk and Forecast remain independent
+  - Native Analytics collector uses a separate PostgreSQL database and no synchronous Orbit Core ingestion dependency
 environment:
   default: local
   production_protected: true
