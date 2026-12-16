@@ -43,6 +43,7 @@ const moduleIcons: Readonly<Record<string, LucideIcon>> = {
   social: Share2,
   ads: Target,
   seo: ChartNoAxesCombined,
+  analytics: ChartNoAxesCombined,
   work: Kanban,
   support: LifeBuoy,
   webmail: Inbox,

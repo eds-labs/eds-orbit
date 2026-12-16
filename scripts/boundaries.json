@@ -253,6 +253,12 @@
     ],
     "package:analytics-sdk": [
       "packages/analytics-sdk/"
+    ],
+    "module:analytics": [
+      "apps/api/src/modules/analytics/"
+    ],
+    "web-module:analytics": [
+      "apps/web/src/modules/analytics/"
     ]
   },
   "dependencies": {
@@ -312,7 +318,8 @@
     ],
     "module:customer-portal": [
       "module:crm"
-    ]
+    ],
+    "module:analytics": []
   },
   "serverPackages": [
     "package:ai",

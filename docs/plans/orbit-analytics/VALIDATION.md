@@ -1,4 +1,22 @@
-# Local validation — 2026-12-16
+# Local validation — AP01 completion, 2026-12-16
+
+Risk high; isolated local environment. No deployment, real provider requests or live collection. Current implementation supersedes the earlier infrastructure-only checkpoint below.
+
+## AP01 completion evidence
+
+- `ORBIT_ANALYTICS_ACCEPTANCE=1 ORBIT_ANALYTICS_DB_TEST=1 pnpm test:analytics`: **7 files /65 tests passed**, no skipped acceptance. Contains actual browser→collector→PostgreSQL, real Core stop with stale configuration, process restart, local load and pg_dump/restore. `.runtime/analytics-evidence/acceptance.json` records measured counts and scope.
+- Core management and module availability/registry/licensing: **5files /80 tests passed**. Operational status cannot change business versions or overwrite newer config; pending credentials/config apply atomically; revocation cleanup never grants permission.
+- Native UI: **4unit tests and3 Playwright scenarios passed**, real Next shell with synthetic auth/API. Populated desktop/mobile and dark-mode evidence under `.runtime/analytics-ui-*`. This does not substitute for the real Core service tests.
+- Existing RLS matrix, worker queue dispatch, Matomo connector and SEO summary suites passed. Access-matrix fixture reviewed: only six new Analytics route expectations, anonymous401, outsiders/system admin denied, opt-in-disabled members denied; no existing grants changed. Access matrix and catalog **14tests passed** after adding the native flag to all-feature coverage.
+- Pinned Node24 with8GB heap: root lint/source boundaries passed; final typecheck/build logs are `.runtime/analytics-ap01-typecheck.log` and `.runtime/analytics-ap01-build-final.log`.
+- Standalone collector TypeScript passed; Docker Compose validates, standalone image builds and its independent HTTP liveness smoke passed. SDK build emits a self-contained browser ES module.
+- Security review corrected configuration/credential transaction atomicity, metadata history inflation, stale failure races, excessive per-site renewal jobs and the Core-outage cutoff. Refresh deadlines now signal staleness; explicit suspended/disabled configuration blocks collection. Read authorization remains enforced in Core.
+- `git diff --check` passes. No Core database migration or production secret changes.
+
+Operational caveat: during a Core outage, a requested revocation cannot propagate; the last confirmed configuration stays effective until synchronization. UI shows requested versus synchronized state. This deliberately satisfies continued capture without pretending stale authority is newly confirmed. Local alert probe exit states are tested; the production alarm receiver is configured/tested only in the separately approved rollout.
+
+## Earlier infrastructure-only checkpoint (historical)
+
 
 Scope: AP01 infrastructure slice only. AP01 is incomplete; AP02–AP04 are not implemented. Risk: high; environment: isolated local development. No external provider calls, production deployment, live tracking or provider switching.
 

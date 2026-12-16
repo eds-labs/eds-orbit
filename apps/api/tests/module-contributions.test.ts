@@ -112,6 +112,7 @@ describe("module contributions", () => {
         "agent_work",
         "analytics",
         "matomo_sync",
+        "analytics_config_sync",
         // Proactive layer (ADR 0023): delivery decisions, digests, briefings.
         "assistant_briefing",
         "notification_delivery",
@@ -199,6 +200,8 @@ describe("module contributions", () => {
     const privateWorkKind = "work_milestone_billing_acceptance";
     expect([...unexportedKinds()].sort()).toEqual([
       "agent_failure_notices",
+      // Analytics configuration includes server credential hashes and is not exportable.
+      "analytics_sites",
       // The personal space's own records (ADR 0022): settings, run steps, context.
       "assistant_settings",
       "chat_run_steps",
@@ -317,6 +320,8 @@ describe("module contributions", () => {
       "personal-space-cleanup",
       // Periodic signal detectors (ADR 0023), off while ORBIT_PROACTIVE is off.
       "signals-periodic",
+      // Revocation-only cleanup remains active when native Analytics is disabled.
+      "analytics-availability-cleanup",
       "seo-retention",
       "seo-keyword-retention",
       "matomo-schedule",

@@ -67,6 +67,7 @@ import { socialWeb } from "./social/manifest";
 import { webmailWeb } from "./webmail/manifest";
 import { adsWeb } from "./ads/manifest";
 import { cmsWeb } from "./cms/manifest";
+import { analyticsWeb } from "./analytics/manifest";
 import { seoWeb } from "./seo/manifest";
 import { AdsDataDeletionView } from "./ads/data-deletion";
 import { DataDeletionView } from "./social/data-deletion";
@@ -481,6 +482,7 @@ export const webRegistry: WebRegistry = {
     adsWeb,
     cmsWeb,
     seoWeb,
+    analyticsWeb,
   ]),
 };
 

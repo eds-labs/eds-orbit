@@ -1,10 +1,19 @@
+import { readFile } from "node:fs/promises";
 import { createAnalyticsStore } from "../../../packages/analytics-store/src/index.ts";
 import { collectorConfig } from "./config.ts";
 import { buildCollector } from "./server.ts";
 
 const config = collectorConfig();
 const store = createAnalyticsStore(config.ANALYTICS_DATABASE_URL);
+const sdk = await readFile(
+  new URL(
+    "../../../packages/analytics-sdk/dist/orbit-analytics.js",
+    import.meta.url,
+  ),
+  "utf8",
+);
 const app = await buildCollector({
+  sdk,
   store,
   maxRequestsPerMinute: config.ANALYTICS_RATE_LIMIT,
   metricsToken: config.ANALYTICS_METRICS_TOKEN,

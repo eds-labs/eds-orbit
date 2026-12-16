@@ -7,6 +7,8 @@ export type AnalyticsEvent = {
   referrer?: string;
   name?: string;
   sessionId?: string;
+  visitorId?: string;
+  device?: DeviceClassification;
   campaign?: { source?: string; medium?: string; name?: string };
 };
 export type AnalyticsOptions = {
@@ -16,6 +18,14 @@ export type AnalyticsOptions = {
   consentRequired?: boolean;
   /** Enable random, memory-only sessions after consent; defaults to false. */
   sessions?: boolean;
+  /** Random memory-only visitor identity; never survives a reload. */
+  visitors?: boolean;
+  /** Treat #/path as a virtual route under the current pathname. */
+  hashRouting?: boolean;
+  /** Optional exact sanitized path allowlist; unmatched paths are not captured. */
+  pathAllowlist?: readonly string[];
+  /** Optional exact approved custom event names. */
+  eventAllowlist?: readonly string[];
   /** Publisher-controlled internal traffic exclusion. */
   excluded?: boolean;
   campaignAllowlist?: {
@@ -37,6 +47,44 @@ export function sanitizedUrl(value: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+export type DeviceClassification = {
+  kind: "desktop" | "mobile" | "tablet" | "unknown";
+  browser: "firefox" | "edge" | "chrome" | "safari" | "other";
+  os: "windows" | "macos" | "linux" | "android" | "ios" | "other";
+};
+/** Coarse classification only. The input string is never retained or emitted. */
+export function classifyDevice(agent = ""): DeviceClassification {
+  const os = /Android/i.test(agent)
+    ? "android"
+    : /iPhone|iPad|iPod/i.test(agent)
+      ? "ios"
+      : /Windows/i.test(agent)
+        ? "windows"
+        : /Macintosh|Mac OS X/i.test(agent)
+          ? "macos"
+          : /Linux/i.test(agent)
+            ? "linux"
+            : "other";
+  const browser = /Edg(?:e|A|iOS)?\//i.test(agent)
+    ? "edge"
+    : /Firefox|FxiOS/i.test(agent)
+      ? "firefox"
+      : /Chrome|CriOS/i.test(agent)
+        ? "chrome"
+        : /Safari/i.test(agent)
+          ? "safari"
+          : "other";
+  const kind =
+    /iPad|Tablet/i.test(agent) || (os === "android" && !/Mobile/i.test(agent))
+      ? "tablet"
+      : /Mobile|iPhone|iPod/i.test(agent)
+        ? "mobile"
+        : os !== "other"
+          ? "desktop"
+          : "unknown";
+  return { kind, browser, os };
 }
 
 type Pending = { event: AnalyticsEvent; attempts: number };
@@ -70,6 +118,7 @@ export function createAnalytics(
   let timer: ReturnType<typeof setTimeout> | undefined;
   let active: AbortController | undefined;
   let sessionId: string | undefined;
+  let visitorId: string | undefined;
   let sessionLastSeen = 0;
   let lastPage: string | undefined;
   let generation = 0;
@@ -77,6 +126,7 @@ export function createAnalytics(
     !destroyed &&
     !revoked &&
     !options.excluded &&
+    typeof browser.crypto?.randomUUID === "function" &&
     (granted || options.consentRequired === false);
   const uuid = () => browser.crypto.randomUUID();
   function schedule(delay = 1000) {
@@ -86,9 +136,31 @@ export function createAnalytics(
         void flush();
       }, delay);
   }
+  function pageUrl() {
+    const url = new URL(browser.location.href);
+    if (options.hashRouting && /^#\/(?!\/)/.test(url.hash)) {
+      const route = new URL(url.hash.slice(1), url.origin);
+      if (route.origin !== url.origin) return undefined;
+      url.pathname = url.pathname.replace(/\/$/, "") + route.pathname;
+    }
+    const clean = sanitizedUrl(url.href);
+    if (
+      !clean ||
+      (options.pathAllowlist &&
+        !options.pathAllowlist.includes(new URL(clean).pathname))
+    )
+      return undefined;
+    return clean;
+  }
   function capture(type: AnalyticsEvent["type"], name?: string) {
-    if (!allowed()) return;
-    const url = sanitizedUrl(browser.location.href);
+    if (
+      !allowed() ||
+      (type === "event" &&
+        options.eventAllowlist &&
+        !options.eventAllowlist.includes(name ?? ""))
+    )
+      return;
+    const url = pageUrl();
     if (
       !url ||
       (name !== undefined &&
@@ -104,6 +176,7 @@ export function createAnalytics(
         sessionId = uuid();
       sessionLastSeen = now;
     }
+    if (options.visitors && granted && !visitorId) visitorId = uuid();
     const params = new URL(browser.location.href).searchParams;
     const campaign: NonNullable<AnalyticsEvent["campaign"]> = {};
     for (const [key, parameter] of [
@@ -133,13 +206,15 @@ export function createAnalytics(
         ...(Object.keys(campaign).length ? { campaign } : {}),
         ...(name ? { name: name.trim() } : {}),
         ...(sessionId && granted ? { sessionId } : {}),
+        ...(visitorId && granted ? { visitorId } : {}),
+        device: classifyDevice(browser.navigator?.userAgent),
       },
     });
     schedule();
   }
   function pageview() {
     if (!allowed()) return;
-    const url = sanitizedUrl(browser.location.href);
+    const url = pageUrl();
     if (!url || url === lastPage) return;
     lastPage = url;
     capture("pageview");
@@ -223,6 +298,7 @@ export function createAnalytics(
   browser.history.pushState = push;
   browser.history.replaceState = replace;
   browser.addEventListener("popstate", pageview);
+  if (options.hashRouting) browser.addEventListener("hashchange", pageview);
   const click = (event: Event) => {
     const target = event.target as Element | null;
     const link =
@@ -253,6 +329,7 @@ export function createAnalytics(
     active?.abort();
     active = undefined;
     sessionId = undefined;
+    visitorId = undefined;
     lastPage = undefined;
   }
   pageview();
@@ -277,6 +354,7 @@ export function createAnalytics(
       destroyed = true;
       clear();
       browser.removeEventListener("popstate", pageview);
+      browser.removeEventListener("hashchange", pageview);
       browser.document.removeEventListener("click", click);
       if (browser.history.pushState === push)
         browser.history.pushState = originalPush;

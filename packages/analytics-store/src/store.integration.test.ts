@@ -1,8 +1,12 @@
 import { randomUUID, randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { Client } from "pg";
 import { describe, it, expect } from "vitest";
-import { createAnalyticsStore, type AnalyticsSite } from "./index.ts";
+import {
+  createAnalyticsStore,
+  migrateAnalyticsStore,
+  maintainAnalyticsPartitions,
+  type AnalyticsSite,
+} from "./index.ts";
 
 // Explicit opt-in; creates/drops only a new random local database and temporary login roles.
 describe.skipIf(process.env.ORBIT_ANALYTICS_DB_TEST !== "1")(
@@ -35,12 +39,8 @@ describe.skipIf(process.env.ORBIT_ANALYTICS_DB_TEST !== "1")(
         const empty = createAnalyticsStore(dbUrl.toString());
         expect(await empty.health()).toBe(false);
         await empty.close();
-        await db.query(
-          readFileSync(
-            new URL("../migrations/001_core.sql", import.meta.url),
-            "utf8",
-          ),
-        );
+        await migrateAnalyticsStore(dbUrl.toString());
+        await migrateAnalyticsStore(dbUrl.toString());
         const make = async (kind: string) => {
           const role =
             "analytics_test_" + kind + "_" + suffix + "_" + roles.length;
@@ -85,7 +85,7 @@ describe.skipIf(process.env.ORBIT_ANALYTICS_DB_TEST !== "1")(
         };
         for (const s of [site, other])
           await db.query(
-            "INSERT INTO analytics.sites VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
+            "INSERT INTO analytics.sites(workspace_id,project_id,site_id,tracking_id,allowed_origins,consent_required,enabled,retention_days,config_version,valid_until) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
             [
               s.workspaceId,
               s.projectId,
@@ -153,7 +153,7 @@ describe.skipIf(process.env.ORBIT_ANALYTICS_DB_TEST !== "1")(
                 [event.id],
               )
             ).rows,
-          ).toEqual([{ payload: event }]);
+          ).toEqual([{ payload: { ...event, source: "browser" } }]);
         } finally {
           await collector.close();
         }
@@ -317,6 +317,316 @@ describe.skipIf(process.env.ORBIT_ANALYTICS_DB_TEST !== "1")(
           fresh.enqueue(site, [{ ...event, id: randomUUID() }]),
         ).rejects.toThrow("ANALYTICS_SITE_UNAVAILABLE");
         expect(await fresh.lookupSite(site.trackingId)).toBeNull();
+        // Independent management role, idempotent convergence, project list, credential isolation.
+        const provision = await make("provision");
+        const managed = {
+          ...site,
+          id: randomUUID(),
+          trackingId: randomUUID(),
+          configVersion: 3,
+          name: "Native Pilot",
+          kind: "website" as const,
+          timezone: "Europe/Berlin",
+        };
+        await provision.provisionSite(managed, 0, "ab".repeat(32));
+        await provision.provisionSite(managed, 0);
+        expect(
+          (
+            await provision.listSites({
+              workspaceId: site.workspaceId,
+              projectId: site.projectId,
+            })
+          ).length,
+        ).toBe(2);
+        expect(
+          (
+            await provision.listSites({
+              workspaceId: other.workspaceId,
+              projectId: site.projectId,
+            })
+          ).length,
+        ).toBe(0);
+        await expect(
+          provision.provisionSite({ ...managed, name: "changed" }, 3),
+        ).rejects.toThrow("ANALYTICS_CONFIG_CONFLICT");
+        await provision.provisionSite(
+          { ...managed, configVersion: 5, name: "Updated" },
+          3,
+        );
+        await expect(
+          provision.provisionSite({ ...managed, configVersion: 4 }, 5),
+        ).rejects.toThrow("ANALYTICS_CONFIG_CONFLICT");
+        const mscope = {
+          workspaceId: managed.workspaceId,
+          projectId: managed.projectId,
+          siteId: managed.id,
+        };
+        const hash = "ab".repeat(32);
+        await provision.rotateServerCredential(mscope, hash, 5);
+        expect(
+          (await fresh.authenticateServer(managed.trackingId, hash))?.id,
+        ).toBe(managed.id);
+        expect(
+          await fresh.authenticateServer(other.trackingId, hash),
+        ).toBeNull();
+        await expect(
+          report.scoped(mscope, (c) =>
+            c.query("SELECT * FROM analytics.server_credentials"),
+          ),
+        ).rejects.toThrow();
+        await provision.rotateServerCredential(mscope, null, 5);
+        expect(
+          await fresh.authenticateServer(managed.trackingId, hash),
+        ).toBeNull();
+        expect((await worker.metrics()).quarantined).toBe(2);
+        // Every newly modeled fact remains scoped and participates in retention.
+        const ids = [site.workspaceId, site.projectId, site.id];
+        await db.query(
+          "INSERT INTO analytics.visitors VALUES($1,$2,$3,$4,now()-interval '3 days',now()-interval '2 days')",
+          [...ids, randomUUID()],
+        );
+        await db.query(
+          "INSERT INTO analytics.sessions VALUES($1,$2,$3,$4,NULL,now()-interval '3 days',now()-interval '2 days','/','/',1,1)",
+          [...ids, randomUUID()],
+        );
+        await db.query(
+          "INSERT INTO analytics.campaigns VALUES($1,$2,$3,'winter','newsletter','email','Winter',now()-interval '2 days')",
+          ids,
+        );
+        const goal = randomUUID();
+        await db.query(
+          "INSERT INTO analytics.goals VALUES($1,$2,$3,$4,'Signup','event','signup',true,1)",
+          [...ids, goal],
+        );
+        await db.query(
+          "INSERT INTO analytics.conversions VALUES($1,$2,$3,$4,$5,now()-interval '2 days',100,'EUR','server')",
+          [...ids, randomUUID(), goal],
+        );
+        await db.query(
+          "INSERT INTO analytics.aggregates(workspace_id,project_id,site_id,period_start,granularity,watermark) VALUES($1,$2,$3,now()-interval '2 days','hour',now()),($1,$2,$3,now()-interval '2 days','day',now())",
+          ids,
+        );
+        await db.query(
+          "INSERT INTO analytics.import_checkpoints VALUES($1,$2,$3,'matomo','pages','{}',now()-interval '2 days','done')",
+          ids,
+        );
+        for (const table of [
+          "visitors",
+          "sessions",
+          "campaigns",
+          "goals",
+          "conversions",
+          "aggregates",
+          "import_checkpoints",
+        ]) {
+          expect(
+            (
+              await report.scoped(scope, (c) =>
+                c.query(`SELECT * FROM analytics.${table}`),
+              )
+            ).rowCount,
+          ).toBeGreaterThan(0);
+          expect(
+            (
+              await report.scoped({ ...scope, siteId: other.id }, (c) =>
+                c.query(`SELECT * FROM analytics.${table}`),
+              )
+            ).rowCount,
+          ).toBe(0);
+          expect(
+            (
+              await db.query(
+                "SELECT relrowsecurity AND relforcerowsecurity secure FROM pg_class WHERE oid=$1::regclass",
+                ["analytics." + table],
+              )
+            ).rows[0].secure,
+          ).toBe(true);
+        }
+        // Bounded retention includes disabled sites and continues until fully drained.
+        await db.query(
+          "UPDATE analytics.sites SET retention_checked_at='-infinity' WHERE site_id=$1",
+          [site.id],
+        );
+        await db.query(
+          "UPDATE analytics.inbox SET received_at=now()-interval '2 days' WHERE site_id=$1",
+          [site.id],
+        );
+        const r1 = await worker.runRetention(100, 1);
+        expect(r1.deleted).toBeGreaterThan(0);
+        await worker.runRetention(100, 1);
+        await worker.runRetention(100, 1);
+        expect(
+          (
+            await db.query("SELECT 1 FROM analytics.inbox WHERE site_id=$1", [
+              site.id,
+            ])
+          ).rowCount,
+        ).toBe(0);
+        for (const table of [
+          "visitors",
+          "sessions",
+          "campaigns",
+          "conversions",
+          "aggregates",
+          "import_checkpoints",
+        ])
+          expect(
+            (
+              await report.scoped(scope, (c) =>
+                c.query(`SELECT * FROM analytics.${table}`),
+              )
+            ).rowCount,
+          ).toBe(0);
+
+        // A default-partition backlog never disappears from parent reads between calls.
+        const month = "2040-01";
+        for (let i = 0; i < 3; i++)
+          await db.query(
+            "INSERT INTO analytics.events VALUES($1,$2,$3,$4,'2040-01-02',now(),$5)",
+            [other.workspaceId, other.projectId, other.id, randomUUID(), event],
+          );
+        const before = (
+          await db.query(
+            "SELECT count(*)::integer n FROM analytics.events WHERE occurred_at>='2040-01-01'",
+          )
+        ).rows[0].n;
+        expect(
+          await maintainAnalyticsPartitions(dbUrl.toString(), {
+            month,
+            batchSize: 1,
+          }),
+        ).toMatchObject({
+          moved: 0,
+          attached: false,
+          requiresMaintenanceWindow: true,
+        });
+        expect(
+          (
+            await db.query(
+              "SELECT count(*)::integer n FROM analytics.events WHERE occurred_at>='2040-01-01'",
+            )
+          ).rows[0].n,
+        ).toBe(before);
+        expect(
+          await maintainAnalyticsPartitions(dbUrl.toString(), {
+            month,
+            batchSize: 10,
+          }),
+        ).toEqual({ moved: 3, attached: true });
+        expect(
+          (
+            await db.query(
+              "SELECT count(*)::integer n FROM analytics.events WHERE occurred_at>='2040-01-01'",
+            )
+          ).rows[0].n,
+        ).toBe(before);
+        expect(
+          await maintainAnalyticsPartitions(dbUrl.toString(), {
+            month,
+            batchSize: 10,
+          }),
+        ).toEqual({ moved: 0, attached: true });
+        const checksum = (
+          await db.query(
+            "SELECT checksum FROM public.orbit_analytics_migrations WHERE version=$1",
+            ["001_core.sql"],
+          )
+        ).rows[0].checksum;
+        await db.query(
+          "UPDATE public.orbit_analytics_migrations SET checksum=$1 WHERE version=$2",
+          ["invalid", "001_core.sql"],
+        );
+        await expect(migrateAnalyticsStore(dbUrl.toString())).rejects.toThrow(
+          "ANALYTICS_MIGRATION_CHECKSUM_MISMATCH",
+        );
+        await db.query(
+          "UPDATE public.orbit_analytics_migrations SET checksum=$1 WHERE version=$2",
+          [checksum, "001_core.sql"],
+        );
+        // A refresh deadline never stops capture during a Core outage; only explicit revocation does.
+        await db.query(
+          "UPDATE analytics.sites SET valid_until=now()-interval '2 days' WHERE site_id=$1",
+          [managed.id],
+        );
+        const stale = await fresh.lookupSite(managed.trackingId);
+        expect(stale?.id).toBe(managed.id);
+        expect(
+          await fresh.enqueue(stale!, [{ ...event, id: randomUUID() }]),
+        ).toEqual({ accepted: 1, duplicates: 0 });
+        expect((await worker.metrics()).expiredSites).toBeGreaterThan(0);
+        await provision.rotateServerCredential(mscope, "ab".repeat(32), 5);
+        expect(
+          (await fresh.authenticateServer(managed.trackingId, "ab".repeat(32)))
+            ?.id,
+        ).toBe(managed.id);
+        expect(
+          (
+            await provision.suspendProject({
+              workspaceId: managed.workspaceId,
+              projectId: managed.projectId,
+            })
+          ).suspended,
+        ).toBe(2);
+        expect(await fresh.lookupSite(managed.trackingId)).toBeNull();
+        expect(
+          await fresh.authenticateServer(managed.trackingId, "ab".repeat(32)),
+        ).toBeNull();
+        await expect(
+          fresh.enqueue(stale!, [{ ...event, id: randomUUID() }]),
+        ).rejects.toThrow("ANALYTICS_SITE_UNAVAILABLE");
+        expect((await fresh.lookupSite(other.trackingId))?.id).toBe(other.id);
+        const suspended = await provision.getSite(mscope);
+        await provision.provisionSite(
+          { ...suspended!, validUntil: new Date(Date.now() + 900000) },
+          5,
+          "ab".repeat(32),
+        );
+        expect((await fresh.lookupSite(managed.trackingId))?.suspended).toBe(
+          false,
+        );
+        const currentManaged = await provision.getSite(mscope);
+        await provision.provisionSite(
+          { ...currentManaged!, configVersion: 6 },
+          5,
+          "cd".repeat(32),
+        );
+        expect(
+          await fresh.authenticateServer(managed.trackingId, hash),
+        ).toBeNull();
+        expect(
+          (await fresh.authenticateServer(managed.trackingId, "cd".repeat(32)))
+            ?.configVersion,
+        ).toBe(6);
+        // A credential-write failure rolls back configuration and lease renewal as one transaction.
+        await db.query(
+          "CREATE FUNCTION analytics.test_credential_failure() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'synthetic credential failure'; END $$",
+        );
+        await db.query(
+          "CREATE TRIGGER test_credential_failure BEFORE INSERT OR UPDATE ON analytics.server_credentials FOR EACH ROW EXECUTE FUNCTION analytics.test_credential_failure()",
+        );
+        await expect(
+          provision.provisionSite(
+            { ...currentManaged!, configVersion: 7 },
+            6,
+            "ef".repeat(32),
+          ),
+        ).rejects.toThrow();
+        expect((await provision.getSite(mscope))?.configVersion).toBe(6);
+        expect(
+          (await fresh.authenticateServer(managed.trackingId, "cd".repeat(32)))
+            ?.configVersion,
+        ).toBe(6);
+        await db.query(
+          "DROP TRIGGER test_credential_failure ON analytics.server_credentials",
+        );
+        await db.query("DROP FUNCTION analytics.test_credential_failure()");
+        expect(
+          (
+            await db.query(
+              "SELECT count(*)::integer n FROM public.orbit_analytics_migrations",
+            )
+          ).rows[0].n,
+        ).toBe(3);
       } finally {
         await Promise.all(stores.map((s) => s.close()));
         await db?.end();

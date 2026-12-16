@@ -63,6 +63,7 @@ describe("independent analytics collector", () => {
         type: "pageview",
         occurredAt: event.timestamp,
         url: "https://example.test/page",
+        source: "browser",
         referrer: "https://search.test/q",
       },
     ]);
@@ -168,11 +169,10 @@ describe("independent analytics collector", () => {
       campaign,
     });
   });
-  it("fails closed on expired, disabled or unknown site configurations", async () => {
+  it("rejects explicitly disabled or unknown site configurations", async () => {
     for (const value of [
       null,
       { ...site, enabled: false },
-      { ...site, validUntil: now },
     ]) {
       const { app, store } = await fixture();
       vi.mocked(store.lookupSite).mockResolvedValue(value);
@@ -188,6 +188,12 @@ describe("independent analytics collector", () => {
       ).toBe(403);
       expect(store.enqueue).not.toHaveBeenCalled();
     }
+  });
+  it("continues capture with last confirmed configuration after its refresh deadline", async () => {
+    const {app,store}=await fixture();
+    vi.mocked(store.lookupSite).mockResolvedValue({...site,validUntil:new Date(now.getTime()-3600000)});
+    expect((await app.inject({method:"POST",url:"/v1/events",headers,payload:batch})).statusCode).toBe(202);
+    expect(store.enqueue).toHaveBeenCalled();
   });
   it("returns retryable failure when durability fails and never exposes database errors", async () => {
     const { app, store } = await fixture();
@@ -297,6 +303,78 @@ describe("independent analytics collector", () => {
         })
       ).statusCode,
     ).toBe(200);
+  });
+  it("authenticates server tracking without browser origins and stamps trusted provenance", async () => {
+    const { app, store } = await fixture();
+    const auth = vi.fn(async () => site);
+    store.authenticateServer = auth;
+    const token = "s".repeat(43);
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/server-events",
+      headers: { authorization: `Bearer ${token}` },
+      payload: batch,
+    });
+    expect(response.statusCode).toBe(202);
+    expect(auth).toHaveBeenCalledWith(
+      site.trackingId,
+      expect.stringMatching(/^[a-f0-9]{64}$/),
+    );
+    expect(vi.mocked(store.enqueue).mock.calls[0][1][0]).toMatchObject({
+      source: "server",
+    });
+    expect(JSON.stringify(vi.mocked(store.enqueue).mock.calls)).not.toContain(
+      token,
+    );
+    expect(
+      (
+        await app.inject({
+          method: "POST",
+          url: "/v1/server-events",
+          headers,
+          payload: batch,
+        })
+      ).statusCode,
+    ).toBe(401);
+    auth.mockResolvedValue(null as never);
+    expect(
+      (
+        await app.inject({
+          method: "POST",
+          url: "/v1/server-events",
+          headers: { authorization: `Bearer ${token}` },
+          payload: batch,
+        })
+      ).statusCode,
+    ).toBe(401);
+  });
+  it("does not trust client provenance and rejects server events for other domains", async () => {
+    const { app, store } = await fixture();
+    store.authenticateServer = async () => site;
+    expect(
+      (
+        await app.inject({
+          method: "POST",
+          url: "/v1/events",
+          headers,
+          payload: { ...batch, events: [{ ...event, source: "server" }] },
+        })
+      ).statusCode,
+    ).toBe(400);
+    expect(
+      (
+        await app.inject({
+          method: "POST",
+          url: "/v1/server-events",
+          headers: { authorization: `Bearer ${"s".repeat(43)}` },
+          payload: {
+            ...batch,
+            events: [{ ...event, url: "https://other.test/" }],
+          },
+        })
+      ).statusCode,
+    ).toBe(403);
+    expect(store.enqueue).not.toHaveBeenCalled();
   });
   it("validates config without revealing credential values", () => {
     expect(() =>

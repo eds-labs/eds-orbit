@@ -1,6 +1,6 @@
 import Fastify from "fastify";
 import rateLimit from "@fastify/rate-limit";
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import type {
   AnalyticsSite,
@@ -9,8 +9,13 @@ import type {
 
 export interface CollectorStore {
   lookupSite(trackingId: string): Promise<AnalyticsSite | null>;
+  authenticateServer?(
+    trackingId: string,
+    secretHash: string,
+  ): Promise<AnalyticsSite | null>;
   enqueue(site: AnalyticsSite, events: SanitizedEvent[]): Promise<unknown>;
   health(): Promise<boolean>;
+  metrics?(): Promise<unknown>;
 }
 
 const label = z
@@ -26,6 +31,14 @@ const inputEvent = z.strictObject({
   referrer: z.string().url().max(2048).optional(),
   name: label.optional(),
   sessionId: z.uuid().optional(),
+  visitorId: z.uuid().optional(),
+  device: z
+    .strictObject({
+      kind: z.enum(["desktop", "mobile", "tablet", "unknown"]),
+      browser: z.enum(["firefox", "edge", "chrome", "safari", "other"]),
+      os: z.enum(["windows", "macos", "linux", "android", "ios", "other"]),
+    })
+    .optional(),
   campaign: z
     .strictObject({
       source: label.optional(),
@@ -76,6 +89,7 @@ export async function buildCollector(options: {
   maxRequestsPerMinute?: number;
   metricsToken?: string;
   excludedIps?: ReadonlySet<string>;
+  sdk?: string;
 }) {
   const app = Fastify({
     logger: false,
@@ -114,17 +128,26 @@ export async function buildCollector(options: {
         : undefined;
     const status =
       typeof code === "number" && code >= 400 && code < 500 ? code : 500;
-    return reply
-      .code(status)
-      .send({
-        error:
-          status === 429
-            ? "RATE_LIMITED"
-            : status === 413
-              ? "PAYLOAD_TOO_LARGE"
-              : "REQUEST_REJECTED",
-      });
+    return reply.code(status).send({
+      error:
+        status === 429
+          ? "RATE_LIMITED"
+          : status === 413
+            ? "PAYLOAD_TOO_LARGE"
+            : "REQUEST_REJECTED",
+    });
   });
+  if (options.sdk)
+    app.get(
+      "/orbit-analytics.js",
+      { config: { rateLimit: false } },
+      async (_req, reply) =>
+        reply
+          .type("application/javascript; charset=utf-8")
+          .header("access-control-allow-origin", "*")
+          .header("cache-control", "public, max-age=300")
+          .send(options.sdk),
+    );
   app.get("/health/live", { config: { rateLimit: false } }, async () => ({
     status: "ok",
   }));
@@ -144,7 +167,14 @@ export async function buildCollector(options: {
     app.get("/metrics", async (req, reply) => {
       if (!secretMatches(req.headers.authorization, options.metricsToken!))
         return reply.code(401).send({ error: "UNAUTHORIZED" });
-      return { ...counts };
+      try {
+        return {
+          ...counts,
+          queue: options.store.metrics ? await options.store.metrics() : null,
+        };
+      } catch {
+        return reply.code(503).send({ error: "MONITORING_UNAVAILABLE" });
+      }
     });
   // Origin authorization happens on the POST with the site's own policy. Preflight
   // permits the browser to present that request; it grants no access to facts.
@@ -160,92 +190,119 @@ export async function buildCollector(options: {
       .code(204)
       .send();
   });
-  app.post("/v1/events", async (req, reply) => {
-    const reject = (status: number, error: string) => {
-      counts.rejected++;
-      return reply.code(status).send({ error });
-    };
-    if (
-      !/^application\/json(?:\s*;|$)/i.test(req.headers["content-type"] ?? "")
-    )
-      return reject(415, "JSON_REQUIRED");
-    const origin = exactOrigin(req.headers.origin);
-    if (!origin) return reject(403, "ORIGIN_REJECTED");
-    if (options.excludedIps?.has(req.ip))
-      return reject(403, "TRAFFIC_EXCLUDED");
-    if (
-      /bot\b|crawler|spider|headless|slurp/i.test(
-        req.headers["user-agent"] ?? "",
-      )
-    )
-      return reject(403, "TRAFFIC_EXCLUDED");
-    const parsed = batchInput.safeParse(req.body);
-    if (!parsed.success) return reject(400, "INVALID_BATCH");
-    let site: AnalyticsSite | null;
-    try {
-      site = await options.store.lookupSite(parsed.data.trackingId);
-    } catch {
-      counts.unavailable++;
-      return reply
-        .header("retry-after", "5")
-        .code(503)
-        .send({ error: "STORE_UNAVAILABLE" });
-    }
-    if (
-      !site ||
-      !site.enabled ||
-      site.validUntil.getTime() <= now().getTime() ||
-      !site.allowedOrigins.includes(origin)
-    )
-      return reject(403, "SITE_UNAVAILABLE");
-    reply
-      .header("access-control-allow-origin", origin)
-      .header("vary", "Origin");
-    if (site.consentRequired && !parsed.data.consent)
-      return reject(403, "CONSENT_REQUIRED");
-    const events: SanitizedEvent[] = [];
-    try {
-      for (const event of parsed.data.events) {
-        const age = now().getTime() - Date.parse(event.timestamp);
-        if (age < -300_000 || age > 7 * 86_400_000)
-          return reject(400, "TIMESTAMP_OUT_OF_RANGE");
-        if (new URL(event.url).origin !== origin)
-          return reject(403, "EVENT_ORIGIN_REJECTED");
-        if (event.type === "event" && !event.name)
-          return reject(400, "EVENT_NAME_REQUIRED");
-        // Identifier storage always requires explicit consent, including sites
-        // that permit anonymous cookieless page/event counts.
-        if (event.sessionId && !parsed.data.consent)
-          return reject(403, "IDENTIFIER_CONSENT_REQUIRED");
-        events.push({
-          id: event.id,
-          type: event.type,
-          occurredAt: new Date(event.timestamp).toISOString(),
-          url: sanitizedUrl(event.url),
-          ...(event.referrer ? { referrer: sanitizedUrl(event.referrer) } : {}),
-          ...(event.campaign ? { campaign: event.campaign } : {}),
-          ...(event.name ? { name: event.name } : {}),
-          ...(event.sessionId ? { sessionId: event.sessionId } : {}),
-        });
-      }
-    } catch {
-      return reject(400, "URL_INVALID");
-    }
-    try {
-      await options.store.enqueue(site, events);
-    } catch {
-      counts.unavailable++;
-      return reply
-        .header("retry-after", "5")
-        .code(503)
-        .send({ error: "STORE_UNAVAILABLE" });
-    }
-    counts.acceptedBatches++;
-    counts.acceptedEvents += events.length;
-    // These counts mean acknowledged input, not distinct stored events.
-    return reply
-      .code(202)
-      .send({ status: "accepted", received: events.length });
-  });
+  for (const server of [false, true])
+    app.post(
+      server ? "/v1/server-events" : "/v1/events",
+      async (req, reply) => {
+        const reject = (status: number, error: string) => {
+          counts.rejected++;
+          return reply.code(status).send({ error });
+        };
+        if (
+          !/^application\/json(?:\s*;|$)/i.test(
+            req.headers["content-type"] ?? "",
+          )
+        )
+          return reject(415, "JSON_REQUIRED");
+        const origin = exactOrigin(req.headers.origin);
+        if (!server && !origin) return reject(403, "ORIGIN_REJECTED");
+        if (options.excludedIps?.has(req.ip))
+          return reject(403, "TRAFFIC_EXCLUDED");
+        if (
+          !server &&
+          /bot\b|crawler|spider|headless|slurp/i.test(
+            req.headers["user-agent"] ?? "",
+          )
+        )
+          return reject(403, "TRAFFIC_EXCLUDED");
+        const parsed = batchInput.safeParse(req.body);
+        if (!parsed.success) return reject(400, "INVALID_BATCH");
+        let site: AnalyticsSite | null;
+        try {
+          if (server) {
+            const bearer = /^Bearer ([A-Za-z0-9_-]{43,128})$/.exec(
+              req.headers.authorization ?? "",
+            );
+            if (!bearer || !options.store.authenticateServer)
+              return reject(401, "SERVER_AUTH_REQUIRED");
+            site = await options.store.authenticateServer(
+              parsed.data.trackingId,
+              createHash("sha256").update(bearer[1]).digest("hex"),
+            );
+            if (!site) return reject(401, "SERVER_AUTH_REQUIRED");
+          } else site = await options.store.lookupSite(parsed.data.trackingId);
+        } catch {
+          counts.unavailable++;
+          return reply
+            .header("retry-after", "5")
+            .code(503)
+            .send({ error: "STORE_UNAVAILABLE" });
+        }
+        if (
+          !site ||
+          !site.enabled ||
+              (!server && !site.allowedOrigins.includes(origin!))
+        )
+          return reject(403, "SITE_UNAVAILABLE");
+        if (!server && origin)
+          reply
+            .header("access-control-allow-origin", origin)
+            .header("vary", "Origin");
+        if (site.consentRequired && !parsed.data.consent)
+          return reject(403, "CONSENT_REQUIRED");
+        const events: SanitizedEvent[] = [];
+        try {
+          for (const event of parsed.data.events) {
+            const age = now().getTime() - Date.parse(event.timestamp);
+            if (age < -300_000 || age > 7 * 86_400_000)
+              return reject(400, "TIMESTAMP_OUT_OF_RANGE");
+            if (
+              server
+                ? !site.allowedOrigins.includes(new URL(event.url).origin)
+                : new URL(event.url).origin !== origin
+            )
+              return reject(403, "EVENT_ORIGIN_REJECTED");
+            if (event.type === "event" && !event.name)
+              return reject(400, "EVENT_NAME_REQUIRED");
+            // Identifier storage always requires explicit consent, including sites
+            // that permit anonymous cookieless page/event counts.
+            if ((event.sessionId || event.visitorId) && !parsed.data.consent)
+              return reject(403, "IDENTIFIER_CONSENT_REQUIRED");
+            events.push({
+              id: event.id,
+              type: event.type,
+              occurredAt: new Date(event.timestamp).toISOString(),
+              url: sanitizedUrl(event.url),
+              ...(event.referrer
+                ? { referrer: sanitizedUrl(event.referrer) }
+                : {}),
+              ...(event.campaign ? { campaign: event.campaign } : {}),
+              ...(event.name ? { name: event.name } : {}),
+              ...(event.sessionId ? { sessionId: event.sessionId } : {}),
+              ...(event.visitorId ? { visitorId: event.visitorId } : {}),
+              ...(event.device ? { device: event.device } : {}),
+              source: server ? "server" : "browser",
+            });
+          }
+        } catch {
+          return reject(400, "URL_INVALID");
+        }
+        try {
+          await options.store.enqueue(site, events);
+        } catch {
+          counts.unavailable++;
+          return reply
+            .header("retry-after", "5")
+            .code(503)
+            .send({ error: "STORE_UNAVAILABLE" });
+        }
+        counts.acceptedBatches++;
+        counts.acceptedEvents += events.length;
+        // These counts mean acknowledged input, not distinct stored events.
+        return reply
+          .code(202)
+          .send({ status: "accepted", received: events.length });
+      },
+    );
   return app;
 }

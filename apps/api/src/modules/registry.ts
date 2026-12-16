@@ -1,3 +1,5 @@
+import { analyticsModule } from "./analytics/manifest.ts";
+import { analyticsContributions } from "./analytics/contributions.ts";
 import { installedModuleDefinitions, moduleDefinition } from "../../../../packages/module-contracts/src/catalog.ts";
 import { crmModule } from "./crm/manifest.ts";
 import { crmContributions } from "./crm/contributions.ts";
@@ -138,6 +140,7 @@ const implementations: readonly ServerModule[] = [
   adsModule,
   cmsModule,
   seoModule,
+  analyticsModule,
 ];
 
 /** Catalog order and metadata are shared with web; implementations must match exactly. */
@@ -343,6 +346,7 @@ export function registerModules(): ValidatedRegistry {
     ads: adsContributions,
     cms: cmsContributions,
     seo: seoContributions,
+    analytics: analyticsContributions,
     ...Object.fromEntries(
       testModules.map((m) => [m.module.id, m.contributions]),
     ),

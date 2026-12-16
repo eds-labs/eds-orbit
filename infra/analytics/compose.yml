@@ -1,0 +1,74 @@
+name: orbit-analytics
+x-runtime: &runtime
+  image: orbit-analytics:${ANALYTICS_IMAGE_TAG:-local}
+  build: { context: ../.., dockerfile: infra/analytics/Dockerfile }
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  pids_limit: 100
+  mem_limit: 512m
+  logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.6-pg17@sha256:cf134a767f474095eeba57e0117be8e568e011a63f33fbf252f14c9b760f8e6f
+    environment:
+      POSTGRES_USER: analytics_admin
+      POSTGRES_DB: orbit_analytics
+      POSTGRES_PASSWORD: ${ANALYTICS_DB_PASSWORD:?required}
+    volumes: [analytics_data:/var/lib/postgresql/data]
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U analytics_admin -d orbit_analytics"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    mem_limit: 1536m
+    pids_limit: 180
+    logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
+  migrate:
+    <<: *runtime
+    profiles: [maintenance]
+    restart: "no"
+    command: [node, --import, tsx, apps/analytics-collector/src/migrate.ts]
+    environment:
+      ANALYTICS_ADMIN_DATABASE_URL: ${ANALYTICS_ADMIN_DATABASE_URL:?required}
+      ANALYTICS_INGEST_PASSWORD: ${ANALYTICS_INGEST_PASSWORD:?required}
+      ANALYTICS_WORKER_PASSWORD: ${ANALYTICS_WORKER_PASSWORD:?required}
+      ANALYTICS_REPORT_PASSWORD: ${ANALYTICS_REPORT_PASSWORD:?required}
+      ANALYTICS_PROVISION_PASSWORD: ${ANALYTICS_PROVISION_PASSWORD:?required}
+    depends_on: { postgres: { condition: service_healthy } }
+  collector:
+    <<: *runtime
+    environment:
+      ANALYTICS_DATABASE_URL: ${ANALYTICS_DATABASE_URL:?required}
+      ANALYTICS_METRICS_TOKEN: ${ANALYTICS_METRICS_TOKEN:?required}
+    ports: ["127.0.0.1:${ANALYTICS_BIND_PORT:-4401}:4401"]
+    depends_on: { postgres: { condition: service_healthy } }
+    healthcheck:
+      test:
+        [
+          CMD,
+          node,
+          -e,
+          "fetch('http://127.0.0.1:4401/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+  worker:
+    <<: *runtime
+    command: [node, --import, tsx, apps/analytics-collector/src/worker.ts]
+    environment:
+      ANALYTICS_WORKER_DATABASE_URL: ${ANALYTICS_WORKER_DATABASE_URL:?required}
+    depends_on: { postgres: { condition: service_healthy } }
+  partition-maintenance:
+    <<: *runtime
+    command:
+      [node, --import, tsx, apps/analytics-collector/src/maintain.ts, --watch]
+    environment:
+      ANALYTICS_ADMIN_DATABASE_URL: ${ANALYTICS_ADMIN_DATABASE_URL:?required}
+    depends_on: { postgres: { condition: service_healthy } }
+volumes:
+  analytics_data:

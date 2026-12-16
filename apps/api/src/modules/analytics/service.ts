@@ -1,0 +1,247 @@
+import { randomBytes, createHash } from "node:crypto";
+import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
+import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import type { AnalyticsSite } from "../../../../../packages/analytics-store/src/index.ts";
+import {
+  audit,
+  create,
+  data,
+  entity,
+  list,
+  update,
+  DomainError,
+} from "../../shared.ts";
+import { enqueue } from "../../platform/jobs/enqueue.ts";
+import { assertModuleEnabled } from "../../platform/modules/enforcement.ts";
+import { ANALYTICS_MANAGE, ANALYTICS_READ } from "./permissions.ts";
+import { requireAnalyticsAccess } from "./gate.ts";
+import {
+  siteInput,
+  sitePatch,
+  versionInput,
+  CONFIG_LEASE_MS,
+} from "./contract.ts";
+import { analyticsProvisionStore } from "./store.ts";
+export const SITE_KIND = "analytics_sites";
+export const SYNC_QUEUE = "analytics_config_sync";
+type SiteRow = Awaited<ReturnType<typeof entity>>;
+export function publicSite(row: SiteRow) {
+  const d = data(row);
+  return {
+    id: row.id,
+    ...siteInput.parse(d.config),
+    trackingId: d.trackingId,
+    version: row.version,
+    serverCredentialConfigured: !!d.serverSecretHash,
+    sync: {
+      state: d.syncState,
+      lastSyncedAt: d.lastSyncedAt ?? null,
+      error: d.syncError ?? null,
+      validUntil: d.validUntil ?? null,
+    },
+  };
+}
+export async function readSites(tx: DbTx, scope: Scope) {
+  await requireAnalyticsAccess(tx, scope, ANALYTICS_READ);
+  return (await list(tx, scope, SITE_KIND)).map(publicSite);
+}
+async function queue(tx: DbTx, scope: Scope, row: SiteRow) {
+  await enqueue(
+    tx,
+    scope,
+    SYNC_QUEUE,
+    row.id,
+    `analytics:config:${row.id}:${row.version}`,
+  );
+}
+export async function createSite(tx: DbTx, scope: Scope, input: unknown) {
+  await requireAnalyticsAccess(tx, scope, ANALYTICS_MANAGE);
+  const config = siteInput.parse(input);
+  // Enforce the renewal batch bound even for concurrent owner creates.
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${scope.workspaceId + ":" + scope.projectId + ":analytics-sites"}, 0))`;
+  if (
+    (await tx.entity.count({
+      where: {
+        workspaceId: scope.workspaceId,
+        projectId: scope.projectId,
+        kind: SITE_KIND,
+      },
+    })) >= 100
+  )
+    throw new DomainError("ANALYTICS_SITE_LIMIT", 409);
+  const row = await create(tx, scope, SITE_KIND, {
+    config,
+    trackingId: randomBytes(24).toString("base64url"),
+    configVersion: 1,
+    serverSecretHash: null,
+    syncState: "pending",
+    requestedBy: scope.userId,
+  });
+  await queue(tx, scope, row);
+  await audit(tx, scope, "analytics.site_created", row.id);
+  return publicSite(row);
+}
+export async function changeSite(
+  tx: DbTx,
+  scope: Scope,
+  id: string,
+  input: unknown,
+) {
+  await requireAnalyticsAccess(tx, scope, ANALYTICS_MANAGE);
+  const { version, ...patch } = sitePatch.parse(input);
+  const row = await entity(tx, scope, SITE_KIND, id);
+  if (row.version !== version) throw new DomainError("VERSION_CONFLICT", 409);
+  const d = data(row);
+  const config = siteInput.parse({ ...d.config, ...patch });
+  const changed = await update(tx, scope, row, {
+    ...d,
+    config,
+    configVersion: d.configVersion + 1,
+    syncState: "pending",
+    syncError: null,
+    requestedBy: scope.userId,
+  });
+  await queue(tx, scope, changed);
+  await audit(tx, scope, "analytics.site_updated", id, { version });
+  return publicSite(changed);
+}
+export async function changeCredential(
+  tx: DbTx,
+  scope: Scope,
+  id: string,
+  input: unknown,
+  revoke = false,
+) {
+  await requireAnalyticsAccess(tx, scope, ANALYTICS_MANAGE);
+  const { version } = versionInput.parse(input);
+  const row = await entity(tx, scope, SITE_KIND, id);
+  if (row.version !== version) throw new DomainError("VERSION_CONFLICT", 409);
+  const secret = revoke ? null : randomBytes(32).toString("base64url");
+  const d = data(row);
+  const changed = await update(tx, scope, row, {
+    ...d,
+    serverSecretHash: secret
+      ? createHash("sha256").update(secret).digest("hex")
+      : null,
+    configVersion: d.configVersion + 1,
+    syncState: "pending",
+    syncError: null,
+    requestedBy: scope.userId,
+  });
+  await queue(tx, scope, changed);
+  await audit(
+    tx,
+    scope,
+    revoke ? "analytics.credential_revoked" : "analytics.credential_issued",
+    id,
+    { version },
+  );
+  return { site: publicSite(changed), ...(secret ? { secret } : {}) };
+}
+/** Durable intent is locked through the bounded remote transaction. Retry reconciles
+ * an already-applied version after a crash between the two independent commits. */
+export async function syncSite(scope: Scope, id: string, at = new Date()) {
+  const store = analyticsProvisionStore();
+  let attemptedVersion: number | undefined;
+  try {
+    await scoped(scope.workspaceId, scope.projectId, async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended(${scope.workspaceId + ":" + scope.projectId + ":analytics-availability"}, 0))`;
+      await assertModuleEnabled(tx, scope, "analytics");
+      await tx.$queryRaw`SELECT id FROM "Entity" WHERE id=${id}::uuid AND "workspaceId"=${scope.workspaceId}::uuid AND "projectId"=${scope.projectId}::uuid AND kind=${SITE_KIND} FOR UPDATE`;
+      const row = await entity(tx, scope, SITE_KIND, id);
+      const d = data(row);
+      attemptedVersion = d.configVersion;
+      const config = siteInput.parse(d.config);
+      const validUntil = new Date(at.getTime() + CONFIG_LEASE_MS);
+      const site: AnalyticsSite = {
+        id,
+        workspaceId: scope.workspaceId,
+        projectId: scope.projectId,
+        ...config,
+        trackingId: d.trackingId,
+        configVersion: d.configVersion,
+        validUntil,
+      };
+      const remote = await store.getSite({
+        workspaceId: scope.workspaceId,
+        projectId: scope.projectId,
+        siteId: id,
+      });
+      await store.provisionSite(
+        site,
+        remote?.configVersion,
+        d.serverSecretHash ?? null,
+      );
+      // Heartbeat/status is operational state, not a new business revision.
+      await tx.entity.updateMany({
+        where: {
+          id,
+          workspaceId: scope.workspaceId,
+          projectId: scope.projectId,
+          version: row.version,
+        },
+        data: {
+          data: {
+            ...d,
+            syncState: "synced",
+            syncError: null,
+            lastSyncedAt: at.toISOString(),
+            validUntil: validUntil.toISOString(),
+          },
+        },
+      });
+    });
+  } catch (error) {
+    await recordSyncFailure(
+      scope,
+      id,
+      attemptedVersion,
+      at,
+      error instanceof DomainError
+        ? error.code
+        : "ANALYTICS_CONFIG_SYNC_FAILED",
+    );
+    throw new DomainError("ANALYTICS_CONFIG_SYNC_FAILED", 503);
+  } finally {
+    await store.close();
+  }
+}
+
+/** Separate transaction: lock and compare the attempted config before recording failure. */
+export async function recordSyncFailure(
+  scope: Scope,
+  id: string,
+  attemptedVersion: number | undefined,
+  at: Date,
+  errorCode: string,
+) {
+  await scoped(scope.workspaceId, scope.projectId, async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "Entity" WHERE id=${id}::uuid AND "workspaceId"=${scope.workspaceId}::uuid AND "projectId"=${scope.projectId}::uuid AND kind=${SITE_KIND} FOR UPDATE`;
+    const row = await entity(tx, scope, SITE_KIND, id);
+    const d = data(row);
+    // A newer intent or successful heartbeat must not be overwritten by
+    // a delayed failure from an older remote transaction.
+    if (
+      attemptedVersion === undefined ||
+      d.configVersion !== attemptedVersion ||
+      (d.lastSyncedAt && Date.parse(d.lastSyncedAt) >= at.getTime())
+    )
+      return;
+    await tx.entity.updateMany({
+      where: {
+        id,
+        workspaceId: scope.workspaceId,
+        projectId: scope.projectId,
+        version: row.version,
+        data: { path: ["configVersion"], equals: attemptedVersion },
+      },
+      data: {
+        data: {
+          ...d,
+          syncState: "error",
+          syncError: errorCode,
+        },
+      },
+    });
+  });
+}

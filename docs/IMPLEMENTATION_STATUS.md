@@ -1,14 +1,12 @@
-## Native Analytics preparation and AP01 infrastructure slice (2026-12-16, local only)
+## Native Analytics AP01 (2026-12-16, local)
 
-[Plan and source inventory](plans/orbit-analytics/README.md). A separate collector,
-PostgreSQL store and browser SDK are implemented locally. The HTTP-to-database
-suite uses synthetic sites and least-privilege roles without starting Orbit Core.
-AP01 remains incomplete: module/site administration, authenticated server tracking,
-configuration propagation and several data/operational lifecycle functions remain.
-AP02–AP04 are planned, not implemented. No deployment, live collection or provider
-switch has occurred. [Validation and limitations](plans/orbit-analytics/VALIDATION.md).
-
-# Implementation status
+[Plan](plans/orbit-analytics/README.md) and [verification](plans/orbit-analytics/VALIDATION.md).
+AP01 adds an opt-in licensed module, site/app administration, durable configuration
+and revocation synchronization, independent collector/worker/PostgreSQL lifecycle,
+consent-aware browser SDK and authenticated server events. Local browser/Core-outage,
+real-role isolation, restart, bounded load and backup/restore acceptance passed.
+Stale refresh deadlines warn without stopping capture; explicit synchronized suspension
+blocks it. AP02–AP04 follow. Nothing is deployed, live-enabled or switched from Matomo.
 
 ## Orbit Studio 04 table designer (2026-12-09, local)
 

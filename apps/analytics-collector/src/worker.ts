@@ -6,6 +6,7 @@ if (!databaseUrl || !/^postgres(?:ql)?:\/\//.test(databaseUrl))
   throw new Error("ANALYTICS_WORKER_CONFIG_INVALID");
 const store = createAnalyticsStore(databaseUrl);
 let stopped = false;
+let retainedAt = 0;
 for (const signal of ["SIGTERM", "SIGINT"] as const)
   process.once(signal, () => {
     stopped = true;
@@ -14,6 +15,10 @@ try {
   while (!stopped) {
     try {
       await store.processPending(100);
+      if (Date.now() - retainedAt >= 60_000) {
+        await store.runRetention(20, 1000);
+        retainedAt = Date.now();
+      }
     } catch {
       process.stderr.write("Analytics worker batch unavailable; retrying.\n");
     }

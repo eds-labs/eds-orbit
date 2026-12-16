@@ -94,10 +94,13 @@ describe("static module registry", () => {
 
   it("validates and orders marketing after knowledge", () => {
     expect(new Set(modules.map((m) => m.id))).toEqual(new Set([
-      "knowledge", "marketing", "support", "finance", "work", "issues", "social", "webmail", "ads", "cms", "seo",
+      "knowledge", "marketing", "support", "finance", "work", "issues", "social", "webmail", "ads", "cms", "seo", "analytics",
       "crm", "sales", "inventory", "purchasing", "logistics", "contracts", "customer-portal", "hr", "assets", "quality", "collaboration", "representatives",
     ]));
     expect(registry.order.indexOf("marketing")).toBeGreaterThan(registry.order.indexOf("knowledge"));
+    expect(registry.kindOwner.get("analytics_sites")).toBe("analytics");
+    expect(registry.collectionKinds).not.toContain("analytics_sites");
+    expect(registry.unexportedKinds).toContain("analytics_sites");
     expect(registry.tableOwner.get("CrmCompany")).toBe("crm");
     expect(registry.tableOwner.get("FinanceSaleOrder")).toBe("sales");
     expect(registry.tableOwner.get("FinanceStockItem")).toBe("inventory");

@@ -57,6 +57,8 @@ Object.assign(process.env, {
   // Content module (ADR 0029): routes exist; the project never enables it.
   ORBIT_CMS: "true",
   ORBIT_SEO: "true",
+  // Native Analytics routes offered, project remains opt-in disabled.
+  ORBIT_ANALYTICS: "true",
   // Versioned API and project API keys (ADR 0029, CH1.1).
   ORBIT_API_V1: "true",
   // Outbound webhooks (ADR 0029, CH1.3).

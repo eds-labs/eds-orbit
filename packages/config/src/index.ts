@@ -311,6 +311,10 @@ const baseConfigSchema = z.object({
   // Content module (ADR 0029): off until its rollout is approved. Even when "true", it works only in projects whose owner enabled the module.
   ORBIT_CMS: z.enum(["false", "true"]).default("false"),
   // SEO is available only by installation and project opt-in.
+  ORBIT_ANALYTICS: z.enum(["false", "true"]).default("false"),
+  ANALYTICS_PROVISION_DATABASE_URL: unset(z.string().url().optional()),
+  ANALYTICS_PUBLIC_COLLECTOR_URL: unset(z.string().url().optional()),
+  ANALYTICS_PUBLIC_SDK_URL: unset(z.string().url().optional()),
   ORBIT_SEO: z.enum(["false", "true"]).default("false"),
   // Versioned machine API /api/v1 and project API keys (ADR 0029, CH1.1): off until its rollout is approved.
   ORBIT_API_V1: z.enum(["false", "true"]).default("false"),

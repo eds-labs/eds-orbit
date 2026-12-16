@@ -73,6 +73,38 @@ export type ModuleDefinition = {
   navigation: ModuleNavigation;
 };
 export const moduleCatalog: readonly ModuleDefinition[] = [
+{
+  "id": "analytics",
+  "version": "0.1.0",
+  "displayName": {
+    "en": "Analytics",
+    "de": "Analytics"
+  },
+  "description": {
+    "en": "Native website and app analytics with independent tracking.",
+    "de": "Native Website- und App-Analyse mit eigenständigem Tracking."
+  },
+  "group": "marketing-communication",
+  "licensable": true,
+  "entitlementKey": "module:analytics",
+  "dependsOn": [],
+  "optionalIntegrations": [
+    "seo",
+    "marketing",
+    "cms",
+    "social",
+    "ads"
+  ],
+  "status": "implemented",
+  "projectScoped": true,
+  "installationFlag": "ORBIT_ANALYTICS",
+  "navigation": {
+    "area": "marketing",
+    "order": 35,
+    "mode": "landing",
+    "label": {"en": "Analytics", "de": "Analytics"}
+  }
+},
   {
     "id": "crm",
     "navigation": {"area": "erp-inventory", "order": 10, "mode": "views"},

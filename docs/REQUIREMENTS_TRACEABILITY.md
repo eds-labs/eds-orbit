@@ -1266,3 +1266,15 @@ The [AP02 evidence record](seo/evidence/SEO_AP02.md) links authorized tracking,
 competitive research, topic grouping, inventory and recommendations to the
 [SEO requirement matrix](seo/REQUIREMENTS.json) and
 [acceptance criteria](seo/ACCEPTANCE.json).
+
+
+## Native Analytics AP01 (local, 2026-12-16)
+
+| Requirement | Owning implementation | Evidence | State |
+|---|---|---|---|
+| Independent licensed module/site administration | `modules/analytics`, module catalog, native web module | management and module suites; real-shell UI fixtures | PASS_LOCAL |
+| Independent capture under Core outage | collector, store003 availability projection | process/browser acceptance including stale deadline | PASS_LOCAL |
+| Durable tenant-scoped, deduplicated persistence | separate Analytics SQL/store | real-role SQL and retry/retention tests | PASS_LOCAL |
+| Consent browser SDK and authenticated server events | SDK, collector | SDK, HTTP/auth and actual browser tests | PASS_LOCAL |
+| Operating lifecycle | independent Compose/image, worker/maintenance, monitor probe | local load, dump/restore, image smoke | PASS_LOCAL; production receiver/rollout separately gated |
+| Analytics engine/integrations/migration | AP02–AP04 | [plan](plans/orbit-analytics/README.md) | NEXT |

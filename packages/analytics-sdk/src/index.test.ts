@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createAnalytics, sanitizedUrl } from "./index";
+import { classifyDevice, createAnalytics, sanitizedUrl } from "./index";
 
 function fixture() {
   const target = new EventTarget();
@@ -206,6 +206,72 @@ describe("native browser analytics", () => {
       name: "store.test",
       url: "https://site.test/start",
     });
+  });
+  it("supports explicit hash routes and exact safe path/event allowlists", async () => {
+    const { client, fetch, browser, location } = make({
+      hashRouting: true,
+      pathAllowlist: ["/start/settings"],
+      eventAllowlist: ["saved"],
+    });
+    client.grantConsent();
+    await client.flush();
+    expect(fetch).not.toHaveBeenCalled();
+    location.hash = "/settings?private=token";
+    browser.dispatchEvent(new Event("hashchange"));
+    client.event("private_name");
+    client.event("saved");
+    await client.flush();
+    expect(payload(fetch).events).toHaveLength(2);
+    expect(payload(fetch).events[0].url).toBe(
+      "https://site.test/start/settings",
+    );
+    expect(JSON.stringify(payload(fetch))).not.toContain("private");
+  });
+  it("allows explicit memory-only visitor identity after consent and clears it on revoke", async () => {
+    const { client, fetch } = make({ visitors: true, consentRequired: false });
+    await client.flush();
+    expect(payload(fetch).events[0].visitorId).toBeUndefined();
+    client.grantConsent();
+    client.event("action");
+    await client.flush();
+    const id = payload(fetch, 1).events[0].visitorId;
+    expect(id).toMatch(/^[a-f0-9-]{36}$/);
+    client.event("next");
+    await client.flush();
+    expect(payload(fetch, 2).events[0].visitorId).toBe(id);
+    client.revokeConsent();
+    client.grantConsent();
+    await client.flush();
+    expect(payload(fetch, 3).events[0].visitorId).not.toBe(id);
+  });
+  it("emits only coarse device classifications with an honest unknown fallback", () => {
+    expect(classifyDevice()).toEqual({
+      kind: "unknown",
+      browser: "other",
+      os: "other",
+    });
+    expect(
+      classifyDevice("Mozilla Android 10 Mobile Chrome/120.0 Safari/537.36"),
+    ).toEqual({ kind: "mobile", browser: "chrome", os: "android" });
+    expect(classifyDevice("Mozilla iPad Safari/605.1")).toEqual({
+      kind: "tablet",
+      browser: "safari",
+      os: "ios",
+    });
+    expect(classifyDevice("Mozilla Windows Chrome/120.0 Edg/120.0")).toEqual({
+      kind: "desktop",
+      browser: "edge",
+      os: "windows",
+    });
+  });
+  it("skips capture where secure random UUID support is unavailable", async () => {
+    const state = fixture();
+    Object.defineProperty(state.browser, "crypto", { value: {} });
+    const { client, fetch } = make({}, state);
+    expect(() => client.grantConsent()).not.toThrow();
+    client.event("action");
+    await client.flush();
+    expect(fetch).not.toHaveBeenCalled();
   });
   it("strips credentials and rejects unsafe protocols or excessive URLs", () => {
     expect(

@@ -44,7 +44,7 @@ describe("business navigation metadata", () => {
       expect(module.navigation.area).toBeTruthy();
       expect(module.navigation.order).toBeGreaterThanOrEqual(0);
     }
-    expect(moduleCatalog.filter(module => module.navigation.mode === "landing").map(module => module.id).sort()).toEqual(["ads", "cms", "issues", "knowledge", "marketing", "seo", "social"]);
+    expect(moduleCatalog.filter(module => module.navigation.mode === "landing").map(module => module.id).sort()).toEqual(["ads", "analytics", "cms", "issues", "knowledge", "marketing", "seo", "social"]);
     expect(moduleDefinition("marketing")?.group).toBe("marketing-communication");
     expect(moduleDefinition("marketing")?.navigation.area).toBe("marketing");
   });

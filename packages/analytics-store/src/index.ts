@@ -18,6 +18,10 @@ export type AnalyticsSite = {
   retentionDays: number;
   configVersion: number;
   validUntil: Date;
+  suspended?: boolean;
+  name?: string;
+  kind?: "website" | "app";
+  timezone?: string;
 };
 // Persistence independently checks minimization; caller validation is not a storage boundary.
 const cleanUrl = z
@@ -43,6 +47,14 @@ const label = z
   .regex(/^[\p{L}\p{N} _:.-]+$/u);
 export const sanitizedEventSchema = z.strictObject({
   id: z.uuid(),
+  source: z.enum(["browser", "server"]).optional(),
+  device: z
+    .strictObject({
+      kind: z.enum(["desktop", "mobile", "tablet", "unknown"]),
+      browser: z.enum(["firefox", "edge", "chrome", "safari", "other"]),
+      os: z.enum(["windows", "macos", "linux", "android", "ios", "other"]),
+    })
+    .optional(),
   occurredAt: z.iso.datetime(),
   type: z.enum(["pageview", "event", "outbound"]),
   url: cleanUrl,
@@ -77,8 +89,38 @@ function siteFromRow(r: Record<string, any>): AnalyticsSite {
     retentionDays: r.retention_days,
     configVersion: r.config_version,
     validUntil: new Date(r.valid_until),
+    suspended: r.suspended ?? false,
+    name: r.name ?? "Website",
+    kind: r.kind ?? "website",
+    timezone: r.timezone ?? "UTC",
   };
 }
+const siteInput = z.object({
+  id: z.uuid(),
+  workspaceId: z.uuid(),
+  projectId: z.uuid(),
+  trackingId: z.string().regex(/^[A-Za-z0-9_-]{16,128}$/),
+  allowedOrigins: z
+    .array(
+      z
+        .string()
+        .url()
+        .refine((v) => {
+          const u = new URL(v);
+          return ["http:", "https:"].includes(u.protocol) && u.origin === v;
+        }),
+    )
+    .min(1)
+    .max(50),
+  consentRequired: z.boolean(),
+  enabled: z.boolean(),
+  retentionDays: z.number().int().min(1).max(730),
+  configVersion: z.number().int().positive(),
+  validUntil: z.coerce.date(),
+  name: z.string().min(1).max(120).default("Website"),
+  kind: z.enum(["website", "app"]).default("website"),
+  timezone: z.string().max(100).default("UTC"),
+});
 class InvalidEventIdentity extends Error {}
 export function createAnalyticsStore(connectionString: string) {
   const pool = new Pool({
@@ -114,6 +156,67 @@ export function createAnalyticsStore(connectionString: string) {
     s.projectId,
     s.siteId,
   ];
+  async function projectScoped<T>(
+    project: { workspaceId: string; projectId: string },
+    fn: (c: PoolClient) => Promise<T>,
+  ) {
+    z.object({ workspaceId: z.uuid(), projectId: z.uuid() }).parse(project);
+    const c = await pool.connect();
+    try {
+      await c.query("BEGIN");
+      await c.query(
+        "SELECT set_config('app.workspace_id',$1,true),set_config('app.project_id',$2,true),set_config('app.site_id','',true)",
+        [project.workspaceId, project.projectId],
+      );
+      const r = await fn(c);
+      await c.query("COMMIT");
+      return r;
+    } catch (e) {
+      await c.query("ROLLBACK");
+      throw e;
+    } finally {
+      c.release();
+    }
+  }
+  async function retain(scope: AnalyticsScope, batchSize = 1000) {
+    const limit = Math.max(1, Math.min(10000, Math.floor(batchSize)));
+    return scoped(scope, async (c) => {
+      const site = (await c.query("SELECT retention_days FROM analytics.sites"))
+        .rows[0];
+      if (!site) throw new Error("ANALYTICS_SITE_UNAVAILABLE");
+      let deleted = 0;
+      let full = false;
+      for (const [table, column] of [
+        ["events", "received_at"],
+        ["inbox", "received_at"],
+        ["sessions", "last_seen_at"],
+        ["visitors", "last_seen_at"],
+        ["campaigns", "last_seen_at"],
+        ["conversions", "occurred_at"],
+        ["aggregates", "period_start"],
+        ["import_checkpoints", "updated_at"],
+        ["dedupe", "received_at"],
+      ]) {
+        const days =
+          table === "dedupe"
+            ? Math.max(8, site.retention_days)
+            : site.retention_days;
+        const filter =
+          table === "dedupe"
+            ? " AND NOT EXISTS(SELECT 1 FROM analytics.inbox i WHERE i.event_id=t.event_id)"
+            : "";
+        const r = await c.query(
+          `WITH selected AS (SELECT tableoid,ctid FROM analytics.${table} t WHERE ${column}<now()-make_interval(days=>$1)${filter} LIMIT $2) DELETE FROM analytics.${table} t USING selected s WHERE t.tableoid=s.tableoid AND t.ctid=s.ctid`,
+          [days, limit],
+        );
+        deleted += r.rowCount ?? 0;
+        if ((r.rowCount ?? 0) >= limit) full = true;
+      }
+      if (!full)
+        await c.query("UPDATE analytics.sites SET retention_checked_at=now()");
+      return deleted;
+    });
+  }
   async function processBatch(scope: AnalyticsScope, limit = 100) {
     const token = randomUUID();
     const rows = await scoped(
@@ -248,32 +351,224 @@ export function createAnalyticsStore(connectionString: string) {
       }
       return { processed, failed };
     },
-    async retain(scope: AnalyticsScope) {
+    retain,
+    async runRetention(limitSites = 20, batchSize = 1000) {
+      const rows = await pool.query(
+        "SELECT * FROM analytics.retention_scopes($1)",
+        [Math.max(1, Math.min(100, limitSites))],
+      );
+      let deleted = 0;
+      for (const row of rows.rows)
+        deleted += await retain(
+          {
+            workspaceId: row.workspace_id,
+            projectId: row.project_id,
+            siteId: row.site_id,
+          },
+          batchSize,
+        );
+      return { sites: rows.rowCount ?? 0, deleted };
+    },
+    async metrics() {
+      const r = (await pool.query("SELECT * FROM analytics.monitor_status()"))
+        .rows[0];
+      return {
+        pending: Number(r.pending),
+        quarantined: Number(r.quarantined),
+        oldestPendingAgeSeconds: r.oldestPendingAgeSeconds as number | null,
+        expiredSites: Number(r.expiredSites),
+      };
+    },
+    async listSites(project: { workspaceId: string; projectId: string }) {
+      return projectScoped(project, async (c) =>
+        (
+          await c.query(
+            "SELECT * FROM analytics.sites ORDER BY name,site_id LIMIT 1000",
+          )
+        ).rows.map(siteFromRow),
+      );
+    },
+    async getSite(scope: AnalyticsScope) {
       return scoped(scope, async (c) => {
-        const site = (
-          await c.query("SELECT retention_days FROM analytics.sites")
+        const r = (await c.query("SELECT * FROM analytics.sites")).rows[0];
+        return r ? siteFromRow(r) : null;
+      });
+    },
+    async suspendProject(project: { workspaceId: string; projectId: string }) {
+      return projectScoped(project, async (c) => {
+        const result = await c.query(
+          "UPDATE analytics.sites SET suspended=true WHERE NOT suspended",
+        );
+        return { suspended: result.rowCount ?? 0 };
+      });
+    },
+    async provisionSite(
+      site: AnalyticsSite,
+      expectedVersion?: number,
+      secretHash?: string | null,
+    ) {
+      if (
+        secretHash !== undefined &&
+        secretHash !== null &&
+        !/^[0-9a-f]{64}$/.test(secretHash)
+      )
+        throw new Error("ANALYTICS_CREDENTIAL_HASH_INVALID");
+      const v = siteInput.parse(site);
+      try {
+        new Intl.DateTimeFormat("en", { timeZone: v.timezone });
+      } catch {
+        throw new Error("ANALYTICS_TIMEZONE_INVALID");
+      }
+      const scope = {
+        workspaceId: v.workspaceId,
+        projectId: v.projectId,
+        siteId: v.id,
+      };
+      return scoped(scope, async (c) => {
+        await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
+          v.workspaceId + ":" + v.projectId + ":" + v.id,
+        ]);
+        const existing = (
+          await c.query("SELECT * FROM analytics.sites FOR UPDATE")
         ).rows[0];
-        if (!site) throw new Error("ANALYTICS_SITE_UNAVAILABLE");
-        // Dedupe outlives the accepted 7-day replay horizon, including short-retention sites.
-        const days = Math.max(8, site.retention_days);
-        await c.query(
-          "DELETE FROM analytics.events WHERE received_at<now()-make_interval(days=>$1)",
-          [site.retention_days],
-        );
-        await c.query(
-          "DELETE FROM analytics.inbox WHERE received_at<now()-make_interval(days=>$1)",
-          [site.retention_days],
-        );
-        await c.query(
-          "DELETE FROM analytics.dedupe WHERE received_at<now()-make_interval(days=>$1) AND NOT EXISTS(SELECT 1 FROM analytics.inbox i WHERE i.event_id=dedupe.event_id)",
-          [days],
+        const settings = [
+          v.trackingId,
+          v.allowedOrigins,
+          v.consentRequired,
+          v.enabled,
+          v.retentionDays,
+          v.name,
+          v.kind,
+          v.timezone,
+        ];
+        if (existing) {
+          const same =
+            JSON.stringify([
+              existing.tracking_id,
+              existing.allowed_origins,
+              existing.consent_required,
+              existing.enabled,
+              existing.retention_days,
+              existing.name,
+              existing.kind,
+              existing.timezone,
+            ]) === JSON.stringify(settings);
+          if (v.configVersion === existing.config_version && !same)
+            throw new Error("ANALYTICS_CONFIG_CONFLICT");
+          if (
+            v.configVersion !== existing.config_version &&
+            (v.configVersion < existing.config_version ||
+              expectedVersion !== existing.config_version)
+          )
+            throw new Error("ANALYTICS_CONFIG_CONFLICT");
+          if (
+            v.configVersion === existing.config_version &&
+            secretHash !== undefined
+          ) {
+            const currentHash =
+              (
+                await c.query(
+                  "SELECT secret_hash FROM analytics.server_credentials",
+                )
+              ).rows[0]?.secret_hash ?? null;
+            if (currentHash !== secretHash)
+              throw new Error("ANALYTICS_CONFIG_CONFLICT");
+          }
+          if (v.trackingId !== existing.tracking_id)
+            throw new Error("ANALYTICS_TRACKING_ID_IMMUTABLE");
+          await c.query(
+            "UPDATE analytics.sites SET suspended=false,allowed_origins=$1,consent_required=$2,enabled=$3,retention_days=$4,name=$5,kind=$6,timezone=$7,config_version=$8,valid_until=CASE WHEN config_version=$8 THEN greatest(valid_until,$9::timestamptz) ELSE $9::timestamptz END",
+            [
+              v.allowedOrigins,
+              v.consentRequired,
+              v.enabled,
+              v.retentionDays,
+              v.name,
+              v.kind,
+              v.timezone,
+              v.configVersion,
+              v.validUntil,
+            ],
+          );
+        } else {
+          if (expectedVersion !== undefined && expectedVersion !== 0)
+            throw new Error("ANALYTICS_CONFIG_CONFLICT");
+          await c.query(
+            "INSERT INTO analytics.sites(workspace_id,project_id,site_id,tracking_id,allowed_origins,consent_required,enabled,retention_days,config_version,valid_until,name,kind,timezone) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)",
+            [
+              ...scopeValues(scope),
+              v.trackingId,
+              v.allowedOrigins,
+              v.consentRequired,
+              v.enabled,
+              v.retentionDays,
+              v.configVersion,
+              v.validUntil,
+              v.name,
+              v.kind,
+              v.timezone,
+            ],
+          );
+        }
+        if (secretHash === null)
+          await c.query("DELETE FROM analytics.server_credentials");
+        else if (secretHash !== undefined)
+          await c.query(
+            "INSERT INTO analytics.server_credentials(workspace_id,project_id,site_id,secret_hash) VALUES($1,$2,$3,$4) ON CONFLICT(workspace_id,project_id,site_id) DO UPDATE SET secret_hash=excluded.secret_hash,updated_at=now()",
+            [...scopeValues(scope), secretHash],
+          );
+        return siteFromRow(
+          (await c.query("SELECT * FROM analytics.sites")).rows[0],
         );
       });
+    },
+    async rotateServerCredential(
+      scope: AnalyticsScope,
+      secretHash: string | null,
+      configVersion?: number,
+    ) {
+      if (secretHash !== null && !/^[0-9a-f]{64}$/.test(secretHash))
+        throw new Error("ANALYTICS_CREDENTIAL_HASH_INVALID");
+      await scoped(scope, async (c) => {
+        const s = (
+          await c.query("SELECT config_version FROM analytics.sites FOR UPDATE")
+        ).rows[0];
+        if (
+          !s ||
+          (configVersion !== undefined && s.config_version !== configVersion)
+        )
+          throw new Error("ANALYTICS_CONFIG_CONFLICT");
+        if (secretHash === null) {
+          await c.query("DELETE FROM analytics.server_credentials");
+          return;
+        }
+        await c.query(
+          "INSERT INTO analytics.server_credentials(workspace_id,project_id,site_id,secret_hash) VALUES($1,$2,$3,$4) ON CONFLICT(workspace_id,project_id,site_id) DO UPDATE SET secret_hash=excluded.secret_hash,updated_at=now()",
+          [...scopeValues(scope), secretHash],
+        );
+      });
+    },
+    async authenticateServer(
+      trackingId: string,
+      secretHash: string,
+    ): Promise<AnalyticsSite | null> {
+      if (
+        !/^[A-Za-z0-9_-]{16,128}$/.test(trackingId) ||
+        !/^[0-9a-f]{64}$/.test(secretHash)
+      )
+        return null;
+      const r = (
+        await pool.query("SELECT * FROM analytics.authenticate_server($1,$2)", [
+          trackingId,
+          secretHash,
+        ])
+      ).rows[0];
+      return r ? siteFromRow(r) : null;
     },
     async health() {
       try {
         const r = await pool.query(
-          "SELECT to_regclass('analytics.inbox') IS NOT NULL AND to_regclass('analytics.events') IS NOT NULL AND has_schema_privilege(current_user,'analytics','USAGE') AND (has_function_privilege(current_user,'analytics.lookup_site(text)','EXECUTE') OR has_function_privilege(current_user,'analytics.pending_scopes(integer)','EXECUTE') OR has_table_privilege(current_user,'analytics.events','SELECT')) AS ready",
+          "SELECT EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('analytics.sites') AND attname='suspended' AND NOT attisdropped) AND to_regclass('analytics.server_credentials') IS NOT NULL AND to_regclass('analytics.inbox') IS NOT NULL AND to_regclass('analytics.events') IS NOT NULL AND has_schema_privilege(current_user,'analytics','USAGE') AND (has_function_privilege(current_user,'analytics.lookup_site(text)','EXECUTE') OR has_function_privilege(current_user,'analytics.pending_scopes(integer)','EXECUTE') OR has_table_privilege(current_user,'analytics.events','SELECT')) AS ready",
         );
         return r.rows[0]?.ready === true;
       } catch {
@@ -283,3 +578,8 @@ export function createAnalyticsStore(connectionString: string) {
     close: () => pool.end(),
   };
 }
+
+export {
+  migrateAnalyticsStore,
+  maintainAnalyticsPartitions,
+} from "./maintenance.ts";
