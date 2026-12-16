@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import type { BomView } from "../../../packages/schemas/src/inventory-bundles.ts";
 import type { RelationView } from "../../../packages/schemas/src/inventory-relations.ts";
+import { openPositionDetails } from "./ap08-position-helpers";
 import { test, expect, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -179,6 +180,7 @@ test("explicitly adds a related set once and reviews replacement values before r
     .selectOption({
       label: `RELATED-SOURCE-${suffix} · ${names.source} · ${warehouse}`,
     });
+  await openPositionDetails(original);
   await expect(
     original.getByLabel("Item name on document", { exact: true }),
   ).toHaveValue(names.source);
@@ -213,6 +215,7 @@ test("explicitly adds a related set once and reviews replacement values before r
   await expect(
     form.getByRole("group", { name: "Line 3", exact: true }),
   ).toHaveCount(0);
+  await openPositionDetails(setLine);
   await expect(
     setLine.getByRole("combobox", { name: "Bundle location", exact: true }),
   ).toHaveValue(warehouse);
@@ -244,6 +247,7 @@ test("explicitly adds a related set once and reviews replacement values before r
     name: "Line 1",
     exact: true,
   });
+  await openPositionDetails(lineToReplace);
   await lineToReplace.getByText("Related items", { exact: true }).click();
   await lineToReplace
     .getByRole("button", {

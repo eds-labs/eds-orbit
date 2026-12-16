@@ -933,7 +933,14 @@ function OrderDraftEditor({
               />
               <OrderDraftLines
                 decimals={currencyDecimals[values.currency]}
-                quoteLines={calculation.quote?.lines}
+                quote={calculation.quote}
+                totals={
+                  <SalesPositionTotals
+                    calculation={calculation}
+                    locale={locale}
+                    compact
+                  />
+                }
                 locale={locale}
                 lines={values.lines}
                 catalog={catalog}

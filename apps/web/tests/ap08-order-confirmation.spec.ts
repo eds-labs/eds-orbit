@@ -10,6 +10,7 @@ import {
   salesOrderConfirmationTableId,
 } from "../../../packages/studio/src/sales-order-confirmation";
 import { revealDocumentActions } from "./ap08-header-helpers";
+import { openPositionDetails, positionLine } from "./ap08-position-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -98,6 +99,7 @@ test("releases a saved order, issues its immutable PDF, and reserves it only on 
     .selectOption("carton");
   await draft.getByLabel("Quantity", { exact: true }).fill("1.5");
   await draft.getByLabel("Net unit price", { exact: true }).fill("100.00");
+  await openPositionDetails(positionLine(draft));
   await draft.getByLabel("Tax rate (%)", { exact: true }).fill("19");
   await expect(draft.getByTestId("sales-total-net")).toHaveText("150.00 EUR");
   const writing = postResponse(page, `${base}/order-drafts`);

@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
+import { openPositionDetails, positionLine } from "./ap08-position-helpers";
 import { expect, test } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -66,6 +67,7 @@ test("keeps an offer draft editable when the CRM partner blocks new sales", asyn
       exact: true,
     });
     await description.fill("Synthetic partner block evidence");
+    await openPositionDetails(positionLine(form));
     await form.getByLabel("Tax rate (%)", { exact: true }).fill("0");
 
     const save = form.getByRole("button", { name: "Save offer", exact: true });

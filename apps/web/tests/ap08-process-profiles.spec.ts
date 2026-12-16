@@ -11,6 +11,7 @@ import type { StudioLayout } from "../../../packages/studio/src/layout";
 import { salesOrderStudioComponentIds } from "../../../packages/studio/src/sales-order-record";
 import { revealDocumentActions } from "./ap08-header-helpers";
 import { body, mutate, responseFor } from "./ap08-invoice-helpers";
+import { openPositionDetails, positionLine } from "./ap08-position-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -383,6 +384,7 @@ test("selects a native service profile on a new order without Inventory", async 
     await draft.getByLabel(label!, { exact: true }).fill(value!);
   }
   await selectDetailSection(page, "Line items");
+  await openPositionDetails(positionLine(draft));
   for (const [label, value] of [
     ["Description", "Synthetic consulting"],
     ["Quantity", "2"],

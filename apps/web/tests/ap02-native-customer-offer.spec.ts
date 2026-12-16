@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
+import { openPositionDetails, positionLine } from "./ap08-position-helpers";
 import { expect, test } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -94,6 +95,7 @@ test("creates a native customer and immediately uses their defaults in an offer"
   await form
     .getByLabel("Service / description", { exact: true })
     .fill("Synthetic sales service");
+  await openPositionDetails(positionLine(form));
   await form.getByLabel("Tax rate (%)", { exact: true }).fill("0");
   const createdOffer = page.waitForResponse(
     (result) =>

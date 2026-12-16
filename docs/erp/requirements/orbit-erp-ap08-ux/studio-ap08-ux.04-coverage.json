@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08-UX.04",
+  "module": "sales",
+  "flags": ["ORBIT_STUDIO_SALES_WORKSPACES", "ORBIT_STUDIO_PROFILES"],
+  "runtime": { "read": "sales.read", "write": "sales.write", "preview": "synthetic" },
+  "views": [
+    { "viewKey": "sales.offer.detail", "modes": ["create", "edit"], "components": ["sales.offer.line-editor", "sales.offer.totals"] },
+    { "viewKey": "sales.offer.quick", "modes": ["edit"], "components": ["sales.offer.line-editor", "sales.offer.totals"] },
+    { "viewKey": "sales.order.detail", "modes": ["create", "edit"], "components": ["sales.order.line-editor", "sales.order.totals"] },
+    { "viewKey": "sales.order.quick", "modes": ["edit"], "components": ["sales.order.line-editor", "sales.order.totals"] }
+  ],
+  "exceptions": [
+    { "id": "positionColumns", "status": "native", "reason": "The position fields belong to the registered domain editor and use one versioned draft. The desktop matrix and stacked form use the same controls and authorization." },
+    { "id": "lineDetails", "status": "native", "reason": "Texts, tax, authorized catalog location, price provenance, conversions and contextual actions stay in the corresponding line. Validation can reveal required controls. No layout preference is persisted." },
+    { "id": "editorToolbar", "status": "native", "reason": "Add line and the compact totals remain with the position component. The separate registered totals component retains its placement, feedback and retry control. Both use the same server preview." },
+    { "id": "sales.invoice.draft-positions", "status": "native", "reason": "The existing invoice table is bound to the posted source and displays only permitted invoice quantities. It already uses aligned columns and retains its own Studio placements, source verification and actions." }
+  ],
+  "layoutVersions": "Unchanged. The editors keep their existing component IDs, data needs and placements in standards and published layouts.",
+  "evidence": ["packages/studio/src/sales-document-editor.test.ts", "apps/web/tests/ap08-position-editor.spec.ts", "apps/web/tests/ap08-order-draft.spec.ts", "apps/web/tests/ap08-invoice-draft.spec.ts"]
+}

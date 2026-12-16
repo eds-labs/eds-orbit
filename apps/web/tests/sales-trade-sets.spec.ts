@@ -1,5 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import type { BomView } from "../../../packages/schemas/src/inventory-bundles.ts";
+import { revealDocumentActions } from "./ap08-header-helpers";
+import { openPositionDetails, positionLine } from "./ap08-position-helpers";
 import { test, expect, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -148,6 +150,7 @@ test("sells, picks, delivers and partially cancels a whole trade set", async ({
     .selectOption({
       label: bundleSku + " · " + bundleName + " (Bundle)",
     });
+  await openPositionDetails(positionLine(form));
   await form
     .getByRole("combobox", { name: "Bundle location", exact: true })
     .selectOption(location);
@@ -256,6 +259,7 @@ test("sells, picks, delivers and partially cancels a whole trade set", async ({
     .filter({ has: order })
     .getByRole("link", { name: "Amend or cancel order", exact: true })
     .click();
+  await revealDocumentActions(page, "Partial cancellation");
   await page
     .getByRole("button", { name: "Partial cancellation", exact: true })
     .click();

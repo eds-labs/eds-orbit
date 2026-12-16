@@ -1,4 +1,5 @@
 import { readFileSync, existsSync } from "node:fs";
+import { openPositionDetails, positionLine } from "./ap08-position-helpers";
 import { test, expect } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 test.skip(
@@ -109,6 +110,7 @@ test("accepts five, delivers and invoices three, repeats Finance handoff and exe
   await offer
     .getByRole("combobox", { name: "Item or service", exact: true })
     .selectOption({ label: `${sku} · ${description} · Synthetic warehouse` });
+  await openPositionDetails(positionLine(offer));
   const documentLanguage = offer.getByRole("combobox", {
     name: "Document language",
     exact: true,
@@ -128,6 +130,7 @@ test("accepts five, delivers and invoices three, repeats Finance handoff and exe
   await documentLanguage.selectOption("en");
   await expect(documentName).toHaveValue(description);
   await documentLanguage.selectOption("fr");
+  await expect(documentName).toHaveValue(frenchName);
   await expect(documentDescription).toHaveValue(override);
   await offer.getByLabel("Quantity", { exact: true }).fill("5");
   await offer.getByLabel("Tax rate (%)", { exact: true }).fill("19");
@@ -137,6 +140,7 @@ test("accepts five, delivers and invoices three, repeats Finance handoff and exe
     name: "Edit offer draft",
     exact: true,
   });
+  await openPositionDetails(positionLine(revision));
   const revisedText =
     "Vente de cinq unités — Texte final approuvé par le client.";
   const revisionField = revision.getByRole("textbox", {
@@ -145,6 +149,12 @@ test("accepts five, delivers and invoices three, repeats Finance handoff and exe
   });
   await expect(revisionField).toHaveValue(override);
   await revisionField.fill(revisedText);
+  await expect(
+    revision.getByRole("combobox", {
+      name: "Customer billing address",
+      exact: true,
+    }),
+  ).toHaveValue("previous");
   await revision
     .getByRole("button", { name: "Save new offer revision", exact: true })
     .click();

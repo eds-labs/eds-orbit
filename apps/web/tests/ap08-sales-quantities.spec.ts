@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
+import { openPositionDetails, positionLine } from "./ap08-position-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -74,6 +75,7 @@ test("previews exact base quantities in the Order draft and refuses a fraction o
     .getByRole("combobox", { name: "Sales unit", exact: true })
     .selectOption("carton");
   await draft.getByLabel("Net unit price", { exact: true }).fill("100.00");
+  await openPositionDetails(positionLine(draft));
   await draft.getByLabel("Tax rate (%)", { exact: true }).fill("19");
   const quantity = draft.getByLabel("Quantity", { exact: true });
   const badQuote = postTo(page, `${api}/finance/sales/line-totals`, "0.15");
@@ -170,6 +172,7 @@ test("uses carton amounts in native Offer, Order, two deliveries and invoices", 
     .selectOption("carton");
   await offer.getByLabel("Quantity", { exact: true }).fill("1.5");
   await offer.getByLabel("Net unit price", { exact: true }).fill("100.00");
+  await openPositionDetails(positionLine(offer));
   await offer.getByLabel("Tax rate (%)", { exact: true }).fill("19");
   await expect(offer.getByTestId("sales-total-net")).toHaveText("150.00 EUR");
   const writing = postTo(page, `${base}/offers`);

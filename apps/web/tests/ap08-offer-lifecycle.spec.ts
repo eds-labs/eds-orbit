@@ -8,6 +8,7 @@ import {
 import { salesOfferListTable } from "../../../packages/studio/src/sales-offer-list";
 import { walkStudioNodes } from "../../../packages/studio/src/layout";
 import { revealDocumentActions } from "./ap08-header-helpers";
+import { openPositionDetails, positionLine } from "./ap08-position-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -107,6 +108,7 @@ test("revises an offer from Quick and full, accepts only the current release and
   await draft.getByLabel("Quantity", { exact: true }).fill("1.5");
   await draft.getByLabel("Unit", { exact: true }).fill("hour");
   await draft.getByLabel("Net unit price", { exact: true }).fill("100.00");
+  await openPositionDetails(positionLine(draft));
   await draft.getByLabel("Tax rate (%)", { exact: true }).fill("19");
   await expect(draft.getByTestId("sales-total-net")).toHaveText("150.00 EUR");
   const firstWrite = postResponse(page, base);

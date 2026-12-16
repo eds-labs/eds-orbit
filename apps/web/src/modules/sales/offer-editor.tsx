@@ -1092,8 +1092,21 @@ function OfferEditorForm({
                       current.filter((row) => row.id !== line.id),
                     );
                   }}
-                  renderRow={(line, index) => (
+                  totals={
+                    <SalesPositionTotals
+                      calculation={calculation}
+                      locale={locale}
+                      compact
+                    />
+                  }
+                  lineAmounts={
+                    calculation.quote?.lines.map(
+                      ({ net }) => `${net} ${calculation.quote?.currency}`,
+                    ) ?? []
+                  }
+                  renderRow={(line, index, controls) => (
                     <OfferPosition
+                      controls={controls}
                       line={line}
                       unitSnapshot={
                         calculation.quote?.lines[index]?.unitSnapshot

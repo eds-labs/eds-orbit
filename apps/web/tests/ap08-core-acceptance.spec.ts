@@ -23,6 +23,7 @@ import {
 } from "../../../packages/studio/src/sales-order-record";
 import { revealDocumentActions } from "./ap08-header-helpers";
 import { body, fixture, mutate, responseFor } from "./ap08-invoice-helpers";
+import { openPositionDetails, positionLine } from "./ap08-position-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -97,6 +98,7 @@ test("A1–A3 F01: direct order, 6 + 4 delivered and 4 + 2 + 4 invoiced through 
     .selectOption(`stock:${stock.id}`);
   await editor.getByLabel("Quantity", { exact: true }).fill("10");
   await editor.getByLabel("Net unit price", { exact: true }).fill("100.00");
+  await openPositionDetails(positionLine(editor));
   await editor.getByLabel("Tax rate (%)", { exact: true }).fill("19");
   const saving = responseFor(page, `${api}/order-drafts`, "POST");
   await editor.getByRole("button", { name: "Save draft", exact: true }).click();

@@ -11,6 +11,7 @@ import {
   salesOrderDetailStudioView,
 } from "../../../packages/studio/src/sales-order-record";
 import { body, fixture, mutate, responseFor } from "./ap08-invoice-helpers";
+import { openPositionDetails, positionLine } from "./ap08-position-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -66,6 +67,7 @@ test("books a direct sale from the native order editor and recovers a lost booki
   await editor.getByLabel("Quantity", { exact: true }).fill("2");
   await editor.getByLabel("Unit", { exact: true }).fill("hour");
   await editor.getByLabel("Net unit price", { exact: true }).fill("30.00");
+  await openPositionDetails(positionLine(editor));
   await editor.getByLabel("Tax rate (%)", { exact: true }).fill("19");
   const save = responseFor(page, api + "/order-drafts", "POST");
   await editor.getByRole("button", { name: "Save draft", exact: true }).click();

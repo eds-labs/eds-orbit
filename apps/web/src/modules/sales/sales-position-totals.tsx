@@ -125,12 +125,31 @@ export function SalesPositionQuantityError({
 export function SalesPositionTotals({
   calculation,
   locale,
+  compact = false,
 }: {
   calculation: ReturnType<typeof useSalesPositionQuote>;
   locale: Locale;
+  compact?: boolean;
 }) {
   const { quote, current, hasInput, retry } = calculation;
   const copy = labels[locale];
+  if (compact)
+    return (
+      <dl
+        className="flex flex-wrap gap-x-3 gap-y-1 text-sm tabular-nums"
+        data-position-summary
+        aria-label={copy.title}
+      >
+        {(["net", "tax", "gross"] as const).map((total) => (
+          <div className="flex flex-wrap items-baseline gap-x-1" key={total}>
+            <dt className="text-muted-foreground">{copy[total]}</dt>
+            <dd className="font-semibold">
+              {quote ? `${quote.totals[total]} ${quote.currency}` : "—"}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    );
   const quantityError = salesUnitError(current?.errorCode, locale);
   return (
     <section

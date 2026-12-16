@@ -6,6 +6,8 @@ import {
   salesOfferDetailStudioView,
   salesOfferDraftStandardLayout,
   salesOfferLineEditorId,
+  salesOfferQuickDraftStandardLayout,
+  salesOfferQuickStudioView,
   salesOfferTotalsId,
 } from "./sales-offer-editor.ts";
 import {
@@ -14,6 +16,7 @@ import {
   salesOrderDraftLineEditorId,
   salesOrderDraftStandardLayout,
   salesOrderDraftTotalsId,
+  salesOrderQuickDraftStandardLayout,
   salesOrderQuickStudioView,
   salesOrderStudioComponentIds,
 } from "./sales-order-record.ts";
@@ -226,6 +229,63 @@ describe("AP08.07 Commercial quantity Studio coverage", () => {
               /commercial sales quantit|sales quantity|frozen sales unit/u,
             ),
           },
+        });
+      }
+    }
+  });
+});
+
+describe("AP08-UX.04 position matrix Studio coverage", () => {
+  it("uses the registered write components in both draft presentations", () => {
+    const coverage = JSON.parse(
+      readFileSync(
+        new URL(
+          "../../../docs/erp/requirements/orbit-erp-ap08-ux/studio-ap08-ux.04-coverage.json",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    );
+    const quick = [
+      {
+        view: salesOfferQuickStudioView,
+        standard: salesOfferQuickDraftStandardLayout,
+        lineEditor: salesOfferLineEditorId,
+        totals: salesOfferTotalsId,
+      },
+      {
+        view: salesOrderQuickStudioView,
+        standard: salesOrderQuickDraftStandardLayout,
+        lineEditor: salesOrderDraftLineEditorId,
+        totals: salesOrderDraftTotalsId,
+      },
+    ] as const;
+    expect(coverage.views).toHaveLength(4);
+    for (const { view, standard, lineEditor, totals } of [
+      ...editors,
+      ...quick,
+    ]) {
+      const covered = coverage.views.find(
+        ({ viewKey }: { viewKey: string }) => viewKey === view.key,
+      );
+      expect(covered?.components).toEqual([lineEditor, totals]);
+      for (const locale of ["de", "en"] as const) {
+        const layout = standard(locale);
+        expect(validateStudioLayout(view, layout, "publish").ok).toBe(true);
+        const components = [...walkStudioNodes(layout.nodes)].flatMap(
+          ({ node }) => (node.kind === "registered" ? [node.componentId] : []),
+        );
+        expect(components).toEqual(expect.arrayContaining(covered.components));
+      }
+      for (const id of covered.components) {
+        const registered = view.complexComponents.find(
+          (component) => component.id === id,
+        );
+        expect(registered).toMatchObject({
+          views: [view.key],
+          permission: "sales.write",
+          preview: "synthetic",
+          modes: covered.modes,
         });
       }
     }

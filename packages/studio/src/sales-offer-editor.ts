@@ -100,8 +100,8 @@ const existingComponents = [
     id: salesOfferLineEditorId,
     label: text("Angebotspositionen", "Offer line items"),
     description: text(
-      "Bearbeitet Verkaufsmenge, erlaubte Verkaufseinheit und Preis je Einheit. Der Server liefert Faktor und buchbare Basismenge.",
-      "Edits sales quantity, eligible sales unit and price per unit. The server supplies the factor and bookable base quantity.",
+      "Angebotspositionen in der Matrix oder im schmalen Formular bearbeiten. Zeilendetails enthalten Texte, Steuer und weitere Konditionen. Die Servervorschau liefert die Summen.",
+      "Edit offer positions in the matrix or stacked form, including sales quantity and unit. Line details contain document text, tax and other terms. The server preview supplies the totals.",
     ),
     category: "table",
     state: "shared",

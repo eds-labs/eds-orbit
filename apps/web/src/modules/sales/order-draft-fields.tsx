@@ -1,11 +1,14 @@
 "use client";
 
+import type { SalesPositionTermsValue } from "./sales-position-values";
+import type { SalesLineTotalsView } from "../../../../../packages/schemas/src/sales-line";
+import type { ReactNode } from "react";
+
 import type { Locale } from "@/lib/i18n";
 import {
   hasSalesUnitChoices,
   SalesPositionUnitPicker,
   SalesQuantityBasis,
-  type SalesQuantitySnapshot,
 } from "./sales-position-unit";
 import { Input } from "@/components/ui/primitives";
 import type { SalesOrderDraftInput } from "../../../../../packages/schemas/src/sales-order-draft";
@@ -15,6 +18,7 @@ import {
   SalesPositionArticlePicker,
   SalesPositionEditor,
   SalesPositionPriceSource,
+  SalesPositionStockLocation,
   SalesPositionTerms,
   SalesPositionText,
 } from "./sales-position-editor";
@@ -148,7 +152,8 @@ export function OrderDraftLines({
   lines,
   catalog,
   decimals,
-  quoteLines,
+  quote,
+  totals,
   locale,
   onChange,
   onCatalogChanged,
@@ -159,7 +164,8 @@ export function OrderDraftLines({
   lines: DraftLineFields[];
   catalog: OrderPositionCatalog;
   decimals: number;
-  quoteLines?: readonly { unitSnapshot?: SalesQuantitySnapshot }[];
+  quote?: SalesLineTotalsView | null;
+  totals: ReactNode;
   locale: Locale;
   onChange: (lines: DraftLineFields[]) => void;
   onCatalogChanged: () => void;
@@ -198,7 +204,12 @@ export function OrderDraftLines({
       }
       disabled={disabled}
       L={L}
-      renderRow={(line, index) => {
+      totals={totals}
+      lineAmounts={
+        quote?.lines.map(({ net }) => `${net} ${quote.currency}`) ?? []
+      }
+      invalidId={invalidId}
+      renderRow={(line, index, { details }) => {
         const fieldId = (key: PropertyKey) => draftLineInputId(index, key);
         const choice = choices.find(({ value }) => value === line.source);
         const baseUnitCode = choice?.baseUnitCode ?? line.unit;
@@ -207,119 +218,98 @@ export function OrderDraftLines({
           baseUnitCode,
           line.unitCode,
         );
+        const terms = {
+          value: line,
+          decimals,
+          fieldId: (key: keyof SalesPositionTermsValue) =>
+            fieldId(
+              key === "taxRate"
+                ? "taxBasisPoints"
+                : key === "discount"
+                  ? "discountBasisPoints"
+                  : key,
+            ),
+          invalidId,
+          disabled,
+          unitReadOnly: Boolean(line.source && line.unit),
+          L,
+          onChange: (change: Partial<SalesPositionTermsValue>) =>
+            replace(line.id, {
+              ...change,
+              ...(change.unitNet !== undefined && {
+                priceSource: "manual" as const,
+              }),
+            }),
+        };
         return (
-          <div className="work-stack min-w-0">
-            <SalesPositionArticlePicker
-              choices={choices}
-              value={line.source}
-              currentLabel={line.articleName ?? line.description}
-              locations={locations}
-              onCreated={(article) => {
-                replace(line.id, {
-                  source: article.itemId
-                    ? `stock:${article.itemId}`
-                    : `article:${article.articleId}`,
-                  location: "",
-                  unit: article.unit,
-                  unitCode: undefined,
-                  description: line.description || article.name,
-                  articleName: article.name,
-                  salesDescription: undefined,
-                  localizedTexts: undefined,
-                });
-                onCatalogChanged();
-              }}
-              disabled={disabled}
-              L={L}
-              onChange={(source) => {
-                if (line.source === source) return;
-                const selected = choices.find(({ value }) => value === source);
-                const priorLabel = choice?.label;
-                const hasCustomDescription =
-                  Boolean(line.description) &&
-                  (!choice || line.description !== priorLabel);
-                replace(line.id, {
-                  source,
-                  location:
-                    selected?.locations?.length === 1
-                      ? selected.locations[0]!
-                      : "",
-                  unit: selected?.unit ?? (source ? "" : line.unit),
-                  unitCode: undefined,
-                  description: hasCustomDescription
-                    ? line.description
-                    : (selected?.label ?? ""),
-                  articleName: undefined,
-                  salesDescription: undefined,
-                  localizedTexts: undefined,
-                });
-              }}
-            />
-            {choice?.locations && (
-              <label>
-                {L("Standort", "Location")}
-                <select
-                  className="input"
-                  id={fieldId("setLocation")}
-                  value={line.location}
-                  disabled={disabled}
-                  aria-invalid={
-                    invalidId === fieldId("setLocation") || undefined
-                  }
-                  onChange={(event) =>
-                    replace(line.id, { location: event.currentTarget.value })
-                  }
-                >
-                  <option value="">
-                    {L("Standort auswählen", "Choose a location")}
-                  </option>
-                  {choice.locations.map((location) => (
-                    <option key={location}>{location}</option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <SalesPositionText
-              field="description"
-              id={fieldId("description")}
-              value={line.description}
-              onChange={(description) => replace(line.id, { description })}
-              disabled={disabled}
-              required
-              maxLength={500}
-              invalid={invalidId === fieldId("description")}
-              L={L}
-            />
-            {line.source && (
-              <div className="grid gap-3 md:grid-cols-2">
+          <>
+            <div className="min-w-0" data-position-item>
+              <SalesPositionArticlePicker
+                compact
+                choices={choices}
+                value={line.source}
+                currentLabel={line.articleName ?? line.description}
+                locations={locations}
+                onCreated={(article) => {
+                  replace(line.id, {
+                    source: article.itemId
+                      ? `stock:${article.itemId}`
+                      : `article:${article.articleId}`,
+                    location: "",
+                    unit: article.unit,
+                    unitCode: undefined,
+                    description: line.description || article.name,
+                    articleName: article.name,
+                    salesDescription: undefined,
+                    localizedTexts: undefined,
+                  });
+                  onCatalogChanged();
+                }}
+                disabled={disabled}
+                L={L}
+                onChange={(source) => {
+                  if (line.source === source) return;
+                  const selected = choices.find(
+                    ({ value }) => value === source,
+                  );
+                  const priorLabel = choice?.label;
+                  const hasCustomDescription =
+                    Boolean(line.description) &&
+                    (!choice || line.description !== priorLabel);
+                  replace(line.id, {
+                    source,
+                    location:
+                      selected?.locations?.length === 1
+                        ? selected.locations[0]!
+                        : "",
+                    unit: selected?.unit ?? (source ? "" : line.unit),
+                    unitCode: undefined,
+                    description: hasCustomDescription
+                      ? line.description
+                      : (selected?.label ?? ""),
+                    articleName: undefined,
+                    salesDescription: undefined,
+                    localizedTexts: undefined,
+                  });
+                }}
+              />
+              <div data-position-description>
                 <SalesPositionText
-                  field="articleName"
-                  id={fieldId("articleName")}
-                  value={line.articleName ?? ""}
-                  onChange={(articleName) =>
-                    replace(line.id, { articleName: articleName || null })
-                  }
+                  field="description"
+                  id={fieldId("description")}
+                  value={line.description}
+                  onChange={(description) => replace(line.id, { description })}
                   disabled={disabled}
-                  invalid={invalidId === fieldId("articleName")}
-                  L={L}
-                />
-                <SalesPositionText
-                  field="salesDescription"
-                  id={fieldId("salesDescription")}
-                  value={line.salesDescription ?? ""}
-                  onChange={(salesDescription) =>
-                    replace(line.id, {
-                      salesDescription: salesDescription || null,
-                    })
-                  }
-                  disabled={disabled}
-                  invalid={invalidId === fieldId("salesDescription")}
+                  required
+                  maxLength={500}
+                  invalid={invalidId === fieldId("description")}
                   L={L}
                 />
               </div>
-            )}
+            </div>
             <SalesPositionTerms
-              value={line}
+              part="main"
+              {...terms}
               unitControl={
                 selectUnit && (
                   <SalesPositionUnitPicker
@@ -339,40 +329,80 @@ export function OrderDraftLines({
                   />
                 )
               }
-              decimals={decimals}
-              fieldId={(key) =>
-                fieldId(
-                  key === "taxRate"
-                    ? "taxBasisPoints"
-                    : key === "discount"
-                      ? "discountBasisPoints"
-                      : key,
-                )
-              }
-              invalidId={invalidId}
-              disabled={disabled}
-              unitReadOnly={Boolean(line.source && line.unit)}
-              required
-              L={L}
-              onChange={(change) =>
-                replace(line.id, {
-                  ...change,
-                  ...(change.unitNet !== undefined && {
-                    priceSource: "manual",
-                  }),
-                })
-              }
             />
-            <SalesQuantityBasis
-              snapshot={quoteLines?.[index]?.unitSnapshot}
-              locale={locale}
-            />
-            <SalesPositionPriceSource
-              source={line.priceSource}
-              value={line.unitNet}
-              L={L}
-            />
-          </div>
+            {details(
+              <>
+                {choice?.locations && (
+                  <label>
+                    {L("Standort", "Location")}
+                    <select
+                      className="input"
+                      id={fieldId("setLocation")}
+                      value={line.location}
+                      disabled={disabled}
+                      aria-invalid={
+                        invalidId === fieldId("setLocation") || undefined
+                      }
+                      onChange={(event) =>
+                        replace(line.id, {
+                          location: event.currentTarget.value,
+                        })
+                      }
+                    >
+                      <option value="">
+                        {L("Standort auswählen", "Choose a location")}
+                      </option>
+                      {choice.locations.map((location) => (
+                        <option key={location}>{location}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {line.source && (
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <SalesPositionText
+                      field="articleName"
+                      id={fieldId("articleName")}
+                      value={line.articleName ?? ""}
+                      onChange={(articleName) =>
+                        replace(line.id, { articleName: articleName || null })
+                      }
+                      disabled={disabled}
+                      invalid={invalidId === fieldId("articleName")}
+                      L={L}
+                    />
+                    <SalesPositionText
+                      field="salesDescription"
+                      id={fieldId("salesDescription")}
+                      value={line.salesDescription ?? ""}
+                      onChange={(salesDescription) =>
+                        replace(line.id, {
+                          salesDescription: salesDescription || null,
+                        })
+                      }
+                      disabled={disabled}
+                      invalid={invalidId === fieldId("salesDescription")}
+                      L={L}
+                    />
+                  </div>
+                )}
+                <SalesPositionTerms {...terms} part="tax" />
+                <SalesPositionStockLocation
+                  location={choice?.stockLocation}
+                  L={L}
+                />
+                <SalesQuantityBasis
+                  snapshot={quote?.lines[index]?.unitSnapshot}
+                  locale={locale}
+                />
+                <SalesPositionPriceSource
+                  source={line.priceSource}
+                  value={line.unitNet}
+                  L={L}
+                />
+              </>,
+            )}
+          </>
         );
       }}
     />

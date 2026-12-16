@@ -403,8 +403,8 @@ const draftComponents: readonly StudioComplexComponent[] = (
       id: salesOrderDraftLineEditorId,
       label: text("Auftragspositionen bearbeiten", "Edit order lines"),
       description: text(
-        "Verkaufsmenge, erlaubte Verkaufseinheit und Preis je Einheit bearbeiten. Faktor und buchbare Basismenge stammen aus der nativen Servervorschau.",
-        "Edit the sales quantity, eligible sales unit and price per unit. The native server preview supplies the factor and bookable base quantity.",
+        "Auftragspositionen in der Matrix oder im schmalen Formular bearbeiten. Zeilendetails enthalten Steuer, Standort und Umrechnung. Die Servervorschau liefert die Summen.",
+        "Edit order positions in the matrix or stacked form, including sales quantity and unit. Line details contain tax, location and unit conversion. The server preview supplies the totals.",
       ),
       category: "table",
       state: "shared",

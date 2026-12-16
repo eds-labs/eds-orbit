@@ -7,6 +7,7 @@ import {
   salesOrderDraftStudioFieldIds,
 } from "../../../packages/studio/src/sales-order-record";
 import { revealDocumentActions } from "./ap08-header-helpers";
+import { openPositionDetails, positionLine } from "./ap08-position-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -75,6 +76,7 @@ async function fillLine(page: Page, description: string) {
   await form.getByLabel("Quantity", { exact: true }).fill("3");
   await form.getByLabel("Unit", { exact: true }).fill("h");
   await form.getByLabel("Net unit price", { exact: true }).fill("92.50");
+  await openPositionDetails(positionLine(form));
   await form.getByLabel("Tax rate (%)", { exact: true }).fill("8.1");
 }
 
@@ -248,6 +250,7 @@ test("creates, closes and reopens a direct order draft and keeps concurrent edit
   await expect(form.getByLabel("Net unit price", { exact: true })).toHaveValue(
     "92.50",
   );
+  await openPositionDetails(positionLine(form));
   await expect(form.getByLabel("Tax rate (%)", { exact: true })).toHaveValue(
     "8.1",
   );
