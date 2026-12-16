@@ -59,10 +59,11 @@ export const AGENT_TRIGGER_KINDS: readonly AgentTriggerKind[] = [
   "event",
 ];
 
-/** Noncommercial compatibility grants with an optional operator-approved Purchasing entitlement. */
-export function defaultEntitlements(allowPurchasing = false): Entitlements {
+/** Frozen compatibility grants with explicit organization-scoped operator entitlements. */
+export function defaultEntitlements(allowPurchasing = false, allowAnalytics = false): Entitlements {
   const modulesAllowed = new Set<string>(INTERNAL_MODULE_GRANTS);
   if (allowPurchasing) modulesAllowed.add("purchasing");
+  if (allowAnalytics) modulesAllowed.add("analytics");
   return {
     agentsMax: null,
     limits: { membersMax: null },
@@ -105,7 +106,9 @@ const codeDefault: EntitlementsResolver = async (workspaceId, authorityTx) => {
   if (config.ORBIT_ENTITLEMENT_MODE === "internal") {
     const allowPurchasing =
       config.ORBIT_INTERNAL_PURCHASING_WORKSPACE_ID === workspaceId.toLowerCase();
-    return defaultEntitlements(allowPurchasing);
+    const allowAnalytics =
+      config.ORBIT_INTERNAL_ANALYTICS_WORKSPACE_ID === workspaceId.toLowerCase();
+    return defaultEntitlements(allowPurchasing, allowAnalytics);
   }
   // Read through the existing organization authority connection. No remote call
   // is made in a business transaction, and no unsigned fallback is possible.

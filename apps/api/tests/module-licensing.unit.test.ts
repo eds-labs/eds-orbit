@@ -81,6 +81,36 @@ describe("module licensing across execution paths", () => {
     expect(entitlements.modulesAllowed?.has("purchasing")).toBe(false);
   });
 
+  it("grants internal Analytics to exactly the approved organization without bypassing activation", async () => {
+    vi.stubEnv("ORBIT_ENTITLEMENT_MODE", "internal");
+    vi.stubEnv("ORBIT_MODULES", "true");
+    vi.stubEnv("ORBIT_ANALYTICS", "true");
+    vi.stubEnv("ORBIT_INTERNAL_ANALYTICS_WORKSPACE_ID", scope.workspaceId);
+    const anotherScope = { ...scope, workspaceId: "00000000-0000-4000-8000-000000000003" };
+    const analyticsOn = tx([{ moduleId: "analytics", enabled: true }]);
+    expect(defaultEntitlements().modulesAllowed?.has("analytics")).toBe(false);
+    expect((await entitlementsFor(scope.workspaceId)).license?.modules.analytics).toBe("active");
+    await expect(assertModuleEnabled(analyticsOn, scope, "analytics")).resolves.toBeUndefined();
+    await expect(assertModuleEnabled(analyticsOn, anotherScope, "analytics")).rejects.toMatchObject({code:"MODULE_ENTITLEMENT_REQUIRED"});
+    await expect(assertModuleEnabled(tx(), scope, "analytics")).rejects.toMatchObject({code:"MODULE_DISABLED"});
+    state.organization = [{moduleId:"analytics",enabled:false}];
+    await expect(assertModuleEnabled(analyticsOn, scope, "analytics")).rejects.toMatchObject({code:"ORGANIZATION_MODULE_DISABLED"});
+    state.organization = [];
+    vi.stubEnv("ORBIT_ANALYTICS", "false");
+    await expect(assertModuleEnabled(analyticsOn, scope, "analytics")).rejects.toMatchObject({code:"ANALYTICS_DISABLED"});
+    vi.stubEnv("ORBIT_ANALYTICS", "true");
+    vi.stubEnv("ORBIT_INTERNAL_ANALYTICS_WORKSPACE_ID", "");
+    await expect(assertModuleEnabled(analyticsOn, scope, "analytics")).rejects.toMatchObject({code:"MODULE_ENTITLEMENT_REQUIRED"});
+  });
+
+  it("never applies the internal Analytics grant to missing licensed evidence", async () => {
+    vi.stubEnv("ORBIT_ENTITLEMENT_MODE", "licensed");
+    vi.stubEnv("ORBIT_INTERNAL_ANALYTICS_WORKSPACE_ID", scope.workspaceId);
+    const rights = await entitlementsFor(scope.workspaceId);
+    expect(rights.license?.state).toBe("unavailable");
+    expect(rights.modulesAllowed?.has("analytics")).toBe(false);
+  });
+
   it("reactivation returns access without changing domain records", async () => {
     vi.stubEnv("ORBIT_MODULES", "true"); allow("knowledge", "marketing");
     const rows = [{ moduleId: "marketing", enabled: false }];
