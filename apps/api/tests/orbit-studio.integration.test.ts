@@ -52,6 +52,7 @@ import {
   salesOrderQuickStudioView,
   salesOrderStudioComponentIds,
 } from "../../../packages/studio/src/sales-order-record.ts";
+import { salesRecurringOrdersStudioView } from "../../../packages/studio/src/sales-recurring-orders.ts";
 import type { StudioLayout } from "../../../packages/studio/src/layout.ts";
 import { makeAuth } from "../src/auth.ts";
 import {
@@ -904,6 +905,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         const deliveryQuick = `/studio/views/${salesDeliveryQuickStudioView.key}`;
         const deliveryTable = `/studio/tables/${salesDeliveryListTable.id}`;
         const confirmation = `/studio/views/${salesOrderConfirmationStudioView.key}`;
+        const recurring = `/studio/views/${salesRecurringOrdersStudioView.key}`;
         const confirmationTable = `/studio/tables/${salesOrderConfirmationTable.id}`;
         const list = await response(request("/studio/views"));
         expect(list.views.map(({ key }: { key: string }) => key).sort()).toEqual([
@@ -916,7 +918,15 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           salesOrderConfirmationStudioView.key,
           salesOrderDetailStudioView.key,
           salesOrderQuickStudioView.key,
+          salesRecurringOrdersStudioView.key,
         ]);
+        expect(await response(active(recurring))).toMatchObject({
+          source: "standard",
+          layout: salesRecurringOrdersStudioView.standardLayout,
+        });
+        await response(active(recurring, project, "editor"), 403, "FORBIDDEN");
+        await response(active(recurring, foreign), 404, "NOT_FOUND");
+        await response(active(recurring, disabled), 404, "MODULE_DISABLED");
         for (const invoiceView of [
           salesInvoiceQuickStudioView,
           salesInvoiceDetailStudioView,
@@ -1403,6 +1413,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           delivery,
           deliveryQuick,
           deliveryTable,
+          recurring,
         ];
         for (const path of salesPaths) {
           await response(
@@ -1450,6 +1461,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           delivery,
           deliveryQuick,
           deliveryTable,
+          recurring,
         ]) {
           expect(await response(active(path))).toMatchObject({ canEdit: false });
           await response(request(path), 403, "STUDIO_ENTITLEMENT_REQUIRED");
