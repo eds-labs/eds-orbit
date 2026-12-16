@@ -1,5 +1,5 @@
 "use client";
-import { ErpPageStar } from "@/platform/erp/workspace";
+import { salesOperationsRequested } from "@/platform/erp/navigation";
 import styles from "@/platform/ui/operations.module.css";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -313,50 +313,26 @@ const salePolicyErrors = new Map<string, readonly [string, string]>([
 export function SalesView() {
   const params = useSearchParams();
   const { locale } = useWorkspace();
-  const { hrefOf } = useShell();
-  const { write } = useFinanceAccess();
+  const operations = salesOperationsRequested(params);
   const L = (de: string, en: string) => (locale === "de" ? de : en);
-  const offerWork = ["offerDraft", "offerRevision", "customer"].some((key) =>
-    z.uuid().safeParse(params.get(key)).success,
-  );
   return (
     <div className={`support-page ${styles.root}`}>
       <PageHead
-        title={L("Vertrieb", "Sales")}
-        description={L(
-          "Angebot, Reservierung, Teillieferung und Rechnung mit offenem Rückstand.",
-          "Offers, reservations, partial deliveries and invoices with outstanding quantities.",
-        )}
-      >
-        <Button asChild size="sm" variant="outline">
-          <AppLink href={hrefOf("sales-offers")}>
-            {L("Angebotsliste", "Offers")}
-          </AppLink>
-        </Button>
-        <Button asChild size="sm" variant="outline">
-          <AppLink href={hrefOf("sales-orders")}>
-            {L("Auftragsliste", "Orders")}
-          </AppLink>
-        </Button>
-        <Button asChild size="sm" variant="outline">
-          <AppLink href={hrefOf("sales-deliveries")}>
-            {L("Lieferscheine", "Delivery notes")}
-          </AppLink>
-        </Button>
-        <Button asChild size="sm" variant="outline">
-          <AppLink href={hrefOf("sales-invoices")}>
-            {L("Rechnungen", "Invoices")}
-          </AppLink>
-        </Button>
-        <Button asChild size="sm" variant="outline">
-          <AppLink href={hrefOf("sales-backlog")}>
-            {L("Rückstände", "Backlog")}
-          </AppLink>
-        </Button>
-        <ErpPageStar />
-      </PageHead>
-      {(!write || !offerWork) && <SalesCockpit />}
-      <SalesOperations />
+        title={
+          operations
+            ? L("Belegbearbeitung", "Sales operations")
+            : L("Verkauf", "Sales")
+        }
+        description=""
+      />
+      {operations ? (
+        <SalesOperations />
+      ) : (
+        <>
+          <SalesWorkTabs />
+          <SalesCockpit />
+        </>
+      )}
     </div>
   );
 }
@@ -498,14 +474,14 @@ function SalesOperations() {
     )
       ? shell.hrefOf("purchasing-direct-fulfillment")
       : undefined;
-  const salesHref = shell.hrefOf("sales");
+  const salesHref = `${shell.hrefOf("sales")}?erpView=sales-operations`;
   function offerHref(mode: "create" | "edit", id: string) {
     const next = new URLSearchParams({
       [mode === "create" ? "offerDraft" : "offerRevision"]: id,
     });
     if (mode === "create" && initialCustomerId)
       next.set("customer", initialCustomerId);
-    return `${salesHref}?${next}`;
+    return `${salesHref}&${next}`;
   }
   function changeOffer(href: string) {
     window.history.replaceState(null, "", href);

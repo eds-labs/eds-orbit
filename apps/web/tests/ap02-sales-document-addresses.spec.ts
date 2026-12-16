@@ -88,7 +88,7 @@ test("selects customer addresses and reads their frozen values on the Sales offe
   });
 
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`${project}/sales`);
+  await page.goto(`${project}/sales?erpView=sales-operations`);
   await page.getByText("Create offer", { exact: true }).click();
   const form = page.getByRole("form", { name: "offer", exact: true });
   await form

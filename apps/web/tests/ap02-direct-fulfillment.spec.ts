@@ -213,7 +213,7 @@ test("requests dropshipping in Sales, releases the supplier order in Purchasing,
     `/finance/sales/offers/${offer.id}/order`,
   );
 
-  const salesPath = `/p/${projectId}/sales`;
+  const salesPath = `/p/${projectId}/sales?erpView=sales-operations`;
   await page.goto(salesPath);
   const orderPanel = page.locator("section").filter({
     has: page.getByRole("heading", {
@@ -386,6 +386,7 @@ test("requests dropshipping in Sales, releases the supplier order in Purchasing,
 
   await page.goto(`/p/${projectId}/logistics`);
   await page
+    .getByRole("navigation", { name: "ERP navigation" })
     .getByRole("link", { name: "Supplier dispatch", exact: true })
     .click();
   const dispatchPanel = page

@@ -97,7 +97,7 @@
   block-size: 1rem;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 1020px) {
   .desktopFacets {
     display: none;
   }
@@ -105,7 +105,9 @@
   .mobileFacets {
     display: grid;
   }
+}
 
+@media (max-width: 760px) {
   .mobileFacets select,
   .newOrder,
   .openOrder,
@@ -113,5 +115,22 @@
   .rowCheck,
   .pageButtons button {
     min-block-size: 44px;
+  }
+}
+
+/* These facets sit directly under the selected document in the Sales tree. */
+@media (min-width: 1021px) {
+  .contextFilters {
+    gap: 8px;
+  }
+
+  .desktopFacets {
+    gap: 2px;
+  }
+
+  .desktopFacets button {
+    min-block-size: 30px;
+    block-size: auto;
+    padding: 4px 8px;
   }
 }

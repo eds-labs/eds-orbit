@@ -47,7 +47,7 @@ async function totals(page: Page, expected: Record<string, string>) {
 
 async function openOffer(page: Page) {
   const { root } = fixture();
-  await page.goto(root);
+  await page.goto(`${root}?erpView=sales-operations`);
   await page.getByText("Create offer", { exact: true }).press("Enter");
   return page.getByRole("form", { name: "offer", exact: true });
 }
@@ -73,7 +73,7 @@ test("records a telephone order using the keyboard and saves exact totals and va
     exact: true,
   });
   await expect(customer.locator(`[value="${customerId}"]`)).toBeAttached();
-  await customer.press("a");
+  await customer.pressSequentially("AP08 Position");
   await expect(customer).toHaveValue(customerId);
   for (const [label, value] of [
     ["Street", "Keyboard Plaza"],
@@ -93,8 +93,9 @@ test("records a telephone order using the keyboard and saves exact totals and va
   await expect(search).toBeVisible();
   await description.press("F2");
   await expect(search).toBeFocused();
-  await page.keyboard.type("Blue grid");
-  await page.keyboard.press("Enter");
+  await search.pressSequentially("Blue grid");
+  await expect(search).toHaveValue("Blue grid");
+  await search.press("Enter");
   await expect(
     first.getByRole("combobox", { name: "Item or service" }),
   ).toHaveValue(`stock:${itemId}`);

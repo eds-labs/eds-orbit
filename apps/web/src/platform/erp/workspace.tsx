@@ -14,11 +14,16 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
   ChevronRight,
+  ClipboardList,
   ContactRound,
   Factory,
+  FileText,
   Layers3,
   LayoutDashboard,
+  ListChecks,
   Package,
+  PackageCheck,
+  ReceiptText,
   RotateCcw,
   ShoppingBasket,
   ShoppingCart,
@@ -60,6 +65,7 @@ import {
   erpFavoriteTargets,
   erpTargetHref,
   erpOrigin,
+  isSalesWorkspace,
 } from "./navigation";
 import { ErpViewLink, ErpViewOpen } from "./view-link";
 import styles from "./navigation.module.css";
@@ -70,6 +76,12 @@ const icons = {
   maker: Factory,
   partner: UsersRound,
   contact: ContactRound,
+  cockpit: LayoutDashboard,
+  offer: FileText,
+  delivery: PackageCheck,
+  invoice: ReceiptText,
+  backlog: ListChecks,
+  operations: ClipboardList,
   sales: ShoppingCart,
   purchase: ShoppingBasket,
   stock: Warehouse,
@@ -194,11 +206,28 @@ export function ErpRouteWorkspace({
   const screen = useContext(ErpScreenContext);
   const { locale } = useWorkspace();
   const params = useSearchParams();
+  // Sales lists share the rail with their native Studio filters. Full records
+  // keep their own section navigation, even when opened from a favorite.
+  const active = screen?.active;
+  const sales = active?.routeKey === route.key && isSalesWorkspace(active);
+  const favorites = useErpFavorites();
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    if (!sales) return;
+    const query = window.matchMedia("(min-width: 1021px)");
+    const update = () => setWide(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, [sales]);
+  const inlineFilters =
+    sales &&
+    wide &&
+    favorites?.availableTargetIds.has(active.id) &&
+    favorites.targets.has(active.id);
   // Existing deep links open their own record context. Category links enter the same rail.
   const localByDefault =
     route.key === "inventory-article" ||
-    route.key === "sales-orders" ||
-    route.key === "sales-offers" ||
     (route.key === "inventory" && params.get("view") === "categories") ||
     (!params.get("erpView") && route.key !== erpDashboard.routeKey) ||
     [
@@ -228,12 +257,19 @@ export function ErpRouteWorkspace({
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   const dashboard = route.key === erpDashboard.routeKey;
   const treeId = useId();
+  const treeLabel = sales
+    ? L("Verkaufsnavigation", "Sales navigation")
+    : L("ERP-Navigation", "ERP navigation");
+  useEffect(() => {
+    if (sales) setMobile(false);
+  }, [sales, route.key, canonicalView]);
   return (
     <RecordWorkspace
       className={styles.frame}
       navigation={
-        <div className={styles.rail} data-local={local}>
+        <div className={styles.rail} data-local={!sales && local}>
           <Button
+            hidden={sales}
             className={styles.contextToggle}
             variant="outline"
             type="button"
@@ -255,7 +291,7 @@ export function ErpRouteWorkspace({
             onClick={() => setMobile(!mobile)}
           >
             <ChevronRight size={16} aria-hidden="true" />
-            {L("ERP-Navigation", "ERP navigation")}
+            {treeLabel}
           </Button>
           <nav
             ref={treeRef}
@@ -263,17 +299,29 @@ export function ErpRouteWorkspace({
             id={treeId}
             className={styles.tree}
             data-mobile-collapsed={!mobile}
-            aria-label={L("ERP-Navigation", "ERP navigation")}
+            aria-label={treeLabel}
           >
             {screen && (
               <ErpTree
                 scope={screen.scope}
                 active={screen.active}
                 dashboard={dashboard}
+                sales={sales}
+                filters={
+                  inlineFilters && (
+                    <div ref={setHost} className={styles.filters} />
+                  )
+                }
               />
             )}
           </nav>
-          <div className={styles.local} ref={setHost} hidden={!local} />
+          {!inlineFilters && (
+            <div
+              className={styles.local}
+              ref={setHost}
+              hidden={!sales && !local}
+            />
+          )}
         </div>
       }
     >
@@ -291,10 +339,14 @@ function ErpTree({
   scope,
   active,
   dashboard,
+  sales,
+  filters,
 }: {
   scope: NavCollapseScope;
   active?: ErpTarget;
   dashboard: boolean;
+  sales: boolean;
+  filters: ReactNode;
 }) {
   const { locale } = useWorkspace();
   const { hrefOf } = useShell();
@@ -362,6 +414,7 @@ function ErpTree({
           </ErpViewLink>
           {target.pinnable && <ErpFavoriteStar targetId={target.id} />}
         </div>
+        {active?.id === target.id && filters}
         {descendants.length > 0 && (
           <ul
             className={styles.children}
@@ -374,14 +427,45 @@ function ErpTree({
       </li>
     );
   };
+  const logistics = sales
+    ? allowed.filter(
+        ({ id }) => id === "customer-returns" || id === "shipments",
+      )
+    : [];
   return (
     <ul className={styles.branch}>
+      {sales && (
+        <li className={styles.branch}>
+          <strong className={styles.section}>
+            {locale === "de" ? "Verkauf" : "Sales"}
+          </strong>
+          <ul className={styles.documents}>
+            {allowed.filter(isSalesWorkspace).map(renderTarget)}
+          </ul>
+          {logistics.length > 0 && (
+            <>
+              <strong className={styles.section}>
+                {locale === "de" ? "Logistik" : "Logistics"}
+              </strong>
+              <ul className={styles.branch}>{logistics.map(renderTarget)}</ul>
+            </>
+          )}
+        </li>
+      )}
       <li>
-        <div className={styles.row}>
-          {disclosure("favorites", locale === "de" ? "Favoriten" : "Favorites")}
-        </div>
-        <div id={`${idPrefix}-favorites`} hidden={!open.has("favorites")}>
-          <ErpFavoritesList />
+        {!favorites?.loadError && (
+          <div className={styles.row}>
+            {disclosure(
+              "favorites",
+              locale === "de" ? "Favoriten" : "Favorites",
+            )}
+          </div>
+        )}
+        <div
+          id={`${idPrefix}-favorites`}
+          hidden={!favorites?.loadError && !open.has("favorites")}
+        >
+          <ErpFavoritesList markCurrent={!sales} />
         </div>
       </li>
       {erpAreas.map(({ id, label }) => {
@@ -397,6 +481,7 @@ function ErpTree({
               </Link>
             </li>
           );
+        if (sales) return null;
         const entries = allowed.filter(
           ({ area, parentId }) => area === id && !parentId,
         );

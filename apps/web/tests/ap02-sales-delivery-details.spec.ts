@@ -68,7 +68,7 @@ test("edits delivery defaults and shows the chosen delivery details in the Sales
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   await expect(page.getByText(dispatch, { exact: true })).toBeVisible();
 
-  await page.goto(`${project}/sales`);
+  await page.goto(`${project}/sales?erpView=sales-operations`);
   await page.getByText("Create offer", { exact: true }).click();
   const form = page.getByRole("form", { name: "offer", exact: true });
   await form

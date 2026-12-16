@@ -291,11 +291,6 @@ function OrderPage({
   return (
     <>
       <PageHead title={locale === "de" ? "Aufträge" : "Orders"} description="">
-        <Button asChild size="sm" variant="outline">
-          <AppLink href={hrefOf("sales-backlog")}>
-            {locale === "de" ? "Rückstände" : "Backlog"}
-          </AppLink>
-        </Button>
         {create && (
           <Button asChild size="sm" variant="outline">
             <AppLink

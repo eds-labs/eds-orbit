@@ -13,7 +13,6 @@ import {
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { useResource } from "@/lib/api";
-import { ErpPageStar } from "@/platform/erp/workspace";
 import { accessReaches, moduleUsable } from "@/platform/shell/routes";
 import { useShell } from "@/platform/shell/shell-context";
 import { StudioProfilePicker } from "@/platform/studio/profile-runtime";
@@ -660,7 +659,6 @@ function OfferWorklist({
               </AppLink>
             </Button>
           )}
-          <ErpPageStar />
         </PageHead>
         <SalesWorkTabs
           activeKey={editId ? `offer:edit:${editId}` : undefined}

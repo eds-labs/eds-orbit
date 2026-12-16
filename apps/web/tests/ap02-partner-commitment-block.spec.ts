@@ -51,7 +51,7 @@ test("keeps an offer draft editable when the CRM partner blocks new sales", asyn
   await setBlock(true);
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto(`/p/${projectId}/sales`);
+    await page.goto(`/p/${projectId}/sales?erpView=sales-operations`);
     await page.getByText("Create offer", { exact: true }).click();
     const form = page.getByRole("form", { name: "offer", exact: true });
     await form

@@ -48,7 +48,7 @@ test("resumes the native offer header and positions after switching to an order 
     }
   });
   await signIn(page);
-  await page.goto(root);
+  await page.goto(`${root}?erpView=sales-operations`);
 
   await page.getByText("Create offer", { exact: true }).press("Enter");
   await expect(page).toHaveURL(/[?&]offerDraft=[a-f0-9-]{36}/u);
@@ -155,7 +155,7 @@ test("recovers unsaved input when a newer offer revision already exists", async 
   const original = await createRevision(1, "Original recovery line");
   expect(original.status(), await original.text()).toBe(200);
   const { id } = (await original.json()) as { id: string };
-  await page.goto(root);
+  await page.goto(`${root}?erpView=sales-operations`);
   await page
     .locator("article")
     .filter({ hasText: "Original recovery line" })

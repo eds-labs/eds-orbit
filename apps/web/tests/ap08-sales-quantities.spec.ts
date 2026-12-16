@@ -153,7 +153,7 @@ test("uses carton amounts in native Offer, Order, two deliveries and invoices", 
     return carton;
   }
   const startingStock = await cartonStock();
-  await page.goto(root);
+  await page.goto(`${root}?erpView=sales-operations`);
   await page.getByText("Create offer", { exact: true }).click();
   const offer = page.getByRole("form", { name: "offer", exact: true });
   const recipient = `Synthetic AP08 Qty ${randomUUID().slice(0, 7)}`;

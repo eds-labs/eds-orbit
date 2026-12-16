@@ -164,6 +164,10 @@ test("creates a native customer and immediately uses their defaults in an offer"
     ).toBe(409);
     const saved = await page.request.get(`${api}/finance/sales`);
     expect(saved.status(), await saved.text()).toBe(200);
-    expect((await saved.json()).offers).toContainEqual(offer);
+    expect((await saved.json()).offers).toContainEqual({
+      ...offer,
+      isCurrentRevision: true,
+      status: "draft",
+    });
   });
 });

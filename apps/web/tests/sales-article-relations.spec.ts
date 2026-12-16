@@ -159,7 +159,7 @@ test("explicitly adds a related set once and reviews replacement values before r
     ],
   });
 
-  await page.goto(`/p/${projectId}/sales`);
+  await page.goto(`/p/${projectId}/sales?erpView=sales-operations`);
   await page.getByText("Create offer", { exact: true }).click();
   const form = page.getByRole("form", { name: "offer", exact: true });
   await form
@@ -231,7 +231,9 @@ test("explicitly adds a related set once and reviews replacement values before r
   });
   await expect(customerOffer).toHaveCount(1);
   await expect(
-    customerOffer.getByText(`2 × ${names.bundle}`, { exact: true }),
+    customerOffer
+      .getByRole("listitem")
+      .filter({ hasText: `2 piece × ${names.bundle}` }),
   ).toBeVisible();
   await customerOffer.getByText("Edit offer draft", { exact: true }).click();
   const revision = customerOffer.getByRole("form", {
@@ -302,7 +304,7 @@ test("explicitly adds a related set once and reviews replacement values before r
   await expect(
     originalOffer
       .getByRole("listitem")
-      .filter({ hasText: `2 × ${names.source}` }),
+      .filter({ hasText: `2 piece × ${names.source}` }),
   ).toBeVisible();
   await expect(
     originalOffer.getByText("Originally agreed description", { exact: true }),
@@ -311,11 +313,13 @@ test("explicitly adds a related set once and reviews replacement values before r
   await expect(
     newOffer
       .getByRole("listitem")
-      .filter({ hasText: `3 × ${names.replacement}` }),
+      .filter({ hasText: `3 kg × ${names.replacement}` }),
   ).toBeVisible();
   await expect(newOffer.getByText(newText, { exact: true })).toBeVisible();
   await expect(
-    newOffer.getByText(`2 × ${names.bundle}`, { exact: true }),
+    newOffer
+      .getByRole("listitem")
+      .filter({ hasText: `2 piece × ${names.bundle}` }),
   ).toBeVisible();
   const readSales = await page.request.get(`${api}/finance/sales`);
   const offers = (await readSales.json()) as {

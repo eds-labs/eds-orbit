@@ -150,12 +150,14 @@ function FavoriteRow({
   item,
   target,
   index,
+  current,
   dashboard,
   focusAfterRemove,
 }: {
   item: ErpFavorite;
   target?: ErpFavoriteTarget;
   index: number;
+  current: boolean;
   dashboard: boolean;
   focusAfterRemove: (id: string) => void;
 }) {
@@ -204,9 +206,7 @@ function FavoriteRow({
           <ErpViewLink
             href={target.href}
             className={styles.open}
-            aria-current={
-              favorites.activeTargetId === item.targetId ? "page" : undefined
-            }
+            aria-current={current ? "page" : undefined}
             aria-label={label}
             aria-describedby={dashboard ? originId : undefined}
             prefetch={false}
@@ -367,8 +367,10 @@ function FavoriteRow({
 
 export function ErpFavoritesList({
   variant = "tree",
+  markCurrent = true,
 }: {
   variant?: "tree" | "dashboard";
+  markCurrent?: boolean;
 }) {
   const favorites = useErpFavorites();
   const text = labels[useUiLocale()];
@@ -424,6 +426,7 @@ export function ErpFavoritesList({
               item={item}
               target={favorites.targets.get(item.targetId)}
               index={index}
+              current={markCurrent && favorites.activeTargetId === item.targetId}
               dashboard={dashboard}
               focusAfterRemove={focusAfterRemove}
             />

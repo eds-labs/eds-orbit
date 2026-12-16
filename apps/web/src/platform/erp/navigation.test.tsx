@@ -5,6 +5,7 @@ import { projectHref, routeTable } from "../shell/routes";
 import {
   activeErpTarget,
   erpFavoriteTargets,
+  isSalesWorkspace,
   projectErpNavigation,
 } from "./navigation";
 
@@ -72,6 +73,60 @@ describe("ERP targets on the project route table", () => {
     expect(targetsFor("finance").some(({ id }) => id === "sales-orders")).toBe(
       false,
     );
+  });
+
+  it("keeps the cockpit, native operations and all document contexts distinct", () => {
+    const active = (key: string, search = "") =>
+      activeErpTarget(
+        table.routes.find((route) => route.key === key)!,
+        new URLSearchParams(search),
+      );
+    expect(active("sales")?.id).toBe("sales-cockpit");
+    expect(active("sales", "customer=invalid")?.id).toBe("sales-cockpit");
+    expect(active("sales", "erpView=sales-operations")?.id).toBe(
+      "sales-operations",
+    );
+    for (const key of ["customer", "offerDraft", "offerRevision"]) {
+      expect(
+        active("sales", key + "=ec401ecd-8373-49bc-b4f3-a51032ce4d12")?.id,
+      ).toBe("sales-operations");
+    }
+    for (const [kind, list] of Object.entries({
+      offer: "sales-offers",
+      order: "sales-orders",
+      confirmation: "sales-orders",
+      delivery: "sales-deliveries",
+      invoice: "sales-invoices",
+    })) {
+      expect(active("sales-record", "kind=" + kind)?.id).toBe(list);
+      expect(active(list, "erpView=sales-cockpit")?.id).toBe(list);
+    }
+    expect(isSalesWorkspace(active("sales-customers")!)).toBe(false);
+    expect(
+      isSalesWorkspace(active("finance.invoices", "direction=receivable")!),
+    ).toBe(false);
+    expect(
+      erpFavoriteTargets({
+        table,
+        hrefOf: (key) =>
+          projectHref(
+            "p-1",
+            table.routes.find((route) => route.key === key)!,
+          ),
+        locale: "de",
+        moduleShown: (id) => id === "sales",
+      })
+        .filter(({ origin }) => origin.startsWith("Verkauf · "))
+        .map(({ href }) => href),
+    ).toEqual([
+      "/p/p-1/sales?erpView=sales-cockpit",
+      "/p/p-1/sales/offers?erpView=sales-offers",
+      "/p/p-1/sales/orders?erpView=sales-orders",
+      "/p/p-1/sales/deliveries?erpView=sales-deliveries",
+      "/p/p-1/sales/invoices?erpView=sales-invoices",
+      "/p/p-1/sales/backlog?erpView=sales-backlog",
+      "/p/p-1/sales?erpView=sales-operations",
+    ]);
   });
 
   it("projects one ERP entry and retains the other business areas", () => {

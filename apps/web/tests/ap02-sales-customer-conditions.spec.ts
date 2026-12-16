@@ -122,7 +122,7 @@ test("edits customer currency and payment defaults and freezes them in the Sales
     page.getByRole("definition").filter({ hasText: "Synthetic AP02 owner" }),
   ).toBeVisible();
 
-  await page.goto(`${project}/sales`);
+  await page.goto(`${project}/sales?erpView=sales-operations`);
   await page.getByText("Create offer", { exact: true }).click();
   const form = page.getByRole("form", { name: "offer", exact: true });
   await form
