@@ -1,6 +1,8 @@
 # Native Analytics — concrete release and rollback plan
 
-Status: local implementation/rehearsal only. **No production deployment, live migration, native FamilyPlan capture or provider switch has been performed.** Mario reserved deployment and provider selection for separate approval. This document describes the reviewable actions; it is not authorization to execute them. Main auto-deploys, so both delivery branches remain local.
+Historical pre-deployment plan. Mario subsequently approved deployment and activation; implementation is now live with the FamilyPlan parallel pilot. See [actual release evidence](PRODUCTION_RELEASE.md). The following original approval boundaries describe the handoff before that approval.
+
+Original status: local implementation/rehearsal only. **No production deployment, live migration, native FamilyPlan capture or provider switch has been performed.** Mario reserved deployment and provider selection for separate approval. This document describes the reviewable actions; it is not authorization to execute them. Main auto-deploys, so both delivery branches remain local.
 
 ## Artifacts and order
 

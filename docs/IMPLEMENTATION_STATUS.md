@@ -1,3 +1,7 @@
+## Native Analytics production activation (2026-12-16)
+
+AP01–AP04 are deployed on the current Hostinger infrastructure. The FamilyPlan project module and consent-required native site are active alongside Matomo. Real Chromium/WebKit checks and scoped native reports confirm capture, goals and withdrawal; queues/quarantine are empty. No primary-provider switch; seven complete comparison days remain pending. [Production release](plans/orbit-analytics/PRODUCTION_RELEASE.md), [independent infrastructure](plans/orbit-analytics/PRODUCTION_INFRA.md). Earlier local entries below are historical.
+
 ## Native Analytics AP04 (2026-12-16, local technical acceptance)
 
 AP01–AP03 are complete locally; AP04 implementation and technical acceptance are complete. Historical Matomo transfers preserve source definitions, correction revisions and resumable checkpoints under a dedicated database role. Authorized preview/import/history/comparison UI and Studio tables, seven-consecutive-closed-day review gating, explicit primary selection and Matomo rollback are implemented. The separate FamilyPlan pilot is committed (`3a5a0a06`), default off and requires fresh additional consent. Full Orbit lint/typecheck/build, isolated SQL/process/browser acceptance and affected regressions pass. See [AP04](plans/orbit-analytics/AP04.md), [validation](plans/orbit-analytics/VALIDATION.md) and [release/rollback plan](plans/orbit-analytics/RELEASE_PLAN.md).

@@ -1,3 +1,5 @@
+Production update (2026-12-16): deployed and consented FamilyPlan parallel pilot verified; see [release evidence](PRODUCTION_RELEASE.md). The local acceptance records below retain their original scope. Seven full real comparison days remain pending.
+
 # Local validation — AP04 technical completion, 2026-12-16
 
 AP01–AP03 are locally complete. AP04 implementation and technical acceptance are complete; the real seven-day pilot and production acceptance remain pending separate deployment approval. No production deployment, external provider request, live import or provider switch was executed.

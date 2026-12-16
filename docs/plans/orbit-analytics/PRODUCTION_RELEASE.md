@@ -14,7 +14,7 @@ Mario explicitly approved integration into main, deployment and activation after
 - Monitoring and post-deploy acceptance: migration result, healthy services, public HTTPS, independent capture/worker, live module/site authorization and configuration sync, consent-denied/accepted/withdrawn pilot behavior. Record actual deployment IDs and observations before marking live.
 - Rollback: disable pilot build flag and retain Matomo, revert compatible application release if needed; preserve Analytics facts/checkpoints and use forward schema repair. No restore over production.
 
-Execution is in progress; this document does not yet attest successful deployment or seven-day observation.
+Core and FamilyPlan are live and the real capture/report checks below passed. Final startup-orchestration verification follows. Seven complete observation days are not yet available.
 
 ## Rollout evidence in progress
 
@@ -30,6 +30,32 @@ The cold Core build on the new 4GiB Hostinger server passed frontend compilation
 
 Runner: `sha256:05d8e43026a7ab8b92e92fa9c5140869c7eea36e6e4040b5a6bab8fef594ed54`; backup: `sha256:5dc83e7e484876cafe026070d6d4fb7164c33c9016e1809d72f5467f3fe311db`; both AMD64. Previous production runner retained as `eds-orbit:pre-native-analytics-20261216` (`sha256:5c585777bb232a57d2130c741f5a01410525c62fa1328b1e155b0676295a3c4c`).
 
-Coolify now invokes `infra/deployment/use-verified-images.sh` with an operator-pinned manifest SHA256 `9970aaa3e7ff87c467c55fae43ce4dfca188e65e9418f376e2081ad7d87b1e10`. The public manifest contains no credentials. Promotion requires exact runtime-source tree digest, unchanged approved schema, exact runner/backup image IDs and AMD64. The adapter is outside runtime Docker COPY inputs. Tests verify approved promotion with a mock Docker adapter and rejection of altered manifest, changed source and wrong image. It is an accidental-stale-image guard for trusted main, not a sandbox against malicious main changes.
+Coolify now invokes `infra/deployment/use-verified-images.sh` with an operator-pinned manifest SHA256 `11cda004cdbd0822d536d4689a8a94ea753a969b63213d53fe740f7400de3b25`. The public manifest contains no credentials. Promotion requires exact runtime-source content digest, unchanged approved schema, exact runner/backup image IDs and AMD64. The adapter is outside runtime Docker COPY inputs. Tests verify approved promotion with a mock Docker adapter and rejection of altered manifest, changed source and wrong image. It is an accidental-stale-image guard for trusted main, not a sandbox against malicious main changes.
 
-Future runtime changes require a fresh off-host build, transferred images and updated operator-approved manifest digest before deployment. Documentation-only updates retain the same runtime tree. Do not silently restore cold builds on the memory-constrained production host or remove schema checks.
+Future runtime changes require a fresh off-host build, transferred images and updated operator-approved manifest digest before deployment. Documentation-only updates retain the same runtime contents. Do not silently restore cold builds on the memory-constrained production host or remove schema checks.
+
+
+## Cutover and startup verification
+
+Coolify strips `.git`, so the initial tree-based guard rejected deployment `cmwgpsgz8dsek4xrbsrsexpf` before cutover. The final guard hashes actual source files, including added files, and was tested in the real Git-less builder archive. Source digest is `6bcdcf026e7ce38d3c5426214bd8bbaf1f56ee01b29d0f1544975dd48fe7e6af`; manifest digest above is the final approved value. Wrong manifest/image and added source fixtures reject promotion.
+
+Deployment `jj2zjevbcdbpr5fovunj7ihq` verified images and applied the Core migration successfully (exit0), but its old20-second startup grace expired during the approximately two-minute cold API initialization on the smaller host. No API crash, restart or application error was observed. Once the API returned200, the already-created Web/MCP containers were started; public home and `/health` returned200, with API/Web/worker/database/Redis/backup healthy. Collector readiness remained200 during the Core cutover. Runtime startup grace is now180seconds; health endpoints and failure thresholds remain enforced. The follow-up deployment will verify the corrected orchestration.
+
+## Core activation
+
+On 2026-12-16 at18:27:20.867UTC, the owning organization/project contracts enabled Analytics only in the approved Orbit workspace and FamilyPlan project. The explicit internal entitlement remains organization-scoped. Site `1d1441fc-c3e4-4916-8a72-0d81af309e0d` (FamilyPlan Website Pilot) has synchronized configuration2, exact apex/www origins, Europe/Berlin timezone, mandatory consent and90-day retention. Independent configuration is enabled/unsuspended; sixteen fixed browser goals are present and readable through the report role. No server credential or revenue emitter was created. Browser subscription outcomes remain custom, unauthenticated outcomes.
+
+Public home and Core `/health` return200; API, Web, worker, MCP, PostgreSQL, Redis and backup are healthy. The existing enabled FamilyPlan Matomo schedule remains unchanged and includes unsegmented daily summaries and goal reports. No historical import, native primary selection or provider switch has occurred. Native report role health and sixteen goal reads passed under the current owner scope. Sanitized activation evidence: `.runtime/analytics-production/activation.log`.
+
+
+## FamilyPlan live pilot and report acceptance
+
+FamilyPlan main `71eb44fdb344bad1ed1381ffbc47b4ba1edfc047` deployed successfully as `bjrztgrqnhgog6bweh8tszgq` on2026-12-16 at18:31:45UTC. Production build settings enable the pilot with the synchronized public tracking ID; preview remains off. The source defaults remain off. Nine page, eleven redirect, four exclusion and37asset checks passed, including the www canonical redirect. Existing Matomo host/site2 stayed intact.
+
+Headed Chromium (German,1440px) and WebKit (English,390px) each verified fresh additional consent, native pageview202 and App Store click202, parallel Matomo204, then withdrawal/reload with no further native capture. The first headless Chromium probe was deliberately rejected with TRAFFIC_EXCLUDED; the bot filter was preserved. No account signup, subscription or payment was performed. Live browser artifacts remain in the FamilyPlan worktree under `output/orbit-pilot-rollout/`.
+
+At18:34:25UTC the owning scoped native report confirmed four processed observations: two pageviews and two App Store click events, two sessions/visitors and two App Store goal conversions. Pending, quarantined and derived-pending counts were all0. Data watermark18:33:51UTC, source `orbit-native/v1`. Expected open-period/unknown-observation-coverage/value-partial warnings remain visible; revenue is empty, not invented. Configuration2 is enabled/unsuspended and its worker renewal was verified. Evidence: `.runtime/analytics-production/live-report.log`.
+
+The first possible complete site-local day is2026-12-17. Seven eligible consecutive days must actually be observed and reviewed; earliest review would be Dec24Berlin if all seven days qualify. No automatic provider change is scheduled or authorized by this count. Matomo and existing explicit consumer bindings remain in place.
+
+Remaining operational evidence limits: backup bucket lifecycle permission returned403, so actual archive expiry is not verified; off-host encrypted archive decryption and notification delivery were not exercised. Independent dump/restore, encrypted upload, monitoring state and role isolation were verified as recorded separately. The local workstation ran out of disk during an additional build; only task-generated build caches were removed, and production images were built off-host.

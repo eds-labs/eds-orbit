@@ -1,6 +1,6 @@
 # Orbit Native Analytics
 
-Status: AP01–AP03 complete; AP04 local implementation/technical acceptance complete. Real seven-day FamilyPlan observation and production/provider approval remain pending. Not deployed or live-accepted.
+Status: AP01–AP04 implemented and deployed; FamilyPlan consented parallel pilot active (2026-12-16). Seven complete real comparison days and primary-provider approval remain pending. See [production release](PRODUCTION_RELEASE.md).
 Baseline: origin/main `b1bf1fe28a84e0dad4959a1dbc17744670ea2475`, inspected 2026-12-16.
 Branch: `codex/orbit-native-analytics`. The website checkout is not the target.
 
