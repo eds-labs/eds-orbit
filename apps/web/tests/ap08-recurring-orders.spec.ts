@@ -217,12 +217,15 @@ test("approves a saved draft template and confirms exactly one editable catch-up
     .getByRole("link", { name: `Draft ${missed}`, exact: true })
     .click();
   await expect(page).toHaveURL(new RegExp(receipt.orderId, "u"));
+  const settings = await openSettings(page);
   if (mode !== "studio") {
     await expect(
-      page.getByRole("link", { name: "Edit layout", exact: true }),
+      settings.getByRole("link", { name: "Edit layout", exact: true }),
     ).toHaveCount(0);
+    await expect(
+      settings.getByTestId("sales-recurring-orders-projection"),
+    ).toBeVisible();
   }
-  await openSettings(page);
   await page.setViewportSize({ width: 390, height: 900 });
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
