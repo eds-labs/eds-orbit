@@ -1,5 +1,16 @@
 # Implementation status
 
+## AP08-UX.04 Sales position editor (2026-12-16, local)
+
+Offer and direct order drafts share a compact desktop matrix and a
+stacked form for narrow workspaces. The matrix keeps adding positions
+and totals accessible while scrolling. Per-line details retain the
+native fields, actions and validation. The editor uses the existing
+server amounts and Studio components. Browser acceptance covered
+drafts with 1, 20 and 50 positions.
+See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.04.md)
+and [Studio coverage](erp/requirements/orbit-erp-ap08-ux/studio-ap08-ux.04-coverage.json).
+
 ## AP08-UX.03 Sales document headers (2026-12-16, local)
 
 Offers, orders, deliveries and invoices share a compact header in Quick

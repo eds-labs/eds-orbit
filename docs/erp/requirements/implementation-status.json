@@ -12885,16 +12885,19 @@
         "tests": "missing"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.04.md#acceptance",
+        "apps/web/tests/ap08-position-editor.spec.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ux-007"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08-UX.04 verifies keyboard editing and validation focus inside the native Sales draft matrix. The broader list edit requirement retains its existing layer status.",
         "Observed — Cells display values and select a row; only quick/full forms call the existing versioned patch.",
         "Gap or follow-up — Implement edit-in-cell with an explicit field allowlist, role checks and conflict handling. Existing records supply values, so the interaction itself needs no dedicated persistence.",
         "Audit dependencies — UX-001, ARC-005"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-16T20:30:40+01:00"
     },
     {
       "requirementId": "UX-008",
@@ -13605,6 +13608,8 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.04.md#acceptance",
+        "apps/web/tests/ap08-position-editor.spec.ts",
         "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.04.md#acceptance",
         "packages/db/prisma/migrations/202612110001_sales_order_drafts/migration.sql",
         "apps/api/tests/sales-order-drafts.integration.test.ts",
@@ -13613,10 +13618,11 @@
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08-UX.04 verifies the compact native positions editor in order and offer drafts, including exact amounts, saved lines, conflicts and Studio publications. The broader requirement retains its existing layer status.",
         "AP08.04 delivers and locally verifies scoped native order drafts without an offer, isolated migration, versioned updates and native Studio Create/Edit. Existing issued and offered Sales records remain on their original read paths.",
         "The status covers part of SAL-002. Shared position editing and the broader context-transition workflows are owned by later AP08 tasks."
       ],
-      "lastReviewedAt": "2026-12-11T19:02:36+01:00"
+      "lastReviewedAt": "2026-12-16T20:30:40+01:00"
     },
     {
       "requirementId": "SAL-003",
