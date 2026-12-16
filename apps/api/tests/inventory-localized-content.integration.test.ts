@@ -331,7 +331,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       );
       expect(defaults).toEqual({
         language: "fr",
-        lines: [{ articleName: "Pompe hydraulique", description: "" }],
+        lines: [{ unit: "piece", articleName: "Pompe hydraulique", description: "" }],
       });
       expect(purchase).toEqual({
         language: "de",
@@ -368,6 +368,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         ),
       );
       expect(commercial.lines[0]).toEqual({
+        unit: "piece",
         articleName: "Pompe hydraulique",
         description: english.salesDescription,
       });
@@ -451,6 +452,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         ]),
       );
       expect(commercial.lines[0]).toEqual({
+        unit: "piece",
         articleName: "Übersetzt DE",
         description: null,
       });
@@ -783,7 +785,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       const saved = await editArticle(detail, { content: [{ locale: "en", fields: { salesDescription: "Own default", slug: "child-zero" } }] });
       const sales = (locale: string) => scoped(workspaceId, project, (tx) => offerArticleTextDefaults(tx, scope(), [{ articleId: first! }], locale));
       const prior = await sales("de");
-      expect(prior).toEqual({ language: "de", lines: [{ articleName: "Shared product", description: "Verkauf der Gruppe" }] });
+      expect(prior).toEqual({
+        language: "de",
+        lines: [{ unit: "piece", articleName: "Shared product", description: "Verkauf der Gruppe" }],
+      });
       const excluded = await editArticle(saved, { content: [{ locale: "de", fields: { salesDescription: "" } }] });
       expect(await sales("de")).toMatchObject({ lines: [{ description: "" }] });
       await editArticle(excluded, { content: [{ locale: "de", fields: { salesDescription: null } }] });
