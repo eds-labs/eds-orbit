@@ -1,6 +1,6 @@
 # Orbit Native Analytics
 
-Status: repository analysis and implementation in progress; not deployed or accepted.
+Status: repository analysis documented; AP01 infrastructure slice implemented and locally tested. AP01 incomplete; AP02–AP04 planned. Not deployed or accepted.
 Baseline: origin/main `b1bf1fe28a84e0dad4959a1dbc17744670ea2475`, inspected 2026-12-16.
 Branch: `codex/orbit-native-analytics`. The website checkout is not the target.
 

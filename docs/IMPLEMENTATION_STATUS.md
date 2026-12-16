@@ -1,3 +1,13 @@
+## Native Analytics preparation and AP01 infrastructure slice (2026-12-16, local only)
+
+[Plan and source inventory](plans/orbit-analytics/README.md). A separate collector,
+PostgreSQL store and browser SDK are implemented locally. The HTTP-to-database
+suite uses synthetic sites and least-privilege roles without starting Orbit Core.
+AP01 remains incomplete: module/site administration, authenticated server tracking,
+configuration propagation and several data/operational lifecycle functions remain.
+AP02–AP04 are planned, not implemented. No deployment, live collection or provider
+switch has occurred. [Validation and limitations](plans/orbit-analytics/VALIDATION.md).
+
 # Implementation status
 
 ## Orbit Studio 04 table designer (2026-12-09, local)

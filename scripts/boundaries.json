@@ -4,7 +4,8 @@
     "apps/api/src",
     "apps/worker/src",
     "apps/web/src",
-    "packages"
+    "packages",
+    "apps/analytics-collector/src"
   ],
   "zones": {
     "root:web": [
@@ -243,6 +244,15 @@
     ],
     "web-module:collaboration": [
       "apps/web/src/modules/collaboration/"
+    ],
+    "collector": [
+      "apps/analytics-collector/src/"
+    ],
+    "package:analytics-store": [
+      "packages/analytics-store/"
+    ],
+    "package:analytics-sdk": [
+      "packages/analytics-sdk/"
     ]
   },
   "dependencies": {
@@ -309,7 +319,8 @@
     "package:config",
     "package:connectors",
     "package:db",
-    "package:knowledge"
+    "package:knowledge",
+    "package:analytics-store"
   ],
   "forbiddenImportPrefixes": [
     "@opencoredev/social-sdk/cloud",

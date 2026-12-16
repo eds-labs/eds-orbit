@@ -1,0 +1,24 @@
+import { createAnalyticsStore } from "../../../packages/analytics-store/src/index.ts";
+
+// A distinct worker role can discover pending tenants; the HTTP role cannot.
+const databaseUrl = process.env.ANALYTICS_WORKER_DATABASE_URL;
+if (!databaseUrl || !/^postgres(?:ql)?:\/\//.test(databaseUrl))
+  throw new Error("ANALYTICS_WORKER_CONFIG_INVALID");
+const store = createAnalyticsStore(databaseUrl);
+let stopped = false;
+for (const signal of ["SIGTERM", "SIGINT"] as const)
+  process.once(signal, () => {
+    stopped = true;
+  });
+try {
+  while (!stopped) {
+    try {
+      await store.processPending(100);
+    } catch {
+      process.stderr.write("Analytics worker batch unavailable; retrying.\n");
+    }
+    if (!stopped) await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+} finally {
+  await store.close();
+}

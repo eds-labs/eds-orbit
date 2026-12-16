@@ -1,0 +1,251 @@
+import Fastify from "fastify";
+import rateLimit from "@fastify/rate-limit";
+import { timingSafeEqual } from "node:crypto";
+import { z } from "zod";
+import type {
+  AnalyticsSite,
+  SanitizedEvent,
+} from "../../../packages/analytics-store/src/index.ts";
+
+export interface CollectorStore {
+  lookupSite(trackingId: string): Promise<AnalyticsSite | null>;
+  enqueue(site: AnalyticsSite, events: SanitizedEvent[]): Promise<unknown>;
+  health(): Promise<boolean>;
+}
+
+const label = z
+  .string()
+  .min(1)
+  .max(100)
+  .regex(/^[\p{L}\p{N} _.-]+$/u);
+const inputEvent = z.strictObject({
+  id: z.uuid(),
+  type: z.enum(["pageview", "event", "outbound"]),
+  timestamp: z.iso.datetime({ offset: true }),
+  url: z.string().url().max(2048),
+  referrer: z.string().url().max(2048).optional(),
+  name: label.optional(),
+  sessionId: z.uuid().optional(),
+  campaign: z
+    .strictObject({
+      source: label.optional(),
+      medium: label.optional(),
+      name: label.optional(),
+    })
+    .optional(),
+});
+const batchInput = z.strictObject({
+  trackingId: z.string().regex(/^[A-Za-z0-9_-]{16,128}$/),
+  consent: z.boolean(),
+  events: z.array(inputEvent).min(1).max(50),
+});
+
+function sanitizedUrl(input: string): string {
+  const url = new URL(input);
+  if (!["http:", "https:"].includes(url.protocol))
+    throw new Error("URL_INVALID");
+  url.username = "";
+  url.password = "";
+  url.search = "";
+  url.hash = "";
+  return url.href;
+}
+
+function exactOrigin(input: unknown): string | null {
+  if (typeof input !== "string") return null;
+  try {
+    const url = new URL(input);
+    return ["http:", "https:"].includes(url.protocol) && url.origin === input
+      ? input
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function secretMatches(value: string | undefined, expected: string): boolean {
+  const a = Buffer.from(value ?? "");
+  const b = Buffer.from(`Bearer ${expected}`);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/** No Orbit Core imports or calls. Only sanitized facts cross the durable boundary. */
+export async function buildCollector(options: {
+  store: CollectorStore;
+  now?: () => Date;
+  maxRequestsPerMinute?: number;
+  metricsToken?: string;
+  excludedIps?: ReadonlySet<string>;
+}) {
+  const app = Fastify({
+    logger: false,
+    trustProxy: false,
+    bodyLimit: 65_536,
+    requestTimeout: 10_000,
+  });
+  const now = options.now ?? (() => new Date());
+  const counts = {
+    acceptedBatches: 0,
+    acceptedEvents: 0,
+    rejected: 0,
+    unavailable: 0,
+  };
+  // Expose public ingestion errors to browsers too, so permanent failures are
+  // not retried as network errors. This header never authorizes ingestion.
+  app.addHook("onRequest", async (req, reply) => {
+    if (req.url.split("?", 1)[0] !== "/v1/events") return;
+    const origin = exactOrigin(req.headers.origin);
+    if (origin)
+      reply
+        .header("access-control-allow-origin", origin)
+        .header("vary", "Origin");
+  });
+  await app.register(rateLimit, {
+    global: true,
+    max: options.maxRequestsPerMinute ?? 120,
+    timeWindow: "1 minute",
+    cache: 10_000,
+  });
+  app.setErrorHandler((error, _request, reply) => {
+    counts.rejected++;
+    const code =
+      error && typeof error === "object" && "statusCode" in error
+        ? error.statusCode
+        : undefined;
+    const status =
+      typeof code === "number" && code >= 400 && code < 500 ? code : 500;
+    return reply
+      .code(status)
+      .send({
+        error:
+          status === 429
+            ? "RATE_LIMITED"
+            : status === 413
+              ? "PAYLOAD_TOO_LARGE"
+              : "REQUEST_REJECTED",
+      });
+  });
+  app.get("/health/live", { config: { rateLimit: false } }, async () => ({
+    status: "ok",
+  }));
+  app.get(
+    "/health/ready",
+    { config: { rateLimit: false } },
+    async (_req, reply) => {
+      try {
+        if (await options.store.health()) return { status: "ready" };
+      } catch {
+        /* Safe readiness response only. */
+      }
+      return reply.code(503).send({ status: "unavailable" });
+    },
+  );
+  if (options.metricsToken)
+    app.get("/metrics", async (req, reply) => {
+      if (!secretMatches(req.headers.authorization, options.metricsToken!))
+        return reply.code(401).send({ error: "UNAUTHORIZED" });
+      return { ...counts };
+    });
+  // Origin authorization happens on the POST with the site's own policy. Preflight
+  // permits the browser to present that request; it grants no access to facts.
+  app.options("/v1/events", async (req, reply) => {
+    const origin = exactOrigin(req.headers.origin);
+    if (!origin || req.headers["access-control-request-method"] !== "POST")
+      return reply.code(403).send({ error: "ORIGIN_REJECTED" });
+    return reply
+      .header("access-control-allow-origin", origin)
+      .header("vary", "Origin")
+      .header("access-control-allow-methods", "POST")
+      .header("access-control-allow-headers", "content-type")
+      .code(204)
+      .send();
+  });
+  app.post("/v1/events", async (req, reply) => {
+    const reject = (status: number, error: string) => {
+      counts.rejected++;
+      return reply.code(status).send({ error });
+    };
+    if (
+      !/^application\/json(?:\s*;|$)/i.test(req.headers["content-type"] ?? "")
+    )
+      return reject(415, "JSON_REQUIRED");
+    const origin = exactOrigin(req.headers.origin);
+    if (!origin) return reject(403, "ORIGIN_REJECTED");
+    if (options.excludedIps?.has(req.ip))
+      return reject(403, "TRAFFIC_EXCLUDED");
+    if (
+      /bot\b|crawler|spider|headless|slurp/i.test(
+        req.headers["user-agent"] ?? "",
+      )
+    )
+      return reject(403, "TRAFFIC_EXCLUDED");
+    const parsed = batchInput.safeParse(req.body);
+    if (!parsed.success) return reject(400, "INVALID_BATCH");
+    let site: AnalyticsSite | null;
+    try {
+      site = await options.store.lookupSite(parsed.data.trackingId);
+    } catch {
+      counts.unavailable++;
+      return reply
+        .header("retry-after", "5")
+        .code(503)
+        .send({ error: "STORE_UNAVAILABLE" });
+    }
+    if (
+      !site ||
+      !site.enabled ||
+      site.validUntil.getTime() <= now().getTime() ||
+      !site.allowedOrigins.includes(origin)
+    )
+      return reject(403, "SITE_UNAVAILABLE");
+    reply
+      .header("access-control-allow-origin", origin)
+      .header("vary", "Origin");
+    if (site.consentRequired && !parsed.data.consent)
+      return reject(403, "CONSENT_REQUIRED");
+    const events: SanitizedEvent[] = [];
+    try {
+      for (const event of parsed.data.events) {
+        const age = now().getTime() - Date.parse(event.timestamp);
+        if (age < -300_000 || age > 7 * 86_400_000)
+          return reject(400, "TIMESTAMP_OUT_OF_RANGE");
+        if (new URL(event.url).origin !== origin)
+          return reject(403, "EVENT_ORIGIN_REJECTED");
+        if (event.type === "event" && !event.name)
+          return reject(400, "EVENT_NAME_REQUIRED");
+        // Identifier storage always requires explicit consent, including sites
+        // that permit anonymous cookieless page/event counts.
+        if (event.sessionId && !parsed.data.consent)
+          return reject(403, "IDENTIFIER_CONSENT_REQUIRED");
+        events.push({
+          id: event.id,
+          type: event.type,
+          occurredAt: new Date(event.timestamp).toISOString(),
+          url: sanitizedUrl(event.url),
+          ...(event.referrer ? { referrer: sanitizedUrl(event.referrer) } : {}),
+          ...(event.campaign ? { campaign: event.campaign } : {}),
+          ...(event.name ? { name: event.name } : {}),
+          ...(event.sessionId ? { sessionId: event.sessionId } : {}),
+        });
+      }
+    } catch {
+      return reject(400, "URL_INVALID");
+    }
+    try {
+      await options.store.enqueue(site, events);
+    } catch {
+      counts.unavailable++;
+      return reply
+        .header("retry-after", "5")
+        .code(503)
+        .send({ error: "STORE_UNAVAILABLE" });
+    }
+    counts.acceptedBatches++;
+    counts.acceptedEvents += events.length;
+    // These counts mean acknowledged input, not distinct stored events.
+    return reply
+      .code(202)
+      .send({ status: "accepted", received: events.length });
+  });
+  return app;
+}

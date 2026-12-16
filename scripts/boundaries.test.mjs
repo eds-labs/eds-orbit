@@ -144,6 +144,11 @@ describe("ruleFor", () => {
   it("forbids the platform, the worker and the web platform to import modules", () => {
     expect(rule("platform", "module:marketing")).toBe("platform-imports-module");
     expect(rule("worker", "module:marketing")).toBe("worker-imports-module");
+    expect(rule("collector", "module:marketing")).toBe("collector-imports-core");
+    expect(rule("collector", "platform")).toBe("collector-imports-core");
+    expect(rule("collector", "package:db")).toBe("collector-imports-core");
+    expect(rule("collector", "package:analytics-store")).toBe(null);
+    expect(rule("web-platform", "collector")).toBe("web-imports-server");
     expect(rule("web-platform", "web-module:marketing")).toBe("web-platform-imports-module");
   });
   it("allows a module to use a declared dependency only through its contract", () => {

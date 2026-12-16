@@ -83,6 +83,8 @@ export function ruleFor(fromZone, toZone, toFile, config) {
     return "package-imports-app";
   if (from === "platform" && to === "module") return "platform-imports-module";
   if (from === "worker" && to === "module") return "worker-imports-module";
+  if (from === "collector" && (["platform", "module", "worker", "root"].includes(to) || toZone === "package:db"))
+    return "collector-imports-core";
   if (from === "module" && to === "module" && fromZone !== toZone) {
     const allowed = config.dependencies?.[fromZone] ?? [];
     return allowed.includes(toZone) && toFile.endsWith("/contract.ts")
@@ -96,7 +98,7 @@ export function ruleFor(fromZone, toZone, toFile, config) {
   // The web app never reaches the database or server code (ADR 0001).
   if (
     (from === "web-platform" || from === "web-module") &&
-    (["platform", "module", "worker", "root"].includes(to) ||
+    (["platform", "module", "worker", "collector", "root"].includes(to) ||
       (config.serverPackages ?? []).includes(toZone))
   )
     return "web-imports-server";

@@ -40,7 +40,11 @@
     "db:deploy": "tsx scripts/db-deploy.ts",
     "secrets:check": "python3 scripts/check-secrets.py",
     "dependencies:inventory": "node scripts/dependency-inventory.mjs",
-    "evidence:source-manifest": "node scripts/source-manifest.mjs"
+    "evidence:source-manifest": "node scripts/source-manifest.mjs",
+    "analytics:collector": "tsx apps/analytics-collector/src/main.ts",
+    "analytics:worker": "tsx apps/analytics-collector/src/worker.ts",
+    "analytics:sdk:build": "node packages/analytics-sdk/build.mjs",
+    "test:analytics": "vitest run --config vitest.analytics.config.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "0.135.0",
