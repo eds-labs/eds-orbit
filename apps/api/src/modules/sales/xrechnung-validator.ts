@@ -235,7 +235,7 @@ export async function validateXRechnung(
         ],
         {
           cwd: directory,
-          env: { LANG: "C.UTF-8", TZ: "UTC" },
+          env: { LANG: "C.UTF-8", TZ: "UTC", NODE_ENV: "production" },
           timeout: 25_000,
           killSignal: "SIGKILL",
           maxBuffer: 256 * 1024,

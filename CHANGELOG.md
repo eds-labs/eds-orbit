@@ -6,6 +6,8 @@ Alle wesentlichen Änderungen am Codex Project Framework werden in dieser Datei 
 
 ### Added
 
+- Orbit ERP AP08 v2.0 adds native Sales order, fulfilment, invoicing, return and approval workflows with Orbit Studio integration. Commerce order import and cross-channel reservation are deferred pending the AP06 provider contracts.
+
 - Reproducible Knowledge evaluation runs, owner-only case and source diagnostics, and provider-free MCP reads.
 
 - Native LinkedIn Company Page publishing, resumable YouTube uploads, and a manual TikTok handoff with optional inbox delivery. Videos stay project-scoped in encrypted object storage.
