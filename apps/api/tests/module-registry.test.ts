@@ -14,6 +14,27 @@ function sources(dir: string): string[] {
   });
 }
 
+/** Kinds from same-file filter builders passed as a raw entity query's where. */
+function entityFilterKinds(text: string, constants: ReadonlyMap<string, string>) {
+  const filters = new Map<string, string>();
+  // A filter can spread its tenant scope before declaring the kind.
+  for (const match of text.matchAll(
+    /\bconst\s+(\w+)\s*=\s*\([^)]*\)\s*=>\s*\(\{\s*(?:\.\.\.\w+\([^)]*\)\s*,\s*)*kind:\s*(?:"([a-z_]+)"|([A-Z_]+))(?=\s*[,}])/g,
+  )) {
+    const [, filter, literal, name] = match;
+    filters.set(filter!, literal ?? constants.get(name!) ?? `<unknown constant ${name}>`);
+  }
+
+  const kinds = [];
+  for (const match of text.matchAll(
+    /\.entity\.(?:findFirst|findFirstOrThrow|findMany|count|updateMany|deleteMany)\(\s*\{\s*where:\s*(\w+)\s*\(/g,
+  )) {
+    const kind = filters.get(match[1]!);
+    if (kind) kinds.push(kind);
+  }
+  return kinds;
+}
+
 /**
  * Entity kinds the code reads or writes: literal kind arguments of the entity
  * helpers, string constants passed to them, and kind filters of raw
@@ -48,6 +69,7 @@ function usedKinds() {
       /\b(?:create|list|entity)\(\s*\w+\s*,\s*[^,()]+,\s*("([a-z_]+)"|([A-Z_]+))\s*[,)]/g,
     ))
       kinds.add(m[2] ?? constants.get(m[3]!) ?? `<unknown constant ${m[3]}>`);
+    for (const kind of entityFilterKinds(text, constants)) kinds.add(kind);
     for (const query of text.matchAll(
       /\.entity\.(?:create|findFirst|findFirstOrThrow|findMany|count|updateMany|deleteMany)\(\s*\{[\s\S]{0,400}?\bkind:\s*(?:"([a-z_]+)"|\{\s*in:\s*\[([^\]]+)\])/g,
     )) {
@@ -141,6 +163,27 @@ describe("static module registry", () => {
     expect(
       finance.permissions.find((p) => p.key === "finance.settings"),
     ).toMatchObject({ defaultRoles: ["owner"] });
+  });
+
+  it("counts a named filter only when used by an entity query", () => {
+    const text = `
+      const used = (scope: Scope) => ({
+        ...tenant(scope),
+        kind: TEMPLATE_KIND,
+      });
+      const unrelated = (scope: Scope) => ({
+        ...tenant(scope),
+        kind: "unrelated",
+      });
+      const unused = (scope: Scope) => ({ kind: "unused" });
+      tx.entity.findMany({
+        where: used(scope),
+        take: 20,
+      });
+      tx.workMilestone.findMany({ where: unrelated(scope) });
+    `;
+    const constants = new Map([["TEMPLATE_KIND", "sales_recurring_template"]]);
+    expect(entityFilterKinds(text, constants)).toEqual(["sales_recurring_template"]);
   });
 
   it("gives every entity kind the code uses an owner", () => {
