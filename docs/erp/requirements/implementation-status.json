@@ -1930,12 +1930,14 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.27.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-001",
         "AP00 executed verification — docs/erp/requirements/gap-analysis.md#execution"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.27 local review — The Inventory owner exposes distinct sellable, inspection and physical totals. Local tests reconcile the balance after physical receipt, return to saleable stock, continued hold and disposal.",
         "Observed — Receipt and adjustment change FinanceStockItem.onHand and append signed movement. Article detail and list read per-location and total physical counts; code-verified UI renders both.",
         "Gap or follow-up — Base physical count is covered. Warehouse-specific quarantine and transit remain separate BST-004/BST-006.",
         "Audit dependencies — BST-022, module:inventory"
@@ -1987,22 +1989,24 @@
     {
       "requirementId": "BST-004",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.27.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-004"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.27 local review — Return-specific inspection stock is excluded from sellable availability. The scoped ledger and Logistics owner views support receipt, inspection, a continuing hold and authorized release or disposal. Other stock holds and warehouse workflows remain separate.",
         "Observed — Current invariant only protects reserved count. FinanceStockItem has no blocked balance, and a generic location string does not exclude stock from availability.",
         "Gap or follow-up — Define quarantine/blocked state, change authority and available equation; carry onHand, reserved and blocked invariants through ledger, APIs and UI.",
         "Audit dependencies — BST-002, LAG-006, LAG-012, module:inventory"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-12T21:03:54+01:00"
     },
     {
       "requirementId": "BST-005",
@@ -2353,11 +2357,13 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.27.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-022"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.27 local review — Return-related inventory movements retain signed sellable and inspection deltas and exact receipt origins. The Logistics record exposes disposition history. The broader Inventory position ledger remains open.",
         "Observed — FinanceStockMovement records signed physical and reservation deltas with timestamp, reason and stable project key. Single-key movement read and booking response do not expose chronological history.",
         "Gap or follow-up — Add scoped per-position/article paginated ledger endpoint and visible history, covering sort, reversals, stable identifiers and archived references.",
         "Audit dependencies — BST-001, BST-003, LAG-018, module:inventory"
@@ -6682,14 +6688,16 @@
     {
       "requirementId": "KUN-049",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
         "docs/erp/requirements/ap02-8-partnerakte.md",
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-049"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-049",
+        "docs/erp/requirements/ap07-representatives-contract.md",
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.40.md#local-ap0840-integration"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -6697,9 +6705,11 @@
         "Observed — Module catalog plans independent Representatives. No partner-to-representative relation or CRM projection is registered.",
         "Gap or follow-up — Approve assignment scope/effective dates and retain commission basis on documents.",
         "Audit dependencies — PRE-019, PRE-020",
-        "AP02.8 closeout — AP07 must supply an authorized, effective-dated Representatives-to-partner assignment. Work and Sales memberships do not supply that relationship."
+        "AP02.8 closeout — AP07 must supply an authorized, effective-dated Representatives-to-partner assignment. Work and Sales memberships do not supply that relationship.",
+        "AP07 contract — Effective project-scoped assignment revisions and owner/editor API are implemented and tested. Sales and CRM record projections remain open.",
+        "AP08.40 — Direct and offer-derived binding orders freeze the AP07 assignment. Authorized historical projection is verified in Sales quick and detail Studio views."
       ],
-      "lastReviewedAt": "2026-12-03T14:55:41Z"
+      "lastReviewedAt": "2026-12-14T14:14:32Z"
     },
     {
       "requirementId": "KUN-050",
@@ -6844,19 +6854,23 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.32.md",
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.30.md",
         "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-056"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.32 local review — The shared customer sales history filters and opens offers owned by the selected partner.",
+        "AP08.30 local review — The authorized order flow traces the accepted offer by line and revision and opens the retained Sales offer.",
         "Observed — Offer snapshots are keyed to CRM company and can be created/listed/accepted in Sales.",
         "Gap or follow-up — CRM customer records do not show authorized existing offers; current tests prove Sales chain, not CRM view.",
         "Audit dependencies — KUN-057, sales",
         "AP02 local review — Authorized and paginated Sales history projects native documents. Direct offer, order and delivery details and Commerce order history remain open.",
         "AP02.8 closeout — Native Sales offers are paginated by partner, open their exact protected Sales details and keep document snapshots with Sales."
       ],
-      "lastReviewedAt": "2026-12-03T14:55:41Z"
+      "lastReviewedAt": "2026-12-13T13:13:02+01:00"
     },
     {
       "requirementId": "KUN-057",
@@ -6867,19 +6881,21 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.32.md",
         "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-057"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.32 local review — The authorized customer filters open the existing order Quick and retain the selection during native record navigation.",
         "Observed — Accepted offer turns into an order with linked lines and company via offer; native Sales UI shows order stage.",
         "Gap or follow-up — No company-scoped order history projection or CRM link. Preserve immutable order relationships.",
         "Audit dependencies — KUN-056, KUN-067",
         "AP02 local review — Authorized and paginated Sales history projects native documents. Direct offer, order and delivery details and Commerce order history remain open.",
         "AP02.8 closeout — Native Sales orders are paginated by partner and open exact scoped order and document references."
       ],
-      "lastReviewedAt": "2026-12-03T14:55:41Z"
+      "lastReviewedAt": "2026-12-13T13:13:02+01:00"
     },
     {
       "requirementId": "KUN-058",
@@ -6890,19 +6906,23 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.32.md",
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.30.md",
         "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-058"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.32 local review — The filtered history opens the native issued invoice and restores the customer and document filters. Finance balance remains a separately authorized projection.",
+        "AP08.30 local review — Issued Sales invoices expose their exact source allocations in the order graph. Corrections and Finance bookings follow current source authorization.",
         "Observed — Issued invoice relates to delivery and originating company via offer. Finance stores partner-linked receivable after permitted handoff.",
         "Gap or follow-up — CRM record has no invoice timeline; preserve independent Sales-issued and Finance ledger permissions.",
         "Audit dependencies — KUN-057, KUN-059, finance",
         "AP02 local review — Sales-issued invoices keep their protected PDF route. Finance now shows posted partner invoices with correction-aware balances and native document links. These remain separate source projections.",
         "AP02.8 closeout — Sales-issued invoices open their exact protected native record and PDF. Posted Finance invoices and their balances retain independent Finance authorization."
       ],
-      "lastReviewedAt": "2026-12-03T14:55:41Z"
+      "lastReviewedAt": "2026-12-13T13:13:02+01:00"
     },
     {
       "requirementId": "KUN-059",
@@ -6913,19 +6933,23 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.32.md",
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.28.md",
         "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-059"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.32 local review — Retained group membership scopes the native delivery link to the customer, with one row per consolidated delivery.",
+        "AP08.28 local review — Sales reserves and dispatches a separate no-charge replacement with its own order, line and delivery. The original delivery and commercial quantities retain their history.",
         "Observed — Sales delivery stores delivered lines versus order under project RLS; native Sales shows delivery note.",
         "Gap or follow-up — No CRM company history view; Logistics shipment is a separate carrier record.",
         "Audit dependencies — KUN-057, logistics",
         "AP02 local review — Authorized and paginated Sales history projects native documents. Direct offer, order and delivery details and Commerce order history remain open.",
         "AP02.8 closeout — Native delivery notes open the exact Sales record with tenant- and order-scoped positions. Private and invalid references are excluded."
       ],
-      "lastReviewedAt": "2026-12-03T14:55:41Z"
+      "lastReviewedAt": "2026-12-13T13:13:02+01:00"
     },
     {
       "requirementId": "KUN-060",
@@ -6936,19 +6960,23 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.32.md",
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.29.md",
         "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-060"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.32 local review — A commercial correction opens at the exact correction on its original invoice and requires current Finance read access.",
+        "AP08.29 local review — A posted Sales correction can retain a separate Finance customer credit. The authorized refund confirmation consumes the payment allocation while preserving the original issued document and posting lineage.",
         "Observed — Finance credit notes retain receivable partner/origin and reduce the invoice balance; Finance lists credit documents. Accounting replay is tested.",
         "Gap or follow-up — CRM-facing link and native Sales credit issuance are absent; define legal source over accounting record.",
         "Audit dependencies — KUN-058, finance",
         "AP02 local review — Posted Finance credit notes are visible with their source invoice and current settlement state. A direct partner projection of standalone Sales issuance still needs its own contract.",
         "AP02.8 closeout — Finance owns linked and standalone posted credit notes, source links, exact balances and corrections. Sales issuance and accounting postings keep their independent contracts."
       ],
-      "lastReviewedAt": "2026-12-03T14:55:41Z"
+      "lastReviewedAt": "2026-12-13T13:13:02+01:00"
     },
     {
       "requirementId": "KUN-061",
@@ -7025,12 +7053,18 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.28.md",
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.27.md",
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.26.md",
         "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-064"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.28 local review — Checked return quantities support scoped, explicit and repeatable approval of a linked replacement. Sales and Finance protections make the financial resolution a separate choice.",
+        "AP08.27 local review — Logistics records quantity-limited physical receipts and retained inspection decisions, and the Inventory ledger uses the same fixed receipt origin. Browser and API checks cover new, partial and legacy receipt paths.",
+        "AP08.26 local review — Database and backend enforce position claims and distinct physical receipts. Logistics and linked Sales views display scoped owner records. Integration and browser evidence covers quantity limits, legacy cases and access.",
         "Observed — Customer returns reference an original shipment and CRM company and resolve through Logistics return workflows.",
         "Gap or follow-up — CRM customer history link remains absent; existing tests verify origin and receipt in Logistics, not CRM.",
         "Audit dependencies — KUN-059, KUN-061, logistics",
@@ -7274,18 +7308,20 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.32.md",
         "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-075"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.32 local review — Gross order volume, posted net turnover and open gross receivables are independent per-currency projections. A consolidated invoice with partial payment and correction is counted once.",
         "Observed — Finance posted totals and partner-linked receivables can feed turnover; existing reports aggregate by period/category.",
         "Gap or follow-up — Define customer turnover measure (tax, currencies, credits, voids) and query authorized underlying history; no duplicate balance store.",
         "Audit dependencies — KUN-040, finance",
         "AP02 local review — The partner record reports posted Finance net document turnover by inclusive booking period and native currency, with standalone and linked credits, date-specific reversals and zero-versus-empty handling. Native Sales handoff is counted once."
       ],
-      "lastReviewedAt": "2026-12-03T14:22:13Z"
+      "lastReviewedAt": "2026-12-13T13:13:02+01:00"
     },
     {
       "requirementId": "KUN-076",
@@ -7296,12 +7332,14 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.29.md",
         "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-076"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.29 local review — Finance retains preparation, approval, uncertain and confirmed outcomes with a scoped evidence path. Sales projects the authorized status without the external proof.",
         "Observed — FinancePayment and Allocation support durable per-invoice payments with void handling and customer via invoices.",
         "Gap or follow-up — Customer drill-down and partner-scoped feed absent; test covers per-invoice payment updates only.",
         "Audit dependencies — KUN-040, finance",
@@ -10944,22 +10982,26 @@
     {
       "requirementId": "PRO-020",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#pro-020"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#pro-020",
+        "docs/erp/requirements/ap07-representatives-contract.md",
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.40.md#local-ap0840-integration"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Sales/Finance snapshots preserve issuer, price/tax and source hashes but have no commission rule/agent provenance.",
         "Gap or follow-up — Pin representative, rule revision, exact rate/basis and event identity before settlement.",
-        "Audit dependencies — PRO-005, PRO-006, ARC-006"
+        "Audit dependencies — PRO-005, PRO-006, ARC-006",
+        "AP07 contract — Versioned assignment references and idempotent native issuance, payment and correction receipts are implemented and tested. Frozen Sales snapshots, rates and commission settlement remain open.",
+        "AP08.40 — Frozen representative and commission rule reference feed idempotent native issuance, payment and correction receipts. Commission rates, assessment basis and settlement are separate AP07 scope."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-14T14:14:32Z"
     },
     {
       "requirementId": "STD-001",
@@ -11336,11 +11378,13 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.26.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#std-017"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.26 local review — The database, backend and native Logistics form retain a reason and requested handling per shipment position. The local tests cover these values. The approved return-reason taxonomy remains open.",
         "Observed — FinanceReturnCase stores a free-text reason. The Logistics return form accepts it and current integration proves origin linkage.",
         "Gap or follow-up — Introduce an approved return reason taxonomy with archived options, optional note and historical interpretation if structured reporting is required.",
         "Audit dependencies — EC-020, logistics"
@@ -11396,16 +11440,18 @@
         "tests": "missing"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.36.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#std-020"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.36 local review — The four Sales document kinds open PDF output backed by retained source revisions or the original archive. Existing PDF contracts remain compatible.",
         "Observed — Sales pdf.ts renders a fixed invoice payload; CRM stores exact uploaded versions. No editable/versioned ERP document-template master was found.",
         "Gap or follow-up — Version authorized per-document template definitions and pin a template revision and field snapshot on issue.",
         "Audit dependencies — CF-024, ARC-006, sales, crm"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-13T16:11:16+01:00"
     },
     {
       "requirementId": "STD-021",
@@ -11416,16 +11462,18 @@
         "tests": "missing"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.36.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#std-021"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.36 local review — The Sales dispatch action uses fixed localized text for the reviewed document, recipient and attachment. The job preserves an authorized result and supports checks after a missing response.",
         "Observed — Sales invoice text is authored by renderer and entered per line. ERP modules provide no managed reusable snippets by locale or document.",
         "Gap or follow-up — Define stable text-component keys and locale/approval policy, resolved when the historical document is issued.",
         "Audit dependencies — STD-020, ARC-006, sales"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-13T16:11:16+01:00"
     },
     {
       "requirementId": "STD-022",
@@ -12921,11 +12969,13 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.31.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ux-011"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.31 local review — Sales cockpit search matches authorized task references, source subjects and active assigned employee names before categorization and pagination.",
         "Observed — Inventory search queries SKU, name and EAN with authorized category/location conditions. Settings searches navigation labels.",
         "Gap or follow-up — Define an authorized cross-record search projection or federation strategy, including field scope and relevance.",
         "Audit dependencies — ART-001, CF-021, ARC-005"
@@ -12984,16 +13034,20 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.36.md",
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.30.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ux-014"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.36 local review — The seven native Sales record views expose protected document review and dispatch status with a scoped PDF link. The action remains reachable across Studio publication and profile selection.",
+        "AP08.30 local review — Quick and full order records open the selected native document from the graph and its keyboard-accessible source list.",
         "Observed — CRM links and opens exact released versions, with customer-shipping tests covering release and revocation.",
         "Gap or follow-up — Add Inventory article-document links with owner permissions and safe release/download, then expose them in the appropriate detail sections.",
         "Audit dependencies — CMP-007, CF-013, ARC-005"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-13T16:11:16+01:00"
     },
     {
       "requirementId": "UX-015",
@@ -13119,16 +13173,18 @@
         "tests": "missing"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.32.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ux-020"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.32 local review — The Sales customer flow finds an order in existing Quick, opens a linked invoice, and restores the customer and document filters. The shared CRM-side history and independent Finance permissions stay in force.",
         "Observed — Sales offers reference a CRM company and project-scoped offers/orders/invoices are available in Sales. ClientRecords has no combined quick panel.",
         "Gap or follow-up — Add permitted CRM reference projection over Sales, with independent module gate and no source table duplication.",
         "Audit dependencies — ARC-004, UX-005, sales, crm"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-13T13:13:02+01:00"
     },
     {
       "requirementId": "UX-021",
@@ -13203,11 +13259,13 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.28.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#arc-002"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.28 local review — Logistics owns the approved entitlement, Sales owns the no-charge order and fulfillment, Inventory owns stock movements, and Finance remains responsible for approved monetary corrections.",
         "Observed — The current registry explicitly owns Inventory, CRM, Sales, Logistics and Finance tables/routes. Boundary rules and existing contract integrations have tests.",
         "Gap or follow-up — Approve missing ownership decisions for Purchasing/WMS/Production/BI and shared master-data policy. Commerce and Representatives are planned keys.",
         "Audit dependencies — ARC-003, ARC-004, ARC-008"
@@ -13268,11 +13326,15 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.31.md",
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.29.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#arc-005"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.31 local review — The Sales cockpit checks actor and source rights before projecting Finance or Inventory tasks and counts. Each native business action reapplies its own authorization.",
+        "AP08.29 local review — Customer refund confirmation reuses the native Finance payment rail. The scoped ledger and retained external reference are linked atomically with the refund outcome.",
         "Observed — Module, role, project and released-object access is supported. Inventory fields are allowed by authored schema with no distinct field rights by role.",
         "Gap or follow-up — Define server-readable and editable field ACLs for future standard and configurable fields and prove no disclosure through lists or exports.",
         "Audit dependencies — CF-019, UX-015, ARC-003"
@@ -13288,11 +13350,13 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.30.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#arc-006"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP08.30 local review — The order graph reads retained source and allocation references. A booked correction appears separately and the original issued PDF retains its hash.",
         "Observed — Sales offer/invoice/delivery snapshots keep issued facts and prevent mutation through the scoped grant model; Finance retries use immutable provenance.",
         "Gap or follow-up — Trace all future price, address, tax and commissions into native document snapshots with documented exact source/version and corrections semantics.",
         "Audit dependencies — PRO-020, ARC-011, STD-009"
@@ -13495,6 +13559,348 @@
         "Audit dependencies — ARC-003, EC-029"
       ],
       "lastReviewedAt": "2026-12-02T11:37:05Z"
+    },
+    {
+      "requirementId": "SAL-001",
+      "status": {
+        "database": "not_applicable",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.01.md#acceptance",
+        "apps/api/tests/sales-order-list.integration.test.ts",
+        "apps/web/tests/ap08-order-list.spec.ts",
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.02.md#acceptance",
+        "apps/web/tests/ap08-order-record.spec.ts",
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.03.md#acceptance",
+        "apps/api/tests/orbit-studio-tables.integration.test.ts",
+        "apps/web/tests/ap08-order-preferences.spec.ts"
+      ],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [
+        "AP08.01 verifies the scoped, server-paginated order list. AP08.02 verifies the native quick pane and full record with separate Studio layouts. AP08.03 verifies personal preferences, work-group facets and all three Orders profiles in the same local workspace.",
+        "The requirement adds no independent database deliverable. The list and record read the existing Sales and Finance schema, and presentation settings use the existing Studio persistence."
+      ],
+      "lastReviewedAt": "2026-12-11T18:29:10+01:00"
+    },
+    {
+      "requirementId": "SAL-002",
+      "status": {
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
+      },
+      "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.04.md#acceptance",
+        "packages/db/prisma/migrations/202612110001_sales_order_drafts/migration.sql",
+        "apps/api/tests/sales-order-drafts.integration.test.ts",
+        "apps/web/tests/ap08-order-draft.spec.ts"
+      ],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [
+        "AP08.04 delivers and locally verifies scoped native order drafts without an offer, isolated migration, versioned updates and native Studio Create/Edit. Existing issued and offered Sales records remain on their original read paths.",
+        "The status covers part of SAL-002. Shared position editing and the broader context-transition workflows are owned by later AP08 tasks."
+      ],
+      "lastReviewedAt": "2026-12-11T19:02:36+01:00"
+    },
+    {
+      "requirementId": "SAL-003",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-004",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-005",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-006",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-007",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-008",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-009",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-010",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-011",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-012",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-013",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-014",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-015",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-016",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-017",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-018",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-019",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-020",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-021",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-022",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-023",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
     }
   ]
 }

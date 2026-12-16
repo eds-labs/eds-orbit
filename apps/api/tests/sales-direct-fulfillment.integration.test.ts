@@ -2,8 +2,14 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { authDb, closeDatabase } from "../../../packages/db/src/index.ts";
 import { emptyCompanyProfile } from "../../../packages/schemas/src/project-company-data.ts";
-import { createArticle } from "../src/modules/inventory/articles.ts";
+import {
+  articleDetails,
+  createArticle,
+  patchArticle,
+} from "../src/modules/inventory/articles.ts";
 import * as sales from "../src/modules/sales/contract.ts";
+import { createSalesOrderAdvanceRequest } from "../src/modules/sales/order-advances.ts";
+import { recordServiceProof } from "../src/modules/sales/service-proofs.ts";
 import { changeOrderDestination } from "../src/modules/sales/service.ts";
 import { saveCompanyData } from "../src/platform/management/company-data.ts";
 import { shippingFixture } from "./fixtures/customer-shipping.ts";
@@ -61,10 +67,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
     });
 
     type OfferLine = Partial<
-      Awaited<
-        ReturnType<typeof shippingFixture>
-      >["offerInput"]["snapshot"]["lines"][number]
-    > & { articleId?: string };
+      Omit<
+        Awaited<
+          ReturnType<typeof shippingFixture>
+        >["offerInput"]["snapshot"]["lines"][number],
+        "quantity"
+      >
+    > & { articleId?: string; quantity?: number | string; unitCode?: string };
 
     async function newOrder(overrides: OfferLine[] = [{}]) {
       return fixture.run(async (tx, scope) => {
@@ -246,6 +255,54 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       });
     });
 
+    it("keeps supplier handoff physical and the native direct delivery commercial for a fractional package", async () => {
+      const stock = await fixture.run(async (tx, scope) => {
+        const row = await tx.financeStockItem.findUniqueOrThrow({
+          where: { id: fixture.itemId },
+        });
+        const article = await articleDetails(tx, scope, row.articleId);
+        await patchArticle(tx, scope, article.id, {
+          version: article.version,
+          units: [
+            {
+              unitCode: "carton",
+              roles: ["sale", "packaging"],
+              numerator: "10",
+              denominator: "1",
+            },
+          ],
+        });
+        return row;
+      });
+      const order = await newOrder([{ quantity: "1.5", unitCode: "carton" }]);
+      const lineId = order.lines[0]!.id;
+      const handoff = await fixture.run((tx, scope) =>
+        sales.claimDirectOrder(tx, scope, order.id, order.version),
+      );
+      expect(handoff.lines).toEqual([
+        { lineId, articleId: stock.articleId, quantity: 15 },
+      ]);
+      const delivery = await fixture.run((tx, scope) =>
+        sales.completeDirectOrder(tx, scope, order.id, "DE", "2026-03-06"),
+      );
+      expect(delivery.lines).toEqual([{ lineId, quantity: "1.5" }]);
+      expect(delivery.shipmentLines).toEqual([{ lineId, quantity: 15 }]);
+      const completed = await fixture.run((tx, scope) =>
+        sales.orderView(tx, scope, order.id),
+      );
+      expect(completed).toMatchObject({
+        status: "closed",
+        lines: [{ delivered: "1.5", outstanding: 0 }],
+      });
+      const current = await fixture.run((tx) =>
+        tx.financeStockItem.findUniqueOrThrow({ where: { id: stock.id } }),
+      );
+      expect(current).toMatchObject({
+        onHand: stock.onHand,
+        reserved: stock.reserved,
+      });
+    });
+
     it("restores normal fulfillment after release and refuses transfer of a reserved order", async () => {
       const order = await newOrder();
       await fixture.run((tx, scope) =>
@@ -322,6 +379,77 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           }),
         ),
       ).rejects.toThrow("ORDER_DIRECT_FULFILLMENT");
+    });
+    it("keeps mixed goods and service orders outside the F06 pilot", async () => {
+      vi.stubEnv("ORBIT_F06_ADVANCES_PROJECT_ID", fixture.projectId);
+      try {
+        const order = await newOrder([
+          { quantity: 1, unitNet: "1000.00" },
+          { itemId: undefined, description: "Synthetic service" },
+        ]);
+        await expect(
+          fixture.run((tx, scope) =>
+            createSalesOrderAdvanceRequest(tx, scope, order.id, {
+              expectedVersion: order.version,
+              required: "357.00",
+            }),
+          ),
+        ).rejects.toMatchObject({ code: "SALES_ADVANCE_ORDER_INELIGIBLE" });
+        expect(
+          await fixture.run((tx) =>
+            tx.salesAdvanceRequest.count({ where: { orderId: order.id } }),
+          ),
+        ).toBe(0);
+      } finally {
+        vi.stubEnv("ORBIT_F06_ADVANCES_PROJECT_ID", undefined);
+      }
+    });
+
+    it("keeps an F06 request out of direct fulfillment and service proof after the test profile is disabled", async () => {
+      vi.stubEnv("ORBIT_F06_ADVANCES_PROJECT_ID", fixture.projectId);
+      const order = await newOrder([{ quantity: 1, unitNet: "1000.00" }]);
+      const payload = { expectedVersion: order.version, required: "357.00" };
+      const request = await fixture.run((tx, scope) =>
+        createSalesOrderAdvanceRequest(tx, scope, order.id, payload),
+      );
+      expect(request).toMatchObject({
+        request: { orderVersion: order.orderRevision, required: "357.00" },
+      });
+      vi.stubEnv("ORBIT_F06_ADVANCES_PROJECT_ID", undefined);
+
+      await expect(
+        fixture.run((tx, scope) =>
+          sales.claimDirectOrder(tx, scope, order.id, order.version),
+        ),
+      ).rejects.toMatchObject({
+        code: "SALES_ADVANCE_FULFILLMENT_UNAVAILABLE",
+      });
+      await expect(
+        fixture.run((tx, scope) =>
+          sales.assertDirectOrderPartnerMayCommit(tx, scope, order.id),
+        ),
+      ).rejects.toMatchObject({
+        code: "SALES_ADVANCE_FULFILLMENT_UNAVAILABLE",
+      });
+      await expect(
+        fixture.run((tx, scope) =>
+          recordServiceProof(tx, scope, order.id, {
+            requestId: randomUUID(),
+            lineId: order.lines[0]!.id,
+            quantity: 1,
+            performedOn: "2026-03-06",
+          }),
+        ),
+      ).rejects.toMatchObject({
+        code: "SALES_ADVANCE_FULFILLMENT_UNAVAILABLE",
+      });
+      expect(
+        await fixture.run((tx, scope) => sales.orderView(tx, scope, order.id)),
+      ).toMatchObject({
+        directFulfillment: false,
+        version: order.version,
+        deliveries: [],
+      });
     });
   },
 );

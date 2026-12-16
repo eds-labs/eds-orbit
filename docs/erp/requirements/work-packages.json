@@ -72,6 +72,15 @@
       "codexTasks": "Vertreter und Provisionen, Service/Retouren/Garantie, erweiterte WMS-, Finanz- und BI-Funktionen, Produktion optional. Fachlich getrennte Entitäten, Lizenzgrenzen, keine Zwangsabhängigkeiten.",
       "acceptanceCriteria": "Historische Provisionsansprüche und Stornos korrekt; rollenbasierte Auswertungen; getrennte Module deaktivierbar, ohne Stammdaten zu verlieren.",
       "sourceStatus": "Nicht begonnen"
+    },
+    {
+      "id": "AP08",
+      "label": "Verkauf und Auftragsbearbeitung",
+      "sourceLabel": null,
+      "focus": "AP08 v2.0 mit Orbit Studio. Modulübergreifende Fachverträge nach Bedarf und vorhandener Autorisierung anbinden.",
+      "codexTasks": "Je Durchlauf genau einen Teil-AP mit fachlichem Anwendungspfad, zugehöriger Studio-Integration, Tests und Nachweis abschließen. Aufgaben und Status unter orbit-erp-ap08/ verfolgen.",
+      "acceptanceCriteria": "Verkaufsprozesse durchgängig mit Variante 1 als Studio-Standard, geschützten Fachaktionen und getrennten Modulzuständigkeiten abnehmen. Externe Voraussetzungen je Teil-AP nachweisen.",
+      "sourceStatus": null
     }
   ]
 }

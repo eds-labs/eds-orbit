@@ -12,6 +12,12 @@ import {
   studioProfileViewKindSchema,
   type StudioProfileView,
 } from "../../../../../packages/studio/src/profile.ts";
+import {
+  salesOrderReferenceKeys,
+  salesOrderReferenceOptions,
+  salesOrderReferenceProfile,
+} from "../../../../../packages/studio/src/profile-references.ts";
+import type { StudioTableDefinition } from "../../../../../packages/studio/src/table.ts";
 import { workspaceOwnerFor } from "../administration/authz.ts";
 import type { RouteContext } from "../http/routes.ts";
 import { enabledModules } from "../modules/enforcement.ts";
@@ -57,6 +63,10 @@ export type StudioProfileCatalogView = {
 
 type ProfileRegistry = {
   readableCatalog(tx: DbTx, scope: Scope): Promise<StudioProfileCatalogView[]>;
+  orderReferenceDefinition(
+    tx: DbTx,
+    scope: Scope,
+  ): Promise<StudioTableDefinition | null>;
   validateProfileView: ValidateProfileView;
 };
 
@@ -95,6 +105,14 @@ const profileListShape = z.object({
   ),
   canManage: z.boolean(),
   canManageOrganizationTemplates: z.boolean(),
+  references: z
+    .array(
+      z.object({
+        key: z.enum(salesOrderReferenceKeys),
+        label: z.object({ de: z.string(), en: z.string() }),
+      }),
+    )
+    .optional(),
 });
 const catalogShape = z.object({
   views: z.array(
@@ -119,8 +137,16 @@ const templateShape = z.object({
   name: z.string(),
   createdAt: z.iso.datetime(),
 });
-const createInput = z.strictObject({ document: studioProfileDocumentSchema });
-const draftInput = createInput.extend({ expectedRevision: revisionInput });
+const documentInput = z.strictObject({ document: studioProfileDocumentSchema });
+const createInput = z.union([
+  documentInput,
+  z.strictObject({
+    reference: z.enum(salesOrderReferenceKeys),
+    locale: z.enum(["de", "en"]),
+    name: nameInput.optional(),
+  }),
+]);
+const draftInput = documentInput.extend({ expectedRevision: revisionInput });
 const duplicateInput = expectedInput.extend({ name: nameInput.optional() });
 const exportInput = z.strictObject({
   profileId: z.uuid(),
@@ -147,7 +173,11 @@ const profileId = (req: FastifyRequest) =>
 
 export function registerStudioProfileAdminRoutes(
   { app, auth, config }: RouteContext,
-  { readableCatalog, validateProfileView }: ProfileRegistry,
+  {
+    readableCatalog,
+    validateProfileView,
+    orderReferenceDefinition,
+  }: ProfileRegistry,
 ) {
   function withAdmin<T>(
     req: FastifyRequest,
@@ -187,24 +217,42 @@ export function registerStudioProfileAdminRoutes(
   }
 
   app.get(prefix, contract(profileListShape), (req) =>
-    withAdmin(req, async (tx, scope) => ({
-      profiles: await listStudioProfiles(tx, scope),
-      canManage: true,
-      canManageOrganizationTemplates: await canManageTemplates(scope),
-    })),
+    withAdmin(req, async (tx, scope) => {
+      const profiles = await listStudioProfiles(tx, scope);
+      const canManageOrganizationTemplates = await canManageTemplates(scope);
+      const orderReference = await orderReferenceDefinition(tx, scope);
+      return {
+        profiles,
+        canManage: true,
+        canManageOrganizationTemplates,
+        ...(orderReference ? { references: salesOrderReferenceOptions } : {}),
+      };
+    }),
   );
   app.post(
     prefix,
     { ...contract(profileDetailShape, createInput), bodyLimit: 524288 },
     (req) =>
-      withAdmin(req, (tx, scope) =>
-        createStudioProfile(
-          tx,
-          scope,
-          createInput.parse(req.body).document,
-          validateProfileView,
-        ),
-      ),
+      withAdmin(req, async (tx, scope) => {
+        const input = createInput.parse(req.body);
+        if ("document" in input)
+          return createStudioProfile(
+            tx,
+            scope,
+            input.document,
+            validateProfileView,
+          );
+        const definition = await orderReferenceDefinition(tx, scope);
+        if (!definition)
+          throw new DomainError("STUDIO_PROFILE_VIEW_UNAVAILABLE", 400);
+        const document = salesOrderReferenceProfile(
+          input.reference,
+          input.locale,
+          definition,
+          input.name,
+        );
+        return createStudioProfile(tx, scope, document, validateProfileView);
+      }),
   );
 
   app.get(prefix + "/catalog", contract(catalogShape), (req) =>

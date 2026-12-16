@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.25",
+  "flag": "ORBIT_STUDIO_SALES_WORKSPACES",
+  "profileFlag": "ORBIT_STUDIO_PROFILES",
+  "views": [
+    {
+      "viewKey": "sales.invoice.quick",
+      "layoutType": "tabs",
+      "modes": ["view"],
+      "components": ["sales.invoice.corrections"]
+    },
+    {
+      "viewKey": "sales.invoice.detail",
+      "layoutType": "tree",
+      "modes": ["view"],
+      "components": ["sales.invoice.corrections"]
+    },
+    {
+      "route": "finance.invoices",
+      "owner": "finance",
+      "modes": ["list", "detail"],
+      "source": "Existing native Finance invoice list and invoice detail own the applied credit note and available customer credit records."
+    }
+  ],
+  "bindings": [
+    {
+      "id": "sales.invoice.corrections",
+      "status": "read-only",
+      "owner": "Sales",
+      "permission": "sales.read + finance.read",
+      "license": "module:finance",
+      "source": "Native projection of retained corrections and their linked Finance entries. An older publication can use the native fallback."
+    },
+    {
+      "id": "bookSalesInvoiceCorrection",
+      "status": "protected",
+      "owner": "Sales and Finance",
+      "permission": "sales.write + finance.write",
+      "source": "Native action outside Studio. Requires the reviewed original positions and an exact, confirmed booking request."
+    },
+    {
+      "id": "finance.invoices",
+      "status": "dependency",
+      "owner": "Finance",
+      "permission": "finance.read",
+      "source": "Authorized owner detail opens by the actual posted applied credit or customer credit identifier."
+    }
+  ]
+}

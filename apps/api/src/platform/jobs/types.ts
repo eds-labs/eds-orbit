@@ -37,6 +37,8 @@ export type JobDef = {
   concurrency?: number;
   /** Runs even while the project is paused (default false). */
   runWhilePaused?: boolean;
+  /** Only record completion or failure while this worker still holds its original lease. */
+  finalizeOnlyCurrentClaim?: true;
   /** Lease of a claimed job in ms (default 120 s). */
   leaseMs?: number;
   /** Base delay for exponential retries in ms (default 2 s). */

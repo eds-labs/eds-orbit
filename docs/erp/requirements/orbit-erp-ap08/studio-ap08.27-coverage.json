@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.27",
+  "module": "logistics",
+  "flag": "ORBIT_STUDIO_RETURNS",
+  "profileFlag": "ORBIT_STUDIO_PROFILES",
+  "views": [
+    {
+      "viewKey": "logistics.return.quick",
+      "layoutType": "tabs",
+      "modes": ["view"],
+      "components": ["logistics.return.positions", "logistics.return.inspection"],
+      "nativeActions": ["recordReceipt", "bookDisposition"]
+    },
+    {
+      "viewKey": "logistics.return.detail",
+      "layoutType": "tree",
+      "modes": ["view"],
+      "components": ["logistics.return.positions", "logistics.return.inspection"],
+      "nativeActions": ["recordReceipt", "bookDisposition"]
+    }
+  ],
+  "bindings": [
+    {
+      "id": "logistics.return.inspection",
+      "status": "read-only",
+      "owner": "Logistics",
+      "permission": "logistics.read",
+      "source": "Scoped physical receipt quantities, remaining inspection amounts and immutable disposition history. Standard layout and native fallback resolve the same projection."
+    },
+    {
+      "id": "recordReceipt",
+      "status": "protected",
+      "owner": "Logistics and Inventory",
+      "permission": "logistics.write + inventory.write",
+      "source": "Native receipt confirmation uses the exact promised lines and posts into non-sellable inspection stock."
+    },
+    {
+      "id": "bookDisposition",
+      "status": "protected",
+      "owner": "Logistics and Inventory",
+      "permission": "logistics.write + inventory.write",
+      "source": "Native form reviews condition, decision, reason and quantity against the exact physical receipt. Explicit confirmation is separate from all layout activities."
+    },
+    {
+      "id": "inventory.returnInspectionStock",
+      "status": "dependency",
+      "owner": "Inventory",
+      "permission": "inventory.write",
+      "source": "Inventory owns the sellable and inspection balances and the immutable stock movements with unique owner origins."
+    }
+  ],
+  "unchangedViews": [
+    {
+      "viewKey": "logistics.return.list",
+      "reason": "The existing return state still represents the physical receipt lifecycle. Inspection is a separate native record projection without new register columns."
+    },
+    {
+      "viewKeys": ["sales.order.quick", "sales.order.detail", "sales.delivery.quick", "sales.delivery.detail"],
+      "reason": "Sales retains its existing scoped link to the Logistics owner record."
+    }
+  ]
+}

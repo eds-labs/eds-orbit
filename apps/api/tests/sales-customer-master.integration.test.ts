@@ -3,6 +3,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { authDb, scoped } from "../../../packages/db/src/index.ts";
 import { makeAuth } from "../src/auth.ts";
 import { buildServer } from "../src/server.ts";
+import {
+  defaultEntitlements,
+  setEntitlementsResolver,
+} from "../src/platform/entitlements/entitlements.ts";
 import { offerProvider } from "../src/modules/sales/customer-objects.ts";
 
 const actors = ["owner", "editor", "viewer"] as const;
@@ -187,6 +191,171 @@ describe.skipIf(
         },
       },
     });
+  });
+
+  it("requires independent current Sales and CRM write access for contextual customer creation", async () => {
+    const project = await authDb.project.create({
+      data: {
+        workspaceId,
+        name: "Synthetic contextual customer project",
+        members: { create: { userId: people.get("editor")!.id, role: "viewer" } },
+      },
+    });
+    const location = { workspaceId, projectId: project.id };
+    await scoped(workspaceId, project.id, (tx) =>
+      tx.projectModule.createMany({
+        data: ["sales", "crm"].map((moduleId) => ({
+          ...location,
+          moduleId,
+          moduleVersion: "1.0.0",
+          enabled: true,
+        })),
+      }),
+    );
+    const userId = people.get("editor")!.id;
+    async function setRoles(
+      sales: "editor" | "viewer",
+      crm: "editor" | "viewer" | "none",
+    ) {
+      for (const [moduleId, role] of Object.entries({ sales, crm })) {
+        await authDb.projectMemberModuleRole.upsert({
+          where: {
+            projectId_userId_moduleId: {
+              projectId: project.id,
+              userId,
+              moduleId,
+            },
+          },
+          create: { ...location, userId, moduleId, role },
+          update: { role },
+        });
+      }
+    }
+    const setCrmEnabled = (enabled: boolean) =>
+      scoped(workspaceId, project.id, (tx) =>
+        tx.projectModule.updateMany({
+          where: { ...location, moduleId: "crm" },
+          data: { enabled },
+        }),
+      );
+    const path = "customers/contextual";
+    const payload = {
+      partnerName: "Synthetic contextual customer",
+      partnerKind: "business",
+    };
+    const attempt = (body: object = payload, target = project.id) =>
+      request("editor", "POST", path, body, target);
+    async function denied(
+      call: ReturnType<typeof attempt>,
+      status: number,
+      code: string,
+    ) {
+      const result = await call;
+      expect(result.statusCode, result.body).toBe(status);
+      expect(result.json()).toMatchObject({ error: { code } });
+    }
+    const counts = () =>
+      scoped(workspaceId, project.id, async (tx) => ({
+        partners: await tx.financeCounterparty.count({ where: location }),
+        profiles: await tx.salesCustomerProfile.count({ where: location }),
+        numbers: await tx.salesCustomerNumber.count({ where: location }),
+        audits: await tx.auditEvent.count({
+          where: { ...location, action: "sales.customer_profile.created" },
+        }),
+      }));
+    const originalCrmFlag = process.env.ORBIT_CRM;
+    const originalEntitlementMode = process.env.ORBIT_ENTITLEMENT_MODE;
+    process.env.ORBIT_CRM = "true";
+    try {
+      await setRoles("editor", "viewer");
+      await denied(attempt(), 403, "FORBIDDEN");
+      await setRoles("editor", "none");
+      await denied(attempt(), 404, "MODULE_NOT_AVAILABLE");
+      await setRoles("viewer", "editor");
+      await denied(attempt(), 403, "FORBIDDEN");
+      await setRoles("editor", "editor");
+      await setCrmEnabled(false);
+      await denied(attempt(), 404, "MODULE_DISABLED");
+      await setCrmEnabled(true);
+      await denied(attempt(payload, foreign), 404, "NOT_FOUND");
+      await denied(
+        attempt({ partnerId: foreignPartnerId }),
+        404,
+        "PARTNER_NOT_FOUND",
+      );
+
+      for (const moduleId of ["sales", "crm"]) {
+        await authDb.organizationModule.upsert({
+          where: { workspaceId_moduleId: { workspaceId, moduleId } },
+          create: {
+            workspaceId,
+            moduleId,
+            enabled: true,
+            changedBy: people.get("owner")!.id,
+          },
+          update: { enabled: true },
+        });
+      }
+      process.env.ORBIT_ENTITLEMENT_MODE = "licensed";
+      setEntitlementsResolver(() => ({
+        ...defaultEntitlements(),
+        modulesAllowed: new Set(["sales"]),
+      }));
+      await denied(attempt(), 403, "MODULE_ENTITLEMENT_REQUIRED");
+      expect(await counts()).toEqual({
+        partners: 0,
+        profiles: 0,
+        numbers: 0,
+        audits: 0,
+      });
+      setEntitlementsResolver();
+      process.env.ORBIT_ENTITLEMENT_MODE = "internal";
+
+      const result = await attempt();
+      expect(result.statusCode, result.body).toBe(200);
+      expect(result.headers["cache-control"]).toBe("private, no-store");
+      const customer = result.json();
+      expect(customer).toMatchObject({
+        name: payload.partnerName,
+        number: 1,
+        active: true,
+      });
+      expect(
+        (
+          await request(
+            "editor",
+            "GET",
+            `customers/${customer.id}`,
+            undefined,
+            project.id,
+          )
+        ).json(),
+      ).toEqual(customer);
+      expect(await counts()).toEqual({
+        partners: 1,
+        profiles: 1,
+        numbers: 1,
+        audits: 1,
+      });
+
+      await setRoles("editor", "viewer");
+      const normal = await request(
+        "editor",
+        "POST",
+        "customers",
+        { partnerName: "Synthetic ordinary sales customer" },
+        project.id,
+      );
+      expect(normal.statusCode, normal.body).toBe(200);
+      expect(normal.json().number).toBe(2);
+    } finally {
+      setEntitlementsResolver();
+      if (originalCrmFlag === undefined) delete process.env.ORBIT_CRM;
+      else process.env.ORBIT_CRM = originalCrmFlag;
+      if (originalEntitlementMode === undefined)
+        delete process.env.ORBIT_ENTITLEMENT_MODE;
+      else process.env.ORBIT_ENTITLEMENT_MODE = originalEntitlementMode;
+    }
   });
 
   it("authorizes Sales-only identity reuse and scoped customer profiles under concurrent allocation", async () => {

@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.22",
+  "module": "sales",
+  "flags": ["ORBIT_STUDIO_SALES_WORKSPACES", "ORBIT_STUDIO_CUSTOMERS"],
+  "profileFlag": "ORBIT_STUDIO_PROFILES",
+  "views": [
+    {
+      "viewKey": "sales.order.quick",
+      "layoutType": "tabs",
+      "modes": ["view"],
+      "components": ["sales.order.payments"]
+    },
+    {
+      "viewKey": "sales.order.detail",
+      "layoutType": "tree",
+      "modes": ["view"],
+      "components": ["sales.order.payments"]
+    },
+    {
+      "viewKey": "sales.invoice.quick",
+      "layoutType": "tabs",
+      "modes": ["view"],
+      "components": ["sales.invoice.settlement"]
+    },
+    {
+      "viewKey": "sales.invoice.detail",
+      "layoutType": "tree",
+      "modes": ["view"],
+      "components": ["sales.invoice.settlement"]
+    },
+    {
+      "viewKey": "sales.customer.quick",
+      "layoutType": "tabs",
+      "modes": ["view"],
+      "components": ["sales.customer.sales-history"]
+    },
+    {
+      "viewKey": "sales.customer.detail",
+      "layoutType": "tree",
+      "modes": ["view"],
+      "components": ["sales.customer.sales-history"]
+    }
+  ],
+  "bindings": [
+    {
+      "id": "sales.order.payments",
+      "status": "read-only",
+      "owner": "Sales",
+      "permission": "sales.read + finance.read",
+      "license": "module:finance",
+      "source": "Existing order payment projection with authoritative Finance receivable and allocation history for each linked invoice."
+    },
+    {
+      "id": "sales.invoice.settlement",
+      "status": "read-only",
+      "owner": "Sales",
+      "permission": "sales.read + finance.read",
+      "license": "module:finance",
+      "source": "Registered native issued invoice projection. Sales lifecycle notices remain available when Finance data is unavailable."
+    },
+    {
+      "id": "sales.customer.sales-history",
+      "status": "read-only",
+      "owner": "Sales",
+      "permission": "sales.read; finance.read for accounting fields",
+      "source": "Existing customer Documents history also used by CRM; amounts and allocations presented per invoice and currency."
+    },
+    {
+      "id": "finance.recordPayment",
+      "status": "protected",
+      "owner": "Finance",
+      "permission": "finance.write",
+      "source": "Native invoice detail opens the existing allocation form. Sales and Studio only navigate to the scoped invoice."
+    },
+    {
+      "id": "finance.voidPayment",
+      "status": "protected",
+      "owner": "Finance",
+      "permission": "finance.write",
+      "source": "Existing reason dialog records the Finance reversal and refreshes the Finance detail and list."
+    }
+  ]
+}

@@ -1,0 +1,464 @@
+import { randomUUID } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import {
+  salesOfferDraftStandardLayout,
+  salesOfferQuickStandardLayout,
+  salesOfferStudioFieldIds,
+} from "../../../packages/studio/src/sales-offer-editor";
+import { salesOfferListTable } from "../../../packages/studio/src/sales-offer-list";
+import { walkStudioNodes } from "../../../packages/studio/src/layout";
+import { expect, test, type Page } from "./fixtures";
+import { SEED, signIn } from "./settings-center-helpers";
+
+const mode = process.env.E2E_AP08_MODE;
+test.skip(!mode || !existsSync(SEED), "needs the isolated AP08 Sales fixture");
+
+function fixture() {
+  const {
+    positionProjectId: id,
+    projectId,
+    positions,
+  } = JSON.parse(readFileSync(SEED, "utf8")) as {
+    positionProjectId: string;
+    projectId: string;
+    positions: { customerId: string };
+  };
+  return {
+    offers: `/p/${id}/sales/offers`,
+    detail: `/p/${id}/sales/record?kind=offer`,
+    api: `/api/projects/${id}`,
+    other: `/api/projects/${projectId}`,
+    ...positions,
+  };
+}
+
+const form = (page: Page) =>
+  page.getByRole("form", { name: /^(offer|Edit offer draft)$/u });
+const full = (page: Page) => page.getByTestId("sales-offer-detail");
+const quick = (page: Page) => page.getByTestId("sales-offer-quick");
+const origin = (page: Page) => ({ origin: new URL(page.url()).origin });
+
+type OfferIdentity = {
+  id: string;
+  externalKey: string;
+  revision: number;
+  snapshot: { lines: Array<{ id: string; description: string }> };
+};
+
+function postResponse(page: Page, path: string) {
+  return page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === path &&
+      response.request().method() === "POST",
+  );
+}
+
+async function action(
+  page: Page,
+  where: ReturnType<Page["getByTestId"]>,
+  label: string,
+  path: string,
+) {
+  await where.getByRole("button", { name: label, exact: true }).click();
+  const result = postResponse(page, path);
+  await page
+    .getByRole("dialog", { name: label })
+    .getByRole("button", { name: "Confirm", exact: true })
+    .click();
+  const response = await result;
+  expect(response.status(), await response.text()).toBe(200);
+  return response.json();
+}
+
+test("revises an offer from Quick and full, accepts only the current release and converts once", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const { offers, detail, api, other, customerId } = fixture();
+  const base = `${api}/finance/sales/offers`;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.goto(offers);
+  await page.getByRole("link", { name: "New offer", exact: true }).click();
+  const draft = form(page);
+  await draft
+    .getByRole("combobox", { name: "Customer", exact: true })
+    .selectOption(`customer:${customerId}`);
+  const recipient = `Synthetic AP08 Offer ${randomUUID().slice(0, 7)}`;
+  await draft.getByLabel("Recipient name", { exact: true }).fill(recipient);
+  await draft
+    .getByLabel("Billing address", { exact: true })
+    .fill("8 Offer Lane, Berlin");
+  await draft.getByLabel("Country code", { exact: true }).fill("DE");
+  const validThrough = new Date(Date.now() + 60 * 86400_000)
+    .toISOString()
+    .slice(0, 10);
+  await draft.getByLabel("Valid through", { exact: true }).fill(validThrough);
+  await draft
+    .getByRole("combobox", { name: "Delivery terms", exact: true })
+    .selectOption("custom");
+  await draft
+    .getByLabel("Delivery terms text", { exact: true })
+    .fill("Agreed local handover");
+  await draft
+    .getByLabel("Service / description", { exact: true })
+    .fill("Synthetic first revision");
+  await draft.getByLabel("Quantity", { exact: true }).fill("1.5");
+  await draft.getByLabel("Unit", { exact: true }).fill("hour");
+  await draft.getByLabel("Net unit price", { exact: true }).fill("100.00");
+  await draft.getByLabel("Tax rate (%)", { exact: true }).fill("19");
+  await expect(draft.getByTestId("sales-total-net")).toHaveText("150.00 EUR");
+  const firstWrite = postResponse(page, base);
+  await draft.getByRole("button", { name: "Save draft", exact: true }).click();
+  const first = await firstWrite;
+  expect(first.status(), await first.text()).toBe(200);
+  const saved = (await first.json()) as OfferIdentity;
+  await expect(
+    full(page).getByText("Draft", { exact: true }).first(),
+  ).toBeVisible();
+  await expect(
+    full(page).getByRole("button", { name: "Record acceptance", exact: true }),
+  ).toHaveCount(0);
+  await action(
+    page,
+    full(page),
+    "Release offer",
+    `${base}/${saved.id}/release`,
+  );
+  await expect(
+    full(page).getByRole("button", { name: "Record acceptance", exact: true }),
+  ).toBeVisible();
+
+  await page.getByRole("link", { name: "Back to offers", exact: true }).click();
+  await page
+    .getByRole("button", { name: saved.externalKey, exact: true })
+    .click();
+  await expect(quick(page)).toBeVisible();
+  await quick(page)
+    .getByRole("button", { name: "Create revision", exact: true })
+    .click();
+  await form(page)
+    .getByLabel("Service / description", { exact: true })
+    .fill("Synthetic shared revision");
+  await page
+    .getByRole("link", { name: "Open full editor", exact: true })
+    .click();
+  await expect(
+    form(page).getByLabel("Service / description", { exact: true }),
+  ).toHaveValue("Synthetic shared revision");
+  await expect(
+    form(page).getByLabel("Valid through", { exact: true }),
+  ).toHaveValue(validThrough);
+  await form(page).getByLabel("Net unit price", { exact: true }).fill("120.00");
+  const revisedWrite = postResponse(page, base);
+  await form(page)
+    .getByRole("button", { name: /Save.*revision|Save draft/u })
+    .click();
+  const revised = await revisedWrite;
+  expect(revised.status(), await revised.text()).toBe(200);
+  const second = (await revised.json()) as OfferIdentity;
+  expect(second).toMatchObject({
+    revision: 2,
+    externalKey: saved.externalKey,
+    snapshot: {
+      lines: [
+        {
+          id: saved.snapshot.lines[0]!.id,
+          description: "Synthetic shared revision",
+        },
+      ],
+    },
+  });
+
+  const stale = await page.request.post(`${base}/${saved.id}/accept`, {
+    headers: origin(page),
+    data: { confirmed: true },
+  });
+  expect(stale.status()).toBe(409);
+  expect(await stale.json()).toMatchObject({
+    error: { code: "OFFER_SUPERSEDED" },
+  });
+  await page.goto(`${detail}&id=${saved.id}`);
+  await expect(
+    full(page).getByText("Superseded", { exact: true }).first(),
+  ).toBeVisible();
+  await expect(
+    full(page).getByRole("button", { name: "Record acceptance", exact: true }),
+  ).toHaveCount(0);
+
+  await page.goto(`${detail}&id=${second.id}`);
+  await action(
+    page,
+    full(page),
+    "Release offer",
+    `${base}/${second.id}/release`,
+  );
+  await action(
+    page,
+    full(page),
+    "Record acceptance",
+    `${base}/${second.id}/accept`,
+  );
+  const rawOrder = (await action(
+    page,
+    full(page),
+    "Create order",
+    `${base}/${second.id}/order`,
+  )) as { id: string; offerId: string };
+  await expect(
+    full(page).getByRole("link", { name: "Open order", exact: true }),
+  ).toBeVisible();
+  const replay = await page.request.post(`${base}/${second.id}/order`, {
+    headers: origin(page),
+    data: {},
+  });
+  expect(replay.status()).toBe(200);
+  expect(await replay.json()).toMatchObject({ id: rawOrder.id });
+  const scope = `${api}/finance/sales/records/order/${rawOrder.id}`;
+  const order = await page.request.get(scope);
+  expect(await order.json()).toMatchObject({
+    source: { id: second.id, revision: 2 },
+    deliveryDetails: { deliveryTerms: "Agreed local handover" },
+    lines: [
+      {
+        sourceOfferLineId: saved.snapshot.lines[0]!.id,
+        unitNet: "120.00",
+        quantity: "1.5",
+      },
+    ],
+  });
+  expect(
+    (
+      await page.request.get(`${other}/finance/sales/offers/${second.id}`)
+    ).status(),
+  ).toBe(404);
+  await full(page)
+    .getByRole("link", { name: "Open order", exact: true })
+    .click();
+  await expect(page.getByTestId("sales-order-detail")).toBeVisible();
+});
+
+test("applies and restores a Quick publication with native lifecycle controls at each width", async ({
+  page,
+}, testInfo) => {
+  test.skip(mode !== "studio");
+  test.setTimeout(150_000);
+  const { offers, api, customerId } = fixture();
+  const base = `${api}/finance/sales/offers`;
+  await signIn(page);
+  await page.goto(offers);
+  const created = await page.request.post(base, {
+    headers: origin(page),
+    data: {
+      lifecycle: "draft",
+      customerId,
+      externalKey: "AP08-SYNTHETIC-STUDIO-OFFER",
+      revision: 1,
+      snapshot: {
+        businessType: "B2B",
+        currency: "EUR",
+        recipient: {
+          name: "Synthetic Studio customer with a long label",
+          address: "9 Offer Road",
+          country: "DE",
+        },
+        lines: [
+          {
+            description: "Synthetic local work",
+            quantity: 1,
+            unitNet: "20.00",
+            taxBasisPoints: 1900,
+          },
+        ],
+      },
+    },
+  });
+  expect(created.status(), await created.text()).toBe(200);
+  const offer = (await created.json()) as OfferIdentity;
+  const endpoint = `${api}/studio/views/sales.offer.quick`;
+  const current = await page.request.get(endpoint);
+  expect(current.status()).toBe(200);
+  const { revision } = (await current.json()) as { revision: number };
+  const layout = salesOfferQuickStandardLayout("en");
+  const label = "Published quote customer";
+  const placement = [...walkStudioNodes(layout.nodes)].find(
+    ({ node }) =>
+      node.kind === "field" &&
+      node.fieldId === salesOfferStudioFieldIds.customerName,
+  )?.node;
+  if (!placement || placement.kind !== "field")
+    throw new Error("Missing registered Offer customer field");
+  placement.label = label;
+  const draft = await page.request.put(`${endpoint}/draft`, {
+    headers: origin(page),
+    data: { expectedRevision: revision, layout },
+  });
+  expect(draft.status(), await draft.text()).toBe(200);
+  const published = await page.request.post(`${endpoint}/publish`, {
+    headers: origin(page),
+    data: { expectedRevision: (await draft.json()).revision },
+  });
+  expect(published.status(), await published.text()).toBe(200);
+  const listWithSelection = `${offers}?quickOffer=${offer.id}`;
+  try {
+    await page.goto(listWithSelection);
+    await expect(quick(page).getByText(label, { exact: true })).toBeVisible();
+    for (const width of [320, 390, 760, 761, 2560]) {
+      await page.setViewportSize({ width, height: 960 });
+      await expect(
+        quick(page).getByRole("button", { name: "Release offer", exact: true }),
+      ).toBeVisible();
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width + 1);
+      if (width === 390 || width === 2560)
+        await page.screenshot({
+          path: testInfo.outputPath(`offer-quick-${width}.png`),
+          animations: "disabled",
+        });
+    }
+    const unchanged = await page.request.get(`${base}/${offer.id}`);
+    expect(await unchanged.json()).toMatchObject({
+      status: "draft",
+      orderId: null,
+    });
+  } finally {
+    const restored = await page.request.post(`${endpoint}/restore-standard`, {
+      headers: origin(page),
+      data: { expectedRevision: (await published.json()).revision },
+    });
+    expect(restored.status(), await restored.text()).toBe(200);
+  }
+  await page.goto(listWithSelection);
+  await expect(
+    quick(page).getByRole("button", { name: "Release offer", exact: true }),
+  ).toBeVisible();
+  await expect(quick(page).getByText(label, { exact: true })).toHaveCount(0);
+
+  const tableEndpoint = `${api}/studio/tables/sales.offers`;
+  const table = page.getByTestId("sales-offers-table");
+  const tableRevision = await page.request.get(tableEndpoint);
+  expect(tableRevision.status()).toBe(200);
+  const baseLayout = salesOfferListTable.standardLayout;
+  const tableDraft = await page.request.put(`${tableEndpoint}/draft`, {
+    headers: origin(page),
+    data: {
+      expectedRevision: (await tableRevision.json()).revision,
+      name: "Synthetic Offers publication",
+      layout: {
+        ...baseLayout,
+        columns: baseLayout.columns.map((column) =>
+          column.id === "validThrough" ? { ...column, visible: false } : column,
+        ),
+      },
+    },
+  });
+  expect(tableDraft.status(), await tableDraft.text()).toBe(200);
+  const tablePublished = await page.request.post(`${tableEndpoint}/publish`, {
+    headers: origin(page),
+    data: { expectedRevision: (await tableDraft.json()).revision },
+  });
+  expect(tablePublished.status(), await tablePublished.text()).toBe(200);
+  try {
+    await page.goto(offers);
+    await expect(
+      table.getByRole("columnheader", { name: "Offer", exact: true }),
+    ).toBeVisible();
+    await expect(
+      table.getByRole("columnheader", { name: "Valid through", exact: true }),
+    ).toHaveCount(0);
+  } finally {
+    const restored = await page.request.post(
+      `${tableEndpoint}/restore-standard`,
+      {
+        headers: origin(page),
+        data: { expectedRevision: (await tablePublished.json()).revision },
+      },
+    );
+    expect(restored.status(), await restored.text()).toBe(200);
+  }
+  await page.goto(offers);
+  await expect(
+    table.getByRole("columnheader", { name: "Valid through", exact: true }),
+  ).toBeVisible();
+  const profiles = `${api}/studio/profiles`;
+  const createdProfile = await page.request.post(profiles, {
+    headers: origin(page),
+    data: {
+      document: {
+        schemaVersion: 1,
+        name: "Synthetic Offer Editor Profile",
+        selectable: true,
+        views: [
+          {
+            viewKey: "sales.offer.detail",
+            kind: "form",
+            source: "configuration",
+            configuration: salesOfferDraftStandardLayout("en"),
+          },
+        ],
+      },
+    },
+  });
+  expect(createdProfile.status(), await createdProfile.text()).toBe(200);
+  const profile = (await createdProfile.json()) as {
+    id: string;
+    revision: number;
+  };
+  const publishProfile = await page.request.post(
+    `${profiles}/${profile.id}/publish`,
+    {
+      headers: origin(page),
+      data: { expectedRevision: profile.revision },
+    },
+  );
+  expect(publishProfile.status(), await publishProfile.text()).toBe(200);
+  try {
+    await page.goto(listWithSelection);
+    await quick(page)
+      .getByRole("link", { name: "Open offer", exact: true })
+      .click();
+    await full(page)
+      .getByRole("link", { name: "Edit draft", exact: true })
+      .click();
+    await form(page)
+      .getByLabel("Service / description", { exact: true })
+      .fill("Save before switching layout profile");
+    await form(page)
+      .getByRole("button", { name: "Layout profile", exact: true })
+      .click();
+    const picker = page.getByRole("dialog", {
+      name: "Layout profile",
+      exact: true,
+    });
+    await picker
+      .getByLabel("Available profiles", { exact: true })
+      .selectOption(profile.id);
+    await picker
+      .getByRole("button", { name: "Apply profile", exact: true })
+      .click();
+    const saving = postResponse(page, base);
+    await page
+      .getByRole("dialog", { name: "Unsaved changes" })
+      .getByRole("button", { name: "Save and continue", exact: true })
+      .click();
+    const saved = await saving;
+    expect(saved.status(), await saved.text()).toBe(200);
+    const next = (await saved.json()) as OfferIdentity;
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get("id"))
+      .toBe(next.id);
+    await expect(
+      full(page).getByText("Revision 2", { exact: true }).first(),
+    ).toBeVisible();
+  } finally {
+    const archived = await page.request.post(
+      `${profiles}/${profile.id}/archive`,
+      {
+        headers: origin(page),
+        data: { expectedRevision: (await publishProfile.json()).revision },
+      },
+    );
+    expect(archived.status(), await archived.text()).toBe(200);
+  }
+});

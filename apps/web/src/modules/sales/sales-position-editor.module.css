@@ -1,0 +1,81 @@
+.editor,
+.rows,
+.line,
+.fields,
+.field {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--gap-3, 0.875rem);
+  margin: 0;
+}
+
+.editor,
+.rows {
+  border: 0;
+  padding: 0;
+}
+
+.editor > legend,
+.line > legend {
+  margin-block-end: 0.5rem;
+  font-weight: 600;
+}
+
+.rows {
+  list-style: none;
+}
+
+.row {
+  min-inline-size: 0;
+}
+
+.line {
+  padding: var(--gap-3, 0.875rem);
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 0.75rem);
+}
+
+.line > legend {
+  padding-inline: 0.25rem;
+}
+
+.fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  align-items: start;
+}
+
+.field {
+  align-content: start;
+  gap: 0.25rem;
+}
+
+.feedback {
+  color: var(--danger);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.rowActions,
+.priceSource {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+
+.priceSource {
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+}
+
+@media (max-width: 760px) {
+  .editor button,
+  .field :is(input, select, textarea) {
+    min-block-size: 44px;
+  }
+
+  .field :is(input, select, textarea) {
+    font-size: 1rem;
+  }
+}

@@ -2,6 +2,12 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { authDb, db, scoped } from "../../../packages/db/src/index.ts";
 import { articleStudioView } from "../../../packages/studio/src/inventory.ts";
+import { salesOrderListTable } from "../../../packages/studio/src/sales-order-list.ts";
+import {
+  salesOrderDetailStudioView,
+  salesOrderQuickStudioView,
+  salesOrderStudioComponentIds,
+} from "../../../packages/studio/src/sales-order-record.ts";
 import { articleListTable } from "../../../packages/studio/src/table-references.ts";
 import {
   studioProfileDocumentSchema,
@@ -134,6 +140,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         ORBIT_STUDIO_PROFILES: "true",
         ORBIT_STUDIO_ARTICLE: "true",
         ORBIT_STUDIO_TABLES: "true",
+        ORBIT_STUDIO_SALES_WORKSPACES: "true",
+        ORBIT_SALES: "true",
+        ORBIT_FINANCE: "true",
         ORBIT_INVENTORY: "true",
         ORBIT_MODULES: "true",
         ORBIT_MODULE_ROLES: "true",
@@ -201,6 +210,218 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         where: { id: { in: [...actors.values()].map(({ id }) => id) } },
       });
       vi.unstubAllEnvs();
+    });
+
+    it("offers and creates authorized Orders starters as unassigned drafts", async () => {
+      const current = await project();
+      const sibling = await project();
+      const foreign = await project(externalId);
+      await scoped(current.workspaceId, current.id, (tx) =>
+        tx.projectModule.createMany({
+          data: ["sales", "finance"].map((moduleId) => ({
+            workspaceId: current.workspaceId,
+            projectId: current.id,
+            moduleId,
+            moduleVersion: "1.0.0",
+            enabled: true,
+          })),
+        }),
+      );
+      const read = (target: Project = current, actor: Actor = "owner") =>
+        call(target, profilesPath, "GET", undefined, actor);
+      const create = (
+        reference: "sales" | "warehouse" | "accounting",
+        target: Project = current,
+        actor: Actor = "owner",
+      ) =>
+        call(
+          target,
+          profilesPath,
+          "POST",
+          { reference, locale: actor === "manager" ? "de" : "en" },
+          actor,
+        );
+      const tableActive = (target: Project = current, actor: Actor = "owner") =>
+        call(
+          target,
+          `/studio/tables/${salesOrderListTable.id}/active`,
+          "GET",
+          undefined,
+          actor,
+        );
+      const quickActive = `/studio/views/${salesOrderQuickStudioView.key}/active`;
+      expect(await response(read())).toMatchObject({
+        profiles: [],
+        references: [
+          { key: "sales", label: { en: "Orders · Sales" } },
+          { key: "warehouse", label: { en: "Orders · Warehouse and shipping" } },
+          { key: "accounting", label: { en: "Orders · Accounting" } },
+        ],
+      });
+      expect(await response(read(sibling))).not.toHaveProperty("references");
+      await response(
+        create("sales", sibling),
+        400,
+        "STUDIO_PROFILE_VIEW_UNAVAILABLE",
+      );
+      await response(read(foreign), 404, "NOT_FOUND");
+      await response(create("warehouse", current, "editor"), 403, "FORBIDDEN");
+      const sales = await response(create("sales"));
+      const warehouse = await response(create("warehouse"));
+      const accounting = await response(create("accounting"));
+      for (const draft of [sales, warehouse, accounting]) {
+        expect(draft).toMatchObject({
+          origin: "project",
+          revision: 1,
+          published: null,
+          draft: {
+            document: {
+              defaultForProject: false,
+              selectable: false,
+              assignments: { userIds: [], roles: [] },
+              views: [
+                { viewKey: salesOrderListTable.viewKey, kind: "table" },
+                { viewKey: salesOrderQuickStudioView.key, kind: "form" },
+                { viewKey: salesOrderDetailStudioView.key, kind: "form" },
+              ],
+            },
+          },
+        });
+      }
+      expect(JSON.stringify(accounting.draft.document)).toContain(
+        salesOrderStudioComponentIds.payments,
+      );
+      expect(
+        accounting.draft.document.views[0].configuration.columns,
+      ).toContainEqual(
+        expect.objectContaining({ id: "paymentStatus", visible: true }),
+      );
+      expect(await response(tableActive())).toMatchObject({
+        profile: { level: "standard" },
+      });
+      await response(publication(current, warehouse.id, warehouse.revision));
+      expect(await response(tableActive(current, "editor"))).toMatchObject({
+        profile: { level: "standard" },
+      });
+      const assigned = await response(
+        call(current, `${profilesPath}/${warehouse.id}/draft`, "PUT", {
+          expectedRevision: 2,
+          document: {
+            ...warehouse.draft.document,
+            assignments: {
+              userIds: [],
+              roles: [{ module: "sales", role: "editor" }],
+            },
+          },
+        }),
+      );
+      await response(publication(current, warehouse.id, assigned.revision));
+      expect(await response(tableActive(current, "editor"))).toMatchObject({
+        profile: { profileId: warehouse.id, level: "role" },
+        layout: { sorting: [{ id: "createdAt", direction: "asc" }] },
+      });
+      expect(
+        await response(call(current, quickActive, "GET", undefined, "editor")),
+      ).toMatchObject({
+        profile: { profileId: warehouse.id, level: "role" },
+      });
+      expect(await response(tableActive())).toMatchObject({
+        profile: { level: "standard" },
+      });
+
+      const setEnabled = (moduleId: "sales" | "finance", enabled: boolean) =>
+        scoped(current.workspaceId, current.id, (tx) =>
+          tx.projectModule.updateMany({
+            where: {
+              workspaceId: current.workspaceId,
+              projectId: current.id,
+              moduleId,
+            },
+            data: { enabled },
+          }),
+        );
+      await setEnabled("finance", false);
+      expect(await response(read(current, "manager"))).toHaveProperty("references");
+      const limited = await response(create("accounting", current, "manager"));
+      expect(limited.draft.document.name).toBe("Aufträge · Buchhaltung");
+      expect(limited.draft.document.views).toHaveLength(3);
+      expect(JSON.stringify(limited.draft.document)).not.toContain("paymentStatus");
+      expect(JSON.stringify(limited.draft.document)).not.toContain(
+        salesOrderStudioComponentIds.payments,
+      );
+      await response(
+        call(
+          current,
+          `${profilesPath}/${accounting.id}/publish`,
+          "POST",
+          { expectedRevision: 1 },
+          "manager",
+        ),
+        400,
+        "STUDIO_LAYOUT_INVALID",
+      );
+      expect(
+        await response(call(current, `${profilesPath}/${accounting.id}`)),
+      ).toMatchObject({ revision: 1, published: null });
+      await response(
+        call(
+          current,
+          `${profilesPath}/${limited.id}/publish`,
+          "POST",
+          { expectedRevision: 1 },
+          "manager",
+        ),
+      );
+
+      await setEnabled("finance", true);
+      await authDb.projectMemberModuleRole.create({
+        data: {
+          workspaceId: current.workspaceId,
+          projectId: current.id,
+          userId: actors.get("editor")!.id,
+          moduleId: "finance",
+          role: "viewer",
+        },
+      });
+      const financeAssigned = await response(
+        call(current, `${profilesPath}/${accounting.id}/draft`, "PUT", {
+          expectedRevision: 1,
+          document: {
+            ...accounting.draft.document,
+            assignments: { userIds: [actors.get("editor")!.id], roles: [] },
+          },
+        }),
+      );
+      await response(publication(current, accounting.id, financeAssigned.revision));
+      const selected = await response(tableActive(current, "editor"));
+      expect(selected.profile).toMatchObject({ level: "user", profileId: accounting.id });
+      expect(selected.definition.columns).not.toContainEqual(
+        expect.objectContaining({ id: "paymentStatus" }),
+      );
+      expect(selected.layout.columns).not.toContainEqual(
+        expect.objectContaining({ id: "paymentStatus" }),
+      );
+
+      await setEnabled("sales", false);
+      expect(await response(read(current, "manager"))).not.toHaveProperty(
+        "references",
+      );
+      await response(
+        create("accounting", current, "manager"),
+        400,
+        "STUDIO_PROFILE_VIEW_UNAVAILABLE",
+      );
+      await response(
+        call(
+          current,
+          `${profilesPath}/${sales.id}/publish`,
+          "POST",
+          { expectedRevision: 1 },
+          "manager",
+        ),
+        400,
+        "STUDIO_PROFILE_VIEW_UNAVAILABLE",
+      );
     });
 
     it("keeps an existing profile available after the designer entitlement is lost", async () => {

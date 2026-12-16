@@ -1,0 +1,117 @@
+.contextFilters {
+  display: grid;
+  min-width: 0;
+  gap: var(--gap-3, 0.875rem);
+}
+
+.facets,
+.desktopFacets,
+.mobileFacets {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.desktopFacets h2 {
+  margin: 0;
+  font-size: 0.875rem;
+  padding-inline: 8px;
+}
+
+.desktopFacets button {
+  justify-content: space-between;
+  text-align: start;
+  white-space: normal;
+  width: 100%;
+}
+
+.desktopFacets button span {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+}
+
+.mobileFacets {
+  display: none;
+}
+
+.search,
+.actions,
+.pager,
+.pageButtons,
+.pageSize {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.search label {
+  flex: 1 1 13rem;
+  min-width: 0;
+  max-width: 30rem;
+}
+
+.actions:empty {
+  display: none;
+}
+
+.pager {
+  justify-content: space-between;
+}
+
+.pager > span {
+  font-variant-numeric: tabular-nums;
+}
+
+.pageSize select {
+  inline-size: auto;
+}
+
+.table {
+  min-width: 0;
+}
+
+/* The shared table's configured width still defines the scrollable minimum.
+   Pinned layouts keep exact widths so their sticky offsets remain aligned. */
+.table table:not(:has([data-studio-pin])) {
+  min-inline-size: 100% !important;
+}
+
+.table :global(.row-button) {
+  color: var(--primary);
+  overflow-wrap: anywhere;
+}
+
+.rowCheck {
+  display: inline-flex;
+  min-inline-size: 32px;
+  min-block-size: 32px;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.rowCheck input {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+@media (max-width: 760px) {
+  .desktopFacets {
+    display: none;
+  }
+
+  .mobileFacets {
+    display: grid;
+  }
+
+  .mobileFacets select,
+  .newOrder,
+  .openOrder,
+  .table :global(.row-button),
+  .rowCheck,
+  .pageButtons button {
+    min-block-size: 44px;
+  }
+}

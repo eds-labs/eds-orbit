@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { useResource } from "@/lib/api";
 import { formText as t, formNumber as n } from "@/platform/ui/action-form";
+import type { output } from "zod";
+import type { saleTransportContext } from "../../../../../packages/schemas/src/customer-shipping";
 import type { ProductOperationAssessment } from "../../../../../packages/schemas/src/inventory-regulatory";
 import type { Destination } from "./offer-draft";
 import type { Localize } from "./offer-suggestions";
@@ -15,16 +17,25 @@ export function destinationFromForm(form: FormData) {
   if (!country && !kind) return undefined;
   return { kind, country };
 }
+export type DestinationDraft = {
+  kind: Destination["kind"] | "";
+  country: string;
+};
+
 export function DestinationFields({
   L,
   initial,
   required,
   title,
+  value,
+  onChange,
 }: {
   L: Localize;
   initial?: Destination | null;
   required?: boolean;
   title?: string;
+  value?: DestinationDraft;
+  onChange?: (destination: DestinationDraft) => void;
 }) {
   const descriptions = {
     delivery: L("Versand / Lieferung", "Shipping / delivery"),
@@ -39,7 +50,19 @@ export function DestinationFields({
         <select
           className="input"
           name="destinationKind"
-          defaultValue={initial?.kind ?? ""}
+          value={value?.kind}
+          defaultValue={value ? undefined : (initial?.kind ?? "")}
+          onChange={
+            value && onChange
+              ? (event) => {
+                  const kind =
+                    kinds.find(
+                      (candidate) => candidate === event.currentTarget.value,
+                    ) ?? "";
+                  onChange({ ...value, kind });
+                }
+              : undefined
+          }
           required={required}
         >
           <option value="">{L("Noch offen", "Not yet specified")}</option>
@@ -54,7 +77,14 @@ export function DestinationFields({
         {L("Bestimmungsland (ISO-Code)", "Destination country (ISO code)")}
         <Input
           name="destinationCountry"
-          defaultValue={initial?.country}
+          value={value?.country}
+          defaultValue={value ? undefined : initial?.country}
+          onChange={
+            value && onChange
+              ? (event) =>
+                  onChange({ ...value, country: event.currentTarget.value })
+              : undefined
+          }
           minLength={2}
           maxLength={2}
           required={required}
@@ -93,16 +123,26 @@ export function saleTransportFromForm(form: FormData) {
   };
 }
 
-export function SaleTransportFields({ L }: { L: Localize }) {
+export function SaleTransportFields({
+  L,
+  initial,
+}: {
+  L: Localize;
+  initial?: output<typeof saleTransportContext>;
+}) {
   return (
-    <details>
+    <details open={initial ? true : undefined}>
       <summary>
         {L("Tatsächliche Transportangaben", "Actual transport details")}
       </summary>
       <div className="work-stack">
         <label>
           {L("Verkehrsträger", "Transport mode")}
-          <select className="input" name="transitMode" defaultValue="">
+          <select
+            className="input"
+            name="transitMode"
+            defaultValue={initial?.mode ?? ""}
+          >
             <option value="">{L("Noch offen", "Not yet specified")}</option>
             <option value="road">{L("Straße", "Road")}</option>
             <option value="rail">{L("Schiene", "Rail")}</option>
@@ -115,19 +155,23 @@ export function SaleTransportFields({ L }: { L: Localize }) {
         </label>
         <label>
           {L("Versanddienstleister (Kennung)", "Carrier (identifier)")}
-          <Input name="transitCarrier" />
+          <Input name="transitCarrier" defaultValue={initial?.carrier} />
         </label>
         <label>
           {L("Versandservice", "Carrier service")}
-          <Input name="transitService" />
+          <Input name="transitService" defaultValue={initial?.service} />
         </label>
         <label>
           {L("Verpackung", "Packaging")}
-          <Input name="transitPackaging" />
+          <Input name="transitPackaging" defaultValue={initial?.packaging} />
         </label>
         <label>
           {L("Zustand", "Condition")}
-          <select className="input" name="transitCondition" defaultValue="">
+          <select
+            className="input"
+            name="transitCondition"
+            defaultValue={initial?.condition ?? ""}
+          >
             <option value="">{L("Noch offen", "Not yet specified")}</option>
             <option value="normal">{L("Unbeschädigt", "Undamaged")}</option>
             <option value="damaged">{L("Beschädigt", "Damaged")}</option>
@@ -136,19 +180,39 @@ export function SaleTransportFields({ L }: { L: Localize }) {
         </label>
         <label>
           {L("Paketmasse in g", "Parcel weight in g")}
-          <Input name="transitWeight" type="number" min={1} />
+          <Input
+            name="transitWeight"
+            defaultValue={initial?.weightGrams}
+            type="number"
+            min={1}
+          />
         </label>
         <label>
           {L("Paketlänge in mm", "Parcel length in mm")}
-          <Input name="transitLength" type="number" min={1} />
+          <Input
+            name="transitLength"
+            defaultValue={initial?.lengthMm}
+            type="number"
+            min={1}
+          />
         </label>
         <label>
           {L("Paketbreite in mm", "Parcel width in mm")}
-          <Input name="transitWidth" type="number" min={1} />
+          <Input
+            name="transitWidth"
+            defaultValue={initial?.widthMm}
+            type="number"
+            min={1}
+          />
         </label>
         <label>
           {L("Pakethöhe in mm", "Parcel height in mm")}
-          <Input name="transitHeight" type="number" min={1} />
+          <Input
+            name="transitHeight"
+            defaultValue={initial?.heightMm}
+            type="number"
+            min={1}
+          />
         </label>
       </div>
     </details>

@@ -38,14 +38,20 @@ export type ChatExtension = {
   busy?(conversation: Record<string, any>): boolean;
 };
 
+export type ActionRequestRendererProps = {
+  item: Record<string, any>;
+  de: boolean;
+  pending: boolean;
+  decide(
+    decision: "approve" | "reject",
+    imageRightsConsent?: boolean,
+    reason?: string,
+  ): void;
+};
+
 /** An owner's decision on one action request, as the inbox renders it. */
 export type ActionRequestRenderer = {
   /** False to fall back to the generic request view. */
   accepts(item: Record<string, any>): boolean;
-  component: ComponentType<{
-    item: Record<string, any>;
-    de: boolean;
-    pending: boolean;
-    decide(decision: "approve" | "reject", imageRightsConsent?: boolean): void;
-  }>;
+  component: ComponentType<ActionRequestRendererProps>;
 };

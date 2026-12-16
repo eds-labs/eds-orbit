@@ -1,12 +1,17 @@
 import { postIssuedDocument } from "../src/modules/finance/contract.ts";
 import {
+  fulfilmentReference,
   handoffIssuedInvoice,
   listFulfilments,
+  shipmentRegulatoryItems,
 } from "../src/modules/sales/contract.ts";
 import { createCounterparty } from "../src/modules/crm/contract.ts";
+import { listSalesOrders } from "../src/modules/sales/order-list.ts";
+import { listPartnerHistory } from "../src/modules/sales/partner-history.ts";
+import { readSalesRecord } from "../src/modules/sales/record.ts";
 import { changePartnerMaster } from "../src/modules/crm/partner-master.ts";
 import { reconcilePaymentNotice } from "../src/modules/finance/payment-notices.ts";
-import { randomUUID, randomBytes } from "node:crypto";
+import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { extractDocument } from "../../../packages/knowledge/src/extract.ts";
 import { beforeAll, afterAll, describe, it, expect } from "vitest";
 import {
@@ -16,6 +21,7 @@ import {
   type DbTx,
 } from "../../../packages/db/src/index.ts";
 import type { Scope } from "../../../packages/schemas/src/index.ts";
+import { salesInvoiceListView } from "../../../packages/schemas/src/sales-invoice-list.ts";
 import { makeAuth } from "../src/auth.ts";
 import { buildServer } from "../src/server.ts";
 import { CLIENT_IP_HEADER } from "../src/client-ip.ts";
@@ -309,6 +315,439 @@ describe.skipIf(!enabled)(
       });
       await closeDatabase();
     });
+    it("keeps F02 packaging commercial through Sales and posts only exact base pieces", async () => {
+      const api = async (
+        method: "GET" | "POST" | "PATCH",
+        path: string,
+        payload?: object,
+      ) => {
+        const response = await call("owner", method, path, payload);
+        expect(response.statusCode, response.body).toBe(200);
+        return response.json();
+      };
+      const f02IssuerId = await run(async (tx, s) => {
+        const current = await tx.projectCompanyData.findFirstOrThrow({
+          where: { projectId },
+        });
+        const german = await saveCompanyData(tx, s, {
+          version: current.version,
+          profile: {
+            ...emptyCompanyProfile,
+            legalName: "Synthetic F02 DE issuer",
+            legalForm: "GmbH",
+            address: {
+              ...emptyCompanyProfile.address,
+              street: "1 Musterstrasse",
+              postalCode: "10115",
+              city: "Berlin",
+              country: "DE",
+            },
+            taxNumber: "SYNTHETIC-F02",
+          },
+        });
+        const issuer = await sales.releaseIssuer(tx, s, {
+          profileVersion: german.version,
+          confirmed: true,
+          fields: ["legalName", "legalForm", "address", "taxNumber"],
+        });
+        await saveCompanyData(tx, s, { version: german.version, profile });
+        return issuer.id;
+      });
+      const article = await api("POST", "/inventory/articles", {
+        sku: randomUUID(),
+        name: "F02 packable article",
+        baseUnitCode: "piece",
+        location: "F02 shelf",
+        activate: true,
+      });
+      const articlePath = `/inventory/articles/${article.id}`;
+      const carton = (numerator: string) => ({
+        unitCode: "carton",
+        roles: ["sale", "packaging"],
+        numerator,
+        denominator: "1",
+      });
+      const configured = await api("PATCH", articlePath, {
+        version: article.version,
+        units: [carton("10")],
+      });
+      const item = await run(async (tx, s) => {
+        const row = await tx.financeStockItem.findFirstOrThrow({
+          where: { projectId, articleId: article.id },
+        });
+        await sales.moveStock(tx, s, row.id, {
+          externalKey: randomUUID(),
+          kind: "receipt",
+          delta: 30,
+          reason: "Synthetic F02 receipt",
+        });
+        return row;
+      });
+      const line = {
+        id: randomUUID(),
+        itemId: item.id,
+        unitCode: "carton",
+        quantity: "1.50",
+        unitNet: "100.00",
+        taxBasisPoints: 1900,
+      };
+      const frozenUnit = {
+        unitCode: "carton",
+        baseUnitCode: "piece",
+        numerator: "10",
+        denominator: "1",
+        baseQuantity: 15,
+      };
+      const totals = (quantity: string, offerId?: string) => ({
+        currency: "EUR",
+        offerId,
+        lines: [{ ...line, quantity }],
+      });
+      const base = "/finance/sales";
+      expect(
+        await api("POST", base + "/line-totals", totals("1.50")),
+      ).toMatchObject({
+        lines: [{ net: "150.00", unitSnapshot: frozenUnit }],
+        totals: { net: "150.00", tax: "28.50", gross: "178.50" },
+      });
+      const offerInput = (quantity: string) => ({
+        companyId,
+        externalKey: randomUUID(),
+        revision: 1,
+        snapshot: {
+          businessType: "B2B",
+          currency: "EUR",
+          recipient: {
+            name: "Synthetic F02 buyer",
+            address: "2 Musterstrasse, 10115 Berlin",
+            country: "DE",
+          },
+          lines: [{ ...line, quantity, categoryId }],
+        },
+      });
+      for (const [path, data] of [
+        [base + "/line-totals", totals("0.15")],
+        [base + "/offers", offerInput("0.15")],
+      ] as const) {
+        const rejected = await call("owner", "POST", path, data);
+        expect(rejected.statusCode, rejected.body).toBe(422);
+        expect(rejected.json()).toMatchObject({
+          error: { code: "NONREPRESENTABLE_INTEGER_BASE_QUANTITY" },
+        });
+      }
+      const source = offerInput("1.50");
+      const offer = await api("POST", base + "/offers", source);
+      expect(offer.snapshot.lines[0]).toMatchObject({
+        quantity: "1.5",
+        unit: "carton",
+        unitSnapshot: frozenUnit,
+      });
+      await api("PATCH", articlePath, {
+        version: configured.version,
+        units: [carton("20")],
+      });
+      expect(
+        await api("POST", base + "/line-totals", totals("1.5", offer.id)),
+      ).toMatchObject({
+        lines: [{ net: "150.00", unitSnapshot: frozenUnit }],
+      });
+      const offerPath = `${base}/offers/${offer.id}`;
+      await api("POST", offerPath + "/accept");
+      const order = await api("POST", offerPath + "/order");
+      const orderPath = `${base}/orders/${order.id}`;
+      const lineId = order.lines[0].id;
+      expect(order.lines[0]).toMatchObject({
+        quantity: "1.5",
+        unitSnapshot: frozenUnit,
+      });
+      const reserve = (quantity: string, externalKey: string) => ({
+        externalKey,
+        lines: [{ lineId, quantity }],
+      });
+      const reservationKey = randomUUID();
+      await api(
+        "POST",
+        orderPath + "/reserve",
+        reserve("1.50", reservationKey),
+      );
+      await api("POST", orderPath + "/reserve", reserve("1.5", reservationKey));
+      const invalid = await call("owner", "POST", orderPath + "/deliver", {
+        ...reserve("0.15", randomUUID()),
+        deliveredOn: "2026-11-30",
+      });
+      expect(invalid.statusCode, invalid.body).toBe(422);
+      expect(invalid.json()).toMatchObject({
+        error: { code: "NONREPRESENTABLE_INTEGER_BASE_QUANTITY" },
+      });
+      const deliver = (quantity: string, externalKey: string) =>
+        api("POST", orderPath + "/deliver", {
+          ...reserve(quantity, externalKey),
+          deliveredOn: "2026-11-30",
+        });
+      const deliveryKey = randomUUID();
+      const first = await deliver("0.50", deliveryKey);
+      expect((await deliver("0.5", deliveryKey)).id).toBe(first.id);
+      expect(first.lines).toEqual([{ lineId, quantity: "0.5" }]);
+      await run(async (tx, s) => {
+        expect(await fulfilmentReference(tx, s, first.id)).toMatchObject({
+          shippable: [{ lineId, quantity: 5 }],
+        });
+        expect(
+          await shipmentRegulatoryItems(tx, s, first.id, [
+            { lineId, quantity: 5 },
+          ]),
+        ).toMatchObject({
+          items: [{ articleId: article.id, quantity: "5", unit: "piece" }],
+        });
+      });
+      expect((await api("GET", orderPath)).lines[0]).toMatchObject({
+        quantity: "1.5",
+        delivered: "0.5",
+        reserved: 1,
+        outstanding: 1,
+      });
+      expect(
+        await run((tx) =>
+          tx.financeStockItem.findUniqueOrThrow({ where: { id: item.id } }),
+        ),
+      ).toMatchObject({ onHand: 25, reserved: 10 });
+      const issue = (deliveryId: string) =>
+        api("POST", `${base}/deliveries/${deliveryId}/issue`, {
+          issuerReleaseId: f02IssuerId,
+          issueDate: "2026-11-30",
+          dueDate: "2026-12-30",
+          confirmed: true,
+        });
+      const firstInvoice = await issue(first.id);
+      expect((await issue(first.id)).id).toBe(firstInvoice.id);
+      expect(firstInvoice.snapshot).toMatchObject({
+        currency: "EUR",
+        issuer: { address: { country: "DE" } },
+        recipient: { country: "DE" },
+        total: "59.50",
+        lines: [
+          {
+            lineId,
+            quantity: "0.5",
+            unitCode: "carton",
+            amount: "50.00",
+            tax: "9.50",
+            unitSnapshot: { ...frozenUnit, baseQuantity: 5 },
+          },
+        ],
+      });
+      expect(firstInvoice.invoiceId).toBeTruthy();
+      const pdf = await call(
+        "owner",
+        "GET",
+        `${base}/invoices/${firstInvoice.id}/pdf`,
+      );
+      expect(pdf.statusCode, pdf.body).toBe(200);
+      expect(pdf.body).toContain("0.5 carton x 100.00");
+      const second = await deliver("1", randomUUID());
+      const secondInvoice = await issue(second.id);
+      expect(secondInvoice.snapshot).toMatchObject({
+        total: "119.00",
+        lines: [
+          {
+            quantity: 1,
+            amount: "100.00",
+            tax: "19.00",
+            unitSnapshot: { ...frozenUnit, baseQuantity: 10 },
+          },
+        ],
+      });
+      expect((await api("GET", orderPath)).lines[0]).toMatchObject({
+        delivered: "1.5",
+        reserved: 0,
+        outstanding: 0,
+      });
+      expect(
+        await run((tx) =>
+          tx.financeStockItem.findUniqueOrThrow({ where: { id: item.id } }),
+        ),
+      ).toMatchObject({ onHand: 15, reserved: 0 });
+      const movements = await run((tx) =>
+        tx.financeStockMovement.findMany({
+          where: { itemId: item.id },
+          select: { delta: true, reservedDelta: true },
+        }),
+      );
+      expect(movements).toHaveLength(4);
+      expect(movements).toEqual(
+        expect.arrayContaining([
+          { delta: 30, reservedDelta: 0 },
+          { delta: 0, reservedDelta: 15 },
+          { delta: -5, reservedDelta: -5 },
+          { delta: -10, reservedDelta: -10 },
+        ]),
+      );
+    });
+
+    it("invoices 1.5 service hours without inventory or a reservation", async () => {
+      const created = await run(async (tx, s) => {
+        const offer = await sales.createOffer(tx, s, {
+          companyId,
+          externalKey: randomUUID(),
+          revision: 1,
+          snapshot: {
+            businessType: "B2B",
+            currency: "EUR",
+            recipient: {
+              name: "Synthetic buyer",
+              address: "2 Test Road",
+              country: "US",
+            },
+            lines: [
+              {
+                description: "Synthetic consulting",
+                unitCode: "h",
+                quantity: "1.5",
+                unitNet: "80.00",
+                taxBasisPoints: 1900,
+                categoryId,
+              },
+            ],
+          },
+        });
+        await sales.acceptOffer(tx, s, offer.id);
+        return sales.createOrder(tx, s, offer.id);
+      });
+      const line = created.lines[0]!;
+      expect(line).toMatchObject({
+        itemId: null,
+        quantity: "1.5",
+        reserved: 0,
+        unitSnapshot: {
+          unitCode: "h",
+          baseUnitCode: "h",
+          numerator: "1",
+          denominator: "1",
+          baseQuantity: null,
+        },
+      });
+      const complete = await run((tx, s) =>
+        sales.deliver(tx, s, created.id, {
+          externalKey: randomUUID(),
+          deliveredOn: "2026-11-30",
+          lines: [{ lineId: line.id, quantity: "1.5" }],
+        }),
+      );
+      expect(complete.lines).toEqual([{ lineId: line.id, quantity: "1.5" }]);
+      const invoice = await run((tx, s) =>
+        sales.issueDelivery(tx, s, complete.id, {
+          issuerReleaseId: issuerId,
+          issueDate: "2026-11-30",
+          dueDate: "2026-12-30",
+          confirmed: true,
+        }),
+      );
+      expect(invoice.finance).toMatchObject({ totalMicros: 142_800_000n });
+      expect(invoice.snapshot).toMatchObject({
+        total: "142.80",
+        lines: [
+          {
+            quantity: "1.5",
+            unitCode: "h",
+            amount: "120.00",
+            tax: "22.80",
+            unitSnapshot: { baseQuantity: null },
+          },
+        ],
+      });
+    });
+
+    it("issues zero-rounded fractional lines without creating a zero receivable", async () => {
+      await run(async (tx, s) => {
+        const offer = await sales.createOffer(tx, s, {
+          companyId,
+          externalKey: randomUUID(),
+          revision: 1,
+          snapshot: {
+            businessType: "B2B",
+            currency: "EUR",
+            recipient: {
+              name: "Synthetic buyer",
+              address: "2 Test Road",
+              country: "US",
+            },
+            lines: [
+              {
+                description: "Small service unit",
+                unitCode: "h",
+                quantity: "0.2",
+                unitNet: "0.01",
+                taxBasisPoints: 1900,
+              },
+              {
+                description: "Main service unit",
+                unitCode: "h",
+                quantity: 1,
+                unitNet: "1.00",
+                taxBasisPoints: 0,
+                categoryId,
+              },
+            ],
+          },
+        });
+        await sales.acceptOffer(tx, s, offer.id);
+        const order = await sales.createOrder(tx, s, offer.id);
+        const [small, main] = order.lines;
+        const complete = async (includeMain: boolean) => {
+          const delivery = await sales.deliver(tx, s, order.id, {
+            externalKey: randomUUID(),
+            deliveredOn: "2026-11-30",
+            lines: [
+              { lineId: small!.id, quantity: "0.1" },
+              ...(includeMain ? [{ lineId: main!.id, quantity: 1 }] : []),
+            ],
+          });
+          return sales.issueDelivery(tx, s, delivery.id, {
+            issuerReleaseId: issuerId,
+            issueDate: "2026-11-30",
+            dueDate: "2026-12-30",
+            confirmed: true,
+          });
+        };
+        const zero = await complete(false);
+        expect(zero).toMatchObject({
+          invoiceId: null,
+          finance: null,
+          accountingStatus: "not_required",
+          snapshot: {
+            total: "0.00",
+            lines: [{ quantity: "0.1", amount: "0.00", tax: "0.00" }],
+          },
+        });
+        const paymentState = async () => {
+          const orders = await listSalesOrders(tx, s, { q: order.externalKey });
+          return orders.items.find(({ id }) => id === order.id)?.paymentStatus;
+        };
+        expect(await paymentState()).toBe("not_required");
+        expect((await readSalesRecord(tx, s, "invoice", zero.id)).settlement).toEqual({
+          status: "not_required",
+          canRecordPayment: false,
+        });
+        const mixed = await complete(true);
+        expect(mixed.accountingStatus).toBe("posted");
+        expect(await paymentState()).toBe("open");
+        expect(mixed.finance).toMatchObject({ totalMicros: 1_000_000n });
+        expect(mixed.finance!.lines).toHaveLength(1);
+        expect(mixed.snapshot).toMatchObject({
+          total: "1.00",
+          lines: [
+            { quantity: "0.1", amount: "0.00" },
+            { quantity: 1, amount: "1.00" },
+          ],
+        });
+        expect(
+          await tx.financeDocumentHandoff.count({
+            where: { sourceDocumentId: zero.id },
+          }),
+        ).toBe(0);
+      });
+    });
+
     async function order(
       currency: "EUR" | "USD" = "EUR",
       businessType: "B2B" | "B2C" = "B2B",
@@ -471,6 +910,41 @@ describe.skipIf(!enabled)(
         );
         expect(response.statusCode).toBe(200);
         expect(response.rawPayload.subarray(0, 8).toString()).toBe("%PDF-1.4");
+        const replay = await run((tx, s) =>
+          sales.issueDelivery(tx, s, delivery.id, input),
+        );
+        expect(replay.number).toBe(result[0].number);
+        expect(replay.invoiceId).toBe(result[0].invoiceId);
+        expect(replay.sha256).toBe(
+          createHash("sha256").update(response.rawPayload).digest("hex"),
+        );
+        expect(JSON.stringify(replay.snapshot)).toBe(snapshot);
+        const record = await call(
+          "owner",
+          "GET",
+          `/finance/sales/records/invoice/${replay.id}`,
+        );
+        expect(record.statusCode, record.body).toBe(200);
+        expect(record.json()).toMatchObject({
+          reference: replay.number,
+          customerName: "Synthetic customer",
+          source: { kind: "delivery", id: delivery.id },
+          invoiceSourceState: "verified",
+          invoiceAllocations: [
+            {
+              invoiceLineId: line.id,
+              orderId: o.id,
+              orderLineId: line.id,
+              deliveryId: delivery.id,
+              orderRevision: delivery.orderRevision,
+              quantity: 3,
+              amount: (replay.snapshot as any).lines[0].amount,
+              tax: (replay.snapshot as any).lines[0].tax,
+            },
+          ],
+          lines: [{ id: line.id, position: 1 }],
+        });
+
         await expect(
           run((tx) =>
             tx.financeIssuedInvoice.update({
@@ -481,6 +955,323 @@ describe.skipIf(!enabled)(
         ).rejects.toThrow();
       },
     );
+    async function finishDelivery(sale: Awaited<ReturnType<typeof order>>) {
+      const line = sale.lines[0]!;
+      await run((tx, s) =>
+        sales.reserve(tx, s, sale.id, {
+          externalKey: randomUUID(),
+          lines: [{ lineId: line.id, quantity: line.outstanding }],
+        }),
+      );
+      return run((tx, s) =>
+        sales.deliver(tx, s, sale.id, {
+          externalKey: randomUUID(),
+          deliveredOn: "2026-12-01",
+          lines: [{ lineId: line.id, quantity: line.outstanding }],
+        }),
+      );
+    }
+    it("reads a source-linked partial invoice across orders without turning it into a legacy full invoice", async () => {
+      const firstOrder = await order("EUR", "B2B", 2, 2);
+      const secondOrder = await order("EUR", "B2B", 2, 2);
+      const first = await finishDelivery(firstOrder);
+      const second = await finishDelivery(secondOrder);
+      const positionId = randomUUID();
+      const invoiceId = randomUUID();
+      const pdf = Buffer.from(
+        "%PDF-1.4\nSynthetic retained allocation fixture\n",
+      );
+      const sha256 = createHash("sha256").update(pdf).digest("hex");
+      const sourceUnit = firstOrder.lines[0]!.unitSnapshot?.unitCode ?? null;
+      const number = "INV-PARTIAL-SOURCE-" + randomUUID();
+      const snapshot = {
+        number,
+        currency: "EUR",
+        recipient: { name: "Synthetic customer" },
+        issueDate: "2026-12-01",
+        dueDate: "2026-12-31",
+        total: "238.00",
+        lines: [
+          {
+            positionId,
+            description: "Two source positions",
+            quantity: 2,
+            unitNet: "100.00",
+            taxBasisPoints: 1900,
+            ...(sourceUnit ? { unitCode: sourceUnit } : {}),
+            amount: "200.00",
+            tax: "38.00",
+            categoryId: null,
+          },
+        ],
+      };
+      await run(async (tx) => {
+        await tx.financeIssuedInvoice.create({
+          data: {
+            workspaceId,
+            projectId,
+            id: invoiceId,
+            issuerReleaseId: issuerId,
+            deliveryId: null,
+            number,
+            snapshot,
+            pdf,
+            sha256,
+          },
+        });
+        await tx.salesInvoiceAllocation.createMany({
+          data: (
+            [
+              [firstOrder, first],
+              [secondOrder, second],
+            ] as const
+          ).map(([sale, delivery]) => ({
+            workspaceId,
+            projectId,
+            invoiceId,
+            invoiceLineId: positionId,
+            orderId: sale.id,
+            orderLineId: sale.lines[0]!.id,
+            deliveryId: delivery.id,
+            orderRevision: delivery.orderRevision,
+            quantity: "1",
+            unitCode: sourceUnit,
+            amount: "100.00",
+            tax: "19.00",
+          })),
+        });
+      });
+      const invoicePath = `/finance/sales/records/invoice/${invoiceId}`;
+      const invoice = await call("owner", "GET", invoicePath);
+      expect(invoice.statusCode, invoice.body).toBe(200);
+      expect(invoice.json()).toMatchObject({
+        reference: number,
+        invoiceSourceState: "verified",
+        lines: [{ id: positionId, position: 1, quantity: 2 }],
+      });
+      expect(invoice.json().source).toBeUndefined();
+      expect(invoice.json().invoiceAllocations).toHaveLength(2);
+      for (const [sale, delivery] of [
+        [firstOrder, first],
+        [secondOrder, second],
+      ] as const) {
+        expect(invoice.json().invoiceAllocations).toContainEqual(
+          expect.objectContaining({
+            invoiceLineId: positionId,
+            orderId: sale.id,
+            orderLineId: sale.lines[0]!.id,
+            orderRevision: delivery.orderRevision,
+            deliveryId: delivery.id,
+            quantity: 1,
+            amount: "100.00",
+            tax: "19.00",
+          }),
+        );
+        for (const path of [
+          `/finance/sales/records/order/${sale.id}`,
+          `/finance/sales/records/delivery/${delivery.id}`,
+        ]) {
+          const linked = await call("owner", "GET", path);
+          expect(linked.statusCode, linked.body).toBe(200);
+          expect(
+            linked
+              .json()
+              .relatedDocuments.filter(
+                ({ kind }: { kind: string }) => kind === "invoice",
+              ),
+          ).toMatchObject([{ id: invoiceId, reference: number }]);
+        }
+        const worklist = await run((tx, s) =>
+          listSalesOrders(tx, s, {
+            q: sale.externalKey,
+            workGroup: "awaiting_invoice",
+          }),
+        );
+        expect(worklist.items).toMatchObject([
+          { id: sale.id, invoiceStatus: "partially_issued" },
+        ]);
+        const response = await call(
+          "owner",
+          "POST",
+          `/finance/sales/deliveries/${delivery.id}/issue`,
+          {
+            issuerReleaseId: issuerId,
+            issueDate: snapshot.issueDate,
+            dueDate: snapshot.dueDate,
+            confirmed: true,
+          },
+        );
+        expect(response.statusCode, response.body).toBe(409);
+        expect(response.json()).toMatchObject({
+          error: { code: "DELIVERY_INVOICE_ALLOCATION_CONFLICT" },
+        });
+      }
+      const query = new URLSearchParams({
+        q: firstOrder.externalKey,
+        sourceStatus: "verified",
+        pageSize: "1",
+      });
+      const invoiceList = "/finance/sales/invoices";
+      const listed = await call("owner", "GET", `${invoiceList}?${query}`);
+      expect(listed.statusCode, listed.body).toBe(200);
+      expect(salesInvoiceListView.parse(listed.json())).toMatchObject({
+        total: 1,
+        page: 1,
+        items: [
+          {
+            id: invoiceId,
+            reference: number,
+            sourceStatus: "verified",
+            orderReferences: expect.arrayContaining([
+              firstOrder.externalKey,
+              secondOrder.externalKey,
+            ]),
+            deliveryReferences: expect.arrayContaining([
+              first.externalKey,
+              second.externalKey,
+            ]),
+          },
+        ],
+      });
+      const next = await call("owner", "GET", `${invoiceList}?${query}&page=2`);
+      expect(next.statusCode, next.body).toBe(200);
+      expect(salesInvoiceListView.parse(next.json())).toEqual({
+        total: 1,
+        items: [],
+        page: 2,
+        pageSize: 1,
+      });
+      const otherList = await call(
+        "owner",
+        "GET",
+        `${invoiceList}?${query}`,
+        undefined,
+        otherProjectId,
+      );
+      expect([200, 404]).toContain(otherList.statusCode);
+      if (otherList.statusCode === 200)
+        expect(salesInvoiceListView.parse(otherList.json())).toMatchObject({
+          total: 0,
+          items: [],
+        });
+      const outsider = await call(
+        "viewer",
+        "GET",
+        `${invoiceList}?${query}`,
+        undefined,
+        foreignProject,
+      );
+      expect(outsider.statusCode).toBe(404);
+      const foreign = await call(
+        "owner",
+        "GET",
+        invoicePath,
+        undefined,
+        otherProjectId,
+      );
+      expect(foreign.statusCode).toBe(404);
+      const history = await run((tx, s) =>
+        listPartnerHistory(tx, s, partnerId, { kind: "invoice" }),
+      );
+      expect(history.items.filter(({ id }) => id === invoiceId)).toHaveLength(
+        1,
+      );
+      const handoff = { categories: { [positionId]: categoryId } };
+      const [posted, replay] = await Promise.all([
+        run((tx, s) => handoffIssuedInvoice(tx, s, invoiceId, handoff)),
+        run((tx, s) => handoffIssuedInvoice(tx, s, invoiceId, handoff)),
+      ]);
+      expect(posted.invoiceId).toBeTruthy();
+      expect(replay.invoiceId).toBe(posted.invoiceId);
+      expect(posted.finance).toMatchObject({ totalMicros: 238000000n });
+      expect(posted.snapshot).toEqual(snapshot);
+      expect(posted.sha256).toBe(sha256);
+      const download = await call(
+        "owner",
+        "GET",
+        `/finance/sales/invoices/${invoiceId}/pdf`,
+      );
+      expect(download.statusCode).toBe(200);
+      expect(download.rawPayload).toEqual(pdf);
+    });
+    it("retains a historical invoice with no verified source and blocks a new Finance posting", async () => {
+      const sale = await order("EUR", "B2B", 1, 1);
+      const delivery = await finishDelivery(sale);
+      const id = randomUUID();
+      const number = "INV-UNCERTAIN-" + randomUUID();
+      const pdf = Buffer.from("%PDF-1.4\nSynthetic retained legacy fixture\n");
+      const sha256 = createHash("sha256").update(pdf).digest("hex");
+      const snapshot = {
+        currency: "EUR",
+        issueDate: "2026-12-01",
+        dueDate: "2026-12-31",
+        total: "119.00",
+        lines: [
+          {
+            lineId: randomUUID(),
+            description: "Historical line without a source match",
+            quantity: 1,
+            unitNet: "100.00",
+            taxBasisPoints: 1900,
+            amount: "100.00",
+            tax: "19.00",
+            categoryId,
+          },
+        ],
+      };
+      await run((tx) =>
+        tx.financeIssuedInvoice.create({
+          data: {
+            workspaceId,
+            projectId,
+            id,
+            issuerReleaseId: issuerId,
+            deliveryId: delivery.id,
+            number,
+            snapshot,
+            pdf,
+            sha256,
+          },
+        }),
+      );
+      const record = await call(
+        "owner",
+        "GET",
+        `/finance/sales/records/invoice/${id}`,
+      );
+      expect(record.statusCode, record.body).toBe(200);
+      expect(record.json()).toMatchObject({
+        reference: number,
+        invoiceSourceState: "legacy_unverified",
+        invoiceAllocations: [],
+        source: { id: delivery.id, kind: "delivery" },
+      });
+      const replay = await run((tx, s) =>
+        sales.issueDelivery(tx, s, delivery.id, {
+          issuerReleaseId: issuerId,
+          issueDate: snapshot.issueDate,
+          dueDate: snapshot.dueDate,
+          confirmed: true,
+        }),
+      );
+      expect({
+        id: replay.id,
+        number: replay.number,
+        sha256: replay.sha256,
+        snapshot: replay.snapshot,
+      }).toEqual({ id, number, sha256, snapshot });
+      await expect(
+        run((tx, s) => handoffIssuedInvoice(tx, s, id, {})),
+      ).rejects.toMatchObject({
+        status: 409,
+        code: "INVOICE_SOURCE_UNVERIFIED",
+      });
+      expect(
+        await run((tx) =>
+          tx.financeDocumentHandoff.count({ where: { sourceDocumentId: id } }),
+        ),
+      ).toBe(0);
+    });
     it("gives the last stock unit to only one competing order; movements explain inventory", async () => {
       const o = await order("EUR", "B2B", 1, 1);
       const second = await run(async (tx, s) => {
@@ -1694,6 +2485,15 @@ describe.skipIf(!enabled)(
         sku: article.sku,
         name: article.name,
         unit: article.unit,
+        baseUnitCode: "h",
+        units: [
+          {
+            unitCode: "h",
+            baseUnitCode: "h",
+            numerator: "1",
+            denominator: "1",
+          },
+        ],
       });
       const created = await run(async (tx, s) => {
         const offer = await sales.createOffer(tx, s, source);
@@ -1745,6 +2545,138 @@ describe.skipIf(!enabled)(
         expect(
           (await listFulfilments(tx, s)).some(({ id }) => id === completion.id),
         ).toBe(false);
+      });
+    });
+
+    it("keeps a revised offer's manually discounted unit price through partial invoice issuance", async () => {
+      const fixture = await run(async (tx) => {
+        const { id } = await tx.erpTaxClass.create({
+          data: {
+            id: randomUUID(),
+            workspaceId,
+            projectId,
+            code: "DISCOUNT_PREVIEW",
+            name: "Synthetic preview tax",
+          },
+        });
+        return tx.inventoryArticle.create({
+          data: {
+            id: randomUUID(),
+            workspaceId,
+            projectId,
+            sku: randomUUID(),
+            name: "Discounted consulting",
+            unit: "hour",
+            stockMode: "none",
+            articleType: "service",
+            lifecycle: "active",
+            releasedAt: new Date(),
+            taxClassId: id,
+          },
+        });
+      });
+      const line = {
+        id: randomUUID(),
+        articleId: fixture.id,
+        quantity: 3,
+        unit: "hour",
+        unitNet: "3.33",
+        categoryId,
+        taxBasisPoints: 1900,
+      };
+      const offer = {
+        companyId,
+        externalKey: randomUUID(),
+        revision: 1,
+        snapshot: {
+          businessType: "B2B",
+          currency: "USD",
+          recipient: {
+            name: "Synthetic buyer",
+            address: "2 Test Road",
+            country: "US",
+          },
+          lines: [
+            {
+              ...line,
+              priceSource: "manual",
+              discountBasisPoints: 5000,
+              articleName: "Pinned consulting name",
+              salesDescription: "Pinned legal text",
+              localizedTexts: { de: { articleName: "Eingefrorene Beratung" } },
+            },
+          ],
+        },
+      };
+      const quote = await call("owner", "POST", "/finance/sales/line-totals", {
+        currency: "USD",
+        lines: [
+          {
+            unitNet: "3.33",
+            quantity: 2,
+            taxBasisPoints: 1900,
+            discountBasisPoints: 5000,
+          },
+        ],
+      });
+      expect(quote.statusCode, quote.body).toBe(200);
+      expect(quote.json().lines[0]).toEqual({
+        effectiveUnitNet: "1.66",
+        discount: "3.34",
+        net: "3.32",
+        tax: "0.63",
+        gross: "3.95",
+      });
+      await run(async (tx, s) => {
+        await sales.createOffer(tx, s, offer);
+        const revised = await sales.createOffer(tx, s, {
+          ...offer,
+          revision: 2,
+          snapshot: { ...offer.snapshot, lines: [line] },
+        });
+        expect(revised.snapshot).toMatchObject({
+          lines: [
+            {
+              id: line.id,
+              unitNet: "3.33",
+              effectiveUnitNet: "1.66",
+              priceSource: "manual",
+              discountBasisPoints: 5000,
+              articleName: "Pinned consulting name",
+              salesDescription: "Pinned legal text",
+              localizedTexts: { de: { articleName: "Eingefrorene Beratung" } },
+            },
+          ],
+        });
+        await sales.acceptOffer(tx, s, revised.id);
+        const order = await sales.createOrder(tx, s, revised.id);
+        expect(order.lines[0]).toMatchObject({
+          unitNet: "1.66",
+          quantity: 3,
+          taxBasisPoints: 1900,
+        });
+        const delivery = await sales.deliver(tx, s, order.id, {
+          externalKey: randomUUID(),
+          deliveredOn: "2026-11-30",
+          lines: [{ lineId: order.lines[0]!.id, quantity: 2 }],
+        });
+        const invoice = await sales.issueDelivery(tx, s, delivery.id, {
+          issuerReleaseId: issuerId,
+          issueDate: "2026-11-30",
+          dueDate: "2026-12-30",
+          confirmed: true,
+        });
+        expect(invoice.snapshot).toMatchObject({
+          total: "3.95",
+          lines: [
+            {
+              unitNet: "1.66",
+              amount: "3.32",
+              tax: "0.63",
+              salesDescription: "Pinned legal text",
+            },
+          ],
+        });
       });
     });
 

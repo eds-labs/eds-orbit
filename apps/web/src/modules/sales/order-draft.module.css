@@ -1,0 +1,41 @@
+.fields {
+  display: grid;
+  gap: var(--gap-3, 0.875rem);
+  min-inline-size: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+
+.fields legend {
+  margin-block-end: 0.5rem;
+  font-weight: 600;
+}
+
+.fields label,
+.field {
+  display: grid;
+  gap: 0.25rem;
+  min-inline-size: 0;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+
+@media (max-width: 760px) {
+  .actions :is(button, a) {
+    min-block-size: 44px;
+  }
+
+  .fields input,
+  .field select {
+    min-block-size: 44px;
+    font-size: 1rem;
+  }
+}

@@ -1,0 +1,1304 @@
+"use client";
+
+import { SalesQuantityBasis } from "./sales-position-unit";
+import { displaySalesQuantity, hasSalesQuantity } from "./sales-position-values";
+import { useEffect, useMemo, useRef } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useWorkspace } from "@/components/workspace-context";
+import {
+  logisticsReturnHref,
+  useLogisticsReturnsHref,
+} from "./logistics-return-link";
+import {
+  Alert,
+  Badge,
+  Button,
+  Empty,
+  Loading,
+} from "@/components/ui/primitives";
+import { useResource } from "@/lib/api";
+import type { Locale } from "@/lib/i18n";
+import { accessReaches, moduleUsable } from "@/platform/shell/routes";
+import { useShell } from "@/platform/shell/shell-context";
+import {
+  ErpStudioLayoutTools,
+  useErpStudioLayout,
+} from "@/platform/studio/erp-layout";
+import {
+  studioNodeReachable,
+  useStudioNavigation,
+  type StudioAccess,
+} from "@/platform/studio/layout-navigation";
+import { StudioLayoutRuntime } from "@/platform/studio/layout-runtime";
+import { AppLink } from "@/platform/ui/app-link";
+import { CustomerSalesDocumentLink } from "@/platform/ui/partner-sales-navigation";
+import { CustomerReplacementList } from "@/platform/ui/customer-replacement-list";
+import { EarlyPaymentDiscountFields } from "@/platform/ui/early-payment-discount";
+import { RecordWorkspace } from "@/platform/ui/record-workspace";
+import {
+  SalesInvoiceSettlementPanel,
+  useSalesSettlementFinanceRead,
+} from "@/platform/ui/sales-invoice-settlement";
+import type { SalesRecord } from "../../../../../packages/schemas/src/sales-record";
+import {
+  salesOrderFulfillmentPlacement,
+  hasSalesOrderAdvancePlacement,
+  hasSalesOrderProcessStatusPlacement,
+  hasSalesOrderDocumentFlowPlacement,
+  hasSalesOrderReservationPlacement,
+  hasSalesOrderReplacementPlacement,
+  hasSalesOrderRevisionHistoryPlacement,
+  hasSalesOrderServiceProofPlacement,
+  salesOrderDetailStandardLayout,
+  salesOrderDetailStudioView,
+  salesOrderPaymentsAvailableId,
+  salesOrderQuickStandardLayout,
+  salesOrderQuickStudioView,
+  salesOrderStudioComponentIds,
+  salesOrderStudioFieldIds,
+} from "../../../../../packages/studio/src/sales-order-record";
+import { formattedSalesDocumentAddress } from "../../../../../packages/schemas/src/sales-document-addresses";
+import { useFinanceAccess } from "./access";
+import { financePath, orderDraftHref, salesOrdersResume } from "./api";
+import { DeliveryDetailsReadout, deliveryFields } from "./delivery-details";
+import { DocumentAddressDetails } from "./document-address-fields";
+import { walkStudioNodes } from "../../../../../packages/studio/src/layout";
+import {
+  OrderAdvanceActions,
+  OrderAdvanceFallback,
+  OrderAdvancePanel,
+} from "./order-advance";
+import { OrderConfirmationActions } from "./order-confirmation-actions";
+import {
+  DiscountApprovalControls,
+  DiscountApprovalStatus,
+} from "./discount-approval";
+import {
+  OrderProcessActions,
+  OrderProcessStatus,
+  OrderProcessStatusFallback,
+} from "./order-process-profile";
+import {
+  documentFlowSections,
+  OrderDocumentFlow,
+  OrderDocumentFlowFallback,
+  OrderDocumentFlowProvider,
+} from "./order-document-flow";
+import { ImmediateSaleAction } from "./immediate-sale-action";
+import { OrderConfirmationHistory } from "./order-confirmation-history";
+import { OrderRevisionActions } from "./order-revision-actions";
+import {
+  orderPaymentMethodLabel,
+  orderPaymentTermLabel,
+} from "./order-revision-details";
+import { OrderRevisionHistory } from "./order-revision-history";
+import { OrderReservationActions } from "./order-reservation-actions";
+import { OrderReservationPanel } from "./order-reservation-panel";
+import { DeliveryAssistantAction } from "./delivery-assistant";
+import {
+  DeliveryFollowupActions,
+  DeliveryFollowupStatus,
+} from "./delivery-followup";
+import {
+  OrderServiceProofs,
+  OrderServiceRecording,
+  useOrderServiceProofs,
+} from "./order-service-proofs";
+import {
+  MilestoneBillingProjection,
+  OrderMilestoneBillingActions,
+  useOrderMilestoneBilling,
+} from "./milestone-billing";
+import {
+  directFulfillmentBlockLabel,
+  SalesDirectFulfillmentAction,
+  SalesDirectFulfillmentStatus,
+  useSalesDirectFulfillment,
+} from "./direct-fulfillment";
+import {
+  OrderProcurementAction,
+  OrderProcurementStatus,
+  useOrderProcurement,
+} from "./order-procurement";
+
+const copy = {
+  de: {
+    unavailable: "Dieser Auftrag ist für dich nicht verfügbar.",
+    failed: "Der Auftrag konnte nicht geladen werden.",
+    loading: "Auftrag wird geladen …",
+    retry: "Erneut versuchen",
+    states: {
+      accepted: "Angenommen",
+      open: "Offen",
+      closed: "Geschlossen",
+      draft: "Entwurf",
+    },
+    kinds: {
+      offer: "Angebot",
+      order: "Auftrag",
+      delivery: "Lieferschein",
+      invoice: "Rechnung",
+      return: "Retoure",
+      confirmation: "Auftragsbestätigung",
+    },
+    payment: {
+      open: "Offen",
+      partially_paid: "Teilweise ausgeglichen",
+      settled: "Ausgeglichen",
+    },
+    positions: "Auftragspositionen",
+    emptyPositions: "Keine Auftragspositionen verfügbar.",
+    position: "Pos.",
+    description: "Artikel / Beschreibung",
+    quantity: "Bestellt",
+    reserved: "Reserviert",
+    delivered: "Geliefert",
+    performed: "Erbracht",
+    canceled: "Storniert",
+    outstanding: "Offen",
+    unitNet: "Nettostückpreis",
+    taxRate: "Steuersatz",
+    draftAddress: "Auftragsadresse",
+    editDraft: "Entwurf bearbeiten",
+    documents: "Verknüpfte Belege",
+    payments: "Zahlungsstatus",
+    document: "Beleg",
+    date: "Belegdatum",
+  },
+  en: {
+    unavailable: "This order is unavailable to you.",
+    failed: "The order could not be loaded.",
+    loading: "Loading order…",
+    retry: "Try again",
+    states: {
+      accepted: "Accepted",
+      open: "Open",
+      closed: "Closed",
+      draft: "Draft",
+    },
+    kinds: {
+      offer: "Offer",
+      order: "Order",
+      delivery: "Delivery note",
+      invoice: "Invoice",
+      return: "Return",
+      confirmation: "Order confirmation",
+    },
+    payment: {
+      open: "Open",
+      partially_paid: "Partly settled",
+      settled: "Settled",
+    },
+    positions: "Order line items",
+    emptyPositions: "No order line items are available.",
+    position: "Line",
+    description: "Item / description",
+    quantity: "Ordered",
+    reserved: "Reserved",
+    delivered: "Delivered",
+    performed: "Performed",
+    canceled: "Canceled",
+    outstanding: "Outstanding",
+    unitNet: "Net unit price",
+    taxRate: "Tax rate",
+    draftAddress: "Order address",
+    editDraft: "Edit draft",
+    documents: "Related documents",
+    payments: "Payment status",
+    document: "Document",
+    date: "Document date",
+  },
+};
+
+type OrderRecordProps = {
+  id: string;
+  mode: "quick" | "detail";
+  returnTo?: string;
+  onUpdated?: () => void;
+};
+type OrderDocument = NonNullable<SalesRecord["relatedDocuments"]>[number];
+type DocumentReference = Omit<OrderDocument, "kind"> & {
+  kind: SalesRecord["kind"] | OrderDocument["kind"];
+};
+const columns = [
+  "quantity",
+  "reserved",
+  "delivered",
+  "performed",
+  "canceled",
+  "outstanding",
+  "unitNet",
+] as const;
+
+export function OrderRecordContent({
+  id,
+  mode,
+  returnTo,
+  onUpdated,
+}: OrderRecordProps) {
+  const { identity, project, revision, locale } = useWorkspace();
+  const { modules } = useShell();
+  const sales = modules.find((module) => module.id === "sales");
+  const canRead =
+    sales && moduleUsable(sales) && accessReaches(sales.access, "editor");
+  const financeRead = useSalesSettlementFinanceRead();
+
+  return (
+    <div
+      className={mode === "quick" ? "min-w-0 p-3" : "min-w-0"}
+      data-testid={`sales-order-${mode}`}
+    >
+      {canRead ? (
+        <LoadedOrderRecord
+          key={`${identity.user.id}:${project.id}:${id}:${mode}:${sales.access}:${financeRead}:${revision}`}
+          id={id}
+          mode={mode}
+          returnTo={returnTo}
+          onUpdated={onUpdated}
+          financeRead={financeRead}
+        />
+      ) : (
+        <Alert>{copy[locale].unavailable}</Alert>
+      )}
+    </div>
+  );
+}
+
+function LoadedOrderRecord({
+  id,
+  mode,
+  returnTo,
+  financeRead,
+  onUpdated,
+}: OrderRecordProps & { financeRead: boolean }) {
+  const { project, locale } = useWorkspace();
+  const { hrefOf } = useShell();
+  const path = `${financePath(project.id)}/sales/records/order/${encodeURIComponent(id)}`;
+  const result = useResource<SalesRecord>(path);
+  if (result.errorPath === path && result.error) {
+    return [401, 403, 404].includes(result.error.status) ? (
+      <Alert>{copy[locale].unavailable}</Alert>
+    ) : (
+      <Alert kind="error">
+        <p>{copy[locale].failed}</p>
+        <Button size="sm" variant="outline" onClick={result.refresh}>
+          {copy[locale].retry}
+        </Button>
+      </Alert>
+    );
+  }
+  if (result.loading || result.path !== path)
+    return <Loading label={copy[locale].loading} />;
+  if (result.data?.kind !== "order" || result.data.id !== id)
+    return <Alert>{copy[locale].unavailable}</Alert>;
+
+  return (
+    <OrderDocumentFlowProvider record={result.data}>
+      <OrderLayout
+        record={result.data}
+        mode={mode}
+        returnTo={
+          returnTo ?? (mode === "quick" ? hrefOf("sales-orders") : undefined)
+        }
+        financeRead={financeRead}
+        onUpdated={() => {
+          result.refresh();
+          onUpdated?.();
+        }}
+      />
+    </OrderDocumentFlowProvider>
+  );
+}
+
+function RecordDate({
+  value,
+  locale,
+  timezone = "UTC",
+}: {
+  value: string;
+  locale: Locale;
+  timezone?: string;
+}) {
+  return (
+    <time dateTime={value}>
+      {new Intl.DateTimeFormat(locale, {
+        dateStyle: "medium",
+        timeZone: timezone,
+      }).format(new Date(value))}
+    </time>
+  );
+}
+
+function OrderLayout({
+  record,
+  mode,
+  returnTo,
+  financeRead,
+  onUpdated,
+}: Omit<OrderRecordProps, "id"> & {
+  record: SalesRecord;
+  financeRead: boolean;
+}) {
+  const { locale, project } = useWorkspace();
+  const { features, hrefOf, modules } = useShell();
+  const inventory = modules.find((module) => module.id === "inventory");
+  const inventoryRead = Boolean(
+    inventory &&
+    moduleUsable(inventory) &&
+    accessReaches(inventory.access, "editor"),
+  );
+  const { write } = useFinanceAccess();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const search = params.toString();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const fallbackFulfillment = useRef<HTMLElement>(null);
+  const detail = mode === "detail";
+  const requestedLine = detail ? params.get("procurementLine") : null;
+  const selectedLine = record.lines.find(
+    (line) => line.id === requestedLine && !line.requiresServiceProof,
+  )?.id;
+  const purchasing = modules.find((module) => module.id === "purchasing");
+  const logistics = modules.find((module) => module.id === "logistics");
+  const purchaseRead = Boolean(purchasing && moduleUsable(purchasing));
+  const logisticsRead = Boolean(
+    logistics &&
+    moduleUsable(logistics) &&
+    accessReaches(logistics.access, "editor"),
+  );
+  const releasedOrder = record.state === "open" || record.state === "closed";
+  const directSale = record.immediateSale === true;
+  const noChargeReplacement = record.noChargeReplacement === true;
+  const goodsFulfillment = !directSale && record.serviceOnly !== true;
+  const deliveryAvailable = noChargeReplacement
+    ? record.state === "open" &&
+      record.lines.some(({ outstanding }) => hasSalesQuantity(outstanding))
+    : record.orderChangeAvailable === true;
+  const hasServiceProofs =
+    releasedOrder && record.lines.some((line) => line.serviceEligible === true);
+  const serviceProofs = useOrderServiceProofs(record.id, hasServiceProofs);
+  const milestoneBilling = useOrderMilestoneBilling(
+    record.id,
+    hasServiceProofs && !noChargeReplacement,
+  );
+  const milestoneItems = milestoneBilling.view?.items ?? [];
+  const hasMilestoneBilling = milestoneItems.length > 0;
+
+  const direct = useSalesDirectFulfillment(
+    record.id,
+    releasedOrder && goodsFulfillment && !noChargeReplacement,
+  );
+  const hasFulfillment =
+    releasedOrder &&
+    goodsFulfillment &&
+    !noChargeReplacement &&
+    Boolean(
+      purchaseRead ||
+      logisticsRead ||
+      direct.status.data?.fulfillment ||
+      selectedLine,
+    );
+  const procurement = useOrderProcurement(record.id, hasFulfillment);
+  const procurementView =
+    procurement.status.path === procurement.path && !procurement.status.loading
+      ? procurement.status.data
+      : null;
+  const purchaseQueue =
+    purchaseRead && purchasing && accessReaches(purchasing.access, "editor")
+      ? hrefOf("purchasing-orders")
+      : undefined;
+  const directContext = direct.status.loading
+    ? undefined
+    : direct.status.data?.requestContext;
+  const release = record.release;
+  const representative = record.representativeReference;
+  const hasRepresentativeReference = representative !== undefined;
+  const advance = record.orderAdvance;
+  const hasAdvance = advance !== undefined;
+  const process = record.processProfile;
+  const discountApproval = record.discountApproval;
+  const deliveryFollowup = record.deliveryFollowup;
+  const hasProcess = Boolean(process || discountApproval || deliveryFollowup);
+  const processContent = hasProcess && (
+    <div className="work-stack min-w-0">
+      {process && <OrderProcessStatus profile={process} locale={locale} />}
+      {discountApproval && (
+        <DiscountApprovalStatus approval={discountApproval} locale={locale} />
+      )}
+      {deliveryFollowup && (
+        <DeliveryFollowupStatus followup={deliveryFollowup} locale={locale} />
+      )}
+    </div>
+  );
+  const labels = copy[locale];
+  const view = detail ? salesOrderDetailStudioView : salesOrderQuickStudioView;
+  const standardLayout = detail
+    ? salesOrderDetailStandardLayout
+    : salesOrderQuickStandardLayout;
+  const studio = useErpStudioLayout(
+    project.id,
+    features?.studioSalesWorkspaces === true,
+    view,
+    locale,
+    standardLayout,
+  );
+  const standard = useMemo(
+    () => standardLayout(locale),
+    [standardLayout, locale],
+  );
+  const documents = useMemo<DocumentReference[]>(
+    () => [
+      ...(record.source ? [record.source] : []),
+      ...(record.relatedDocuments ?? []),
+    ],
+    [record.source, record.relatedDocuments],
+  );
+  const payments = useMemo(
+    () =>
+      financeRead
+        ? documents.filter(
+            (item) =>
+              item.kind === "invoice" &&
+              (item.settlement || item.paymentStatus),
+          )
+        : [],
+    [documents, financeRead],
+  );
+  const paymentMethod = orderPaymentMethodLabel(record.paymentConditions);
+  const paymentTerm = orderPaymentTermLabel(record.paymentConditions, locale);
+  const hasTerms = Boolean(
+    record.draftAddress ||
+    record.documentAddresses?.billing ||
+    record.documentAddresses?.shipping ||
+    deliveryFields.some(([key]) => record.deliveryDetails?.[key]) ||
+    paymentMethod ||
+    paymentTerm ||
+    record.earlyPaymentDiscount,
+  );
+  const hasDocuments = Boolean(
+    documents.length || (release && !noChargeReplacement),
+  );
+  const hasReplacements = Boolean(record.replacements?.length);
+  const hasReservations =
+    goodsFulfillment && inventoryRead && record.reservationAvailable === true;
+  const access = useMemo<StudioAccess>(
+    () => ({
+      view,
+      mode: "view",
+      conditionValues: { [salesOrderPaymentsAvailableId]: payments.length > 0 },
+      canRead: (field) => {
+        if (field.id === salesOrderStudioFieldIds.representativeReference) {
+          return hasRepresentativeReference;
+        }
+        return (
+          field.readPermission === "sales.read" &&
+          (field.id !== salesOrderStudioFieldIds.releaseRevision ||
+            Boolean(release)) &&
+          (field.id !== salesOrderStudioFieldIds.releasedAt ||
+            Boolean(release?.releasedAt))
+        );
+      },
+      canReadComponent: (component) => {
+        switch (component.id) {
+          case salesOrderStudioComponentIds.overview:
+            return hasTerms;
+          case salesOrderStudioComponentIds.positions:
+            return true;
+          case salesOrderStudioComponentIds.documents:
+            return hasDocuments;
+          case salesOrderStudioComponentIds.documentFlow:
+          case salesOrderStudioComponentIds.documentFlowSources:
+            return true;
+          case salesOrderStudioComponentIds.replacements:
+            return hasReplacements;
+          case salesOrderStudioComponentIds.payments:
+            return payments.length > 0;
+          case salesOrderStudioComponentIds.advance:
+            return hasAdvance;
+          case salesOrderStudioComponentIds.processStatus:
+            return hasProcess;
+          case salesOrderStudioComponentIds.revisionHistory:
+            return Boolean(release && !noChargeReplacement);
+          case salesOrderStudioComponentIds.reservations:
+            return hasReservations;
+          case salesOrderStudioComponentIds.fulfillmentReferences:
+            return hasFulfillment;
+          case salesOrderStudioComponentIds.serviceProofs:
+            return hasServiceProofs;
+          case salesOrderStudioComponentIds.milestoneBilling:
+            return hasMilestoneBilling;
+          default:
+            return false;
+        }
+      },
+      hasComponentLicense: (key) =>
+        (key === "module:finance" && financeRead) ||
+        (key === "module:inventory" && inventoryRead),
+    }),
+    [
+      view,
+      hasTerms,
+      hasDocuments,
+      hasReplacements,
+      noChargeReplacement,
+      payments.length,
+      financeRead,
+      release,
+      hasRepresentativeReference,
+      hasAdvance,
+      hasProcess,
+      hasReservations,
+      hasFulfillment,
+      hasServiceProofs,
+      hasMilestoneBilling,
+      inventoryRead,
+    ],
+  );
+  const activeLayout = studio.layout;
+  const layout = activeLayout?.nodes.some((node) =>
+    studioNodeReachable(node, access),
+  )
+    ? activeLayout
+    : standard;
+  const hasHistoryPlacement = [...walkStudioNodes(layout.nodes)].some(
+    ({ node, ancestors }) =>
+      node.kind === "registered" &&
+      node.componentId === salesOrderStudioComponentIds.documents &&
+      !node.rule &&
+      !ancestors.some((ancestor) => ancestor.rule),
+  );
+  const fulfillmentPlacement = salesOrderFulfillmentPlacement(layout, (node) =>
+    studioNodeReachable(node, access),
+  );
+  const fulfillmentEntry = selectedLine
+    ? fulfillmentPlacement?.ancestors.findLast(
+        (node) => node.kind === "navItem",
+      )?.id
+    : undefined;
+  const recordReturnTo =
+    returnTo ?? (search ? `${pathname}?${search}` : pathname);
+  const L = (de: string, en: string) => (locale === "de" ? de : en);
+  const releaseLabel =
+    release?.source === "offer"
+      ? L("Aus angenommenem Angebot", "From accepted offer")
+      : release
+        ? L("Freigegeben", "Released")
+        : L("Nicht freigegeben", "Not released");
+  const history = release && !noChargeReplacement && (
+    <OrderConfirmationHistory orderId={record.id} returnTo={recordReturnTo} />
+  );
+  const navigation = useStudioNavigation({
+    layout,
+    locale,
+    conditionValues: access.conditionValues,
+    conditionSources: view.conditionSources,
+    canOpen: (node) => studioNodeReachable(node, access),
+    syncUrl: detail,
+    initialEntryId: fulfillmentEntry,
+  });
+
+  useEffect(() => {
+    if (detail) heading.current?.focus();
+  }, [detail, record.id]);
+
+  useEffect(() => {
+    if (detail && selectedLine && !fulfillmentPlacement)
+      fallbackFulfillment.current?.focus();
+  }, [detail, selectedLine, fulfillmentPlacement]);
+
+  const fields = {
+    [salesOrderStudioFieldIds.orderNumber]: record.reference,
+    [salesOrderStudioFieldIds.customerName]: record.customerName,
+    [salesOrderStudioFieldIds.createdAt]: (
+      <RecordDate
+        value={record.createdAt}
+        locale={locale}
+        timezone={project.timezone}
+      />
+    ),
+    [salesOrderStudioFieldIds.orderStatus]:
+      record.state && labels.states[record.state],
+    [salesOrderStudioFieldIds.currency]: record.currency,
+    [salesOrderStudioFieldIds.promisedDeliveryOn]:
+      record.promisedDeliveryOn && (
+        <RecordDate
+          value={record.promisedDeliveryOn}
+          locale={locale}
+          timezone="UTC"
+        />
+      ),
+    [salesOrderStudioFieldIds.releaseStatus]: releaseLabel,
+    [salesOrderStudioFieldIds.releaseRevision]: release?.revision,
+    [salesOrderStudioFieldIds.releasedAt]: release?.releasedAt && (
+      <RecordDate
+        value={release.releasedAt}
+        locale={locale}
+        timezone={project.timezone}
+      />
+    ),
+    [salesOrderStudioFieldIds.representativeReference]:
+      representative &&
+      (representative.status === "assigned" ? (
+        <>
+          <span>{representative.representativeName}</span>
+          <span className="field-hint block">
+            {L("Provisionsregel", "Commission rule")} {representative.ruleKey} ·{" "}
+            {L("Version", "version")} {representative.ruleVersion}
+          </span>
+        </>
+      ) : representative.status === "unassigned" ? (
+        L("Bei Freigabe nicht zugeordnet", "Unassigned at release")
+      ) : (
+        L("Bei Freigabe nicht verfügbar", "Unavailable at release")
+      )),
+  };
+  const fulfillment = (
+    <div className="work-stack min-w-0" data-testid="sales-order-fulfillment">
+      <OrderProcurementStatus
+        status={procurement.status}
+        selectedLine={selectedLine}
+        purchaseQueue={purchaseQueue}
+      />
+      <SalesDirectFulfillmentStatus
+        status={direct.status}
+        blocked={
+          directContext
+            ? directFulfillmentBlockLabel(directContext.blockReason, L)
+            : null
+        }
+        purchaseQueue={
+          purchaseRead ? hrefOf("purchasing-direct-fulfillment") : undefined
+        }
+        purchaseDetail={purchasing?.access === "owner"}
+        logisticsQueue={
+          logisticsRead ? hrefOf("logistics-direct-fulfillment") : undefined
+        }
+        deliveryHref={(id) =>
+          `${hrefOf("sales-record")}?kind=delivery&id=${encodeURIComponent(id)}`
+        }
+      />
+    </div>
+  );
+  const replacementContent = record.replacements?.length ? (
+    <section
+      className="work-stack min-w-0"
+      aria-label={L("Ersatzlieferungen", "Replacements")}
+      data-testid="sales-order-replacements"
+    >
+      <h3 className="font-semibold">
+        {L("Ersatzlieferungen", "Replacements")}
+      </h3>
+      <CustomerReplacementList
+        approvals={record.replacements}
+        locale={locale}
+        currentOrderId={record.id}
+        salesRecordHref={hrefOf("sales-record")}
+        returnHref={
+          logisticsRead
+            ? (id) => logisticsReturnHref(hrefOf("logistics"), id)
+            : undefined
+        }
+      />
+    </section>
+  ) : null;
+  const replacementPlacement = hasSalesOrderReplacementPlacement(
+    layout,
+    (node) => studioNodeReachable(node, access),
+  );
+  const serviceProofContent = hasServiceProofs && (
+    <OrderServiceProofs
+      resource={serviceProofs}
+      allowDraft={write && !directSale}
+      resumeOrders={detail && params.get(salesOrdersResume) === "1"}
+    />
+  );
+  const runtime = (
+    <StudioLayoutRuntime
+      {...access}
+      layout={layout}
+      locale={locale}
+      navigation={detail ? navigation : undefined}
+      canWrite={() => false}
+      renderField={(node, field) => (
+        <dl
+          className="record-detail min-w-0"
+          data-testid={
+            field.id === salesOrderStudioFieldIds.representativeReference
+              ? "sales-order-representative-reference"
+              : undefined
+          }
+        >
+          <div className="min-w-0">
+            <dt>{node.label ?? field.label[locale]}</dt>
+            <dd className="[overflow-wrap:anywhere]">
+              {fields[field.id as keyof typeof fields] ?? "—"}
+              {node.helpText && <p className="field-hint">{node.helpText}</p>}
+            </dd>
+          </div>
+        </dl>
+      )}
+      renderComponent={(_node, component) => {
+        switch (component.id) {
+          case salesOrderStudioComponentIds.overview:
+            return (
+              <div className="work-stack min-w-0">
+                {record.draftAddress && (
+                  <dl className="record-detail">
+                    <div className="min-w-0">
+                      <dt>
+                        {release?.source === "direct"
+                          ? L(
+                              "Bestätigte Auftragsadresse",
+                              "Released order address",
+                            )
+                          : labels.draftAddress}
+                      </dt>
+                      <dd className="whitespace-pre-line [overflow-wrap:anywhere]">
+                        {formattedSalesDocumentAddress({
+                          ...record.draftAddress,
+                          houseNumber: record.draftAddress.houseNumber ?? null,
+                          extra: record.draftAddress.extra ?? null,
+                          region: record.draftAddress.region ?? null,
+                        })}
+                        {"\n"}
+                        {record.draftAddress.countryCode}
+                      </dd>
+                    </div>
+                  </dl>
+                )}
+                <DocumentAddressDetails
+                  addresses={record.documentAddresses}
+                  L={L}
+                />
+                <DeliveryDetailsReadout
+                  details={record.deliveryDetails}
+                  L={L}
+                />
+                {(paymentMethod || paymentTerm) && (
+                  <dl className="record-detail">
+                    {paymentMethod && (
+                      <div className="min-w-0">
+                        <dt>{L("Zahlungsart", "Payment method")}</dt>
+                        <dd className="[overflow-wrap:anywhere]">
+                          {paymentMethod}
+                        </dd>
+                      </div>
+                    )}
+                    {paymentTerm && (
+                      <div className="min-w-0">
+                        <dt>{L("Zahlungsziel", "Payment term")}</dt>
+                        <dd className="[overflow-wrap:anywhere]">
+                          {paymentTerm}
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
+                )}
+                {record.earlyPaymentDiscount && (
+                  <dl className="record-detail">
+                    <EarlyPaymentDiscountFields
+                      discount={record.earlyPaymentDiscount}
+                      locale={locale}
+                    />
+                  </dl>
+                )}
+              </div>
+            );
+          case salesOrderStudioComponentIds.positions:
+            return (
+              <OrderPositions
+                lines={record.lines}
+                currency={record.currency}
+                locale={locale}
+                serviceOnly={record.serviceOnly === true}
+              />
+            );
+          case salesOrderStudioComponentIds.documents:
+            return (
+              <div className="work-stack min-w-0">
+                {documents.length > 0 && (
+                  <OrderDocuments documents={documents} locale={locale} />
+                )}
+                {history}
+              </div>
+            );
+          case salesOrderStudioComponentIds.documentFlow:
+            return <OrderDocumentFlow section="documentFlow" />;
+          case salesOrderStudioComponentIds.documentFlowSources:
+            return <OrderDocumentFlow section="documentFlowSources" />;
+          case salesOrderStudioComponentIds.replacements:
+            return replacementContent;
+          case salesOrderStudioComponentIds.payments:
+            return (
+              <OrderDocuments documents={payments} locale={locale} payment />
+            );
+          case salesOrderStudioComponentIds.advance:
+            return advance && <OrderAdvancePanel advance={advance} />;
+          case salesOrderStudioComponentIds.processStatus:
+            return processContent;
+          case salesOrderStudioComponentIds.revisionHistory:
+            return <OrderRevisionHistory orderId={record.id} />;
+          case salesOrderStudioComponentIds.reservations:
+            return <OrderReservationPanel orderId={record.id} />;
+          case salesOrderStudioComponentIds.fulfillmentReferences:
+            return fulfillment;
+          case salesOrderStudioComponentIds.serviceProofs:
+            return serviceProofContent;
+          case salesOrderStudioComponentIds.milestoneBilling:
+            return <MilestoneBillingProjection items={milestoneItems} />;
+          default:
+            return null;
+        }
+      }}
+    />
+  );
+  return (
+    <div className="work-stack min-w-0">
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <h2
+            ref={heading}
+            tabIndex={detail ? -1 : undefined}
+            className="min-w-0 font-semibold [overflow-wrap:anywhere]"
+          >
+            {record.reference}
+          </h2>
+          {record.customerName && (
+            <span className="min-w-0 [overflow-wrap:anywhere]">
+              {record.customerName}
+            </span>
+          )}
+          {record.state && <Badge>{labels.states[record.state]}</Badge>}
+          {directSale && <Badge>{L("Direktverkauf", "Direct sale")}</Badge>}
+          {noChargeReplacement && (
+            <Badge>{L("Kostenfreier Ersatz", "No-charge replacement")}</Badge>
+          )}
+          {release && <Badge tone="success">{releaseLabel}</Badge>}
+        </div>
+        {detail && write && record.state === "draft" && (
+          <Button asChild size="sm">
+            <CustomerSalesDocumentLink
+              href={orderDraftHref(
+                hrefOf("sales-record"),
+                "edit",
+                record.id,
+                params.get(salesOrdersResume) === "1",
+                undefined,
+                directSale,
+              )}
+            >
+              {labels.editDraft}
+            </CustomerSalesDocumentLink>
+          </Button>
+        )}
+        {directSale ? (
+          <ImmediateSaleAction
+            key={record.id}
+            orderId={record.id}
+            expectedVersion={record.revision ?? record.orderVersion}
+            canWrite={write}
+            resumeOrders={
+              mode === "quick" || params.get(salesOrdersResume) === "1"
+            }
+            onChanged={onUpdated ?? (() => undefined)}
+          />
+        ) : (
+          !noChargeReplacement && (
+            <>
+              <OrderConfirmationActions
+                key={record.id}
+                record={record}
+                canWrite={write}
+                onChange={onUpdated ?? (() => undefined)}
+              />
+              <OrderRevisionActions
+                record={record}
+                canWrite={write}
+                onChange={onUpdated ?? (() => undefined)}
+              />
+              {write && milestoneBilling.view && (
+                <OrderMilestoneBillingActions
+                  key={record.id}
+                  resource={milestoneBilling}
+                  orderId={record.id}
+                  resumeOrders={
+                    mode === "quick" || params.get(salesOrdersResume) === "1"
+                  }
+                  onLinked={() => {
+                    serviceProofs.refresh();
+                    onUpdated?.();
+                  }}
+                />
+              )}
+              {hasServiceProofs && (
+                <OrderServiceRecording
+                  orderId={record.id}
+                  resource={serviceProofs}
+                  canWrite={write}
+                  onRecorded={onUpdated ?? serviceProofs.refresh}
+                />
+              )}
+            </>
+          )
+        )}
+        {advance && (
+          <OrderAdvanceActions
+            key={`${project.id}:${record.id}`}
+            advance={advance}
+            orderId={record.id}
+            orderVersion={record.orderVersion}
+            onChanged={onUpdated ?? (() => undefined)}
+          />
+        )}
+        {process && write && (
+          <OrderProcessActions
+            profile={process}
+            orderId={record.id}
+            expectedVersion={record.orderVersion ?? record.revision}
+            directSale={directSale}
+            onChanged={onUpdated ?? (() => undefined)}
+          />
+        )}
+        {discountApproval && (
+          <DiscountApprovalControls
+            approval={discountApproval}
+            disabled={!write}
+            onRequested={() => onUpdated?.()}
+            onRefresh={onUpdated}
+          />
+        )}
+        {deliveryFollowup && onUpdated && (
+          <DeliveryFollowupActions
+            key={deliveryFollowup.id}
+            orderId={record.id}
+            followup={deliveryFollowup}
+            canWrite={write && inventoryRead}
+            onChanged={onUpdated}
+          />
+        )}
+        {goodsFulfillment && (
+          <>
+            <DeliveryAssistantAction
+              orderId={record.id}
+              eligible={deliveryAvailable}
+              canWrite={write}
+              preparedDraft={
+                deliveryAvailable &&
+                inventoryRead &&
+                deliveryFollowup?.status === "prepared" &&
+                deliveryFollowup.orderVersion === record.orderVersion
+                  ? deliveryFollowup.draft
+                  : undefined
+              }
+              onChange={onUpdated ?? (() => undefined)}
+            />
+            <OrderReservationActions
+              orderId={record.id}
+              canAccess={write && inventoryRead}
+              canStart={hasReservations && record.state === "open"}
+              onChange={onUpdated ?? (() => undefined)}
+            />
+          </>
+        )}
+        {hasFulfillment && write && (
+          <OrderProcurementAction
+            path={procurement.path}
+            view={procurementView}
+            selectedLine={selectedLine}
+            purchaseQueue={purchaseQueue}
+            onBooked={() => {
+              procurement.status.refresh();
+              direct.status.refresh();
+            }}
+          />
+        )}
+        {hasFulfillment &&
+          write &&
+          directContext?.canRequest &&
+          directContext.country && (
+            <SalesDirectFulfillmentAction
+              path={direct.path}
+              expectedVersion={directContext.expectedVersion}
+              country={directContext.country}
+              address={directContext.address}
+              locale={locale}
+              refreshOrder={() => {
+                direct.status.refresh();
+                onUpdated?.();
+              }}
+            />
+          )}
+        <ErpStudioLayoutTools
+          projectId={project.id}
+          locale={locale}
+          viewKey={view.key}
+          returnTo={recordReturnTo}
+          active={studio.active}
+        />
+      </div>
+      {detail ? (
+        <RecordWorkspace navigation={navigation.rail}>
+          {runtime}
+        </RecordWorkspace>
+      ) : (
+        runtime
+      )}
+      {documentFlowSections
+        .filter(
+          (section) =>
+            !hasSalesOrderDocumentFlowPlacement(layout, section, (node) =>
+              studioNodeReachable(node, access),
+            ),
+        )
+        .map((section) => (
+          <OrderDocumentFlowFallback
+            key={section}
+            section={section}
+            initialOpen={detail && params.get("studioSection") === section}
+          />
+        ))}
+      {advance &&
+        !hasSalesOrderAdvancePlacement(layout, (node) =>
+          studioNodeReachable(node, access),
+        ) && <OrderAdvanceFallback advance={advance} />}
+      {processContent &&
+        !hasSalesOrderProcessStatusPlacement(layout, (node) =>
+          studioNodeReachable(node, access),
+        ) && (
+          <OrderProcessStatusFallback
+            locale={locale}
+            initialOpen={
+              detail && params.get("studioSection") === "processStatus"
+                ? true
+                : undefined
+            }
+          >
+            {processContent}
+          </OrderProcessStatusFallback>
+        )}
+      {!hasHistoryPlacement && history}
+      {replacementContent && !replacementPlacement && (
+        <details className="work-stack min-w-0">
+          <summary className="min-h-11 cursor-pointer py-2">
+            {L("Ersatzlieferungen", "Replacements")}
+          </summary>
+          {replacementContent}
+        </details>
+      )}
+      {release &&
+        !noChargeReplacement &&
+        !hasSalesOrderRevisionHistoryPlacement(layout) && (
+          <OrderRevisionHistory orderId={record.id} fallback />
+        )}
+      {hasReservations && !hasSalesOrderReservationPlacement(layout) && (
+        <OrderReservationPanel orderId={record.id} fallback />
+      )}
+      {serviceProofContent && !hasSalesOrderServiceProofPlacement(layout) && (
+        <details
+          className="work-stack min-w-0"
+          open={params.get("studioSection") === "serviceProofs" || undefined}
+        >
+          <summary className="min-h-11 cursor-pointer py-2">
+            {L("Leistungsnachweise", "Service proofs")}
+          </summary>
+          {serviceProofContent}
+        </details>
+      )}
+      {hasFulfillment && !fulfillmentPlacement && (
+        <section
+          className="work-stack min-w-0"
+          ref={fallbackFulfillment}
+          tabIndex={-1}
+          aria-label={L(
+            "Beschaffung und Direktversand",
+            "Purchasing and dropshipping",
+          )}
+        >
+          {fulfillment}
+        </section>
+      )}
+    </div>
+  );
+}
+
+function OrderPositions({
+  lines,
+  currency,
+  locale,
+  serviceOnly,
+}: {
+  lines: SalesRecord["lines"];
+  currency?: string;
+  locale: Locale;
+  serviceOnly: boolean;
+}) {
+  const labels = copy[locale];
+  const hasPerformed = lines.some(({ performed }) => performed !== undefined);
+  const visibleColumns = columns.filter((column) => {
+    if (column === "performed") return hasPerformed;
+    return !serviceOnly || (column !== "reserved" && column !== "delivered");
+  });
+  const showTaxRate = lines.some(
+    ({ taxBasisPoints }) => taxBasisPoints !== undefined,
+  );
+  const percentage = new Intl.NumberFormat(locale, {
+    style: "percent",
+    maximumFractionDigits: 2,
+  });
+  if (!lines.length) return <Empty title={labels.emptyPositions} />;
+  return (
+    <div
+      className="table-wrap max-w-full"
+      role="region"
+      aria-label={labels.positions}
+      tabIndex={0}
+    >
+      <table className="table-plain-head" aria-label={labels.positions}>
+        <thead>
+          <tr>
+            <th scope="col">{labels.position}</th>
+            <th scope="col">{labels.description}</th>
+            {visibleColumns.map((column) => (
+              <th scope="col" className="text-right" key={column}>
+                {labels[column]}
+              </th>
+            ))}
+            {showTaxRate && (
+              <th scope="col" className="text-right">
+                {labels.taxRate}
+              </th>
+            )}
+          </tr>
+        </thead>
+        <tbody>
+          {lines.map((line, index) => {
+            const unit = line.unitSnapshot?.unitCode ?? line.unit;
+            return (
+              <tr key={line.id ?? index}>
+                <th scope="row">{line.position ?? index + 1}</th>
+                <td className="min-w-40 [overflow-wrap:anywhere]">
+                  {line.articleName &&
+                    line.articleName !== line.description && (
+                      <div className="font-medium">{line.articleName}</div>
+                    )}
+                  <div>{line.description}</div>
+                  <SalesQuantityBasis
+                    snapshot={line.unitSnapshot}
+                    locale={locale}
+                  />
+                </td>
+                {visibleColumns.map((column) => (
+                  <td
+                    key={column}
+                    className="whitespace-nowrap text-right tabular-nums"
+                  >
+                    {line[column] === undefined ||
+                    (line.requiresServiceProof &&
+                      (column === "reserved" || column === "delivered"))
+                      ? "—"
+                      : column === "unitNet"
+                        ? line[column]
+                        : displaySalesQuantity(line[column], locale)}
+                    {(column === "quantity" ||
+                      (column === "performed" &&
+                        line.performed !== undefined)) &&
+                    unit
+                      ? ` ${unit}`
+                      : null}
+                    {column === "unitNet" &&
+                    line.unitNet !== undefined &&
+                    currency
+                      ? ` ${currency}`
+                      : null}
+                  </td>
+                ))}
+                {showTaxRate && (
+                  <td className="whitespace-nowrap text-right tabular-nums">
+                    {line.taxBasisPoints === undefined
+                      ? "—"
+                      : percentage.format(line.taxBasisPoints / 10_000)}
+                  </td>
+                )}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function OrderDocuments({
+  documents,
+  locale,
+  payment = false,
+}: {
+  documents: DocumentReference[];
+  locale: Locale;
+  payment?: boolean;
+}) {
+  const labels = copy[locale];
+  const { hrefOf } = useShell();
+  const returnsHref = useLogisticsReturnsHref();
+  const visible = returnsHref ? documents : documents.filter(({ kind }) => kind !== "return");
+  const title = payment ? labels.payments : labels.documents;
+  return (
+    <div
+      className="table-wrap max-w-full"
+      role="region"
+      aria-label={title}
+      tabIndex={0}
+    >
+      <table className="table-plain-head" aria-label={title}>
+        <thead>
+          <tr>
+            <th scope="col">{labels.document}</th>
+            <th scope="col">{labels.date}</th>
+            {payment && <th scope="col">{labels.payments}</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {visible.map((document) => {
+            const DocumentLink = document.kind === "return" || document.kind === "confirmation"
+              ? AppLink
+              : CustomerSalesDocumentLink;
+            const href =
+              document.kind === "return" && returnsHref
+                ? logisticsReturnHref(returnsHref, document.id)
+                : `${hrefOf("sales-record")}?${new URLSearchParams({ kind: document.kind, id: document.id })}`;
+            return (
+              <tr key={`${document.kind}:${document.id}`}>
+                <th
+                  scope="row"
+                  className="min-w-28 whitespace-normal [overflow-wrap:anywhere]"
+                >
+                  <DocumentLink className="text-link" href={href}>
+                    {labels.kinds[document.kind]} {document.reference}
+                  </DocumentLink>
+                </th>
+                <td className="whitespace-nowrap">
+                  {document.documentDate ? (
+                    <RecordDate value={document.documentDate} locale={locale} />
+                  ) : (
+                    "—"
+                  )}
+                </td>
+                {payment && (
+                  <td className="min-w-40 align-top">
+                    {document.settlement ? (
+                      <SalesInvoiceSettlementPanel
+                        settlement={document.settlement}
+                      />
+                    ) : document.paymentStatus ? (
+                      <Badge>{labels.payment[document.paymentStatus]}</Badge>
+                    ) : null}
+                  </td>
+                )}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}

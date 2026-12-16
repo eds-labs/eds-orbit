@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.31",
+  "module": "sales",
+  "flag": "ORBIT_STUDIO_SALES_WORKSPACES",
+  "profileFlag": "ORBIT_STUDIO_PROFILES",
+  "views": [
+    {
+      "viewKey": "sales.cockpit.list",
+      "tableId": "sales.cockpit",
+      "schemaVersion": 1,
+      "permission": "sales.read",
+      "layoutWritePermission": "sales.write",
+      "columns": [
+        "priority",
+        "reference",
+        "kind",
+        "cause",
+        "owner",
+        "due",
+        "action"
+      ],
+      "protectedColumns": ["reference", "action"],
+      "filters": ["q", "kind", "team"],
+      "sorts": ["priority", "due", "reference"],
+      "pagination": "server"
+    }
+  ],
+  "bindings": [
+    {
+      "id": "sales.cockpit",
+      "status": "read-only",
+      "owner": "Sales",
+      "permission": "sales.read",
+      "source": "Scoped task identities, priority, cause, responsibility and retained deadlines. The server applies authorized search, filters, sorting and pagination."
+    },
+    {
+      "id": "taskCounts",
+      "status": "native",
+      "owner": "Sales",
+      "permission": "sales.read and current source permissions",
+      "source": "Counts use the scoped task basis after search and team filtering. The selected task kind and page affect the table result. Hidden source categories do not contribute."
+    },
+    {
+      "id": "taskOpener",
+      "status": "protected",
+      "owner": "Sales and Finance",
+      "permission": "Current source and target permission",
+      "source": "Native record links and review actions use the row's authorized target. Booking, changes and confirmations occur through the existing workflows."
+    },
+    {
+      "id": "sourceVisibility",
+      "status": "dependency",
+      "owner": "Inventory and Finance",
+      "permission": "Current module, project, entitlement and actor rights",
+      "source": "The underlying source owner determines visibility of stock and financial tasks. Studio receives presentation metadata and cannot change source access."
+    }
+  ],
+  "compatibility": {
+    "registry": "Independent table and view IDs preserve existing Sales layouts, table preferences and reference profile defaults. The default order is priority ascending and the profile resolver is shared.",
+    "fallback": "The native table and existing task openers remain available while the Studio workspace flag or Designer license is off. Studio design samples are synthetic."
+  },
+  "tests": [
+    "packages/studio/src/sales-cockpit.test.ts",
+    "apps/api/tests/orbit-studio-tables.integration.test.ts",
+    "apps/web/tests/ap08-cockpit.spec.ts"
+  ]
+}

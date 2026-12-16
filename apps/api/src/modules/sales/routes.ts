@@ -7,6 +7,7 @@ import { salesDocumentAddressChoices } from "../../../../../packages/schemas/src
 import {
   accountingReferenceOptions,
   CURRENCY_DECIMALS,
+  readSalesCustomerFinanceMetrics,
 } from "../finance/contract.ts";
 import { withModuleRecovery } from "../../platform/modules/recovery.ts";
 import { z } from "zod";
@@ -17,8 +18,99 @@ import { scoped } from "../../../../../packages/db/src/index.ts";
 import { DomainError } from "../../shared.ts";
 import { requireModule as requireFinance } from "./gate.ts";
 import { inModule as inFinance } from "./http.ts";
-import { READ as FINANCE_READ, WRITE as FINANCE_WRITE } from "./permissions.ts";
+import { READ as FINANCE_READ, SETTINGS as SALES_SETTINGS, WRITE as FINANCE_WRITE } from "./permissions.ts";
+import {
+  salesOfferProcessOrderInput,
+  salesOrderProcessProfile,
+  salesProcessChangeApplyInput,
+  salesProcessChangeInput,
+  salesProcessChangePreview,
+  salesProcessSettingsInput,
+  salesProcessSettingsView,
+} from "../../../../../packages/schemas/src/sales-process-profiles.ts";
+import {
+  applyProcessChange,
+  previewProcessChange,
+  readProcessSettings,
+  updateProcessSettings,
+} from "./process-profiles.ts";
 import * as sales from "./service.ts";
+import {
+  salesInvoiceListQuery,
+  salesInvoiceListView,
+} from "../../../../../packages/schemas/src/sales-invoice-list.ts";
+import { listSalesInvoices } from "./invoice-list.ts";
+import {
+  salesInvoiceCorrectionContext,
+  salesInvoiceCorrectionInput,
+  salesInvoiceCorrectionPreview,
+  salesInvoiceCorrectionPreviewInput,
+  salesInvoiceCorrectionView,
+} from "../../../../../packages/schemas/src/sales-invoice-correction.ts";
+import {
+  bookSalesInvoiceCorrection,
+  previewSalesInvoiceCorrection,
+  readSalesInvoiceCorrections,
+} from "./invoice-corrections.ts";
+import {
+  salesImmediateSaleInput,
+  salesImmediateSaleView,
+} from "../../../../../packages/schemas/src/sales-immediate-sale.ts";
+import { bookImmediateSale, readImmediateSale } from "./immediate-sale.ts";
+import {
+  salesInvoiceDraftContextView,
+  salesInvoiceDraftCreateInput,
+  salesInvoiceDraftDiscardInput,
+  salesInvoiceDraftGroupQuery,
+  salesInvoiceDraftGroupView,
+  salesInvoiceDraftPatchInput,
+  salesInvoiceDraftPreviewView,
+  salesInvoiceDraftProposal,
+  salesInvoiceDraftView,
+} from "../../../../../packages/schemas/src/sales-invoice-draft.ts";
+import {
+  createInvoiceDraft,
+  discardInvoiceDraft,
+  patchInvoiceDraft,
+  previewInvoiceDraft,
+  previewServiceInvoiceDraft,
+  readInvoiceDraft,
+  readInvoiceDraftContext,
+  readInvoiceDraftGroups,
+  readImmediateSaleInvoiceDraftContext,
+  readServiceInvoiceDraftContext,
+} from "./invoice-drafts.ts";
+import {
+  salesServiceProofInput,
+  salesServiceProofsView,
+  salesServiceProofView,
+} from "../../../../../packages/schemas/src/sales-service-proof.ts";
+import { readServiceProofs, recordServiceProof } from "./service-proofs.ts";
+import {
+  salesInvoiceIssueBookInput,
+  salesInvoiceIssueInput,
+  salesInvoiceIssueOptions,
+  salesInvoiceIssuePreview,
+  salesInvoiceIssueReceipt,
+} from "../../../../../packages/schemas/src/sales-invoice-issue.ts";
+import {
+  issueInvoiceDraft,
+  previewInvoiceIssue,
+  readInvoiceIssueOptions,
+} from "./invoice-issuance.ts";
+import {
+  salesProcurementOptionsView,
+  salesProcurementParams,
+  salesProcurementReference,
+  salesProcurementRequest,
+  salesProcurementView,
+} from "../../../../../packages/schemas/src/sales-procurement.ts";
+import {
+  handoffOrderProcurement,
+  readOrderProcurement,
+  readOrderProcurementOptions,
+} from "./procurement.ts";
+import { offerPhaseConfirmation } from "./offer-lifecycle.ts";
 import { offerContextView } from "../../../../../packages/schemas/src/sales-offer-context.ts";
 import {
   offerCustomerDirectory,
@@ -28,19 +120,259 @@ import {
 import { offerRelationSuggestionsView } from "../../../../../packages/schemas/src/inventory-relations.ts";
 import {
   listPartnerHistory,
+  readSalesPartnerOrderVolume,
+} from "./partner-history.ts";
+import {
   partnerHistoryQuery,
   partnerHistoryView,
-} from "./partner-history.ts";
+  salesPartnerMetricsView,
+} from "../../../../../packages/schemas/src/sales-partner-history.ts";
 import {
   salesRecordParams,
   salesRecordView,
 } from "../../../../../packages/schemas/src/sales-record.ts";
 import { readSalesRecord } from "./record.ts";
+import { createSalesOrderAdvanceRequest } from "./order-advances.ts";
+import {
+  salesDeliveryFollowupRetry,
+  salesDeliveryFollowupView,
+} from "../../../../../packages/schemas/src/sales-delivery-followup.ts";
+import { retrySalesDeliveryFollowup } from "./delivery-followup.ts";
+import {
+  salesDiscountApprovalPreviewView,
+  salesDiscountApprovalView,
+  salesDiscountRuleInput,
+  salesDiscountRuleSettings,
+  salesDiscountSource,
+} from "../../../../../packages/schemas/src/sales-discount-approval.ts";
+import {
+  previewSalesDiscountApproval,
+  readSalesDiscountRule,
+  requestSalesDiscountApproval,
+  updateSalesDiscountRule,
+} from "./discount-approvals.ts";
+import {
+  salesAdvanceRequestInput,
+  salesOrderAdvanceView,
+} from "../../../../../packages/schemas/src/sales-order-advance.ts";
+import {
+  salesCockpitQuery,
+  salesCockpitView,
+} from "../../../../../packages/schemas/src/sales-cockpit.ts";
+import { readSalesCockpit } from "./cockpit.ts";
+import {
+  salesDocumentFlowParams,
+  salesDocumentFlowQuery,
+  salesDocumentFlowView,
+} from "../../../../../packages/schemas/src/sales-document-flow.ts";
+import { readSalesDocumentFlow } from "./document-flow.ts";
+import {
+  salesOrderListQuery,
+  salesOrderListView,
+} from "../../../../../packages/schemas/src/sales-order-list.ts";
+import {
+  salesOrderDraftInput,
+  salesOrderDraftParams,
+  salesOrderDraftPatch,
+  salesOrderDraftView,
+} from "../../../../../packages/schemas/src/sales-order-draft.ts";
+import {
+  createOrderDraft,
+  patchOrderDraft,
+  readOrderDraft,
+} from "./order-drafts.ts";
+import {
+  salesLineCatalogView,
+  salesLineTotalsInput,
+  salesLineTotalsView,
+} from "../../../../../packages/schemas/src/sales-line.ts";
+import { previewSalesLines } from "./line-preview.ts";
+import {
+  issueSalesOrderConfirmationInput,
+  salesOrderConfirmationIssuersView,
+  salesOrderConfirmationListQuery,
+  salesOrderConfirmationListView,
+  salesOrderConfirmationView,
+} from "../../../../../packages/schemas/src/sales-order-confirmation.ts";
+import {
+  issueOrderConfirmation,
+  listConfirmationIssuers,
+  listOrderConfirmations,
+  readOrderConfirmation,
+  readOrderConfirmationPdf,
+} from "./order-confirmations.ts";
+import {
+  salesOrderReleasePreviewQuery,
+  salesOrderReleasePreviewView,
+} from "../../../../../packages/schemas/src/sales-order-release.ts";
+import {
+  previewOrderRelease,
+  releaseOrderDraft,
+  releaseOrderInput,
+} from "./release-order.ts";
+import {
+  salesOrderRevisionApproval,
+  salesOrderRevisionInput,
+  salesOrderRevisionListQuery,
+  salesOrderRevisionListView,
+  salesOrderRevisionPreviewView,
+  salesOrderRevisionView,
+} from "../../../../../packages/schemas/src/sales-order-revision.ts";
+import {
+  approveOrderRevision,
+  cancelOrderWithHistory,
+  listOrderRevisions,
+  previewOrderRevision,
+} from "./order-revisions.ts";
+import {
+  salesOrderReservationInput,
+  salesOrderReservationKey,
+  salesOrderReservationReceiptView,
+  salesOrderReservationRequestView,
+  salesOrderReservationsView,
+} from "../../../../../packages/schemas/src/sales-order-reservation.ts";
+import {
+  readOrderReservationRequest,
+  readOrderReservations,
+  setOrderReservation,
+} from "./order-reservations.ts";
+import { listSalesDeliveries } from "./delivery-list.ts";
+import {
+  salesDeliveryListQuery,
+  salesDeliveryListView,
+} from "../../../../../packages/schemas/src/sales-delivery-list.ts";
+import {
+  bookDelivery,
+  previewDelivery,
+  readDeliveryAssistant,
+} from "./delivery-assistant.ts";
+import {
+  salesDeliveryAssistantView,
+  salesDeliveryBookingInput,
+  salesDeliveryBookingView,
+  salesDeliveryPreviewInput,
+  salesDeliveryPreviewView,
+} from "../../../../../packages/schemas/src/sales-delivery-assistant.ts";
+import {
+  salesDeliveryBatchBookInput,
+  salesDeliveryBatchCreateInput,
+  salesDeliveryBatchListView,
+  salesDeliveryBatchReconcileInput,
+  salesDeliveryBatchRetryInput,
+  salesDeliveryBatchView,
+} from "../../../../../packages/schemas/src/sales-delivery-batch.ts";
+import {
+  claimDeliveryBatchEntry,
+  createDeliveryBatch,
+  listDeliveryBatches,
+  postDeliveryBatchEntry,
+  readDeliveryBatch,
+  reconcileDeliveryBatchEntry,
+  recordDeliveryBatchFailure,
+  retryDeliveryBatchEntry,
+} from "./delivery-batches.ts";
+import {
+  consolidatedDeliveryBookingInput,
+  consolidatedDeliveryBookingView,
+  consolidatedDeliveryOverviewInput,
+  consolidatedDeliveryOverviewView,
+  consolidatedDeliveryPreviewInput,
+  consolidatedDeliveryPreviewView,
+} from "../../../../../packages/schemas/src/sales-consolidated-delivery.ts";
+import {
+  bookConsolidatedDelivery,
+  previewConsolidatedDelivery,
+  readConsolidatedDelivery,
+} from "./consolidated-delivery.ts";
+import {
+  salesBacklogAllocationReceiptView,
+  salesBacklogAllocationView,
+  salesBacklogBookInput,
+  salesBacklogListView,
+  salesBacklogQuery,
+  salesBacklogSelectionInput,
+} from "../../../../../packages/schemas/src/sales-backlog.ts";
+import { readSalesBacklog } from "./backlog.ts";
+import {
+  bookBacklogAllocation,
+  previewBacklogAllocation,
+} from "./backlog-allocation.ts";
+import { listSalesOrders } from "./order-list.ts";
+import {
+  salesOfferListQuery,
+  salesOfferListView,
+} from "../../../../../packages/schemas/src/sales-offer-list.ts";
+import {
+  listSalesOffers,
+  readSalesOffer,
+  salesOfferDetailView,
+} from "./offer-workspace.ts";
 export const routes: RoutesContribution = ({ app, auth }) => {
   const b = "/api/projects/:projectId/finance";
   const id = (p: { id?: string }) => z.uuid().parse(p.id);
   app.get(b + "/sales", (req) =>
     inFinance(auth, req, FINANCE_READ, sales.salesOverview),
+  );
+  const { $schema: _ordersQueryDraft, ...ordersQuery } = z.toJSONSchema(
+    salesOrderListQuery,
+    { target: "draft-7", io: "input" },
+  );
+  const { $schema: _ordersViewDraft, ...ordersView } = z.toJSONSchema(
+    salesOrderListView,
+    { target: "draft-7" },
+  );
+  app.get(
+    b + "/sales/orders",
+    {
+      config: { openApiResponse: "declared" },
+      schema: { querystring: ordersQuery, response: { 200: ordersView } },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s) =>
+        listSalesOrders(tx, s, req.query),
+      );
+    },
+  );
+  const { $schema: _offersQuery, ...offersQuery } = z.toJSONSchema(
+    salesOfferListQuery,
+    { target: "draft-7", io: "input" },
+  );
+  const { $schema: _offersView, ...offersView } = z.toJSONSchema(
+    salesOfferListView,
+    { target: "draft-7" },
+  );
+  const { $schema: _offerView, ...offerView } = z.toJSONSchema(
+    salesOfferDetailView,
+    { target: "draft-7" },
+  );
+  app.get(
+    b + "/sales/offers",
+    {
+      config: { openApiResponse: "declared" },
+      schema: { querystring: offersQuery, response: { 200: offersView } },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s) =>
+        listSalesOffers(tx, s, req.query),
+      );
+    },
+  );
+  app.get(
+    b + "/sales/offers/:id",
+    {
+      config: { openApiResponse: "declared" },
+      schema: { response: { 200: offerView } },
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
+        readSalesOffer(tx, s, id(p)),
+      );
+    },
   );
   const { $schema: _historyQueryDraft, ...historyQuery } = z.toJSONSchema(
     partnerHistoryQuery,
@@ -53,14 +385,44 @@ export const routes: RoutesContribution = ({ app, auth }) => {
   app.get(
     b + "/sales/partners/:id/history",
     {
-      config: { openApiResponse: "declared" },
+      config: { openApiResponse: "declared", orbitReadOnlyModuleCheck: true },
       schema: { querystring: historyQuery, response: { 200: historyView } },
       validatorCompiler: () => (value) => ({ value }),
     },
     (req, reply) => {
       reply.header("Cache-Control", "private, no-store");
-      return inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
-        listPartnerHistory(tx, s, id(p), req.query),
+      return inFinance(
+        auth,
+        req,
+        FINANCE_READ,
+        (tx, s, p) => listPartnerHistory(tx, s, id(p), req.query),
+        { readOnly: true },
+      );
+    },
+  );
+  const { $schema: _metricsDraft, ...metricsView } = z.toJSONSchema(
+    salesPartnerMetricsView,
+    { target: "draft-7" },
+  );
+  app.get(
+    b + "/sales/partners/:id/metrics",
+    {
+      config: { openApiResponse: "declared", orbitReadOnlyModuleCheck: true },
+      schema: { response: { 200: metricsView } },
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(
+        auth,
+        req,
+        FINANCE_READ,
+        async (tx, s, p) => {
+          const partnerId = id(p).toLowerCase();
+          const orderVolume = await readSalesPartnerOrderVolume(tx, s, partnerId);
+          const finance = await readSalesCustomerFinanceMetrics(tx, s, partnerId);
+          return { orderVolume, ...(finance && { finance }) };
+        },
+        { readOnly: true },
       );
     },
   );
@@ -185,21 +547,492 @@ export const routes: RoutesContribution = ({ app, auth }) => {
         sales.createOffer(tx, s, req.body),
       ),
   );
-  app.post(b + "/sales/offers/:id/accept", (req) =>
-    inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
-      sales.acceptOffer(tx, s, id(p)),
-    ),
+  const { $schema: _offerPhase, ...offerPhase } = z.toJSONSchema(
+    offerPhaseConfirmation,
+    { target: "draft-7", io: "input" },
   );
-  app.post(b + "/sales/offers/:id/order", (req) =>
-    inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
-      sales.createOrder(tx, s, id(p)),
-    ),
+  for (const action of ["release", "reject"] as const) {
+    app.post(
+      b + `/sales/offers/:id/${action}`,
+      {
+        schema: { body: offerPhase },
+        validatorCompiler: () => (value) => ({ value }),
+      },
+      (req) =>
+        inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+          sales.advanceOffer(tx, s, id(p), req.body, action),
+        ),
+    );
+  }
+  app.post(
+    b + "/sales/offers/:id/accept",
+    {
+      schema: {
+        description:
+          'For a managed revision send the JSON body {"confirmed":true}. A legacy revision accepts an empty request body.',
+      },
+    },
+    (req) =>
+      inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        sales.acceptOffer(tx, s, id(p), req.body),
+      ),
+  );
+  const { $schema: _offerOrderSchema, ...offerOrderBody } = z.toJSONSchema(
+    salesOfferProcessOrderInput, { target: "draft-7", io: "input" },
+  );
+  app.post(b + "/sales/offers/:id/order", {
+    schema: { body: offerOrderBody, "x-orbit-optional-request-body": true },
+    validatorCompiler: () => (value) => ({ value }),
+  }, (req) =>
+    inFinance(auth, req, FINANCE_WRITE, (tx, s, p) => {
+      const { processProfileKind } = salesOfferProcessOrderInput.parse(req.body ?? {});
+      return sales.createOrder(tx, s, id(p), processProfileKind);
+    }),
+  );
+  const { $schema: _lineCatalogView, ...lineCatalogView } = z.toJSONSchema(
+    salesLineCatalogView,
+    { target: "draft-7" },
+  );
+  app.get(
+    b + "/sales/line-catalog",
+    {
+      config: { openApiResponse: "declared" },
+      schema: { response: { 200: lineCatalogView } },
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s) =>
+        sales.offerLineCatalog(tx, s),
+      );
+    },
+  );
+
+  const { $schema: _lineTotalsInput, ...lineTotalsInput } = z.toJSONSchema(
+    salesLineTotalsInput,
+    { target: "draft-7", io: "input" },
+  );
+  const { $schema: _lineTotalsView, ...lineTotalsView } = z.toJSONSchema(
+    salesLineTotalsView,
+    { target: "draft-7" },
+  );
+  app.post(
+    b + "/sales/line-totals",
+    {
+      config: { openApiResponse: "declared" },
+      schema: { body: lineTotalsInput, response: { 200: lineTotalsView } },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, scope) =>
+        previewSalesLines(tx, scope, req.body),
+      );
+    },
+  );
+
+  const draftPath = b + "/sales/order-drafts";
+  const { $schema: _draftCreate, ...draftCreate } = z.toJSONSchema(
+    salesOrderDraftInput,
+    { target: "draft-7", io: "input" },
+  );
+  const { $schema: _draftPatch, ...draftPatch } = z.toJSONSchema(
+    salesOrderDraftPatch,
+    { target: "draft-7", io: "input" },
+  );
+  const { $schema: _draftParams, ...draftParams } = z.toJSONSchema(
+    salesOrderDraftParams,
+    { target: "draft-7", io: "input" },
+  );
+  const { $schema: _draftView, ...draftView } = z.toJSONSchema(
+    salesOrderDraftView,
+    { target: "draft-7" },
+  );
+  const draftResponse = { 200: draftView };
+
+  app.post(
+    draftPath,
+    {
+      config: { openApiResponse: "declared" },
+      schema: { body: draftCreate, response: draftResponse },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s) =>
+        createOrderDraft(tx, s, req.body),
+      );
+    },
+  );
+  app.get(
+    draftPath + "/:id",
+    {
+      config: { openApiResponse: "declared" },
+      schema: { params: draftParams, response: draftResponse },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
+        readOrderDraft(tx, s, id(p)),
+      );
+    },
+  );
+  app.patch(
+    draftPath + "/:id",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        params: draftParams,
+        body: draftPatch,
+        response: draftResponse,
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        patchOrderDraft(tx, s, id(p), req.body),
+      );
+    },
   );
   app.get(b + "/sales/orders/:id", (req) =>
     inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
       sales.orderView(tx, s, id(p)),
     ),
   );
+  const { $schema: _releasePreviewQuery, ...releasePreviewQuery } =
+    z.toJSONSchema(salesOrderReleasePreviewQuery, {
+      target: "draft-7",
+      io: "input",
+    });
+  const { $schema: _releasePreview, ...releasePreview } = z.toJSONSchema(
+    salesOrderReleasePreviewView,
+    { target: "draft-7" },
+  );
+  app.get(
+    b + "/sales/orders/:id/release-preview",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        querystring: releasePreviewQuery,
+        response: { 200: releasePreview },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        previewOrderRelease(tx, s, id(p), req.query),
+      );
+    },
+  );
+
+  const { $schema: _releaseOrder, ...releaseOrderBody } = z.toJSONSchema(
+    releaseOrderInput,
+    { target: "draft-7", io: "input" },
+  );
+  app.post(
+    b + "/sales/orders/:id/release",
+    {
+      schema: { body: releaseOrderBody },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req) =>
+      inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        releaseOrderDraft(tx, s, id(p), req.body),
+      ),
+  );
+
+  const revisionPath = b + "/sales/orders/:id/revisions";
+  const salesContract = (contract: z.ZodType, io: "input" | "output") => {
+    const { $schema: _document, ...schema } = z.toJSONSchema(contract, {
+      target: "draft-7",
+      io,
+    });
+    return schema;
+  };
+  const processSettingsPath = b + "/sales/process-profiles";
+  app.get(processSettingsPath, {
+    config: { openApiResponse: "declared" },
+    schema: {
+      response: { 200: salesContract(salesProcessSettingsView, "output") },
+    },
+  }, (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inFinance(auth, req, FINANCE_READ, readProcessSettings, { readOnly: true });
+  });
+  app.put(processSettingsPath, {
+    config: { openApiResponse: "declared" },
+    schema: {
+      body: salesContract(salesProcessSettingsInput, "input"),
+      response: { 200: salesContract(salesProcessSettingsView, "output") },
+    },
+    validatorCompiler: () => (value) => ({ value }),
+  }, (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inFinance(auth, req, SALES_SETTINGS, (tx, s) =>
+      updateProcessSettings(tx, s, req.body),
+    );
+  });
+
+  const discountRulePath = b + "/sales/discount-approval-rule";
+  app.get(discountRulePath, {
+    config: { openApiResponse: "declared" },
+    schema: { response: { 200: salesContract(salesDiscountRuleSettings, "output") } },
+  }, (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inFinance(auth, req, FINANCE_READ, readSalesDiscountRule, { readOnly: true });
+  });
+  app.put(discountRulePath, {
+    config: { openApiResponse: "declared" },
+    schema: {
+      body: salesContract(salesDiscountRuleInput, "input"),
+      response: { 200: salesContract(salesDiscountRuleSettings, "output") },
+    },
+    validatorCompiler: () => (value) => ({ value }),
+  }, (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inFinance(auth, req, SALES_SETTINGS, (tx, s) =>
+      updateSalesDiscountRule(tx, s, req.body),
+    );
+  });
+  const discountRequestsPath = b + "/sales/discount-approvals";
+  app.post(`${discountRequestsPath}/preview`, {
+    config: { openApiResponse: "declared" },
+    schema: {
+      body: salesContract(salesDiscountSource, "input"),
+      response: { 200: salesContract(salesDiscountApprovalPreviewView, "output") },
+    },
+    validatorCompiler: () => (value) => ({ value }),
+  }, (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inFinance(auth, req, FINANCE_WRITE, (tx, s) =>
+      previewSalesDiscountApproval(tx, s, req.body), { readOnly: true },
+    );
+  });
+  app.post(discountRequestsPath, {
+    config: { openApiResponse: "declared" },
+    schema: {
+      body: salesContract(salesDiscountSource, "input"),
+      response: { 200: salesContract(salesDiscountApprovalView, "output") },
+    },
+    validatorCompiler: () => (value) => ({ value }),
+  }, (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inFinance(auth, req, FINANCE_WRITE, (tx, s) =>
+      requestSalesDiscountApproval(tx, s, req.body),
+    );
+  });
+
+  const orderProcessPath = b + "/sales/orders/:id/process-profile";
+  for (const [action, input, output, handle] of [
+    ["preview", salesProcessChangeInput, salesProcessChangePreview, previewProcessChange],
+    ["apply", salesProcessChangeApplyInput, salesOrderProcessProfile, applyProcessChange],
+  ] as const) {
+    app.post(`${orderProcessPath}/${action}`, {
+      config: { openApiResponse: "declared" },
+      schema: {
+        body: salesContract(input, "input"),
+        response: { 200: salesContract(output, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    }, (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance<unknown>(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        handle(tx, s, id(p).toLowerCase(), req.body),
+      );
+    });
+  }
+  app.post(
+    b + "/sales/orders/:id/advance-request",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        body: salesContract(salesAdvanceRequestInput, "input"),
+        response: { 200: salesContract(salesOrderAdvanceView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        createSalesOrderAdvanceRequest(
+          tx,
+          s,
+          z.uuid().toLowerCase().parse(id(p)),
+          req.body,
+        ),
+      );
+    },
+  );
+  app.get(
+    b + "/sales/orders/:id/document-flow",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        params: salesContract(salesDocumentFlowParams, "input"),
+        querystring: salesContract(salesDocumentFlowQuery, "input"),
+        response: { 200: salesContract(salesDocumentFlowView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s) => {
+        const { id } = salesDocumentFlowParams.parse(req.params);
+        const { lineId } = salesDocumentFlowQuery.parse(req.query);
+        return readSalesDocumentFlow(tx, s, id, lineId);
+      });
+    },
+  );
+  const declaredRevision = { openApiResponse: "declared" } as const;
+  app.post(
+    revisionPath + "/preview",
+    {
+      config: declaredRevision,
+      schema: {
+        body: salesContract(salesOrderRevisionInput, "input"),
+        response: { 200: salesContract(salesOrderRevisionPreviewView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        previewOrderRevision(tx, s, id(p), req.body),
+      );
+    },
+  );
+  app.post(
+    revisionPath,
+    {
+      config: declaredRevision,
+      schema: {
+        body: salesContract(salesOrderRevisionApproval, "input"),
+        response: { 200: salesContract(salesOrderRevisionView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        approveOrderRevision(tx, s, id(p), req.body),
+      );
+    },
+  );
+  app.get(
+    revisionPath,
+    {
+      config: declaredRevision,
+      schema: {
+        querystring: salesContract(salesOrderRevisionListQuery, "input"),
+        response: { 200: salesContract(salesOrderRevisionListView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
+        listOrderRevisions(tx, s, id(p), req.query),
+      );
+    },
+  );
+  const { $schema: _confirmationIssue, ...confirmationIssue } = z.toJSONSchema(
+    issueSalesOrderConfirmationInput,
+    { target: "draft-7", io: "input" },
+  );
+  const { $schema: _confirmationQuery, ...confirmationQuery } = z.toJSONSchema(
+    salesOrderConfirmationListQuery,
+    { target: "draft-7", io: "input" },
+  );
+  const { $schema: _confirmationList, ...confirmationList } = z.toJSONSchema(
+    salesOrderConfirmationListView,
+    { target: "draft-7" },
+  );
+  const { $schema: _confirmation, ...confirmation } = z.toJSONSchema(
+    salesOrderConfirmationView,
+    { target: "draft-7" },
+  );
+  const { $schema: _confirmationIssuers, ...confirmationIssuers } =
+    z.toJSONSchema(salesOrderConfirmationIssuersView, { target: "draft-7" });
+  app.get(
+    b + "/sales/confirmation-issuers",
+    {
+      config: { openApiResponse: "declared" },
+      schema: { response: { 200: confirmationIssuers } },
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, listConfirmationIssuers);
+    },
+  );
+  app.get(
+    b + "/sales/orders/:id/confirmations",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        querystring: confirmationQuery,
+        response: { 200: confirmationList },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
+        listOrderConfirmations(tx, s, id(p), req.query),
+      );
+    },
+  );
+  app.post(
+    b + "/sales/orders/:id/confirmations",
+    {
+      config: { openApiResponse: "declared" },
+      schema: { body: confirmationIssue, response: { 200: confirmation } },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req) =>
+      inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        issueOrderConfirmation(tx, s, id(p), req.body),
+      ),
+  );
+  app.get(
+    b + "/sales/order-confirmations/:id",
+    {
+      config: { openApiResponse: "declared" },
+      schema: { response: { 200: confirmation } },
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
+        readOrderConfirmation(tx, s, id(p)),
+      );
+    },
+  );
+  app.get(
+    b + "/sales/order-confirmations/:id/pdf",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        produces: ["application/pdf"],
+        response: { 200: { type: "string", format: "binary" } },
+      },
+    },
+    async (req, reply) => {
+      const p = req.params as { projectId: string; id: string };
+      const s = await scopeFor(auth, req, p.projectId, FINANCE_READ);
+      const row = await scoped(s.workspaceId, s.projectId, (tx) =>
+        readOrderConfirmationPdf(tx, s, id(p)),
+      );
+      const filename = row.number.replace(/[^A-Z0-9-]/gu, "_");
+      return reply
+        .header("Cache-Control", "private, no-store")
+        .header("Content-Disposition", `attachment; filename="${filename}.pdf"`)
+        .header("ETag", `"${row.sha256}"`)
+        .type("application/pdf")
+        .send(row.pdf);
+    },
+  );
+
   app.put(b + "/sales/orders/:id/destination", (req) =>
     inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
       sales.changeOrderDestination(tx, s, id(p), req.body),
@@ -211,25 +1044,672 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       sales.previewOrderOperations(tx, s, id(p)),
     );
   });
-  app.post(b + "/sales/orders/:id/reserve", (req) =>
-    inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
-      sales.reserve(tx, s, id(p), req.body),
-    ),
+  const procurement = b + "/sales/orders/:id/procurement";
+  app.get(
+    procurement,
+    {
+      config: { openApiResponse: "declared" },
+      schema: { response: { 200: salesContract(salesProcurementView, "output") } },
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
+        readOrderProcurement(tx, s, id(p).toLowerCase()),
+      );
+    },
   );
-  app.post(b + "/sales/orders/:id/deliver", (req) =>
-    inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
-      sales.deliver(tx, s, id(p), req.body),
-    ),
+  for (const [method, path, output] of [
+    ["GET", procurement + "/:lineId/options", salesProcurementOptionsView],
+    ["POST", procurement + "/:lineId", salesProcurementReference],
+  ] as const) {
+    app.route({
+      method,
+      url: path,
+      config: { openApiResponse: "declared" },
+      schema: {
+        params: salesContract(salesProcurementParams, "input"),
+        ...(method === "POST" && { body: salesContract(salesProcurementRequest, "input") }),
+        response: { 200: salesContract(output, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+      handler(req, reply) {
+        reply.header("Cache-Control", "private, no-store");
+        return inFinance<unknown>(auth, req, FINANCE_WRITE, (tx, s) => {
+          const { id, lineId } = salesProcurementParams.parse(req.params);
+          return method === "GET"
+            ? readOrderProcurementOptions(tx, s, id, lineId)
+            : handoffOrderProcurement(tx, s, id, lineId, req.body);
+        });
+      },
+    });
+  }
+  app.get(
+    b + "/sales/cockpit",
+    {
+      config: { openApiResponse: "declared", orbitReadOnlyModuleCheck: true },
+      schema: {
+        querystring: salesContract(salesCockpitQuery, "input"),
+        response: { 200: salesContract(salesCockpitView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(
+        auth,
+        req,
+        FINANCE_READ,
+        (tx, s) => readSalesCockpit(tx, s, req.query),
+        { readOnly: true },
+      );
+    },
+  );
+
+  const backlog = b + "/sales/backlog";
+  app.get(
+    backlog,
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        querystring: salesContract(salesBacklogQuery, "input"),
+        response: { 200: salesContract(salesBacklogListView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s) =>
+        readSalesBacklog(tx, s, req.query),
+      );
+    },
+  );
+  for (const [action, input, output, handle] of [
+    ["preview", salesBacklogSelectionInput, salesBacklogAllocationView, previewBacklogAllocation],
+    ["book", salesBacklogBookInput, salesBacklogAllocationReceiptView, bookBacklogAllocation],
+  ] as const) {
+    app.post(
+      `${backlog}/allocation/${action}`,
+      {
+        config: { openApiResponse: "declared" },
+        schema: {
+          body: salesContract(input, "input"),
+          response: { 200: salesContract(output, "output") },
+        },
+        validatorCompiler: () => (value) => ({ value }),
+      },
+      (req, reply) => {
+        reply.header("Cache-Control", "private, no-store");
+        return inFinance<unknown>(auth, req, FINANCE_WRITE, (tx, s) =>
+          handle(tx, s, req.body),
+        );
+      },
+    );
+  }
+  const deliveryAssistant = b + "/sales/orders/:id/delivery-assistant";
+  app.post(
+    b + "/sales/orders/:id/delivery-followup/retry",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        params: salesContract(z.object({ id: z.uuid() }), "input"),
+        body: salesContract(salesDeliveryFollowupRetry, "input"),
+        response: { 200: salesContract(salesDeliveryFollowupView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        retrySalesDeliveryFollowup(tx, s, id(p).toLowerCase(), req.body),
+      );
+    },
+  );
+  app.get(
+    b + "/sales/deliveries",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        querystring: salesContract(salesDeliveryListQuery, "input"),
+        response: { 200: salesContract(salesDeliveryListView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s) =>
+        listSalesDeliveries(tx, s, req.query),
+      );
+    },
+  );
+  app.get(
+    deliveryAssistant,
+    {
+      config: { openApiResponse: "declared" },
+      schema: { response: { 200: salesContract(salesDeliveryAssistantView, "output") } },
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        readDeliveryAssistant(tx, s, id(p).toLowerCase()),
+      );
+    },
+  );
+  app.post(
+    deliveryAssistant + "/preview",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        body: salesContract(salesDeliveryPreviewInput, "input"),
+        response: { 200: salesContract(salesDeliveryPreviewView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        previewDelivery(tx, s, id(p).toLowerCase(), req.body),
+      );
+    },
+  );
+  app.post(
+    deliveryAssistant + "/book",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        body: salesContract(salesDeliveryBookingInput, "input"),
+        response: { 200: salesContract(salesDeliveryBookingView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        bookDelivery(tx, s, id(p).toLowerCase(), req.body),
+      );
+    },
+  );
+  const consolidatedDeliveries = b + "/sales/consolidated-deliveries";
+  const consolidatedDeliveryOperations = [
+    [
+      "overview",
+      consolidatedDeliveryOverviewInput,
+      consolidatedDeliveryOverviewView,
+      readConsolidatedDelivery,
+    ],
+    [
+      "preview",
+      consolidatedDeliveryPreviewInput,
+      consolidatedDeliveryPreviewView,
+      previewConsolidatedDelivery,
+    ],
+    [
+      "book",
+      consolidatedDeliveryBookingInput,
+      consolidatedDeliveryBookingView,
+      bookConsolidatedDelivery,
+    ],
+  ] as const;
+  for (const [action, input, output, handle] of consolidatedDeliveryOperations) {
+    app.post(
+      `${consolidatedDeliveries}/${action}`,
+      {
+        config: { openApiResponse: "declared" },
+        schema: {
+          body: salesContract(input, "input"),
+          response: { 200: salesContract(output, "output") },
+        },
+        validatorCompiler: () => (value) => ({ value }),
+      },
+      (req, reply) => {
+        reply.header("Cache-Control", "private, no-store");
+        return inFinance<unknown>(auth, req, FINANCE_WRITE, (tx, s) =>
+          handle(tx, s, req.body),
+        );
+      },
+    );
+  }
+  const deliveryBatches = b + "/sales/delivery-batches";
+  const personalBatch = { personal: true } as const;
+  const batchId = z.object({ batchId: z.uuid().toLowerCase() });
+  const batchOrder = batchId.extend({ orderId: z.uuid().toLowerCase() });
+  const batchSchema = (body?: z.ZodType) => ({
+    config: { openApiResponse: "declared" as const },
+    schema: {
+      ...(body && { body: salesContract(body, "input") }),
+      response: { 200: salesContract(salesDeliveryBatchView, "output") },
+    },
+    validatorCompiler: () => (value: unknown) => ({ value }),
+  });
+  const inDeliveryBatch = <T,>(
+    req: Parameters<typeof inFinance>[1],
+    fn: Parameters<typeof inFinance<T>>[3],
+  ) => inFinance(auth, req, FINANCE_WRITE, fn, personalBatch);
+  app.get(
+    deliveryBatches,
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        response: { 200: salesContract(salesDeliveryBatchListView, "output") },
+      },
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inDeliveryBatch(req, listDeliveryBatches);
+    },
+  );
+  app.post(
+    deliveryBatches,
+    batchSchema(salesDeliveryBatchCreateInput),
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inDeliveryBatch(req, (tx, s) =>
+        createDeliveryBatch(
+          tx,
+          s,
+          salesDeliveryBatchCreateInput.parse(req.body),
+        ),
+      );
+    },
+  );
+  app.get(deliveryBatches + "/:batchId", batchSchema(), (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inDeliveryBatch(req, (tx, s) =>
+      readDeliveryBatch(tx, s, batchId.parse(req.params).batchId),
+    );
+  });
+  const batchOrderPath = deliveryBatches + "/:batchId/orders/:orderId";
+  app.post(
+    batchOrderPath + "/book",
+    batchSchema(salesDeliveryBatchBookInput),
+    async (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      const claim = await inDeliveryBatch(req, async (tx, s) => {
+        const ids = batchOrder.parse(req.params);
+        const attempt = salesDeliveryBatchBookInput.parse(req.body);
+        const claimed = await claimDeliveryBatchEntry(
+          tx,
+          s,
+          ids.batchId,
+          ids.orderId,
+          attempt,
+        );
+        return { ...claimed, ...ids, attempt };
+      });
+      const {
+        batch,
+        claimed,
+        batchId: id,
+        orderId,
+        attempt,
+      } = z
+        .object({
+          batch: salesDeliveryBatchView,
+          claimed: z.boolean(),
+          batchId: z.uuid(),
+          orderId: z.uuid(),
+          attempt: salesDeliveryBatchBookInput,
+        })
+        .parse(claim);
+      if (!claimed) return batch;
+      try {
+        return await inDeliveryBatch(req, (tx, s) =>
+          postDeliveryBatchEntry(tx, s, id, orderId, attempt),
+        );
+      } catch (error) {
+        if (
+          !(error instanceof DomainError) ||
+          error.status < 400 ||
+          error.status >= 500
+        )
+          throw error;
+        return inDeliveryBatch(req, (tx, s) =>
+          recordDeliveryBatchFailure(tx, s, id, orderId, attempt, error.code),
+        );
+      }
+    },
+  );
+  app.post(
+    batchOrderPath + "/reconcile",
+    batchSchema(salesDeliveryBatchReconcileInput),
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inDeliveryBatch(req, (tx, s) => {
+        const { batchId: id, orderId } = batchOrder.parse(req.params);
+        return reconcileDeliveryBatchEntry(
+          tx,
+          s,
+          id,
+          orderId,
+          salesDeliveryBatchReconcileInput.parse(req.body),
+        );
+      });
+    },
+  );
+  app.post(
+    batchOrderPath + "/retry-preview",
+    batchSchema(salesDeliveryBatchRetryInput),
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inDeliveryBatch(req, (tx, s) => {
+        const { batchId: id, orderId } = batchOrder.parse(req.params);
+        const { attemptId } = salesDeliveryBatchRetryInput.parse(req.body);
+        return retryDeliveryBatchEntry(tx, s, id, orderId, attemptId);
+      });
+    },
+  );
+  const reservationsPath = b + "/sales/orders/:id/reservations";
+  app.get(
+    reservationsPath,
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        response: { 200: salesContract(salesOrderReservationsView, "output") },
+      },
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
+        readOrderReservations(tx, s, id(p).toLowerCase()),
+      );
+    },
+  );
+  app.post(
+    reservationsPath,
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        body: salesContract(salesOrderReservationInput, "input"),
+        response: { 200: salesContract(salesOrderReservationReceiptView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        setOrderReservation(tx, s, id(p).toLowerCase(), req.body),
+      );
+    },
+  );
+  app.get(
+    reservationsPath + "/requests/:externalKey",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        params: salesContract(z.object({
+          projectId: z.uuid(),
+          id: z.uuid(),
+          externalKey: salesOrderReservationKey,
+        }), "input"),
+        response: {
+          200: salesContract(salesOrderReservationRequestView, "output"),
+        },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        readOrderReservationRequest(
+          tx,
+          s,
+          id(p).toLowerCase(),
+          (req.params as { externalKey?: unknown }).externalKey,
+        ),
+      );
+    },
+  );
+  const { $schema: _reserve, ...reserveBody } = z.toJSONSchema(
+    sales.reserveInput,
+    { target: "draft-7", io: "input" },
+  );
+  const { $schema: _delivery, ...deliveryBody } = z.toJSONSchema(
+    sales.deliveryInput,
+    { target: "draft-7", io: "input" },
+  );
+  app.post(
+    b + "/sales/orders/:id/reserve",
+    {
+      schema: { body: reserveBody },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req) =>
+      inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        sales.reserve(tx, s, id(p), req.body),
+      ),
+  );
+  app.post(
+    b + "/sales/orders/:id/deliver",
+    {
+      schema: { body: deliveryBody },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req) =>
+      inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        sales.deliver(tx, s, id(p), req.body),
+      ),
   );
   app.post(b + "/sales/orders/:id/cancel", (req) =>
     inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
-      sales.cancelRemainder(tx, s, id(p), req.body),
+      cancelOrderWithHistory(tx, s, id(p), req.body),
     ),
   );
   app.post(b + "/sales/deliveries/:id/issue", (req) =>
     inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
       sales.issueDelivery(tx, s, id(p), req.body),
     ),
+  );
+  const serviceProofs = b + "/sales/orders/:id/service-proofs";
+  app.get(
+    serviceProofs,
+    {
+      config: { openApiResponse: "declared" },
+      schema: { response: { 200: salesContract(salesServiceProofsView, "output") } },
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
+        readServiceProofs(tx, s, id(p).toLowerCase()),
+      );
+    },
+  );
+  app.post(
+    serviceProofs,
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        body: salesContract(salesServiceProofInput, "input"),
+        response: { 200: salesContract(salesServiceProofView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        recordServiceProof(tx, s, id(p).toLowerCase(), req.body),
+      );
+    },
+  );
+  const immediateSale = b + "/sales/orders/:id/immediate-sale";
+  app.get(
+    immediateSale,
+    {
+      config: { openApiResponse: "declared" },
+      schema: { response: { 200: salesContract(salesImmediateSaleView, "output") } },
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
+        readImmediateSale(tx, s, id(p).toLowerCase()),
+      );
+    },
+  );
+  app.post(
+    immediateSale,
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        body: salesContract(salesImmediateSaleInput, "input"),
+        response: { 200: salesContract(salesImmediateSaleView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        bookImmediateSale(tx, s, id(p).toLowerCase(), req.body),
+      );
+    },
+  );
+  const invoiceDrafts = b + "/sales/invoice-drafts";
+  app.get(
+    invoiceDrafts + "/group-context",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        querystring: salesContract(salesInvoiceDraftGroupQuery, "input"),
+        response: { 200: salesContract(salesInvoiceDraftGroupView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s) => {
+        const { deliveryIds } = salesInvoiceDraftGroupQuery.parse(req.query);
+        return readInvoiceDraftGroups(tx, s, {
+          deliveryIds: deliveryIds.split(","),
+        });
+      });
+    },
+  );
+  app.get(
+    invoiceDrafts + "/:id/issue-options",
+    {
+      config: { openApiResponse: "declared" },
+      schema: { response: { 200: salesContract(salesInvoiceIssueOptions, "output") } },
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        readInvoiceIssueOptions(tx, s, id(p).toLowerCase()),
+      );
+    },
+  );
+  for (const [action, input, output, handle] of [
+    ["issue-preview", salesInvoiceIssueInput, salesInvoiceIssuePreview, previewInvoiceIssue],
+    ["issue", salesInvoiceIssueBookInput, salesInvoiceIssueReceipt, issueInvoiceDraft],
+  ] as const) {
+    app.post(
+      invoiceDrafts + "/:id/" + action,
+      {
+        config: { openApiResponse: "declared" },
+        schema: {
+          body: salesContract(input, "input"),
+          response: { 200: salesContract(output, "output") },
+        },
+        validatorCompiler: () => (value) => ({ value }),
+      },
+      (req, reply) => {
+        reply.header("Cache-Control", "private, no-store");
+        return inFinance<unknown>(auth, req, FINANCE_WRITE, (tx, s, p) =>
+          handle(tx, s, id(p).toLowerCase(), req.body),
+        );
+      },
+    );
+  }
+  app.post(
+    invoiceDrafts,
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        body: salesContract(salesInvoiceDraftCreateInput, "input"),
+        response: { 200: salesContract(salesInvoiceDraftView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s) =>
+        createInvoiceDraft(tx, s, req.body),
+      );
+    },
+  );
+  for (const [path, output, handle] of [
+    [invoiceDrafts + "/:id", salesInvoiceDraftView, readInvoiceDraft],
+    [
+      b + "/sales/deliveries/:id/invoice-draft-context",
+      salesInvoiceDraftContextView,
+      readInvoiceDraftContext,
+    ],
+    [
+      b + "/sales/service-proofs/:id/invoice-draft-context",
+      salesInvoiceDraftContextView,
+      readServiceInvoiceDraftContext,
+    ],
+    [
+      b + "/sales/immediate-sales/:id/invoice-draft-context",
+      salesInvoiceDraftContextView,
+      readImmediateSaleInvoiceDraftContext,
+    ],
+  ] as const) {
+    app.get(
+      path,
+      {
+        config: { openApiResponse: "declared" },
+        schema: { response: { 200: salesContract(output, "output") } },
+      },
+      (req, reply) => {
+        reply.header("Cache-Control", "private, no-store");
+        return inFinance<unknown>(auth, req, FINANCE_READ, (tx, s, p) =>
+          handle(tx, s, id(p).toLowerCase()),
+        );
+      },
+    );
+  }
+  for (const [method, path, input, output, handle] of [
+    ["PATCH", invoiceDrafts + "/:id", salesInvoiceDraftPatchInput, salesInvoiceDraftView, patchInvoiceDraft],
+    ["POST", invoiceDrafts + "/:id/discard", salesInvoiceDraftDiscardInput, salesInvoiceDraftView, discardInvoiceDraft],
+    ["POST", b + "/sales/deliveries/:id/invoice-draft-preview", salesInvoiceDraftProposal, salesInvoiceDraftPreviewView, previewInvoiceDraft],
+    [
+      "POST",
+      b + "/sales/service-proofs/:id/invoice-draft-preview",
+      salesInvoiceDraftProposal,
+      salesInvoiceDraftPreviewView,
+      previewServiceInvoiceDraft,
+    ],
+  ] as const) {
+    app.route({
+      method,
+      url: path,
+      config: { openApiResponse: "declared" },
+      schema: {
+        body: salesContract(input, "input"),
+        response: { 200: salesContract(output, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+      handler(req, reply) {
+        reply.header("Cache-Control", "private, no-store");
+        return inFinance<unknown>(auth, req, FINANCE_WRITE, (tx, s, p) =>
+          handle(tx, s, id(p).toLowerCase(), req.body),
+        );
+      },
+    });
+  }
+  app.get(
+    b + "/sales/invoices",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        querystring: salesContract(salesInvoiceListQuery, "input"),
+        response: { 200: salesContract(salesInvoiceListView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s) =>
+        listSalesInvoices(tx, s, req.query),
+      );
+    },
   );
   app.get(b + "/sales/invoices/:id", (req) =>
     inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
@@ -275,6 +1755,61 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     },
   );
 
+  const invoiceCorrections = b + "/sales/invoices/:id/corrections";
+  const correctionParams = salesContract(z.object({ id: z.uuid() }), "input");
+  app.get(
+    invoiceCorrections,
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        params: correctionParams,
+        response: { 200: salesContract(salesInvoiceCorrectionContext, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
+        readSalesInvoiceCorrections(tx, s, id(p)),
+      );
+    },
+  );
+  app.post(
+    invoiceCorrections + "/preview",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        params: correctionParams,
+        body: salesContract(salesInvoiceCorrectionPreviewInput, "input"),
+        response: { 200: salesContract(salesInvoiceCorrectionPreview, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        previewSalesInvoiceCorrection(tx, s, id(p), req.body),
+      );
+    },
+  );
+  app.post(
+    invoiceCorrections,
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        params: correctionParams,
+        body: salesContract(salesInvoiceCorrectionInput, "input"),
+        response: { 200: salesContract(salesInvoiceCorrectionView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        bookSalesInvoiceCorrection(tx, s, id(p), req.body),
+      );
+    },
+  );
   app.post(b + "/sales/invoices/:id/accounting", (req) =>
     inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
       sales.handoffIssuedInvoice(tx, s, id(p), req.body ?? {}),

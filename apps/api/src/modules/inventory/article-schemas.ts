@@ -335,7 +335,13 @@ export const articleDetail = z.strictObject({
   identifiers: z.array(identifierView),
   units: z.array(articleUnitView),
   positions: z.array(
-    z.strictObject({ id: uuid, location: z.string(), ...quantities }),
+    z.strictObject({
+      id: uuid,
+      location: z.string(),
+      ...quantities,
+      inspectionOnHand: z.int().nonnegative(),
+      physicalOnHand: z.int().nonnegative(),
+    }),
   ),
 });
 export const categoryView = z.strictObject({
@@ -453,6 +459,7 @@ export const movementResult = z.strictObject({
       externalKey: z.string(),
       kind: z.string(),
       delta: z.int(),
+      inspectionDelta: z.int(),
       reason: z.string(),
     })
     .nullable(),

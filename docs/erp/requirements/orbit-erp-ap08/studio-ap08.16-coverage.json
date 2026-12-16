@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.16",
+  "module": "sales",
+  "flag": "ORBIT_STUDIO_SALES_WORKSPACES",
+  "profileFlag": "ORBIT_STUDIO_PROFILES",
+  "views": [
+    {
+      "viewKey": "sales.order.quick",
+      "layoutType": "tabs",
+      "permission": "sales.read",
+      "mode": "view",
+      "components": ["sales.order.fulfillment-references"]
+    },
+    {
+      "viewKey": "sales.order.detail",
+      "layoutType": "tree",
+      "permission": "sales.read",
+      "mode": "view",
+      "components": ["sales.order.fulfillment-references"]
+    }
+  ],
+  "bindings": [
+    {
+      "id": "sales.order.fulfillment-references",
+      "status": "native",
+      "owner": "Sales",
+      "permission": "sales.read",
+      "source": "Existing Sales Order runtime with protected scoped references. Purchasing and Logistics destinations respect each module's read rights."
+    },
+    {
+      "id": "warehouseProcurementStatus",
+      "status": "read-only",
+      "owner": "Purchasing",
+      "permission": "purchasing.prices.read",
+      "source": "A native Purchasing draft, its issued order and recorded receipt progress."
+    },
+    {
+      "id": "warehouseProcurementHandoff",
+      "status": "protected",
+      "owner": "Purchasing",
+      "permission": "purchasing.prices.write",
+      "source": "Native action on an authorized Sales Order. Requires Sales write and Inventory stock read. An explicit selected source and a fresh approval hash are required."
+    },
+    {
+      "id": "directFulfillment",
+      "status": "protected",
+      "owner": "Logistics",
+      "permission": "sales.write",
+      "source": "Existing Dropshipping handoff, supplier release and dispatch contracts. Purchasing and Logistics check their own roles and activation in their respective steps."
+    },
+    {
+      "id": "backlogProcurementLink",
+      "status": "native",
+      "owner": "Sales",
+      "permission": "sales.read",
+      "source": "Native backlog inspector link to the matching scoped order and line. The existing sales.backlog list registry and preferences cover the table."
+    }
+  ],
+  "compatibility": {
+    "registry": "Keeps both Sales Order view keys and layout identities. Older saved layouts remain valid without the new component. Designer preview data is synthetic.",
+    "fallback": "Order actions and the reference panel are available in the native Sales record when Studio is unavailable or a layout has no reachable placement. Studio profiles do not grant any domain permissions."
+  },
+  "tests": [
+    "apps/api/tests/sales-procurement.integration.test.ts",
+    "apps/api/tests/direct-fulfillment.integration.test.ts",
+    "apps/api/tests/purchasing-order-drafts.integration.test.ts",
+    "apps/api/tests/purchasing-order-receipts.integration.test.ts",
+    "packages/studio/src/sales-order-record.test.ts",
+    "apps/web/tests/ap08-procurement.spec.ts",
+    "apps/web/tests/ap02-direct-fulfillment.spec.ts"
+  ]
+}

@@ -7,13 +7,13 @@ The versioned JSON documents are the source of truth for the ERP backlog and its
 | [requirements.json](requirements.json) | Business requirements and original row provenance |
 | [requirements.schema.json](requirements.schema.json) | JSON Schema 2020-12 for the requirements and shared definitions for the companion documents |
 | [modules.json](modules.json) | The 13 Excel modules, their original descriptions, accepted Excel aliases, Orbit references, and open boundaries |
-| [work-packages.json](work-packages.json) | AP00 through AP07, their agreed titles and the original plan details |
+| [work-packages.json](work-packages.json) | Original AP00 through AP07 and the versioned AP08 Sales package |
 | [implementation-status.json](implementation-status.json) | Review state and evidence by requirement ID |
 | [CHANGELOG.md](CHANGELOG.md) | Reviewed catalog changes and source versions |
 
 ## Requirements and original cells
 
-All JSON collections declare schemaVersion. Each requirement contains the exact original ID, the German domain, section, and title, its priority and work package, and one or more module keys. The Excel source can associate a requirement with several modules. The module keys retain that order. Their source labels and abbreviations can be resolved through modules.json.
+All JSON collections declare schemaVersion. Each requirement contains a stable ID, the German domain, section, and title, its priority and work package, and one or more module keys. Imported requirements retain their original IDs. The Excel source can associate a requirement with several modules. The module keys retain that order. Their source labels and abbreviations can be resolved through modules.json.
 
 | JSON field | Original or meaning |
 | --- | --- |
@@ -58,7 +58,7 @@ The schema also supports security and infrastructure for reviewed classification
 
 The workbook module labels describe the intended business scope. The cross-references in modules.json point to the [Orbit module contract](../../../packages/module-contracts/src/catalog.ts) and its [architecture documentation](../../architecture/MODULE_CATALOG.md). The alignment values are corresponds for a direct architectural counterpart, planned for a planned Orbit entry, overlap for shared or unresolved responsibility, and open for an unresolved mapping. These mappings are documentation. Orbit's runtime module contract and activation rules own licensing.
 
-Each workbook work-package assignment is preserved. AP00 has zero direct requirement assignments and covers the comparison of the entire catalog with the current repository. AP00 and AP05 retain their differing workbook titles in sourceLabel. The remaining fields in each work-package entry retain the wording of the original implementation plan, including the workbook's initial status.
+Each workbook work-package assignment is preserved. AP00 has zero direct requirement assignments and covers the comparison of the entire catalog with the current repository. AP00 and AP05 retain their differing workbook titles in sourceLabel. The remaining fields in each imported work-package entry retain the wording of the original implementation plan, including the workbook's initial status. AP08 is a later JSON addition and has no workbook label or status.
 
 ## Implementation status
 
@@ -138,3 +138,7 @@ records its own route mapping and verification for UX-003 and UX-006.
 the full Inventory article master-data area. The reference maps to ART-001–003,
 ART-005–007, ART-017 and ART-025. It covers the Inventory slice of CF-018 and integrates
 with the UX-006 record workspace and UX-015 permission boundaries.
+
+[AP08 v2.0 Sales and order processing](orbit-erp-ap08/START-TASK.md) tracks
+implementation separately by task. Its [execution baseline and crosswalk](orbit-erp-ap08/EXECUTION-BASELINE.md)
+map existing catalog references, new Sales requirements and external gates.

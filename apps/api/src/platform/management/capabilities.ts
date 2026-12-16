@@ -54,6 +54,7 @@ export type ManagementFlags = {
   aiDefaults: boolean;
   aiOrgBudget: boolean;
   studio?: boolean;
+  studioTables?: boolean;
 };
 
 export type ManagementCapabilities = {
@@ -93,6 +94,9 @@ export async function managementCapabilities(
   const connections = connectionsEnabled();
   const config = loadConfig();
   const apps = mcpConnectEnabled(config);
+  const studioTables = config.ORBIT_STUDIO_TABLES === "true" ||
+    config.ORBIT_STUDIO_SALES_WORKSPACES === "true" ||
+    config.ORBIT_STUDIO_RETURNS === "true";
 
   const system: Capability[] =
     administration && (await isSystemAdmin(userId))
@@ -194,7 +198,7 @@ export async function managementCapabilities(
       config.ORBIT_STUDIO_PARTNER_FULL === "true" ||
       config.ORBIT_STUDIO_CUSTOMERS === "true" ||
       config.ORBIT_STUDIO_SUPPLIERS === "true" ||
-      config.ORBIT_STUDIO_TABLES === "true" ||
+      studioTables ||
       config.ORBIT_STUDIO_QUICK_EDIT === "true" ||
       config.ORBIT_STUDIO_PROFILES === "true" ||
       config.ORBIT_STUDIO_DASHBOARDS === "true"
@@ -202,7 +206,7 @@ export async function managementCapabilities(
         : {}),
       ...(config.ORBIT_STUDIO_DASHBOARDS === "true" ? { studioDashboards: true } : {}),
       ...(config.ORBIT_STUDIO_PROFILES === "true" ? { studioProfiles: true } : {}),
-      ...(config.ORBIT_STUDIO_TABLES === "true" ? { studioTables: true } : {}),
+      ...(studioTables ? { studioTables: true } : {}),
     },
     system,
     account,

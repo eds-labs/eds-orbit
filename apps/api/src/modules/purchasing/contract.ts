@@ -7,3 +7,14 @@ export {
   type DirectPurchaseQuote,
 } from "./direct-fulfillment.ts";
 export { ORDER_CANCEL, ORDER_ISSUE, PRICE_READ, READ } from "./permissions.ts";
+export {
+  createSalesProcurementDraft,
+  getSalesProcurementAccess,
+  hasSalesProcurementHandoffs,
+  readSalesProcurementReferences,
+  readSalesProcurementReplay,
+  resolveSalesProcurementOptions,
+  type SalesProcurementAccess,
+  type SalesProcurementOption,
+  type SalesProcurementReference,
+} from "./sales-procurement.ts";

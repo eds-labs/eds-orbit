@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.28",
+  "flags": ["ORBIT_STUDIO_RETURNS", "ORBIT_STUDIO_SALES_WORKSPACES"],
+  "profileFlag": "ORBIT_STUDIO_PROFILES",
+  "views": [
+    {
+      "viewKey": "logistics.return.quick",
+      "layoutType": "tabs",
+      "modes": ["view"],
+      "components": ["logistics.return.replacement"],
+      "nativeActions": ["approveCustomerReplacement", "openPaidOrderDraft"]
+    },
+    {
+      "viewKey": "logistics.return.detail",
+      "layoutType": "tree",
+      "modes": ["view"],
+      "components": ["logistics.return.replacement"],
+      "nativeActions": ["approveCustomerReplacement", "openPaidOrderDraft"]
+    },
+    {
+      "viewKey": "sales.order.quick",
+      "layoutType": "tabs",
+      "modes": ["view"],
+      "components": ["sales.order.replacements"],
+      "nativeActions": ["reviewReservation", "prepareDelivery"]
+    },
+    {
+      "viewKey": "sales.order.detail",
+      "layoutType": "tree",
+      "modes": ["view"],
+      "components": ["sales.order.replacements"],
+      "nativeActions": ["reviewReservation", "prepareDelivery"]
+    }
+  ],
+  "bindings": [
+    {
+      "id": "logistics.return.replacement",
+      "status": "read-only",
+      "owner": "Logistics and Sales",
+      "permission": "logistics.read; commercial links also require sales.read",
+      "source": "Scoped approval, original position, replacement order and live fulfillment projection from the existing owner records."
+    },
+    {
+      "id": "sales.order.replacements",
+      "status": "read-only",
+      "owner": "Sales and Logistics",
+      "permission": "sales.read + logistics.read",
+      "source": "The original and replacement order reuse the same authorized link and actual replacement delivery history. The no-charge classification is a native Sales property."
+    },
+    {
+      "id": "approveCustomerReplacement",
+      "status": "protected",
+      "owner": "Logistics and Sales",
+      "permission": "logistics.write + sales.write; combined financial resolution additionally requires finance.write",
+      "source": "The native assistant reviews one inspected source and partial quantity, then explicitly confirms a fresh preview and retained request identity."
+    },
+    {
+      "id": "openPaidOrderDraft",
+      "status": "native",
+      "owner": "Sales",
+      "permission": "sales.write",
+      "source": "A separate ordinary paid order opens the native Sales draft path."
+    },
+    {
+      "id": "sales.replacementFulfillment",
+      "status": "dependency",
+      "owner": "Sales and Inventory",
+      "permission": "sales.write + inventory.write for stock operations",
+      "source": "Native reservation and delivery resolve actual stock availability and post only against the replacement order."
+    }
+  ],
+  "unchangedViews": [
+    {
+      "viewKeys": ["logistics.return.list", "sales.order.list"],
+      "reason": "The existing lists continue to open their native records. Replacement scope and linked delivery are record projections."
+    }
+  ]
+}

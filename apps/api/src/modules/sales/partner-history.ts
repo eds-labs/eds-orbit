@@ -1,107 +1,465 @@
 import { z } from "zod";
 import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
-import { companyIdentityForPartner } from "../crm/contract.ts";
+import {
+  partnerHistoryQuery,
+  type SalesPartnerDocumentKind,
+  type SalesPartnerHistory,
+  type SalesPartnerMetrics,
+} from "../../../../../packages/schemas/src/sales-partner-history.ts";
+import {
+  companyIdentityForPartner,
+  requirePartnerIdentity,
+} from "../crm/contract.ts";
+import {
+  assertSalesInvoiceCorrectionRead,
+  isCurrency,
+  parseAmount,
+  readIssuedInvoiceSettlements,
+} from "../finance/contract.ts";
+import { DomainError } from "../../shared.ts";
+import { salesLineNet, salesLineTax } from "./line-amounts.ts";
+import { salesInvoiceSettlement as projectSettlement } from "./settlement.ts";
 
-const kinds = ["offer", "order", "delivery", "invoice"] as const;
-const cursor = z.object({ createdAt: z.iso.datetime(), id: z.uuid() });
+export {
+  partnerHistoryQuery,
+  partnerHistoryView,
+} from "../../../../../packages/schemas/src/sales-partner-history.ts";
 
-export const partnerHistoryQuery = z
-  .object({
-    kind: z.enum(kinds),
-    limit: z.coerce.number().int().min(1).max(100).default(25),
-    afterCreatedAt: z.iso.datetime().optional(),
-    afterId: z.uuid().optional(),
-  })
-  .strict()
-  .refine((value) => Boolean(value.afterCreatedAt) === Boolean(value.afterId));
-
-export const partnerHistoryView = z.object({
-  items: z.array(
-    z.object({
-      id: z.uuid(),
-      reference: z.string(),
-      createdAt: z.iso.datetime(),
-      state: z.string().nullable(),
-      revision: z.number().int().nullable(),
-    }),
-  ),
-  next: cursor.nullable(),
-});
-
-type HistoryRow = Omit<
-  z.infer<typeof partnerHistoryView>["items"][number],
-  "createdAt"
-> & { createdAt: Date };
-
-const offerJoin = Prisma.sql`
-  JOIN "FinanceSaleOffer" offer
-    ON (offer."workspaceId", offer."projectId", offer.id) =
-       (sale_order."workspaceId", sale_order."projectId", sale_order."offerId")`;
-
-const orderJoin = Prisma.sql`
-  JOIN "FinanceSaleOrder" sale_order
-    ON (sale_order."workspaceId", sale_order."projectId", sale_order.id) =
-       (delivery."workspaceId", delivery."projectId", delivery."orderId")`;
-
-const records = {
-  offer: Prisma.sql`
-    SELECT offer.id, offer."externalKey" AS reference, offer."createdAt",
-           CASE WHEN offer."acceptedAt" IS NOT NULL THEN 'accepted' END AS state,
-           offer.revision, offer."workspaceId", offer."projectId", offer."companyId"
-    FROM "FinanceSaleOffer" offer`,
-  order: Prisma.sql`
-    SELECT sale_order.id, sale_order."externalKey" AS reference,
-           sale_order."createdAt", sale_order.status AS state,
-           NULL::int AS revision, sale_order."workspaceId", sale_order."projectId", offer."companyId"
-    FROM "FinanceSaleOrder" sale_order ${offerJoin}`,
-  delivery: Prisma.sql`
-    SELECT delivery.id, delivery."externalKey" AS reference,
-           delivery."createdAt", NULL::text AS state,
-           NULL::int AS revision, delivery."workspaceId", delivery."projectId", offer."companyId"
-    FROM "FinanceDelivery" delivery ${orderJoin} ${offerJoin}`,
-  invoice: Prisma.sql`
-    SELECT invoice.id, invoice.number AS reference, invoice."createdAt",
-           NULL::text AS state, NULL::int AS revision, invoice."workspaceId", invoice."projectId",
-           offer."companyId"
-    FROM "FinanceIssuedInvoice" invoice
-    JOIN "FinanceDelivery" delivery
-      ON (delivery."workspaceId", delivery."projectId", delivery.id) =
-         (invoice."workspaceId", invoice."projectId", invoice."deliveryId")
-    ${orderJoin} ${offerJoin}`,
+const isoDay = z.iso.date();
+type HistoryItem = SalesPartnerHistory["items"][number];
+type HistoryRow = Pick<
+  HistoryItem,
+  "id" | "reference" | "state" | "revision"
+> & {
+  kind: SalesPartnerDocumentKind;
+  createdAt: Date;
+  documentDate: string;
+  financeId: string | null;
+  documentTotal: string | null;
+  originalInvoiceId: string | null;
 };
 
-/** Sales-owned summaries for a selected partner, after Sales scope and module checks. */
+export async function resolveSalesHistoryPartner(
+  tx: DbTx,
+  scope: Scope,
+  partnerId: string,
+) {
+  await requirePartnerIdentity(tx, scope, partnerId);
+  const company = await companyIdentityForPartner(tx, scope, partnerId).catch(
+    (error: unknown) => {
+      if (error instanceof DomainError && error.status === 404) return null;
+      throw error;
+    },
+  );
+  return { partnerId, companyId: company?.id ?? null };
+}
+
+type Partner = Awaited<ReturnType<typeof resolveSalesHistoryPartner>>;
+
+function partnerOrders(scope: Scope, partner: Partner) {
+  return Prisma.sql`
+    SELECT sale.id, sale."externalKey", sale."createdAt", sale.status,
+           sale.version, sale."releaseVersion", sale."noChargeReplacement",
+           sale."draftSnapshot", offer."acceptedAt",
+           COALESCE(sale."releaseSnapshot" ->> 'currency',
+                    offer.snapshot ->> 'currency') AS currency
+    FROM "FinanceSaleOrder" sale
+    LEFT JOIN "FinanceSaleOffer" offer
+      ON (offer."workspaceId", offer."projectId", offer.id) =
+         (sale."workspaceId", sale."projectId", sale."offerId")
+    WHERE sale."workspaceId" = ${scope.workspaceId}::uuid
+      AND sale."projectId" = ${scope.projectId}::uuid
+      AND (
+        sale."draftPartnerId" = ${partner.partnerId}::uuid OR (
+          sale."draftPartnerId" IS NULL AND
+          COALESCE(sale."releaseCompanyId", offer."companyId") = ${partner.companyId}::uuid
+        )
+      )
+  `;
+}
+
+function partnerDeliveries(scope: Scope) {
+  // A grouped delivery belongs to the customer only when all its retained
+  // source orders, including the header order, belong to that customer.
+  return Prisma.sql`
+    SELECT delivery.id, delivery."orderId", delivery."externalKey",
+           delivery."createdAt", delivery."deliveredOn", delivery.lines
+    FROM "FinanceDelivery" delivery
+    JOIN partner_orders sale ON sale.id = delivery."orderId"
+    WHERE delivery."workspaceId" = ${scope.workspaceId}::uuid
+      AND delivery."projectId" = ${scope.projectId}::uuid
+      AND NOT EXISTS (
+        SELECT 1 FROM "SalesDeliverySource" source
+        WHERE (source."workspaceId", source."projectId", source."deliveryId") =
+              (delivery."workspaceId", delivery."projectId", delivery.id)
+          AND NOT EXISTS (SELECT 1 FROM partner_orders sale WHERE sale.id = source."orderId")
+      )
+  `;
+}
+
+function partnerInvoices(scope: Scope) {
+  // Semijoins admit a collective invoice once even when several deliveries
+  // and order lines qualify. Old invoices can use their retained delivery ID.
+  return Prisma.sql`
+    SELECT invoice.id, invoice.number, invoice."createdAt", invoice.snapshot, invoice."invoiceId"
+    FROM "FinanceIssuedInvoice" invoice
+    WHERE invoice."workspaceId" = ${scope.workspaceId}::uuid
+      AND invoice."projectId" = ${scope.projectId}::uuid
+      AND (
+        (invoice."deliveryId" IS NOT NULL AND EXISTS (
+          SELECT 1 FROM partner_deliveries delivery WHERE delivery.id = invoice."deliveryId"
+        )) OR (
+          invoice."deliveryId" IS NULL AND EXISTS (
+            SELECT 1 FROM "SalesInvoiceAllocation" allocation
+            JOIN partner_orders sale ON sale.id = allocation."orderId"
+            WHERE (allocation."workspaceId", allocation."projectId", allocation."invoiceId") =
+                  (invoice."workspaceId", invoice."projectId", invoice.id)
+          )
+        )
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM "SalesInvoiceAllocation" allocation
+        WHERE (allocation."workspaceId", allocation."projectId", allocation."invoiceId") =
+              (invoice."workspaceId", invoice."projectId", invoice.id)
+          AND (
+            NOT EXISTS (SELECT 1 FROM partner_orders sale WHERE sale.id = allocation."orderId")
+            OR (allocation."deliveryId" IS NOT NULL AND NOT EXISTS (
+              SELECT 1 FROM partner_deliveries delivery WHERE delivery.id = allocation."deliveryId"
+            ))
+          )
+      )
+  `;
+}
+
+function matches(query: string, value: Prisma.Sql) {
+  return Prisma.sql`strpos(lower(${value}), lower(${query})) > 0`;
+}
+
+function snapshotLinesMatch(query: string, lines: Prisma.Sql) {
+  return Prisma.sql`EXISTS (
+    SELECT 1 FROM jsonb_array_elements(
+      CASE WHEN jsonb_typeof(${lines}) = 'array' THEN ${lines} ELSE '[]'::jsonb END
+    ) AS line(value)
+    WHERE ${matches(query, Prisma.sql`line.value ->> 'description'`)}
+       OR ${matches(query, Prisma.sql`line.value ->> 'articleName'`)}
+  )`;
+}
+
+function calendarDate(timestamp: Prisma.Sql, timezone: string) {
+  return Prisma.sql`to_char(timezone(${timezone}, ${timestamp}), 'YYYY-MM-DD')`;
+}
+
+function filterSearch(
+  q: string | undefined,
+  reference: Prisma.Sql,
+  linesMatch: (value: string) => Prisma.Sql,
+) {
+  if (!q) return Prisma.empty;
+  return Prisma.sql`AND (${matches(q, reference)} OR ${linesMatch(q)})`;
+}
+
+async function canReadCorrections(tx: DbTx, scope: Scope) {
+  try {
+    await assertSalesInvoiceCorrectionRead(tx, scope);
+    return true;
+  } catch (error) {
+    if (error instanceof DomainError && [403, 404, 409].includes(error.status))
+      return false;
+    throw error;
+  }
+}
+
+/** Sales-owned summaries for the selected canonical partner. */
 export async function listPartnerHistory(
   tx: DbTx,
   scope: Scope,
   partnerId: string,
   input: unknown,
-): Promise<z.infer<typeof partnerHistoryView>> {
+): Promise<SalesPartnerHistory> {
   const query = partnerHistoryQuery.parse(input);
-  const company = await companyIdentityForPartner(tx, scope, partnerId);
-  const before = query.afterCreatedAt
-    ? Prisma.sql`AND (historical."createdAt", historical.id) <
-      (${query.afterCreatedAt}::timestamptz, ${query.afterId}::uuid)`
-    : Prisma.empty;
+  const partner = await resolveSalesHistoryPartner(tx, scope, partnerId);
+  const mixed = query.kind === "all";
+  const detailed =
+    mixed || query.kind === "correction" || query.details === "1";
+  const requested = (kind: SalesPartnerDocumentKind) =>
+    mixed || query.kind === kind;
+  const includeCorrections =
+    requested("correction") && (await canReadCorrections(tx, scope));
+  const invoices = requested("invoice") || includeCorrections;
+  const deliveries = requested("delivery") || invoices;
+  const timezone =
+    detailed || query.from || query.to
+      ? ((
+          await tx.project.findFirst({
+            where: { workspaceId: scope.workspaceId, id: scope.projectId },
+            select: { timezone: true },
+          })
+        )?.timezone ?? "UTC")
+      : "UTC";
+
+  const rowsFrom: Prisma.Sql[] = [];
+  if (requested("offer")) {
+    const offerState = detailed
+      ? Prisma.sql`
+          CASE
+            WHEN offer."acceptedAt" IS NOT NULL THEN 'accepted'
+            WHEN offer."rejectedAt" IS NOT NULL THEN 'rejected'
+            WHEN EXISTS (
+              SELECT 1 FROM "FinanceSaleOffer" successor
+              WHERE (successor."workspaceId", successor."projectId", successor."externalKey") =
+                    (offer."workspaceId", offer."projectId", offer."externalKey")
+                AND successor.revision > offer.revision
+            ) THEN 'superseded'
+            WHEN offer."managedLifecycle" AND offer."releasedAt" IS NULL THEN 'draft'
+            WHEN offer."validThrough" < ${new Date().toISOString().slice(0, 10)}::date THEN 'expired'
+            ELSE 'released'
+          END`
+      : Prisma.sql`CASE WHEN offer."acceptedAt" IS NOT NULL THEN 'accepted' END`;
+    rowsFrom.push(Prisma.sql`
+      SELECT 'offer' AS kind, offer.id, offer."externalKey" AS reference, offer."createdAt",
+             ${offerState} AS state, offer.revision,
+             ${calendarDate(Prisma.sql`offer."createdAt"`, timezone)} AS "documentDate",
+             NULL::uuid AS "financeId", NULL::text AS "documentTotal", NULL::uuid AS "originalInvoiceId"
+      FROM "FinanceSaleOffer" offer
+      WHERE offer."workspaceId" = ${scope.workspaceId}::uuid
+        AND offer."projectId" = ${scope.projectId}::uuid
+        AND offer."companyId" = ${partner.companyId}::uuid
+        ${filterSearch(query.q, Prisma.sql`offer."externalKey"`, (q) =>
+          snapshotLinesMatch(q, Prisma.sql`offer.snapshot -> 'lines'`),
+        )}
+    `);
+  }
+  if (requested("order")) {
+    rowsFrom.push(Prisma.sql`
+      SELECT 'order' AS kind, sale.id, sale."externalKey" AS reference, sale."createdAt", sale.status AS state,
+             CASE WHEN sale.status = 'draft' THEN sale.version
+               ELSE COALESCE((
+                 SELECT max(revision.revision) FROM "SalesOrderRevision" revision
+                 WHERE revision."workspaceId" = ${scope.workspaceId}::uuid
+                   AND revision."projectId" = ${scope.projectId}::uuid
+                   AND revision."orderId" = sale.id
+               ), sale."releaseVersion") END AS revision,
+             ${calendarDate(Prisma.sql`sale."createdAt"`, timezone)} AS "documentDate",
+             NULL::uuid AS "financeId", NULL::text AS "documentTotal", NULL::uuid AS "originalInvoiceId"
+      FROM partner_orders sale
+      WHERE TRUE ${filterSearch(
+        query.q,
+        Prisma.sql`sale."externalKey"`,
+        (q) => Prisma.sql`
+        (sale.status = 'draft' AND ${snapshotLinesMatch(q, Prisma.sql`sale."draftSnapshot" -> 'lines'`)})
+        OR EXISTS (
+          SELECT 1 FROM "FinanceSaleLine" line
+          WHERE line."workspaceId" = ${scope.workspaceId}::uuid
+            AND line."projectId" = ${scope.projectId}::uuid
+            AND line."orderId" = sale.id
+            AND (${matches(q, Prisma.sql`line.description`)} OR ${matches(q, Prisma.sql`line."articleName"`)})
+        )
+      `,
+      )}
+    `);
+  }
+  if (requested("delivery")) {
+    rowsFrom.push(Prisma.sql`
+      SELECT 'delivery' AS kind, delivery.id, delivery."externalKey" AS reference, delivery."createdAt",
+             ${detailed ? "posted" : null}::text AS state, NULL::int AS revision,
+             to_char(delivery."deliveredOn", 'YYYY-MM-DD') AS "documentDate",
+             NULL::uuid AS "financeId", NULL::text AS "documentTotal", NULL::uuid AS "originalInvoiceId"
+      FROM partner_deliveries delivery
+      WHERE TRUE ${filterSearch(
+        query.q,
+        Prisma.sql`delivery."externalKey"`,
+        (q) => Prisma.sql`
+        EXISTS (
+          SELECT 1 FROM jsonb_array_elements(
+            CASE WHEN jsonb_typeof(delivery.lines) = 'array' THEN delivery.lines ELSE '[]'::jsonb END
+          ) AS position(value)
+          JOIN "FinanceSaleLine" line
+            ON line.id = CASE WHEN pg_input_is_valid(position.value ->> 'lineId', 'uuid')
+                THEN (position.value ->> 'lineId')::uuid END
+            AND line."orderId"::text =
+                COALESCE(lower(position.value ->> 'orderId'), delivery."orderId"::text)
+          WHERE line."workspaceId" = ${scope.workspaceId}::uuid
+            AND line."projectId" = ${scope.projectId}::uuid
+            AND (
+              line."orderId" = delivery."orderId" OR EXISTS (
+                SELECT 1 FROM "SalesDeliverySource" source
+                WHERE source."workspaceId" = ${scope.workspaceId}::uuid
+                  AND source."projectId" = ${scope.projectId}::uuid
+                  AND source."deliveryId" = delivery.id AND source."orderId" = line."orderId"
+              )
+            )
+            AND (${matches(q, Prisma.sql`line.description`)} OR ${matches(q, Prisma.sql`line."articleName"`)})
+        )
+      `,
+      )}
+    `);
+  }
+  if (requested("invoice")) {
+    rowsFrom.push(Prisma.sql`
+      SELECT 'invoice' AS kind, invoice.id, invoice.number AS reference, invoice."createdAt",
+             ${detailed ? "issued" : null}::text AS state, NULL::int AS revision,
+             CASE WHEN invoice.snapshot->>'issueDate' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+                    AND pg_input_is_valid(invoice.snapshot->>'issueDate', 'date')
+                  THEN invoice.snapshot->>'issueDate'
+                  ELSE ${calendarDate(Prisma.sql`invoice."createdAt"`, timezone)}
+             END AS "documentDate",
+             invoice."invoiceId" AS "financeId", invoice.snapshot->>'total' AS "documentTotal",
+             NULL::uuid AS "originalInvoiceId"
+      FROM partner_invoices invoice
+      WHERE TRUE ${filterSearch(query.q, Prisma.sql`invoice.number`, (q) =>
+        snapshotLinesMatch(q, Prisma.sql`invoice.snapshot -> 'lines'`),
+      )}
+    `);
+  }
+  if (includeCorrections) {
+    rowsFrom.push(Prisma.sql`
+      SELECT 'correction' AS kind, correction.id, correction.number AS reference, correction."createdAt",
+             'issued' AS state, NULL::int AS revision,
+             to_char(correction."issueDate", 'YYYY-MM-DD') AS "documentDate",
+             NULL::uuid AS "financeId", NULL::text AS "documentTotal", correction."originalInvoiceId"
+      FROM "SalesInvoiceCorrection" correction
+      JOIN partner_invoices invoice ON invoice.id = correction."originalInvoiceId"
+      WHERE correction."workspaceId" = ${scope.workspaceId}::uuid
+        AND correction."projectId" = ${scope.projectId}::uuid
+        ${filterSearch(
+          query.q,
+          Prisma.sql`correction.number`,
+          (q) => Prisma.sql`
+          ${matches(q, Prisma.sql`invoice.number`)} OR ${snapshotLinesMatch(q, Prisma.sql`correction.lines`)}
+        `,
+        )}
+    `);
+  }
+  if (!rowsFrom.length) return { items: [], next: null };
+
+  const after =
+    query.afterCreatedAt && query.afterId
+      ? mixed
+        ? Prisma.sql`AND ("createdAt", id, kind) <
+          (${query.afterCreatedAt}::timestamptz, ${query.afterId}::uuid, ${query.afterKind}::text)`
+        : Prisma.sql`AND ("createdAt", id) <
+          (${query.afterCreatedAt}::timestamptz, ${query.afterId}::uuid)`
+      : Prisma.empty;
   const rows = await tx.$queryRaw<HistoryRow[]>`
-    SELECT historical.id, historical.reference, historical."createdAt", historical.state, historical.revision
-    FROM (${records[query.kind]}) historical
-    WHERE historical."workspaceId" = ${scope.workspaceId}::uuid
-      AND historical."projectId" = ${scope.projectId}::uuid
-      AND historical."companyId" = ${company.id}::uuid
-      ${before}
-    ORDER BY historical."createdAt" DESC, historical.id DESC
+    WITH partner_orders AS (${partnerOrders(scope, partner)})
+    ${deliveries ? Prisma.sql`, partner_deliveries AS (${partnerDeliveries(scope)})` : Prisma.empty}
+    ${invoices ? Prisma.sql`, partner_invoices AS (${partnerInvoices(scope)})` : Prisma.empty}
+    SELECT * FROM (${Prisma.join(rowsFrom, " UNION ALL ")}) historical
+    WHERE TRUE
+      ${query.from ? Prisma.sql`AND "documentDate" >= ${query.from}` : Prisma.empty}
+      ${query.to ? Prisma.sql`AND "documentDate" <= ${query.to}` : Prisma.empty}
+      ${after}
+    ORDER BY "createdAt" DESC, id DESC, kind DESC
     LIMIT ${query.limit + 1}
   `;
-  const items = rows.slice(0, query.limit).map((row) => ({
-    ...row,
-    createdAt: row.createdAt.toISOString(),
-  }));
+
+  const page = rows.slice(0, query.limit);
+  const settlements = await readIssuedInvoiceSettlements(
+    tx,
+    scope,
+    page.flatMap(({ financeId }) => (financeId ? [financeId] : [])),
+  );
+  const items = page.map(
+    ({
+      kind,
+      financeId,
+      documentTotal,
+      documentDate,
+      originalInvoiceId,
+      ...row
+    }): HistoryItem => ({
+      ...row,
+      createdAt: row.createdAt.toISOString(),
+      ...(detailed && {
+        kind,
+        documentDate: isoDay.safeParse(documentDate).data,
+      }),
+      ...(kind === "correction" && originalInvoiceId && { originalInvoiceId }),
+      ...(kind === "invoice" && {
+        settlement: projectSettlement(settlements, financeId, documentTotal),
+      }),
+    }),
+  );
   const last = items.at(-1);
   const next =
     last && rows.length > query.limit
-      ? { createdAt: last.createdAt, id: last.id }
+      ? {
+          createdAt: last.createdAt,
+          id: last.id,
+          ...(mixed && { kind: last.kind }),
+        }
       : null;
   return { items, next };
+}
+
+type CommittedLine = {
+  orderId: string;
+  currency: string | null;
+  quantity: string;
+  unitNet: string;
+  taxBasisPoints: number;
+};
+
+/** Current effective gross commitment, using the fixed Sales price and AP03 rounding. */
+export async function readSalesPartnerOrderVolume(
+  tx: DbTx,
+  scope: Scope,
+  partnerId: string,
+): Promise<SalesPartnerMetrics["orderVolume"]> {
+  const partner = await resolveSalesHistoryPartner(tx, scope, partnerId);
+  const lines = await tx.$queryRaw<CommittedLine[]>`
+    WITH partner_orders AS (${partnerOrders(scope, partner)})
+    SELECT sale.id AS "orderId", sale.currency, (line.quantity - line.canceled)::text AS quantity,
+           line."unitNet", line."taxBasisPoints"
+    FROM partner_orders sale
+    JOIN "FinanceSaleLine" line ON line."orderId" = sale.id
+    WHERE line."workspaceId" = ${scope.workspaceId}::uuid
+      AND line."projectId" = ${scope.projectId}::uuid
+      AND sale.status IN ('open', 'closed')
+      AND (sale."releaseVersion" IS NOT NULL OR sale."acceptedAt" IS NOT NULL)
+      AND NOT sale."noChargeReplacement"
+      AND line.quantity > line.canceled
+  `;
+
+  const totals = new Map<string, bigint>();
+  const orders = new Map<string, { currency: string; micros: bigint }>();
+  const unavailable = new Set<string>();
+  for (const {
+    orderId,
+    currency,
+    quantity,
+    unitNet,
+    taxBasisPoints,
+  } of lines) {
+    if (!currency || !isCurrency(currency) || unavailable.has(orderId))
+      continue;
+    try {
+      const price = parseAmount(unitNet, currency);
+      if (price < 0n || taxBasisPoints < 0 || taxBasisPoints > 10_000) {
+        unavailable.add(orderId);
+        continue;
+      }
+      const net = salesLineNet(currency, price, quantity);
+      const gross = net + salesLineTax(net, taxBasisPoints, currency);
+      orders.set(orderId, {
+        currency,
+        micros: (orders.get(orderId)?.micros ?? 0n) + gross,
+      });
+    } catch (error) {
+      // Unverifiable legacy price text cannot contribute a partial order total.
+      if (!(error instanceof DomainError) || error.status !== 422) throw error;
+      unavailable.add(orderId);
+    }
+  }
+  for (const [orderId, { currency, micros }] of orders) {
+    if (!unavailable.has(orderId))
+      totals.set(currency, (totals.get(currency) ?? 0n) + micros);
+  }
+  return [...totals]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([currency, micros]) => ({
+      currency,
+      grossMicros: micros.toString(),
+    }));
 }

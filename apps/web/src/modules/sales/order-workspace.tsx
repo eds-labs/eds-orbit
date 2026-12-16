@@ -1,0 +1,1204 @@
+"use client";
+
+import { ExternalLink, Plus, Search } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useWorkspace } from "@/components/workspace-context";
+import {
+  Alert,
+  Badge,
+  Button,
+  Empty,
+  Input,
+  Loading,
+} from "@/components/ui/primitives";
+import { useResource } from "@/lib/api";
+import { accessReaches, moduleUsable } from "@/platform/shell/routes";
+import { useShell } from "@/platform/shell/shell-context";
+import { StudioProfilePicker } from "@/platform/studio/profile-runtime";
+import { StudioNativeFilters } from "@/platform/studio/table-native-filters";
+import {
+  StudioTableTools,
+  studioColumnStyle,
+  studioTableClassName,
+  useStudioTable,
+  type StudioTableModel,
+} from "@/platform/studio/table-runtime";
+import { studioVisibleColumns } from "@/platform/studio/table-columns";
+import { AppLink } from "@/platform/ui/app-link";
+import { PageHead } from "@/platform/ui/collection";
+import { MasterDetailWorkspace } from "@/platform/ui/master-detail-workspace";
+import { SALES_DELIVERY_BATCH_LIMIT } from "../../../../../packages/schemas/src/sales-delivery-batch";
+import { salesOrderQuickStudioView } from "../../../../../packages/studio/src/sales-order-record";
+import { OrderRecordContent } from "./order-record";
+import { DeliveryAssistantAction } from "./delivery-assistant";
+import { DeliveryBatchAction } from "./delivery-batch";
+import { ConsolidatedDeliveryAction } from "./consolidated-delivery";
+import { salesOrderDraftParams } from "../../../../../packages/schemas/src/sales-order-draft";
+import { OrderDraftRoute } from "./order-draft";
+import { SalesWorkTabs, useWorkDraft } from "./work-tabs";
+import {
+  ConfigurableTable,
+  RecordWorkspace,
+  type TableColumn,
+  type TableView,
+} from "@/platform/ui/record-workspace";
+import {
+  salesOrderSorts,
+  salesOrderStatuses,
+  salesOrderWorkGroups,
+  type SalesOrderList,
+  type SalesOrderListItem,
+  type SalesOrderSort,
+  type SalesOrderStatus,
+  type SalesOrderWorkGroup,
+} from "../../../../../packages/schemas/src/sales-order-list";
+import {
+  salesOrderListColumns,
+  salesOrderListTable,
+} from "../../../../../packages/studio/src/sales-order-list";
+import {
+  studioTableFilterValues,
+  type StudioTableFilterState,
+  type StudioTableLayout,
+} from "../../../../../packages/studio/src/table";
+import { useFinanceAccess } from "./access";
+import { financePath, orderDraftHref, salesOrdersResume } from "./api";
+import styles from "./order-workspace.module.css";
+
+type OrderColumn = (typeof salesOrderListColumns)[number];
+type Column = OrderColumn | "selection";
+type Status = SalesOrderStatus | "all";
+type WorkGroup = SalesOrderWorkGroup | "all";
+type OrderSort = { id: SalesOrderSort; direction: "asc" | "desc" };
+
+type ListContext = {
+  q: string;
+  status: Status;
+  workGroup: WorkGroup;
+  page: number;
+  pageSize: number;
+};
+
+type OrderVisit = {
+  layoutKey: string;
+  context: ListContext;
+  sort: OrderSort;
+  orderId?: string;
+  scroll: { x: number; y: number; masterTop: number };
+};
+
+const visits = new Map<string, OrderVisit>();
+const defaultLayout = salesOrderListTable.standardLayout;
+const orderColumns = new Set<string>(salesOrderListColumns);
+const sorts = new Set<string>(salesOrderSorts);
+const statuses = ["all", ...salesOrderStatuses] as const;
+const workGroups = ["all", ...salesOrderWorkGroups] as const;
+const pageSizes = [10, salesOrderListTable.pagination.pageSize, 50, 100];
+const selectableColumn = { id: "selection", width: 84, visible: true } as const;
+const emptySelection: readonly string[] = [];
+const selectionLimitId = "sales-order-selection-limit";
+
+const isSort = (value: string): value is SalesOrderSort => sorts.has(value);
+const isOrderColumn = (value: string): value is OrderColumn =>
+  orderColumns.has(value);
+const toStatus = (value: unknown): Status =>
+  statuses.find((status) => status === value) ?? "all";
+const toWorkGroup = (value: unknown): WorkGroup =>
+  workGroups.find((group) => group === value) ?? "all";
+
+const workGroupNames = {
+  all: { de: "Alle Auftragsgruppen", en: "All work groups" },
+  awaiting_delivery: { de: "Lieferung ausstehend", en: "Awaiting delivery" },
+  partially_delivered: { de: "Teilgeliefert", en: "Partially delivered" },
+  awaiting_invoice: { de: "Rechnung ausstehend", en: "Awaiting invoice" },
+} satisfies Record<WorkGroup, { de: string; en: string }>;
+
+const statusNames = {
+  all: { de: "Alle Aufträge", en: "All orders" },
+  draft: { de: "Entwurf", en: "Draft" },
+  open: { de: "Offen", en: "Open" },
+  closed: { de: "Geschlossen", en: "Closed" },
+  offer_accepted: { de: "Angebot angenommen", en: "Offer accepted" },
+  released: { de: "Freigegeben", en: "Released" },
+  not_released: { de: "Nicht freigegeben", en: "Not released" },
+  unavailable: { de: "Nicht verfügbar", en: "Unavailable" },
+  not_delivered: { de: "Nicht geliefert", en: "Not delivered" },
+  partially_delivered: { de: "Teilgeliefert", en: "Partially delivered" },
+  delivered: { de: "Geliefert", en: "Delivered" },
+  not_issued: { de: "Nicht ausgestellt", en: "Not issued" },
+  partially_issued: { de: "Teilweise ausgestellt", en: "Partially issued" },
+  issued: { de: "Ausgestellt", en: "Issued" },
+  not_invoiced: { de: "Ohne Rechnung", en: "No invoice" },
+  not_posted: { de: "Übergabe offen", en: "Handoff pending" },
+  not_required: { de: "Kein Zahlbetrag", en: "No payment due" },
+  partially_paid: { de: "Teilweise ausgeglichen", en: "Partly settled" },
+  settled: { de: "Ausgeglichen", en: "Settled" },
+} satisfies Record<
+  | SalesOrderListItem[
+      "releaseStatus" | "deliveryStatus" | "invoiceStatus" | "paymentStatus"]
+  | Status,
+  { de: string; en: string }
+>;
+
+type OrderStage = Exclude<keyof typeof statusNames, "all">;
+
+function stageTone(value: OrderStage) {
+  switch (value) {
+    case "delivered":
+    case "settled":
+      return "success";
+    case "partially_delivered":
+    case "partially_issued":
+    case "partially_paid":
+    case "not_posted":
+      return "warning";
+    case "offer_accepted":
+    case "released":
+    case "issued":
+      return "blue";
+    default:
+      return "neutral";
+  }
+}
+
+function configuredSort(layout: StudioTableLayout): OrderSort {
+  const preferred = layout.sorting[0] ?? defaultLayout.sorting[0]!;
+  return {
+    id: isSort(preferred.id) ? preferred.id : "createdAt",
+    direction: preferred.direction,
+  };
+}
+
+function contextFromLayout(layout: StudioTableLayout): ListContext {
+  const filters = studioTableFilterValues(layout);
+  return {
+    q: typeof filters.q === "string" ? filters.q.trim() : "",
+    status: toStatus(filters.orderStatus),
+    workGroup: toWorkGroup(filters.workGroup),
+    page: 1,
+    pageSize: salesOrderListTable.pagination.pageSize,
+  };
+}
+
+function layoutWithWorkingFilters(
+  layout: StudioTableLayout,
+  definition: NonNullable<StudioTableModel["definition"]>,
+  context: ListContext,
+): StudioTableLayout["filters"] {
+  const query = context.q.trim();
+  const values = new Map<string, StudioTableFilterState["value"]>([
+    ["q", query ? { operator: "contains", value: query } : undefined],
+    [
+      "orderStatus",
+      context.status === "all"
+        ? undefined
+        : { operator: "equals", value: context.status },
+    ],
+    [
+      "workGroup",
+      context.workGroup === "all"
+        ? undefined
+        : { operator: "equals", value: context.workGroup },
+    ],
+  ]);
+  const filters = layout.filters.map((filter) =>
+    values.has(filter.id)
+      ? { ...filter, value: values.get(filter.id) }
+      : filter,
+  );
+  // A publication can predate an eligible filter. Add it only when the user
+  // explicitly saves a value for it.
+  for (const { id, standardVisible } of definition.filters) {
+    const value = values.get(id);
+    if (value && !filters.some((filter) => filter.id === id))
+      filters.push({ id, visible: standardVisible, value });
+  }
+  return filters;
+}
+
+function OrderFacet<Id extends string>({
+  label,
+  mobileLabel = label,
+  heading = label,
+  value,
+  items,
+  onChange,
+}: {
+  label: string;
+  mobileLabel?: string;
+  heading?: string;
+  value: Id;
+  items: ReadonlyArray<{ id: Id; label: string; count?: string }>;
+  onChange: (value: Id) => void;
+}) {
+  return (
+    <div className={styles.facets}>
+      <nav className={styles.desktopFacets} aria-label={label}>
+        <h2>{heading}</h2>
+        {items.map(({ id, label, count }) => (
+          <Button
+            key={id}
+            type="button"
+            variant={value === id ? "outline" : "ghost"}
+            aria-pressed={value === id}
+            onClick={() => onChange(id)}
+          >
+            {label}
+            {count !== undefined && (
+              <>
+                {" "}
+                <span>{count}</span>
+              </>
+            )}
+          </Button>
+        ))}
+      </nav>
+      <label className={styles.mobileFacets}>
+        {mobileLabel}
+        <select
+          className="input"
+          value={value}
+          onChange={(event) => {
+            const item = items.find(
+              ({ id }) => id === event.currentTarget.value,
+            );
+            if (item) onChange(item.id);
+          }}
+        >
+          {items.map(({ id, label, count }) => (
+            <option key={id} value={id}>
+              {label}
+              {count === undefined ? "" : ` (${count})`}
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>
+  );
+}
+
+function OrderPage({
+  children,
+  create,
+}: {
+  children: React.ReactNode;
+  create?: () => void;
+}) {
+  const { locale } = useWorkspace();
+  const { hrefOf } = useShell();
+  const router = useRouter();
+  return (
+    <>
+      <PageHead title={locale === "de" ? "Aufträge" : "Orders"} description="">
+        <Button asChild size="sm" variant="outline">
+          <AppLink href={hrefOf("sales-backlog")}>
+            {locale === "de" ? "Rückstände" : "Backlog"}
+          </AppLink>
+        </Button>
+        {create && (
+          <Button asChild size="sm" variant="outline">
+            <AppLink
+              href={orderDraftHref(
+                hrefOf("sales-record"),
+                "create",
+                undefined,
+                true,
+                undefined,
+                true,
+              )}
+              onNavigate={(event) => {
+                event.preventDefault();
+                create();
+                router.push(
+                  orderDraftHref(
+                    hrefOf("sales-record"),
+                    "create",
+                    undefined,
+                    true,
+                    crypto.randomUUID(),
+                    true,
+                  ),
+                );
+              }}
+              prefetch={false}
+              data-new-direct-sale=""
+            >
+              {locale === "de" ? "Neuer Direktverkauf" : "New direct sale"}
+            </AppLink>
+          </Button>
+        )}
+        {create && (
+          <Button asChild size="sm">
+            <AppLink
+              href={orderDraftHref(hrefOf("sales-record"), "create")}
+              onNavigate={(event) => {
+                event.preventDefault();
+                create();
+                router.push(
+                  orderDraftHref(
+                    hrefOf("sales-record"),
+                    "create",
+                    undefined,
+                    true,
+                    crypto.randomUUID(),
+                  ),
+                );
+              }}
+              prefetch={false}
+              className={styles.newOrder}
+              data-new-order=""
+            >
+              <Plus aria-hidden="true" size={16} />
+              {locale === "de" ? "Neuer Auftrag" : "New order"}
+            </AppLink>
+          </Button>
+        )}
+      </PageHead>
+      {children}
+    </>
+  );
+}
+
+export function SalesOrdersView() {
+  const { identity, project, locale } = useWorkspace();
+  const { modules } = useShell();
+  const sales = modules.find(({ id }) => id === "sales");
+  if (
+    !sales ||
+    !moduleUsable(sales) ||
+    !accessReaches(sales.access, "editor")
+  ) {
+    return (
+      <OrderPage>
+        <Alert>
+          {locale === "de"
+            ? "Die Auftragsliste ist für dich nicht verfügbar."
+            : "The order list is unavailable to you."}
+        </Alert>
+      </OrderPage>
+    );
+  }
+  const scope = [project.workspaceId, project.id, identity.user.id].join(":");
+  const finance = modules.find(({ id }) => id === "finance");
+  const financeRead = Boolean(
+    finance && moduleUsable(finance) && accessReaches(finance.access, "editor"),
+  );
+  return (
+    <ScopedOrders
+      key={`${scope}:${sales.access}:${financeRead}`}
+      scope={scope}
+      financeRead={financeRead}
+    />
+  );
+}
+
+function ScopedOrders({
+  scope,
+  financeRead,
+}: {
+  scope: string;
+  financeRead: boolean;
+}) {
+  const { project, locale } = useWorkspace();
+  const { features } = useShell();
+  const studioEnabled = features?.studioSalesWorkspaces === true;
+  const model = useStudioTable(
+    project.id,
+    salesOrderListTable.id,
+    studioEnabled,
+  );
+  const studioLayout =
+    studioEnabled && model.definition ? model.layout : undefined;
+  const layoutKey = studioLayout ? model.resetQueryKey : "native";
+  if (!model.ready) {
+    return (
+      <OrderPage>
+        <Loading
+          label={
+            locale === "de" ? "Aufträge werden geladen …" : "Loading orders…"
+          }
+        />
+      </OrderPage>
+    );
+  }
+  return (
+    <OrderWorklist
+      key={layoutKey}
+      scope={scope}
+      financeRead={financeRead}
+      layoutKey={layoutKey}
+      studio={studioLayout ? model : undefined}
+      layout={studioLayout ?? defaultLayout}
+    />
+  );
+}
+
+function OrderWorklist({
+  scope,
+  financeRead,
+  layoutKey,
+  studio,
+  layout,
+}: {
+  scope: string;
+  financeRead: boolean;
+  layoutKey: string;
+  studio?: StudioTableModel;
+  layout: StudioTableLayout;
+}) {
+  const { identity, locale, project, revision, refresh } = useWorkspace();
+  const { hrefOf } = useShell();
+  const { write } = useFinanceAccess();
+  const params = useSearchParams();
+  const [quickEditId, setQuickEditId] = useState<string | null>(() => {
+    const id = salesOrderDraftParams.safeParse({
+      id: params.get("quickDraft")?.toLowerCase(),
+    });
+    return id.success ? id.data.id : null;
+  });
+  const [visit] = useState(() =>
+    params.get(salesOrdersResume) === "1" ? visits.get(scope) : undefined,
+  );
+  const restored = visit?.layoutKey === layoutKey ? visit : undefined;
+  const [context, setContext] = useState(
+    () => restored?.context ?? contextFromLayout(layout),
+  );
+  const [draftQuery, setDraftQuery] = useState(context.q);
+  // Sort belongs to the central layout when it can be saved there. The native
+  // fallback keeps the current sort only in this navigation context.
+  const [localSort, setLocalSort] = useState(restored?.sort);
+  const canSort = studio?.profile?.policy.tableSorting !== false;
+  const sort =
+    (canSort && !studio?.canSavePreferences && localSort) ||
+    configuredSort(layout);
+  const [selectedId, setSelectedId] = useState<string | null>(
+    quickEditId ?? restored?.orderId ?? null,
+  );
+  const [marked, setMarked] = useWorkDraft(
+    `order-list:${scope}`,
+    "selection",
+    emptySelection,
+  );
+  const [missing, setMissing] = useState(false);
+  const tableRegion = useRef<HTMLDivElement>(null);
+  const masterRef = useRef<HTMLDivElement>(null);
+  const returning = useRef(Boolean(visit));
+  const [previousSort, setPreviousSort] = useState(sort);
+  if (
+    sort.id !== previousSort.id ||
+    sort.direction !== previousSort.direction
+  ) {
+    setPreviousSort(sort);
+    setContext((previous) => ({ ...previous, page: 1 }));
+    setSelectedId(null);
+    setMissing(false);
+  }
+
+  const L = (de: string, en: string) => (locale === "de" ? de : en);
+  const title = L("Aufträge", "Orders");
+  const orderHref = hrefOf("sales-orders");
+  const pathname = `${financePath(project.id)}/sales/orders`;
+  const search = new URLSearchParams({
+    sort: sort.id,
+    direction: sort.direction,
+    page: String(context.page),
+    pageSize: String(context.pageSize),
+  });
+  if (context.q) search.set("q", context.q);
+  if (context.status !== "all") search.set("orderStatus", context.status);
+  if (context.workGroup !== "all") search.set("workGroup", context.workGroup);
+  const path = `${pathname}?${search}`;
+  // A workspace refresh can represent changed permissions. Do not retain any
+  // rows from the preceding scope or access state while rechecking the list.
+  const resource = useResource<SalesOrderList>(path);
+  const lastRevision = useRef(revision);
+  useEffect(() => {
+    if (lastRevision.current === revision) return;
+    lastRevision.current = revision;
+    resource.refresh();
+  }, [revision, resource.refresh]);
+  const list =
+    resource.path === path && !resource.loading ? resource.data : null;
+  const error = resource.errorPath === path ? resource.error : null;
+  const lastPage = list
+    ? Math.max(1, Math.ceil(list.total / list.pageSize))
+    : 1;
+  const pageOutOfRange = Boolean(list && context.page > lastPage);
+  const pending = !error && (!list || pageOutOfRange);
+
+  useEffect(() => {
+    if (!pageOutOfRange) return;
+    setContext((previous) => ({ ...previous, page: lastPage }));
+    setSelectedId(null);
+  }, [pageOutOfRange, lastPage]);
+
+  useEffect(() => {
+    if (!returning.current || (!list && !error) || pageOutOfRange) return;
+    const frame = requestAnimationFrame(() => {
+      returning.current = false;
+      visits.delete(scope);
+      const url = new URL(window.location.href);
+      url.searchParams.delete(salesOrdersResume);
+      window.history.replaceState(null, "", url);
+      if (restored) {
+        window.scrollTo(restored.scroll.x, restored.scroll.y);
+        masterRef.current?.scrollTo(0, restored.scroll.masterTop);
+      }
+      const button = restored?.orderId
+        ? tableRegion.current?.querySelector<HTMLButtonElement>(
+            `button[data-record-row-id="${CSS.escape(restored.orderId)}"]`,
+          )
+        : null;
+      if (button) {
+        button.focus({ preventScroll: true });
+      } else if (restored && !restored.orderId) {
+        document
+          .querySelector<HTMLElement>("[data-new-order]")
+          ?.focus({ preventScroll: true });
+      } else {
+        setMissing(true);
+        tableRegion.current?.focus();
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [list, error, pageOutOfRange, restored, scope]);
+
+  const items = !pending && list ? list.items : [];
+  const active = items.find(({ id }) => id === selectedId);
+  const deliveryExcludedIds = new Set(
+    items
+      .filter((row) => row.serviceOnly || row.immediateSale)
+      .map(({ id }) => id),
+  );
+  const batchMarked = marked.filter((id) => !deliveryExcludedIds.has(id));
+  const atSelectionLimit = batchMarked.length >= SALES_DELIVERY_BATCH_LIMIT;
+  const noDeliveryRows =
+    items.length > 0 && deliveryExcludedIds.size === items.length;
+  const visibleMarkedCount = items.filter(({ id }) =>
+    batchMarked.includes(id),
+  ).length;
+  const outsideViewCount =
+    pending || error ? 0 : batchMarked.length - visibleMarkedCount;
+
+  function changeQuery(changes: Partial<ListContext>) {
+    setContext((previous) => ({ ...previous, page: 1, ...changes }));
+    setSelectedId(null);
+    setMissing(false);
+  }
+
+  function runSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const q = draftQuery.trim();
+    if (q !== context.q) changeQuery({ q });
+  }
+
+  function changeStatus(value: Status) {
+    if (value !== context.status) changeQuery({ status: value });
+  }
+
+  function changeSort(next: TableView<Column>) {
+    const { id, direction } = next.sort;
+    if (
+      !canSort ||
+      !isSort(id) ||
+      (id === sort.id && direction === sort.direction)
+    )
+      return;
+    if (studio?.canSavePreferences)
+      void studio.setSort([{ id, direction }]).catch(() => undefined);
+    else setLocalSort({ id, direction });
+  }
+
+  const canResetPersonalTable = Boolean(
+    studio?.canSavePreferences &&
+    studio.standardLayout &&
+    !studio.preferences.activeId &&
+    studio.preferences.quick,
+  );
+
+  function resetPersonalTable() {
+    if (!studio?.standardLayout || !canResetPersonalTable) return;
+    const standard = studio.standardLayout;
+    const policy = studio.profile?.policy;
+    // Under a restricted policy the store merges the permitted dimensions
+    // and retains any older personal settings currently locked by the profile.
+    const restricted = Boolean(
+      policy &&
+      (!policy.tableColumns ||
+        !policy.tableOrder ||
+        !policy.tableWidths ||
+        !policy.tablePinning ||
+        !policy.tableFilters ||
+        !policy.tableSorting ||
+        policy.lockedNodeIds.length),
+    );
+    void studio
+      .savePreferences({
+        ...studio.preferences,
+        quick: restricted ? standard : null,
+      })
+      .then(
+        () => {
+          const defaults = contextFromLayout(standard);
+          setDraftQuery(defaults.q);
+          changeQuery(defaults);
+        },
+        () => undefined,
+      );
+  }
+
+  function rememberOpen(orderId?: string) {
+    if (!visits.has(scope) && visits.size >= 24) {
+      const oldest = visits.keys().next().value;
+      if (oldest) visits.delete(oldest);
+    }
+    visits.set(scope, {
+      layoutKey,
+      context,
+      sort,
+      orderId,
+      scroll: {
+        x: window.scrollX,
+        y: window.scrollY,
+        masterTop: masterRef.current?.scrollTop ?? 0,
+      },
+    });
+    const url = new URL(window.location.href);
+    url.searchParams.set(salesOrdersResume, "1");
+    window.history.replaceState(null, "", url);
+  }
+
+  const number = new Intl.NumberFormat(locale);
+  const counts = pending || error ? undefined : list?.counts;
+  const groupCounts = pending || error ? undefined : list?.groupCounts;
+  const facet = (
+    <OrderFacet
+      key="orderStatus"
+      label={L("Auftragsstatus", "Order status")}
+      value={context.status}
+      items={statuses.map((status) => ({
+        id: status,
+        label: statusNames[status][locale],
+        count:
+          typeof counts?.[status] === "number"
+            ? number.format(counts[status])
+            : undefined,
+      }))}
+      onChange={changeStatus}
+    />
+  );
+  const groupFacet = (
+    <OrderFacet
+      key="workGroup"
+      label={L("Auftragsgruppen", "Order work groups")}
+      mobileLabel={L("Auftragsgruppe", "Order work group")}
+      heading={L("Auftragsgruppen", "Work groups")}
+      value={context.workGroup}
+      items={workGroups.map((group) => ({
+        id: group,
+        label: workGroupNames[group][locale],
+        count:
+          group !== "all" && groupCounts
+            ? number.format(groupCounts[group])
+            : undefined,
+      }))}
+      onChange={(workGroup) => {
+        if (workGroup !== context.workGroup) changeQuery({ workGroup });
+      }}
+    />
+  );
+
+  const definition = studio?.definition ?? salesOrderListTable;
+  const workingLayout = studio
+    ? {
+        ...layout,
+        sorting: canSort ? [sort] : layout.sorting,
+        filters:
+          studio.profile?.policy.tableFilters === false
+            ? layout.filters
+            : layoutWithWorkingFilters(layout, definition, context),
+      }
+    : undefined;
+  const metadata = definition.columns.filter(
+    ({ id }) => id !== "paymentStatus" || financeRead,
+  );
+  const allowedColumnIds = new Set(metadata.map(({ id }) => id));
+  const visibleColumns = studioVisibleColumns(layout).filter(({ id }) =>
+    allowedColumnIds.has(id),
+  );
+  const optionsById = new Map(
+    visibleColumns.map((column) => [column.id, column]),
+  );
+  const sortColumns = canSort
+    ? definition.sorts.map(({ id }) => id).filter(isSort)
+    : [];
+  const settings = visibleColumns.flatMap((column) =>
+    isOrderColumn(column.id) ? [{ ...column, id: column.id }] : [],
+  );
+  const view: TableView<Column> = {
+    columns: noDeliveryRows ? settings : [selectableColumn, ...settings],
+    sort,
+  };
+
+  function cell(row: SalesOrderListItem, id: OrderColumn) {
+    const value = row[id];
+    switch (id) {
+      case "orderNumber":
+      case "customerName":
+        return value ?? "—";
+      case "createdAt": {
+        const format = optionsById.get(id)?.format;
+        const dateStyle =
+          format === "long" || format === "short" ? format : "medium";
+        return (
+          <time dateTime={row.createdAt}>
+            {new Intl.DateTimeFormat(locale, {
+              dateStyle,
+              timeZone: project.timezone,
+            }).format(new Date(row.createdAt))}
+          </time>
+        );
+      }
+      default: {
+        const status = row[id];
+        return (
+          <Badge tone={stageTone(status)}>{statusNames[status][locale]}</Badge>
+        );
+      }
+    }
+  }
+
+  const columns: TableColumn<SalesOrderListItem, Column>[] = [
+    {
+      id: "selection",
+      label: L("Auswahl", "Select"),
+      render: (row) =>
+        row.serviceOnly || row.immediateSale ? null : (
+          <label
+            className={styles.rowCheck}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <input
+              type="checkbox"
+              aria-label={L(
+                `Auftrag ${row.orderNumber} auswählen`,
+                `Select order ${row.orderNumber}`,
+              )}
+              checked={batchMarked.includes(row.id)}
+              disabled={atSelectionLimit && !batchMarked.includes(row.id)}
+              aria-describedby={atSelectionLimit ? selectionLimitId : undefined}
+              onChange={(event) => {
+                const checked = event.currentTarget.checked;
+                setMarked((previous) => {
+                  const eligible = previous.filter(
+                    (id) => !deliveryExcludedIds.has(id),
+                  );
+                  if (!checked) return eligible.filter((id) => id !== row.id);
+                  if (
+                    eligible.length >= SALES_DELIVERY_BATCH_LIMIT ||
+                    eligible.includes(row.id)
+                  )
+                    return eligible;
+                  return [...eligible, row.id];
+                });
+              }}
+            />
+          </label>
+        ),
+    },
+    ...metadata.flatMap(({ id, label }) =>
+      isOrderColumn(id)
+        ? [
+            {
+              id,
+              label: label[locale],
+              primary: id === "orderNumber",
+              render: (row: SalesOrderListItem) => cell(row, id),
+            },
+          ]
+        : [],
+    ),
+  ];
+
+  const activeRecordHref = active
+    ? `${hrefOf("sales-record")}?${new URLSearchParams({
+        kind: "order",
+        id: active.id,
+        [salesOrdersResume]: "1",
+      })}`
+    : "";
+
+  const tableAndPager = (
+    <>
+      <div
+        ref={tableRegion}
+        data-testid="sales-orders-table"
+        tabIndex={-1}
+        role="group"
+        aria-label={title}
+        className={styles.table}
+      >
+        {error ? (
+          <Alert kind="error">
+            {[401, 403, 404].includes(error.status) ? (
+              L(
+                "Die Auftragsliste ist für dich nicht verfügbar.",
+                "The order list is unavailable to you.",
+              )
+            ) : (
+              <>
+                <p>
+                  {L(
+                    "Aufträge konnten nicht geladen werden.",
+                    "Could not load orders.",
+                  )}
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={resource.refresh}
+                >
+                  {L("Erneut versuchen", "Try again")}
+                </Button>
+              </>
+            )}
+          </Alert>
+        ) : (
+          <ConfigurableTable
+            label={title}
+            rows={items}
+            columns={columns}
+            view={view}
+            defaults={view}
+            presentation={{
+              id: studio ? salesOrderListTable.id : undefined,
+              className: studioTableClassName(layout),
+              sortColumns,
+              columnStyle: (id) => studioColumnStyle(visibleColumns, id),
+              pin: (id) => optionsById.get(id)?.pin,
+              format: (id) => optionsById.get(id)?.format,
+              align: (id) => {
+                const value = optionsById.get(id)?.align;
+                return value === "left"
+                  ? "start"
+                  : value === "right"
+                    ? "end"
+                    : value;
+              },
+            }}
+            onViewChange={changeSort}
+            rowId={(row) => row.id}
+            rowLabel={(row) => row.orderNumber}
+            selectedId={active?.id ?? null}
+            onSelect={(row) => {
+              setSelectedId(row.id);
+              if (row.id !== quickEditId) setQuickEditId(null);
+            }}
+            loading={pending}
+            locale={locale}
+            scrollKey={`${scope}:${path}`}
+            empty={
+              pending ? (
+                <Loading
+                  label={L("Aufträge werden geladen …", "Loading orders…")}
+                />
+              ) : (
+                <Empty
+                  title={L("Keine Aufträge gefunden", "No orders found")}
+                />
+              )
+            }
+          />
+        )}
+      </div>
+      {!pending && list && (
+        <div className={styles.pager}>
+          <span role="status">
+            {list.total > 0
+              ? L(
+                  `${number.format((list.page - 1) * list.pageSize + 1)}–${number.format((list.page - 1) * list.pageSize + items.length)} von ${number.format(list.total)} Aufträgen`,
+                  `${number.format((list.page - 1) * list.pageSize + 1)}–${number.format((list.page - 1) * list.pageSize + items.length)} of ${number.format(list.total)} orders`,
+                )
+              : L("0 Aufträge", "0 orders")}
+          </span>
+          <label className={styles.pageSize}>
+            {L("Zeilen pro Seite", "Rows per page")}
+            <select
+              className="input"
+              value={list.pageSize}
+              onChange={(event) =>
+                changeQuery({ pageSize: Number(event.currentTarget.value) })
+              }
+            >
+              {pageSizes.map((size) => (
+                <option key={size}>{size}</option>
+              ))}
+            </select>
+          </label>
+          {lastPage > 1 && (
+            <nav
+              className={styles.pageButtons}
+              aria-label={L("Auftragsseiten", "Order pages")}
+            >
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={list.page === 1}
+                onClick={() => changeQuery({ page: list.page - 1 })}
+              >
+                {L("Vorherige Seite", "Previous page")}
+              </Button>
+              <span>
+                {L(
+                  `Seite ${list.page} von ${lastPage}`,
+                  `Page ${list.page} of ${lastPage}`,
+                )}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={list.page === lastPage}
+                onClick={() => changeQuery({ page: list.page + 1 })}
+              >
+                {L("Nächste Seite", "Next page")}
+              </Button>
+            </nav>
+          )}
+        </div>
+      )}
+    </>
+  );
+
+  return (
+    <RecordWorkspace
+      navigation={
+        <div className={styles.contextFilters}>
+          <StudioNativeFilters
+            filters={studio ? layout.filters : undefined}
+            locale={locale}
+            groupClassName={styles.contextFilters}
+          >
+            {groupFacet}
+            {facet}
+          </StudioNativeFilters>
+        </div>
+      }
+    >
+      <OrderPage create={write ? () => rememberOpen(active?.id) : undefined}>
+        <SalesWorkTabs
+          activeKey={quickEditId ? `order:${quickEditId}` : undefined}
+          showNewOrder={false}
+          onCloseActive={() => setQuickEditId(null)}
+        />
+        <StudioNativeFilters
+          filters={studio ? layout.filters : undefined}
+          locale={locale}
+        >
+          <form
+            key="q"
+            onSubmit={runSearch}
+            role="search"
+            className={styles.search}
+          >
+            <label>
+              <span className="sr-only">
+                {L("Aufträge suchen", "Search orders")}
+              </span>
+              <Input
+                type="search"
+                maxLength={160}
+                value={draftQuery}
+                placeholder={L(
+                  "Auftrag, Kunde oder Position",
+                  "Order, customer or item",
+                )}
+                onChange={(event) => setDraftQuery(event.currentTarget.value)}
+              />
+            </label>
+            <Button type="submit" variant="outline">
+              <Search size={16} aria-hidden="true" />
+              {L("Suchen", "Search")}
+            </Button>
+          </form>
+        </StudioNativeFilters>
+        {studio && (
+          <div className={styles.actions}>
+            <StudioTableTools
+              model={studio}
+              locale={locale}
+              returnTo={orderHref}
+              workingLayout={workingLayout}
+            />
+            {canResetPersonalTable && (
+              <Button
+                variant="outline"
+                size="sm"
+                type="button"
+                disabled={studio.pending}
+                onClick={resetPersonalTable}
+              >
+                {L("Persönliche Tabelle zurücksetzen", "Reset personal table")}
+              </Button>
+            )}
+            <StudioProfilePicker projectId={project.id} locale={locale} />
+          </div>
+        )}
+        {active && !active.serviceOnly && !active.immediateSale && (
+          <DeliveryAssistantAction
+            key={active.id}
+            orderId={active.id}
+            eligible={
+              active.orderStatus === "open" &&
+              active.deliveryStatus !== "delivered"
+            }
+            canWrite={write}
+            table
+            onChange={resource.refresh}
+          />
+        )}
+        {missing && (
+          <Alert>
+            {L(
+              "Der geöffnete Auftrag ist auf dieser Seite nicht mehr verfügbar.",
+              "The open order is no longer available on this page.",
+            )}
+          </Alert>
+        )}
+        <div className={styles.actions} data-testid="sales-order-selection">
+          {batchMarked.length > 0 && (
+            <>
+              <span role="status">
+                <span>
+                  {L(
+                    `${number.format(batchMarked.length)} ausgewählt`,
+                    `${number.format(batchMarked.length)} selected`,
+                  )}
+                </span>
+                {outsideViewCount > 0 && (
+                  <>
+                    {" · "}
+                    <span>
+                      {L(
+                        `${number.format(outsideViewCount)} außerhalb dieser Ansicht`,
+                        `${number.format(outsideViewCount)} outside this view`,
+                      )}
+                    </span>
+                  </>
+                )}
+              </span>
+              {atSelectionLimit && (
+                <span id={selectionLimitId}>
+                  {L(
+                    `Maximal ${SALES_DELIVERY_BATCH_LIMIT} Aufträge pro Stapel.`,
+                    `Up to ${SALES_DELIVERY_BATCH_LIMIT} orders per batch.`,
+                  )}
+                </span>
+              )}
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => setMarked(emptySelection)}
+              >
+                {L("Auswahl aufheben", "Clear selection")}
+              </Button>
+            </>
+          )}
+          {write && (!noDeliveryRows || batchMarked.length > 0) && (
+            <>
+              <DeliveryBatchAction
+                orderIds={batchMarked}
+                onChange={resource.refresh}
+              />
+              <ConsolidatedDeliveryAction
+                orderIds={batchMarked}
+                onChange={refresh}
+              />
+            </>
+          )}
+        </div>
+        <MasterDetailWorkspace
+          scope={{
+            userId: identity.user.id,
+            workspaceId: project.workspaceId,
+            projectId: project.id,
+            viewKey: salesOrderQuickStudioView.key,
+          }}
+          locale={locale}
+          master={tableAndPager}
+          masterRef={masterRef}
+          masterLabel={L("Auftragsliste", "Order list")}
+          detail={
+            quickEditId && write ? (
+              <OrderDraftRoute
+                key={quickEditId}
+                id={quickEditId}
+                directSale={
+                  items.find((row) => row.id === quickEditId)?.immediateSale ===
+                  true
+                }
+                canWrite
+                resume
+                quick
+              />
+            ) : active ? (
+              <OrderRecordContent
+                key={active.id}
+                id={active.id}
+                mode="quick"
+                returnTo={orderHref}
+                onUpdated={resource.refresh}
+              />
+            ) : null
+          }
+          detailLabel={L("Auftrags-Schnellansicht", "Order quick view")}
+          detailActive={Boolean(active || (quickEditId && write))}
+          detailTitle={
+            (active || quickEditId) && (
+              <div className={styles.actions}>
+                <span>{L("Schnellansicht", "Quick view")}</span>
+                {active?.orderStatus === "draft" && write && !quickEditId && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      rememberOpen(active.id);
+                      setQuickEditId(active.id);
+                    }}
+                  >
+                    {L(
+                      "Entwurf schnell bearbeiten",
+                      "Edit draft in quick view",
+                    )}
+                  </Button>
+                )}
+                {active && !quickEditId && (
+                  <Button asChild size="sm" variant="outline">
+                    <AppLink
+                      href={activeRecordHref}
+                      prefetch={false}
+                      onNavigate={() => rememberOpen(active.id)}
+                      className={styles.openOrder}
+                    >
+                      <ExternalLink size={16} aria-hidden="true" />
+                      {L("Auftrag öffnen", "Open order")}
+                    </AppLink>
+                  </Button>
+                )}
+              </div>
+            )
+          }
+          dividerLabel={L(
+            "Höhe der Auftrags-Schnellansicht ändern",
+            "Resize order quick view",
+          )}
+          resizeOnMobile
+        />
+      </OrderPage>
+    </RecordWorkspace>
+  );
+}

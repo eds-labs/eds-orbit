@@ -174,6 +174,7 @@ export async function appendCommittedPurchaseInbound(
   const where = scopedTo(scope);
   const prior = await tx.financeStockMovement.findFirst({
     where: { ...where, externalKey },
+    omit: { reservationReceipt: true },
   });
   if (prior) {
     if (

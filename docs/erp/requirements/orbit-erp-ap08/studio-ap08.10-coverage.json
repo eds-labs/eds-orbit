@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.10",
+  "module": "sales",
+  "flag": "ORBIT_STUDIO_SALES_WORKSPACES",
+  "views": [
+    {
+      "viewKey": "sales.order.detail",
+      "modes": ["view", "create", "edit"],
+      "layoutVersion": 2,
+      "standardLayout": "Existing Orders full record, with Order history in read mode"
+    },
+    {
+      "viewKey": "sales.order.quick",
+      "modes": ["view", "edit"],
+      "layoutVersion": 2,
+      "standardLayout": "Existing Orders Quick tabs, with Order history in read mode"
+    }
+  ],
+  "bindings": [
+    {
+      "id": "sales.order.revision-history",
+      "status": "native",
+      "modes": ["view"],
+      "permission": "sales.read",
+      "preview": "synthetic",
+      "source": "Order-local versioned amendment and cancellation history with server paging. Shows approved revisions, author, recorded time, reason, changed quantity, reservation, price and terms as before and after values.",
+      "fallback": "Native disclosure outside the configurable layout when an unconditional component placement is absent."
+    },
+    {
+      "id": "orderRevisionPreview",
+      "status": "protected",
+      "permission": "sales.write",
+      "source": "Native amendment and partial cancellation controls in the full and Quick order headers. The owning API calculates quantities, reservation effects, terms, totals and the next revision."
+    },
+    {
+      "id": "orderRevisionApproval",
+      "status": "protected",
+      "permission": "sales.write",
+      "source": "Saves the reviewed operation with the order version, review fingerprint and retry identity. Operation controls stay outside published layouts."
+    },
+    {
+      "id": "latestCommercialRevision",
+      "status": "read-only",
+      "fields": ["sales.order.releaseRevision", "sales.order.releasedAt"],
+      "source": "Existing order release fields project the latest commercial revision. Existing confirmations remain in Documents."
+    }
+  ],
+  "compatibility": {
+    "existingOrderViews": "Existing IDs, drafts and custom publications remain compatible. Published and profile layouts affect placement only.",
+    "nativeAndProfiles": "Both headers and the authorized history remain functional without Studio Designer or with the Studio flag off. The order-local history is a read-only native component and needs no separate table preferences."
+  },
+  "tests": [
+    "packages/studio/src/sales-order-record.test.ts",
+    "apps/web/tests/ap08-order-revision.spec.ts"
+  ]
+}

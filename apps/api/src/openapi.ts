@@ -1,3 +1,4 @@
+import type { SwaggerTransformObject } from "@fastify/swagger";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { HOME_LAYOUT_PATH, homeLayoutSchema } from "./platform/home/routes.ts";
@@ -11,6 +12,9 @@ import {
   draftCleanupRestoreInput,
 } from "./modules/draft-cleanup.ts";
 declare module "fastify" {
+  interface FastifySchema {
+    "x-orbit-optional-request-body"?: true;
+  }
   interface FastifyContextConfig {
     openApiResponse?: "declared";
   }
@@ -104,6 +108,26 @@ export function installOpenApiSchemas(app: FastifyInstance) {
     // Fastify response serializers keep generic entity data as validated JSON instead of exposing ORM internals.
   });
 }
+// These routes parse an absent body as an empty object, including legacy callers.
+export const preserveOptionalRequestBodies: SwaggerTransformObject = (document) => {
+  if ("swaggerObject" in document) return document.swaggerObject;
+  const { openapiObject } = document;
+  for (const path of Object.values(openapiObject.paths ?? {})) {
+    for (const operation of Object.values(path ?? {})) {
+      if (typeof operation !== "object" || operation === null) continue;
+      const tagged = operation as {
+        "x-orbit-optional-request-body"?: true;
+        requestBody?: { required?: boolean; $ref?: string };
+      };
+      if (tagged["x-orbit-optional-request-body"] !== true) continue;
+      if (tagged.requestBody && !("$ref" in tagged.requestBody))
+        tagged.requestBody.required = false;
+      delete tagged["x-orbit-optional-request-body"];
+    }
+  }
+  return openapiObject;
+};
+
 export const contractSchemas = {
   source: z.toJSONSchema(schemas.source),
   mission: z.toJSONSchema(schemas.mission),

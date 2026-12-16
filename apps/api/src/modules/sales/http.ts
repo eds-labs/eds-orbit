@@ -1,5 +1,6 @@
 import {
   scoped,
+  scopedRead,
   jsonSafe,
   type DbTx,
 } from "../../../../../packages/db/src/index.ts";
@@ -14,7 +15,7 @@ export async function inModule<T>(
   req: Parameters<typeof scopeFor>[1],
   permission: PermissionDef,
   fn: (tx: DbTx, s: Scope, params: Params) => Promise<T>,
-  options?: { personal: true },
+  options?: { personal: true } | { readOnly: true },
 ) {
   const p = req.params as Params;
   const s = await scopeFor(auth, req, p.projectId, permission);
@@ -23,8 +24,12 @@ export async function inModule<T>(
     return fn(tx, s, p);
   };
   return jsonSafe(
-    await (options?.personal
+    await (options && "personal" in options
       ? userScoped(s, work)
-      : scoped(s.workspaceId, s.projectId, work)),
+      : options && "readOnly" in options
+        ? scopedRead(s.workspaceId, s.projectId, work, undefined, {
+            consistent: true,
+          })
+        : scoped(s.workspaceId, s.projectId, work)),
   );
 }

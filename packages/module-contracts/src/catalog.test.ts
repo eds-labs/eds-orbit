@@ -4,8 +4,19 @@ import { moduleCatalog, installedModuleDefinitions, moduleDefinition, validateMo
 describe("authoritative product catalog", () => {
   it("keeps future products uninstalled and preserves existing SEO and Issues", () => {
     expect(installedModuleDefinitions.map(module => module.id)).toEqual(expect.arrayContaining(["seo", "issues", "customer-portal", "hr", "sales"]));
-    for (const id of ["commerce", "service", "representatives"]) expect(installedModuleDefinitions.some(module => module.id === id)).toBe(false);
+    for (const id of ["commerce", "service"]) expect(installedModuleDefinitions.some(module => module.id === id)).toBe(false);
     expect(moduleDefinition("unknown")).toBeUndefined();
+  });
+  it("registers Representatives as an independent optional installation", () => {
+    expect(installedModuleDefinitions.find(({ id }) => id === "representatives")).toMatchObject({
+      version: "1.0.0",
+      licensable: true,
+      entitlementKey: "module:representatives",
+      projectScoped: true,
+      installationFlag: "ORBIT_REPRESENTATIVES",
+      dependsOn: [],
+      optionalIntegrations: ["crm", "sales", "finance"],
+    });
   });
   it("does not make service sales, HR or representatives depend on Inventory/Work", () => {
     expect(moduleDefinition("sales")!.dependsOn).not.toContain("inventory");

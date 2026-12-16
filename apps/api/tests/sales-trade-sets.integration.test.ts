@@ -42,8 +42,27 @@ import {
   readProductRecall,
 } from "../src/modules/inventory/regulatory-rules.ts";
 import { changeOrderDestination } from "../src/modules/sales/service.ts";
+import {
+  approveOrderRevision,
+  cancelOrderWithHistory,
+  listOrderRevisions,
+  previewOrderRevision,
+} from "../src/modules/sales/order-revisions.ts";
+import {
+  createOrderDraft,
+  patchOrderDraft,
+  readOrderDraft,
+} from "../src/modules/sales/order-drafts.ts";
+import { salesOrderDraftSnapshot } from "../../../packages/schemas/src/sales-order-draft.ts";
 import * as sales from "../src/modules/sales/contract.ts";
-import * as shipping from "../src/modules/logistics/service.ts";
+import * as shipping from "../src/modules/logistics/contract.ts";
+import { recordReturnDisposition } from "../src/modules/logistics/return-inspection.ts";
+import { readReturnDetail } from "../src/modules/logistics/returns.ts";
+import {
+  approveReturnReplacement,
+  previewReturnReplacement,
+  readReturnReplacementContext,
+} from "../src/modules/logistics/return-replacements.ts";
 import { setShippingCarrierForTests } from "../src/modules/logistics/carrier.ts";
 import {
   FixtureCarrier,
@@ -262,6 +281,165 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       );
     }
 
+    it("pins catalog variants and set versions in drafts, preserving hidden fields across sparse updates", async () => {
+      const fixtureDraft = await fixture.run(async (tx, scope) => {
+        const partner = await tx.financeCounterparty.create({
+          data: {
+            ...sales.ids(scope),
+            name: "Synthetic draft customer",
+            normalizedName: "synthetic draft customer",
+          },
+        });
+        const customer = await tx.salesCustomerProfile.create({
+          data: { ...sales.ids(scope), number: 88101, partnerId: partner.id },
+        });
+        const components = [
+          await component(tx, scope, 1, 0),
+          await component(tx, scope, 2, 0),
+        ];
+        const articleId = await bundle(tx, scope, components);
+        const initial = await readBom(tx, scope, articleId);
+        const saved = await createOrderDraft(tx, scope, {
+          id: randomUUID(),
+          customerId: customer.id,
+          currency: "EUR",
+          address: {
+            street: "1 Test Lane",
+            city: "Test",
+            postalCode: "12345",
+            countryCode: "DE",
+          },
+          lines: [
+            {
+              id: randomUUID(),
+              articleId,
+              setLocation: warehouse,
+              description: "Draft set",
+              unit: "piece",
+              quantity: 1,
+              unitNet: "30.00",
+              taxBasisPoints: 1900,
+              salesDescription: "Pinned set text",
+              localizedTexts: { de: { articleName: "Fester Satz" } },
+            },
+            {
+              id: randomUUID(),
+              itemId: components[0]!.itemId,
+              description: "Concrete stock variant",
+              unit: "piece",
+              quantity: 1,
+              unitNet: "4.00",
+              taxBasisPoints: 1900,
+            },
+          ],
+        });
+        expect(saved.lines[0]).not.toHaveProperty("setSnapshot");
+        expect(saved.lines[1]).toMatchObject({
+          itemId: components[0]!.itemId,
+          unit: "piece",
+        });
+        expect(initial.activeVersionId).toBeTruthy();
+        return {
+          saved,
+          articleId,
+          components,
+          originalVersion: initial.activeVersionId,
+        };
+      });
+
+      await fixture.run(async (tx, scope) => {
+        const { saved, articleId, components, originalVersion } = fixtureDraft;
+        await publishBom(tx, scope, articleId, [
+          { ...components[0]!, quantity: 3 },
+          components[1]!,
+        ]);
+        expect((await readBom(tx, scope, articleId)).activeVersionId).not.toBe(
+          originalVersion,
+        );
+        await tx.inventoryArticle.update({
+          where: { id: components[0]!.articleId },
+          data: { lifecycle: "inactive" },
+        });
+        expect(
+          (await sales.salesOverview(tx, scope)).items.map(({ id }) => id),
+        ).not.toContain(components[0]!.itemId);
+        const lines = saved.lines.map(
+          ({
+            localizedTexts: _texts,
+            salesDescription: _description,
+            ...line
+          }) => ({
+            ...line,
+            quantity: 2,
+          }),
+        );
+        const revised = await patchOrderDraft(tx, scope, saved.id, {
+          expectedVersion: saved.version,
+          lines,
+        });
+        expect(revised.lines[0]).toMatchObject({
+          quantity: 2,
+          salesDescription: "Pinned set text",
+          localizedTexts: { de: { articleName: "Fester Satz" } },
+        });
+        expect(await readOrderDraft(tx, scope, saved.id)).toEqual(revised);
+        const order = await tx.financeSaleOrder.findUniqueOrThrow({
+          where: { id: saved.id },
+        });
+        expect(
+          salesOrderDraftSnapshot.parse(order.draftSnapshot).lines[0]
+            ?.setSnapshot,
+        ).toMatchObject({
+          versionId: originalVersion,
+          components: expect.arrayContaining([
+            expect.objectContaining({ quantityPerSet: 1 }),
+          ]),
+        });
+        expect(
+          await tx.financeSaleLine.count({ where: { orderId: saved.id } }),
+        ).toBe(0);
+        const balances = await tx.financeStockItem.findMany({
+          where: { id: { in: components.map(({ itemId }) => itemId) } },
+          select: { reserved: true, onHand: true },
+        });
+        expect(balances).toEqual([
+          { reserved: 0, onHand: 0 },
+          { reserved: 0, onHand: 0 },
+        ]);
+      });
+
+      const foreign = await fixture.run(
+        (tx, scope) =>
+          tx.inventoryArticle.create({
+            data: {
+              ...sales.ids(scope),
+              sku: randomUUID(),
+              name: "Foreign project service",
+              unit: "hour",
+              stockMode: "none",
+              articleType: "service",
+            },
+          }),
+        "owner",
+        fixture.otherProjectId,
+      );
+      await expect(
+        fixture.run((tx, scope) =>
+          patchOrderDraft(tx, scope, fixtureDraft.saved.id, {
+            expectedVersion: fixtureDraft.saved.version + 1,
+            lines: [
+              {
+                ...fixtureDraft.saved.lines[0]!,
+                articleId: foreign.id,
+                setLocation: undefined,
+                unit: "hour",
+              },
+            ],
+          }),
+        ),
+      ).rejects.toMatchObject({ status: 404 });
+    });
+
     it("rolls back earlier components when stock for a later component is insufficient", async () => {
       const pair = await fixture.run(async (tx, scope) => {
         const parts = [
@@ -445,7 +623,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           expectedCanceled: 0,
           externalKey: randomUUID(),
         };
-        const partial = await sales.cancelRemainder(
+        const partial = await cancelOrderWithHistory(
           tx,
           scope,
           purchase.id,
@@ -457,7 +635,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           outstanding: 3,
         });
         expect(
-          await sales.cancelRemainder(tx, scope, purchase.id, cancellation),
+          await cancelOrderWithHistory(tx, scope, purchase.id, cancellation),
         ).toEqual(partial);
         expect(
           await tx.financeStockMovement.count({
@@ -470,14 +648,172 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         ).toBe(2);
 
         for (let attempt = 0; attempt < 2; attempt++)
-          await sales.cancelRemainder(tx, scope, purchase.id, {
+          await cancelOrderWithHistory(tx, scope, purchase.id, {
             lineId: purchase.lines[0]!.id,
           });
+        const completed = await sales.orderView(tx, scope, purchase.id);
+        expect(completed.lines[0]).toMatchObject({
+          reserved: 0,
+          canceled: 4,
+          outstanding: 0,
+        });
+        expect(completed.orderRevision).toBe(3);
         expect(
-          (await sales.orderView(tx, scope, purchase.id)).lines[0],
-        ).toMatchObject({ reserved: 0, canceled: 4, outstanding: 0 });
+          await cancelOrderWithHistory(tx, scope, purchase.id, cancellation),
+        ).toEqual(completed);
+        await expect(
+          cancelOrderWithHistory(tx, scope, purchase.id, {
+            ...cancellation,
+            quantity: 2,
+          }),
+        ).rejects.toMatchObject({ code: "RETRY_CONFLICT" });
+        expect(
+          await listOrderRevisions(tx, scope, purchase.id, {}),
+        ).toMatchObject({
+          total: 2,
+          items: [
+            {
+              revision: 3,
+              kind: "cancellation",
+              lines: [
+                {
+                  before: { canceled: 1, open: 3, reserved: 2 },
+                  after: { canceled: 4, open: 0, reserved: 0 },
+                  reservationReleased: 2,
+                },
+              ],
+            },
+            {
+              revision: 2,
+              kind: "cancellation",
+              lines: [
+                {
+                  before: { canceled: 0, open: 4, reserved: 2 },
+                  after: { canceled: 1, open: 3, reserved: 2 },
+                  reservationReleased: 0,
+                },
+              ],
+            },
+          ],
+        });
       });
       expect(await balances([part.itemId])).toEqual([[10, 0]]);
+    });
+
+    it("rechecks the pinned set on increases while still allowing commitments to be canceled", async () => {
+      const { purchase, pinned, replacement } = await fixture.run(
+        async (tx, scope) => {
+          const pinned = await component(tx, scope, 2, 10);
+          const replacement = await component(tx, scope, 1, 10);
+          const articleId = await bundle(tx, scope, [pinned]);
+          const purchase = await order(
+            tx,
+            scope,
+            { articleId, setLocation: warehouse },
+            2,
+          );
+          await publishBom(tx, scope, articleId, [replacement]);
+          return { purchase, pinned, replacement };
+        },
+      );
+      const line = purchase.lines[0]!;
+      const stocks = [pinned.itemId, replacement.itemId];
+      await book(purchase, 2);
+      const increase = {
+        kind: "amendment",
+        expectedVersion: purchase.version,
+        reason: "Synthetic increase against the sold set",
+        lines: [{ lineId: line.id, openQuantity: 3 }],
+      };
+      const approve = async (change: object) =>
+        fixture.run(async (tx, scope) => {
+          const { approvalHash } = await previewOrderRevision(
+            tx,
+            scope,
+            purchase.id,
+            change,
+          );
+          return approveOrderRevision(tx, scope, purchase.id, {
+            ...change,
+            approvalHash,
+            externalKey: randomUUID(),
+            confirmed: true,
+          });
+        });
+      expect(await approve(increase)).toMatchObject({
+        revision: 2,
+        lines: [
+          {
+            before: { ordered: 2, reserved: 2 },
+            after: { ordered: 3, open: 3, reserved: 2 },
+            reservationReleased: 0,
+          },
+        ],
+      });
+      expect(await balances(stocks)).toEqual([
+        [10, 4],
+        [10, 0],
+      ]);
+
+      const next = {
+        ...increase,
+        expectedVersion: purchase.version + 1,
+        lines: [{ lineId: line.id, openQuantity: 4 }],
+      };
+      const reviewed = await fixture.run((tx, scope) =>
+        previewOrderRevision(tx, scope, purchase.id, next),
+      );
+      await fixture.run((tx) =>
+        tx.inventoryArticle.update({
+          where: { id: pinned.articleId },
+          data: { taxClassId: null },
+        }),
+      );
+      await expect(
+        fixture.run((tx, scope) =>
+          approveOrderRevision(tx, scope, purchase.id, {
+            ...next,
+            externalKey: randomUUID(),
+            approvalHash: reviewed.approvalHash,
+            confirmed: true,
+          }),
+        ),
+      ).rejects.toMatchObject({ code: "SALE_BUNDLE_TAX_CLASS_UNSUPPORTED" });
+      expect(
+        await fixture.run((tx, scope) =>
+          listOrderRevisions(tx, scope, purchase.id, {}),
+        ),
+      ).toMatchObject({ total: 1 });
+      expect(await balances(stocks)).toEqual([
+        [10, 4],
+        [10, 0],
+      ]);
+
+      expect(
+        await approve({
+          kind: "cancellation",
+          expectedVersion: next.expectedVersion,
+          reason: "Synthetic cancellation on the pinned set",
+          lines: [{ lineId: line.id, quantity: 2 }],
+        }),
+      ).toMatchObject({
+        revision: 3,
+        lines: [
+          {
+            before: { open: 3, reserved: 2 },
+            after: { open: 1, reserved: 1, canceled: 2 },
+            reservationReleased: 1,
+          },
+        ],
+      });
+      expect(await balances(stocks)).toEqual([
+        [10, 2],
+        [10, 0],
+      ]);
+      const saved = await fixture.run((tx, scope) =>
+        sales.orderView(tx, scope, purchase.id),
+      );
+      expect(saved.lines[0]!.setSnapshot).toEqual(line.setSnapshot);
     });
 
     it("assesses a historical order against frozen component identities without deriving CE applicability for the set", async () => {
@@ -580,7 +916,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       });
     });
 
-    it("pins the sold BOM across versions, invoices one line, ships whole sets and returns the original components", async () => {
+    it("pins the sold BOM across versions, invoices one discounted line, ships whole sets and returns the original components", async () => {
       const state = await fixture.run(async (tx, scope) => {
         const device = await component(tx, scope, 1, 10);
         const filter = await component(tx, scope, 2, 12);
@@ -609,7 +945,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           revision: 2,
           snapshot: {
             ...input.snapshot,
-            lines: [...input.snapshot.lines, manual],
+            lines: [
+              {
+                ...input.snapshot.lines[0]!,
+                priceSource: "manual",
+                discountBasisPoints: 2500,
+              },
+              manual,
+            ],
           },
         });
         expect(
@@ -624,6 +967,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         expect(next.lines[0]).toMatchObject({ setSnapshot: { version: 2 } });
         expect(purchase.lines[0]).toMatchObject({
           itemId: null,
+          unitNet: "15.00",
           setSnapshot: { version: 1 },
         });
         await expect(
@@ -675,8 +1019,16 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           confirmed: true,
         });
         expect(issued.snapshot).toMatchObject({
-          total: "23.80",
-          lines: [{ lineId, quantity: 1, unitNet: "20.00" }],
+          total: "17.85",
+          lines: [
+            {
+              lineId,
+              quantity: 1,
+              unitNet: "15.00",
+              amount: "15.00",
+              tax: "2.85",
+            },
+          ],
         });
         const shippingLines = await sales.fulfilmentReference(
           tx,
@@ -772,7 +1124,45 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         await shipping.receiveReturn(tx, scope, returned.id);
         expect(
           await tx.financeStockMovement.count({
-            where: { kind: "return", reason: returned.id },
+            where: {
+              kind: "return_inspection_receipt",
+              itemId: { in: itemIds },
+            },
+          }),
+        ).toBe(2);
+        const positions = await Promise.all(
+          itemIds.map((id) =>
+            tx.financeStockItem.findUniqueOrThrow({
+              where: { id },
+              select: { onHand: true, inspectionOnHand: true },
+            }),
+          ),
+        );
+        expect(positions).toEqual([
+          { onHand: 9, inspectionOnHand: 1 },
+          { onHand: 10, inspectionOnHand: 2 },
+        ]);
+        const toInspect = await readReturnDetail(tx, scope, returned.id);
+        await recordReturnDisposition(tx, scope, returned.id, {
+          requestId: randomUUID(),
+          confirmed: true,
+          lines: [
+            {
+              receiptId: toInspect.receipts[0]!.id,
+              lineId,
+              quantity: 1,
+              result: "good",
+              decision: "restock",
+              reason: "Matched all original set components",
+            },
+          ],
+        });
+        expect(
+          await tx.financeStockMovement.count({
+            where: {
+              kind: "return_inspection_restock",
+              itemId: { in: itemIds },
+            },
           }),
         ).toBe(2);
         expect(
@@ -780,10 +1170,81 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             where: { kind: "delivery", reason: purchase.id },
           }),
         ).toBe(2);
+
+        const context = await readReturnReplacementContext(
+          tx,
+          scope,
+          returned.id,
+        );
+        const proposal = {
+          dispositionLineId: context.eligible[0]!.dispositionLineId,
+          quantity: 1,
+          resolution: "replacement_only",
+          reason: "Replace the confirmed original set",
+        };
+        const preview = await previewReturnReplacement(
+          tx,
+          scope,
+          returned.id,
+          proposal,
+        );
+        const approved = await approveReturnReplacement(
+          tx,
+          scope,
+          returned.id,
+          {
+            ...proposal,
+            requestId: randomUUID(),
+            approvalHash: preview.approvalHash,
+            confirmed: true,
+          },
+        );
+        const { replacementOrderId, replacementOrderLineId } = approved;
+        const replacement = await sales.orderView(
+          tx,
+          scope,
+          replacementOrderId,
+        );
+        expect(replacement.lines[0]).toMatchObject({
+          id: replacementOrderLineId,
+          quantity: 1,
+          unitNet: "0.00",
+          setSnapshot: { version: 1 },
+        });
+        expect(replacement.lines[0]?.setSnapshot).toEqual(
+          purchase.lines[0]?.setSnapshot,
+        );
+        await sales.reserve(tx, scope, replacementOrderId, {
+          externalKey: randomUUID(),
+          lines: [{ lineId: replacementOrderLineId, quantity: 1 }],
+        });
+        const replacementDelivery = await sales.deliver(
+          tx,
+          scope,
+          replacementOrderId,
+          {
+            externalKey: randomUUID(),
+            deliveredOn: "2026-12-12",
+            lines: [{ lineId: replacementOrderLineId, quantity: 1 }],
+          },
+        );
+        await expect(
+          sales.issueDelivery(tx, scope, replacementDelivery.id, {
+            issuerReleaseId,
+            issueDate: "2026-12-12",
+            dueDate: "2026-12-12",
+            confirmed: true,
+          }),
+        ).rejects.toMatchObject({ code: "SALES_REPLACEMENT_NOT_INVOICEABLE" });
+        expect(await sales.orderView(tx, scope, purchase.id)).toMatchObject({
+          deliveries: [{ id: delivery.id }],
+          lines: [{ delivered: 1, unitNet: "15.00" }, { delivered: 0 }],
+          invoices: [{ deliveryId: delivery.id }],
+        });
       });
       expect(await balances(itemIds)).toEqual([
+        [9, 0],
         [10, 0],
-        [12, 0],
       ]);
     });
 
@@ -1225,7 +1686,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           }),
         ]),
       );
-      expect(await balances([part.itemId])).toEqual([[5, 0]]);
+      expect(await balances([part.itemId])).toEqual([[4, 0]]);
+      expect(
+        await fixture.run((tx) =>
+          tx.financeStockItem.findUniqueOrThrow({ where: { id: part.itemId } }),
+        ),
+      ).toMatchObject({ inspectionOnHand: 1 });
       const recipient = await fixture.run((tx, scope) =>
         sales.createOffer(tx, scope, offerInput({ itemId: part.itemId })),
       );

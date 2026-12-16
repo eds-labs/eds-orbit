@@ -216,6 +216,7 @@ export function Modal({
           {description && <p>{description}</p>}
         </div>
         <Button
+          type="button"
           variant="ghost"
           size="icon"
           aria-label="Close dialog"

@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.14",
+  "module": "sales",
+  "flag": "ORBIT_STUDIO_SALES_WORKSPACES",
+  "profileFlag": "ORBIT_STUDIO_PROFILES",
+  "views": [
+    {
+      "viewKey": "sales.order.list",
+      "tableId": "sales.orders",
+      "schemaVersion": 1,
+      "permission": "sales.read",
+      "existingProjection": "The native Orders worklist refreshes affected source orders and retains the explicit project-scoped AP08.13 selection."
+    },
+    {
+      "viewKey": "sales.delivery.list",
+      "tableId": "sales.delivery-notes",
+      "schemaVersion": 1,
+      "permission": "sales.read",
+      "existingProjection": "The registered order and order revision columns render authorized contributing orders. Sorting, search and pagination remain server-owned."
+    },
+    {
+      "viewKey": "sales.delivery.quick",
+      "layoutType": "tabs",
+      "schemaVersion": 2,
+      "permission": "sales.read",
+      "components": ["sales.delivery.overview", "sales.delivery.sources"]
+    },
+    {
+      "viewKey": "sales.delivery.detail",
+      "layoutType": "tree",
+      "schemaVersion": 2,
+      "permission": "sales.read",
+      "components": ["sales.delivery.overview", "sales.delivery.sources"]
+    }
+  ],
+  "bindings": [
+    {
+      "id": "consolidatedDelivery",
+      "status": "protected",
+      "owner": "Sales",
+      "permission": "sales.write",
+      "source": "The native Orders action reads selected-order grouping and line quantities, shows the exact authorized preview and requires a deliberate group booking. Unknown outcomes reuse the same request key for reconciliation."
+    },
+    {
+      "id": "sales.delivery.sources",
+      "status": "read-only",
+      "owner": "Sales",
+      "permission": "sales.read",
+      "componentVersion": 2,
+      "source": "The registered position table projects the effective source order and revision for each booked line, alongside the exact commercial quantity and its unit. Source order links use project-scoped native Sales records."
+    },
+    {
+      "id": "sourceOrders",
+      "status": "native",
+      "owner": "Sales",
+      "permission": "sales.read",
+      "source": "The delivery header keeps direct links to contributing order records. Their source revisions come from the booked delivery, and the historical single-order header retains its link."
+    },
+    {
+      "id": "stockAndFulfilment",
+      "status": "dependency",
+      "owner": "Inventory and Logistics",
+      "source": "Source quantities use native Inventory posting and the delivery's consolidated references are available through the scoped Logistics fulfilment contract."
+    }
+  ],
+  "compatibility": {
+    "registry": "All existing view, table, column, filter, field and component IDs keep their meanings and saved layout placements. The registered sales.delivery.sources component increments its revision and continues to accept the original placement contract.",
+    "profiles": "Quick and detail resolve the existing Studio profiles independently. Native order links and consolidated booking still follow originating Sales permissions.",
+    "fallback": "If a custom layout omits the position table, a native disclosure preserves booked line provenance. Native delivery records and the authorized consolidation action remain available with Studio or Designer disabled. Designer previews are synthetic and expose no booking command."
+  },
+  "tests": [
+    "packages/studio/src/sales-deliveries.test.ts",
+    "apps/api/tests/sales-consolidated-delivery.integration.test.ts",
+    "apps/api/tests/sales-consolidated-fulfilment.integration.test.ts",
+    "apps/web/tests/ap08-consolidated-delivery.spec.ts"
+  ]
+}

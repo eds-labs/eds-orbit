@@ -1,6 +1,6 @@
 import { actorScope } from "../../platform/tenancy/member-scope.ts";
 import { z } from "zod";
-import type { DbTx } from "../../../../../packages/db/src/index.ts";
+import type { DbTx, Prisma } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
   ids,
@@ -11,9 +11,10 @@ import { audit, DomainError, hash } from "../../shared.ts";
 import { requireModule } from "./gate.ts";
 import { requireFreeSku } from "./identifiers.ts";
 import { inventoryCode } from "./identity-schemas.ts";
-import { authorize } from "../../platform/tenancy/permissions.ts";
+import { authorize, can } from "../../platform/tenancy/permissions.ts";
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
 import { READ, WRITE } from "./permissions.ts";
+import { salesUnitOptions } from "./units.ts";
 import { articleOperations, canTrackStock } from "./article-policy.ts";
 import {
   availableSetLocations,
@@ -23,6 +24,8 @@ const fail = (code: string): never => {
   throw new DomainError(code, 409);
 };
 const legacyStock = { articleId: true } as const;
+const reservationReceiptKeyPrefix = "reserve-target:";
+const omitReceipt = { reservationReceipt: true } as const;
 const scopeWhere = ({ workspaceId, projectId }: Scope) => ({
   workspaceId,
   projectId,
@@ -38,15 +41,55 @@ const found = <T>(v: T | null): T => {
   if (!v) throw new DomainError("NOT_FOUND", 404);
   return v;
 };
+async function inventoryActor(tx: DbTx, s: Scope) {
+  await requireModule(tx, s);
+  const actor = await actorScope(s.workspaceId, s.projectId, s.userId);
+  if (!actor) throw new DomainError("NOT_FOUND", 404);
+  return moduleScope(actor, "inventory");
+}
+
 export async function requireInventoryAccess(
   tx: DbTx,
   s: Scope,
   write = false,
 ) {
-  await requireModule(tx, s);
-  const actor = await actorScope(s.workspaceId, s.projectId, s.userId);
-  if (!actor) throw new DomainError("NOT_FOUND", 404);
-  authorize(moduleScope(actor, "inventory"), write ? WRITE : READ);
+  authorize(await inventoryActor(tx, s), write ? WRITE : READ);
+}
+
+/** Balances limited to the exact positions of an authorized Sales order. */
+export async function reservationStockPositions(
+  tx: DbTx,
+  s: Scope,
+  positionIds: readonly string[],
+  write = false,
+  options?: { includeArticleIdentity: true },
+) {
+  const actor = await inventoryActor(tx, s);
+  authorize(actor, write ? WRITE : READ);
+  const ids = [...new Set(positionIds)];
+  const positions = ids.length
+    ? await tx.financeStockItem.findMany({
+        where: { ...scopeWhere(s), id: { in: ids } },
+        select: {
+          id: true,
+          ...(options?.includeArticleIdentity && { articleId: true }),
+          sku: true,
+          location: true,
+          unit: true,
+          onHand: true,
+          reserved: true,
+          version: true,
+        },
+      })
+    : [];
+  if (positions.length !== ids.length) fail("RESERVATION_POSITION_UNAVAILABLE");
+  return {
+    canWrite: can(actor, WRITE),
+    positions: positions.map((position) => ({
+      ...position,
+      available: position.onHand - position.reserved,
+    })),
+  };
 }
 export async function createStockItem(tx: DbTx, s: Scope, raw: unknown) {
   await requireInventoryAccess(tx, s, true);
@@ -88,6 +131,12 @@ export const MAX_STOCK_QUANTITY = 2_147_483_647;
 export const purchaseReceiptKeyPrefix = "purchase-receipt:";
 export const purchaseReplacementKeyPrefix = "purchase-replacement:";
 export const purchaseReturnKeyPrefix = "purchase-return:";
+export const customerReturnInspectionKeyPrefix = "return-inspection:";
+export const customerReturnInspectionKinds = {
+  receipt: "return_inspection_receipt",
+  restock: "return_inspection_restock",
+  dispose: "return_inspection_disposal",
+} as const;
 const stockMovement = z.strictObject({
   externalKey: key,
   kind: z.enum(["receipt", "return", "withdrawal", "adjustment"]),
@@ -102,49 +151,28 @@ export async function moveStock(
   raw: unknown,
 ) {
   await requireInventoryAccess(tx, s, true);
-  return recordStockMovement(tx, s, itemId, stockMovement.parse(raw), "manual");
-}
-
-/** Logistics may receive inventory against an already authorized original shipment. */
-export async function receiveCommittedReturn(
-  tx: DbTx,
-  s: Scope,
-  itemId: string,
-  input: Omit<z.input<typeof stockMovement>, "kind">,
-) {
-  await requireInventoryAccess(tx, s, true);
-  return recordStockMovement(
-    tx,
-    s,
-    itemId,
-    stockMovement
-      .extend({ delta: z.int().positive().max(MAX_STOCK_QUANTITY) })
-      .parse({ ...input, kind: "return" }),
-    "committed",
-  );
-}
-
-async function recordStockMovement(
-  tx: DbTx,
-  s: Scope,
-  itemId: string,
-  i: z.output<typeof stockMovement>,
-  purpose: "manual" | "committed",
-) {
+  const i = stockMovement.parse(raw);
   const requestHash = hash({ itemId, ...i });
+  const reservationKey = i.externalKey.startsWith(reservationReceiptKeyPrefix);
   const old = await tx.financeStockMovement.findFirst({
-    where: { projectId: s.projectId, externalKey: i.externalKey },
+    where: {
+      ...scopeWhere(s),
+      externalKey: i.externalKey,
+      ...(reservationKey && { kind: { in: stockMovement.shape.kind.options } }),
+    },
+    omit: omitReceipt,
   });
   if (old) {
     if (old.requestHash !== requestHash) fail("RETRY_CONFLICT");
     return old;
   }
-  // Reserve the namespace for new writes while retaining legacy exact replays.
+  // Reserve the namespaces for new writes while retaining legacy exact replays.
   if (
-    purpose === "manual" &&
-    (i.externalKey.startsWith(purchaseReceiptKeyPrefix) ||
-      i.externalKey.startsWith(purchaseReturnKeyPrefix) ||
-      i.externalKey.startsWith(purchaseReplacementKeyPrefix))
+    reservationKey ||
+    i.externalKey.startsWith(purchaseReceiptKeyPrefix) ||
+    i.externalKey.startsWith(purchaseReturnKeyPrefix) ||
+    i.externalKey.startsWith(purchaseReplacementKeyPrefix) ||
+    i.externalKey.startsWith(customerReturnInspectionKeyPrefix)
   )
     fail("STOCK_MOVEMENT_KEY_RESERVED");
   const item = found(
@@ -153,12 +181,8 @@ async function recordStockMovement(
     }),
   );
   const article = await policyArticle(tx, s, item.articleId);
-  if (purpose === "committed") {
-    if (!canTrackStock(article)) fail("ARTICLE_STOCK_DISABLED");
-  } else {
-    const blocked = articleOperations(article).stock;
-    if (blocked) fail(blocked);
-  }
+  const blocked = articleOperations(article).stock;
+  if (blocked) fail(blocked);
   if (
     !i.delta ||
     ((i.kind === "receipt" || i.kind === "return") && i.delta < 0) ||
@@ -172,19 +196,43 @@ async function recordStockMovement(
 export async function appendPhysicalStockMovement(
   tx: DbTx,
   scope: Scope,
-  item: { id: string; articleId: string; onHand: number; reserved: number },
-  movement: z.output<typeof stockMovement> & {
+  item: {
+    id: string;
+    articleId: string;
+    onHand: number;
+    reserved: number;
+    inspectionOnHand?: number;
+  },
+  movement: Omit<z.output<typeof stockMovement>, "kind"> & {
     id?: string;
     requestHash: string;
+    kind:
+      | z.output<typeof stockMovement>["kind"]
+      | (typeof customerReturnInspectionKinds)[keyof typeof customerReturnInspectionKinds];
+    inspectionDelta?: number;
   },
   auditAction = "sales.stock.moved",
 ) {
   const onHand = item.onHand + movement.delta;
   if (onHand < item.reserved || onHand > MAX_STOCK_QUANTITY)
     fail("STOCK_UNAVAILABLE");
+  const { inspectionDelta } = movement;
+  if (inspectionDelta !== undefined) {
+    if (item.inspectionOnHand === undefined)
+      throw new DomainError("RETURN_INSPECTION_POSITION_INVALID", 409);
+    const inspection = item.inspectionOnHand + inspectionDelta;
+    if (inspection < 0 || inspection > MAX_STOCK_QUANTITY)
+      fail("RETURN_INSPECTION_STOCK_UNAVAILABLE");
+  }
   await tx.financeStockItem.update({
     where: { id: item.id },
-    data: { onHand: { increment: movement.delta }, version: { increment: 1 } },
+    data: {
+      onHand: { increment: movement.delta },
+      ...(inspectionDelta !== undefined && {
+        inspectionOnHand: { increment: inspectionDelta },
+      }),
+      version: { increment: 1 },
+    },
   });
   const { id, ...fields } = movement;
   const row = await tx.financeStockMovement.create({
@@ -195,25 +243,41 @@ export async function appendPhysicalStockMovement(
       itemId: item.id,
       reservedDelta: 0,
     },
+    omit: omitReceipt,
   });
   await audit(tx, scope, auditAction, row.id, {
     itemId: item.id,
     kind: movement.kind,
+    ...(inspectionDelta !== undefined && {
+      inspectionDelta,
+      source: movement.reason,
+    }),
   });
-  await publishSetComponentStockChange(tx, scope, {
-    articleId: item.articleId,
-    stockItemId: item.id,
-    movementId: row.id,
-  });
+  if (movement.delta)
+    await publishSetComponentStockChange(tx, scope, {
+      articleId: item.articleId,
+      stockItemId: item.id,
+      movementId: row.id,
+    });
   return row;
+}
+
+export function withPhysicalStockBalance<
+  Position extends { onHand: number; inspectionOnHand: number },
+>(position: Position) {
+  return {
+    ...position,
+    physicalOnHand: position.onHand + position.inspectionOnHand,
+  };
 }
 
 export async function listItems(tx: DbTx, s: Scope) {
   await requireInventoryAccess(tx, s);
-  return tx.financeStockItem.findMany({
+  const items = await tx.financeStockItem.findMany({
     where: { projectId: s.projectId },
     omit: legacyStock,
   });
+  return items.map(withPhysicalStockBalance);
 }
 export async function itemReference(tx: DbTx, s: Scope, id: string) {
   await requireInventoryAccess(tx, s);
@@ -228,7 +292,7 @@ async function policyArticle(tx: DbTx, s: Scope, id: string) {
   return found(
     await tx.inventoryArticle.findFirst({
       where: { ...scopeWhere(s), id },
-      select: policyFields,
+      select: { id: true, unit: true, baseUnitCode: true, ...policyFields },
     }),
   );
 }
@@ -247,8 +311,10 @@ export async function assertOfferReferences(
   if (operation === "new") await requireInventoryAccess(tx, s);
   else await requireModule(tx, s);
   const articleTypes: string[] = [];
-  for (const reference of references)
-    articleTypes.push(await checkOfferReference(tx, s, reference));
+  for (const reference of references) {
+    const { article } = await checkOfferReference(tx, s, reference);
+    articleTypes.push(article.articleType);
+  }
   return articleTypes;
 }
 
@@ -257,15 +323,17 @@ async function checkOfferReference(
   s: Scope,
   reference: OfferReference,
 ) {
-  const articleId =
+  const position =
     "itemId" in reference
       ? found(
           await tx.financeStockItem.findFirst({
             where: { ...scopeWhere(s), id: reference.itemId },
-            select: { articleId: true },
+            select: { articleId: true, unit: true },
           }),
-        ).articleId
-      : reference.articleId;
+        )
+      : null;
+  const articleId =
+    "articleId" in reference ? reference.articleId : position!.articleId;
   const article = await policyArticle(tx, s, articleId);
   const blocked = articleOperations(article).sale;
   if (blocked) fail(blocked);
@@ -274,7 +342,16 @@ async function checkOfferReference(
   } else if (canTrackStock(article)) {
     fail("SALE_STOCK_POSITION_REQUIRED");
   }
-  return article.articleType;
+  return { article, legacyUnit: position?.unit ?? article.unit };
+}
+
+export async function offerUnitSource(
+  tx: DbTx,
+  s: Scope,
+  reference: OfferReference,
+) {
+  await requireInventoryAccess(tx, s);
+  return checkOfferReference(tx, s, reference);
 }
 
 export async function offerCatalog(tx: DbTx, s: Scope) {
@@ -282,13 +359,43 @@ export async function offerCatalog(tx: DbTx, s: Scope) {
   const where = scopeWhere(s);
   const articles = await tx.inventoryArticle.findMany({
     where,
-    select: { id: true, sku: true, name: true, unit: true, ...policyFields },
+    select: {
+      id: true,
+      sku: true,
+      name: true,
+      unit: true,
+      baseUnitCode: true,
+      ...policyFields,
+    },
     orderBy: [{ sku: "asc" }, { id: "asc" }],
   });
   const sellable = articles.filter(
     (article) => !articleOperations(article).sale,
   );
-  const tracked = new Set(sellable.filter(canTrackStock).map(({ id }) => id));
+  const tracked = new Map(
+    sellable.filter(canTrackStock).map((article) => [article.id, article]),
+  );
+  const unitRows = await tx.inventoryArticleUnit.findMany({
+    where: {
+      ...where,
+      articleId: { in: sellable.map(({ id }) => id) },
+      roles: { has: "sale" },
+    },
+    orderBy: { unitCode: "asc" },
+    select: {
+      articleId: true,
+      unitCode: true,
+      roles: true,
+      numerator: true,
+      denominator: true,
+    },
+  });
+  const unitsByArticle = new Map<string, typeof unitRows>();
+  for (const row of unitRows) {
+    const rows = unitsByArticle.get(row.articleId) ?? [];
+    rows.push(row);
+    unitsByArticle.set(row.articleId, rows);
+  }
   const sets = sellable.filter((article) => article.articleType === "bundle");
   const setLocations = await availableSetLocations(
     tx,
@@ -300,18 +407,42 @@ export async function offerCatalog(tx: DbTx, s: Scope) {
     orderBy: [{ sku: "asc" }, { location: "asc" }, { id: "asc" }],
   });
   return {
-    items: stock
-      .filter(({ articleId }) => tracked.has(articleId))
-      .map(({ articleId: _articleId, ...row }) => row),
+    items: stock.flatMap(({ articleId, ...row }) => {
+      const article = tracked.get(articleId);
+      return article
+        ? [
+            {
+              ...row,
+              ...salesUnitOptions(
+                article,
+                unitsByArticle.get(articleId) ?? [],
+                row.unit,
+              ),
+            },
+          ]
+        : [];
+    }),
     nonstockArticles: sellable
       .filter(
         (article) =>
           article.stockMode === "none" && article.articleType !== "bundle",
       )
-      .map(({ id, sku, name, unit }) => ({ id, sku, name, unit })),
-    setArticles: sets.flatMap(({ id, sku, name, unit }) => {
+      .map((article) => {
+        const { id, sku, name, unit } = article;
+        return {
+          id,
+          sku,
+          name,
+          unit,
+          ...salesUnitOptions(article, unitsByArticle.get(id) ?? []),
+        };
+      }),
+    setArticles: sets.flatMap((article) => {
+      const { id, sku, name, unit } = article;
       const locations = setLocations.get(id);
-      return locations?.length ? [{ id, sku, name, unit, locations }] : [];
+      return locations?.length
+        ? [{ id, sku, name, unit, locations, ...salesUnitOptions(article, []) }]
+        : [];
     }),
   };
 }
@@ -334,13 +465,21 @@ export async function movementStatus(
     }),
   );
   const movement = await tx.financeStockMovement.findFirst({
-    where: { ...where, itemId, externalKey },
+    where: {
+      ...where,
+      itemId,
+      externalKey,
+      ...(externalKey.startsWith(reservationReceiptKeyPrefix) && {
+        kind: { in: stockMovement.shape.kind.options },
+      }),
+    },
     select: {
       id: true,
       itemId: true,
       externalKey: true,
       kind: true,
       delta: true,
+      inspectionDelta: true,
       reason: true,
     },
   });
@@ -354,11 +493,34 @@ export async function reservationReplay(
 ) {
   await requireInventoryAccess(tx, s, true);
   const old = await tx.financeStockMovement.findFirst({
-    where: { projectId: s.projectId, externalKey: { startsWith: prefix } },
+    where: { ...scopeWhere(s), externalKey: { startsWith: prefix } },
+    select: { requestHash: true },
   });
   if (old && old.requestHash !== requestHash) fail("RETRY_CONFLICT");
   return !!old;
 }
+export function reservationReceiptKeys(externalKey: string) {
+  const prefix = `${reservationReceiptKeyPrefix}${hash(externalKey)}:`;
+  return { prefix, key: prefix + "receipt" };
+}
+
+/** Read the receipt marker in the same journal as the corresponding movements. */
+export async function readReservationReceipt(
+  tx: DbTx,
+  s: Scope,
+  externalKey: string,
+) {
+  await requireInventoryAccess(tx, s, true);
+  return tx.financeStockMovement.findFirst({
+    where: {
+      ...scopeWhere(s),
+      externalKey,
+      kind: { in: ["reservation", "cancellation"] },
+    },
+    select: { reason: true, requestHash: true, reservationReceipt: true },
+  });
+}
+
 export async function applyStockDelta(
   tx: DbTx,
   s: Scope,
@@ -370,11 +532,13 @@ export async function applyStockDelta(
     delta: number;
     reservedDelta: number;
     reason: string;
+    reservationReceipt?: Prisma.InputJsonValue;
   },
 ) {
   await requireInventoryAccess(tx, s, true);
   const old = await tx.financeStockMovement.findFirst({
-    where: { projectId: s.projectId, externalKey: input.externalKey },
+    where: { ...scopeWhere(s), externalKey: input.externalKey },
+    omit: omitReceipt,
   });
   if (old) {
     if (old.requestHash !== input.requestHash) fail("RETRY_CONFLICT");
@@ -406,6 +570,7 @@ export async function applyStockDelta(
   }
   const row = await tx.financeStockMovement.create({
     data: { ...ids(s), ...input },
+    omit: omitReceipt,
   });
   if (input.delta || input.reservedDelta) {
     await publishSetComponentStockChange(tx, s, {

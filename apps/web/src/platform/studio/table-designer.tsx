@@ -473,6 +473,8 @@ export function StudioTableDesigner({
   const [pending, setPending] = useState(false);
   const [conflict, setConflict] = useState(false);
   const working = useRef(false);
+  const cancelConfirmation = useRef<HTMLButtonElement>(null);
+  const restoreLauncher = useRef<HTMLButtonElement | null>(null);
   const { current, previous, next } = history;
   const { layout, name } = current;
   const { definition } = detail;
@@ -489,6 +491,15 @@ export function StudioTableDesigner({
     window.addEventListener("beforeunload", beforeUnload);
     return () => window.removeEventListener("beforeunload", beforeUnload);
   }, [dirty]);
+
+  useEffect(() => {
+    if (confirmation) {
+      cancelConfirmation.current?.focus();
+    } else if (versionsOpen && restoreLauncher.current) {
+      restoreLauncher.current.focus();
+      restoreLauncher.current = null;
+    }
+  }, [confirmation, versionsOpen]);
 
   function edit(changes: Partial<Snapshot>) {
     if (!permissions.edit || pending) return;
@@ -584,10 +595,21 @@ export function StudioTableDesigner({
       setVersionsLoading(false);
     }
   }
+  function askRestore(
+    event: MouseEvent<HTMLButtonElement>,
+    action: Confirmation,
+  ) {
+    restoreLauncher.current = event.currentTarget;
+    setConfirmation(action);
+  }
   function confirm() {
     if (!confirmation) return;
     const action = confirmation;
     setConfirmation(null);
+    if (versionsOpen) {
+      restoreLauncher.current = null;
+      setVersionsOpen(false);
+    }
     if (action.kind === "exit") {
       router.push(returnTo);
       return;
@@ -802,99 +824,115 @@ export function StudioTableDesigner({
         pending={pending}
         onChange={(nextLayout) => edit({ layout: nextLayout })}
       />
-      {versionsOpen && !confirmation && (
+      {(versionsOpen || confirmation) && (
         <Modal
-          title={de ? "Layoutversionen" : "Layout versions"}
-          onClose={() => setVersionsOpen(false)}
+          title={
+            confirmation
+              ? confirmTitle
+              : de
+                ? "Layoutversionen"
+                : "Layout versions"
+          }
+          description={confirmation ? confirmDescription : undefined}
+          onClose={() =>
+            confirmation ? setConfirmation(null) : setVersionsOpen(false)
+          }
         >
-          {versionsLoading && (
-            <Loading
-              label={de ? "Versionen werden geladen …" : "Loading versions…"}
-            />
+          {versionsOpen && (
+            <div hidden={Boolean(confirmation)}>
+              {versionsLoading && (
+                <Loading
+                  label={
+                    de ? "Versionen werden geladen …" : "Loading versions…"
+                  }
+                />
+              )}
+              {versionsError && (
+                <Alert kind="error">
+                  {de
+                    ? "Versionen konnten nicht geladen werden."
+                    : "Could not load versions."}{" "}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      void loadVersions();
+                    }}
+                  >
+                    {de ? "Erneut versuchen" : "Try again"}
+                  </Button>
+                </Alert>
+              )}
+              {versions && (
+                <ul className={styles.history}>
+                  {versions.versions.map((version) => (
+                    <li key={version.revision}>
+                      <div>
+                        <strong>{version.name}</strong> · {version.revision}{" "}
+                        <small>{version.status}</small>
+                      </div>
+                      {permissions.restore && version.status === "archived" && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={(event) =>
+                            askRestore(event, {
+                              kind: "restore",
+                              revision: version.revision,
+                            })
+                          }
+                        >
+                          {de ? "Wiederherstellen" : "Restore"}
+                        </Button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {versions && !versions.versions.length && (
+                <p>
+                  {de
+                    ? "Es gibt noch keine gespeicherten Versionen."
+                    : "There are no saved versions yet."}
+                </p>
+              )}
+              {versions?.nextBeforeRevision && (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    void loadVersions(versions.nextBeforeRevision!);
+                  }}
+                >
+                  {de ? "Ältere Versionen laden" : "Load older versions"}
+                </Button>
+              )}
+              {permissions.admin && (
+                <Button
+                  variant="outline"
+                  onClick={(event) => askRestore(event, { kind: "standard" })}
+                >
+                  {de
+                    ? "Standardlayout wiederherstellen"
+                    : "Restore standard layout"}
+                </Button>
+              )}
+            </div>
           )}
-          {versionsError && (
-            <Alert kind="error">
-              {de
-                ? "Versionen konnten nicht geladen werden."
-                : "Could not load versions."}{" "}
+          {confirmation && (
+            <div className={styles.actions}>
               <Button
-                size="sm"
+                ref={cancelConfirmation}
+                type="button"
                 variant="outline"
-                onClick={() => {
-                  void loadVersions();
-                }}
+                onClick={() => setConfirmation(null)}
               >
-                {de ? "Erneut versuchen" : "Try again"}
+                {de ? "Abbrechen" : "Cancel"}
               </Button>
-            </Alert>
+              <Button type="button" onClick={confirm}>
+                {de ? "Bestätigen" : "Confirm"}
+              </Button>
+            </div>
           )}
-          {versions && (
-            <ul className={styles.history}>
-              {versions.versions.map((version) => (
-                <li key={version.revision}>
-                  <div>
-                    <strong>{version.name}</strong> · {version.revision}{" "}
-                    <small>{version.status}</small>
-                  </div>
-                  {permissions.restore && version.status === "archived" && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() =>
-                        setConfirmation({
-                          kind: "restore",
-                          revision: version.revision,
-                        })
-                      }
-                    >
-                      {de ? "Wiederherstellen" : "Restore"}
-                    </Button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-          {versions && !versions.versions.length && (
-            <p>
-              {de
-                ? "Es gibt noch keine gespeicherten Versionen."
-                : "There are no saved versions yet."}
-            </p>
-          )}
-          {versions?.nextBeforeRevision && (
-            <Button
-              variant="outline"
-              onClick={() => {
-                void loadVersions(versions.nextBeforeRevision!);
-              }}
-            >
-              {de ? "Ältere Versionen laden" : "Load older versions"}
-            </Button>
-          )}
-          {permissions.admin && (
-            <Button
-              variant="outline"
-              onClick={() => setConfirmation({ kind: "standard" })}
-            >
-              {de
-                ? "Standardlayout wiederherstellen"
-                : "Restore standard layout"}
-            </Button>
-          )}
-        </Modal>
-      )}
-      {confirmation && (
-        <Modal
-          title={confirmTitle}
-          description={confirmDescription}
-          onClose={() => setConfirmation(null)}
-        >
-          <div className={styles.actions}>
-            <Button variant="outline" onClick={() => setConfirmation(null)}>
-              {de ? "Abbrechen" : "Cancel"}
-            </Button>
-            <Button onClick={confirm}>{de ? "Bestätigen" : "Confirm"}</Button>
-          </div>
         </Modal>
       )}
     </>

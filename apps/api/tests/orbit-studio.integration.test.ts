@@ -13,6 +13,45 @@ import { quickArticleStudioView } from "../../../packages/studio/src/inventory-q
 import { quickPartnerStudioView } from "../../../packages/studio/src/crm-quick.ts";
 import { fullArticleStudioComponentIds } from "../../../packages/studio/src/inventory-full-components.ts";
 import { changeStudioLayoutType, migrateStudioLayout, walkStudioNodes } from "../../../packages/studio/src/layout.ts";
+import {
+  canUseSalesOfferDraftStudioLayout,
+  canUseSalesOfferRecordStudioLayout,
+  salesOfferDetailStudioView,
+  salesOfferDraftStandardLayout,
+  salesOfferLineEditorId,
+  salesOfferQuickStandardLayout,
+  salesOfferQuickStudioView,
+  salesOfferTotalsId,
+} from "../../../packages/studio/src/sales-offer-editor.ts";
+import {
+  salesDeliveryDetailStandardLayout,
+  salesDeliveryDetailStudioView,
+  salesDeliveryListTable,
+  salesDeliveryQuickStandardLayout,
+  salesDeliveryQuickStudioView,
+} from "../../../packages/studio/src/sales-deliveries.ts";
+import {
+  salesInvoiceComponentIds,
+  salesInvoiceDetailStudioView,
+  salesInvoiceQuickStudioView,
+} from "../../../packages/studio/src/sales-invoices.ts";
+import { salesOfferListTable } from "../../../packages/studio/src/sales-offer-list.ts";
+import {
+  salesOrderConfirmationStudioView,
+  salesOrderConfirmationTable,
+} from "../../../packages/studio/src/sales-order-confirmation.ts";
+import {
+  canUseSalesOrderDraftStudioLayout,
+  salesOrderDraftAddressEditorId,
+  salesOrderDraftLineEditorId,
+  salesOrderDraftStandardLayout,
+  salesOrderDraftStudioFieldIds,
+  salesOrderDraftTotalsId,
+  salesOrderDetailStudioView,
+  salesOrderQuickDraftStandardLayout,
+  salesOrderQuickStudioView,
+  salesOrderStudioComponentIds,
+} from "../../../packages/studio/src/sales-order-record.ts";
 import type { StudioLayout } from "../../../packages/studio/src/layout.ts";
 import { makeAuth } from "../src/auth.ts";
 import {
@@ -805,6 +844,646 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           if (value === undefined) delete process.env[key];
           else process.env[key] = value;
         }
+      }
+    });
+
+    it("isolates independent Orders layouts, version history and profiles within Sales access", async () => {
+      const flags = {
+        ORBIT_STUDIO_ARTICLE: "false",
+        ORBIT_STUDIO_ARTICLE_FULL: "false",
+        ORBIT_STUDIO_PARTNER: "false",
+        ORBIT_STUDIO_PARTNER_FULL: "false",
+        ORBIT_STUDIO_QUICK_EDIT: "false",
+        ORBIT_STUDIO_CUSTOMERS: "false",
+        ORBIT_STUDIO_SUPPLIERS: "false",
+        ORBIT_STUDIO_SALES_WORKSPACES: "true",
+        ORBIT_STUDIO_PROFILES: "true",
+        ORBIT_SALES: "true",
+      };
+      const previous = Object.keys(flags).map(
+        (key) => [key, process.env[key]] as const,
+      );
+      Object.assign(process.env, flags);
+      let server: Awaited<ReturnType<typeof buildServer>> | undefined;
+      let flagOff: Awaited<ReturnType<typeof buildServer>> | undefined;
+      try {
+        const ordersServer = await buildServer();
+        server = ordersServer;
+        const project = await makeProject();
+        const sibling = await makeProject();
+        const disabled = await makeProject();
+        const foreign = await makeProject(isolatedWorkspace);
+        for (const target of [project, sibling, disabled, foreign]) {
+          await scoped(target.workspaceId, target.id, (tx) =>
+            tx.projectModule.create({
+              data: {
+                workspaceId: target.workspaceId,
+                projectId: target.id,
+                moduleId: "sales",
+                moduleVersion: "1.0.0",
+                enabled: target.id !== disabled.id,
+              },
+            }),
+          );
+        }
+        const request = (
+          path: string,
+          method: "GET" | "PUT" | "POST" = "GET",
+          body?: object,
+          target = project,
+          role: Role = "owner",
+        ) => call(target, path, method, body, role, ordersServer);
+        const active = (path: string, target = project, role: Role = "owner") =>
+          request(path + "/active", "GET", undefined, target, role);
+        const detail = `/studio/views/${salesOrderDetailStudioView.key}`;
+        const quick = `/studio/views/${salesOrderQuickStudioView.key}`;
+        const offer = `/studio/views/${salesOfferDetailStudioView.key}`;
+        const offerQuick = `/studio/views/${salesOfferQuickStudioView.key}`;
+        const offerTable = `/studio/tables/${salesOfferListTable.id}`;
+        const delivery = `/studio/views/${salesDeliveryDetailStudioView.key}`;
+        const deliveryQuick = `/studio/views/${salesDeliveryQuickStudioView.key}`;
+        const deliveryTable = `/studio/tables/${salesDeliveryListTable.id}`;
+        const confirmation = `/studio/views/${salesOrderConfirmationStudioView.key}`;
+        const confirmationTable = `/studio/tables/${salesOrderConfirmationTable.id}`;
+        const list = await response(request("/studio/views"));
+        expect(list.views.map(({ key }: { key: string }) => key).sort()).toEqual([
+          salesDeliveryDetailStudioView.key,
+          salesDeliveryQuickStudioView.key,
+          salesInvoiceDetailStudioView.key,
+          salesInvoiceQuickStudioView.key,
+          salesOfferDetailStudioView.key,
+          salesOfferQuickStudioView.key,
+          salesOrderConfirmationStudioView.key,
+          salesOrderDetailStudioView.key,
+          salesOrderQuickStudioView.key,
+        ]);
+        for (const invoiceView of [
+          salesInvoiceQuickStudioView,
+          salesInvoiceDetailStudioView,
+        ]) {
+          const invoice = `/studio/views/${invoiceView.key}`;
+          expect(await response(request(invoice))).toMatchObject({
+            definition: {
+              complexComponents: expect.arrayContaining([
+                expect.objectContaining({
+                  id: salesInvoiceComponentIds.settlement,
+                  permission: "finance.read",
+                  license: "module:finance",
+                  modes: ["view"],
+                }),
+              ]),
+            },
+          });
+          await response(active(invoice, project, "viewer"), 403, "FORBIDDEN");
+          await response(active(invoice, foreign), 404, "NOT_FOUND");
+          await response(active(invoice, disabled), 404, "MODULE_DISABLED");
+          const invalid = structuredClone(invoiceView.standardLayout);
+          const payment = [...walkStudioNodes(invalid.nodes)].find(
+            ({ node }) =>
+              node.kind === "registered" &&
+              node.componentId === salesInvoiceComponentIds.settlement,
+          )?.node;
+          if (!payment || payment.kind !== "registered")
+            throw new Error("Missing registered Finance projection");
+          payment.componentId = "sales.invoice.record-payment";
+          await response(
+            request(invoice + "/draft", "PUT", {
+              expectedRevision: 0,
+              layout: invalid,
+            }),
+            400,
+            "STUDIO_LAYOUT_INVALID",
+          );
+
+        }
+        expect(await response(active(confirmation))).toMatchObject({
+          source: "standard",
+          layout: salesOrderConfirmationStudioView.standardLayout,
+        });
+        expect(await response(request(offer))).toMatchObject({
+          definition: {
+            modes: [...salesOfferDetailStudioView.modes],
+            complexComponents: expect.arrayContaining([
+              expect.objectContaining({
+                id: salesOfferLineEditorId,
+                permission: "sales.write",
+                preview: "synthetic",
+              }),
+              expect.objectContaining({
+                id: salesOfferTotalsId,
+                permission: "sales.write",
+                preview: "synthetic",
+              }),
+            ]),
+          },
+        });
+        const offerStandard = salesOfferDetailStudioView.standardLayout;
+        expect(await response(active(offer))).toMatchObject({
+          source: "standard",
+          layout: offerStandard,
+        });
+        await response(active(offer, project, "viewer"), 403, "FORBIDDEN");
+        await response(active(offer, project, "outsider"), 404, "NOT_FOUND");
+        await response(active(offer, foreign), 404, "NOT_FOUND");
+        await response(active(offer, disabled), 404, "MODULE_DISABLED");
+        const historical = salesOfferDraftStandardLayout("en");
+        const offerLayout = {
+          ...historical,
+          nodes: [...historical.nodes]
+            .filter(({ kind }) => kind === "registered")
+            .reverse(),
+        };
+        const wrongDocument = structuredClone(offerLayout);
+        const wrongComponent = wrongDocument.nodes[0];
+        if (wrongComponent?.kind !== "registered")
+          throw new Error("Missing offer component");
+        wrongComponent.componentId = salesOrderDraftTotalsId;
+        await response(
+          request(offer + "/draft", "PUT", {
+            expectedRevision: 0,
+            layout: wrongDocument,
+          }),
+          400,
+          "STUDIO_LAYOUT_INVALID",
+        );
+        await response(
+          request(offer + "/draft", "PUT", {
+            expectedRevision: 0,
+            layout: offerLayout,
+          }),
+        );
+        await response(
+          request(offer + "/publish", "POST", { expectedRevision: 1 }),
+        );
+        const offerPublication = await response(active(offer));
+        expect(offerPublication).toMatchObject({
+          source: "published",
+          layout: offerLayout,
+        });
+        expect(canUseSalesOfferDraftStudioLayout(offerPublication.layout)).toBe(
+          true,
+        );
+        expect(canUseSalesOfferRecordStudioLayout(offerPublication.layout)).toBe(
+          false,
+        );
+        expect(await response(active(offer, sibling))).toMatchObject({
+          source: "standard",
+          layout: offerStandard,
+        });
+        await response(
+          request(offer + "/restore-standard", "POST", { expectedRevision: 2 }),
+        );
+        expect(await response(active(offer))).toMatchObject({
+          source: "standard",
+          layout: offerStandard,
+        });
+
+        const offerQuickLayout = salesOfferQuickStandardLayout("en");
+        const offerQuickTabs = offerQuickLayout.nodes[0];
+        if (offerQuickTabs?.kind !== "tabs")
+          throw new Error("Missing Offer Quick tabs");
+        const offerQuickOverview = offerQuickTabs.children.find(
+          ({ id }) => id === "overview",
+        );
+        if (offerQuickOverview?.kind !== "tab")
+          throw new Error("Missing Offer Quick overview");
+        offerQuickOverview.title = "Synthetic offer quick overview";
+        const offerTableLayout = {
+          ...salesOfferListTable.standardLayout,
+          columns: salesOfferListTable.standardLayout.columns.map((column) =>
+            column.id === "validThrough" ? { ...column, visible: false } : column,
+          ),
+        };
+        expect(await response(active(offerQuick))).toMatchObject({
+          source: "standard",
+          layout: salesOfferQuickStudioView.standardLayout,
+        });
+        expect(await response(active(offerTable))).toMatchObject({
+          source: "standard",
+          layout: salesOfferListTable.standardLayout,
+        });
+        for (const [path, layout] of [
+          [offerQuick, offerQuickLayout],
+          [offerTable, offerTableLayout],
+        ] as const) {
+          await response(active(path, project, "viewer"), 403, "FORBIDDEN");
+          await response(active(path, foreign), 404, "NOT_FOUND");
+          await response(active(path, disabled), 404, "MODULE_DISABLED");
+          const draft = await response(
+            request(path + "/draft", "PUT", { expectedRevision: 0, layout }),
+          );
+          await response(
+            request(path + "/publish", "POST", { expectedRevision: draft.revision }),
+          );
+          expect(await response(active(path))).toMatchObject({
+            source: "published",
+            layout,
+          });
+          expect(await response(active(path, sibling))).toMatchObject({
+            source: "standard",
+          });
+        }
+
+        const deliveryQuickLayout = salesDeliveryQuickStandardLayout("en");
+        const deliveryDetailLayout = salesDeliveryDetailStandardLayout("en");
+        const deliveryTabs = deliveryQuickLayout.nodes[0];
+        const deliveryNavigation = deliveryDetailLayout.nodes[0];
+        if (deliveryTabs?.kind !== "tabs" || deliveryNavigation?.kind !== "navigation")
+          throw new Error("Missing delivery navigation");
+        deliveryTabs.children.reverse();
+        deliveryNavigation.children.reverse();
+        const deliveryListLayout = {
+          ...salesDeliveryListTable.standardLayout,
+          columns: salesDeliveryListTable.standardLayout.columns.map((column) =>
+            column.id === "orderRevision" ? { ...column, visible: true } : column,
+          ),
+        };
+        for (const [path, layout, standard] of [
+          [delivery, deliveryDetailLayout, salesDeliveryDetailStudioView.standardLayout],
+          [deliveryQuick, deliveryQuickLayout, salesDeliveryQuickStudioView.standardLayout],
+          [deliveryTable, deliveryListLayout, salesDeliveryListTable.standardLayout],
+        ] as const) {
+          expect(await response(active(path))).toMatchObject({ source: "standard", layout: standard });
+          await response(active(path, project, "viewer"), 403, "FORBIDDEN");
+          await response(active(path, project, "outsider"), 404, "NOT_FOUND");
+          await response(active(path, foreign), 404, "NOT_FOUND");
+          await response(active(path, disabled), 404, "MODULE_DISABLED");
+          const draft = await response(
+            request(path + "/draft", "PUT", { expectedRevision: 0, layout }),
+          );
+          await response(
+            request(path + "/publish", "POST", { expectedRevision: draft.revision }),
+          );
+          expect(await response(active(path))).toMatchObject({ source: "published", layout });
+          expect(await response(active(path, sibling))).toMatchObject({ source: "standard", layout: standard });
+          await response(
+            request(path + "/restore-standard", "POST", { expectedRevision: draft.revision + 1 }),
+          );
+          expect(await response(active(path))).toMatchObject({ source: "standard", layout: standard });
+        }
+
+        const views = [
+          { path: quick, view: salesOrderQuickStudioView, section: "positions" },
+          { path: detail, view: salesOrderDetailStudioView, section: "overview" },
+        ];
+        for (const { path, view, section } of views) {
+          expect(await response(active(path))).toMatchObject({
+            source: "standard",
+            layout: view.standardLayout,
+            profile: { level: "standard" },
+            canEdit: true,
+          });
+          const metadata = await response(request(path));
+          expect(metadata.definition.modes).toEqual(view.modes);
+          const editorModes = path === quick ? ["edit"] : ["create", "edit"];
+          expect(metadata.fields).toContainEqual(
+            expect.objectContaining({
+              id: salesOrderDraftStudioFieldIds.customerId,
+              modes: editorModes,
+              writePermission: "sales.write",
+            }),
+          );
+          expect(metadata.definition.complexComponents).toEqual(
+            expect.arrayContaining(
+              [
+                salesOrderDraftAddressEditorId,
+                salesOrderDraftLineEditorId,
+                salesOrderDraftTotalsId,
+              ].map((id) =>
+                expect.objectContaining({
+                  id,
+                  modes: editorModes,
+                  views: [view.key],
+                  permission: "sales.write",
+                }),
+              ),
+            ),
+          );
+          expect(metadata.definition.complexComponents).toContainEqual(
+            expect.objectContaining({
+              id: salesOrderStudioComponentIds.payments,
+              permission: "finance.read",
+              license: "module:finance",
+              preview: "synthetic",
+            }),
+          );
+          expect(metadata.fields).toHaveLength(view.fields.length);
+          await response(active(path, project, "viewer"), 403, "FORBIDDEN");
+          await response(active(path, project, "outsider"), 404, "NOT_FOUND");
+          await response(active(path, foreign), 404, "NOT_FOUND");
+          await response(active(path, disabled), 404, "MODULE_DISABLED");
+
+          const next = structuredClone(view.standardLayout);
+          const node = [...walkStudioNodes(next.nodes)].find(
+            ({ node }) => node.id === section,
+          )?.node;
+          if (node?.kind !== "tab" && node?.kind !== "navItem")
+            throw new Error("Missing order navigation section");
+          node.title = `Custom ${section}`;
+          const draftPlacements = new Set([
+            "field-customerId",
+            "panel-draft-address",
+            "panel-draft-lines",
+            "panel-draft-totals",
+          ]);
+          for (const { node } of walkStudioNodes(next.nodes)) {
+            if (!("children" in node)) continue;
+            node.children = node.children.filter(
+              ({ id }) => !draftPlacements.has(id),
+            );
+          }
+          const invalid = structuredClone(next);
+          const registered = [...walkStudioNodes(invalid.nodes)].find(
+            ({ node }) => node.kind === "registered",
+          )?.node;
+          if (registered?.kind !== "registered")
+            throw new Error("Missing registered order component");
+          registered.componentId = "sales.order.postPayment";
+          await response(
+            request(path + "/draft", "PUT", {
+              expectedRevision: 0,
+              layout: invalid,
+            }),
+            400,
+            "STUDIO_LAYOUT_INVALID",
+          );
+          const draft = { expectedRevision: 0, layout: next };
+          await response(request(path + "/draft", "PUT", draft));
+          await response(
+            request(path + "/draft", "PUT", draft),
+            409,
+            "STUDIO_REVISION_CONFLICT",
+          );
+          await response(
+            request(path + "/publish", "POST", { expectedRevision: 1 }),
+          );
+          const published = await response(active(path));
+          expect(published).toMatchObject({ source: "published", layout: next });
+          expect(canUseSalesOrderDraftStudioLayout(published.layout, "edit")).toBe(
+            false,
+          );
+          expect(await response(active(path, sibling))).toMatchObject({
+            source: "standard",
+            layout: view.standardLayout,
+          });
+          if (path === quick) {
+            expect(await response(active(detail))).toMatchObject({
+              source: "standard",
+              layout: salesOrderDetailStudioView.standardLayout,
+            });
+          }
+          await response(
+            request(path + "/restore-standard", "POST", { expectedRevision: 2 }),
+          );
+          const restored = await response(active(path));
+          expect(restored).toMatchObject({
+            source: "standard",
+            layout: view.standardLayout,
+          });
+          expect(canUseSalesOrderDraftStudioLayout(restored.layout, "edit")).toBe(
+            true,
+          );
+          await response(
+            request(path + "/restore", "POST", {
+              expectedRevision: 3,
+              revision: 2,
+            }),
+          );
+          expect(await response(active(path))).toMatchObject({
+            source: "published",
+            layout: next,
+          });
+          await response(
+            request(path + "/restore-standard", "POST", { expectedRevision: 4 }),
+          );
+        }
+
+        const profileLayout = salesOrderQuickDraftStandardLayout("en");
+        const positions = profileLayout.nodes[0];
+        if (positions?.kind !== "tabs" || positions.children[0]?.kind !== "tab")
+          throw new Error("Missing order tabs");
+        positions.children[0].title = "Project profile items";
+        const managed = await response(
+          request("/studio/profiles", "POST", {
+            document: {
+              schemaVersion: 1,
+              name: "Synthetic Orders forms profile",
+              defaultForProject: true,
+              policy: { personalForm: false },
+              views: [
+                {
+                  viewKey: salesOrderQuickStudioView.key,
+                  kind: "form",
+                  source: "configuration",
+                  configuration: profileLayout,
+                },
+              ],
+            },
+          }),
+        );
+        const profile = `/studio/profiles/${managed.id}`;
+        await response(
+          request(profile + "/publish", "POST", {
+            expectedRevision: managed.revision,
+          }),
+        );
+        const activeQuickDraft = await response(active(quick, project, "editor"));
+        expect(activeQuickDraft).toMatchObject({
+          profile: {
+            level: "project-profile",
+            profileId: managed.id,
+            policy: { personalForm: false },
+          },
+          canEditPersonal: false,
+          layout: profileLayout,
+        });
+        expect(
+          canUseSalesOrderDraftStudioLayout(activeQuickDraft.layout, "edit"),
+        ).toBe(true);
+        expect(await response(active(detail))).toMatchObject({
+          profile: { level: "standard" },
+          layout: salesOrderDetailStudioView.standardLayout,
+        });
+        const draftLayout = salesOrderDraftStandardLayout("en");
+        const draftSection = [...walkStudioNodes(draftLayout.nodes)].find(
+          ({ node }) => node.id === "overview",
+        )?.node;
+        if (draftSection?.kind !== "navItem")
+          throw new Error("Missing draft section");
+        draftSection.title = "Draft profile header";
+        const draftPositions = [...walkStudioNodes(draftLayout.nodes)].find(
+          ({ node }) => node.id === "positions",
+        )?.node;
+        if (draftPositions?.kind !== "navItem")
+          throw new Error("Missing draft positions");
+        draftPositions.children = draftPositions.children.filter(
+          (node) =>
+            node.kind !== "registered" ||
+            node.componentId !== salesOrderDraftTotalsId,
+        );
+        const revised = await response(
+          request(profile + "/draft", "PUT", {
+            expectedRevision: 2,
+            document: {
+              ...managed.draft.document,
+              views: [
+                ...managed.draft.document.views,
+                {
+                  viewKey: salesOrderDetailStudioView.key,
+                  kind: "form",
+                  source: "configuration",
+                  configuration: draftLayout,
+                },
+                {
+                  viewKey: salesOfferDetailStudioView.key,
+                  kind: "form",
+                  source: "configuration",
+                  configuration: offerLayout,
+                },
+                {
+                  viewKey: salesOfferQuickStudioView.key,
+                  kind: "form",
+                  source: "configuration",
+                  configuration: offerQuickLayout,
+                },
+                {
+                  viewKey: salesOfferListTable.viewKey,
+                  kind: "table",
+                  source: "configuration",
+                  configuration: offerTableLayout,
+                },
+              ],
+            },
+          }),
+        );
+        await response(
+          request(profile + "/publish", "POST", {
+            expectedRevision: revised.revision,
+          }),
+        );
+        expect(await response(active(offer, project, "editor"))).toMatchObject({
+          layout: offerLayout,
+          profile: { level: "project-profile", profileId: managed.id },
+        });
+        expect(await response(active(offerQuick, project, "editor"))).toMatchObject({
+          layout: offerQuickLayout,
+          profile: { level: "project-profile", profileId: managed.id },
+        });
+        expect(await response(active(offerTable, project, "editor"))).toMatchObject({
+          layout: offerTableLayout,
+          profile: { level: "project-profile", profileId: managed.id },
+        });
+        const activeDraft = await response(active(detail, project, "editor"));
+        expect(activeDraft).toMatchObject({
+          layout: draftLayout,
+          profile: { level: "project-profile", profileId: managed.id },
+        });
+        expect(
+          canUseSalesOrderDraftStudioLayout(activeDraft.layout, "create"),
+        ).toBe(true);
+        expect(canUseSalesOrderDraftStudioLayout(activeDraft.layout, "edit")).toBe(
+          true,
+        );
+        await authDb.projectMemberModuleRole.create({
+          data: {
+            workspaceId: project.workspaceId,
+            projectId: project.id,
+            userId: accounts.get("editor")!.id,
+            moduleId: "sales",
+            role: "none",
+          },
+        });
+        const salesPaths = [
+          ...views.map(({ path }) => path),
+          offer,
+          offerQuick,
+          offerTable,
+          confirmation,
+          confirmationTable,
+          delivery,
+          deliveryQuick,
+          deliveryTable,
+        ];
+        for (const path of salesPaths) {
+          await response(
+            active(path, project, "editor"),
+            404,
+            "MODULE_NOT_AVAILABLE",
+          );
+        }
+
+        await authDb.organizationModule.upsert({
+          where: {
+            workspaceId_moduleId: {
+              workspaceId: project.workspaceId,
+              moduleId: "sales",
+            },
+          },
+          create: {
+            workspaceId: project.workspaceId,
+            moduleId: "sales",
+            enabled: true,
+            changedBy: accounts.get("owner")!.id,
+          },
+          update: { enabled: true },
+        });
+        setEntitlementsResolver(() => ({ ...defaultEntitlements(), features: {} }));
+        process.env.ORBIT_ENTITLEMENT_MODE = "licensed";
+        expect(await response(active(quick))).toMatchObject({
+          canEdit: false,
+          profile: { level: "project-profile" },
+          layout: profileLayout,
+        });
+        expect(await response(active(detail))).toMatchObject({
+          canEdit: false,
+          layout: draftLayout,
+        });
+        expect(await response(active(offer))).toMatchObject({
+          canEdit: false,
+          layout: offerLayout,
+        });
+        for (const path of [
+          offerQuick,
+          offerTable,
+          confirmation,
+          confirmationTable,
+          delivery,
+          deliveryQuick,
+          deliveryTable,
+        ]) {
+          expect(await response(active(path))).toMatchObject({ canEdit: false });
+          await response(request(path), 403, "STUDIO_ENTITLEMENT_REQUIRED");
+        }
+        expect(await response(request("/studio/views"))).toEqual({ views: [] });
+        await response(request(offer), 403, "STUDIO_ENTITLEMENT_REQUIRED");
+        await response(request(quick), 403, "STUDIO_ENTITLEMENT_REQUIRED");
+        await response(request(detail), 403, "STUDIO_ENTITLEMENT_REQUIRED");
+        setEntitlementsResolver(() => ({
+          ...defaultEntitlements(),
+          modulesAllowed: new Set(),
+          features: { studioDesigner: true },
+        }));
+        await response(active(detail), 403, "MODULE_ENTITLEMENT_REQUIRED");
+
+        setEntitlementsResolver();
+        process.env.ORBIT_ENTITLEMENT_MODE = "internal";
+        process.env.ORBIT_STUDIO_SALES_WORKSPACES = "false";
+        flagOff = await buildServer();
+        for (const path of salesPaths)
+          await response(
+            call(project, path + "/active", "GET", undefined, "owner", flagOff),
+            404,
+            "NOT_FOUND",
+          );
+      } finally {
+        setEntitlementsResolver();
+        process.env.ORBIT_ENTITLEMENT_MODE = "internal";
+        for (const [flag, value] of previous) {
+          if (value === undefined) delete process.env[flag];
+          else process.env[flag] = value;
+        }
+        await flagOff?.close();
+        await server?.close();
       }
     });
 

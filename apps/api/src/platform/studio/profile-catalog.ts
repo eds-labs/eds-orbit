@@ -2,6 +2,8 @@ import type { Config } from "../../../../../packages/config/src/index.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { getDashboard } from "../../../../../packages/studio/src/dashboard.ts";
+import { salesOrderReferenceFormKeys } from "../../../../../packages/studio/src/profile-references.ts";
+import { salesOrderListTable } from "../../../../../packages/studio/src/sales-order-list.ts";
 import type { StudioProfileView } from "../../../../../packages/studio/src/profile.ts";
 import { enabledModules } from "../modules/enforcement.ts";
 import { DomainError } from "../shared.ts";
@@ -34,6 +36,27 @@ export function studioProfileCatalog(
   tables: readonly StudioTableRegistration[],
   config: Config,
 ) {
+  const orders = tables.find(
+    ({ definition }) => definition.viewKey === salesOrderListTable.viewKey,
+  );
+  const orderForms = forms.filter(({ view }) =>
+    salesOrderReferenceFormKeys.has(view.key),
+  );
+
+  async function orderReferenceDefinition(tx: DbTx, scope: Scope) {
+    if (!orders || orderForms.length !== salesOrderReferenceFormKeys.size)
+      return null;
+    const active = await enabledModules(tx, scope);
+    const { module } = orders.definition;
+    if (
+      !active.has(module) ||
+      !studioPermissions(scope, { ...orders, view: { module } }).edit ||
+      !orderForms.every((form) => studioPermissions(scope, form).edit)
+    )
+      return null;
+    return allowedDefinition(tx, scope, orders.definition, active);
+  }
+
   async function readableCatalog(tx: DbTx, scope: Scope) {
     const active = await enabledModules(tx, scope);
     const availableForms = forms.flatMap((registration) => {
@@ -251,5 +274,5 @@ export function studioProfileCatalog(
     if (!result.ok) throw new StudioLayoutError(result.issues);
   }
 
-  return { readableCatalog, validateProfileView };
+  return { readableCatalog, validateProfileView, orderReferenceDefinition };
 }

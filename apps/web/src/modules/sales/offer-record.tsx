@@ -1,0 +1,1054 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useWorkspace } from "@/components/workspace-context";
+import {
+  Alert,
+  Badge,
+  Button,
+  Loading,
+  Modal,
+} from "@/components/ui/primitives";
+import { ApiError, post, useResource } from "@/lib/api";
+import type { Locale } from "@/lib/i18n";
+import { useShell } from "@/platform/shell/shell-context";
+import {
+  ErpStudioLayoutTools,
+  useErpStudioLayout,
+} from "@/platform/studio/erp-layout";
+import {
+  StudioLayoutRuntime,
+  studioNodeReachable,
+  useStudioNavigation,
+} from "@/platform/studio/layout-runtime";
+import { StudioProfilePicker } from "@/platform/studio/profile-runtime";
+import { AppLink } from "@/platform/ui/app-link";
+import { BackToCustomerSales } from "@/platform/ui/partner-sales-navigation";
+import { PageHead, ResourceError } from "@/platform/ui/collection";
+import { EarlyPaymentDiscountFields } from "@/platform/ui/early-payment-discount";
+import { RecordWorkspace } from "@/platform/ui/record-workspace";
+import type { SalesOfferDetailMeta } from "../../../../../packages/schemas/src/sales-offer-list";
+import type { SalesProcessKind } from "../../../../../packages/schemas/src/sales-process-profiles";
+import {
+  canUseSalesOfferRecordStudioLayout,
+  salesOfferDetailStudioView,
+  salesOfferQuickStandardLayout,
+  salesOfferQuickStudioView,
+  salesOfferRecordStandardLayout,
+  salesOfferRecordStudioComponentIds,
+  salesOfferStudioFieldIds,
+} from "../../../../../packages/studio/src/sales-offer-editor";
+import { useFinanceAccess } from "./access";
+import { financePath } from "./api";
+import {
+  DiscountApprovalPreview,
+  useDiscountApprovalPreview,
+} from "./discount-approval";
+import {
+  OrderProcessSelection,
+  orderProcessChoices,
+  useSalesProcessProfiles,
+} from "./order-process-profile";
+import {
+  SalesDocumentDispatchStatus,
+  SalesDocumentOutputActions,
+  useSalesDocumentOutput,
+} from "./document-output";
+import { DeliveryDetailsReadout } from "./delivery-details";
+import { DocumentAddressDetails } from "./document-address-fields";
+import {
+  OfferEditor,
+  type Offer,
+  type OfferCatalog,
+  type OfferContext,
+} from "./offer-editor";
+import { offerQuickHref, offerRecordHref, resumeOffers } from "./offer-links";
+import type { Localize } from "./offer-suggestions";
+import { SalesQuantityBasis } from "./sales-position-unit";
+import { displaySalesQuantity } from "./sales-position-values";
+import { SalesWorkTabs } from "./work-tabs";
+
+type OfferDetail = SalesOfferDetailMeta & { snapshot: Offer["snapshot"] };
+type Presentation = "quick" | "detail";
+
+function mayRevise(offer: OfferDetail) {
+  return (
+    offer.revisions[0]?.id === offer.id &&
+    !["accepted", "superseded"].includes(offer.status)
+  );
+}
+
+const states = {
+  draft: ["Entwurf", "Draft"],
+  released: ["Freigegeben", "Released"],
+  accepted: ["Angenommen", "Accepted"],
+  rejected: ["Abgelehnt", "Rejected"],
+  expired: ["Abgelaufen", "Expired"],
+  superseded: ["Ersetzt", "Superseded"],
+} as const;
+
+export function OfferStatus({
+  state,
+  locale,
+}: {
+  state: keyof typeof states;
+  locale: Locale;
+}) {
+  const tone =
+    state === "accepted"
+      ? "success"
+      : state === "released"
+        ? "blue"
+        : state === "rejected" || state === "expired"
+          ? "warning"
+          : "neutral";
+  return <Badge tone={tone}>{states[state][locale === "de" ? 0 : 1]}</Badge>;
+}
+
+function RecordDate({
+  value,
+  locale,
+  timezone,
+}: {
+  value: string | null;
+  locale: Locale;
+  timezone?: string;
+}) {
+  if (!value) return "—";
+  return (
+    <time dateTime={value}>
+      {new Intl.DateTimeFormat(locale, {
+        dateStyle: "medium",
+        timeZone: timezone ?? "UTC",
+      }).format(new Date(value))}
+    </time>
+  );
+}
+
+function orderHref(href: string, id: string) {
+  return `${href}?${new URLSearchParams({ kind: "order", id })}`;
+}
+
+const transitions = {
+  release: {
+    label: ["Angebot freigeben", "Release offer"],
+    description: [
+      "Diese Fassung wird zur Annahme freigegeben.",
+      "This revision becomes available for acceptance.",
+    ],
+  },
+  accept: {
+    label: ["Annahme festhalten", "Record acceptance"],
+    description: [
+      "Bestätige die Annahme genau dieser Angebotsfassung.",
+      "Confirm acceptance of this exact offer revision.",
+    ],
+  },
+  reject: {
+    label: ["Ablehnung festhalten", "Record rejection"],
+    description: [
+      "Bestätige die Ablehnung dieser Angebotsfassung.",
+      "Confirm rejection of this offer revision.",
+    ],
+  },
+  order: {
+    label: ["Auftrag erstellen", "Create order"],
+    description: [
+      "Übernimm diese angenommene Angebotsfassung in einen Auftrag.",
+      "Create an order from this accepted offer revision.",
+    ],
+  },
+} as const;
+type Transition = keyof typeof transitions;
+
+const actionErrors: Record<string, readonly [string, string]> = {
+  OFFER_SUPERSEDED: [
+    "Eine neuere Angebotsfassung hat diese Fassung ersetzt.",
+    "A newer offer revision has replaced this one.",
+  ],
+  OFFER_EXPIRED: [
+    "Diese Fassung ist abgelaufen.",
+    "This revision has expired.",
+  ],
+  OFFER_REJECTED: [
+    "Diese Fassung wurde abgelehnt.",
+    "This revision has been rejected.",
+  ],
+  OFFER_NOT_RELEASED: [
+    "Diese Fassung muss zuerst freigegeben werden.",
+    "Release this revision first.",
+  ],
+  OFFER_NOT_ACCEPTED: [
+    "Diese Fassung muss zuerst angenommen werden.",
+    "This revision must be accepted first.",
+  ],
+  OFFER_ALREADY_ACCEPTED: [
+    "Diese Fassung ist bereits angenommen.",
+    "This revision has already been accepted.",
+  ],
+  MODULE_NOT_AVAILABLE: [
+    "Der Vertrieb ist in diesem Projekt nicht verfügbar.",
+    "Sales is unavailable in this project.",
+  ],
+  FORBIDDEN: [
+    "Für diese Aktion fehlt die Vertriebsberechtigung.",
+    "Your Sales role does not allow this action.",
+  ],
+  NOT_FOUND: [
+    "Diese Angebotsfassung ist nicht mehr verfügbar.",
+    "This offer revision is no longer available.",
+  ],
+};
+
+export function OfferActions({
+  base,
+  offer,
+  changed,
+  commands,
+}: {
+  base: string;
+  offer: Pick<OfferDetail, "id" | "status" | "orderId" | "revision">;
+  changed: () => void;
+  commands?: readonly Transition[];
+}) {
+  const { locale } = useWorkspace();
+  const { hrefOf } = useShell();
+  const { write } = useFinanceAccess();
+  const [action, setAction] = useState<Transition | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [createdOrder, setCreatedOrder] = useState<string>();
+  const [processKind, setProcessKind] = useState<SalesProcessKind | "">("");
+  const processProfiles = useSalesProcessProfiles(action === "order" && write);
+  const processChoices = orderProcessChoices(
+    processProfiles.data?.profiles ?? [],
+    false,
+  );
+  const explicitProcessRequired =
+    processProfiles.data?.defaultKind === "direct_sale";
+  const processPending =
+    action === "order" && !processProfiles.data && !processProfiles.error;
+  const discountReview = useDiscountApprovalPreview(
+    action === "order" &&
+      write &&
+      !processPending &&
+      (!explicitProcessRequired || Boolean(processKind))
+      ? {
+          kind: "offer_order",
+          id: offer.id,
+          version: offer.revision,
+          ...(processKind && { processProfileKind: processKind }),
+        }
+      : null,
+  );
+  const lock = useRef(false);
+  const L: Localize = (de, en) => (locale === "de" ? de : en);
+
+  async function submit() {
+    if (
+      !action ||
+      lock.current ||
+      !write ||
+      processPending ||
+      (action === "order" && !discountReview.canProceed)
+    )
+      return;
+    lock.current = true;
+    setError(null);
+    setPending(true);
+    try {
+      if (action === "order") {
+        const created = await post<{ id: string }>(
+          `${base}/offers/${offer.id}/order`,
+          processKind ? { processProfileKind: processKind } : {},
+        );
+        setCreatedOrder(created.id);
+      } else {
+        await post(`${base}/offers/${offer.id}/${action}`, { confirmed: true });
+      }
+      setAction(null);
+      changed();
+    } catch (issue) {
+      if (
+        issue instanceof ApiError &&
+        issue.code.startsWith("SALES_DISCOUNT_")
+      ) {
+        discountReview.refresh();
+        setError(
+          L(
+            "Prüfe den aktuellen Rabattfreigabestatus.",
+            "Check the current discount approval status.",
+          ),
+        );
+        return;
+      }
+      const known = issue instanceof ApiError && actionErrors[issue.code];
+      setError(
+        known
+          ? L(...known)
+          : issue instanceof ApiError && issue.code.startsWith("SALES_PROCESS_")
+            ? L(
+                "Dieses Prozessprofil ist für die Angebotspositionen oder in diesem Projekt nicht verfügbar.",
+                "This process profile is not available for the offer lines or in this project.",
+              )
+            : L(
+                "Die Aktion konnte nicht abgeschlossen werden. Prüfe die Fassung oder versuche es erneut.",
+                "The action could not be completed. Review the revision or try again.",
+              ),
+      );
+    } finally {
+      lock.current = false;
+      setPending(false);
+    }
+  }
+
+  const linkedOrder = offer.orderId ?? createdOrder;
+  const actions: Transition[] = !write
+    ? []
+    : offer.status === "draft"
+      ? ["release"]
+      : offer.status === "released"
+        ? ["accept", "reject"]
+        : offer.status === "accepted" && !linkedOrder
+          ? ["order"]
+          : [];
+  return (
+    <>
+      {actions
+        .filter((command) => !commands || commands.includes(command))
+        .map((command) => (
+          <Button
+            key={command}
+            type="button"
+            size="sm"
+            variant={command === "reject" ? "outline" : "default"}
+            onClick={() => {
+              setError(null);
+              setProcessKind("");
+              setAction(command);
+            }}
+          >
+            {transitions[command].label[locale === "de" ? 0 : 1]}
+          </Button>
+        ))}
+      {linkedOrder && (
+        <Button asChild size="sm" variant="outline">
+          <AppLink href={orderHref(hrefOf("sales-record"), linkedOrder)}>
+            {L("Auftrag öffnen", "Open order")}
+          </AppLink>
+        </Button>
+      )}
+      {action && (
+        <Modal
+          title={transitions[action].label[locale === "de" ? 0 : 1]}
+          description={transitions[action].description[locale === "de" ? 0 : 1]}
+          onClose={() => {
+            if (!pending) setAction(null);
+          }}
+        >
+          {action === "order" && processChoices.length > 0 && (
+            <OrderProcessSelection
+              choices={processChoices}
+              value={processKind}
+              onChange={setProcessKind}
+              disabled={pending}
+              automatic={!explicitProcessRequired}
+            />
+          )}
+          {action === "order" &&
+            explicitProcessRequired &&
+            !processChoices.length && (
+              <Alert>
+                {L(
+                  "Für dieses Angebot ist kein aktives Auftragsprofil verfügbar.",
+                  "No active order profile is available for this offer.",
+                )}
+              </Alert>
+            )}
+          {error && <Alert kind="error">{error}</Alert>}
+          {action === "order" && (
+            <DiscountApprovalPreview
+              review={discountReview}
+              disabled={pending}
+            />
+          )}
+          <div className="settings-actions flex-wrap">
+            <Button
+              type="button"
+              disabled={
+                pending ||
+                processPending ||
+                (action === "order" && !discountReview.canProceed)
+              }
+              onClick={() => void submit()}
+            >
+              {L("Bestätigen", "Confirm")}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={pending}
+              onClick={() => setAction(null)}
+            >
+              {L("Abbrechen", "Cancel")}
+            </Button>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
+
+function OfferOverview({
+  offer,
+  L,
+  locale,
+}: {
+  offer: OfferDetail;
+  L: Localize;
+  locale: Locale;
+}) {
+  const { snapshot } = offer;
+  const method = snapshot.paymentConditions?.method;
+  const term = snapshot.paymentConditions?.term;
+  return (
+    <div className="work-stack min-w-0">
+      <dl className="record-detail grid min-w-0 gap-2">
+        <div>
+          <dt>{L("Geschäftstyp", "Business type")}</dt>
+          <dd>{snapshot.businessType}</dd>
+        </div>
+        {snapshot.contentLanguage && (
+          <div>
+            <dt>{L("Belegsprache", "Document language")}</dt>
+            <dd>{snapshot.contentLanguage}</dd>
+          </div>
+        )}
+        {!snapshot.documentAddresses?.billing && (
+          <div>
+            <dt>{L("Rechnungsadresse", "Billing address")}</dt>
+            <dd className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+              {snapshot.recipient.address} · {snapshot.recipient.country}
+            </dd>
+          </div>
+        )}
+        {method && (
+          <div>
+            <dt>{L("Zahlungsart", "Payment method")}</dt>
+            <dd>{method.name}</dd>
+          </div>
+        )}
+        {term && (
+          <div>
+            <dt>{L("Zahlungsbedingung", "Payment term")}</dt>
+            <dd>{term.name}</dd>
+          </div>
+        )}
+        {term?.discount && (
+          <EarlyPaymentDiscountFields
+            discount={term.discount}
+            locale={locale}
+          />
+        )}
+        {snapshot.destination && (
+          <div>
+            <dt>{L("Bestimmungsland", "Destination country")}</dt>
+            <dd>{snapshot.destination.country}</dd>
+          </div>
+        )}
+        {offer.releasedAt && (
+          <div>
+            <dt>{L("Freigegeben am", "Released on")}</dt>
+            <dd>
+              <RecordDate value={offer.releasedAt} locale={locale} />
+            </dd>
+          </div>
+        )}
+        {offer.acceptedAt && (
+          <div>
+            <dt>{L("Angenommen am", "Accepted on")}</dt>
+            <dd>
+              <RecordDate value={offer.acceptedAt} locale={locale} />
+            </dd>
+          </div>
+        )}
+        {offer.rejectedAt && (
+          <div>
+            <dt>{L("Abgelehnt am", "Rejected on")}</dt>
+            <dd>
+              <RecordDate value={offer.rejectedAt} locale={locale} />
+            </dd>
+          </div>
+        )}
+      </dl>
+      <DocumentAddressDetails addresses={snapshot.documentAddresses} L={L} />
+      <DeliveryDetailsReadout details={offer.deliveryDetails} L={L} />
+    </div>
+  );
+}
+
+function OfferPositions({
+  offer,
+  L,
+  locale,
+}: {
+  offer: OfferDetail;
+  L: Localize;
+  locale: Locale;
+}) {
+  const { snapshot, amounts } = offer;
+  const label = L("Angebotspositionen", "Offer line items");
+  const headings = [
+    L("Position", "Item"),
+    L("Verkaufsmenge", "Sales quantity"),
+    L("Nettostückpreis", "Net unit price"),
+    L("Steuersatz", "Tax rate"),
+    L("Nettobetrag", "Net amount"),
+  ];
+  return (
+    <div className="table-wrap" aria-label={label} role="region" tabIndex={0}>
+      <table className="data-table min-w-[35rem]" aria-label={label}>
+        <thead>
+          <tr>
+            {headings.map((heading) => (
+              <th key={heading} scope="col">
+                {heading}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {snapshot.lines.map((line, index) => {
+            const lineAmounts = amounts.lines[index];
+            return (
+              <tr key={line.id ?? index}>
+                <th
+                  scope="row"
+                  className="whitespace-normal [overflow-wrap:anywhere]"
+                >
+                  {line.articleName ?? line.description}
+                  {line.salesDescription && (
+                    <p className="whitespace-pre-wrap font-normal">
+                      {line.salesDescription}
+                    </p>
+                  )}
+                  <SalesQuantityBasis
+                    snapshot={line.unitSnapshot}
+                    locale={locale}
+                  />
+                </th>
+                <td>
+                  {displaySalesQuantity(line.quantity, locale)}{" "}
+                  {line.unitSnapshot?.unitCode ?? line.unit}
+                </td>
+                <td>
+                  {line.unitNet} {snapshot.currency}
+                </td>
+                <td>
+                  {displaySalesQuantity(
+                    String(line.taxBasisPoints / 100),
+                    locale,
+                  )}{" "}
+                  %
+                </td>
+                <td>
+                  {lineAmounts
+                    ? `${lineAmounts.net} ${snapshot.currency}`
+                    : "—"}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function OfferTotals({ offer, L }: { offer: OfferDetail; L: Localize }) {
+  const { totals } = offer.amounts;
+  return (
+    <dl
+      className="record-detail flex flex-wrap gap-4"
+      aria-label={L("Angebotssummen", "Offer totals")}
+    >
+      {(
+        [
+          ["net", L("Netto", "Net")],
+          ["tax", L("Steuer", "Tax")],
+          ["gross", L("Gesamtbetrag", "Gross total")],
+        ] as const
+      ).map(([field, label]) => (
+        <div key={field}>
+          <dt>{label}</dt>
+          <dd>
+            {totals[field]} {offer.snapshot.currency}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function OfferReadView({
+  offer,
+  base,
+  presentation,
+  onEdit,
+  onHistorical,
+  changed,
+  beforeOpenFull,
+}: {
+  offer: OfferDetail;
+  base: string;
+  presentation: Presentation;
+  onEdit?: () => void;
+  onHistorical?: (id: string) => void;
+  changed: () => void;
+  beforeOpenFull?: () => void;
+}) {
+  const { locale, project } = useWorkspace();
+  const { features, hrefOf } = useShell();
+  const { write } = useFinanceAccess();
+  const output = useSalesDocumentOutput(
+    "offer",
+    offer.status === "draft" ? undefined : offer.id,
+  );
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const search = params.toString();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const full = presentation === "detail";
+  const view = full ? salesOfferDetailStudioView : salesOfferQuickStudioView;
+  const standardLayout = full
+    ? salesOfferRecordStandardLayout
+    : salesOfferQuickStandardLayout;
+  const studio = useErpStudioLayout(
+    project.id,
+    features?.studioSalesWorkspaces === true,
+    view,
+    locale,
+    standardLayout,
+  );
+  const fallback = useMemo(
+    () => standardLayout(locale),
+    [standardLayout, locale],
+  );
+  const layout =
+    studio.layout && canUseSalesOfferRecordStudioLayout(studio.layout)
+      ? studio.layout
+      : fallback;
+  const access = {
+    view,
+    mode: "view" as const,
+    canRead: (field: { readPermission?: string }) =>
+      field.readPermission === "sales.read",
+    canReadComponent: (component: { permission?: string }) =>
+      component.permission === "sales.read",
+  };
+  const navigation = useStudioNavigation({
+    layout,
+    locale,
+    canOpen: (node) => studioNodeReachable(node, access),
+    syncUrl: full,
+  });
+
+  useEffect(() => {
+    if (full) heading.current?.focus();
+  }, [full, offer.id]);
+
+  const L: Localize = (de, en) => (locale === "de" ? de : en);
+  const recordHref = hrefOf("sales-record");
+  const resumed = !full || params.get(resumeOffers) === "1";
+  const href = (id: string, mode?: "edit") =>
+    offerRecordHref(recordHref, { id, mode, resume: resumed });
+  const editable = write && mayRevise(offer);
+  const editLabel =
+    offer.status === "draft"
+      ? L("Entwurf bearbeiten", "Edit draft")
+      : L("Neue Fassung erstellen", "Create revision");
+  const values = {
+    [salesOfferStudioFieldIds.reference]: offer.externalKey,
+    [salesOfferStudioFieldIds.customerName]: offer.snapshot.recipient.name,
+    [salesOfferStudioFieldIds.revision]: offer.revision,
+    [salesOfferStudioFieldIds.status]: (
+      <OfferStatus state={offer.status} locale={locale} />
+    ),
+    [salesOfferStudioFieldIds.validThrough]: (
+      <RecordDate value={offer.validThrough} locale={locale} />
+    ),
+    [salesOfferStudioFieldIds.currency]: offer.snapshot.currency,
+  };
+  const runtime = (
+    <StudioLayoutRuntime
+      {...access}
+      layout={layout}
+      locale={locale}
+      navigation={full ? navigation : undefined}
+      canWrite={() => false}
+      renderField={(node, field) => (
+        <dl className="record-detail min-w-0">
+          <div>
+            <dt>{node.label ?? field.label[locale]}</dt>
+            <dd className="[overflow-wrap:anywhere]">
+              {values[field.id as keyof typeof values] ?? "—"}
+            </dd>
+            {node.helpText && <p className="field-hint">{node.helpText}</p>}
+          </div>
+        </dl>
+      )}
+      renderComponent={(_node, component) => {
+        switch (component.id) {
+          case salesOfferRecordStudioComponentIds.overview:
+            return <OfferOverview offer={offer} L={L} locale={locale} />;
+          case salesOfferRecordStudioComponentIds.positions:
+            return <OfferPositions offer={offer} L={L} locale={locale} />;
+          case salesOfferRecordStudioComponentIds.totals:
+            return <OfferTotals offer={offer} L={L} />;
+          case salesOfferRecordStudioComponentIds.dispatchStatus:
+            return <SalesDocumentDispatchStatus output={output} />;
+          case salesOfferRecordStudioComponentIds.revisions:
+            return (
+              <ul
+                aria-label={L("Angebotsfassungen", "Offer revisions")}
+                className="work-stack min-w-0"
+              >
+                {offer.revisions.map(({ id, revision, status, createdAt }) => {
+                  const active = id === offer.id;
+                  const name = L(`Fassung ${revision}`, `Revision ${revision}`);
+                  return (
+                    <li key={id} className="flex flex-wrap items-center gap-2">
+                      {active ? (
+                        <span aria-current="true" className="font-semibold">
+                          {name}
+                        </span>
+                      ) : onHistorical ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => onHistorical(id)}
+                        >
+                          {name}
+                        </Button>
+                      ) : (
+                        <Button asChild variant="outline" size="sm">
+                          <AppLink href={href(id)}>{name}</AppLink>
+                        </Button>
+                      )}
+                      <OfferStatus state={status} locale={locale} />
+                      <RecordDate
+                        value={createdAt}
+                        locale={locale}
+                        timezone={project.timezone}
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
+            );
+          default:
+            return null;
+        }
+      }}
+    />
+  );
+  return (
+    <div
+      className="work-stack min-w-0"
+      data-testid={full ? "sales-offer-detail" : "sales-offer-quick"}
+    >
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <h2
+          tabIndex={full ? -1 : undefined}
+          ref={heading}
+          className="min-w-0 font-semibold [overflow-wrap:anywhere]"
+        >
+          {offer.externalKey}
+        </h2>
+        <span>
+          {L(`Fassung ${offer.revision}`, `Revision ${offer.revision}`)}
+        </span>
+        <OfferStatus state={offer.status} locale={locale} />
+      </div>
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        {!full && (
+          <Button asChild size="sm" variant="outline">
+            <AppLink href={href(offer.id)} onNavigate={beforeOpenFull}>
+              {L("Angebot öffnen", "Open offer")}
+            </AppLink>
+          </Button>
+        )}
+        {editable &&
+          (onEdit ? (
+            <Button type="button" size="sm" variant="outline" onClick={onEdit}>
+              {editLabel}
+            </Button>
+          ) : (
+            <Button asChild size="sm" variant="outline">
+              <AppLink href={href(offer.id, "edit")}>{editLabel}</AppLink>
+            </Button>
+          ))}
+        <OfferActions
+          key={`offer-actions:${offer.id}`}
+          base={base}
+          offer={offer}
+          changed={changed}
+        />
+        <SalesDocumentOutputActions
+          key={`offer-output:${offer.id}`}
+          output={output}
+          write={write}
+        />
+        <ErpStudioLayoutTools
+          projectId={project.id}
+          locale={locale}
+          viewKey={view.key}
+          returnTo={search ? `${pathname}?${search}` : pathname}
+          active={studio.active}
+        />
+        {full && studio.active && (
+          <StudioProfilePicker projectId={project.id} locale={locale} />
+        )}
+      </div>
+      {full ? (
+        <RecordWorkspace navigation={navigation.rail}>
+          {runtime}
+        </RecordWorkspace>
+      ) : (
+        runtime
+      )}
+    </div>
+  );
+}
+
+export function OfferDocument({
+  id,
+  workId,
+  presentation,
+  editing,
+  resume,
+  changed,
+  onSaved,
+  onCancel,
+  onEdit,
+  onHistorical,
+  beforeOpenFull,
+}: {
+  id?: string;
+  workId?: string;
+  presentation: Presentation;
+  editing?: boolean;
+  resume?: boolean;
+  changed?: () => void;
+  onSaved?: (id: string) => void;
+  onCancel?: () => void;
+  onEdit?: () => void;
+  onHistorical?: (id: string) => void;
+  beforeOpenFull?: () => void;
+}) {
+  const { project, locale, revision } = useWorkspace();
+  const { hrefOf } = useShell();
+  const { write } = useFinanceAccess();
+  const base = `${financePath(project.id)}/sales`;
+  const path = id ? `${base}/offers/${id}` : null;
+  const detail = useResource<OfferDetail>(path);
+  const offer = detail.path === path && !detail.loading ? detail.data : null;
+  const draftOpen = Boolean(editing && write);
+  const catalogPath = draftOpen ? `${base}/line-catalog` : null;
+  const catalog = useResource<OfferCatalog>(catalogPath);
+  const contextPath = draftOpen ? `${base}/context` : null;
+  const context = useResource<OfferContext>(contextPath);
+  const result = useRef<string>(null);
+  const lastRevision = useRef(revision);
+  useEffect(() => {
+    if (lastRevision.current === revision) return;
+    lastRevision.current = revision;
+    detail.refresh();
+  }, [revision, detail.refresh]);
+
+  const L: Localize = (de, en) => (locale === "de" ? de : en);
+  if (detail.error && detail.errorPath === path)
+    return <ResourceError error={detail.error} retry={detail.refresh} />;
+  if (id && !offer)
+    return <Loading label={L("Angebot wird geladen …", "Loading offer…")} />;
+
+  function refresh() {
+    detail.refresh();
+    changed?.();
+  }
+
+  if (draftOpen && workId) {
+    const source = offer ?? undefined;
+    const canEditRevision = !source || mayRevise(source);
+    const fullEditorHref = offerRecordHref(hrefOf("sales-record"), {
+      mode: source ? "edit" : "create",
+      id: source?.id,
+      ...(source ? {} : { workId }),
+      resume,
+    });
+    const quickEditorHref =
+      source && offerQuickHref(hrefOf("sales-offers"), source.id, true);
+    const editionLink =
+      presentation === "quick" ? fullEditorHref : quickEditorHref;
+    if (catalog.error && catalog.errorPath === catalogPath)
+      return <ResourceError error={catalog.error} retry={catalog.refresh} />;
+    if (context.error && context.errorPath === contextPath)
+      return <ResourceError error={context.error} retry={context.refresh} />;
+    if (
+      !catalog.data ||
+      catalog.path !== catalogPath ||
+      !context.data ||
+      context.path !== contextPath
+    )
+      return (
+        <Loading
+          label={L("Angebotseditor wird geladen …", "Loading offer editor…")}
+        />
+      );
+    return (
+      <div className="work-stack min-w-0" data-testid="sales-offer-editor">
+        {editionLink && (
+          <div>
+            <Button asChild type="button" size="sm" variant="outline">
+              <AppLink
+                href={editionLink}
+                onNavigate={
+                  presentation === "quick" ? beforeOpenFull : undefined
+                }
+              >
+                {presentation === "quick"
+                  ? L("Vollständigen Editor öffnen", "Open full editor")
+                  : L("Schnelleditor öffnen", "Open quick editor")}
+              </AppLink>
+            </Button>
+          </div>
+        )}
+        <OfferEditor
+          key={workId}
+          base={base}
+          sales={{
+            ...catalog.data,
+            contentLanguages: {
+              defaultLanguage: project.language,
+              languages: project.contentLanguages ?? [project.language],
+            },
+          }}
+          context={context.data}
+          offer={source}
+          workId={workId}
+          workHref={fullEditorHref}
+          readOnly={!canEditRevision}
+          managed={{
+            presentation,
+            preserveDraftOnHref: editionLink || undefined,
+          }}
+          save={async (body) => {
+            const saved = await post<{ id: string }>(`${base}/offers`, body);
+            result.current = saved.id;
+          }}
+          onComplete={() => {
+            if (result.current) onSaved?.(result.current);
+            else onCancel?.();
+          }}
+          onCancel={onCancel}
+        />
+      </div>
+    );
+  }
+  if (!offer)
+    return (
+      <Alert>
+        {L(
+          "Dieses Angebot ist für dich nicht verfügbar.",
+          "This offer is unavailable to you.",
+        )}
+      </Alert>
+    );
+  return (
+    <OfferReadView
+      key={offer.id}
+      offer={offer}
+      base={base}
+      presentation={presentation}
+      changed={refresh}
+      onEdit={onEdit}
+      onHistorical={onHistorical}
+      beforeOpenFull={beforeOpenFull}
+    />
+  );
+}
+
+export function SalesOfferDetailRoute({
+  id,
+  workId,
+  editing,
+  resume,
+  customerSalesReturn,
+  allowed,
+}: {
+  id?: string;
+  workId?: string;
+  editing?: boolean;
+  resume?: boolean;
+  customerSalesReturn?: string;
+  allowed: boolean;
+}) {
+  const { locale, identity, project } = useWorkspace();
+  const { hrefOf } = useShell();
+  const router = useRouter();
+  const [generatedWork] = useState(() => crypto.randomUUID());
+  const editorId = id ?? workId ?? generatedWork;
+  const L: Localize = (de, en) => (locale === "de" ? de : en);
+  const offersHref = hrefOf("sales-offers");
+  const back = resume
+    ? id
+      ? offerQuickHref(offersHref, id)
+      : `${offersHref}?${resumeOffers}=1`
+    : offersHref;
+  const record = (id: string) =>
+    offerRecordHref(hrefOf("sales-record"), { id, resume });
+  return (
+    <div className="support-page">
+      <PageHead
+        title={id ? L("Angebot", "Offer") : L("Neues Angebot", "New offer")}
+        description=""
+      >
+        <BackToCustomerSales href={customerSalesReturn} locale={locale} />
+        <Button asChild size="sm" variant="outline">
+          <AppLink href={back}>
+            {L("Zurück zu Angeboten", "Back to offers")}
+          </AppLink>
+        </Button>
+      </PageHead>
+      {allowed ? (
+        <>
+          <SalesWorkTabs
+            activeKey={
+              editing ? `offer:${id ? "edit" : "new"}:${editorId}` : undefined
+            }
+            fallbackHref={back}
+          />
+          <OfferDocument
+            key={`${identity.user.id}:${project.workspaceId}:${project.id}:${editorId}`}
+            id={id}
+            workId={editorId}
+            presentation="detail"
+            editing={editing}
+            resume={resume}
+            onSaved={(saved) => router.replace(record(saved))}
+            onCancel={() => router.replace(id ? record(id) : back)}
+          />
+        </>
+      ) : (
+        <Alert>
+          {L(
+            "Dieses Angebot ist für dich nicht verfügbar.",
+            "This offer is unavailable to you.",
+          )}
+        </Alert>
+      )}
+    </div>
+  );
+}

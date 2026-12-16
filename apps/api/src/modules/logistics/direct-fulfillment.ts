@@ -12,11 +12,16 @@ import {
   dispatchDirectFulfillment,
   cancelDirectFulfillment,
   type DirectFulfillmentSummary,
+  type DirectSalesRequestContext,
 } from "../../../../../packages/schemas/src/direct-fulfillment.ts";
-import { assertModuleEnabled } from "../../platform/modules/enforcement.ts";
+import {
+  assertModuleEnabled,
+  enabledModules,
+} from "../../platform/modules/enforcement.ts";
 import { audit, DomainError, hash } from "../../shared.ts";
 import { assertProductOperation } from "../inventory/contract.ts";
 import {
+  hasSalesProcurementHandoffs,
   listDirectPurchaseCandidates,
   previewDirectPurchase,
   quoteDirectPurchase,
@@ -26,6 +31,7 @@ import {
   assertDirectOrderPartnerMayCommit,
   claimDirectOrder,
   completeDirectOrder,
+  readDirectOrderRequest,
   releaseDirectOrder,
 } from "../sales/contract.ts";
 import { createSupplierDispatch } from "./direct-dispatch.ts";
@@ -112,6 +118,22 @@ export async function salesFulfillment(
   scope: Scope,
   salesOrderId: string,
 ) {
+  const context = await readDirectOrderRequest(tx, scope, salesOrderId);
+  let requestContext = context;
+  if (context.canRequest) {
+    const active = await enabledModules(tx, scope);
+    const blockReason: DirectSalesRequestContext["blockReason"] = ![
+      "inventory",
+      "purchasing",
+      "logistics",
+    ].every((id) => active.has(id))
+      ? "module_unavailable"
+      : (await hasSalesProcurementHandoffs(tx, scope, salesOrderId))
+        ? "procurement_handoff"
+        : null;
+    if (blockReason)
+      requestContext = { ...context, canRequest: false, blockReason };
+  }
   const base = { ...tenant(scope), salesOrderId };
   const row =
     (await tx.logisticsDirectFulfillment.findFirst({
@@ -121,7 +143,10 @@ export async function salesFulfillment(
       where: base,
       orderBy: [...history],
     }));
-  return { fulfillment: row ? await summary(tx, scope, row) : null };
+  return {
+    fulfillment: row ? await summary(tx, scope, row) : null,
+    requestContext,
+  };
 }
 
 export async function directQueue(
@@ -182,14 +207,15 @@ export async function submitDirectFulfillment(
     verifyReplay(existing.requestHash, requestHash);
     return { fulfillment: await summary(tx, scope, existing) };
   }
+  if (await hasSalesProcurementHandoffs(tx, scope, salesOrderId))
+    throw new DomainError("ORDER_PROCUREMENT_ALREADY_REFERENCED", 409);
   const claimed = await claimDirectOrder(
     tx,
     scope,
     salesOrderId,
     input.expectedVersion,
+    input.address,
   );
-  if (input.address.country !== claimed.country)
-    throw new DomainError("SHIPMENT_DESTINATION_MISMATCH", 409);
   const lines = directOrderLines.parse(claimed.lines);
   const row = await tx.logisticsDirectFulfillment.create({
     data: {
@@ -199,7 +225,7 @@ export async function submitDirectFulfillment(
       requestId: input.requestId,
       requestHash,
       country: claimed.country,
-      address: json(input.address),
+      address: json(claimed.address ?? input.address),
       lines: json(lines),
     },
   });
@@ -404,7 +430,9 @@ export async function dispatchDirectFulfillmentOrder(
     occurredAt.slice(0, 10),
   );
   const { shipmentId } = await createSupplierDispatch(tx, scope, {
-    ...delivery,
+    deliveryId: delivery.deliveryId,
+    companyId: delivery.companyId,
+    lines: delivery.shipmentLines,
     requestId: id,
     carrier: input.carrier,
     service: input.service,

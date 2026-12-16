@@ -19,10 +19,17 @@ import {
   liveSending,
   verifiedEmailConnection,
 } from "./connection.ts";
+import { mailboxOwner } from "./ownership.ts";
+import {
+  resolveEmailSourceAttachment,
+  retainedEmailSourceAttachment,
+  type EmailSourceAttachment,
+} from "./source-attachment.ts";
 import {
   classifySendError,
   mailFactories,
   MailSendError,
+  type EmailAttachment,
 } from "./transport.ts";
 
 // Outbound e-mail (WP4.7). One `email_messages` row per message, sent by
@@ -75,11 +82,22 @@ export async function queueEmail(
   tx: DbTx,
   scope: Scope,
   raw: unknown,
-  options: { replyingAsPerson?: boolean } = {},
+  options: {
+    replyingAsPerson?: boolean;
+    sourceAttachment?: EmailSourceAttachment;
+  } = {},
 ) {
   if (!emailEnabled()) throw new DomainError("NOT_FOUND", 404);
   const input = outgoingEmail.parse(raw);
   await assertModuleEnabled(tx, scope, input.moduleId);
+  const sourceAttachment = options.sourceAttachment
+    ? retainedEmailSourceAttachment.parse({
+        ...options.sourceAttachment,
+        actorId: scope.userId,
+      })
+    : undefined;
+  if (sourceAttachment && !input.connectionId)
+    throw new DomainError("EMAIL_SOURCE_MAILBOX_REQUIRED", 409);
   // RFC 3834: automatic mail (auto-replies, lists, bounces) is never
   // answered, or two auto-responders mail each other forever.
   if (input.inReplyTo && !options.replyingAsPerson) {
@@ -98,6 +116,7 @@ export async function queueEmail(
   }
   const row = await create(tx, scope, EMAIL_KIND, {
     ...input,
+    ...(sourceAttachment && { sourceAttachment }),
     status: "queued",
     attempts: 0,
     createdAt: new Date().toISOString(),
@@ -133,13 +152,29 @@ export async function sendQueuedEmail(scope: Scope, messageId: string) {
       // The shared queue does not own the business permission: the persisted
       // sender module must still be entitled before any new SMTP transmission.
       try {
-        if (typeof d.moduleId !== "string") throw new DomainError("MODULE_NOT_FOUND", 404);
+        if (typeof d.moduleId !== "string")
+          throw new DomainError("MODULE_NOT_FOUND", 404);
         await assertModuleEnabled(tx, scope, d.moduleId);
       } catch (error) {
-        if (!(error instanceof DomainError) || ![403, 404, 409].includes(error.status)) throw error;
-        await audit(tx, scope, "email.module_blocked", row.id, { moduleId: String(d.moduleId ?? ""), reason: error.code });
+        if (
+          !(error instanceof DomainError) ||
+          ![403, 404, 409].includes(error.status)
+        )
+          throw error;
+        await audit(tx, scope, "email.module_blocked", row.id, {
+          moduleId: String(d.moduleId ?? ""),
+          reason: error.code,
+        });
         return finish({ status: "failed", code: error.code });
       }
+      if (
+        d.sourceAttachment !== undefined &&
+        typeof d.connectionId !== "string"
+      )
+        return finish({
+          status: "failed",
+          code: "EMAIL_SOURCE_MAILBOX_REQUIRED",
+        });
       const connection = await verifiedEmailConnection(
         tx,
         scope,
@@ -147,6 +182,27 @@ export async function sendQueuedEmail(scope: Scope, messageId: string) {
       );
       if (!connection)
         return finish({ status: "failed", code: "EMAIL_NOT_CONNECTED" });
+      let attachment: EmailAttachment | undefined;
+      if (d.sourceAttachment !== undefined) {
+        try {
+          const owner = mailboxOwner(data(connection));
+          if (owner && owner !== d.moduleId)
+            throw new DomainError("EMAIL_MAILBOX_OWNED", 409);
+          attachment = await resolveEmailSourceAttachment(
+            tx,
+            scope,
+            d.moduleId,
+            d.sourceAttachment,
+          );
+        } catch (error) {
+          if (!(error instanceof DomainError)) throw error;
+          await audit(tx, scope, "email.attachment_blocked", row.id, {
+            moduleId: d.moduleId,
+            reason: error.code,
+          });
+          return finish({ status: "failed", code: error.code });
+        }
+      }
       const account = accountOf(data(connection));
       const mail = {
         from: {
@@ -163,6 +219,7 @@ export async function sendQueuedEmail(scope: Scope, messageId: string) {
         },
         ...(d.inReplyTo ? { inReplyTo: d.inReplyTo as string } : {}),
         ...(d.references ? { references: d.references as string[] } : {}),
+        ...(attachment && { attachment }),
       };
       // Outside live mode: what would have gone out, delivered nowhere.
       if (!liveSending())
@@ -195,11 +252,13 @@ export async function sendQueuedEmail(scope: Scope, messageId: string) {
   let retry = false;
   try {
     const result = await transport.send(prepared.mail);
+    const accepted = result.accepted.length;
     outcome = {
-      status: "sent",
-      accepted: result.accepted.length,
+      accepted,
       rejected: result.rejected.length,
-      sentAt: new Date().toISOString(),
+      ...(accepted
+        ? { status: "sent", sentAt: new Date().toISOString() }
+        : { status: "rejected", code: "SMTP_NO_RECIPIENT_ACCEPTED" }),
     };
   } catch (error) {
     const kind = classifySendError(error);

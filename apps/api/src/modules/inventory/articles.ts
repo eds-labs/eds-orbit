@@ -11,6 +11,7 @@ import {
   masterWrite,
 } from "./article-master.ts";
 import { articleOperations } from "./article-policy.ts";
+import { withPhysicalStockBalance } from "./service.ts";
 import {
   planLocalizedContent,
   readArticleContent,
@@ -94,7 +95,13 @@ export async function articleDetails(tx: DbTx, scope: Scope, id: string) {
   const where = { ...scopeFilter(scope), articleId: id };
   const positions = await tx.financeStockItem.findMany({
     where,
-    select: { id: true, location: true, onHand: true, reserved: true },
+    select: {
+      id: true,
+      location: true,
+      onHand: true,
+      reserved: true,
+      inspectionOnHand: true,
+    },
     orderBy: [{ location: "asc" }, { id: "asc" }],
   });
   const assignments = await tx.inventoryArticleCategory.findMany({
@@ -156,7 +163,7 @@ export async function articleDetails(tx: DbTx, scope: Scope, id: string) {
     categoryIds,
     primaryCategoryId,
     positions: positions.map((position) => ({
-      ...position,
+      ...withPhysicalStockBalance(position),
       available: position.onHand - position.reserved,
     })),
   };

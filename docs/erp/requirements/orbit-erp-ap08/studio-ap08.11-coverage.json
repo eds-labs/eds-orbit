@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.11",
+  "module": "sales",
+  "flag": "ORBIT_STUDIO_SALES_WORKSPACES",
+  "views": [
+    {
+      "viewKey": "sales.order.detail",
+      "modes": ["view", "create", "edit"],
+      "layoutVersion": 2,
+      "standardLayout": "Order record with Reservations in view mode"
+    },
+    {
+      "viewKey": "sales.order.quick",
+      "modes": ["view", "edit"],
+      "layoutVersion": 2,
+      "standardLayout": "Order Quick view with a Reservations tab in view mode"
+    }
+  ],
+  "bindings": [
+    {
+      "id": "sales.order.reservations",
+      "status": "native",
+      "modes": ["view"],
+      "requiredPermissions": ["sales.read", "inventory.read"],
+      "license": "module:inventory",
+      "preview": "synthetic",
+      "source": "Order-local scoped projection of outstanding, currently held and delivery-consumed amounts in the commercial unit. The Inventory projection supplies the stock positions, locations, base units and pinned Set component quantities.",
+      "fallback": "Native Reservations disclosure outside the configured layout when no unconditional placement exists."
+    },
+    {
+      "id": "orderReservationBooking",
+      "status": "protected",
+      "requiredPermissions": ["sales.write", "inventory.write"],
+      "source": "Native Manage reservations dialog in the order header. Submits the target, reviewed inventory version and one immutable request identity. Inventory books only the difference and the dialog shows the persisted receipt."
+    },
+    {
+      "id": "orderReservationRecovery",
+      "status": "protected",
+      "requiredPermissions": ["sales.write", "inventory.write"],
+      "source": "Native request lookup and exact retry. An unresolved booking keeps its identity in the scoped Sales workspace memory across Quick and full record presentation."
+    }
+  ],
+  "compatibility": {
+    "existingOrderViews": "The existing IDs and draft layouts keep their original meaning. Publications and project profiles affect placement only.",
+    "nativeAndProfiles": "Authorized stock disclosure and native editing work without Studio Designer or with the Studio flag off. The order-local stock breakdown is a registered read projection without separate preferences."
+  },
+  "tests": [
+    "packages/studio/src/sales-order-record.test.ts",
+    "apps/web/tests/ap08-order-reservation.spec.ts"
+  ]
+}

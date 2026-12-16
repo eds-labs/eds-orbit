@@ -12,6 +12,12 @@ export const logisticsModule: ServerModule = {
     "FinanceShipment",
     "FinanceTrackingEvent",
     "FinanceReturnCase",
+    "LogisticsReturnLine",
+    "LogisticsReturnReceipt",
+    "LogisticsReturnReceiptLine",
+    "LogisticsReturnDisposition",
+    "LogisticsReturnDispositionLine",
+    "LogisticsReturnReplacement",
     "LogisticsDirectFulfillment",
   ],
 };

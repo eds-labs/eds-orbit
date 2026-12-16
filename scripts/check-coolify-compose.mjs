@@ -15,6 +15,12 @@ const generatedEnvironment = {
   SERVICE_BASE64_32_PUBLISHERINSTANCE: "p".repeat(32),
   SERVICE_URL_WEB: "https://orbit.example.invalid",
 };
+const salesRolloutFlags = [
+  "ORBIT_REPRESENTATIVES",
+  "ORBIT_SALES_DELIVERY_FOLLOWUP",
+  "ORBIT_STUDIO_SALES_WORKSPACES",
+  "ORBIT_STUDIO_RETURNS",
+];
 const composeEnvironment = {
   ...process.env,
   ...generatedEnvironment,
@@ -62,6 +68,7 @@ for (const key of [
   "ORBIT_PUBLIC_INGRESS",
   "ORBIT_SUPPORT",
   "ORBIT_FINANCE",
+  ...salesRolloutFlags,
   "ORBIT_WEBMAIL",
   "ORBIT_WORK",
   "ORBIT_WORK_PM",
@@ -197,6 +204,7 @@ for (const name of apiLike)
     "ORBIT_PUBLIC_INGRESS",
     "ORBIT_SUPPORT",
     "ORBIT_FINANCE",
+    ...salesRolloutFlags,
     "ORBIT_WEBMAIL",
     "ORBIT_WORK",
     "ORBIT_WORK_PM",
@@ -258,6 +266,7 @@ const flagged = JSON.parse(
         ORBIT_PUBLIC_INGRESS: "true",
         ORBIT_SUPPORT: "true",
         ORBIT_FINANCE: "true",
+        ...Object.fromEntries(salesRolloutFlags.map((flag) => [flag, "true"])),
         ORBIT_WEBMAIL: "true",
         ORBIT_WORK: "true",
         ORBIT_WORK_PM: "true",
@@ -300,6 +309,7 @@ for (const name of apiLike)
     "ORBIT_PUBLIC_INGRESS",
     "ORBIT_SUPPORT",
     "ORBIT_FINANCE",
+    ...salesRolloutFlags,
     "ORBIT_WEBMAIL",
     "ORBIT_WORK",
     "ORBIT_ISSUES",

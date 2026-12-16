@@ -5,11 +5,15 @@ export {
   listItems,
   itemReference,
   reservationReplay,
+  reservationStockPositions,
+  readReservationReceipt,
+  reservationReceiptKeys,
   applyStockDelta,
   assertOfferReferences,
   offerCatalog,
-  receiveCommittedReturn,
+  offerCatalog as salesOfferCatalog,
 } from "./service.ts";
+export { resolveSalesUnitSnapshot } from "./sales-units.ts";
 export { active } from "./gate.ts";
 export {
   offerArticleTextDefaults,
@@ -45,3 +49,9 @@ export {
 } from "./purchase-returns.ts";
 
 export { postCommittedReplacementReceipt } from "./purchase-replacements.ts";
+export {
+  assertCustomerReturnStockAuthority,
+  canBookCustomerReturnStock,
+  postCustomerReturnInspectionReceipt,
+  postCustomerReturnStockDisposition,
+} from "./customer-returns.ts";

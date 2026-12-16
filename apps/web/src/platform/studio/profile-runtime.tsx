@@ -168,7 +168,7 @@ export function StudioProfilePicker({
           },
         )
         .finally(() => setPending(false));
-    });
+    }, "in-place");
   }
 
   return (

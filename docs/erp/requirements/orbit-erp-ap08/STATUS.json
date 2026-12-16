@@ -1,0 +1,387 @@
+{
+  "schema_version": 1,
+  "package": "orbit-erp-ap08",
+  "baseline_sha": "799b5db33c5faaab2be438f1d12993ca8eecf4a7",
+  "updated_at": "2026-12-16T06:50:25+01:00",
+  "current_task": "AP08.38",
+  "overall_status": "BLOCKED",
+  "tasks": [
+    {
+      "id": "AP08.00",
+      "status": "DONE",
+      "implementation_commit": "17097564d666acdebbd0d4d2d6ef57dd96684c31",
+      "evidence_file": "evidence/AP08.00.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-11T15:10:33+01:00"
+    },
+    {
+      "id": "AP08.01",
+      "status": "DONE",
+      "implementation_commit": "baebf1b8178d1b6b913845cd762d79b6d4236fdc",
+      "evidence_file": "evidence/AP08.01.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-11T17:35:08+01:00"
+    },
+    {
+      "id": "AP08.02",
+      "status": "DONE",
+      "implementation_commit": "1c04ff50fc5ff79381f3a2782c655e47df079aa5",
+      "evidence_file": "evidence/AP08.02.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-11T18:12:05+01:00"
+    },
+    {
+      "id": "AP08.03",
+      "status": "DONE",
+      "implementation_commit": "2bda28c76a0a4cd512a5eab3688c7b13c031e6b5",
+      "evidence_file": "evidence/AP08.03.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-11T18:29:10+01:00"
+    },
+    {
+      "id": "AP08.04",
+      "status": "DONE",
+      "implementation_commit": "970fca654e3acfbbdeeb554f04f63c2978728da5",
+      "evidence_file": "evidence/AP08.04.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-11T19:02:36+01:00"
+    },
+    {
+      "id": "AP08.05",
+      "status": "DONE",
+      "implementation_commit": "8d993a4e280655a72351daa24972dde39f75e11f",
+      "evidence_file": "evidence/AP08.05.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-11T19:32:59+01:00"
+    },
+    {
+      "id": "AP08.06",
+      "status": "DONE",
+      "implementation_commit": "26883ae995e9a030bcc284fb07fe1130f2c8433c",
+      "evidence_file": "evidence/AP08.06.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-12T09:07:12+01:00"
+    },
+    {
+      "id": "AP08.07",
+      "status": "DONE",
+      "implementation_commit": "04317939d132d7cb09b3cd91ff17ff1660c99026",
+      "evidence_file": "evidence/AP08.07.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-12T09:30:04+01:00"
+    },
+    {
+      "id": "AP08.08",
+      "status": "DONE",
+      "implementation_commit": "921343e9d62099b4510fc5c1a227d7457f410904",
+      "evidence_file": "evidence/AP08.08.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-12T10:49:00+01:00"
+    },
+    {
+      "id": "AP08.09",
+      "status": "DONE",
+      "implementation_commit": "fac476932ef54ed647e88625f458bb88be08e298",
+      "evidence_file": "evidence/AP08.09.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-12T11:15:42+01:00"
+    },
+    {
+      "id": "AP08.10",
+      "status": "DONE",
+      "implementation_commit": "d78e34bf7ed1969735ec09a1ca785769fb37fcd5",
+      "evidence_file": "evidence/AP08.10.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-12T11:33:55+01:00"
+    },
+    {
+      "id": "AP08.11",
+      "status": "DONE",
+      "implementation_commit": "e3cfda6aea5bd72fa27d6f8a893ea948572c28e7",
+      "evidence_file": "evidence/AP08.11.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-12T11:51:02+01:00"
+    },
+    {
+      "id": "AP08.12",
+      "status": "DONE",
+      "implementation_commit": "3fc88379a49ffc97a1ec5dd4fae281ef288728a1",
+      "evidence_file": "evidence/AP08.12.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-12T12:17:19+01:00"
+    },
+    {
+      "id": "AP08.13",
+      "status": "DONE",
+      "implementation_commit": "0bc921c1b7d46f81bf584e3a60072412d9046989",
+      "evidence_file": "evidence/AP08.13.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-12T12:31:07+01:00"
+    },
+    {
+      "id": "AP08.14",
+      "status": "DONE",
+      "implementation_commit": "83473f499b87fe7406bf23edc225a4f2965cba58",
+      "evidence_file": "evidence/AP08.14.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-12T12:50:05+01:00"
+    },
+    {
+      "id": "AP08.15",
+      "status": "DONE",
+      "implementation_commit": "29705d1c6399996f799a73922967af249964c2bc",
+      "evidence_file": "evidence/AP08.15.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-12T13:02:31+01:00"
+    },
+    {
+      "id": "AP08.16",
+      "status": "DONE",
+      "implementation_commit": "a2222f0ecd3318d8b42ddedb08599694aa14cd8f",
+      "evidence_file": "evidence/AP08.16.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-12T13:13:51+01:00"
+    },
+    {
+      "id": "AP08.17",
+      "status": "DONE",
+      "implementation_commit": "d94c11708b785cffd5dd47faaa0f8d2a14504a7a",
+      "evidence_file": "evidence/AP08.17.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-12T13:23:57+01:00"
+    },
+    {
+      "id": "AP08.18",
+      "status": "DONE",
+      "implementation_commit": "29b63854fd7d8f5ff14a4e7eaf25d8baade29978",
+      "evidence_file": "evidence/AP08.18.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-12T13:31:55+01:00"
+    },
+    {
+      "id": "AP08.19",
+      "status": "DONE",
+      "implementation_commit": "2c13cb6130ed77f07ea265ff774015d04cbf3bfe",
+      "evidence_file": "evidence/AP08.19.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-12T13:41:43+01:00"
+    },
+    {
+      "id": "AP08.20",
+      "status": "DONE",
+      "implementation_commit": "05fbc1f903dd91a868a0efecace1b8146ee26298",
+      "evidence_file": "evidence/AP08.20.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-12T13:51:24+01:00"
+    },
+    {
+      "id": "AP08.21",
+      "status": "DONE",
+      "implementation_commit": "b07d458c303c2840b36255c1c17f984993d2991c",
+      "evidence_file": "evidence/AP08.21.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-12T14:55:23+01:00"
+    },
+    {
+      "id": "AP08.21a",
+      "status": "DONE",
+      "implementation_commit": "1b24db5eeca5f27f4d1f01d1067b679c1e8324a4",
+      "evidence_file": "evidence/AP08.21a.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-12T15:07:21+01:00"
+    },
+    {
+      "id": "AP08.22",
+      "status": "DONE",
+      "implementation_commit": "08f14fbbedfdc91e9fdfaa8e511a8991ad520d35",
+      "evidence_file": "evidence/AP08.22.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-12T15:24:41+01:00"
+    },
+    {
+      "id": "AP08.23",
+      "status": "DONE",
+      "implementation_commit": "93266ed4ee82d9db142b2d0ee793ab3856d26c83",
+      "evidence_file": "evidence/AP08.23.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-14T16:06:36+01:00"
+    },
+    {
+      "id": "AP08.24",
+      "status": "DONE",
+      "implementation_commit": "3acee09fe9089c7c130b562b2bf0f6b5551389f4",
+      "evidence_file": "evidence/AP08.24.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-14T16:31:35+01:00"
+    },
+    {
+      "id": "AP08.25",
+      "status": "DONE",
+      "implementation_commit": "9b54a7caeb01e5fe0c8b2c37637dd1c91d7d4791",
+      "evidence_file": "evidence/AP08.25.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-12T17:11:19+01:00"
+    },
+    {
+      "id": "AP08.26",
+      "status": "DONE",
+      "implementation_commit": "a54dc935e568cabd6024f1075d11f61374b106bd",
+      "evidence_file": "evidence/AP08.26.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-12T18:43:34+01:00"
+    },
+    {
+      "id": "AP08.27",
+      "status": "DONE",
+      "implementation_commit": "8847abc9b1d49d0bfbdadf8436d7b1a9eb85595b",
+      "evidence_file": "evidence/AP08.27.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-12T21:03:54+01:00"
+    },
+    {
+      "id": "AP08.28",
+      "status": "DONE",
+      "implementation_commit": "c1cd36af208cc83007504729ac061569dc5e1c77",
+      "evidence_file": "evidence/AP08.28.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-12T22:21:50+01:00"
+    },
+    {
+      "id": "AP08.29",
+      "status": "DONE",
+      "implementation_commit": "269aa509bd42a15797ee4a495286f6eda86c0824",
+      "evidence_file": "evidence/AP08.29.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-12T22:53:23+01:00"
+    },
+    {
+      "id": "AP08.30",
+      "status": "DONE",
+      "implementation_commit": "dc28e3ac97d2ef4d1be324d9de4d2783eeab1eeb",
+      "evidence_file": "evidence/AP08.30.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-13T10:48:24+01:00"
+    },
+    {
+      "id": "AP08.31",
+      "status": "DONE",
+      "implementation_commit": "4a1684dbcc26b3d8cb68ec34de409dc61c63c346",
+      "evidence_file": "evidence/AP08.31.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-13T12:36:58+01:00"
+    },
+    {
+      "id": "AP08.32",
+      "status": "DONE",
+      "implementation_commit": "9538758841e3debd487bd7f59556bee321fbe252",
+      "evidence_file": "evidence/AP08.32.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-13T13:13:02+01:00"
+    },
+    {
+      "id": "AP08.33",
+      "status": "DONE",
+      "implementation_commit": "4615741340e9e7fcbbf58ef71f6e4531f04c4d01",
+      "evidence_file": "evidence/AP08.33.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-14T17:18:14+01:00"
+    },
+    {
+      "id": "AP08.34",
+      "status": "DONE",
+      "implementation_commit": "ddf575c810a69f8856c33f773b105ab968567d5d",
+      "evidence_file": "evidence/AP08.34.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-14T17:43:25+01:00"
+    },
+    {
+      "id": "AP08.35",
+      "status": "DONE",
+      "implementation_commit": "cf025e323c8238834e5175222bac3132e5d9cb0d",
+      "evidence_file": "evidence/AP08.35.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-14T18:08:00+01:00"
+    },
+    {
+      "id": "AP08.36",
+      "status": "DONE",
+      "implementation_commit": "7ce297af0c9cabfcda82fe419be76f492778d762",
+      "evidence_file": "evidence/AP08.36.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-13T16:11:16+01:00"
+    },
+    {
+      "id": "AP08.37",
+      "status": "DONE",
+      "implementation_commit": "74f4f97f224c496098f69991f38b980e45337d6b",
+      "evidence_file": "evidence/AP08.37.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-15T22:42:14+01:00"
+    },
+    {
+      "id": "AP08.38",
+      "status": "BLOCKED",
+      "implementation_commit": null,
+      "evidence_file": "evidence/AP08.38.md",
+      "blocker": "Am 16.12.2026 auf Marios Entscheidung zurückgestellt. Aus AP06 fehlt ein freigegebener versionierter Vertrag für autorisierte Quelle, Konto und Pilotkanal, externe Bestell-ID und Revision sowie belastbare Kunden- und Artikelzuordnungen.",
+      "reviewed_at": "2026-12-16T05:54:23+01:00"
+    },
+    {
+      "id": "AP08.39",
+      "status": "BLOCKED",
+      "implementation_commit": null,
+      "evidence_file": "evidence/AP08.39.md",
+      "blocker": "Am 16.12.2026 auf Marios Entscheidung zurückgestellt. AP08.38 ist blockiert. Aus AP06 fehlt zudem der freigegebene versionierte Vertrag für Reservierungsautorität, begrenztes kanalübergreifendes Offline-Budget, Ablauf/Verbrauch und Wiederabgleich nach Verbindungsabbruch.",
+      "reviewed_at": "2026-12-16T06:50:25+01:00"
+    },
+    {
+      "id": "AP08.40",
+      "status": "DONE",
+      "implementation_commit": "26d3cb26291edf90941334d8501192d434dee84d",
+      "evidence_file": "evidence/AP08.40.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-14T15:14:32+01:00"
+    },
+    {
+      "id": "AP08.41",
+      "status": "DONE",
+      "implementation_commit": "a3287e9775e3d6b29a55364b052bc6236cb7bd74",
+      "evidence_file": "evidence/AP08.41.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-14T12:53:05+01:00"
+    },
+    {
+      "id": "AP08.42",
+      "status": "DONE",
+      "implementation_commit": "f4dedea7804cbe40de808dadbf5474773b1ebdc2",
+      "evidence_file": "evidence/AP08.42.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-14T13:10:09+01:00"
+    },
+    {
+      "id": "AP08.43",
+      "status": "DONE",
+      "implementation_commit": "57cb06eed7307f2d001d60a8e463065e3eff14b6",
+      "evidence_file": "evidence/AP08.43.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-16T06:30:04+01:00"
+    },
+    {
+      "id": "AP08.44",
+      "status": "DONE",
+      "implementation_commit": "f5202b3ff40c4174def1b202f060dafe0b27e5a1",
+      "evidence_file": "evidence/AP08.44.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-16T06:43:58+01:00"
+    },
+    {
+      "id": "AP08.45",
+      "status": "DONE",
+      "implementation_commit": "e63074764abcdabe0d4ff06ecb8b3d53a6f96c35",
+      "evidence_file": "evidence/AP08.45.md",
+      "blocker": null,
+      "reviewed_at": "2026-12-14T18:47:34+01:00"
+    }
+  ],
+  "package_version": "2.0"
+}

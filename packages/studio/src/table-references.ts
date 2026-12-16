@@ -1,4 +1,12 @@
 import { supplierStudioTables } from "./purchasing-supplier.ts";
+import { salesOrderListTable } from "./sales-order-list.ts";
+import { salesOfferListTable } from "./sales-offer-list.ts";
+import { salesDeliveryListTable } from "./sales-deliveries.ts";
+import { salesBacklogTable } from "./sales-backlog.ts";
+import { salesCockpitTable } from "./sales-cockpit.ts";
+import { salesInvoiceListTable } from "./sales-invoices.ts";
+import { salesOrderConfirmationTable } from "./sales-order-confirmation.ts";
+import { logisticsReturnListTable } from "./logistics-returns.ts";
 import { customerListTable } from "./sales-customer.ts";
 import type { StudioText } from "./layout.ts";
 import {
@@ -1105,6 +1113,14 @@ export const studioTableDefinitions = [
   partnerListTable,
   ...partnerChildStudioTables,
   customerListTable,
+  salesOrderListTable,
+  salesOfferListTable,
+  salesOrderConfirmationTable,
+  salesDeliveryListTable,
+  salesBacklogTable,
+  salesCockpitTable,
+  salesInvoiceListTable,
+  logisticsReturnListTable,
   ...supplierStudioTables,
   articleStockTable,
   seoKeywordTable,

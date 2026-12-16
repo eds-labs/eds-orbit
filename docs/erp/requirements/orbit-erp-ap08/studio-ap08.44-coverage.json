@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.44",
+  "module": "sales",
+  "flag": "ORBIT_STUDIO_SALES_WORKSPACES",
+  "profileFlag": "ORBIT_STUDIO_PROFILES",
+  "views": [
+    {
+      "viewKey": "sales.order.quick",
+      "layoutType": "tabs",
+      "components": ["sales.order.milestone-billing"]
+    },
+    {
+      "viewKey": "sales.order.detail",
+      "layoutType": "tree",
+      "components": ["sales.order.milestone-billing"]
+    },
+    {
+      "viewKey": "sales.invoice.quick",
+      "layoutType": "tabs",
+      "components": ["sales.invoice.milestone-billing"]
+    },
+    {
+      "viewKey": "sales.invoice.detail",
+      "layoutType": "tree",
+      "components": ["sales.invoice.milestone-billing"]
+    }
+  ],
+  "bindings": [
+    {
+      "id": "sales.order.milestone-billing",
+      "status": "read-only",
+      "permission": "Sales read and the independent owning Work read contract",
+      "source": "Scoped milestone availability and accepted revision, net amount, service period and link status disclosed by Sales."
+    },
+    {
+      "id": "sales.invoice.milestone-billing",
+      "status": "read-only",
+      "permission": "Sales read and the independent owning Work read contract",
+      "source": "The native service invoice draft source as authorized by Sales. The component is restricted to create and edit modes."
+    },
+    {
+      "id": "salesMilestoneLinkAndIssue",
+      "status": "protected",
+      "permission": "Sales write, active synthetic pilot and owning Work read",
+      "source": "Native order header links an exact accepted revision, exposes the linked service proof invoice workflow and retains the native issue confirmation."
+    },
+    {
+      "id": "workMilestoneBillingAcceptance",
+      "status": "protected",
+      "permission": "Work commercial approval authority in the active synthetic pilot",
+      "source": "Native initiative milestone action obtains the actual commercial status and submits explicit acceptance or revocation. A checkpoint status change remains a separate action."
+    }
+  ],
+  "compatibility": {
+    "registry": "All existing view and section IDs remain. The optional components have synthetic preview metadata.",
+    "fallback": "Native Work and Sales actions remain available independently of Studio. The invoice editor keeps the source projection accessible when a published layout omits it."
+  },
+  "tests": [
+    "packages/studio/src/sales-milestone-billing.test.ts",
+    "apps/web/tests/ap08-milestone-billing.spec.ts"
+  ]
+}

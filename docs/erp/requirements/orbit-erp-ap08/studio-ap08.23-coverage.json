@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.23",
+  "module": "sales",
+  "flag": "ORBIT_STUDIO_SALES_WORKSPACES",
+  "profileFlag": "ORBIT_STUDIO_PROFILES",
+  "views": [
+    {
+      "viewKey": "sales.order.quick",
+      "layoutType": "tabs",
+      "modes": ["view"],
+      "components": ["sales.order.advance"]
+    },
+    {
+      "viewKey": "sales.order.detail",
+      "layoutType": "tree",
+      "modes": ["view"],
+      "components": ["sales.order.advance"]
+    }
+  ],
+  "bindings": [
+    {
+      "id": "sales.order.advance",
+      "status": "read-only",
+      "owner": "Sales",
+      "permission": "Scoped sales.read. Effective receipt and unapplied balance amounts require finance.read.",
+      "source": "Existing Sales Order record exposes the requested gross amount, effective confirmed amount, unapplied balance and delivery eligibility for the revision-bound F06 request."
+    },
+    {
+      "id": "sales.advance.request",
+      "status": "protected",
+      "owner": "Sales",
+      "permission": "sales.write and order request eligibility",
+      "source": "Native quick and detail action sends the current expected order version and the reviewed EUR amount."
+    },
+    {
+      "id": "finance.advance.receipts",
+      "status": "protected",
+      "owner": "Finance",
+      "permission": "finance.read for receipts and archived PDF; finance.write for confirmation, allocation, deallocation and reversal",
+      "source": "Native Finance dialog uses the scoped request and receipt endpoints. Earlier revisions are available to Finance for reading, deallocation and reversal. Confirmation and allocation require the current request. Source identity, journal effect, event idempotency and effective totals are authoritative server operations."
+    }
+  ],
+  "compatibility": {
+    "nativeFallback": "Both variants use the same permitted summary when Studio is unavailable. A published layout that omits the registered component exposes a native disclosure and keeps the protected native actions reachable.",
+    "scope": "The component and operations appear only when the authorized synthetic F06 projection is available. The list, draft editor, invoice layouts and Studio renderer contracts retain their existing fields."
+  },
+  "tests": [
+    "packages/studio/src/sales-order-record.test.ts",
+    "apps/web/tests/ap08-advances.spec.ts"
+  ]
+}

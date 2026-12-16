@@ -1,4 +1,5 @@
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
+import { readDeliveryPositionBindings } from "../sales/contract.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import type { RecallTrace } from "../../../../../packages/schemas/src/inventory-regulatory.ts";
 import {
@@ -13,6 +14,9 @@ import { moduleScope } from "../../platform/tenancy/module-roles.ts";
 import { DomainError } from "../../shared.ts";
 import { requireModule } from "./gate.ts";
 import { READ } from "./permissions.ts";
+
+import { wholeSalesQuantity } from "../../../../../packages/module-contracts/src/sales-quantities.ts";
+import { shipmentLineQuantity } from "../sales/contract.ts";
 
 const CAP = 300;
 async function authorized(tx: DbTx, scope: Scope) {
@@ -94,7 +98,7 @@ export async function productRecallTrace(
   const [delivered, assigned, returns, orders] = await Promise.all([
     tx.financeDelivery.findMany({
       where: { ...tenant, id: { in: deliveryIds } },
-      select: { id: true, orderId: true },
+      select: { id: true, orderId: true, lines: true },
     }),
     tx.financeSaleLine.findMany({ where: { ...tenant, id: { in: lineIds } } }),
     tx.financeReturnCase.findMany({
@@ -121,8 +125,10 @@ export async function productRecallTrace(
     select: { id: true, articleId: true },
   });
   const stockMap = new Map(stock.map(({ id, articleId }) => [id, articleId]));
-  const deliveryMap = new Map(
-    delivered.map(({ id, orderId }) => [id, orderId]),
+  const deliveryPositions = await readDeliveryPositionBindings(
+    tx,
+    scope,
+    delivered,
   );
   const lineMap = new Map(assigned.map((line) => [line.id, line]));
   const returnMap = new Map(returns.map((row) => [row.shipmentId, row]));
@@ -150,10 +156,10 @@ export async function productRecallTrace(
     );
   }
   for (const { record, positions } of shipmentsWithLines) {
-    const orderId = deliveryMap.get(record.deliveryId);
+    const boundLines = deliveryPositions.get(record.deliveryId);
     const affected = positions.flatMap(({ lineId, quantity }) => {
       const line = lineMap.get(lineId);
-      if (line && orderId && line.orderId === orderId)
+      if (line && line.orderId === boundLines?.get(lineId)?.orderId)
         return matches(line, quantity);
       unresolved++;
       return [];
@@ -179,7 +185,14 @@ export async function productRecallTrace(
       });
   }
   for (const line of reserved.slice(0, CAP)) {
-    const affected = matches(line, line.reserved);
+    const quantity = line.itemId
+      ? shipmentLineQuantity(line, line.reserved)
+      : wholeSalesQuantity(line.reserved);
+    if (quantity === null) {
+      unresolved++;
+      continue;
+    }
+    const affected = matches(line, quantity);
     const reference = orderKeys.get(line.orderId);
     if (affected.length && reference)
       items.push({

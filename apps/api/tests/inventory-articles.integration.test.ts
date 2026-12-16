@@ -5,6 +5,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { authDb, scoped } from "../../../packages/db/src/index.ts";
 import { makeAuth } from "../src/auth.ts";
 import { buildServer } from "../src/server.ts";
+import {
+  canBookCustomerReturnStock,
+  postCustomerReturnInspectionReceipt,
+  postCustomerReturnStockDisposition,
+  reservationStockPositions,
+} from "../src/modules/inventory/contract.ts";
 
 type Person = "owner" | "editor" | "viewer";
 type Article = {
@@ -226,6 +232,171 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(await result(call("GET", `/articles/${article.id}`))).toEqual(
         cleared,
       );
+    });
+
+    it("holds received returns outside availability and releases only authorized receipt components", async () => {
+      const article = await create("INSPECTION-100", {
+        location: "inspection-fixture",
+        activate: true,
+      });
+      const itemId = article.positions[0]!.id;
+      const actor = (who: Person = "owner", target = projectId) => ({
+        workspaceId,
+        projectId: target,
+        userId: users.get(who)!.id,
+        role: who,
+      });
+      const held = { originId: randomUUID(), itemId, quantity: 2 };
+      const other = { ...held, originId: randomUUID() };
+      const receive = (
+        value: typeof held,
+        who: Person = "owner",
+        target = projectId,
+      ) =>
+        scoped(workspaceId, target, (tx) =>
+          postCustomerReturnInspectionReceipt(tx, actor(who, target), value),
+        );
+      const move = (
+        value: Parameters<typeof postCustomerReturnStockDisposition>[2],
+        who: Person = "owner",
+      ) =>
+        scoped(workspaceId, projectId, (tx) =>
+          postCustomerReturnStockDisposition(tx, actor(who), value),
+        );
+      const balances = () =>
+        result<Article>(call("GET", `/articles/${article.id}`)).then(
+          (detail) => detail.positions[0],
+        );
+      await expect(
+        scoped(workspaceId, projectId, (tx) =>
+          canBookCustomerReturnStock(tx, actor("viewer")),
+        ),
+      ).resolves.toBe(false);
+      await expect(receive(held, "viewer")).rejects.toMatchObject({
+        status: 403,
+      });
+      await expect(receive(held, "owner", sibling)).rejects.toMatchObject({
+        status: 404,
+      });
+      await expect(receive(held, "owner", disabled)).rejects.toMatchObject({
+        status: 404,
+      });
+      const [receipt, replayed] = await Promise.all([receive(held), receive(held)]);
+      expect(replayed).toEqual(receipt);
+      expect(receipt).toMatchObject({
+        kind: "return_inspection_receipt",
+        delta: 0,
+        inspectionDelta: 2,
+      });
+      await expect(receive({ ...held, quantity: 1 })).rejects.toMatchObject({
+        code: "RETRY_CONFLICT",
+      });
+      expect(await balances()).toMatchObject({
+        onHand: 0,
+        available: 0,
+        inspectionOnHand: 2,
+        physicalOnHand: 2,
+      });
+      const archive = await call("POST", `/articles/${article.id}/lifecycle`, {
+        version: article.version,
+        target: "archived",
+      });
+      expect(archive.statusCode).toBe(409);
+      expect(archive.json()).toMatchObject({
+        error: { code: "ARTICLE_LIFECYCLE_IMPACT" },
+      });
+      const mode = await call("PATCH", `/articles/${article.id}`, {
+        version: article.version,
+        master: { stockMode: "none" },
+      });
+      expect(mode.statusCode).toBe(409);
+      expect(mode.json()).toMatchObject({
+        error: { code: "ARTICLE_STOCK_MODE_IN_USE" },
+      });
+      await result(
+        call("POST", `/items/${itemId}/movements`, {
+          externalKey: randomUUID(),
+          kind: "receipt",
+          delta: 4,
+          reason: "Synthetic saleable stock",
+        }),
+      );
+      await receive(other);
+      expect(await balances()).toMatchObject({
+        onHand: 4,
+        available: 4,
+        inspectionOnHand: 4,
+        physicalOnHand: 8,
+      });
+      expect(
+        await scoped(workspaceId, projectId, (tx) =>
+          reservationStockPositions(tx, actor(), [itemId]),
+        ),
+      ).toMatchObject({ positions: [{ onHand: 4, reserved: 0, available: 4 }] });
+
+      const restock = {
+        originId: randomUUID(),
+        receiptOriginId: held.originId,
+        itemId,
+        quantity: 1,
+        disposition: "restock",
+      } as const;
+      await expect(move(restock, "viewer")).rejects.toMatchObject({
+        status: 403,
+      });
+      await expect(
+        move({ ...restock, receiptOriginId: randomUUID() }),
+      ).rejects.toMatchObject({ code: "RETURN_INSPECTION_ORIGIN_INVALID" });
+      const released = await move(restock);
+      expect(await move(restock)).toEqual(released);
+      expect(released).toMatchObject({
+        kind: "return_inspection_restock",
+        delta: 1,
+        inspectionDelta: -1,
+      });
+      await expect(
+        move({ ...restock, originId: randomUUID(), quantity: 2 }),
+      ).rejects.toMatchObject({ code: "RETURN_INSPECTION_QUANTITY_EXCEEDED" });
+
+      const disposed = await move({
+        ...restock,
+        originId: randomUUID(),
+        disposition: "dispose",
+      });
+      expect(disposed).toMatchObject({
+        kind: "return_inspection_disposal",
+        delta: 0,
+        inspectionDelta: -1,
+      });
+      expect(await balances()).toMatchObject({
+        onHand: 5,
+        available: 5,
+        inspectionOnHand: 2,
+        physicalOnHand: 7,
+      });
+      expect(await result(call("GET", "/items"))).toMatchObject({
+        items: expect.arrayContaining([
+          expect.objectContaining({
+            id: itemId,
+            inspectionOnHand: 2,
+            physicalOnHand: 7,
+          }),
+        ]),
+      });
+      const movementPath = `/items/${itemId}/movements/${encodeURIComponent(receipt.externalKey)}`;
+      expect(await result(call("GET", movementPath))).toMatchObject({
+        movement: { id: receipt.id, delta: 0, inspectionDelta: 2 },
+      });
+      const forged = await call("POST", `/items/${itemId}/movements`, {
+        externalKey: "return-inspection:receipt:" + randomUUID(),
+        kind: "return",
+        delta: 1,
+        reason: "Attempt a manual inspection namespace booking",
+      });
+      expect(forged.statusCode).toBe(409);
+      expect(forged.json()).toMatchObject({
+        error: { code: "STOCK_MOVEMENT_KEY_RESERVED" },
+      });
     });
 
     it("filters search and locations before distinct recursive category counts and paging", async () => {

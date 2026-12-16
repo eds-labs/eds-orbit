@@ -1,0 +1,104 @@
+import {
+  salesQuantityDecimal,
+  type SalesQuantity,
+} from "../../../../../packages/module-contracts/src/sales-quantities.ts";
+import type {
+  SalesCurrency,
+  SalesLineMoneyInput,
+  SalesLineTotalsInput,
+  SalesLineTotalsView,
+} from "../../../../../packages/schemas/src/sales-line.ts";
+import { DomainError } from "../../shared.ts";
+import {
+  CURRENCY_DECIMALS,
+  convert,
+  formatMicros,
+  parseAmount,
+} from "../finance/contract.ts";
+
+function basisPointRate(basisPoints: number) {
+  return `${Math.trunc(basisPoints / 10_000)}.${String(basisPoints % 10_000).padStart(4, "0")}`;
+}
+
+/** The same half-even, per-line tax applied to an issued Sales line. */
+export function salesLineTax(
+  net: bigint,
+  taxBasisPoints: number,
+  currency: SalesCurrency,
+) {
+  return convert(
+    net,
+    basisPointRate(taxBasisPoints),
+    CURRENCY_DECIMALS[currency],
+  );
+}
+
+export function salesLineNet(
+  currency: SalesCurrency,
+  unitPriceMicros: bigint,
+  quantity: SalesQuantity,
+) {
+  return convert(
+    unitPriceMicros,
+    salesQuantityDecimal(quantity),
+    CURRENCY_DECIMALS[currency],
+  );
+}
+
+/** Round the discounted price once at unit precision so a partial delivery uses the frozen price. */
+export function salesLineAmounts(
+  currency: SalesCurrency,
+  {
+    unitNet,
+    quantity,
+    discountBasisPoints = 0,
+    taxBasisPoints,
+  }: SalesLineMoneyInput,
+  invalidPriceStatus: 409 | 422 = 422,
+) {
+  const decimals = CURRENCY_DECIMALS[currency];
+  const baseUnit = parseAmount(unitNet, currency);
+  if (baseUnit <= 0n)
+    throw new DomainError("PRICE_INVALID", invalidPriceStatus);
+  const effectiveUnit = discountBasisPoints
+    ? convert(baseUnit, basisPointRate(10_000 - discountBasisPoints), decimals)
+    : baseUnit;
+  if (effectiveUnit <= 0n) throw new DomainError("PRICE_DISCOUNT_INVALID", 422);
+  const net = salesLineNet(currency, effectiveUnit, quantity);
+  const tax = salesLineTax(net, taxBasisPoints, currency);
+  return {
+    effectiveUnit,
+    net,
+    tax,
+    gross: net + tax,
+    discount:
+      baseUnit === effectiveUnit
+        ? 0n
+        : salesLineNet(currency, baseUnit, quantity) - net,
+  };
+}
+
+export function salesLineTotals({
+  currency,
+  lines,
+}: SalesLineTotalsInput): SalesLineTotalsView {
+  const totals = { net: 0n, tax: 0n, gross: 0n, discount: 0n };
+  const display = ({ net, tax, gross, discount }: typeof totals) => ({
+    net: formatMicros(net, currency),
+    tax: formatMicros(tax, currency),
+    gross: formatMicros(gross, currency),
+    discount: formatMicros(discount, currency),
+  });
+  const displayLines = lines.map((input) => {
+    const line = salesLineAmounts(currency, input);
+    totals.net += line.net;
+    totals.tax += line.tax;
+    totals.gross += line.gross;
+    totals.discount += line.discount;
+    return {
+      ...display(line),
+      effectiveUnitNet: formatMicros(line.effectiveUnit, currency),
+    };
+  });
+  return { currency, lines: displayLines, totals: display(totals) };
+}

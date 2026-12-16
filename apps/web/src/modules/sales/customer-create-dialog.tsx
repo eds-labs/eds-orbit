@@ -25,14 +25,23 @@ export function CustomerCreateDialog({
   onClose,
   onOpen,
   L,
+  contextual = false,
+  initialName = "",
 }: {
   base: string;
   preselectedPartner: string | null;
   onClose: () => void;
-  onOpen: (customerId: string, created?: Customer) => void;
+  onOpen: (
+    customerId: string,
+    created?: Customer,
+    existing?: PartnerProfileChoice,
+  ) => void;
   L: Label;
+  contextual?: boolean;
+  initialName?: string;
 }) {
-  const [name, setName] = useState("");
+  const [name, setName] = useState(() => initialName.slice(0, 160));
+  const nameInput = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<PartnerKind>("business");
   const [distinct, setDistinct] = useState(false);
@@ -40,6 +49,10 @@ export function CustomerCreateDialog({
   const [pending, setPending] = useState(false);
   const lock = useRef(false);
   const normalized = name.trim();
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => nameInput.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, []);
   useEffect(() => {
     const timer = window.setTimeout(() => setQuery(normalized), 250);
     return () => window.clearTimeout(timer);
@@ -87,7 +100,10 @@ export function CustomerCreateDialog({
     setPending(true);
     setFailure(null);
     try {
-      const created = await post<Customer>(`${base}/customers`, payload);
+      const created = await post<Customer>(
+        `${base}/customers${contextual ? "/contextual" : ""}`,
+        payload,
+      );
       onOpen(created.id, created);
     } catch (reason) {
       if (
@@ -112,10 +128,15 @@ export function CustomerCreateDialog({
         "This name already exists. Choose the existing partner or confirm that this is a separate identity.",
       );
     if (code === "CUSTOMER_PROFILE_EXISTS")
-      return L(
-        "Das Kundenprofil wurde bereits angelegt. Öffne es in den Vorschlägen.",
-        "This customer profile already exists. Open it from the suggestions.",
-      );
+      return contextual
+        ? L(
+            "Das Kundenprofil wurde bereits angelegt. Wähle es in den Vorschlägen aus.",
+            "This customer profile already exists. Select it from the suggestions.",
+          )
+        : L(
+            "Das Kundenprofil wurde bereits angelegt. Öffne es in den Vorschlägen.",
+            "This customer profile already exists. Open it from the suggestions.",
+          );
     if (failure instanceof ApiError && failure.status === 403)
       return L(
         "Du darfst in diesem Projekt keine Kunden anlegen.",
@@ -138,6 +159,7 @@ export function CustomerCreateDialog({
         className="space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
+          event.stopPropagation();
           if (canCreateNew) {
             void create({
               partnerName: normalized,
@@ -151,6 +173,7 @@ export function CustomerCreateDialog({
           <label className="grid gap-1">
             {L("Name", "Name")}
             <Input
+              ref={nameInput}
               required
               maxLength={160}
               value={name}
@@ -200,8 +223,12 @@ export function CustomerCreateDialog({
             <ul className="divide-y divide-border rounded border border-border">
               {matches.map((row) => {
                 const action = row.profile
-                  ? L("Kunde öffnen", "Open customer")
+                  ? contextual
+                    ? L("Kunden auswählen", "Select customer")
+                    : L("Kunde öffnen", "Open customer")
                   : L("Als Kunden übernehmen", "Use as customer");
+                const unavailable =
+                  contextual && (row.blocked || row.profile?.active === false);
                 const duplicate = matches.some(
                   (candidate) =>
                     candidate.id !== row.id &&
@@ -244,9 +271,9 @@ export function CustomerCreateDialog({
                       type="button"
                       variant="outline"
                       aria-label={`${action}: ${row.name}${reference ? ` (${reference})` : ""}`}
-                      disabled={pending}
+                      disabled={pending || unavailable}
                       onClick={() => {
-                        if (row.profile) onOpen(row.profile.id);
+                        if (row.profile) onOpen(row.profile.id, undefined, row);
                         else void create({ partnerId: row.id });
                       }}
                     >
@@ -306,9 +333,21 @@ export function CustomerCreateDialog({
                 )}
               </label>
             )}
-            <Button type="submit" disabled={pending || !canCreateNew}>
-              {L("Kunde anlegen", "Create customer")}
-            </Button>
+            <div className="settings-actions">
+              <Button type="submit" disabled={pending || !canCreateNew}>
+                {L("Kunde anlegen", "Create customer")}
+              </Button>
+              {contextual && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={pending}
+                  onClick={onClose}
+                >
+                  {L("Abbrechen", "Cancel")}
+                </Button>
+              )}
+            </div>
           </>
         )}
       </form>

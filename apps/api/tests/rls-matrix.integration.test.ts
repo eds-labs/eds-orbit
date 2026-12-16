@@ -24,7 +24,11 @@ const enabled = Boolean(
  */
 // Populated isolation and restricted-grant fixtures live in sales-operations and customer-shipping integration suites.
 // HR reader policies and immutable records need domain fixtures instead of generic CRUD seeds.
-const OPERATIONS_TABLES = ["FinanceDocumentHandoff","FinanceShipment","FinanceTrackingEvent","FinanceReturnCase","CustomerPortalMember","CustomerPortalGrant","FinancePaymentNotice","FinanceIssuerRelease", "FinanceSaleOffer", "FinanceStockItem", "FinanceSaleOrder", "FinanceSaleLine", "FinanceStockMovement", "FinanceDelivery", "FinanceIssuedInvoice", "FinanceContract", "FinanceContractRevision", "FinanceSubscription", "FinanceLicenseSeat", "FinanceSubscriptionPeriod", "WorkHrGrant", "WorkEmployee", "WorkAttendance", "WorkTimeCorrection", "WorkAbsence", "WorkEquipment", "WorkEquipmentEvent", "WorkInstructionRevision", "WorkQualityCheck", "WorkQualityMeasure"];
+const REPRESENTATIVES_TABLES = ["RepresentativeAssignmentRevision", "RepresentativeEventReceipt"];
+const ADVANCE_TABLES = ["SalesAdvanceRequest", "FinanceAdvanceReceipt", "FinanceAdvanceAction", "FinanceAdvanceApplication"];
+const SALES_PROCESS_TABLES = ["SalesProcessProfileRevision", "SalesOrderProcessAssignment", "SalesDiscountApprovalRule"];
+const SALES_FOLLOWUP_TABLE = "SalesDeliveryFollowup";
+const OPERATIONS_TABLES = [...REPRESENTATIVES_TABLES, ...ADVANCE_TABLES, ...SALES_PROCESS_TABLES, SALES_FOLLOWUP_TABLE, "FinanceRefundIntent","FinanceRefundEvent","LogisticsReturnReplacement","LogisticsReturnDisposition","LogisticsReturnDispositionLine","LogisticsReturnLine","LogisticsReturnReceipt","LogisticsReturnReceiptLine","SalesInvoiceCorrection","SalesInvoiceAllocation","SalesInvoiceDraft","SalesInvoiceSourceFinding","SalesImmediateSale","SalesServiceProof","SalesDeliverySource","SalesOrderRevision","SalesOrderConfirmation","FinanceDocumentHandoff","FinanceShipment","FinanceTrackingEvent","FinanceReturnCase","CustomerPortalMember","CustomerPortalGrant","FinancePaymentNotice","FinanceIssuerRelease", "FinanceSaleOffer", "FinanceStockItem", "FinanceSaleOrder", "FinanceSaleLine", "FinanceStockMovement", "FinanceDelivery", "FinanceIssuedInvoice", "FinanceContract", "FinanceContractRevision", "FinanceSubscription", "FinanceLicenseSeat", "FinanceSubscriptionPeriod", "WorkHrGrant", "WorkEmployee", "WorkAttendance", "WorkTimeCorrection", "WorkAbsence", "WorkEquipment", "WorkEquipmentEvent", "WorkInstructionRevision", "WorkQualityCheck", "WorkQualityMeasure"];
 // AP02 records are populated by their contract-specific HTTP fixtures.
 const AP02_TABLES = [
   "CrmPartnerNote", "CrmPartnerTaxIdentifiers",
@@ -279,8 +283,9 @@ const PROJECT_TABLES = [
   "SeoStrategyReport",
   "SeoGeoPrompt",
 ];
-// Project scope plus the chat owner (app.user_id).
+// Project scope plus the owner of the record (app.user_id).
 const CHAT_TABLES = [
+  "FinanceDeliveryBatch",
   "ChatConversation",
   "ChatMessage",
   "ChatProposal",
@@ -359,6 +364,7 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
   {
     // Append-only audit log.
     AuditEvent: [true, true, false, false],
+    FinanceDeliveryBatch: [true, true, false, false],
     ProjectCompanyData: [true, true, true, false],
     BusinessPartnerAddress: [true, true, false, true],
     BusinessPartnerContact: [true, true, false, true],
@@ -1362,6 +1368,18 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       });
       await tx.notificationPreference.create({
         data: { ...owner, kind: "rls_seed", inApp: true, email: false },
+      });
+      await tx.financeDeliveryBatch.create({
+        data: {
+          id: randomUUID(),
+          workspaceId: s.workspaceId,
+          projectId: s.projectId,
+          actorId: s.userId,
+          entries: [
+            { orderId: randomUUID(), status: "skipped" },
+            { orderId: randomUUID(), status: "skipped" },
+          ],
+        },
       });
       const conversation = await tx.chatConversation.create({ data: owner });
       const conversationId = conversation.id;
@@ -2553,12 +2571,100 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
     }
   });
 
+  it("grants the business role read and append access to Representatives, order advances and Sales process records", async () => {
+    for (const name of [...REPRESENTATIVES_TABLES, ...ADVANCE_TABLES, ...SALES_PROCESS_TABLES]) {
+      const table = tables.find((row) => row.relname === name)!;
+      expect({ name, grants: [table.select, table.insert, table.update, table.delete] })
+        .toEqual({ name, grants: [true, true, false, false] });
+      const [auth] = await authDb.$queryRaw<{ access: boolean }[]>`
+        SELECT has_table_privilege(current_user, ${'"' + name + '"'}::regclass, 'SELECT,INSERT,UPDATE,DELETE') AS access
+      `;
+      expect(auth?.access, name).toBe(false);
+    }
+  });
+
+  it("preserves immutable delivery follow-up identity and grants only lifecycle updates", async () => {
+    const table = tables.find((row) => row.relname === SALES_FOLLOWUP_TABLE)!;
+    expect([table.select, table.insert, table.update, table.delete]).toEqual([true, true, false, false]);
+    const [columns] = await db.$queryRaw<{ status: boolean; actor: boolean; event: boolean; scope: boolean }[]>`
+      SELECT
+        has_column_privilege(current_user, '"SalesDeliveryFollowup"', 'status', 'UPDATE') AS status,
+        has_column_privilege(current_user, '"SalesDeliveryFollowup"', 'actorId', 'UPDATE') AS actor,
+        has_column_privilege(current_user, '"SalesDeliveryFollowup"', 'eventId', 'UPDATE') AS event,
+        has_column_privilege(current_user, '"SalesDeliveryFollowup"', 'projectId', 'UPDATE') AS scope
+    `;
+    expect(columns).toEqual({ status: true, actor: false, event: false, scope: false });
+    const [auth] = await authDb.$queryRaw<{ access: boolean }[]>`
+      SELECT has_table_privilege(current_user, '"SalesDeliveryFollowup"', 'SELECT,INSERT,UPDATE,DELETE') AS access
+    `;
+    expect(auth?.access).toBe(false);
+  });
+
   it("uses explicit column grants or append-only access for AP02 records", () => {
     for (const name of AP02_TABLES) {
       const t = tables.find((row) => row.relname === name)!;
       expect({ name, grants: [t.select, t.insert, t.update, t.delete] })
         .toEqual({ name, grants: [true, true, false, false] });
     }
+  });
+
+  it("grants the business role read and append access to retained Sales documents", () => {
+    for (const name of [
+      "SalesOrderConfirmation",
+      "SalesOrderRevision",
+      "SalesDeliverySource",
+      "SalesInvoiceCorrection",
+    ]) {
+      const table = tables.find((row) => row.relname === name)!;
+      expect({ name, grants: [table.select, table.insert, table.update, table.delete] })
+        .toEqual({ name, grants: [true, true, false, false] });
+    }
+  });
+
+  it("retains append-only access for Inventory reservation receipts", async () => {
+    const [grants] = await db.$queryRaw<{
+      selectable: boolean; insertable: boolean; mutable: boolean; deletable: boolean;
+    }[]>`
+      SELECT has_column_privilege(current_user, '"FinanceStockMovement"', 'reservationReceipt', 'SELECT') AS selectable,
+             has_column_privilege(current_user, '"FinanceStockMovement"', 'reservationReceipt', 'INSERT') AS insertable,
+             has_column_privilege(current_user, '"FinanceStockMovement"', 'reservationReceipt', 'UPDATE') AS mutable,
+             has_table_privilege(current_user, '"FinanceStockMovement"', 'DELETE') AS deletable
+    `;
+    expect(grants).toEqual({ selectable: true, insertable: true, mutable: false, deletable: false });
+  });
+
+  it("allows Sales batch outcome updates without changing ownership or deleting receipts", async () => {
+    const [grants] = await db.$queryRaw<{
+      entries: boolean;
+      updated: boolean;
+      actor: boolean;
+      project: boolean;
+      deletion: boolean;
+    }[]>`
+      SELECT has_column_privilege(current_user, '"FinanceDeliveryBatch"', 'entries', 'UPDATE') AS entries,
+             has_column_privilege(current_user, '"FinanceDeliveryBatch"', 'updatedAt', 'UPDATE') AS updated,
+             has_column_privilege(current_user, '"FinanceDeliveryBatch"', 'actorId', 'UPDATE') AS actor,
+             has_column_privilege(current_user, '"FinanceDeliveryBatch"', 'projectId', 'UPDATE') AS project,
+             has_table_privilege(current_user, '"FinanceDeliveryBatch"', 'DELETE') AS deletion
+    `;
+    expect(grants).toEqual({
+      entries: true,
+      updated: true,
+      actor: false,
+      project: false,
+      deletion: false,
+    });
+    expect(
+      await attempt(
+        a,
+        `INSERT INTO "FinanceDeliveryBatch" (id, "workspaceId", "projectId", "actorId", entries)
+         VALUES ($1::uuid, $2::uuid, $3::uuid, $4, '[{},{}]'::jsonb)`,
+        randomUUID(),
+        a.workspaceId,
+        a.projectId,
+        b.userId,
+      ),
+    ).toMatchObject({ error: expect.stringMatching(/row-level security/i) });
   });
 
   it("limits profile revision, pin and organization template grants to immutable reads and inserts", async () => {
@@ -2941,7 +3047,7 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
     expect(projects).toBe(0);
   });
 
-  it("hides chat rows from another user of the same project", async () => {
+  it("hides actor-private rows from another user of the same project", async () => {
     const stranger = { ...a, userId: randomUUID() };
     for (const table of CHAT_TABLES)
       expect({ table, rows: await visible(stranger, table, a) }).toEqual({

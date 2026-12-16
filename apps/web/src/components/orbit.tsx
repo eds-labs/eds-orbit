@@ -713,6 +713,8 @@ function OrbitSession({
       dashboardRenderer: (id) => dashboardRenderers.get(id),
       partnerOverview: active.find((module) => module.partnerOverview)?.partnerOverview,
       partnerHistories: registry.partnerHistories,
+      salesOrderQuick: registry.salesOrderQuick,
+      salesArticleCreation: registry.salesArticleCreation,
       homeWidgets:
         features.homeWidgets === true
           ? (scopedFeatures) =>
@@ -955,7 +957,7 @@ function OrbitSession({
         clearAttentionCache();
         clearSessionCache();
       });
-    });
+    }, "workspace-exit");
   const signoutButton = (
     <button
       className="signout"
@@ -1273,7 +1275,7 @@ function OrbitSession({
       router.push(
         projectHref(id, route ?? table.routes.find((r) => !r.segments.length)!),
       );
-    });
+    }, "workspace-exit");
   }
   const multipleOrganizations = me.workspaces.length > 1;
   const organizationLinkLabel = multipleOrganizations
@@ -1306,6 +1308,7 @@ function OrbitSession({
     revision,
     shell.modules.map(({ id, enabled, access }) => [id, enabled, access]),
   ]);
+  const ProjectContext = registry.projectContext;
   const projectShell = (children: ReactNode) => (
     <ShellContext.Provider value={shell}>
       <WorkspaceContext.Provider
@@ -1316,7 +1319,11 @@ function OrbitSession({
           enabled={Boolean(knownStates) && !currentModuleError}
           availabilityRevision={availabilityRevision}
         >
-          {children}
+          {ProjectContext ? (
+            <ProjectContext key={`${me.user.id}:${project.workspaceId}:${project.id}`}>
+              {children}
+            </ProjectContext>
+          ) : children}
         </ErpSection>
       </WorkspaceContext.Provider>
     </ShellContext.Provider>

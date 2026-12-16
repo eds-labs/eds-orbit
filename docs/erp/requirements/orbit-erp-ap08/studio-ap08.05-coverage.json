@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.05",
+  "module": "sales",
+  "flag": "ORBIT_STUDIO_SALES_WORKSPACES",
+  "layoutVersion": 2,
+  "sharedCalculation": {
+    "source": "POST /api/projects/:projectId/finance/sales/line-totals",
+    "owner": "sales",
+    "permission": "sales.write",
+    "writesBusinessData": false
+  },
+  "permissions": {
+    "discoverOrResolve": "sales.read",
+    "editDraft": "sales.write",
+    "designer": "Studio designer entitlement and eligible project role with Sales permission"
+  },
+  "views": [
+    {
+      "viewKey": "sales.offer.detail",
+      "registeredModes": ["create", "edit"],
+      "defaultLayout": "Form with native lines and optional server totals",
+      "components": [
+        {
+          "id": "sales.offer.line-editor",
+          "status": "native",
+          "source": "Native OfferEditor draft and existing Sales offer revisions",
+          "dataNeeds": ["sales.offer.draft.lines"],
+          "required": true,
+          "permission": "sales.write",
+          "modes": ["create", "edit"],
+          "preview": "synthetic"
+        },
+        {
+          "id": "sales.offer.totals",
+          "status": "native",
+          "source": "Sales line totals projection for the current authorized offer draft",
+          "dataNeeds": ["sales.offer.draft.totals"],
+          "required": false,
+          "permission": "sales.write",
+          "modes": ["create", "edit"],
+          "preview": "synthetic"
+        }
+      ]
+    },
+    {
+      "viewKey": "sales.order.detail",
+      "registeredModes": ["view", "create", "edit"],
+      "defaultLayout": "Existing detail tree with editable lines and optional server totals in Positions",
+      "components": [
+        {
+          "id": "sales.order.line-editor",
+          "status": "native",
+          "source": "Native direct order draft and sparse versioned Sales writes",
+          "dataNeeds": ["sales.order.draft.lines"],
+          "required": true,
+          "permission": "sales.write",
+          "modes": ["create", "edit"],
+          "preview": "synthetic"
+        },
+        {
+          "id": "sales.order.totals",
+          "status": "native",
+          "source": "Sales line totals projection for the current authorized order draft",
+          "dataNeeds": ["sales.order.draft.totals"],
+          "required": false,
+          "permission": "sales.write",
+          "modes": ["create", "edit"],
+          "preview": "synthetic"
+        }
+      ]
+    }
+  ],
+  "exceptions": [
+    {
+      "id": "requiredLineEditor",
+      "status": "protected",
+      "reason": "A layout without a reachable, unguarded position grid uses the delivered native editor layout. Existing Order customer, currency and address protection also applies."
+    },
+    {
+      "id": "lineSubfieldsAndPricing",
+      "status": "native",
+      "reason": "Product, variant, free position, quantities, units, price source, manual overrides, discount, tax and localized text retain their owning validation and keyboard interaction inside the native grids."
+    },
+    {
+      "id": "lineCatalog",
+      "status": "dependency",
+      "source": "GET /api/projects/:projectId/finance/sales/line-catalog",
+      "reason": "Sales write permission authorizes opening the picker. Catalog choices also depend on Inventory availability and access. Free positions remain available in the native draft."
+    },
+    {
+      "id": "saveDiscardAndLifecycle",
+      "status": "protected",
+      "reason": "Native document operations retain draft state, error focus and authorization. Studio changes presentation only."
+    },
+    {
+      "id": "offerListQuickAndReadOnlyDetail",
+      "status": "dependency",
+      "reason": "The Offer edit modes are registered here. Offer list, quick and detail read-mode registrations belong to AP08.08."
+    }
+  ],
+  "tests": [
+    "packages/studio/src/sales-document-editor.test.ts",
+    "apps/api/tests/orbit-studio.integration.test.ts",
+    "apps/web/tests/ap08-position-editor.spec.ts",
+    "apps/web/tests/ap08-order-draft.spec.ts"
+  ]
+}

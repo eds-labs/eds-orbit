@@ -12,6 +12,7 @@ import {
 } from "../../modules/agents/tools/registry.ts";
 import {
   createActionRequest,
+  currentActionRequestStatus,
   decideActionRequest,
   type ActionDefinition,
   type ActionRequirement,
@@ -600,8 +601,9 @@ export function approvedOperation(
         if (!old && !standingApproval && op.mandate && !ctx.agentTask)
           row = (await approveUnderMandate(tx, ctx.scope, row)).row;
         const state = data(row);
+        const status = currentActionRequestStatus(state);
         const result =
-          state.status === "consumed" && op.executionResult
+          status === "consumed" && op.executionResult
             ? await op.executionResult(tx, ctx.scope, state.executionResult)
             : undefined;
         return {
@@ -609,8 +611,8 @@ export function approvedOperation(
             actionRequestId: row.id,
             deduplicated: Boolean(old),
             approveUrl: mcpApproveUrl(ctx.scope.projectId),
-            status: state.status,
-            requiresApproval: state.status === "pending",
+            status,
+            requiresApproval: status === "pending",
             ...(state.decision?.decision === "approve"
               ? {
                   approvedBy:
@@ -627,23 +629,23 @@ export function approvedOperation(
             {
               kind: "status" as const,
               label:
-                state.status === "consumed"
+                status === "consumed"
                   ? op.ownerMcpAutoApproval
                     ? "Reply queued"
                     : "Action completed"
-                  : state.status === "pending"
+                  : status === "pending"
                     ? op.deciderRole === "editor"
                       ? "Approval required"
                       : "Owner approval required"
                     : "Request closed",
               status:
-                state.status === "consumed"
+                status === "consumed"
                   ? op.ownerMcpAutoApproval
                     ? "queued"
                     : "completed"
-                  : state.status === "pending"
+                  : status === "pending"
                     ? "confirmation_required"
-                    : state.status,
+                    : status,
             },
           ],
         };

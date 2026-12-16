@@ -55,12 +55,14 @@ export function CreateArticleDialog({
   locale,
   locations,
   unitCatalog,
+  purpose,
   onClose,
   onCreated,
 }: {
   base: string;
   locale: Locale;
-  locations: string[];
+  locations: readonly string[];
+  purpose?: "sales";
   unitCatalog: ReturnType<typeof useInventoryQuery<UnitCatalog>>;
   onClose: () => void;
   onCreated: (detail: ArticleDetail) => void;
@@ -70,11 +72,23 @@ export function CreateArticleDialog({
   const id = useId();
   const baseUnitChoices = unitCatalog.data?.items ?? [];
   const [articleType, setArticleType] = useState<ArticleType>("stock");
-  const [activate, setActivate] = useState(false);
+  const [activationRequested, setActivate] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const selection = purpose === "sales";
+  const activate = selection || activationRequested;
+  const types = selection
+    ? articleTypes.filter((type) => type !== "bundle")
+    : articleTypes;
   const bundle = articleType === "bundle";
+  const needsStockPosition = !bundle && articleType !== "service";
   const [baseUnit, setBaseUnit] = useState("piece");
+  function close() {
+    if (!mutation.pending) onClose();
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saved) return;
     const form = new FormData(event.currentTarget);
     const sku = trimInventoryCode(String(form.get("sku") ?? ""));
     const name = field(form, "name");
@@ -91,6 +105,13 @@ export function CreateArticleDialog({
           L(
             "Gib Artikelnummer und Bezeichnung ein und wähle eine Basiseinheit.",
             "Enter a SKU and name, and choose a base unit.",
+          ),
+        );
+      if (selection && needsStockPosition && !location)
+        throw new Error(
+          L(
+            "Wähle einen Lagerort für die neue Verkaufsposition.",
+            "Enter a location for the new sales position.",
           ),
         );
       if (!isArticleEan(ean))
@@ -112,7 +133,7 @@ export function CreateArticleDialog({
             ...(bundle && { purchasingEnabled: false }),
           },
           ...(activate && !bundle && { activate: true }),
-          ...(activate && !bundle && articleType !== "service" && location && { location }),
+          ...(activate && needsStockPosition && location && { location }),
         });
       } catch (error) {
         if (
@@ -126,6 +147,13 @@ export function CreateArticleDialog({
             ),
           );
         if (error instanceof ApiError) {
+          if ([401, 403, 404].includes(error.status))
+            throw new Error(
+              L(
+                "Du kannst in diesem Projekt keine Artikel anlegen.",
+                "You cannot create items in this project.",
+              ),
+            );
           if (error.code.startsWith("ARTICLE_ACTIVATION_"))
             throw new Error(articleMasterMessage(error.code, locale));
           const messages: Record<string, string> = {
@@ -151,10 +179,24 @@ export function CreateArticleDialog({
         throw error;
       }
     });
-    if (created) onCreated(created);
+    if (created) {
+      if (selection) setSaved(true);
+      onCreated(created);
+    }
   }
   return (
-    <Modal title={L("Artikel anlegen", "Create item")} onClose={onClose}>
+    <Modal
+      title={L("Artikel anlegen", "Create item")}
+      description={
+        selection
+          ? L(
+              "Der Artikel wird nach der Prüfung aktiviert. Für Lagerartikel wird am angegebenen Lagerort eine Bestandsposition mit Menge 0 angelegt.",
+              "The item is activated after validation. A stock item gets a stock position with quantity 0 at the specified location.",
+            )
+          : undefined
+      }
+      onClose={close}
+    >
       <form
         className={styles.dialogForm}
         onSubmit={(event) => void submit(event)}
@@ -170,6 +212,7 @@ export function CreateArticleDialog({
               id={`${id}-sku`}
               name="sku"
               autoComplete="off"
+              autoFocus={selection}
             />
           </Field>
           <Field>
@@ -224,68 +267,121 @@ export function CreateArticleDialog({
             />
           </Field>
           <Field>
-            <FieldLabel htmlFor={id + "-article-type"}>{masterFieldLabel("articleType", locale)}</FieldLabel>
-            <select className="input" id={id + "-article-type"} value={articleType} disabled={mutation.pending}
+            <FieldLabel htmlFor={id + "-article-type"}>
+              {masterFieldLabel("articleType", locale)}
+            </FieldLabel>
+            <select
+              className="input"
+              id={id + "-article-type"}
+              value={articleType}
+              disabled={mutation.pending}
               onChange={(event) => {
                 const type = event.currentTarget.value as ArticleType;
                 setArticleType(type);
                 if (type === "bundle") setActivate(false);
-              }}>
-              {articleTypes.map((choice) => <option key={choice} value={choice}>{masterValueLabel(choice, locale)}</option>)}
+              }}
+            >
+              {types.map((choice) => (
+                <option key={choice} value={choice}>
+                  {masterValueLabel(choice, locale)}
+                </option>
+              ))}
             </select>
           </Field>
-          <Field>
-            <label className="field-label" htmlFor={id + "-activate"}>
-              <input type="checkbox" id={id + "-activate"} checked={activate} disabled={bundle || mutation.pending}
-                onChange={(event) => setActivate(event.currentTarget.checked)} />{" "}
-              {L("Nach Prüfung sofort aktivieren", "Activate immediately after validation")}
-            </label>
-            <p className="field-hint">
-              {bundle
-                ? L("Setartikel verwenden die Basiseinheit Stück. Aktiviere zuerst eine Stücklistenversion.",
-                    "Bundle items use pieces as their base unit. Activate a bill of materials version first.")
-                : L("Ohne Aktivierung wird ein Entwurf angelegt.", "The item starts as a draft unless activated here.")}
-            </p>
-          </Field>
-          <Field>
-            <FieldLabel htmlFor={`${id}-location`}>
-              {L("Lagerort (optional)", "Location (optional)")}
-            </FieldLabel>
-            <Input
-              id={`${id}-location`}
-              name="location"
-              maxLength={160}
-              list={`${id}-locations`}
-              disabled={!activate || bundle || articleType === "service" || mutation.pending}
-              aria-describedby={`${id}-location-hint`}
-            />
-            <datalist id={`${id}-locations`}>
-              {locations.map((location) => (
-                <option key={location} value={location} />
-              ))}
-            </datalist>
-            <p id={`${id}-location-hint`} className={styles.help}>
-              {L(
-                "Bei sofortiger Aktivierung legt ein Lagerort eine Bestandsposition mit Menge 0 an.",
-                "For immediate activation, entering a location creates a stock position with quantity 0.",
+          {!selection && (
+            <Field>
+              <label className="field-label" htmlFor={id + "-activate"}>
+                <input
+                  type="checkbox"
+                  id={id + "-activate"}
+                  checked={activate}
+                  disabled={bundle || mutation.pending}
+                  onChange={(event) => setActivate(event.currentTarget.checked)}
+                />{" "}
+                {L(
+                  "Nach Prüfung sofort aktivieren",
+                  "Activate immediately after validation",
+                )}
+              </label>
+              <p className="field-hint">
+                {bundle
+                  ? L(
+                      "Setartikel verwenden die Basiseinheit Stück. Aktiviere zuerst eine Stücklistenversion.",
+                      "Bundle items use pieces as their base unit. Activate a bill of materials version first.",
+                    )
+                  : L(
+                      "Ohne Aktivierung wird ein Entwurf angelegt.",
+                      "The item starts as a draft unless activated here.",
+                    )}
+              </p>
+            </Field>
+          )}
+          {(!selection || needsStockPosition) && (
+            <Field>
+              <FieldLabel htmlFor={`${id}-location`}>
+                {selection && needsStockPosition
+                  ? L("Lagerort", "Location")
+                  : L("Lagerort (optional)", "Location (optional)")}
+              </FieldLabel>
+              <Input
+                id={`${id}-location`}
+                name="location"
+                maxLength={160}
+                list={`${id}-locations`}
+                disabled={
+                  !activate || !needsStockPosition || mutation.pending || saved
+                }
+                required={selection && needsStockPosition}
+                aria-describedby={selection ? undefined : `${id}-location-hint`}
+              />
+              <datalist id={`${id}-locations`}>
+                {locations.map((location) => (
+                  <option key={location} value={location} />
+                ))}
+              </datalist>
+              {!selection && (
+                <p id={`${id}-location-hint`} className={styles.help}>
+                  {L(
+                    "Bei sofortiger Aktivierung legt ein Lagerort eine Bestandsposition mit Menge 0 an.",
+                    "For immediate activation, entering a location creates a stock position with quantity 0.",
+                  )}
+                </p>
               )}
-            </p>
-          </Field>
+            </Field>
+          )}
         </FieldGroup>
         {mutation.error && <Alert kind="error">{mutation.error}</Alert>}
+        {saved && (
+          <Alert kind="warning">
+            {L(
+              "Der Artikel wurde angelegt. Seine Verkaufsposition ist zurzeit nicht verfügbar.",
+              "The item was created. Its sales position is currently unavailable.",
+            )}
+          </Alert>
+        )}
         <div className={styles.dialogActions}>
-          <Button type="button" variant="outline" onClick={onClose}>
-            {L("Abbrechen", "Cancel")}
+          <Button
+            type="button"
+            variant="outline"
+            disabled={mutation.pending}
+            onClick={close}
+          >
+            {saved ? L("Schließen", "Close") : L("Abbrechen", "Cancel")}
           </Button>
           <Button
             type="submit"
             disabled={
-              mutation.pending || !baseUnitChoices.length || !!unitCatalog.error
+              mutation.pending ||
+              saved ||
+              !baseUnitChoices.length ||
+              !!unitCatalog.error
             }
           >
             {mutation.pending
               ? L("Wird gespeichert …", "Saving…")
-              : L("Artikel speichern", "Save item")}
+              : selection
+                ? L("Artikel speichern und übernehmen", "Save and select item")
+                : L("Artikel speichern", "Save item")}
           </Button>
         </div>
       </form>

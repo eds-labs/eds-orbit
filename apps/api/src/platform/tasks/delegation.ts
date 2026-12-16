@@ -8,7 +8,7 @@ import type { OrbitTool } from "../../modules/agents/tools/registry.ts";
 import { registeredToolOwner } from "../modules/contributions.ts";
 import { DomainError, hash } from "../shared.ts";
 import type { McpPrincipal } from "../mcp/principal.ts";
-import { SEO_READ_SCOPE } from "../mcp/scopes.ts";
+import { SALES_READ_SCOPE, SEO_READ_SCOPE } from "../mcp/scopes.ts";
 
 import { loadConfig } from "../../../../../packages/config/src/index.ts";
 
@@ -88,6 +88,18 @@ export function requireSeoTaskConsent(
     throw new DomainError("MCP_SEO_CONSENT_REQUIRED", 403);
 }
 
+/** A delegated Sales read requires the same consent as a direct MCP read. */
+export function requireSalesTaskConsent(
+  modules: readonly string[],
+  scopes: ReadonlySet<string>,
+) {
+  if (
+    modules.includes("sales") &&
+    (!scopes.has("orbit:read") || !scopes.has(SALES_READ_SCOPE))
+  )
+    throw new DomainError("MCP_SALES_CONSENT_REQUIRED", 403);
+}
+
 export async function assertDelegation(
   scope: Scope,
   d: Delegation | null,
@@ -98,6 +110,7 @@ export async function assertDelegation(
   const { principalModules } = await import("../mcp/visibility.ts");
   const p = await delegationPrincipal(scope, d);
   requireSeoTaskConsent(d.modules, p.scopes);
+  requireSalesTaskConsent(d.modules, p.scopes);
   const allowed = await principalModules(
     p,
     await projectScope(p, scope.projectId),

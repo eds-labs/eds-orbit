@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import { registeredRepresentativesContract } from "../../platform/modules/contributions.ts";
 import { audit, DomainError } from "../../shared.ts";
 import { isoDate, livePaymentAccount, versionField } from "./common.ts";
 import { rateFor } from "./fx.ts";
@@ -15,6 +16,7 @@ import {
   type RateSource,
 } from "./ledger/posting.ts";
 import { CURRENCY_DECIMALS } from "./money.ts";
+import { assertOrdinaryPaymentNotAdvanceSource } from "./order-advances-profile.ts";
 import { readFinanceSettings } from "./settings.ts";
 
 // Payments settle invoices (spec §7). Each allocation settles a share of
@@ -47,6 +49,7 @@ export const paymentInput = z
   .strict();
 
 export type PaymentInput = z.input<typeof paymentInput>;
+const activeRefundStatuses = ["prepared", "approved", "unknown"];
 
 type InvoiceRow = {
   id: string;
@@ -54,9 +57,47 @@ type InvoiceRow = {
   direction: string;
   currency: string;
   totalMicros: bigint;
+  status?: string;
   entryId: string | null;
   creditsInvoiceId: string | null;
 };
+
+export const isStandaloneCustomerCredit = (
+  invoice: Pick<InvoiceRow, "kind" | "direction" | "creditsInvoiceId">,
+) =>
+  invoice.kind === "credit_note" &&
+  invoice.direction === "receivable" &&
+  invoice.creditsInvoiceId === null;
+
+/** AP25 credits and live refund holds require the native refund workflow. */
+export async function refundPaymentLocks(
+  tx: DbTx,
+  scope: Scope,
+  creditIds: string[],
+): Promise<Set<string>> {
+  if (!creditIds.length) return new Set();
+  const tenant = { workspaceId: scope.workspaceId, projectId: scope.projectId };
+  const [managed, active] = await Promise.all([
+    tx.salesInvoiceCorrection.findMany({
+      where: { ...tenant, customerCreditInvoiceId: { in: creditIds } },
+      select: { customerCreditInvoiceId: true },
+    }),
+    tx.financeRefundIntent.findMany({
+      where: {
+        ...tenant,
+        creditInvoiceId: { in: creditIds },
+        status: { in: activeRefundStatuses },
+      },
+      select: { creditInvoiceId: true },
+    }),
+  ]);
+  return new Set([
+    ...managed.flatMap(({ customerCreditInvoiceId }) =>
+      customerCreditInvoiceId ? [customerCreditInvoiceId] : [],
+    ),
+    ...active.map(({ creditInvoiceId }) => creditInvoiceId),
+  ]);
+}
 
 /**
  * The direction that settles an invoice: money leaves for a payable
@@ -96,11 +137,47 @@ export async function liveAllocations(
   return allocations.filter((a) => live.has(a.paymentId));
 }
 
-type Balance = Omit<PaymentAllocation, "amountMicros">;
+type Balance = Omit<PaymentAllocation, "amountMicros"> & {
+  appliedAdvanceMicros?: bigint;
+};
+
+async function invoiceAdvanceTotals(
+  tx: DbTx,
+  scope: Pick<Scope, "projectId">,
+  invoices: InvoiceRow[],
+  cutoff?: Date,
+) {
+  let ids = invoices
+    .filter(
+      ({ kind, direction, currency }) =>
+        kind === "invoice" && direction === "receivable" && currency === "EUR",
+    )
+    .map(({ id }) => id);
+  if (cutoff && ids.length) {
+    const included = await tx.financeInvoice.findMany({
+      where: {
+        projectId: scope.projectId,
+        id: { in: ids },
+        issueDate: { lte: cutoff },
+      },
+      select: { id: true },
+    });
+    ids = included.map(({ id }) => id);
+  }
+  if (!ids.length) return new Map<string, bigint>();
+  const entries = await tx.financeAdvanceApplication.groupBy({
+    by: ["invoiceId"],
+    where: { projectId: scope.projectId, invoiceId: { in: ids } },
+    _sum: { grossMicros: true },
+  });
+  return new Map(
+    entries.map(({ invoiceId, _sum }) => [invoiceId, _sum.grossMicros ?? 0n]),
+  );
+}
 
 /**
  * What is still open on several invoices, in their currencies and in base:
- * the total less live payment allocations and less the live credit notes
+ * the total less applied advances, live payment allocations and live credit notes
  * crediting each (their totals, and their posted open-item base). A credit
  * note that credits an invoice is applied to it in full, so nothing of it
  * is open. With `asOf` (ISO date) only payments dated and credit notes
@@ -114,11 +191,27 @@ export async function invoiceBalances(
   invoices: InvoiceRow[],
   asOf?: string,
 ): Promise<Map<string, Balance>> {
-  const result = new Map<string, Balance>();
-  if (invoices.length === 0) return result;
+  return (await readInvoiceSettlementLedger(tx, scope, invoices, { asOf }))
+    .balances;
+}
+
+/**
+ * Read the ledger inputs shared by native balances and the payment timeline.
+ * The history mode retains voided allocations and omits unavailable balances.
+ */
+export async function readInvoiceSettlementLedger(
+  tx: DbTx,
+  scope: Pick<Scope, "projectId">,
+  invoices: InvoiceRow[],
+  { asOf, includeHistory = false }: { asOf?: string; includeHistory?: boolean },
+) {
+  const balances = new Map<string, Balance>();
   const cutoff = asOf ? new Date(`${asOf}T00:00:00.000Z`) : undefined;
-  const ids = invoices.map((i) => i.id);
-  const plain = invoices.filter((i) => i.kind !== "credit_note");
+  const balanceInvoices = includeHistory
+    ? invoices.filter(({ status }) => status !== "void")
+    : invoices;
+  const plain = balanceInvoices.filter((i) => i.kind !== "credit_note");
+  const advances = await invoiceAdvanceTotals(tx, scope, plain, cutoff);
 
   const credits = plain.length
     ? await tx.financeInvoice.findMany({
@@ -131,26 +224,28 @@ export async function invoiceBalances(
         },
       })
     : [];
-  const allocations = await tx.financePaymentAllocation.findMany({
-    where: { projectId: scope.projectId, invoiceId: { in: ids } },
-  });
-  const livePayments = allocations.length
-    ? new Set(
-        (
-          await tx.financePayment.findMany({
-            where: {
-              projectId: scope.projectId,
-              id: { in: [...new Set(allocations.map((a) => a.paymentId))] },
-              voidedAt: null,
-              ...(cutoff ? { date: { lte: cutoff } } : {}),
-            },
-            select: { id: true },
-          })
-        ).map((p) => p.id),
-      )
-    : new Set<string>();
+  const ids = invoices.map((i) => i.id);
+  const allocations = ids.length
+    ? await tx.financePaymentAllocation.findMany({
+        where: { projectId: scope.projectId, invoiceId: { in: ids } },
+      })
+    : [];
+  const payments = allocations.length
+    ? await tx.financePayment.findMany({
+        where: {
+          projectId: scope.projectId,
+          id: { in: [...new Set(allocations.map((a) => a.paymentId))] },
+          ...(includeHistory ? {} : { voidedAt: null }),
+          ...(cutoff ? { date: { lte: cutoff } } : {}),
+        },
+        select: { id: true, date: true, voidedAt: true },
+      })
+    : [];
+  const livePayments = new Set(
+    payments.filter(({ voidedAt }) => !voidedAt).map(({ id }) => id),
+  );
 
-  const entryIds = [...invoices, ...credits].flatMap((i) =>
+  const entryIds = [...balanceInvoices, ...credits].flatMap((i) =>
     i.entryId ? [i.entryId] : [],
   );
   const lines = entryIds.length
@@ -173,41 +268,61 @@ export async function invoiceBalances(
             l.amountMicros === invoice.totalMicros,
         )
       : undefined;
-    if (!line) throw new DomainError("FINANCE_INVOICE_POSTING_INVALID", 409);
+    if (!line && !includeHistory)
+      throw new DomainError("FINANCE_INVOICE_POSTING_INVALID", 409);
     return line;
   };
 
-  for (const invoice of invoices) {
+  for (const invoice of balanceInvoices) {
     const counter = counterOf(invoice);
+    if (!counter) continue;
     const invoiceRate: Rate = {
       rate: counter.fxRate.toFixed(),
       rateDate: counter.rateDate.toISOString().slice(0, 10),
       source: counter.rateSource as RateSource,
     };
     if (invoice.kind === "credit_note" && invoice.creditsInvoiceId) {
-      result.set(invoice.id, {
+      balances.set(invoice.id, {
         openAmountMicros: 0n,
         openBaseMicros: 0n,
         invoiceRate,
       });
       continue;
     }
-    let openAmountMicros = invoice.totalMicros;
-    let openBaseMicros = counter.baseAmountMicros;
+    const appliedAdvanceMicros = advances.get(invoice.id) ?? 0n;
+    let openAmountMicros = invoice.totalMicros - appliedAdvanceMicros;
+    // The F06 profile posts its invoice and advance offset at EUR identity.
+    let openBaseMicros = counter.baseAmountMicros - appliedAdvanceMicros;
     for (const a of allocations)
       if (a.invoiceId === invoice.id && livePayments.has(a.paymentId)) {
         openAmountMicros -= a.amountMicros;
         openBaseMicros -= a.baseMicros;
       }
-    if (invoice.kind !== "credit_note")
-      for (const credit of credits)
-        if (credit.creditsInvoiceId === invoice.id) {
-          openAmountMicros -= credit.totalMicros;
-          openBaseMicros -= counterOf(credit).baseAmountMicros;
+    if (invoice.kind !== "credit_note") {
+      let validCredits = true;
+      for (const credit of credits) {
+        if (credit.creditsInvoiceId !== invoice.id) continue;
+        const creditCounter = counterOf(credit);
+        if (!creditCounter) {
+          validCredits = false;
+          break;
         }
-    result.set(invoice.id, { openAmountMicros, openBaseMicros, invoiceRate });
+        openAmountMicros -= credit.totalMicros;
+        openBaseMicros -= creditCounter.baseAmountMicros;
+      }
+      if (!validCredits) continue;
+    }
+    balances.set(invoice.id, {
+      openAmountMicros,
+      openBaseMicros,
+      invoiceRate,
+      ...(appliedAdvanceMicros > 0n && { appliedAdvanceMicros }),
+    });
   }
-  return result;
+  const creditedInvoiceIds = new Set(
+    credits.map(({ creditsInvoiceId }) => creditsInvoiceId),
+  );
+  return { balances, allocations, payments, credits, creditedInvoiceIds };
 }
 
 /** What is still open on one invoice; see `invoiceBalances`. */
@@ -331,11 +446,88 @@ export async function recordPayment(
   scope: Scope,
   raw: PaymentInput,
 ): Promise<{ paymentId: string; entryId: string }> {
-  const input = paymentInput.parse(raw);
+  return postAllocatedPayment(tx, scope, paymentInput.parse(raw));
+}
+
+/**
+ * Post the exact allocation of an approved or reconciled refund. The Finance
+ * owner verifies external evidence and records the outcome in this transaction.
+ */
+export async function recordConfirmedRefundPayment(
+  tx: DbTx,
+  scope: Scope,
+  {
+    intentId,
+    invoiceId,
+    accountId,
+    date,
+    currency,
+    amountMicros,
+    reference,
+    rateOverride,
+  }: {
+    intentId: string;
+    invoiceId: string;
+    accountId: string;
+    date: string;
+    currency: string;
+    amountMicros: bigint;
+    reference: string;
+    rateOverride?: string;
+  },
+): Promise<{ paymentId: string; entryId: string }> {
+  const input = paymentInput.parse({
+    direction: "outgoing",
+    accountId,
+    date,
+    currency,
+    amountMicros,
+    reference,
+    allocations: [{ invoiceId, amountMicros }],
+    rateOverride,
+  });
+  const intent = await tx.financeRefundIntent.findFirst({
+    where: {
+      workspaceId: scope.workspaceId,
+      projectId: scope.projectId,
+      id: intentId,
+    },
+    select: {
+      id: true,
+      status: true,
+      creditInvoiceId: true,
+      amountMicros: true,
+      currency: true,
+    },
+  });
+  if (!intent) throw new DomainError("FINANCE_REFUND_NOT_FOUND", 404);
+  if (
+    (intent.status !== "approved" && intent.status !== "unknown") ||
+    intent.creditInvoiceId !== invoiceId ||
+    intent.amountMicros !== amountMicros ||
+    intent.currency !== currency
+  )
+    throw new DomainError("FINANCE_REFUND_PAYMENT_MISMATCH", 409);
+  return postAllocatedPayment(tx, scope, input, intent.id);
+}
+
+async function postAllocatedPayment(
+  tx: DbTx,
+  scope: Scope,
+  input: z.output<typeof paymentInput>,
+  refundIntentId?: string,
+): Promise<{ paymentId: string; entryId: string }> {
   const { settings } = await readFinanceSettings(tx, scope);
   if (!(settings.currencies as string[]).includes(input.currency))
     throw new DomainError("CURRENCY_UNSUPPORTED", 422);
   await livePaymentAccount(tx, scope, input.accountId, input.currency);
+  if (input.currency === "EUR" && input.reference)
+    await assertOrdinaryPaymentNotAdvanceSource(
+      tx,
+      scope,
+      input.accountId,
+      input.reference,
+    );
   const ids = input.allocations.map((a) => a.invoiceId);
   if (new Set(ids).size !== ids.length)
     throw new DomainError("FINANCE_ALLOCATION_INVALID", 422);
@@ -353,6 +545,29 @@ export async function recordPayment(
   });
   if (invoices.length !== ids.length)
     throw new DomainError("FINANCE_INVOICE_NOT_FOUND", 404);
+  const customerCreditIds = invoices
+    .filter(isStandaloneCustomerCredit)
+    .map(({ id }) => id);
+  if (refundIntentId && customerCreditIds.length !== 1)
+    throw new DomainError("FINANCE_REFUND_PAYMENT_MISMATCH", 409);
+  if (!refundIntentId) {
+    if ((await refundPaymentLocks(tx, scope, customerCreditIds)).size)
+      throw new DomainError("FINANCE_REFUND_PAYMENT_LOCKED", 409);
+    if (input.reference && input.direction === "outgoing") {
+      const [reference] = await tx.$queryRaw<{ used: boolean }[]>`
+        SELECT EXISTS (
+          SELECT 1
+          FROM "FinancePayment"
+          WHERE "workspaceId" = ${scope.workspaceId}::uuid
+            AND "projectId" = ${scope.projectId}::uuid
+            AND "refundIntentId" IS NOT NULL
+            AND lower(btrim(reference)) = lower(btrim(${input.reference}))
+        ) AS used
+      `;
+      if (reference?.used)
+        throw new DomainError("FINANCE_REFUND_REFERENCE_CONFLICT", 409);
+    }
+  }
   const byId = new Map(invoices.map((i) => [i.id, i]));
   const counterparties = new Set(invoices.map((i) => i.counterpartyId));
   if (counterparties.size !== 1)
@@ -429,21 +644,21 @@ export async function recordPayment(
       currency: input.currency,
       amountMicros: input.amountMicros,
       reference: input.reference ?? null,
+      ...(refundIntentId && { refundIntentId }),
       counterpartyId,
       entryId: entry.id,
     },
   });
-  await tx.financePaymentAllocation.createMany({
-    data: input.allocations.map((a, index) => ({
-      id: randomUUID(),
-      workspaceId: scope.workspaceId,
-      projectId: scope.projectId,
-      paymentId,
-      invoiceId: a.invoiceId,
-      amountMicros: a.amountMicros,
-      baseMicros: settled[index]!.baseAmountMicros,
-    })),
-  });
+  const paymentAllocations = input.allocations.map((allocation, index) => ({
+    id: randomUUID(),
+    workspaceId: scope.workspaceId,
+    projectId: scope.projectId,
+    paymentId,
+    invoiceId: allocation.invoiceId,
+    amountMicros: allocation.amountMicros,
+    baseMicros: settled[index]!.baseAmountMicros,
+  }));
+  await tx.financePaymentAllocation.createMany({ data: paymentAllocations });
   for (const a of input.allocations)
     await refreshInvoiceStatus(tx, scope, a.invoiceId, input.date);
   await audit(tx, scope, "finance.payment.recorded", paymentId, {
@@ -452,6 +667,19 @@ export async function recordPayment(
     direction: input.direction,
     allocations: input.allocations.length,
   });
+  if (input.direction === "incoming") {
+    await registeredRepresentativesContract()?.acceptRepresentativeNativeEvents(
+      tx,
+      scope,
+      {
+        kind: "payment_recorded",
+        allocations: paymentAllocations.map(({ id, invoiceId }) => ({
+          id,
+          invoiceId,
+        })),
+      },
+    );
+  }
   return { paymentId, entryId: entry.id };
 }
 
@@ -536,6 +764,8 @@ export async function voidPayment(
   });
   if (!payment) throw new DomainError("FINANCE_PAYMENT_NOT_FOUND", 404);
   if (payment.voidedAt) throw new DomainError("FINANCE_PAYMENT_VOID", 409);
+  if (payment.refundIntentId)
+    throw new DomainError("FINANCE_REFUND_PAYMENT_MANAGED", 409);
   if (version !== undefined && payment.version !== version)
     throw new DomainError("VERSION_CONFLICT", 409);
   if (!payment.entryId)

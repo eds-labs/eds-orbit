@@ -1,12 +1,46 @@
 import type { ServerModule } from "../../../../../packages/module-contracts/src/index.ts";
 import { permissions } from "./permissions.ts";
+
+export const SALES_DOCUMENT_DISPATCH_KIND = "sales_document_dispatch";
+export const SALES_XRECHNUNG_KIND = "sales_xrechnung";
+export const SALES_RECURRING_TEMPLATE_KIND = "sales_recurring_template";
+export const SALES_RECURRING_PERIOD_KIND = "sales_recurring_period";
+export const SALES_MILESTONE_BILLING_KIND = "sales_milestone_billing_source";
+
 export const salesModule: ServerModule = {
   id: "sales",
   version: "2.0.0",
   displayName: { en: "Sales", de: "Vertrieb" },
   dependsOn: [],
   defaultEnabled: false,
-  entityKinds: [],
+  entityKinds: [
+    {
+      kind: SALES_DOCUMENT_DISPATCH_KIND,
+      description: "Sales document dispatch approval and reconciliation",
+      exported: false,
+    },
+    {
+      kind: SALES_XRECHNUNG_KIND,
+      description: "Private archived XRechnung artifact and validator result",
+      exported: false,
+    },
+    {
+      kind: SALES_RECURRING_TEMPLATE_KIND,
+      description:
+        "Private approved Sales recurring draft template and revisions",
+      exported: false,
+    },
+    {
+      kind: SALES_RECURRING_PERIOD_KIND,
+      description: "Private Sales recurring draft period receipt",
+      exported: false,
+    },
+    {
+      kind: SALES_MILESTONE_BILLING_KIND,
+      description: "Private Work acceptance bound to its native Sales billing source",
+      exported: false,
+    },
+  ],
   permissions,
   tables: [
     "FinanceIssuerRelease",
@@ -17,8 +51,23 @@ export const salesModule: ServerModule = {
     "FinanceSaleOffer",
     "SalesOfferDeliveryDetails",
     "FinanceSaleOrder",
+    "SalesAdvanceRequest",
+    "SalesProcessProfileRevision",
+    "SalesOrderProcessAssignment",
+    "SalesDiscountApprovalRule",
+    "SalesDeliveryFollowup",
     "FinanceSaleLine",
     "FinanceDelivery",
+    "FinanceDeliveryBatch",
+    "SalesDeliverySource",
+    "SalesServiceProof",
+    "SalesImmediateSale",
     "FinanceIssuedInvoice",
+    "SalesInvoiceAllocation",
+    "SalesInvoiceCorrection",
+    "SalesInvoiceDraft",
+    "SalesInvoiceSourceFinding",
+    "SalesOrderConfirmation",
+    "SalesOrderRevision",
   ],
 };

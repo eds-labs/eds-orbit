@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.29",
+  "flag": "ORBIT_STUDIO_SALES_WORKSPACES",
+  "profileFlag": "ORBIT_STUDIO_PROFILES",
+  "views": [
+    {
+      "viewKey": "sales.invoice.quick",
+      "layoutType": "tabs",
+      "modes": ["view"],
+      "components": ["sales.invoice.refunds"],
+      "nativeActions": ["openFinanceCredit"]
+    },
+    {
+      "viewKey": "sales.invoice.detail",
+      "layoutType": "tree",
+      "modes": ["view"],
+      "components": ["sales.invoice.refunds"],
+      "nativeActions": ["openFinanceCredit"]
+    },
+    {
+      "route": "finance.invoices",
+      "owner": "finance",
+      "modes": ["detail"],
+      "nativeActions": ["prepareRefund", "approveRefund", "recordRefundOutcome"],
+      "source": "Existing native Finance credit detail owns the intent, verified manual evidence and payment booking."
+    }
+  ],
+  "bindings": [
+    {
+      "id": "sales.invoice.refunds",
+      "status": "read-only",
+      "owner": "Finance",
+      "permission": "sales.read + finance.read",
+      "license": "module:finance",
+      "source": "Scoped balance and state projection from the posted customer credit and retained refund intents. Native invoice views preserve this projection when the published layout predates the component."
+    },
+    {
+      "id": "openFinanceCredit",
+      "status": "dependency",
+      "owner": "Finance",
+      "permission": "finance.read",
+      "source": "Authorized link to the customer credit in its owning native module."
+    },
+    {
+      "id": "prepareRefund",
+      "status": "protected",
+      "owner": "Finance",
+      "permission": "finance.write",
+      "source": "Prepares one scoped refund against the remaining posted customer credit."
+    },
+    {
+      "id": "approveRefund",
+      "status": "protected",
+      "owner": "Finance",
+      "permission": "finance.write",
+      "source": "Updates the retained refund only after explicit native confirmation."
+    },
+    {
+      "id": "recordRefundOutcome",
+      "status": "protected",
+      "owner": "Finance",
+      "permission": "finance.write",
+      "source": "Records a verified external result or preserves the reservation while its outcome is unknown. A verified payment reuses the native Finance ledger."
+    }
+  ]
+}

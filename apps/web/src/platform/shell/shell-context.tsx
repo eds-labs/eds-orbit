@@ -11,6 +11,8 @@ import type {
   HomeWidget,
   Label,
   PartnerHistoryPanels,
+  SalesArticleCreationProps,
+  SalesOrderQuickProps,
   SettingsSection,
 } from "./types";
 import type { AttentionResponse } from "@/lib/api";
@@ -66,6 +68,8 @@ export type ShellContextValue = {
     sections?: readonly ("identity" | "addresses" | "contacts")[];
   }>;
   partnerHistories?: PartnerHistoryPanels;
+  salesOrderQuick?: ComponentType<SalesOrderQuickProps>;
+  salesArticleCreation?: ComponentType<SalesArticleCreationProps>;
   /** The URL of a page in the open project. */
   hrefOf: (key: string) => string;
   /**

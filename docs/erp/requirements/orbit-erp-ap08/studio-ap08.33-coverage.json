@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.33",
+  "module": "sales",
+  "flag": "ORBIT_STUDIO_SALES_WORKSPACES",
+  "profileFlag": "ORBIT_STUDIO_PROFILES",
+  "views": [
+    {
+      "viewKey": "sales.order.quick",
+      "layoutType": "tabs",
+      "modes": ["view"],
+      "components": ["sales.order.process-status"]
+    },
+    {
+      "viewKey": "sales.order.detail",
+      "layoutType": "tree",
+      "modes": ["view"],
+      "components": ["sales.order.process-status"]
+    }
+  ],
+  "bindings": [
+    {
+      "id": "sales.order.process-status",
+      "status": "read-only",
+      "owner": "Sales",
+      "permission": "Scoped sales.read on the order",
+      "source": "The authoritative order profile projection records its label, configuration version, resolution source and any required F06 advance. The existing native advance component displays the current release condition where authorized."
+    },
+    {
+      "id": "sales.process-profiles.settings",
+      "status": "protected",
+      "owner": "Sales",
+      "permission": "sales.settings in the project",
+      "source": "Native project settings publish a new business configuration version and select the default. The project keeps its native business settings when a Studio layout changes."
+    },
+    {
+      "id": "sales.order.process-profile.apply",
+      "status": "protected",
+      "owner": "Sales",
+      "permission": "Scoped sales.write and an eligible draft",
+      "source": "The native controls select an eligible profile at creation or review a version-bound profile change on an eligible saved draft. The order release preview reads the resulting business profile. Studio registers no write, release or workflow control."
+    }
+  ],
+  "compatibility": {
+    "standard": "Quick and full order records add a read-only Sales process section. The draft editor keeps creation and profile changes outside the layout.",
+    "nativeFallback": "Earlier or customized publications that omit the optional component retain a native disclosure. The standard remains available with the Studio flag off or the designer license absent.",
+    "scope": "Historical orders without a frozen profile remain without an inferred profile. There are no new table columns or channel defaults."
+  },
+  "tests": [
+    "packages/studio/src/sales-order-record.test.ts",
+    "apps/web/tests/ap08-process-profiles.spec.ts"
+  ]
+}

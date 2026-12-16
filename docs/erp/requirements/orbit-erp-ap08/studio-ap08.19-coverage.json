@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.19",
+  "module": "sales",
+  "flag": "ORBIT_STUDIO_SALES_WORKSPACES",
+  "profileFlag": "ORBIT_STUDIO_PROFILES",
+  "views": [
+    {
+      "viewKey": "sales.invoice.quick",
+      "layoutType": "tabs",
+      "permission": "sales.read",
+      "modes": ["view", "edit"],
+      "fields": ["sales.invoice.documentStatus", "sales.invoice.accountingStatus"]
+    },
+    {
+      "viewKey": "sales.invoice.detail",
+      "layoutType": "tree",
+      "permission": "sales.read",
+      "modes": ["view", "create", "edit"],
+      "fields": ["sales.invoice.documentStatus", "sales.invoice.accountingStatus"]
+    }
+  ],
+  "bindings": [
+    {
+      "id": "sales.invoice.documentStatus",
+      "status": "read-only",
+      "owner": "Sales",
+      "permission": "sales.read",
+      "source": "Persisted issued document and terminal draft transition."
+    },
+    {
+      "id": "sales.invoice.accountingStatus",
+      "status": "read-only",
+      "owner": "Finance",
+      "permission": "sales.read",
+      "source": "Authoritative accounting link and issued document accounting eligibility."
+    },
+    {
+      "id": "invoiceDraftIssue",
+      "status": "protected",
+      "owner": "Sales",
+      "permission": "sales.write",
+      "source": "Native review and confirmation of eligible source, draft version, approved issuer, issue date, terms and immutable PDF."
+    },
+    {
+      "id": "invoicePdf",
+      "status": "protected",
+      "owner": "Sales",
+      "permission": "sales.read",
+      "source": "Existing scoped retrieval of the stored immutable PDF."
+    },
+    {
+      "id": "issuedInvoiceFinanceHandoff",
+      "status": "protected",
+      "owner": "Finance",
+      "permission": "sales.write plus Finance handoff authorization",
+      "source": "Native optional accounting action with live scoped income categories and accounts."
+    }
+  ],
+  "compatibility": {
+    "registry": "Keeps both stable invoice layout keys and user preferences. The two optional read-only fields use the registered overview nodes.",
+    "fallback": "Native issue, accounting status badges, invoice number, PDF and authorized handoff stay available with feature flag off, with no designer entitlement and with an older publication.",
+    "unchanged": "The AP08.18 register already distinguishes issued invoices from drafts. No additional Studio table configuration is required for the AP08.19 request."
+  },
+  "tests": [
+    "apps/api/tests/sales-invoice-issuance.integration.test.ts",
+    "apps/api/tests/orbit-studio-tables.integration.test.ts",
+    "packages/studio/src/sales-invoices.test.ts",
+    "apps/web/tests/ap08-invoice-issue.spec.ts"
+  ]
+}

@@ -45,6 +45,35 @@ describe("ERP targets on the project route table", () => {
     expect(targets.some(({ id }) => id === "articles")).toBe(false);
   });
 
+  it("opens Orders through the ERP Sales rail without a global navigation entry", () => {
+    const route = table.routes.find(({ key }) => key === "sales-orders")!;
+    expect(route.nav).toBeUndefined();
+    expect(route.navKey).toBe("sales");
+    expect(activeErpTarget(route, new URLSearchParams())?.id).toBe(
+      "sales-orders",
+    );
+    const targetsFor = (moduleId: string) =>
+      erpFavoriteTargets({
+        table,
+        hrefOf: (key) =>
+          projectHref(
+            "p-1",
+            table.routes.find((item) => item.key === key)!,
+          ),
+        locale: "en",
+        moduleShown: (id) => id === moduleId,
+      });
+    expect(targetsFor("sales")).toContainEqual({
+      id: "sales-orders",
+      label: "Orders",
+      origin: "Sales · Orders",
+      href: "/p/p-1/sales/orders?erpView=sales-orders",
+    });
+    expect(targetsFor("finance").some(({ id }) => id === "sales-orders")).toBe(
+      false,
+    );
+  });
+
   it("projects one ERP entry and retains the other business areas", () => {
     const modules = webRegistry.modules.map((module) => ({
       ...module,

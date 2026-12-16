@@ -809,6 +809,43 @@ model FinanceCounterparty {
   @@index([projectId, normalizedName])
 }
 
+/// Immutable changes to the effective customer representative and rule reference.
+model RepresentativeAssignmentRevision {
+  id               String   @id @db.Uuid
+  workspaceId      String   @db.Uuid
+  projectId        String   @db.Uuid
+  customerId       String   @db.Uuid
+  revision         Int
+  representativeId String?  @db.Uuid
+  ruleKey          String?
+  ruleVersion      Int?
+  effectiveAt      DateTime @default(now()) @db.Timestamptz(3)
+  recordedBy       String
+
+  @@unique([workspaceId, projectId, id], map: "representative_assignment_scope_key")
+  @@unique([workspaceId, projectId, customerId, revision], map: "representative_assignment_revision_key")
+  @@index([workspaceId, projectId, customerId, effectiveAt(sort: Desc), revision(sort: Desc)], map: "representative_assignment_effective_idx")
+}
+
+/// An immutable receipt for an authoritative Sales or Finance event.
+model RepresentativeEventReceipt {
+  id                   String   @id @db.Uuid
+  workspaceId          String   @db.Uuid
+  projectId            String   @db.Uuid
+  orderId              String   @db.Uuid
+  assignmentRevisionId String   @db.Uuid
+  sourceId             String   @db.Uuid
+  originalSourceId     String?  @db.Uuid
+  kind                 String
+  schemaVersion        Int
+  releaseVersion       Int
+  createdAt            DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, kind, sourceId, orderId], map: "representative_event_source_order_key")
+  @@index([workspaceId, projectId, orderId], map: "representative_event_order_idx")
+  @@index([workspaceId, projectId, assignmentRevisionId], map: "representative_event_assignment_idx")
+}
+
 model FinanceMailbox {
   id                String   @id @db.Uuid
   workspaceId       String   @db.Uuid
@@ -1076,6 +1113,7 @@ model FinanceInvoice {
   updatedAt        DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
 
   @@unique([projectId, id])
+  @@unique([workspaceId, projectId, id], map: "finance_refund_credit_scope_key")
   @@index([projectId, counterpartyId, number])
   @@index([projectId, status, dueDate])
 }
@@ -1111,6 +1149,7 @@ model FinancePayment {
   reference      String?
   counterpartyId String?  @db.Uuid
   entryId        String?  @db.Uuid
+  refundIntentId String?  @db.Uuid
   /// Set when the payment was voided; its allocations then settle nothing.
   voidedAt       DateTime? @db.Timestamptz(3)
   version        Int      @default(1)
@@ -1118,7 +1157,53 @@ model FinancePayment {
   updatedAt      DateTime @default(now()) @updatedAt @db.Timestamptz(3)
 
   @@unique([projectId, id])
+  @@unique([workspaceId, projectId, id], map: "finance_refund_payment_scope_key")
+  @@unique([projectId, refundIntentId], map: "finance_payment_refund_intent_key")
   @@index([projectId, date])
+}
+
+/// Approval and reconciliation of a customer credit through the existing Finance payment rail.
+model FinanceRefundIntent {
+  id                   String   @id @db.Uuid
+  workspaceId          String   @db.Uuid
+  projectId            String   @db.Uuid
+  creditInvoiceId      String   @db.Uuid
+  currency             String
+  amountMicros         BigInt
+  status               String   @default("prepared")
+  reason               String
+  paymentId            String?  @db.Uuid
+  externalReference    String?
+  externalReferenceKey String?
+  createdBy            String
+  createdAt            DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, id], map: "finance_refund_intent_scope_key")
+  @@unique([projectId, externalReferenceKey], map: "finance_refund_external_reference_key")
+  @@unique([projectId, paymentId], map: "finance_refund_intent_payment_key")
+  @@index([workspaceId, projectId, creditInvoiceId, createdAt], map: "finance_refund_credit_idx")
+}
+
+/// Once recorded, each native transition remains available as an immutable request receipt.
+model FinanceRefundEvent {
+  id                String   @id @db.Uuid
+  workspaceId       String   @db.Uuid
+  projectId         String   @db.Uuid
+  refundIntentId    String   @db.Uuid
+  requestId         String   @db.Uuid
+  requestHash       String
+  status            String
+  actorId           String
+  occurredAt        DateTime @default(now()) @db.Timestamptz(3)
+  evidenceReference String?
+  reason            String?
+  paymentId         String?  @db.Uuid
+  externalReference String?
+
+  @@unique([projectId, requestId], map: "finance_refund_event_request_key")
+  @@unique([projectId, refundIntentId, status], map: "finance_refund_event_state_key")
+  @@index([workspaceId, projectId, refundIntentId, occurredAt], map: "finance_refund_event_intent_idx")
 }
 
 model FinancePaymentAllocation {
@@ -3564,6 +3649,12 @@ setSnapshots Json?
 requestHash String?
 acceptedAt DateTime? @db.Timestamptz(3)
 acceptedBy String?
+managedLifecycle Boolean @default(false)
+releasedAt DateTime? @db.Timestamptz(3)
+releasedBy String?
+rejectedAt DateTime? @db.Timestamptz(3)
+rejectedBy String?
+validThrough DateTime? @db.Date
 @@unique([projectId, id])
 @@unique([projectId, externalKey, revision])
 }
@@ -4566,6 +4657,7 @@ variant String
 unit String
 location String
 onHand Int @default(0)
+inspectionOnHand Int @default(0)
 reserved Int @default(0)
 version Int @default(1)
 @@unique([projectId, id])
@@ -4576,17 +4668,31 @@ version Int @default(1)
 
 model FinanceSaleOrder {
 directFulfillment Boolean @default(false)
+immediateSale Boolean @default(false)
+noChargeReplacement Boolean @default(false)
 destination Json?
 id String @id @db.Uuid
 workspaceId String @db.Uuid
 projectId String @db.Uuid
 createdAt DateTime @default(now()) @db.Timestamptz(3)
-offerId String @db.Uuid
+offerId String? @db.Uuid
+draftPartnerId String? @db.Uuid
+draftRequestId String? @db.Uuid
+draftRequestHash String?
+draftSnapshot Json?
+releasedAt DateTime? @db.Timestamptz(3)
+releasedBy String?
+releaseVersion Int?
+releaseSnapshot Json?
+offerRepresentativeSnapshot Json?
+releaseCompanyId String? @db.Uuid
 externalKey String
 version Int @default(1)
 status String @default("open")
 @@unique([projectId, id])
+@@unique([workspaceId, projectId, id], map: "sales_immediate_order_scope_key")
 @@unique([projectId, offerId])
+@@unique([projectId, draftRequestId])
 @@unique([projectId, externalKey])
 }
 
@@ -4596,13 +4702,17 @@ workspaceId String @db.Uuid
 projectId String @db.Uuid
 createdAt DateTime @default(now()) @db.Timestamptz(3)
 orderId String @db.Uuid
+sourceOfferLineId String? @db.Uuid
+sourceDraftLineId String? @db.Uuid
 itemId String? @db.Uuid
 articleId String? @db.Uuid
 position Int
-quantity Int
-reserved Int @default(0)
-delivered Int @default(0)
-canceled Int @default(0)
+quantity Decimal @db.Decimal(16, 6)
+reserved Decimal @default(0) @db.Decimal(16, 6)
+delivered Decimal @default(0) @db.Decimal(16, 6)
+performed Decimal @default(0) @db.Decimal(16, 6)
+canceled Decimal @default(0) @db.Decimal(16, 6)
+unitSnapshot Json?
 unitNet String
 taxBasisPoints Int
 categoryId String? @db.Uuid
@@ -4613,6 +4723,7 @@ setVersionId String? @db.Uuid
 setSnapshot Json?
 @@unique([projectId, id])
 @@unique([projectId, orderId, position])
+@@unique([workspaceId, projectId, orderId, id], map: "finance_sale_line_order_source_key")
 @@index([projectId, articleId], map: "finance_sale_line_project_article_idx")
 }
 
@@ -4625,9 +4736,11 @@ itemId String @db.Uuid
 externalKey String
 kind String
 delta Int
+inspectionDelta Int @default(0)
 reservedDelta Int
 reason String
 requestHash String
+reservationReceipt Json?
 @@unique([projectId, id])
 @@unique([projectId, externalKey])
 }
@@ -4635,6 +4748,7 @@ requestHash String
 model FinanceDelivery {
 directFulfillment Boolean @default(false)
 destination Json?
+orderRevision Int?
 id String @id @db.Uuid
 workspaceId String @db.Uuid
 projectId String @db.Uuid
@@ -4645,7 +4759,35 @@ requestHash String
 deliveredOn DateTime @db.Date
 lines Json
 @@unique([projectId, id])
+@@unique([workspaceId, projectId, id], map: "sales_invoice_delivery_scope_key")
 @@unique([projectId, externalKey])
+}
+
+/// Immutable source orders of a combined Sales delivery.
+model SalesDeliverySource {
+  workspaceId    String @db.Uuid
+  projectId      String @db.Uuid
+  deliveryId     String @db.Uuid
+  orderId        String @db.Uuid
+  orderRevision  Int?
+  orderReference String
+
+  @@id([projectId, deliveryId, orderId])
+  @@index([projectId, orderId, deliveryId], map: "sales_delivery_source_order_idx")
+}
+
+/// Actor-private Sales batch previews and retained delivery outcomes.
+model FinanceDeliveryBatch {
+  id          String   @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  actorId     String
+  entries     Json
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@id([projectId, actorId, id])
+  @@index([projectId, actorId, updatedAt(sort: Desc), id], map: "finance_delivery_batch_recent_idx")
 }
 
 model FinanceIssuedInvoice {
@@ -4653,7 +4795,7 @@ id String @id @db.Uuid
 workspaceId String @db.Uuid
 projectId String @db.Uuid
 createdAt DateTime @default(now()) @db.Timestamptz(3)
-deliveryId String @db.Uuid
+deliveryId String? @db.Uuid
 invoiceId String? @db.Uuid
 issuerReleaseId String @db.Uuid
 number String
@@ -4661,9 +4803,182 @@ snapshot Json
 pdf Bytes
 sha256 String
 @@unique([projectId, id])
-@@unique([projectId, deliveryId])
+@@unique([workspaceId, projectId, id], map: "sales_issued_invoice_scope_key")
 @@unique([projectId, invoiceId])
 @@unique([projectId, number])
+}
+
+/// Immutable commercial correction with its native Finance postings.
+model SalesInvoiceCorrection {
+  id                       String   @id @db.Uuid
+  workspaceId              String   @db.Uuid
+  projectId                String   @db.Uuid
+  originalInvoiceId        String   @db.Uuid
+  financeInvoiceId         String   @db.Uuid
+  appliedCreditInvoiceId   String?  @db.Uuid
+  customerCreditInvoiceId  String?  @db.Uuid
+  requestId                String   @db.Uuid
+  requestHash              String
+  number                   String
+  issueDate                DateTime @db.Date
+  currency                 String
+  kind                     String
+  taxTreatment             String
+  reason                   String
+  lines                    Json
+  netMicros                BigInt
+  taxMicros                BigInt
+  appliedAmountMicros      BigInt
+  customerCreditAmountMicros BigInt
+  createdAt                DateTime @default(now()) @db.Timestamptz(3)
+  createdBy                String
+
+  @@unique([workspaceId, projectId, id], map: "sales_correction_scope_key")
+  @@unique([projectId, requestId], map: "sales_correction_request_key")
+  @@unique([projectId, number], map: "sales_correction_number_key")
+  @@unique([projectId, appliedCreditInvoiceId], map: "sales_correction_applied_key")
+  @@unique([projectId, customerCreditInvoiceId], map: "sales_correction_credit_key")
+  @@index([workspaceId, projectId, originalInvoiceId, createdAt], map: "sales_correction_original_idx")
+  @@index([projectId, financeInvoiceId], map: "sales_correction_finance_idx")
+}
+
+/// Immutable positions consumed by an issued Sales invoice.
+model SalesServiceProof {
+  id            String   @id @db.Uuid
+  workspaceId   String   @db.Uuid
+  projectId     String   @db.Uuid
+  orderId       String   @db.Uuid
+  orderLineId   String   @db.Uuid
+  orderRevision Int
+  quantity      Decimal  @db.Decimal(16, 6)
+  unitCode      String
+  performedOn   DateTime @db.Date
+  requestId     String   @db.Uuid
+  requestHash   String
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  createdBy     String
+
+  @@unique([workspaceId, projectId, id], map: "sales_service_proof_scope_key")
+  @@unique([projectId, requestId], map: "sales_service_proof_request_key")
+  @@index([projectId, orderId, performedOn(sort: Desc), id], map: "sales_service_proof_order_idx")
+}
+
+model SalesInvoiceAllocation {
+  id            String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId   String  @db.Uuid
+  projectId     String  @db.Uuid
+  invoiceId     String  @db.Uuid
+  invoiceLineId String  @db.Uuid
+  orderId       String  @db.Uuid
+  orderLineId   String  @db.Uuid
+  deliveryId    String? @db.Uuid
+  serviceProofId String? @db.Uuid
+  quantity      Decimal @db.Decimal(16, 6)
+  unitCode      String?
+  orderRevision Int?
+  amount        String
+  tax           String
+
+  @@unique([projectId, invoiceId, invoiceLineId, deliveryId, orderLineId], map: "sales_invoice_allocation_identity")
+  @@index([projectId, deliveryId, orderLineId], map: "sales_invoice_allocation_delivery_idx")
+  @@index([projectId, orderId, orderLineId], map: "sales_invoice_allocation_order_idx")
+}
+
+/// Retained provenance finding for a historical issued invoice.
+/// Versioned, non-binding Sales invoice proposal for a retained delivery.
+model SalesImmediateSale {
+  id          String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  orderId     String   @db.Uuid
+  requestId   String   @db.Uuid
+  requestHash String
+  soldOn      DateTime @db.Date
+  deliveryId  String?  @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, id], map: "sales_immediate_scope_key")
+  @@unique([projectId, orderId], map: "sales_immediate_order_key")
+  @@unique([projectId, requestId], map: "sales_immediate_request_key")
+  @@unique([projectId, deliveryId], map: "sales_immediate_delivery_key")
+}
+
+model SalesInvoiceDraft {
+  id          String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  deliveryId  String?  @db.Uuid
+  serviceProofId String? @db.Uuid
+  immediateSaleId String? @db.Uuid
+  requestId   String   @db.Uuid
+  requestHash String
+  version     Int      @default(1)
+  status      String   @default("draft")
+  issuedInvoiceId  String? @db.Uuid
+  issueRequestId   String? @db.Uuid
+  issueRequestHash String?
+  snapshot    Json
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  createdBy   String
+
+  @@unique([workspaceId, projectId, id], map: "sales_invoice_draft_scope_key")
+  @@unique([projectId, requestId], map: "sales_invoice_draft_request_key")
+  @@unique([projectId, immediateSaleId], map: "sales_invoice_draft_immediate_key")
+  @@unique([projectId, issueRequestId], map: "sales_invoice_draft_issue_request_key")
+  @@unique([projectId, issuedInvoiceId], map: "sales_invoice_draft_issued_invoice_key")
+  @@index([projectId, status, createdAt(sort: Desc), id], map: "sales_invoice_draft_directory_idx")
+}
+
+model SalesInvoiceSourceFinding {
+  workspaceId String @db.Uuid
+  projectId   String @db.Uuid
+  invoiceId   String @db.Uuid
+  reason      String
+
+  @@id([projectId, invoiceId])
+}
+
+/// Retained output for the exact released Sales order revision.
+model SalesOrderConfirmation {
+  id              String   @id @db.Uuid
+  workspaceId     String   @db.Uuid
+  projectId       String   @db.Uuid
+  orderId         String   @db.Uuid
+  orderRevision   Int
+  issuedAt        DateTime @default(now()) @db.Timestamptz(3)
+  issuedBy        String
+  issuerReleaseId String   @db.Uuid
+  number          String
+  snapshot        Json
+  pdf             Bytes
+  sha256          String
+
+  @@unique([projectId, id])
+  @@unique([projectId, orderId, orderRevision])
+  @@unique([projectId, number])
+}
+
+/// Immutable result of an explicitly approved order revision.
+model SalesOrderRevision {
+  id              String   @id @db.Uuid
+  workspaceId     String   @db.Uuid
+  projectId       String   @db.Uuid
+  orderId         String   @db.Uuid
+  revision        Int
+  expectedVersion Int
+  kind            String
+  reason          String
+  externalKey     String   @db.Uuid
+  requestHash     String
+  changes         Json
+  document        Json
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+  createdBy       String
+
+  @@unique([projectId, id])
+  @@unique([projectId, orderId, revision])
+  @@unique([projectId, externalKey])
 }
 
 model FinanceContract {
@@ -5012,12 +5327,129 @@ requestHash String
 reason String
 customerMessage String
 state String @default("requested")
+lineMode String @default("legacy")
 receivedAt DateTime? @db.Timestamptz(3)
 createdBy String
 @@unique([projectId, id])
 @@unique([projectId, externalKey])
-@@unique([projectId, originShipmentId])
+@@unique([workspaceId, projectId, id], map: "logistics_return_scope_key")
+@@index([workspaceId, projectId, originShipmentId], map: "logistics_return_origin_idx")
 @@unique([projectId, shipmentId])
+}
+
+/// Immutable promised quantities tied to the exact outbound shipment positions.
+model LogisticsReturnLine {
+  id               String @id @db.Uuid
+  workspaceId      String @db.Uuid
+  projectId        String @db.Uuid
+  returnCaseId     String @db.Uuid
+  originShipmentId String @db.Uuid
+  lineId           String @db.Uuid
+  quantity         Int
+  originalQuantity Int
+  reason           String
+  handling         String
+  unitCode         String?
+  description      String
+
+  @@unique([workspaceId, projectId, returnCaseId, id], map: "logistics_return_line_scope_key")
+  @@unique([projectId, returnCaseId, lineId], map: "logistics_return_line_position_key")
+  @@index([workspaceId, projectId, originShipmentId, lineId], map: "logistics_return_line_origin_idx")
+}
+
+/// Physical arrival evidence. Stock disposition is a separate operation.
+model LogisticsReturnReceipt {
+  id           String   @id @db.Uuid
+  workspaceId  String   @db.Uuid
+  projectId    String   @db.Uuid
+  returnCaseId String   @db.Uuid
+  requestId    String   @db.Uuid
+  requestHash  String
+  receivedAt   DateTime @default(now()) @db.Timestamptz(3)
+  receivedBy   String
+  inspectionManaged Boolean @default(false)
+
+  @@unique([workspaceId, projectId, returnCaseId, id], map: "logistics_return_receipt_scope_key")
+  @@unique([projectId, requestId], map: "logistics_return_receipt_request_key")
+  @@index([workspaceId, projectId, returnCaseId, receivedAt], map: "logistics_return_receipt_case_idx")
+}
+
+model LogisticsReturnReceiptLine {
+  workspaceId  String @db.Uuid
+  projectId    String @db.Uuid
+  receiptId    String @db.Uuid
+  returnCaseId String @db.Uuid
+  returnLineId String @db.Uuid
+  quantity     Int
+  stockComponents Json?
+
+  @@id([receiptId, returnLineId], map: "logistics_return_receipt_line_pkey")
+  @@index([workspaceId, projectId, returnLineId], map: "logistics_return_receipt_line_origin_idx")
+}
+
+/// An immutable decision over booked inspection stock from a specific physical receipt.
+model LogisticsReturnDisposition {
+  id           String   @id @db.Uuid
+  workspaceId  String   @db.Uuid
+  projectId    String   @db.Uuid
+  returnCaseId String   @db.Uuid
+  requestId    String   @db.Uuid
+  requestHash  String
+  decidedAt    DateTime @default(now()) @db.Timestamptz(3)
+  decidedBy    String
+
+  @@unique([workspaceId, projectId, returnCaseId, id], map: "logistics_return_disposition_scope_key")
+  @@unique([projectId, requestId], map: "logistics_return_disposition_request_key")
+  @@index([workspaceId, projectId, returnCaseId, decidedAt], map: "logistics_return_disposition_case_idx")
+}
+
+model LogisticsReturnDispositionLine {
+  id            String @id @db.Uuid
+  workspaceId   String @db.Uuid
+  projectId     String @db.Uuid
+  returnCaseId  String @db.Uuid
+  dispositionId String @db.Uuid
+  receiptId     String @db.Uuid
+  returnLineId  String @db.Uuid
+  quantity      Int
+  result        String
+  decision      String
+  reason        String
+
+  @@unique([workspaceId, projectId, returnCaseId, id], map: "logistics_return_disposition_line_scope_key")
+  @@index([workspaceId, projectId, returnCaseId, dispositionId], map: "logistics_return_disposition_line_case_idx")
+  @@index([receiptId, returnLineId], map: "logistics_return_disposition_line_receipt_idx")
+}
+
+/// An immutable no-charge fulfillment obligation from an inspected return position.
+model LogisticsReturnReplacement {
+  id                     String   @id @db.Uuid
+  workspaceId            String   @db.Uuid
+  projectId              String   @db.Uuid
+  returnCaseId           String   @db.Uuid
+  dispositionLineId      String   @db.Uuid
+  requestId              String   @db.Uuid
+  requestHash            String
+  originalDeliveryId     String   @db.Uuid
+  originalOrderId        String   @db.Uuid
+  originalOrderLineId    String   @db.Uuid
+  originalOrderRevision  Int
+  replacementOrderId     String   @db.Uuid
+  replacementOrderLineId String   @db.Uuid
+  quantity               Int
+  unitCode               String?
+  reason                 String
+  resolution             String
+  approvedAt             DateTime @default(now()) @db.Timestamptz(3)
+  approvedBy             String
+
+  @@unique([projectId, requestId], map: "logistics_replacement_request_key")
+  @@unique([projectId, replacementOrderId], map: "logistics_replacement_order_key")
+  @@unique([projectId, replacementOrderLineId], map: "logistics_replacement_order_line_key")
+  @@index([workspaceId, projectId, returnCaseId, approvedAt], map: "logistics_replacement_case_idx")
+  @@index([workspaceId, projectId, dispositionLineId], map: "logistics_replacement_inspection_idx")
+  @@index([workspaceId, projectId, originalDeliveryId, originalOrderLineId], map: "logistics_replacement_source_idx")
+  @@index([workspaceId, projectId, originalOrderId], map: "logistics_replacement_original_order_idx")
 }
 
 model CustomerPortalMember {
@@ -5524,6 +5956,9 @@ model PurchasingOrderDraft {
   currency            String
   defaultCurrencySupplierVersion Int?
   contentLanguage     String
+  salesOrderId        String?  @db.Uuid
+  salesOrderLineId    String?  @db.Uuid
+  salesDemand         Json?
   priceOn             DateTime @db.Date
   requestedDeliveryOn DateTime? @db.Date
   paymentTermSnapshot Json?
@@ -5534,6 +5969,8 @@ model PurchasingOrderDraft {
 
   @@unique([workspaceId, projectId, id])
   @@unique([projectId, requestId], map: "purchasing_draft_request_key")
+  @@unique([projectId, salesOrderLineId], map: "purchasing_draft_sales_demand_key")
+  @@index([projectId, salesOrderId], map: "purchasing_draft_sales_order_idx")
   @@index([projectId, supplierId, createdAt, id], map: "purchasing_draft_supplier_idx")
 }
 
@@ -6410,4 +6847,162 @@ model SeoGeoPrompt {
 
   @@unique([workspaceId, projectId, websiteId, id], map: "SeoGeoPrompt_tenant_key")
   @@index([workspaceId, projectId, websiteId, active, groupName, id], map: "SeoGeoPrompt_lookup_idx")
+}
+
+/// Retained native Sales request for a commercial order revision.
+model SalesAdvanceRequest {
+  id               String   @id @db.Uuid
+  workspaceId      String   @db.Uuid
+  projectId        String   @db.Uuid
+  orderId          String   @db.Uuid
+  orderVersion     Int
+  partnerId        String   @db.Uuid
+  currency         String
+  requiredMicros   BigInt
+  orderGrossMicros BigInt
+  profileVersion   String
+  createdBy        String
+  createdAt        DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, id], map: "sales_advance_request_scope_key")
+  @@unique([workspaceId, projectId, orderId, orderVersion], map: "sales_advance_request_revision_key")
+}
+
+/// Immutable Finance evidence and test document for a confirmed bank movement.
+model FinanceAdvanceReceipt {
+  id               String   @id @db.Uuid
+  workspaceId      String   @db.Uuid
+  projectId        String   @db.Uuid
+  originRequestId  String   @db.Uuid
+  partnerId        String   @db.Uuid
+  bankAccountId    String   @db.Uuid
+  sourceReference  String
+  valueDate        DateTime @db.Date
+  grossMicros      BigInt
+  netMicros        BigInt
+  taxMicros        BigInt
+  journalEntryId   String   @db.Uuid
+  profileVersion   String
+  documentNumber   String
+  pdf              Bytes
+  sha256           String
+  confirmationHash String
+  createdBy        String
+  createdAt        DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, id], map: "finance_advance_receipt_scope_key")
+  @@unique([workspaceId, projectId, bankAccountId, sourceReference], map: "finance_advance_receipt_source_key")
+  @@unique([workspaceId, projectId, journalEntryId], map: "finance_advance_receipt_journal_key")
+  @@unique([workspaceId, projectId, documentNumber], map: "finance_advance_receipt_document_key")
+  @@index([workspaceId, projectId, partnerId], map: "finance_advance_receipt_partner_idx")
+}
+
+/// Append-only assignment and bank reversal history. Sequence is per receipt.
+model FinanceAdvanceAction {
+  id                String   @id @db.Uuid
+  workspaceId       String   @db.Uuid
+  projectId         String   @db.Uuid
+  receiptId         String   @db.Uuid
+  sequence          Int
+  requestId         String?  @db.Uuid
+  kind              String
+  requestKey        String   @db.Uuid
+  requestHash       String
+  journalEntryId    String?  @db.Uuid
+  reversalReference String?
+  createdBy         String
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, receiptId, sequence], map: "finance_advance_action_sequence_key")
+  @@unique([workspaceId, projectId, requestKey], map: "finance_advance_action_request_key")
+  @@unique([workspaceId, projectId, reversalReference], map: "finance_advance_action_reversal_key")
+  @@index([workspaceId, projectId, requestId], map: "finance_advance_action_order_idx")
+}
+
+/// Retained consumption of an advance receipt in a native Finance invoice.
+model FinanceAdvanceApplication {
+  id             String   @id @db.Uuid
+  workspaceId    String   @db.Uuid
+  projectId      String   @db.Uuid
+  receiptId      String   @db.Uuid
+  requestId      String   @db.Uuid
+  invoiceId      String   @db.Uuid
+  journalEntryId String   @db.Uuid
+  grossMicros    BigInt
+  netMicros      BigInt
+  taxMicros      BigInt
+  createdBy      String
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, invoiceId, receiptId], map: "finance_advance_application_invoice_receipt_key")
+  @@index([workspaceId, projectId, receiptId], map: "finance_advance_application_receipt_idx")
+  @@index([workspaceId, projectId, journalEntryId], map: "finance_advance_application_journal_idx")
+}
+
+/// Immutable version of the project's native Sales process settings.
+model SalesProcessProfileRevision {
+  id          String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  version     Int
+  defaultKind String
+  profiles    Json
+  createdBy   String
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, version], map: "sales_profile_project_version_key")
+  @@unique([workspaceId, projectId, id, version], map: "sales_profile_revision_scope_key")
+}
+
+/// Retained profile choice for an order. Switching appends a reviewed assignment.
+model SalesOrderProcessAssignment {
+  id                   String   @id @db.Uuid
+  workspaceId          String   @db.Uuid
+  projectId            String   @db.Uuid
+  orderId              String   @db.Uuid
+  sequence             Int
+  revisionId           String?  @db.Uuid
+  configurationVersion Int
+  kind                 String
+  label                String
+  source               String
+  createdBy            String
+  createdAt            DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, orderId, sequence], map: "sales_order_profile_sequence_key")
+}
+
+/// Immutable project revision of the manual Sales discount approval threshold.
+model SalesDiscountApprovalRule {
+  id                   String   @id @db.Uuid
+  workspaceId          String   @db.Uuid
+  projectId            String   @db.Uuid
+  version              Int
+  thresholdBasisPoints Int?
+  createdBy            String
+  createdAt            DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, version], map: "sales_discount_rule_project_version_key")
+}
+
+/// One retained AP08 delivery follow-up for a released Sales order.
+model SalesDeliveryFollowup {
+  id           String   @id @db.Uuid
+  workspaceId  String   @db.Uuid
+  projectId    String   @db.Uuid
+  orderId      String   @db.Uuid
+  orderVersion Int
+  ruleVersion  Int
+  eventId      String   @db.Uuid
+  actorId      String
+  jobId        String?  @db.Uuid
+  attempt      Int      @default(1)
+  status       String
+  errorCode    String?
+  draft        Json?
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, orderId], map: "sales_followup_order_key")
+  @@unique([workspaceId, projectId, eventId], map: "sales_followup_event_key")
 }

@@ -325,6 +325,13 @@ export async function partnerIdentityChoices(
   }));
 }
 
+/** Require CRM write authority for an authenticated request from another module. */
+export async function requireCrmWrite(tx: DbTx, scope: Scope) {
+  const crm = moduleScope(scope, "crm");
+  authorize(crm, WRITE);
+  await requireModule(tx, crm);
+}
+
 /** Require current CRM rights when another module exposes a partner history. */
 export async function requirePartnerHistoryAccess(
   tx: DbTx,

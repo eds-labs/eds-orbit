@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { Button, Input, Loading, Textarea } from "@/components/ui/primitives";
+import { Button, Loading } from "@/components/ui/primitives";
 import { ResourceError } from "@/platform/ui/collection";
 import { useResource } from "@/lib/api";
 import { contentLimits } from "../../../../../packages/schemas/src/inventory-content";
@@ -15,12 +15,23 @@ import {
   emptyTerms,
   getChoice,
   isBundle,
-  MAX_SALES_QUANTITY,
   validTerms,
   type DraftLine,
   type EditorContext,
   type Text,
 } from "./offer-draft";
+import {
+  SalesPositionArticlePicker,
+  SalesPositionPriceSource,
+  SalesPositionTerms,
+  SalesPositionText,
+} from "./sales-position-editor";
+import {
+  hasSalesUnitChoices,
+  SalesPositionUnitPicker,
+  SalesQuantityBasis,
+  type SalesQuantitySnapshot,
+} from "./sales-position-unit";
 import styles from "./offer-editor.module.css";
 
 function useLineText(line: DraftLine, { base, language }: EditorContext) {
@@ -54,12 +65,16 @@ function LineFields({
   ctx,
   onChange,
   proposed,
+  unitSnapshot,
+  disabled,
 }: {
   line: DraftLine;
   text: DisplayText;
   ctx: EditorContext;
   onChange: (line: DraftLine) => void;
   proposed?: boolean;
+  unitSnapshot?: SalesQuantitySnapshot;
+  disabled?: boolean;
 }) {
   const { L, language, categories, choices } = ctx;
   const choice = getChoice(line, choices);
@@ -68,7 +83,13 @@ function LineFields({
     line.suggestion?.label ??
     line.texts[language]?.articleName ??
     line.source;
-  const unit = line.suggestion?.unit || choice?.unit;
+  const unit = line.unit || line.suggestion?.unit || choice?.unit;
+  const baseUnitCode = choice?.baseUnitCode ?? unit;
+  const selectUnit = hasSalesUnitChoices(
+    choice?.units,
+    baseUnitCode,
+    line.unitCode,
+  );
   const locations = choice?.locations ?? (line.location ? [line.location] : []);
   const editText = (values: Text) =>
     onChange({
@@ -83,41 +104,55 @@ function LineFields({
       {proposed ? (
         <strong>{label}</strong>
       ) : (
-        <label>
-          {L("Artikel oder Leistung", "Item or service")}
-          <select
-            className="input"
-            value={line.source}
-            onChange={(event) =>
-              onChange({
-                ...line,
-                ...(line.source ||
-                !line.key.startsWith("line-") ||
-                line.description
-                  ? emptyTerms
-                  : {}),
-                source: event.currentTarget.value,
-                location: "",
-                texts: {},
-                description: "",
-                suggestion: undefined,
-                operation: undefined,
-              })
-            }
-          >
-            <option value="">
-              {L("Freie Leistungsposition", "Manual service line")}
-            </option>
-            {choices.map(({ value, label }) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-            {line.source && !choice && (
-              <option value={line.source}>{label}</option>
-            )}
-          </select>
-        </label>
+        <SalesPositionArticlePicker
+          choices={choices}
+          value={line.source}
+          currentLabel={label}
+          L={L}
+          locations={ctx.locations}
+          onCreated={({ articleId, itemId, sku, name, unit, location }) => {
+            const source = itemId ? `stock:${itemId}` : `article:${articleId}`;
+            onChange({
+              ...line,
+              source,
+              unit,
+              unitCode: undefined,
+              location: "",
+              description: "",
+              texts: {
+                [language]: {
+                  articleName: name,
+                  ...(!line.source &&
+                    line.description && { salesDescription: line.description }),
+                },
+              },
+              suggestion: {
+                source,
+                label: [sku, name, location].filter(Boolean).join(" · "),
+                unit,
+                location: location ?? "",
+              },
+              operation: undefined,
+            });
+          }}
+          onChange={(source) =>
+            onChange({
+              ...line,
+              ...(line.source ||
+              !line.key.startsWith("line-") ||
+              line.description
+                ? emptyTerms
+                : {}),
+              source,
+              unitCode: undefined,
+              location: "",
+              texts: {},
+              description: "",
+              suggestion: undefined,
+              operation: undefined,
+            })
+          }
+        />
       )}
       {isBundle(line) &&
         (proposed ? (
@@ -131,6 +166,7 @@ function LineFields({
               className="input"
               required
               value={line.location}
+              data-position-cell="bundle-location"
               onChange={(event) =>
                 onChange({
                   ...line,
@@ -148,53 +184,62 @@ function LineFields({
             </select>
           </label>
         ))}
-      {line.source && (
+      {line.source && (!selectUnit || proposed) && (
         <p>
-          {L("Einheit", "Unit")} · {unit || "—"}
+          {L("Einheit", "Unit")} · {line.unitCode || unit || "—"}
         </p>
       )}
+      <SalesPositionTerms
+        unitControl={
+          !proposed &&
+          selectUnit && (
+            <SalesPositionUnitPicker
+              options={choice?.units}
+              baseUnitCode={baseUnitCode}
+              value={line.unitCode}
+              onChange={(unitCode) =>
+                onChange({ ...line, unitCode, unit: unitCode ?? line.unit })
+              }
+              locale={ctx.locale}
+              disabled={disabled}
+            />
+          )
+        }
+        value={{
+          quantity: line.quantity,
+          unitNet: line.unitNet,
+          taxRate: line.tax,
+          discount: line.discount,
+          unit: line.source ? undefined : line.unit,
+        }}
+        onChange={({ quantity, unitNet, taxRate, discount, unit }) =>
+          onChange({
+            ...line,
+            ...(quantity !== undefined && { quantity }),
+            ...(unitNet !== undefined && { unitNet, priceSource: "manual" }),
+            ...(taxRate !== undefined && { tax: taxRate }),
+            ...(discount !== undefined && { discount, discountChanged: true }),
+            ...(unit !== undefined && { unit }),
+          })
+        }
+        L={L}
+        decimals={ctx.decimals}
+        unitRequired={false}
+        required={!proposed}
+      />
+      <SalesQuantityBasis snapshot={unitSnapshot} locale={ctx.locale} />
+      <SalesPositionPriceSource
+        value={line.unitNet}
+        source={line.priceSource}
+        L={L}
+      />
       <div className={styles.fields}>
-        <label>
-          {L("Menge", "Quantity")}
-          <Input
-            type="number"
-            min="1"
-            max={MAX_SALES_QUANTITY}
-            required={!proposed}
-            value={line.quantity}
-            onChange={(e) =>
-              onChange({ ...line, quantity: e.currentTarget.value })
-            }
-          />
-        </label>
-        <label>
-          {L("Nettopreis je Einheit", "Net unit price")}
-          <Input
-            inputMode="decimal"
-            required={!proposed}
-            value={line.unitNet}
-            onChange={(e) =>
-              onChange({ ...line, unitNet: e.currentTarget.value })
-            }
-          />
-        </label>
-        <label>
-          {L("Steuersatz (%)", "Tax rate (%)")}
-          <Input
-            type="number"
-            min="0"
-            max="100"
-            step="0.01"
-            required={!proposed}
-            value={line.tax}
-            onChange={(e) => onChange({ ...line, tax: e.currentTarget.value })}
-          />
-        </label>
         <label>
           {L("Erlöskategorie", "Revenue category")}
           <select
             className="input"
             value={line.categoryId}
+            data-position-cell="category"
             onChange={(e) =>
               onChange({ ...line, categoryId: e.currentTarget.value })
             }
@@ -217,29 +262,23 @@ function LineFields({
       {text.reference ? (
         text.articleName || line.texts[language]?.articleName !== undefined ? (
           <>
-            <label>
-              {L("Artikelbezeichnung im Beleg", "Item name on document")}
-              <Input
-                required={!proposed}
-                maxLength={500}
-                name={proposed ? undefined : `${line.key}-name`}
-                value={text.articleName}
-                onChange={(e) =>
-                  editText({ articleName: e.currentTarget.value })
-                }
-              />
-            </label>
-            <label>
-              {L("Leistung / Beschreibung", "Service / description")}
-              <Textarea
-                maxLength={contentLimits.salesDescription}
-                name={proposed ? undefined : `${line.key}-description`}
-                value={text.salesDescription ?? ""}
-                onChange={(e) =>
-                  editText({ salesDescription: e.currentTarget.value })
-                }
-              />
-            </label>
+            <SalesPositionText
+              field="articleName"
+              L={L}
+              required={!proposed}
+              maxLength={500}
+              name={proposed ? undefined : `${line.key}-name`}
+              value={text.articleName}
+              onChange={(articleName) => editText({ articleName })}
+            />
+            <SalesPositionText
+              field="salesDescription"
+              L={L}
+              maxLength={contentLimits.salesDescription}
+              name={proposed ? undefined : `${line.key}-description`}
+              value={text.salesDescription ?? ""}
+              onChange={(salesDescription) => editText({ salesDescription })}
+            />
             {!proposed && (
               <input
                 type="hidden"
@@ -254,17 +293,15 @@ function LineFields({
           <Loading />
         )
       ) : (
-        <label>
-          {L("Leistung / Beschreibung", "Service / description")}
-          <Input
-            required={!proposed}
-            maxLength={500}
-            value={line.description}
-            onChange={(e) =>
-              onChange({ ...line, description: e.currentTarget.value })
-            }
-          />
-        </label>
+        <SalesPositionText
+          field="description"
+          label={L("Leistung / Beschreibung", "Service / description")}
+          L={L}
+          required={!proposed}
+          maxLength={500}
+          value={line.description}
+          onChange={(description) => onChange({ ...line, description })}
+        />
       )}
     </>
   );
@@ -290,8 +327,13 @@ function Replacement({
   const { L, choices, language } = ctx;
   const text = useLineText(candidate, ctx);
   const unit =
-    candidate.suggestion?.unit || getChoice(candidate, choices)?.unit;
-  const oldUnit = current.suggestion?.unit || getChoice(current, choices)?.unit;
+    candidate.unitCode ||
+    candidate.suggestion?.unit ||
+    getChoice(candidate, choices)?.unit;
+  const oldUnit =
+    current.unitCode ||
+    current.suggestion?.unit ||
+    getChoice(current, choices)?.unit;
   const comparison = useRef<HTMLElement>(null);
   useEffect(() => {
     comparison.current?.focus();
@@ -374,10 +416,10 @@ function Replacement({
 
 export function OfferPosition({
   line,
+  unitSnapshot,
+  disabled,
   ctx,
-  ordinal,
   edit,
-  remove,
   replacement,
   replacementOpen,
   maxLines,
@@ -388,9 +430,9 @@ export function OfferPosition({
 }: {
   line: DraftLine;
   ctx: EditorContext;
-  ordinal: number;
   edit: (line: DraftLine) => void;
-  remove?: () => void;
+  unitSnapshot?: SalesQuantitySnapshot;
+  disabled?: boolean;
   replacement?: DraftLine;
   replacementOpen: boolean;
   maxLines: boolean;
@@ -401,7 +443,7 @@ export function OfferPosition({
 }) {
   const { L } = ctx;
   const text = useLineText(line, ctx);
-  const section = useRef<HTMLFieldSetElement>(null);
+  const section = useRef<HTMLDivElement>(null);
   const wasReplacing = useRef(false);
   useEffect(() => {
     if (wasReplacing.current && !replacement)
@@ -409,13 +451,12 @@ export function OfferPosition({
     wasReplacing.current = Boolean(replacement);
   }, [replacement]);
   return (
-    <fieldset ref={section} className={styles.line}>
-      <legend>
-        {L("Position", "Line")} {ordinal}
-      </legend>
+    <div ref={section} className={styles.lineBody}>
       <LineFields
         line={line}
         text={text}
+        unitSnapshot={unitSnapshot}
+        disabled={disabled}
         ctx={ctx}
         onChange={(next) => {
           if (next.source !== line.source && replacement)
@@ -443,26 +484,11 @@ export function OfferPosition({
           edit={updateReplacement}
           cancel={() => updateReplacement(null)}
           confirm={(next) => {
-            edit({ ...next, key: line.key });
+            edit({ ...next, key: line.key, id: line.id });
             updateReplacement(null);
           }}
         />
       )}
-      {remove && (
-        <div>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={remove}
-            aria-label={L(
-              `Position ${ordinal} entfernen`,
-              `Remove line ${ordinal}`,
-            )}
-          >
-            {L("Position entfernen", "Remove line")}
-          </Button>
-        </div>
-      )}
-    </fieldset>
+    </div>
   );
 }

@@ -5,7 +5,9 @@ import type { WebModule } from "@/platform/shell/types";
 import { Loading } from "@/components/ui/primitives";
 import { crmWeb } from "./crm/manifest";
 import { salesWeb } from "./sales/manifest";
+import { SalesWorkProvider } from "./sales/work-tabs";
 import { inventoryWeb } from "./inventory/manifest";
+import { SalesArticleCreateDialog } from "./inventory/sales-article-creation";
 import { purchasingWeb } from "./purchasing/manifest";
 import { logisticsWeb } from "./logistics/manifest";
 import { contractsWeb } from "./contracts/manifest";
@@ -168,6 +170,12 @@ const platformAttention: Readonly<Record<string, AttentionRenderer>> = {
 };
 
 export const webRegistry: WebRegistry = {
+  projectContext: SalesWorkProvider,
+  salesArticleCreation: SalesArticleCreateDialog,
+  salesOrderQuick: dynamic(
+    () => import("./sales/order-record").then(({ OrderRecordContent }) => OrderRecordContent),
+    { loading: () => createElement(Loading) },
+  ),
   partnerHistories: {
     sales: dynamic(
       () => import("./crm/partner-sales-history").then(({ PartnerSalesHistory }) => PartnerSalesHistory),
@@ -448,6 +456,12 @@ export const webRegistry: WebRegistry = {
     salesWeb,
     inventoryWeb,
     purchasingWeb,
+    {
+      id: "representatives",
+      optIn: true,
+      minAccess: "editor",
+      views: [],
+    },
     logisticsWeb,
     contractsWeb,
     customer_portalWeb,
@@ -470,7 +484,9 @@ export const webRegistry: WebRegistry = {
   ]),
 };
 
-function catalogWebModules(implementations: readonly WebModule[]): WebModule[] {
+function catalogWebModules(
+  implementations: readonly Omit<WebModule, "displayName" | "description">[],
+): WebModule[] {
   return installedModuleDefinitions.map(definition => {
     const implementation = implementations.find(module => module.id === definition.id);
     if (!implementation) throw new Error(`Missing web module implementation: ${definition.id}`);

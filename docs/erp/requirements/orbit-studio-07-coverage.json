@@ -25,7 +25,7 @@
     },
     "sales": {
       "registryFields": 22,
-      "registryComponents": 9,
+      "registryComponents": 10,
       "registryTables": 1,
       "registryColumns": 5,
       "registryFilters": 3,
@@ -678,6 +678,15 @@
           ]
         },
         {
+          "id": "sales.customer.sales-metrics",
+          "permission": "sales.read",
+          "license": null,
+          "state": "none",
+          "dataNeeds": [
+            "sales.partner.metrics"
+          ]
+        },
+        {
           "id": "sales.customer.finance-history",
           "permission": "finance.read",
           "license": null,
@@ -915,6 +924,15 @@
           "state": "own",
           "dataNeeds": [
             "sales.partner.history"
+          ]
+        },
+        {
+          "id": "sales.customer.sales-metrics",
+          "permission": "sales.read",
+          "license": null,
+          "state": "none",
+          "dataNeeds": [
+            "sales.partner.metrics"
           ]
         },
         {

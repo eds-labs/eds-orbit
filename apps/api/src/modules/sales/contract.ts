@@ -21,9 +21,23 @@ export {
   assertDirectOrderPartnerMayCommit,
   claimDirectOrder,
   completeDirectOrder,
+  readDirectOrderRequest,
   releaseDirectOrder,
 } from "./direct-fulfillment.ts";
 export { READ as SALES_READ, WRITE as SALES_WRITE } from "./permissions.ts";
+export {
+  assertCustomerReplacementSalesWrite,
+  canApproveCustomerReplacement,
+  createCustomerReplacement,
+  prepareCustomerReplacement,
+  readCustomerReplacementOrder,
+  readCustomerReplacementOrderReferences,
+} from "./customer-replacements.ts";
+export {
+  canCombineCustomerReplacement,
+  readCustomerReplacementFinancialState,
+} from "./invoice-corrections.ts";
+
 
 import { z } from "zod";
 import { setSnapshot } from "../../../../../packages/schemas/src/inventory-bundles.ts";
@@ -35,19 +49,76 @@ import { actorScope } from "../../platform/tenancy/member-scope.ts";
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
 import { authorize } from "../../platform/tenancy/permissions.ts";
 import { READ } from "./permissions.ts";
-import { storedSetSnapshot } from "./set-fulfilment.ts";
-import { regulatoryItems } from "./operations-context.ts";
-export { fulfilmentPositions } from "./set-fulfilment.ts";
+import {
+  fulfilmentPositions,
+  shipmentLineQuantity,
+  storedSetSnapshot,
+} from "./set-fulfilment.ts";
+import { salesOrderDraftAddress } from "../../../../../packages/schemas/src/sales-order-draft.ts";
+import { salesDocumentAddresses } from "../../../../../packages/schemas/src/sales-document-addresses.ts";
+import {
+  deliveryPositionOrderId,
+  readDeliverySourceGroups,
+  recordedDeliveryPositions,
+} from "./delivery-sources.ts";
+import { wholeSalesQuantity } from "../../../../../packages/module-contracts/src/sales-quantities.ts";
+import {
+  orderSource,
+  readOrderSource,
+  regulatoryItems,
+} from "./operations-context.ts";
+export { fulfilmentPositions, shipmentLineQuantity } from "./set-fulfilment.ts";
+
+/** Logistics has already stored physical quantity for stock and whole sets for bundles. */
+export function shipmentStockMovements(
+  line: Parameters<typeof fulfilmentPositions>[0],
+  quantity: number,
+) {
+  return fulfilmentPositions({ ...line, unitSnapshot: null }, quantity);
+}
 export { regulatoryItems, saleDestination } from "./operations-context.ts";
+export { readDeliveryPositionBindings } from "./delivery-sources.ts";
 async function readReference(tx: DbTx, s: Scope) {
   await requireModule(tx, s);
   const actor = await actorScope(s.workspaceId, s.projectId, s.userId);
   if (!actor) throw new DomainError("NOT_FOUND", 404);
   authorize(moduleScope(actor, "sales"), READ);
 }
-const recordedPositions = z.array(
-  z.object({ lineId: z.uuid(), quantity: z.int().positive() }),
-);
+const storedRecipient = z.object({
+  recipient: z.object({
+    name: z.string(),
+    country: z.string(),
+    address: z.string(),
+  }),
+  documentAddresses: salesDocumentAddresses.optional(),
+  address: salesOrderDraftAddress.optional(),
+});
+
+function consolidatedRecipient(snapshot: unknown) {
+  const {
+    address: native,
+    documentAddresses,
+    recipient,
+  } = storedRecipient.parse(snapshot);
+  const shipping = documentAddresses?.shipping;
+  const address = shipping ?? native;
+  return {
+    name: shipping?.name ?? recipient.name,
+    country: address?.countryCode ?? recipient.country,
+    ...(address
+      ? {
+          street: [
+            [address.street, address.houseNumber].filter(Boolean).join(" "),
+            address.extra,
+          ]
+            .filter(Boolean)
+            .join("\n"),
+          postalCode: address.postalCode,
+          city: address.city,
+        }
+      : { rawAddress: recipient.address }),
+  };
+}
 
 function bundlePick(
   row: Parameters<typeof storedSetSnapshot>[0],
@@ -75,10 +146,13 @@ function bundlePick(
 async function physicalPositions(
   tx: DbTx,
   s: Scope,
-  deliveries: { orderId: string; lines: unknown }[],
+  deliveries: { id: string; orderId: string; lines: unknown }[],
+  sourceGroups?: Awaited<ReturnType<typeof readDeliverySourceGroups>>,
 ) {
+  const sources =
+    sourceGroups ?? (await readDeliverySourceGroups(tx, s, deliveries));
   const positions = deliveries.map((delivery) =>
-    recordedPositions.parse(delivery.lines),
+    recordedDeliveryPositions.parse(delivery.lines),
   );
   const lineIds = [...new Set(positions.flat().map(({ lineId }) => lineId))];
   const rows = lineIds.length
@@ -89,18 +163,32 @@ async function physicalPositions(
           id: { in: lineIds },
           OR: [{ itemId: { not: null } }, { setVersionId: { not: null } }],
         },
-        select: { id: true, orderId: true, itemId: true, setSnapshot: true },
+        select: {
+          id: true,
+          orderId: true,
+          itemId: true,
+          setSnapshot: true,
+          unitSnapshot: true,
+        },
       })
     : [];
   const physicalByLine = new Map(rows.map((row) => [row.id, row]));
   return positions.map((lines, index) => {
     const shippable = [];
     const setPicking = [];
-    for (const { lineId, quantity } of lines) {
-      const row = physicalByLine.get(lineId.toLowerCase());
-      if (!row || row.orderId !== deliveries[index]!.orderId) continue;
-      shippable.push({ lineId: row.id, quantity });
-      const pick = bundlePick(row, quantity);
+    const delivery = deliveries[index]!;
+    for (const position of lines) {
+      const { lineId, quantity } = position;
+      const orderId = deliveryPositionOrderId(
+        position,
+        delivery,
+        sources.get(delivery.id),
+      );
+      const row = physicalByLine.get(lineId);
+      if (!row || row.orderId !== orderId) continue;
+      const physical = shipmentLineQuantity(row, quantity);
+      shippable.push({ lineId: row.id, quantity: physical });
+      const pick = bundlePick(row, physical);
       if (pick) setPicking.push(pick);
     }
     return { shippable, setPicking };
@@ -110,69 +198,146 @@ async function physicalPositions(
 export async function fulfilmentReference(tx: DbTx, s: Scope, id: string) {
   await readReference(tx, s);
   const delivery = await tx.financeDelivery.findFirst({
-    where: { projectId: s.projectId, id },
+    where: { workspaceId: s.workspaceId, projectId: s.projectId, id },
   });
   const order =
     delivery &&
     (await tx.financeSaleOrder.findFirst({
-      where: { projectId: s.projectId, id: delivery.orderId },
+      where: {
+        workspaceId: s.workspaceId,
+        projectId: s.projectId,
+        id: delivery.orderId,
+      },
     }));
-  const offer =
-    order &&
-    (await tx.financeSaleOffer.findFirst({
-      where: { projectId: s.projectId, id: order.offerId },
-    }));
-  if (!delivery || !order || !offer) throw new DomainError("NOT_FOUND", 404);
+  if (!delivery || !order) throw new DomainError("NOT_FOUND", 404);
   if (delivery.directFulfillment)
     throw new DomainError("DELIVERY_DIRECT_FULFILLMENT", 409);
-  const [physical] = await physicalPositions(tx, s, [delivery]);
-  return { delivery, order, offer, ...physical! };
+  const source = await orderSource(
+    tx,
+    s,
+    order,
+    delivery.orderRevision ?? null,
+  );
+  const sources = await readDeliverySourceGroups(tx, s, [delivery]);
+  const [physical] = await physicalPositions(tx, s, [delivery], sources);
+  return {
+    delivery,
+    order,
+    companyId: source.companyId,
+    recipient: sources.has(delivery.id) || order.noChargeReplacement
+      ? consolidatedRecipient(source.snapshot)
+      : null,
+    ...physical!,
+  };
 }
+async function committedShipmentLines(
+  tx: DbTx,
+  s: Scope,
+  deliveryId: string,
+  positions: ReadonlyArray<{ lineId: string; quantity: number }>,
+) {
+  const tenant = { workspaceId: s.workspaceId, projectId: s.projectId };
+  const delivery = await tx.financeDelivery.findFirst({
+    where: { ...tenant, id: deliveryId },
+    select: {
+      id: true,
+      orderId: true,
+      orderRevision: true,
+      lines: true,
+      destination: true,
+    },
+  });
+  if (!delivery) throw new DomainError("NOT_FOUND", 404);
+  const sources = (await readDeliverySourceGroups(tx, s, [delivery])).get(
+    delivery.id,
+  );
+  const known = new Map(
+    recordedDeliveryPositions.parse(delivery.lines).flatMap((position) => {
+      const orderId = deliveryPositionOrderId(position, delivery, sources);
+      return orderId
+        ? [[position.lineId, { orderId, quantity: position.quantity }] as const]
+        : [];
+    }),
+  );
+  const lines = await tx.financeSaleLine.findMany({
+    where: {
+      ...tenant,
+      id: { in: positions.map((row) => row.lineId) },
+    },
+    select: {
+      id: true,
+      orderId: true,
+      articleId: true,
+      itemId: true,
+      setSnapshot: true,
+      setVersionId: true,
+      unitSnapshot: true,
+    },
+  });
+  const byLine = new Map(lines.map((line) => [line.id, line]));
+  const selected = positions.map(({ lineId, quantity }) => {
+    const id = lineId.toLowerCase();
+    const line = byLine.get(id);
+    const delivered = known.get(id);
+    if (
+      !line ||
+      !delivered ||
+      line.orderId !== delivered.orderId ||
+      (!line.itemId && !line.setSnapshot) ||
+      quantity > shipmentLineQuantity(line, delivered.quantity)
+    )
+      throw new DomainError("SHIPMENT_LINE_NOT_PHYSICAL", 409);
+    return { line, quantity };
+  });
+  return { delivery, sources, selected };
+}
+
+/** Return logistics needs only the physical allocation of exact committed positions. */
+export async function committedShipmentStockComponents(
+  tx: DbTx,
+  s: Scope,
+  deliveryId: string,
+  positions: ReadonlyArray<{ lineId: string; quantity: number }>,
+) {
+  const { selected } = await committedShipmentLines(tx, s, deliveryId, positions);
+  return new Map(
+    selected.map(({ line }) => {
+      const byItem = new Map<string, number>();
+      for (const { itemId, quantity } of shipmentStockMovements(line, 1))
+        byItem.set(itemId, (byItem.get(itemId) ?? 0) + quantity);
+      return [
+        line.id,
+        [...byItem].map(([itemId, quantityPerUnit]) => ({ itemId, quantityPerUnit })),
+      ];
+    }),
+  );
+}
+
 /** An authorized Logistics action needs item identity, not access to Sales records. */
 export async function shipmentRegulatoryItems(
   tx: DbTx,
   s: Scope,
   deliveryId: string,
-  positions: Array<{ lineId: string; quantity: number }>,
+  positions: ReadonlyArray<{ lineId: string; quantity: number }>,
 ) {
-  const tenant = { workspaceId: s.workspaceId, projectId: s.projectId };
-  const delivery = await tx.financeDelivery.findFirst({
-    where: { ...tenant, id: deliveryId },
-    select: { orderId: true, lines: true, destination: true },
-  });
-  if (!delivery) throw new DomainError("NOT_FOUND", 404);
-  const known = new Map(
-    recordedPositions
-      .parse(delivery.lines)
-      .map(({ lineId, quantity }) => [lineId, quantity]),
+  const { delivery, sources, selected } = await committedShipmentLines(
+    tx,
+    s,
+    deliveryId,
+    positions,
   );
-  const lines = await tx.financeSaleLine.findMany({
-    where: {
-      ...tenant,
-      orderId: delivery.orderId,
-      id: { in: positions.map((row) => row.lineId) },
-    },
-    select: {
-      id: true,
-      articleId: true,
-      itemId: true,
-      setSnapshot: true,
-      setVersionId: true,
-    },
-  });
-  const selected = positions.map(({ lineId, quantity }) => {
-    const line = lines.find(({ id }) => id === lineId);
-    if (
-      !line ||
-      quantity > (known.get(lineId) ?? 0) ||
-      (!line.itemId && !line.setSnapshot)
-    )
-      throw new DomainError("SHIPMENT_LINE_NOT_PHYSICAL", 409);
-    return { line, quantity };
-  });
+  const source = sources?.length
+    ? await readOrderSource(
+        tx,
+        s,
+        delivery.orderId,
+        delivery.orderRevision ?? null,
+      )
+    : null;
   return {
-    items: await regulatoryItems(tx, s, selected),
+    items: await regulatoryItems(tx, s, selected, "base"),
     destination: delivery.destination,
+    recipient: source ? consolidatedRecipient(source.snapshot) : null,
   };
 }
 
@@ -184,6 +349,29 @@ export async function saleLineReference(tx: DbTx, s: Scope, id: string) {
   if (!line) throw new DomainError("NOT_FOUND", 404);
   return line;
 }
+
+/** Optional document labels for another owner's already verified positions. */
+export async function saleLineReferences(
+  tx: DbTx,
+  s: Scope,
+  ids: readonly string[],
+) {
+  await readReference(tx, s);
+  return tx.financeSaleLine.findMany({
+    where: {
+      workspaceId: s.workspaceId,
+      projectId: s.projectId,
+      id: { in: [...new Set(ids)] },
+    },
+    select: {
+      id: true,
+      description: true,
+      itemId: true,
+      unitSnapshot: true,
+    },
+  });
+}
+
 export async function orderProductReference(tx: DbTx, s: Scope, id: string) {
   const line = await saleLineReference(tx, s, id);
   const articleId =
@@ -259,7 +447,8 @@ export async function listReservedBundlePicks(tx: DbTx, s: Scope) {
     orders.map((order) => [order.id, order.externalKey]),
   );
   return lines.flatMap((line) => {
-    const pick = bundlePick(line, line.reserved);
+    const reserved = wholeSalesQuantity(line.reserved);
+    const pick = reserved === null ? null : bundlePick(line, reserved);
     const orderKey = orderKeys.get(line.orderId);
     return pick && orderKey
       ? [{ ...pick, orderKey, name: line.articleName ?? line.description }]

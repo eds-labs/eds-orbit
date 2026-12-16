@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { validateStudioLayout, type StudioNode } from "./layout.ts";
+import {
+  validateStudioLayout,
+  walkStudioNodes,
+  type StudioNode,
+} from "./layout.ts";
 import {
   customerDetailStandardLayout,
   customerDetailStudioView,
@@ -82,6 +86,42 @@ describe("Sales customer registrations", () => {
         )
         .every(({ writePermission }) => writePermission === null),
     ).toBe(true);
+  });
+
+  it("offers Sales totals in both Documents layouts and accepts earlier publications", () => {
+    for (const [view, standard] of [
+      [customerQuickStudioView, customerQuickStandardLayout],
+      [customerDetailStudioView, customerDetailStandardLayout],
+    ] as const) {
+      expect(
+        view.complexComponents.find(
+          ({ id }) => id === customerStudioComponentIds.salesMetrics,
+        ),
+      ).toMatchObject({
+        permission: "sales.read",
+        preview: "synthetic",
+      });
+      const legacy = standard("en");
+      const placements = [...walkStudioNodes(legacy.nodes)];
+      const metrics = placements.find(
+        ({ node }) =>
+          node.kind === "registered" &&
+          node.componentId === customerStudioComponentIds.salesMetrics,
+      );
+      const history = placements.find(
+        ({ node }) =>
+          node.kind === "registered" &&
+          node.componentId === customerStudioComponentIds.salesHistory,
+      );
+      const parent = metrics?.ancestors.at(-1);
+      expect(parent).toBe(history?.ancestors.at(-1));
+      if (!metrics || !parent || !("children" in parent))
+        throw new Error("Missing Documents placement");
+      parent.children = parent.children.filter(
+        ({ id }) => id !== metrics.node.id,
+      );
+      expect(validateStudioLayout(view, legacy)).toMatchObject({ ok: true });
+    }
   });
 
   it("uses the native list order, visibility, width and sort as legacy preferences", () => {

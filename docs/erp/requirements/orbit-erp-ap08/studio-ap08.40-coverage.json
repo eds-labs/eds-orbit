@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.40",
+  "module": "sales",
+  "flag": "ORBIT_STUDIO_SALES_WORKSPACES",
+  "profileFlag": "ORBIT_STUDIO_PROFILES",
+  "views": [
+    {
+      "viewKey": "sales.order.quick",
+      "layoutType": "tabs",
+      "modes": ["view"],
+      "fields": ["sales.order.representativeReference"],
+      "standardPlacement": "Order details"
+    },
+    {
+      "viewKey": "sales.order.detail",
+      "layoutType": "tree",
+      "modes": ["view"],
+      "fields": ["sales.order.representativeReference"],
+      "standardPlacement": "Order details"
+    }
+  ],
+  "bindings": [
+    {
+      "id": "sales.order.representativeReference",
+      "status": "read-only",
+      "owner": "Sales and Representatives",
+      "permission": "Scoped sales.read and current representatives.read with Representatives entitlement",
+      "license": "module:representatives",
+      "source": "Authorized Sales record projection of the order's frozen representative name, commission rule reference and version. The native view distinguishes unassigned and unavailable at release. The assignment, calculation and event handling belong to native modules."
+    },
+    {
+      "id": "representatives.assignment",
+      "status": "dependency",
+      "owner": "Representatives",
+      "permission": "representatives.read",
+      "source": "The AP07 contract supplies the effective release reference and receives native Sales and Finance event references."
+    },
+    {
+      "id": "sales.release",
+      "status": "protected",
+      "owner": "Sales",
+      "permission": "sales.write",
+      "source": "Native approval and release create the frozen snapshot with no Studio write path."
+    }
+  ],
+  "compatibility": {
+    "historicalPublications": "The optional registered field keeps existing compatible layouts and view IDs. Prior publications retain their saved placements.",
+    "nativeFallback": "Without a usable Studio layout, the same authorized field renders in the native localized standard."
+  },
+  "tests": [
+    "packages/studio/src/sales-order-record.test.ts",
+    "apps/web/tests/ap08-representatives.spec.ts"
+  ]
+}

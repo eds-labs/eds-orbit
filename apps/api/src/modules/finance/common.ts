@@ -79,6 +79,7 @@ export async function liveCategories(
   tx: DbTx,
   scope: Pick<Scope, "projectId">,
   ids: string[],
+  accountByCategory?: ReadonlyMap<string, string>,
 ) {
   const unique = [...new Set(ids)];
   const rows = await tx.financeCategory.findMany({
@@ -88,12 +89,19 @@ export async function liveCategories(
   if (rows.length !== unique.length)
     throw new DomainError("FINANCE_CATEGORY_INVALID", 422);
   if (rows.some((row) => row.archivedAt)) throw archived();
+  const postingCategories = rows.map((row) => {
+    if (!accountByCategory) return row;
+    const accountId = accountByCategory.get(row.id);
+    if (!accountId)
+      throw new DomainError("SALES_CORRECTION_FINANCE_LINES_UNAVAILABLE", 409);
+    return { ...row, accountId };
+  });
   await assertLiveAccounts(
     tx,
     scope,
-    rows.map((row) => row.accountId),
+    postingCategories.map((row) => row.accountId),
   );
-  return new Map(rows.map((row) => [row.id, row]));
+  return new Map(postingCategories.map((row) => [row.id, row]));
 }
 
 /** Every cost center exists in the project and is live. */

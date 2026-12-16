@@ -1,0 +1,531 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { authDb, type DbTx } from "../../../packages/db/src/index.ts";
+import type { Scope } from "../../../packages/schemas/src/index.ts";
+import {
+  salesBacklogAllocationReceiptView,
+  salesBacklogAllocationView,
+  type SalesBacklogBook,
+  type SalesBacklogSelection,
+} from "../../../packages/schemas/src/sales-backlog.ts";
+import {
+  activateNewArticle,
+  addTaxClass,
+} from "../src/modules/inventory/article-master.ts";
+import {
+  createArticle,
+  patchArticle,
+} from "../src/modules/inventory/articles.ts";
+import { activateBom, saveBomDraft } from "../src/modules/inventory/bundles.ts";
+import {
+  createStockItem,
+  moveStock,
+} from "../src/modules/inventory/contract.ts";
+import {
+  acceptOffer,
+  createOffer,
+  createOrder,
+} from "../src/modules/sales/service.ts";
+import { buildServer } from "../src/server.ts";
+import { shippingFixture } from "./fixtures/customer-shipping.ts";
+
+type Actor = "owner" | "editor" | "viewer" | "outsider";
+const path = "/sales/backlog/allocation";
+
+describe.skipIf(!process.env.TEST_DATABASE_URL)(
+  "AP08.15 Sales backlog allocation",
+  () => {
+    let fixture: Awaited<ReturnType<typeof shippingFixture>>;
+    let app: Awaited<ReturnType<typeof buildServer>>;
+    const cookies = new Map<Actor, string>();
+
+    beforeAll(async () => {
+      for (const [key, value] of Object.entries({
+        ORBIT_MODULES: "true",
+        ORBIT_MODULE_ROLES: "true",
+        ORBIT_FINANCE: "true",
+        ORBIT_SALES: "true",
+        ORBIT_ENTITLEMENT_MODE: "internal",
+        EXECUTION_MODE: "test",
+        ENABLE_EXTERNAL_WRITES: "false",
+      })) {
+        vi.stubEnv(key, value);
+      }
+      app = await buildServer();
+      fixture = await shippingFixture();
+      for (const [index, actor] of (
+        ["owner", "editor", "viewer", "outsider"] as const
+      ).entries()) {
+        const { email, password } = fixture.people[actor]!;
+        const response = await app.inject({
+          method: "POST",
+          url: "/api/auth/sign-in/email",
+          remoteAddress: `198.18.96.${168 + index}`,
+          headers: { origin: process.env.APP_ORIGIN! },
+          payload: { email, password },
+        });
+        expect(response.statusCode).toBe(200);
+        const headers = response.headers["set-cookie"];
+        cookies.set(
+          actor,
+          (Array.isArray(headers) ? headers : [headers])
+            .map((value) => value!.split(";")[0])
+            .join("; "),
+        );
+      }
+    });
+
+    afterAll(async () => {
+      await app?.close();
+      if (fixture) {
+        await authDb.workspace.deleteMany({
+          where: { id: fixture.workspaceId },
+        });
+        await authDb.user.deleteMany({
+          where: {
+            id: { in: Object.values(fixture.people).map(({ id }) => id) },
+          },
+        });
+      }
+      vi.unstubAllEnvs();
+    });
+
+    function request(
+      operation: "preview" | "book",
+      payload: SalesBacklogSelection | SalesBacklogBook,
+      actor: Actor = "owner",
+      projectId = fixture.projectId,
+    ) {
+      return app.inject({
+        method: "POST",
+        url: `/api/projects/${projectId}/finance${path}/${operation}`,
+        headers: {
+          origin: process.env.APP_ORIGIN!,
+          cookie: cookies.get(actor)!,
+        },
+        payload,
+      });
+    }
+
+    async function okay(response: ReturnType<typeof request>) {
+      const result = await response;
+      expect(result.statusCode, result.body).toBe(200);
+      return result.json();
+    }
+
+    async function denied(
+      response: ReturnType<typeof request>,
+      status: number,
+      code: string,
+    ) {
+      const result = await response;
+      expect(result.statusCode, result.body).toBe(status);
+      expect(result.json()).toMatchObject({ error: { code } });
+    }
+
+    async function receive(itemId: string, delta: number) {
+      await fixture.run((tx, s) =>
+        moveStock(tx, s, itemId, {
+          externalKey: randomUUID(),
+          kind: "receipt",
+          delta,
+          reason: "Synthetic backlog receipt",
+        }),
+      );
+    }
+
+    async function stock(onHand = 0) {
+      const { id } = await fixture.run((tx, s) =>
+        createStockItem(tx, s, {
+          sku: randomUUID(),
+          variant: "Synthetic backlog article",
+          unit: "piece",
+          location: "AP08.15",
+        }),
+      );
+      if (onHand) await receive(id, onHand);
+      return id;
+    }
+
+    function order(
+      source: string | { articleId: string; setLocation: string },
+      quantity: number | string,
+      unitCode?: string,
+    ) {
+      return fixture.run(async (tx, s) => {
+        const template = fixture.offerInput;
+        const { itemId: _templateItem, ...templateLine } =
+          template.snapshot.lines[0]!;
+        const offer = await createOffer(tx, s, {
+          ...template,
+          externalKey: randomUUID(),
+          snapshot: {
+            ...template.snapshot,
+            lines: [
+              {
+                ...templateLine,
+                ...(typeof source === "string" ? { itemId: source } : source),
+                quantity,
+                ...(unitCode && { unitCode }),
+              },
+            ],
+          },
+        });
+        await acceptOffer(tx, s, offer.id);
+        return createOrder(tx, s, offer.id);
+      });
+    }
+
+    function select(row: Awaited<ReturnType<typeof order>>) {
+      return { orderId: row.id, lineId: row.lines[0]!.id };
+    }
+
+    async function preview(lines: SalesBacklogSelection["lines"]) {
+      return salesBacklogAllocationView.parse(
+        await okay(request("preview", { lines })),
+      );
+    }
+
+    async function book(input: SalesBacklogBook) {
+      return salesBacklogAllocationReceiptView.parse(
+        await okay(request("book", input)),
+      );
+    }
+
+    function warehouse(itemId: string) {
+      return fixture.run((tx) =>
+        tx.financeStockItem.findUniqueOrThrow({
+          where: { id: itemId },
+          select: { onHand: true, reserved: true, version: true },
+        }),
+      );
+    }
+
+    function ledger(itemId: string) {
+      return fixture.run((tx) =>
+        tx.financeStockMovement.findMany({
+          where: { itemId, kind: "reservation" },
+          select: { reason: true, reservedDelta: true },
+          orderBy: { reason: "asc" },
+        }),
+      );
+    }
+
+    function committedLines(ids: string[]) {
+      return fixture.run(async (tx) => {
+        const rows = await tx.financeSaleLine.findMany({
+          where: { id: { in: ids } },
+          select: { id: true, reserved: true, delivered: true },
+        });
+        return rows.map(({ id, reserved, delivered }) => ({
+          id,
+          reserved: reserved.toString(),
+          delivered: delivered.toString(),
+        }));
+      });
+    }
+
+    it("allocates a receipt of five against eight needed and replays the original group once", async () => {
+      const itemId = await stock();
+      const a = await order(itemId, 4);
+      const b = await order(itemId, 4);
+      const [first, second] = [a, b]
+        .sort(
+          (x, y) =>
+            x.createdAt.getTime() - y.createdAt.getTime() ||
+            x.id.localeCompare(y.id),
+        )
+        .map(select);
+      const lines = [second!, first!];
+      const empty = await preview(lines);
+      expect(empty.items.map(({ allocate }) => allocate)).toEqual([0, 0]);
+      await denied(
+        request("book", {
+          lines,
+          externalKey: randomUUID(),
+          approvalHash: empty.approvalHash,
+        }),
+        409,
+        "BACKLOG_ALLOCATION_UNAVAILABLE",
+      );
+
+      await receive(itemId, 5);
+      const before = await warehouse(itemId);
+      const reviewed = await preview(lines);
+      expect(reviewed.items).toMatchObject([
+        { ...first, open: 4, reserved: 0, allocate: 4, target: 4 },
+        { ...second, open: 4, reserved: 0, allocate: 1, target: 1 },
+      ]);
+      expect(await warehouse(itemId)).toEqual(before);
+      expect(await ledger(itemId)).toEqual([]);
+
+      const input = {
+        lines,
+        approvalHash: reviewed.approvalHash,
+        externalKey: randomUUID(),
+      };
+      const receipt = await book(input);
+      expect(receipt).toEqual({ ...reviewed, externalKey: input.externalKey });
+      expect(await warehouse(itemId)).toMatchObject({ onHand: 5, reserved: 5 });
+      expect(await ledger(itemId)).toHaveLength(2);
+      expect(await committedLines(lines.map(({ lineId }) => lineId))).toEqual(
+        expect.arrayContaining([
+          { id: first!.lineId, reserved: "4", delivered: "0" },
+          { id: second!.lineId, reserved: "1", delivered: "0" },
+        ]),
+      );
+      expect(await book({ ...input, lines: [...lines].reverse() })).toEqual(
+        receipt,
+      );
+      await denied(
+        request("book", { ...input, lines: [lines[0]!] }),
+        409,
+        "RETRY_CONFLICT",
+      );
+      expect(await ledger(itemId)).toHaveLength(2);
+    });
+
+    it("rejects stale grouped stock and atomically books a fresh allocation", async () => {
+      const itemId = await stock(5);
+      const first = select(await order(itemId, 4));
+      const second = select(await order(itemId, 4));
+      const third = select(await order(itemId, 4));
+      const lines = [second, third];
+      const stale = await preview(lines);
+      const competing = await preview([first]);
+      await book({
+        lines: [first],
+        approvalHash: competing.approvalHash,
+        externalKey: randomUUID(),
+      });
+      const staleRequest = {
+        lines,
+        approvalHash: stale.approvalHash,
+        externalKey: randomUUID(),
+      };
+      await denied(
+        request("book", staleRequest),
+        409,
+        "BACKLOG_ALLOCATION_CHANGED",
+      );
+      expect(await warehouse(itemId)).toMatchObject({ onHand: 5, reserved: 4 });
+      expect(await ledger(itemId)).toEqual([
+        { reason: first.orderId, reservedDelta: 4 },
+      ]);
+      expect(await committedLines(lines.map(({ lineId }) => lineId))).toEqual(
+        expect.arrayContaining(
+          lines.map(({ lineId }) => ({
+            id: lineId,
+            reserved: "0",
+            delivered: "0",
+          })),
+        ),
+      );
+      const renewed = await preview(lines);
+      expect(renewed.items.map(({ allocate }) => allocate)).toEqual([1, 0]);
+      await book({
+        ...staleRequest,
+        approvalHash: renewed.approvalHash,
+        externalKey: randomUUID(),
+      });
+      expect(await warehouse(itemId)).toMatchObject({ onHand: 5, reserved: 5 });
+    });
+
+    it("allocates an exact fractional sale unit from whole physical stock", async () => {
+      const itemId = await fixture.run(async (tx, s) => {
+        const article = await createArticle(tx, s, {
+          sku: randomUUID(),
+          name: "Synthetic carton backlog",
+          baseUnitCode: "piece",
+          location: "AP08.15 cartons",
+          activate: true,
+        });
+        await patchArticle(tx, s, article.id, {
+          version: article.version,
+          units: [
+            {
+              unitCode: "carton",
+              roles: ["sale", "packaging"],
+              numerator: "10",
+              denominator: "1",
+            },
+          ],
+        });
+        return article.positions[0]!.id;
+      });
+      await receive(itemId, 6);
+      const lines = [select(await order(itemId, "1.5", "carton"))];
+      const reviewed = await preview(lines);
+      expect(reviewed.items).toMatchObject([
+        { unit: "carton", open: "1.5", allocate: "0.6", target: "0.6" },
+      ]);
+      await book({
+        lines,
+        approvalHash: reviewed.approvalHash,
+        externalKey: randomUUID(),
+      });
+      expect(await warehouse(itemId)).toMatchObject({ onHand: 6, reserved: 6 });
+      expect(await ledger(itemId)).toEqual([
+        { reason: lines[0]!.orderId, reservedDelta: 6 },
+      ]);
+    });
+
+    it("shares the budget of a frozen Set component and its ordinary stock line", async () => {
+      async function recipe(
+        tx: DbTx,
+        s: Scope,
+        bundleId: string,
+        partId: string,
+      ) {
+        const saved = await saveBomDraft(tx, s, bundleId, {
+          description: null,
+          validUntil: null,
+          components: [
+            { articleId: partId, quantity: "2", unitCode: "piece", note: null },
+          ],
+        });
+        const draft = saved.versions.find(({ status }) => status === "draft")!;
+        await activateBom(tx, s, bundleId, draft.revision);
+      }
+
+      const location = "AP08.15 frozen kit";
+      const kit = await fixture.run(async (tx, s) => {
+        const taxClass = await addTaxClass(tx, s, {
+          code: "AP08-15-STD",
+          name: "Synthetic allocation Set class",
+        });
+        async function part() {
+          return createArticle(tx, s, {
+            sku: randomUUID(),
+            name: "Synthetic backlog Set component",
+            baseUnitCode: "piece",
+            location,
+            activate: true,
+            master: { taxClassId: taxClass.id },
+          });
+        }
+        const original = await part();
+        const replacement = await part();
+        const bundle = await createArticle(tx, s, {
+          sku: randomUUID(),
+          name: "Synthetic backlog Set",
+          baseUnitCode: "piece",
+          master: { articleType: "bundle", taxClassId: taxClass.id },
+        });
+        await recipe(tx, s, bundle.id, original.id);
+        await activateNewArticle(tx, s, bundle.id);
+        return {
+          bundleId: bundle.id,
+          originalId: original.positions[0]!.id,
+          replacementId: replacement.id,
+          replacementStockId: replacement.positions[0]!.id,
+        };
+      });
+      const bundle = select(
+        await order({ articleId: kit.bundleId, setLocation: location }, 2),
+      );
+      const part = select(await order(kit.originalId, 3));
+      await fixture.run((tx, s) =>
+        recipe(tx, s, kit.bundleId, kit.replacementId),
+      );
+      await receive(kit.originalId, 5);
+      await receive(kit.replacementStockId, 12);
+      const lines = [part, bundle];
+      const reviewed = await preview(lines);
+      expect(reviewed.items).toMatchObject([
+        { ...bundle, unit: "piece", allocate: 2 },
+        { ...part, unit: "piece", allocate: 1 },
+      ]);
+      await book({
+        lines,
+        approvalHash: reviewed.approvalHash,
+        externalKey: randomUUID(),
+      });
+      expect(await warehouse(kit.originalId)).toMatchObject({
+        onHand: 5,
+        reserved: 5,
+      });
+      expect(await warehouse(kit.replacementStockId)).toMatchObject({
+        onHand: 12,
+        reserved: 0,
+      });
+      expect(await ledger(kit.originalId)).toEqual(
+        expect.arrayContaining([
+          { reason: bundle.orderId, reservedDelta: 4 },
+          { reason: part.orderId, reservedDelta: 1 },
+        ]),
+      );
+    });
+
+    it("checks source identity, current inventory rights, and receipt actor", async () => {
+      const itemId = await stock(4);
+      const first = select(await order(itemId, 4));
+      const second = select(await order(itemId, 4));
+      const lines = [first];
+      const reviewed = await preview(lines);
+      const input = {
+        lines,
+        approvalHash: reviewed.approvalHash,
+        externalKey: randomUUID(),
+      };
+      await denied(
+        request("preview", { lines: [{ ...first, lineId: second.lineId }] }),
+        404,
+        "NOT_FOUND",
+      );
+      await denied(request("book", input, "viewer"), 403, "FORBIDDEN");
+      await denied(request("preview", { lines }, "outsider"), 404, "NOT_FOUND");
+      await denied(
+        request("preview", { lines }, "owner", fixture.otherProjectId),
+        404,
+        "NOT_FOUND",
+      );
+
+      const editorApproval = salesBacklogAllocationView.parse(
+        await okay(request("preview", { lines }, "editor")),
+      );
+      expect(editorApproval.approvalHash).not.toBe(reviewed.approvalHash);
+      const role = {
+        workspaceId: fixture.workspaceId,
+        projectId: fixture.projectId,
+        userId: fixture.people.editor!.id,
+        moduleId: "inventory",
+        role: "none",
+      };
+      await authDb.projectMemberModuleRole.upsert({
+        where: {
+          projectId_userId_moduleId: {
+            projectId: role.projectId,
+            userId: role.userId,
+            moduleId: role.moduleId,
+          },
+        },
+        create: role,
+        update: { role: role.role },
+      });
+      try {
+        await denied(
+          request(
+            "book",
+            { ...input, approvalHash: editorApproval.approvalHash },
+            "editor",
+          ),
+          404,
+          "MODULE_NOT_AVAILABLE",
+        );
+        expect(await ledger(itemId)).toEqual([]);
+      } finally {
+        await authDb.projectMemberModuleRole.deleteMany({
+          where: {
+            projectId: role.projectId,
+            userId: role.userId,
+            moduleId: role.moduleId,
+          },
+        });
+      }
+      await book(input);
+      await denied(request("book", input, "editor"), 409, "RETRY_CONFLICT");
+      expect(await ledger(itemId)).toHaveLength(1);
+    });
+  },
+);

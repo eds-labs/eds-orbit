@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
 import {
   Alert,
@@ -9,10 +8,12 @@ import {
   Input,
   Loading,
   Modal,
+  Textarea,
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { ApiError, post, useResource } from "@/lib/api";
 import { formText } from "@/platform/ui/action-form";
+import { AppLink } from "@/platform/ui/app-link";
 import {
   requestDirectFulfillment,
   type DirectFulfillmentSummary,
@@ -30,6 +31,41 @@ function stateLabel(state: DirectFulfillmentSummary["state"], L: Localize) {
     dispatched: L("Vom Lieferanten versandt", "Dispatched by supplier"),
     cancelled: L("Direktversand storniert", "Dropshipping canceled"),
   }[state];
+}
+
+export function directFulfillmentBlockLabel(
+  reason: NonNullable<DirectSalesView["requestContext"]>["blockReason"],
+  L: Localize,
+) {
+  if (!reason || reason === "already_claimed") return null;
+  return {
+    not_released: L("Gib den Auftrag zuerst frei.", "Release the order first."),
+    order_closed: L("Der Auftrag ist geschlossen.", "The order is closed."),
+    warehouse_touched: L(
+      "Der Auftrag wurde bereits reserviert, teilweise geliefert oder storniert. Direktversand setzt einen unberührten Gesamtauftrag voraus.",
+      "The order has a reservation, delivery or cancellation. Dropshipping requires an untouched whole order.",
+    ),
+    mixed_order: L(
+      "Der Auftrag enthält Positionen, die sich nicht gemeinsam per Direktversand beschaffen lassen.",
+      "Some order lines cannot be sourced together for dropshipping.",
+    ),
+    destination_required: L(
+      "Der Auftrag braucht ein gültiges Lieferziel und eine vollständige Versandadresse.",
+      "The order requires a valid destination and a complete shipping address.",
+    ),
+    module_unavailable: L(
+      "Einkauf, Lager oder Logistik sind für Direktversand in diesem Projekt nicht verfügbar.",
+      "Purchasing, Inventory or Logistics is unavailable for dropshipping in this project.",
+    ),
+    permission_required: L(
+      "Du hast keine Berechtigung für diese Direktversandübergabe.",
+      "You do not have permission for this dropshipping handoff.",
+    ),
+    procurement_handoff: L(
+      "Für diesen Auftrag ist bereits eine Lagerbeschaffung verknüpft.",
+      "This order already has a linked warehouse purchasing handoff.",
+    ),
+  }[reason];
 }
 
 function trackingLabel(state: string, L: Localize) {
@@ -90,6 +126,16 @@ function requestError(error: ApiError, L: Localize) {
   }
 }
 
+type DirectAddress = ReturnType<
+  typeof requestDirectFulfillment.parse
+>["address"];
+
+export function useSalesDirectFulfillment(orderId: string, enabled: boolean) {
+  const { project } = useWorkspace();
+  const path = `/projects/${project.id}/fulfillment/dropshipping/sales/${orderId}`;
+  return { path, status: useResource<DirectSalesView>(enabled ? path : null) };
+}
+
 export function SalesDirectFulfillment({
   orderId,
   expectedVersion,
@@ -107,121 +153,241 @@ export function SalesDirectFulfillment({
   purchaseQueue?: string;
   refreshOrder: () => void;
 }) {
+  const { locale } = useWorkspace();
+  const { path, status } = useSalesDirectFulfillment(orderId, claimed);
+  if (!claimed && !canRequest) return null;
+  return claimed ? (
+    <SalesDirectFulfillmentStatus
+      status={status}
+      purchaseQueue={purchaseQueue}
+      onRefresh={refreshOrder}
+    />
+  ) : (
+    country && (
+      <section
+        className="work-inline"
+        aria-label={locale === "de" ? "Direktversand" : "Dropshipping"}
+      >
+        <SalesDirectFulfillmentAction
+          path={path}
+          expectedVersion={expectedVersion}
+          country={country}
+          refreshOrder={refreshOrder}
+          locale={locale}
+          verifyOnOpen
+        />
+      </section>
+    )
+  );
+}
+
+export function SalesDirectFulfillmentStatus({
+  status,
+  blocked,
+  purchaseQueue,
+  purchaseDetail,
+  logisticsQueue,
+  deliveryHref,
+  onRefresh,
+}: {
+  status: ReturnType<typeof useSalesDirectFulfillment>["status"];
+  blocked?: string | null;
+  purchaseQueue?: string;
+  purchaseDetail?: boolean;
+  logisticsQueue?: string;
+  deliveryHref?: (id: string) => string;
+  onRefresh?: () => void;
+}) {
   const { project, locale } = useWorkspace();
   const L: Localize = (de, en) => (locale === "de" ? de : en);
-  const path = `/projects/${project.id}/fulfillment/dropshipping/sales/${orderId}`;
-  const status = useResource<DirectSalesView>(claimed ? path : null);
-  const [dialog, setDialog] = useState(false);
-  if (!claimed && !canRequest) return null;
   const fulfillment = status.data?.fulfillment;
   const tracking = fulfillment?.tracking;
   return (
     <section
-      className="work-stack"
+      className="work-stack min-w-0"
       aria-label={L("Direktversand", "Dropshipping")}
     >
-      {claimed ? (
+      <h3>{L("Direktversand", "Dropshipping")}</h3>
+      {status.loading && (
+        <Loading
+          label={L("Direktversand wird geladen …", "Loading dropshipping…")}
+        />
+      )}
+      {status.error && (
+        <Alert kind="error">
+          {L(
+            "Der Versandstatus konnte nicht geladen werden.",
+            "The fulfillment status could not be loaded.",
+          )}
+        </Alert>
+      )}
+      {blocked && <p className="muted text-sm">{blocked}</p>}
+      {fulfillment && (
         <>
-          <h3>{L("Direktversand", "Dropshipping")}</h3>
-          {status.loading && (
-            <Loading
-              label={L("Direktversand wird geladen …", "Loading dropshipping…")}
-            />
-          )}
-          {status.error && (
-            <Alert kind="error">
-              {L(
-                "Der Versandstatus konnte nicht geladen werden.",
-                "The fulfillment status could not be loaded.",
-              )}
-            </Alert>
-          )}
-          {fulfillment && (
-            <>
-              <div aria-live="polite">
-                <Badge
-                  tone={
-                    fulfillment.state === "dispatched" ? "success" : "neutral"
-                  }
-                >
-                  {stateLabel(fulfillment.state, L)}
-                </Badge>
-              </div>
-              {tracking && (
-                <div className="work-stack">
-                  <p className="work-task-title">
-                    {L("Sendungsnummer", "Tracking number")} {tracking.number} ·{" "}
-                    {tracking.carrier}
-                  </p>
-                  <p>
-                    {trackingLabel(tracking.state, L)}
-                    {tracking.lastEventAt && (
-                      <>
-                        {" · "}
-                        <time dateTime={tracking.lastEventAt}>
-                          {new Date(tracking.lastEventAt).toLocaleString(
-                            locale,
-                            {
-                              dateStyle: "medium",
-                              timeStyle: "short",
-                              timeZone: project.timezone,
-                            },
-                          )}
-                        </time>
-                      </>
-                    )}
-                  </p>
-                </div>
-              )}
-              {purchaseQueue && (
-                <Link
-                  className="text-link"
-                  href={`${purchaseQueue}?fulfillment=${encodeURIComponent(fulfillment.id)}`}
-                >
-                  {L(
-                    "Direktversand im Einkauf öffnen",
-                    "Open dropshipping in Purchasing",
-                  )}
-                </Link>
-              )}
-            </>
+          <div aria-live="polite">
+            <Badge
+              tone={fulfillment.state === "dispatched" ? "success" : "neutral"}
+            >
+              {stateLabel(fulfillment.state, L)}
+            </Badge>
+          </div>
+          {tracking && (
+            <div className="work-stack min-w-0">
+              <p className="work-task-title [overflow-wrap:anywhere]">
+                {L("Sendungsnummer", "Tracking number")} {tracking.number} ·{" "}
+                {tracking.carrier}
+              </p>
+              <p>
+                {trackingLabel(tracking.state, L)}
+                {tracking.lastEventAt && (
+                  <>
+                    {" · "}
+                    <time dateTime={tracking.lastEventAt}>
+                      {new Date(tracking.lastEventAt).toLocaleString(locale, {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                        timeZone: project.timezone,
+                      })}
+                    </time>
+                  </>
+                )}
+              </p>
+            </div>
           )}
           <div className="work-inline">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={status.loading}
-              onClick={refreshOrder}
-            >
-              {L("Versandstatus aktualisieren", "Refresh fulfillment status")}
-            </Button>
+            {deliveryHref && fulfillment.deliveryId && (
+              <AppLink
+                className="text-link"
+                href={deliveryHref(fulfillment.deliveryId)}
+              >
+                {L("Lieferschein öffnen", "Open delivery note")}
+              </AppLink>
+            )}
+            {purchaseQueue && (
+              <AppLink
+                className="text-link"
+                href={
+                  purchaseDetail === false
+                    ? purchaseQueue
+                    : `${purchaseQueue}?fulfillment=${encodeURIComponent(fulfillment.id)}`
+                }
+              >
+                {L(
+                  "Direktversand im Einkauf öffnen",
+                  "Open dropshipping in Purchasing",
+                )}
+              </AppLink>
+            )}
+            {logisticsQueue &&
+              (fulfillment.state === "released" ||
+                fulfillment.state === "dispatched") && (
+                <AppLink className="text-link" href={logisticsQueue}>
+                  {L(
+                    "Lieferantenversand in der Logistik öffnen",
+                    "Open supplier dispatch in Logistics",
+                  )}
+                </AppLink>
+              )}
           </div>
         </>
-      ) : country ? (
+      )}
+      {(status.error || fulfillment) && (
         <div className="work-inline">
           <Button
             type="button"
+            size="sm"
             variant="outline"
-            onClick={() => setDialog(true)}
+            disabled={status.loading}
+            onClick={() => {
+              status.refresh();
+              onRefresh?.();
+            }}
           >
-            {requestTitle(L)}
+            {L("Versandstatus aktualisieren", "Refresh fulfillment status")}
           </Button>
         </div>
-      ) : null}
-      {dialog && country && (
-        <DirectRequestDialog
-          path={path}
-          expectedVersion={expectedVersion}
-          country={country}
-          L={L}
-          close={() => setDialog(false)}
-          saved={() => {
-            setDialog(false);
-            refreshOrder();
-          }}
-        />
       )}
     </section>
+  );
+}
+
+export function SalesDirectFulfillmentAction({
+  path,
+  expectedVersion,
+  country,
+  address,
+  locale,
+  refreshOrder,
+  verifyOnOpen = false,
+}: {
+  path: string;
+  expectedVersion: number;
+  country: string;
+  address?: DirectAddress | null;
+  locale: "de" | "en";
+  refreshOrder: () => void;
+  verifyOnOpen?: boolean;
+}) {
+  const L: Localize = (de, en) => (locale === "de" ? de : en);
+  const [dialog, setDialog] = useState(false);
+  const checked = useResource<DirectSalesView>(
+    dialog && verifyOnOpen ? path : null,
+  );
+  const context = verifyOnOpen ? checked.data?.requestContext : undefined;
+  const block =
+    context && !context.canRequest
+      ? (directFulfillmentBlockLabel(context.blockReason, L) ??
+        L(
+          "Für diesen Auftrag ist bereits ein Direktversand verknüpft.",
+          "This order already has a linked dropshipping request.",
+        ))
+      : null;
+  const verified =
+    !verifyOnOpen ||
+    (checked.path === path && !checked.loading && Boolean(checked.data));
+  const problem =
+    verifyOnOpen && checked.errorPath === path
+      ? L(
+          "Der Auftrag konnte für Direktversand nicht geprüft werden.",
+          "The order could not be checked for dropshipping.",
+        )
+      : block;
+  return (
+    <>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        onClick={() => setDialog(true)}
+      >
+        {requestTitle(L)}
+      </Button>
+      {dialog &&
+        (verified && !problem ? (
+          <DirectRequestDialog
+            path={path}
+            expectedVersion={context?.expectedVersion ?? expectedVersion}
+            country={context?.country ?? country}
+            address={context?.address ?? address}
+            L={L}
+            close={() => setDialog(false)}
+            saved={() => {
+              setDialog(false);
+              refreshOrder();
+            }}
+          />
+        ) : (
+          <Modal title={requestTitle(L)} onClose={() => setDialog(false)}>
+            {problem ? (
+              <Alert>{problem}</Alert>
+            ) : (
+              <Loading
+                label={L("Auftrag wird geprüft …", "Checking the order…")}
+              />
+            )}
+          </Modal>
+        ))}
+    </>
   );
 }
 
@@ -229,6 +395,7 @@ function DirectRequestDialog({
   path,
   expectedVersion,
   country,
+  address: savedAddress,
   L,
   close,
   saved,
@@ -236,6 +403,7 @@ function DirectRequestDialog({
   path: string;
   expectedVersion: number;
   country: string;
+  address?: DirectAddress | null;
   L: Localize;
   close: () => void;
   saved: () => void;
@@ -252,7 +420,7 @@ function DirectRequestDialog({
     if (sending.current) return;
     if (!uncertain) {
       const form = new FormData(event.currentTarget);
-      const address = {
+      const address = savedAddress ?? {
         name: formText(form, "name").trim(),
         street: formText(form, "street").trim(),
         postalCode: formText(form, "postalCode").trim(),
@@ -313,6 +481,12 @@ function DirectRequestDialog({
       }}
     >
       <form className="work-stack" onSubmit={submit}>
+        <p className="muted text-sm">
+          {L(
+            "Der Einkauf erhält den vollständigen Auftrag und das angezeigte Lieferziel.",
+            "Purchasing receives the complete order and the destination shown below.",
+          )}
+        </p>
         <fieldset
           className="work-stack"
           style={{ minInlineSize: 0 }}
@@ -321,11 +495,34 @@ function DirectRequestDialog({
           <legend>{L("Versandadresse", "Shipping address")}</legend>
           <label className="work-grow">
             {L("Empfänger", "Recipient")}
-            <Input name="name" autoComplete="off" maxLength={250} required />
+            <Input
+              name="name"
+              autoComplete="off"
+              maxLength={250}
+              defaultValue={savedAddress?.name}
+              readOnly={Boolean(savedAddress)}
+              required
+            />
           </label>
           <label className="work-grow">
             {L("Straße und Hausnummer", "Street and house number")}
-            <Input name="street" autoComplete="off" maxLength={250} required />
+            {savedAddress?.street.includes("\n") ? (
+              <Textarea
+                name="street"
+                rows={2}
+                defaultValue={savedAddress.street}
+                readOnly
+              />
+            ) : (
+              <Input
+                name="street"
+                autoComplete="off"
+                maxLength={250}
+                defaultValue={savedAddress?.street}
+                readOnly={Boolean(savedAddress)}
+                required
+              />
+            )}
           </label>
           <label className="work-grow">
             {L("Postleitzahl", "Postal code")}
@@ -333,12 +530,21 @@ function DirectRequestDialog({
               name="postalCode"
               autoComplete="off"
               maxLength={250}
+              defaultValue={savedAddress?.postalCode}
+              readOnly={Boolean(savedAddress)}
               required
             />
           </label>
           <label className="work-grow">
             {L("Ort", "City")}
-            <Input name="city" autoComplete="off" maxLength={250} required />
+            <Input
+              name="city"
+              autoComplete="off"
+              maxLength={250}
+              defaultValue={savedAddress?.city}
+              readOnly={Boolean(savedAddress)}
+              required
+            />
           </label>
           <label className="work-grow">
             {L("Bestimmungsland", "Destination country")}

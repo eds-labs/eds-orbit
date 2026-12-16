@@ -19,6 +19,18 @@ import {
 import { setShippingCarrierForTests } from "../src/modules/finance/shipping/carrier.ts";
 import * as sales from "../src/modules/finance/sales/service.ts";
 import * as ship from "../src/modules/finance/shipping/service.ts";
+import { readSalesReturnReferences } from "../src/modules/logistics/contract.ts";
+import {
+  approveReturnReplacement,
+  previewReturnReplacement,
+  readReturnReplacementContext,
+} from "../src/modules/logistics/return-replacements.ts";
+import { recordReturnDisposition } from "../src/modules/logistics/return-inspection.ts";
+import {
+  readInvoiceDraftContext,
+  readInvoiceDraftGroups,
+} from "../src/modules/sales/invoice-drafts.ts";
+import { readSalesRecord } from "../src/modules/sales/record.ts";
 import * as portal from "../src/modules/finance/shipping/portal.ts";
 import {
   createClientDocument,
@@ -304,9 +316,103 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       }
       await f.run(async (tx) =>
         expect(
-          await tx.financeStockMovement.count({ where: { kind: "return" } }),
+          await tx.financeStockMovement.count({
+            where: { kind: "return_inspection_receipt" },
+          }),
         ).toBe(1),
       );
+      const legacyDetail = await call(
+        "owner",
+        "GET",
+        base() + "/returns/" + returnId,
+      );
+      expect(legacyDetail.statusCode, legacyDetail.body).toBe(200);
+      expect(legacyDetail.json()).toMatchObject({
+        mode: "legacy",
+        state: "received",
+        lines: [
+          {
+            lineId: order.lines[0]!.id,
+            requestedQuantity: 1,
+            receivedQuantity: 1,
+          },
+        ],
+      });
+      expect(legacyDetail.json().inspection).toMatchObject({
+        lines: [
+          {
+            lineId: order.lines[0]!.id,
+            quantity: 1,
+            decidedQuantity: 0,
+            availableQuantity: 1,
+          },
+        ],
+      });
+
+      const secondOutbound = overview.shipments.find(
+        (shipment) => shipment.id !== packageId && !shipment.originShipmentId,
+      )!;
+      const historical = await f.run(async (tx, scope) => {
+        const ret = await ship.createReturn(tx, scope, secondOutbound.id, {
+          externalKey: "legacy-restock-history",
+          reason: "Historical full return",
+          customerMessage: "Synthetic history",
+        });
+        const lineId = order.lines[0]!.id;
+        await sales.moveStock(tx, scope, f.itemId, {
+          externalKey: `return:${ret.id}:${lineId}`,
+          kind: "return",
+          delta: 1,
+          reason: ret.id,
+        });
+        await tx.financeReturnCase.update({
+          where: { id: ret.id },
+          data: {
+            state: "received",
+            receivedAt: new Date("2026-11-30T12:15:00Z"),
+          },
+        });
+        return ret;
+      });
+      const historicalStats = () =>
+        f.run(async (tx) => ({
+          item: await tx.financeStockItem.findUniqueOrThrow({
+            where: { id: f.itemId },
+          }),
+          movements: await tx.financeStockMovement.count(),
+        }));
+      const previousHistory = await historicalStats();
+      const historicalPath = base() + "/returns/" + historical.id;
+      const historicalReplay = await call(
+        "owner",
+        "POST",
+        historicalPath + "/receive",
+      );
+      expect(historicalReplay.statusCode, historicalReplay.body).toBe(200);
+      expect(historicalReplay.json().receivedAt).toBe(
+        "2026-11-30T12:15:00.000Z",
+      );
+      const historicalDetail = await call("owner", "GET", historicalPath);
+      expect(historicalDetail.statusCode, historicalDetail.body).toBe(200);
+      expect(historicalDetail.json()).toMatchObject({
+        state: "received",
+        mode: "legacy",
+        receipts: [],
+        inspection: { lines: [], dispositions: [] },
+      });
+      expect(await historicalStats()).toEqual(previousHistory);
+
+      const legacyContext = await call(
+        "owner",
+        "GET",
+        base() + "/shipping/" + packageId + "/returns",
+      );
+      expect(legacyContext.statusCode, legacyContext.body).toBe(200);
+      expect(legacyContext.json()).toMatchObject({
+        lines: [
+          { shippedQuantity: 1, claimedQuantity: 1, availableQuantity: 0 },
+        ],
+      });
     });
     it("invites two external companies without internal memberships and releases exact document/offer versions", async () => {
       for (const who of ["customerA", "customerB"]) {
@@ -397,7 +503,20 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       };
       const first = await f.run((tx, s) => sales.createOffer(tx, s, input));
       const second = await f.run((tx, s) =>
-        sales.createOffer(tx, s, { ...input, revision: 2 }),
+        sales.createOffer(tx, s, {
+          ...input,
+          revision: 2,
+          snapshot: {
+            ...input.snapshot,
+            lines: [
+              {
+                ...input.snapshot.lines[0]!,
+                priceSource: "manual",
+                discountBasisPoints: 4000,
+              },
+            ],
+          },
+        }),
       );
       for (const [key, offer] of [
         ["oldOffer", first],
@@ -413,6 +532,32 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             }),
           )
         ).id;
+      const legacyView = await call(
+        "customerA",
+        "GET",
+        customer(grants.oldOffer),
+      );
+      expect(legacyView.statusCode, legacyView.body).toBe(200);
+      expect(legacyView.json()).toMatchObject({
+        version: 1,
+        current: false,
+        lines: [{ unitNet: "20.00" }],
+      });
+      const discountedView = await call(
+        "customerA",
+        "GET",
+        customer(grants.offer),
+      );
+      expect(discountedView.statusCode, discountedView.body).toBe(200);
+      expect(discountedView.json()).toMatchObject({
+        version: 2,
+        current: true,
+        lines: [{ unitNet: "12.00", taxBasisPoints: 1900 }],
+      });
+      expect(discountedView.json().lines[0]).not.toHaveProperty(
+        "effectiveUnitNet",
+      );
+      expect(discountedView.json().lines[0]).not.toHaveProperty("priceSource");
       expect(
         (
           await call(
@@ -459,6 +604,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(responses[0]!.json().acceptedAt).toBe(
         responses[1]!.json().acceptedAt,
       );
+      for (const response of responses) {
+        expect(response.json()).toMatchObject({
+          lines: [{ unitNet: "12.00" }],
+        });
+      }
       await f.run(async (tx) => {
         const row = await tx.financeSaleOffer.findUniqueOrThrow({
           where: { id: second.id },
@@ -824,6 +974,301 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       );
       expect(await db.financeShipment.count()).toBe(0);
     });
+    it("ships and returns exactly the physical base units of a carton delivery", async () => {
+      const prepared = await f.run(async (tx, s) => {
+        const tenant = { workspaceId: s.workspaceId, projectId: s.projectId };
+        const item = await sales.createStockItem(tx, s, {
+          sku: "AP08-SHIP-CARTON",
+          variant: "Standard",
+          location: "Test warehouse",
+          unit: "piece",
+        });
+        const { articleId } = await tx.financeStockItem.findUniqueOrThrow({
+          where: { id: item.id },
+        });
+        const unit = await tx.inventoryUnit.upsert({
+          where: { projectId_code: { projectId: s.projectId, code: "carton" } },
+          create: {
+            ...tenant,
+            code: "carton",
+            label: "Carton",
+            dimension: "package",
+          },
+          update: {},
+        });
+        await tx.inventoryArticleUnit.create({
+          data: {
+            ...tenant,
+            articleId,
+            unitCode: unit.code,
+            roles: ["sale"],
+            numerator: "10",
+            denominator: "1",
+          },
+        });
+        await sales.moveStock(tx, s, item.id, {
+          externalKey: randomUUID(),
+          kind: "receipt",
+          delta: 15,
+          reason: "Synthetic carton delivery",
+        });
+        const offer = await sales.createOffer(tx, s, {
+          companyId: f.companies.customerA!.id,
+          externalKey: randomUUID(),
+          revision: 1,
+          snapshot: {
+            businessType: "B2B",
+            currency: "EUR",
+            recipient: {
+              name: "Synthetic carton buyer",
+              address: "2 Test Road",
+              country: "US",
+            },
+            lines: [
+              {
+                itemId: item.id,
+                quantity: "1.5",
+                unitCode: "carton",
+                unitNet: "100",
+                taxBasisPoints: 1900,
+                description: "Carton",
+              },
+            ],
+          },
+        });
+        await sales.acceptOffer(tx, s, offer.id);
+        const order = await sales.createOrder(tx, s, offer.id);
+        const lineId = order.lines[0]!.id;
+        await sales.reserve(tx, s, order.id, {
+          externalKey: randomUUID(),
+          lines: [{ lineId, quantity: "1.5" }],
+        });
+        const delivery = await sales.deliver(tx, s, order.id, {
+          externalKey: randomUUID(),
+          deliveredOn: "2026-11-30",
+          lines: [{ lineId, quantity: "1.5" }],
+        });
+        return {
+          itemId: item.id,
+          orderId: order.id,
+          lineId,
+          deliveryId: delivery.id,
+        };
+      });
+      const { itemId, orderId, lineId, deliveryId } = prepared;
+      const input = {
+        externalKey: randomUUID(),
+        deliveryId,
+        carrier: carrier.id,
+        service: "test-parcel",
+        parcel: f.parcel,
+        lines: [{ lineId, quantity: 15 }],
+      };
+      await expect(
+        f.run((tx, s) =>
+          ship.createShipment(tx, s, {
+            ...input,
+            lines: [{ lineId, quantity: 16 }],
+          }),
+        ),
+      ).rejects.toMatchObject({ code: "SHIPMENT_QUANTITY_EXCEEDED" });
+      const shipment = await f.run((tx, s) =>
+        ship.createShipment(tx, s, input),
+      );
+      expect(shipment.lines).toEqual([{ lineId, quantity: 15 }]);
+      expect(
+        (await ship.bookShipment(f.scope(), shipment.id)).bookingState,
+      ).toBe("booked");
+      const returned = await f.run((tx, s) =>
+        ship.createReturn(tx, s, shipment.id, {
+          externalKey: randomUUID(),
+          reason: "Synthetic carton return",
+          customerMessage: "Synthetic return approved",
+        }),
+      );
+      const partial = await call(
+        "owner",
+        "POST",
+        base() + "/returns/" + returned.id + "/receipts",
+        {
+          requestId: randomUUID(),
+          confirmed: true,
+          lines: [{ lineId, quantity: 5 }],
+        },
+      );
+      expect(partial.statusCode, partial.body).toBe(200);
+      expect(partial.json().lines).toEqual([{ lineId, quantity: 5 }]);
+      const oldUiConfirmation = await call(
+        "owner",
+        "POST",
+        base() + "/returns/" + returned.id + "/receive",
+        { confirmed: true },
+      );
+      expect(oldUiConfirmation.statusCode, oldUiConfirmation.body).toBe(200);
+      await f.run(async (tx, s) => {
+        await ship.receiveReturn(tx, s, returned.id);
+        expect(
+          await tx.financeStockItem.findUniqueOrThrow({
+            where: { id: itemId },
+          }),
+        ).toMatchObject({ onHand: 0, reserved: 0, inspectionOnHand: 15 });
+        const outcome = await sales.orderView(tx, s, orderId);
+        expect(outcome.lines[0]).toMatchObject({
+          delivered: "1.5",
+          outstanding: 0,
+        });
+      });
+
+      await f.run(async (tx, s) => {
+        await recordReturnDisposition(tx, s, returned.id, {
+          requestId: randomUUID(),
+          confirmed: true,
+          lines: [
+            {
+              receiptId: partial.json().id,
+              lineId,
+              quantity: 1,
+              result: "defective",
+              decision: "keep_blocked",
+              reason: "One damaged piece was inspected",
+            },
+          ],
+        });
+        const context = await readReturnReplacementContext(tx, s, returned.id);
+        const claim = {
+          dispositionLineId: context.eligible[0]!.dispositionLineId,
+          quantity: 1,
+          resolution: "replacement_only",
+          reason: "Replace one damaged piece from the carton",
+        };
+        const preview = await previewReturnReplacement(
+          tx,
+          s,
+          returned.id,
+          claim,
+        );
+        const request = {
+          ...claim,
+          requestId: randomUUID(),
+          approvalHash: preview.approvalHash,
+          confirmed: true,
+        };
+        const approval = await approveReturnReplacement(
+          tx,
+          s,
+          returned.id,
+          request,
+        );
+        expect(approval).toMatchObject({
+          originalOrderId: orderId,
+          originalOrderLineId: lineId,
+          originalDeliveryId: deliveryId,
+          quantity: 1,
+          unitCode: "piece",
+        });
+        expect(
+          await approveReturnReplacement(tx, s, returned.id, request),
+        ).toEqual(approval);
+        const replacement = await sales.orderView(
+          tx,
+          s,
+          approval.replacementOrderId,
+        );
+        expect(replacement).toMatchObject({
+          noChargeReplacement: true,
+          lines: [
+            {
+              id: approval.replacementOrderLineId,
+              quantity: 1,
+              unitNet: "0.00",
+              taxBasisPoints: 0,
+              unitSnapshot: {
+                unitCode: "piece",
+                baseUnitCode: "piece",
+                numerator: "1",
+                baseQuantity: 1,
+              },
+            },
+          ],
+        });
+        const projected = await readSalesRecord(
+          tx,
+          s,
+          "order",
+          approval.replacementOrderId,
+        );
+        expect(projected).toMatchObject({
+          noChargeReplacement: true,
+          orderChangeAvailable: false,
+          replacements: [
+            {
+              id: approval.id,
+              fulfillment: { shortageQuantity: 1, openQuantity: 1 },
+            },
+          ],
+        });
+
+        await sales.moveStock(tx, s, itemId, {
+          externalKey: randomUUID(),
+          kind: "receipt",
+          delta: 1,
+          reason: "Synthetic replenishment for the replacement",
+        });
+        await sales.reserve(tx, s, approval.replacementOrderId, {
+          externalKey: randomUUID(),
+          lines: [{ lineId: approval.replacementOrderLineId, quantity: 1 }],
+        });
+        const replacementDelivery = await sales.deliver(
+          tx,
+          s,
+          approval.replacementOrderId,
+          {
+            externalKey: randomUUID(),
+            deliveredOn: "2026-12-12",
+            lines: [{ lineId: approval.replacementOrderLineId, quantity: 1 }],
+          },
+        );
+        await expect(
+          readInvoiceDraftContext(tx, s, replacementDelivery.id),
+        ).rejects.toMatchObject({
+          code: "SALES_REPLACEMENT_NOT_INVOICEABLE",
+        });
+        const grouped = await readInvoiceDraftGroups(tx, s, {
+          deliveryIds: [deliveryId, replacementDelivery.id],
+        });
+        expect(grouped.unavailable).toContainEqual({
+          deliveryId: replacementDelivery.id,
+          reason: "unavailable",
+        });
+        expect(
+          grouped.groups.flatMap(({ deliveryIds }) => deliveryIds),
+        ).not.toContain(replacementDelivery.id);
+        expect(await readSalesRecord(tx, s, "order", orderId)).toMatchObject({
+          replacements: [
+            {
+              id: approval.id,
+              fulfillment: {
+                openQuantity: 0,
+                deliveredQuantity: 1,
+                deliveries: [{ id: replacementDelivery.id }],
+              },
+            },
+          ],
+        });
+        expect(await sales.orderView(tx, s, orderId)).toMatchObject({
+          lines: [{ id: lineId, delivered: "1.5", outstanding: 0 }],
+          deliveries: [{ id: deliveryId }],
+        });
+      });
+      await expect(
+        f.run((tx) =>
+          tx.financeSaleLine.update({
+            where: { id: lineId },
+            data: { unitSnapshot: { numerator: "20" } },
+          }),
+        ),
+      ).rejects.toThrow("SALE_UNIT_SNAPSHOT_IMMUTABLE");
+    });
     it("keeps a completed nonstock article out of physical shipment creation", async () => {
       await f.run(async (tx, s) => {
         const article = await tx.inventoryArticle.create({
@@ -884,6 +1329,526 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             ({ id }) => id === serviceCompletion.id,
           ),
         ).toBe(false);
+      });
+    });
+
+    it("AP08.27 receives capped partial positions, inspects them and books only the explicit disposition", async () => {
+      const fixtureReference = "ap08-partial-" + randomUUID();
+      const outbound = await f.run(async (tx, s) => {
+        await sales.moveStock(tx, s, f.itemId, {
+          externalKey: fixtureReference + "-stock",
+          kind: "receipt",
+          delta: 6,
+          reason: "Synthetic partial-return fixture stock",
+        });
+        const offer = await sales.createOffer(tx, s, {
+          ...f.offerInput,
+          externalKey: fixtureReference + "-offer",
+          snapshot: {
+            ...f.offerInput.snapshot,
+            lines: [{ ...f.offerInput.snapshot.lines[0]!, quantity: 6 }],
+          },
+        });
+        await sales.acceptOffer(tx, s, offer.id);
+        const partialOrder = await sales.createOrder(tx, s, offer.id);
+        const lineId = partialOrder.lines[0]!.id;
+        const lines = [{ lineId, quantity: 6 }];
+        await sales.reserve(tx, s, partialOrder.id, {
+          externalKey: fixtureReference + "-reserve",
+          lines,
+        });
+        const delivery = await sales.deliver(tx, s, partialOrder.id, {
+          externalKey: fixtureReference + "-delivery",
+          deliveredOn: new Date().toISOString().slice(0, 10),
+          lines,
+        });
+        const row = await ship.createShipment(tx, s, {
+          externalKey: fixtureReference,
+          deliveryId: delivery.id,
+          carrier: carrier.id,
+          service: "test-parcel",
+          parcel: f.parcel,
+          lines,
+        });
+        return { row, lineId, deliveryId: delivery.id };
+      });
+      const { row, lineId, deliveryId } = outbound;
+      expect((await ship.bookShipment(f.scope(), row.id)).bookingState).toBe(
+        "booked",
+      );
+      const carrierCalls = carrier.data().attempts;
+      async function effects() {
+        return f.run(async (tx) => ({
+          item: await tx.financeStockItem.findUniqueOrThrow({
+            where: { id: f.itemId },
+          }),
+          inventory: await tx.financeStockMovement.count(),
+          invoices: await tx.financeInvoice.count(),
+          payments: await tx.financePayment.count(),
+        }));
+      }
+      const baseline = await effects();
+      const root = base();
+      const contextPath = root + "/shipping/" + row.id + "/returns";
+      const returnsPath = root + "/returns";
+      const claim = (suffix: string, quantity: number) => ({
+        originShipmentId: row.id,
+        externalKey: fixtureReference + suffix,
+        reason: "Synthetic partial customer return",
+        customerMessage: "Synthetic warehouse instruction",
+        lines: [
+          {
+            lineId,
+            quantity,
+            reason: "Original partial position",
+            handling: "replacement_requested",
+          },
+        ],
+      });
+      async function okay(response: ReturnType<typeof call>) {
+        const result = await response;
+        expect(result.statusCode, result.body).toBe(200);
+        return result.json();
+      }
+      const firstInput = claim("-first", 2);
+      const first = await okay(call("owner", "POST", returnsPath, firstInput));
+      expect(first).toMatchObject({
+        originShipmentId: row.id,
+        shipmentReference: fixtureReference,
+        state: "requested",
+        lines: [
+          {
+            lineId,
+            shippedQuantity: 6,
+            requestedQuantity: 2,
+            receivedQuantity: 0,
+          },
+        ],
+      });
+      const second = await okay(
+        call("owner", "POST", returnsPath, claim("-second", 1)),
+      );
+      expect(second.id).not.toBe(first.id);
+      expect(await okay(call("owner", "GET", contextPath))).toMatchObject({
+        lines: [
+          {
+            lineId,
+            shippedQuantity: 6,
+            claimedQuantity: 3,
+            availableQuantity: 3,
+          },
+        ],
+      });
+      await f.run(async (tx, s) => {
+        const inbound = await tx.financeShipment.findUniqueOrThrow({
+          where: { id: first.shipmentId },
+        });
+        expect(inbound.lines).toEqual([{ lineId, quantity: 2 }]);
+        expect(inbound.bookingState).toBe("pending");
+        const matching = await readSalesReturnReferences(
+          tx,
+          s,
+          [deliveryId],
+          [lineId],
+        );
+        expect(matching.map(({ id }) => id).sort()).toEqual(
+          [first.id, second.id].sort(),
+        );
+        await expect(
+          readSalesReturnReferences(tx, s, [deliveryId], [randomUUID()]),
+        ).resolves.toEqual([]);
+      });
+      const invalid = await call("owner", "POST", returnsPath, {
+        ...claim("-foreign-line", 1),
+        lines: [{ ...firstInput.lines[0]!, lineId: randomUUID() }],
+      });
+      expect(invalid.statusCode, invalid.body).toBe(422);
+      expect(invalid.json().error.code).toBe("RETURN_LINE_NOT_IN_SHIPMENT");
+      const whole = await call("owner", "POST", contextPath, {
+        externalKey: fixtureReference + "-legacy",
+        reason: "Synthetic whole return attempt",
+        customerMessage: "Synthetic instruction",
+      });
+      expect(whole.statusCode, whole.body).toBe(409);
+
+      const competing = await Promise.all([
+        call("owner", "POST", returnsPath, claim("-racing-a", 2)),
+        call("owner", "POST", returnsPath, claim("-racing-b", 2)),
+      ]);
+      expect(competing.map((response) => response.statusCode).sort()).toEqual([
+        200, 409,
+      ]);
+      expect(
+        competing.find(({ statusCode }) => statusCode === 409)!.json().error
+          .code,
+      ).toBe("RETURN_QUANTITY_EXCEEDED");
+      expect(await okay(call("owner", "GET", contextPath))).toMatchObject({
+        lines: [
+          {
+            lineId,
+            shippedQuantity: 6,
+            claimedQuantity: 5,
+            availableQuantity: 1,
+          },
+        ],
+      });
+      expect(await effects()).toEqual(baseline);
+
+      const detail = returnsPath + "/" + first.id;
+      expect(
+        (
+          await call(
+            "owner",
+            "GET",
+            "/api/projects/" +
+              f.otherProjectId +
+              "/finance/returns/" +
+              first.id,
+          )
+        ).statusCode,
+      ).toBe(404);
+      const receiptPath = detail + "/receipts";
+      const receiptInput = () => ({
+        requestId: randomUUID(),
+        confirmed: true,
+        lines: [{ lineId, quantity: 1 }],
+      });
+      const editorId = f.people.editor!.id;
+      const inventoryRole = {
+        projectId: f.projectId,
+        userId: editorId,
+        moduleId: "inventory",
+      };
+      await authDb.projectMemberModuleRole.upsert({
+        where: { projectId_userId_moduleId: inventoryRole },
+        update: { role: "viewer" },
+        create: {
+          ...inventoryRole,
+          workspaceId: f.workspaceId,
+          role: "viewer",
+        },
+      });
+      const firstArrival = receiptInput();
+      try {
+        expect(await okay(call("editor", "GET", detail))).toMatchObject({
+          inspection: { canBook: false },
+        });
+        expect(
+          (await call("editor", "POST", receiptPath, firstArrival)).statusCode,
+        ).toBe(403);
+        expect(
+          (await call("editor", "POST", detail + "/receive")).statusCode,
+        ).toBe(403);
+      } finally {
+        await authDb.projectMemberModuleRole.deleteMany({
+          where: inventoryRole,
+        });
+      }
+      const mistakenWhole = await call(
+        "owner",
+        "POST",
+        detail + "/receive",
+        firstArrival,
+      );
+      expect(mistakenWhole.statusCode, mistakenWhole.body).toBe(400);
+      expect(await effects()).toEqual(baseline);
+
+      const receipt = await okay(
+        call("owner", "POST", receiptPath, firstArrival),
+      );
+      expect(receipt).toMatchObject({
+        returnCaseId: first.id,
+        lines: [{ lineId, quantity: 1 }],
+      });
+      expect(await okay(call("owner", "GET", detail))).toMatchObject({
+        state: "partially_received",
+        lines: [{ lineId, requestedQuantity: 2, receivedQuantity: 1 }],
+      });
+      expect(
+        await okay(
+          call(
+            "owner",
+            "GET",
+            returnsPath + "?state=partially_received&q=" + fixtureReference,
+          ),
+        ),
+      ).toMatchObject({
+        total: 1,
+        items: [{ id: first.id, state: "partially_received" }],
+      });
+      const arriving = await Promise.all([
+        call("owner", "POST", receiptPath, receiptInput()),
+        call("owner", "POST", receiptPath, receiptInput()),
+      ]);
+      expect(arriving.map((response) => response.statusCode).sort()).toEqual([
+        200, 409,
+      ]);
+      expect(
+        arriving.find(({ statusCode }) => statusCode === 409)!.json().error
+          .code,
+      ).toBe("RETURN_RECEIPT_QUANTITY_EXCEEDED");
+      expect(
+        await okay(call("owner", "POST", receiptPath, firstArrival)),
+      ).toEqual(receipt);
+      expect(
+        await okay(call("owner", "POST", returnsPath, firstInput)),
+      ).toEqual(first);
+      const received = await okay(call("owner", "GET", detail));
+      expect(received).toMatchObject({
+        state: "received",
+        lines: [{ lineId, requestedQuantity: 2, receivedQuantity: 2 }],
+        inspection: {
+          canBook: true,
+          lines: Array(2).fill(
+            expect.objectContaining({ quantity: 1, availableQuantity: 1 }),
+          ),
+          dispositions: [],
+        },
+      });
+      const inspected = await effects();
+      expect(inspected).toMatchObject({
+        item: {
+          onHand: baseline.item.onHand,
+          inspectionOnHand: baseline.item.inspectionOnHand + 2,
+        },
+        inventory: baseline.inventory + 2,
+        invoices: baseline.invoices,
+        payments: baseline.payments,
+      });
+
+      const secondReceipt = received.receipts.find(
+        ({ id }: { id: string }) => id !== receipt.id,
+      );
+      const dispositionPath = detail + "/dispositions";
+      const disposition = {
+        requestId: randomUUID(),
+        confirmed: true,
+        lines: [
+          {
+            receiptId: receipt.id,
+            lineId,
+            quantity: 1,
+            result: "good",
+            decision: "restock",
+            reason: "Sealed packaging",
+          },
+          {
+            receiptId: secondReceipt.id,
+            lineId,
+            quantity: 1,
+            result: "defective",
+            decision: "keep_blocked",
+            reason: "Damaged packaging",
+          },
+        ],
+      };
+      await authDb.projectMemberModuleRole.upsert({
+        where: { projectId_userId_moduleId: inventoryRole },
+        update: { role: "viewer" },
+        create: {
+          ...inventoryRole,
+          workspaceId: f.workspaceId,
+          role: "viewer",
+        },
+      });
+      try {
+        expect(
+          (await call("editor", "POST", dispositionPath, disposition))
+            .statusCode,
+        ).toBe(403);
+      } finally {
+        await authDb.projectMemberModuleRole.deleteMany({
+          where: inventoryRole,
+        });
+      }
+      const defectiveRestock = await call("owner", "POST", dispositionPath, {
+        ...disposition,
+        lines: [{ ...disposition.lines[1]!, decision: "restock" }],
+      });
+      expect(defectiveRestock.statusCode, defectiveRestock.body).toBe(400);
+      expect(
+        (
+          await call(
+            "owner",
+            "POST",
+            "/api/projects/" +
+              f.otherProjectId +
+              "/finance/returns/" +
+              first.id +
+              "/dispositions",
+            disposition,
+          )
+        ).statusCode,
+      ).toBe(404);
+      expect(await effects()).toEqual(inspected);
+      const competingDisposition = { ...disposition, requestId: randomUUID() };
+      const decisions = await Promise.all([
+        call("owner", "POST", dispositionPath, disposition),
+        call("owner", "POST", dispositionPath, competingDisposition),
+      ]);
+      expect(decisions.map(({ statusCode }) => statusCode).sort()).toEqual([
+        200, 409,
+      ]);
+      const rejected = decisions.find(({ statusCode }) => statusCode === 409)!;
+      expect(rejected.json().error.code).toBe(
+        "RETURN_DISPOSITION_QUANTITY_EXCEEDED",
+      );
+      const appliedIndex = decisions.findIndex(
+        ({ statusCode }) => statusCode === 200,
+      );
+      const applied = decisions[appliedIndex]!.json();
+      const replay = [disposition, competingDisposition][appliedIndex]!;
+      expect(
+        await okay(
+          call("owner", "POST", dispositionPath, {
+            ...replay,
+            lines: [...replay.lines].reverse(),
+          }),
+        ),
+      ).toEqual(applied);
+      const changed = await call("owner", "POST", dispositionPath, {
+        ...replay,
+        lines: [{ ...replay.lines[0], reason: "Changed inspection" }],
+      });
+      expect(changed.statusCode, changed.body).toBe(409);
+      expect(changed.json().error.code).toBe("RETRY_CONFLICT");
+
+      const afterDecision = await effects();
+      expect(afterDecision).toMatchObject({
+        item: {
+          onHand: baseline.item.onHand + 1,
+          inspectionOnHand: baseline.item.inspectionOnHand + 1,
+        },
+        inventory: baseline.inventory + 3,
+        invoices: baseline.invoices,
+        payments: baseline.payments,
+      });
+      expect(
+        afterDecision.item.onHand + afterDecision.item.inspectionOnHand,
+      ).toBe(baseline.item.onHand + baseline.item.inspectionOnHand + 2);
+      expect(await okay(call("owner", "GET", detail))).toMatchObject({
+        inspection: {
+          lines: Array(2).fill(
+            expect.objectContaining({
+              decidedQuantity: 1,
+              availableQuantity: 0,
+            }),
+          ),
+          dispositions: [applied],
+        },
+      });
+      const secondPath = returnsPath + "/" + second.id;
+      const bodyless = await okay(
+        call("owner", "POST", secondPath + "/receive"),
+      );
+      expect(
+        await okay(call("owner", "POST", secondPath + "/receive", {})),
+      ).toEqual(bodyless);
+      const secondRead = await okay(call("owner", "GET", secondPath));
+      expect(secondRead).toMatchObject({
+        state: "received",
+        inspection: { lines: [{ lineId, quantity: 1, availableQuantity: 1 }] },
+      });
+      const disposal = {
+        requestId: randomUUID(),
+        confirmed: true,
+        lines: [
+          {
+            receiptId: secondRead.receipts[0].id,
+            lineId,
+            quantity: 1,
+            result: "defective",
+            decision: "dispose",
+            reason: "Broken part",
+          },
+        ],
+      };
+      const disposalBooked = await okay(
+        call("owner", "POST", secondPath + "/dispositions", disposal),
+      );
+      expect(
+        await okay(
+          call("owner", "POST", secondPath + "/dispositions", disposal),
+        ),
+      ).toEqual(disposalBooked);
+      const disposed = await effects();
+      expect(disposed).toMatchObject({
+        item: {
+          onHand: afterDecision.item.onHand,
+          inspectionOnHand: afterDecision.item.inspectionOnHand,
+        },
+        inventory: afterDecision.inventory + 2,
+        invoices: baseline.invoices,
+        payments: baseline.payments,
+      });
+      expect(carrier.data().attempts).toBe(carrierCalls);
+      expect((await call("viewer", "GET", detail)).statusCode).toBe(403);
+
+      await authDb.projectMemberModuleRole.upsert({
+        where: {
+          projectId_userId_moduleId: {
+            projectId: f.projectId,
+            userId: editorId,
+            moduleId: "sales",
+          },
+        },
+        create: {
+          workspaceId: f.workspaceId,
+          projectId: f.projectId,
+          userId: editorId,
+          moduleId: "sales",
+          role: "none",
+        },
+        update: { role: "none" },
+      });
+      try {
+        expect(await okay(call("editor", "GET", contextPath))).toMatchObject({
+          lines: [{ lineId, description: lineId, availableQuantity: 1 }],
+        });
+        const ownerCase = await okay(
+          call("editor", "POST", returnsPath, claim("-owner-module", 1)),
+        );
+        expect(ownerCase.lines[0]).toMatchObject({
+          lineId,
+          description: lineId,
+        });
+        expect(
+          await okay(
+            call(
+              "editor",
+              "POST",
+              returnsPath + "/" + ownerCase.id + "/receipts",
+              receiptInput(),
+            ),
+          ),
+        ).toMatchObject({ returnCaseId: ownerCase.id });
+      } finally {
+        await authDb.projectMemberModuleRole.deleteMany({
+          where: {
+            projectId: f.projectId,
+            userId: editorId,
+            moduleId: "sales",
+          },
+        });
+      }
+      expect(await okay(call("owner", "GET", contextPath))).toMatchObject({
+        lines: [
+          {
+            lineId,
+            shippedQuantity: 6,
+            claimedQuantity: 6,
+            availableQuantity: 0,
+          },
+        ],
+      });
+      expect(await effects()).toMatchObject({
+        item: {
+          onHand: disposed.item.onHand,
+          inspectionOnHand: disposed.item.inspectionOnHand + 1,
+        },
+        inventory: disposed.inventory + 1,
+        invoices: baseline.invoices,
+        payments: baseline.payments,
       });
     });
   },

@@ -3,7 +3,10 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { DbTx, Prisma } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import { f06AdvanceProfileEnabled } from "../../platform/modules/f06-advance-profile.ts";
 import { audit, DomainError } from "../../shared.ts";
+import { F06_FINAL_INVOICE_SOURCE, isF06FinalInvoice } from "./advance-consumption.ts";
+import { f06InvoicePostingAccounts } from "./order-advances-profile.ts";
 import {
   allocationSchema,
   assertLiveCostCenters,
@@ -21,10 +24,12 @@ import { reverseEntry } from "./ledger/reversal.ts";
 import { CURRENCY_DECIMALS, parseAmount } from "./money.ts";
 import {
   invoiceBalance,
+  isStandaloneCustomerCredit,
   liveAllocations,
   recordPayment,
   recordReceiptPayment,
   refreshInvoiceStatus,
+  refundPaymentLocks,
   settlingDirection,
 } from "./payments.ts";
 import { readFinanceSettings } from "./settings.ts";
@@ -89,6 +94,87 @@ export const voidInvoiceInput = z
 
 const sum = (values: bigint[]) => values.reduce((acc, v) => acc + v, 0n);
 
+/** Generic Finance actions cannot identify a retained replacement's exact line. */
+async function hasCustomerReplacementForInvoice(
+  tx: DbTx,
+  scope: Scope,
+  financeInvoiceId: string,
+) {
+  const [result] = await tx.$queryRaw<{ found: boolean }[]>`
+    SELECT EXISTS (
+      SELECT 1
+      FROM "FinanceIssuedInvoice" AS issued
+      JOIN "LogisticsReturnReplacement" AS replacement
+        ON replacement."workspaceId" = issued."workspaceId"
+        AND replacement."projectId" = issued."projectId"
+      WHERE issued."workspaceId" = ${scope.workspaceId}::uuid
+        AND issued."projectId" = ${scope.projectId}::uuid
+        AND issued."invoiceId" = ${financeInvoiceId}::uuid
+        AND (
+          issued."deliveryId" = replacement."originalDeliveryId"
+          OR EXISTS (
+            SELECT 1 FROM "SalesInvoiceAllocation" AS allocation
+            WHERE allocation."workspaceId" = issued."workspaceId"
+              AND allocation."projectId" = issued."projectId"
+              AND allocation."invoiceId" = issued.id
+              AND allocation."deliveryId" = replacement."originalDeliveryId"
+              AND allocation."orderLineId" = replacement."originalOrderLineId"
+          )
+        )
+    ) AS found
+  `;
+  return result!.found;
+}
+
+/** Record only the presence of conservatively linked pre-existing generic Finance outcomes. */
+export async function hasGenericCustomerReplacementFinanceConflict(
+  tx: DbTx,
+  scope: Scope,
+  original: { deliveryId: string; lineId: string },
+) {
+  const [result] = await tx.$queryRaw<{ found: boolean }[]>`
+    SELECT EXISTS (
+      SELECT 1
+      FROM "FinanceIssuedInvoice" AS issued
+      JOIN "FinanceInvoice" AS invoice
+        ON invoice."workspaceId" = issued."workspaceId"
+        AND invoice."projectId" = issued."projectId"
+        AND invoice.id = issued."invoiceId"
+      WHERE issued."workspaceId" = ${scope.workspaceId}::uuid
+        AND issued."projectId" = ${scope.projectId}::uuid
+        AND (
+          issued."deliveryId" = ${original.deliveryId}::uuid
+          OR EXISTS (
+            SELECT 1 FROM "SalesInvoiceAllocation" AS allocation
+            WHERE allocation."workspaceId" = issued."workspaceId"
+              AND allocation."projectId" = issued."projectId"
+              AND allocation."invoiceId" = issued.id
+              AND allocation."deliveryId" = ${original.deliveryId}::uuid
+              AND allocation."orderLineId" = ${original.lineId}::uuid
+          )
+        )
+        AND (
+          invoice.status = 'void'
+          OR EXISTS (
+            SELECT 1 FROM "FinanceInvoice" AS credit
+            WHERE credit."workspaceId" = issued."workspaceId"
+              AND credit."projectId" = issued."projectId"
+              AND credit."creditsInvoiceId" = invoice.id
+              AND credit.kind = 'credit_note'
+              AND credit.status <> 'void'
+              AND NOT EXISTS (
+                SELECT 1 FROM "SalesInvoiceCorrection" AS correction
+                WHERE correction."workspaceId" = issued."workspaceId"
+                  AND correction."projectId" = issued."projectId"
+                  AND correction."appliedCreditInvoiceId" = credit.id
+              )
+          )
+        )
+    ) AS found
+  `;
+  return result!.found;
+}
+
 /** An invoice the credit note credits: same counterparty, side and currency. */
 async function creditTarget(
   tx: DbTx,
@@ -110,6 +196,8 @@ async function creditTarget(
     target.currency !== input.currency
   )
     throw new DomainError("FINANCE_CREDIT_INVALID", 422);
+  if (await isF06FinalInvoice(tx, scope, target.entryId))
+    throw new DomainError("FINANCE_ADVANCE_INVOICE_CORRECTION_REQUIRED", 409);
   return target;
 }
 
@@ -125,10 +213,19 @@ export async function createInvoice(
   tx: DbTx,
   scope: Scope,
   input: BookingInput,
-  options: { documentId?: string } = {},
+  options: {
+    documentId?: string;
+    f06FinalInvoice?: true;
+    salesCorrection?: { accountByCategory: ReadonlyMap<string, string> };
+  } = {},
 ): Promise<{ invoiceId: string; entryId: string; paymentId?: string }> {
   const { settings } = await readFinanceSettings(tx, scope);
   const { currency } = input;
+  if (options.f06FinalInvoice && (
+    !f06AdvanceProfileEnabled(scope) || currency !== "EUR" ||
+    settings.baseCurrency !== "EUR" || input.kind !== "invoice" ||
+    input.direction !== "receivable" || input.paid
+  )) throw new DomainError("FINANCE_ADVANCE_APPLICATION_UNAVAILABLE", 409);
   if (!(settings.currencies as string[]).includes(currency))
     throw new DomainError("CURRENCY_UNSUPPORTED", 422);
   if (input.kind === "receipt" && !input.paid)
@@ -140,6 +237,12 @@ export async function createInvoice(
   const counterparty = await partnerReference(tx,scope,{ids:[input.counterpartyId]});
   if (!counterparty) throw new DomainError("FINANCE_COUNTERPARTY_INVALID", 422);
   const credited = await creditTarget(tx, scope, input);
+  if (
+    credited &&
+    !options.salesCorrection &&
+    (await hasCustomerReplacementForInvoice(tx, scope, credited.id))
+  )
+    throw new DomainError("RETURN_REPLACEMENT_CORRECTION_CONFLICT", 409);
   const paidDate = input.paid?.date ?? input.issueDate;
   if (input.kind === "receipt" && paidDate !== input.issueDate)
     throw new DomainError("FINANCE_DATE_INVALID", 422);
@@ -148,6 +251,7 @@ export async function createInvoice(
     tx,
     scope,
     input.lines.map((line) => line.categoryId),
+    options.salesCorrection?.accountByCategory,
   );
   const kind = input.direction === "payable" ? "expense" : "income";
   if ([...categories.values()].some((category) => category.kind !== kind))
@@ -174,6 +278,19 @@ export async function createInvoice(
     totalMicros > (await invoiceBalance(tx, scope, credited)).openAmountMicros
   )
     throw new DomainError("CREDIT_EXCEEDS_OPEN", 422);
+  if (
+    credited &&
+    !options.salesCorrection &&
+    (await tx.salesInvoiceCorrection.findFirst({
+      where: {
+        workspaceId: scope.workspaceId,
+        projectId: scope.projectId,
+        financeInvoiceId: credited.id,
+      },
+      select: { id: true },
+    }))
+  )
+    throw new DomainError("FINANCE_CREDIT_USE_SALES_CORRECTION", 409);
   const override: Rate | undefined = input.rateOverride
     ? { rate: input.rateOverride, rateDate: input.issueDate, source: "manual" }
     : undefined;
@@ -199,6 +316,15 @@ export async function createInvoice(
     baseCurrency: settings.baseCurrency,
     lines: documentLines,
   };
+  const f06Chart = options.f06FinalInvoice
+    ? await f06InvoicePostingAccounts(tx, scope)
+    : null;
+  if (f06Chart) {
+    // Reuse unit/cost center splits for revenue. F06 reports VAT separately.
+    common.lines = documentLines.map((line) => ({
+      ...line, categoryAccountId: f06Chart.revenue, taxMicros: 0n,
+    }));
+  }
   const draft = postingLines(
     input.kind === "receipt"
       ? { ...common, kind: "receipt", paymentAccountId: input.paid!.accountId }
@@ -208,12 +334,24 @@ export async function createInvoice(
     CURRENCY_DECIMALS[settings.baseCurrency],
   );
 
+  if (f06Chart && taxMicros > 0n) {
+    const receivable = draft.find(({ accountId }) => accountId === roles.receivables);
+    if (!receivable)
+      throw new DomainError("FINANCE_INVOICE_POSTING_INVALID", 409);
+    receivable.amountMicros += taxMicros;
+    receivable.baseAmountMicros += taxMicros;
+    draft.push({
+      ...receivable, accountId: f06Chart.tax, side: "credit",
+      amountMicros: taxMicros, baseAmountMicros: taxMicros,
+    });
+  }
+
   const invoiceId = randomUUID();
   const entry = await postEntry(tx, scope, {
     kind: input.kind,
     entryDate: input.issueDate,
     ...(options.documentId ? { documentId: options.documentId } : {}),
-    sourceType: "invoice",
+    sourceType: f06Chart ? F06_FINAL_INVOICE_SOURCE : "invoice",
     sourceId: invoiceId,
     lines: draft,
   });
@@ -297,6 +435,27 @@ export async function createInvoice(
   return { invoiceId, entryId: entry.id, paymentId };
 }
 
+/** Whether the invoice belongs to an immutable commercial correction. */
+export async function isSalesCorrectionManaged(
+  tx: DbTx,
+  scope: Scope,
+  invoiceId: string,
+): Promise<boolean> {
+  const correction = await tx.salesInvoiceCorrection.findFirst({
+    where: {
+      workspaceId: scope.workspaceId,
+      projectId: scope.projectId,
+      OR: [
+        { financeInvoiceId: invoiceId },
+        { appliedCreditInvoiceId: invoiceId },
+        { customerCreditInvoiceId: invoiceId },
+      ],
+    },
+    select: { id: true },
+  });
+  return Boolean(correction);
+}
+
 /**
  * Voids an invoice without live payments by reversing its posting (dated
  * today, or the issue date when that is later). A receipt's own payment
@@ -323,6 +482,17 @@ export async function voidInvoice(
   if (invoice.version !== version)
     throw new DomainError("VERSION_CONFLICT", 409);
   if (!invoice.entryId) throw new DomainError("FINANCE_INVOICE_POSTING_INVALID", 409);
+  if (await isF06FinalInvoice(tx, scope, invoice.entryId))
+    throw new DomainError("FINANCE_ADVANCE_INVOICE_CORRECTION_REQUIRED", 409);
+  if (await isSalesCorrectionManaged(tx, scope, invoiceId))
+    throw new DomainError("FINANCE_SALES_CORRECTION_MANAGED", 409);
+  if (
+    isStandaloneCustomerCredit(invoice) &&
+    (await refundPaymentLocks(tx, scope, [invoiceId])).size
+  )
+    throw new DomainError("FINANCE_REFUND_PAYMENT_LOCKED", 409);
+  if (await hasCustomerReplacementForInvoice(tx, scope, invoiceId))
+    throw new DomainError("RETURN_REPLACEMENT_CORRECTION_CONFLICT", 409);
   // A receipt's own payment is part of its posting, not a separate payment.
   const own =
     invoice.kind === "receipt"

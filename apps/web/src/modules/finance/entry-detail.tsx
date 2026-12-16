@@ -83,15 +83,18 @@ function InvoiceSection({
           ? fill(d.invoice, { number: inv.number })
           : d.invoiceUnnumbered}
       </AppLink>
-      {inv.status === "void" ? (
-        <Badge tone="neutral">{d.invoiceVoid}</Badge>
-      ) : (
-        canWrite && (
+      {inv.status === "void" && <Badge tone="neutral">{d.invoiceVoid}</Badge>}
+      {inv.salesCorrectionManaged && (
+        <Badge>{t.invoices.salesCorrectionManaged}</Badge>
+      )}
+      {canWrite &&
+        inv.status !== "void" &&
+        !inv.salesCorrectionManaged &&
+        !inv.refundPaymentLocked && (
           <Button variant="outline" size="sm" onClick={() => onVoid(inv)}>
             {d.voidInvoice}
           </Button>
-        )
-      )}
+        )}
     </>
   );
 }
@@ -259,7 +262,7 @@ export function EntryDetail({
                     : d.invoiceUnnumbered}
                 </AppLink>
               ))}
-              {canWrite && !entry.reversedById && (
+              {canWrite && !entry.reversedById && !entry.refundManaged && (
                 <Button
                   variant="outline"
                   size="sm"
@@ -316,17 +319,19 @@ export function EntryDetail({
           onStale={() => setRevision((n) => n + 1)}
         />
       )}
-      {dialog?.type === "voidPayment" && entry.sourceId && (
-        <ReasonDialog
-          t={t}
-          title={d.voidPaymentTitle}
-          body={d.voidPaymentBody}
-          confirmLabel={d.voidPayment}
-          run={(reason) => finance.payments.void(entry.sourceId!, { reason })}
-          onDone={() => done(d.voided)}
-          onClose={() => setDialog(null)}
-        />
-      )}
+      {dialog?.type === "voidPayment" &&
+        entry.sourceId &&
+        !entry.refundManaged && (
+          <ReasonDialog
+            t={t}
+            title={d.voidPaymentTitle}
+            body={d.voidPaymentBody}
+            confirmLabel={d.voidPayment}
+            run={(reason) => finance.payments.void(entry.sourceId!, { reason })}
+            onDone={() => done(d.voided)}
+            onClose={() => setDialog(null)}
+          />
+        )}
     </article>
   );
 }

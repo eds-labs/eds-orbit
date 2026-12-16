@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.26",
+  "module": "logistics",
+  "flag": "ORBIT_STUDIO_RETURNS",
+  "profileFlag": "ORBIT_STUDIO_PROFILES",
+  "views": [
+    {
+      "viewKey": "logistics.return.list",
+      "tableId": "logistics.returns",
+      "columns": ["reference", "shipmentReference", "state", "createdAt"],
+      "filters": ["q", "state"],
+      "sorts": ["reference", "state", "createdAt"],
+      "nativeActions": ["openReturn"]
+    },
+    {
+      "viewKey": "logistics.return.quick",
+      "layoutType": "tabs",
+      "modes": ["view"],
+      "fields": [
+        "logistics.return.reference",
+        "logistics.return.shipmentReference",
+        "logistics.return.state",
+        "logistics.return.createdAt",
+        "logistics.return.receivedAt"
+      ],
+      "components": ["logistics.return.positions"],
+      "nativeActions": ["openOriginalShipment", "recordReceipt"]
+    },
+    {
+      "viewKey": "logistics.return.detail",
+      "layoutType": "tree",
+      "modes": ["view"],
+      "fields": [
+        "logistics.return.reference",
+        "logistics.return.shipmentReference",
+        "logistics.return.state",
+        "logistics.return.createdAt",
+        "logistics.return.receivedAt"
+      ],
+      "components": ["logistics.return.positions"],
+      "nativeActions": ["openOriginalShipment", "recordReceipt"]
+    },
+    {
+      "viewKey": "sales.order.quick",
+      "components": ["sales.order.documents"],
+      "nativeActions": ["openReturn"]
+    },
+    {
+      "viewKey": "sales.order.detail",
+      "components": ["sales.order.documents"],
+      "nativeActions": ["openReturn"]
+    },
+    {
+      "viewKey": "sales.delivery.quick",
+      "components": ["sales.delivery.overview"],
+      "nativeActions": ["openReturn"]
+    },
+    {
+      "viewKey": "sales.delivery.detail",
+      "components": ["sales.delivery.overview"],
+      "nativeActions": ["openReturn"]
+    }
+  ],
+  "bindings": [
+    {
+      "id": "logistics.returns",
+      "status": "read-only",
+      "owner": "Logistics",
+      "permission": "logistics.read",
+      "source": "Scoped native return register with server filtering, sorting and pagination."
+    },
+    {
+      "id": "logistics.return.positions",
+      "status": "read-only",
+      "owner": "Logistics",
+      "permission": "logistics.read",
+      "source": "Immutable outbound position claims and distinct physical receipt records."
+    },
+    {
+      "id": "requestReturn",
+      "status": "protected",
+      "owner": "Logistics",
+      "permission": "logistics.write",
+      "source": "Existing shipment workspace opens a native request with available quantities, reason and requested handling."
+    },
+    {
+      "id": "recordReceipt",
+      "status": "protected",
+      "owner": "Logistics",
+      "permission": "logistics.write",
+      "source": "Explicit native physical receipt confirmation with a retained request identity."
+    },
+    {
+      "id": "openReturn",
+      "status": "dependency",
+      "owner": "Logistics",
+      "permission": "logistics.read",
+      "source": "Sales opens the Logistics owner record through an independently authorized, position-scoped reference."
+    }
+  ]
+}

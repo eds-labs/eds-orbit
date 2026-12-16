@@ -8,7 +8,7 @@ import {
   useState,
   type FormEvent,
 } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { z } from "zod";
 import { useWorkspace } from "@/components/workspace-context";
 import {
@@ -23,6 +23,11 @@ import { ApiError, patch, post, put, useResource } from "@/lib/api";
 import { accessReaches, moduleUsable } from "@/platform/shell/routes";
 import { useShell } from "@/platform/shell/shell-context";
 import { AppLink } from "@/platform/ui/app-link";
+import {
+  appendCustomerSalesContext,
+  salesHistoryResume,
+} from "@/platform/ui/partner-sales-navigation";
+import { SalesCustomerMetrics } from "./customer-sales-metrics";
 import { PartnerNumberingDialog } from "@/platform/ui/partner-numbering-dialog";
 import {
   ConfigurableTable,
@@ -133,6 +138,7 @@ function customerUrl(
   url.searchParams.delete("quickCustomer");
   url.searchParams.delete("studioSection");
   url.searchParams.delete("studioTab");
+  url.searchParams.delete(salesHistoryResume);
   if (value) url.searchParams.set(parameter, value);
   window.history.replaceState(null, "", url);
 }
@@ -142,6 +148,22 @@ export function CustomerWorkspace() {
   return <ScopedCustomers key={`${identity.user.id}:${project.id}`} />;
 }
 
+type CustomerRecordSection = CustomerSection | "contacts" | "documents";
+
+// Native document drilldowns can remount the customer workspace. Keep only the
+// last list visit in this tab, and restore it only for the same selected customer.
+let customerListVisit:
+  | {
+      scope: string;
+      group: string;
+      active: string;
+      search: string;
+      query: string;
+      page: number;
+      layoutDefaultsKey: string;
+    }
+  | undefined;
+
 function ScopedCustomers() {
   const { project, locale, identity } = useWorkspace();
   const {
@@ -149,11 +171,15 @@ function ScopedCustomers() {
     hrefOf,
     features,
     partnerOverview: PartnerOverview,
+    partnerHistories,
   } = useShell();
+  const SalesHistory = partnerHistories?.sales;
   const { owner, write } = useFinanceAccess();
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   const base = `/projects/${project.id}/sales`;
   const params = useSearchParams();
+  const router = useRouter();
+  const returningSales = params?.get(salesHistoryResume) === "1";
   const requestedCustomer = params?.get("customer");
   const requestedPartner = params?.get("addCustomer");
   const full = Boolean(requestedCustomer);
@@ -186,14 +212,25 @@ function ScopedCustomers() {
     () => z.uuid().safeParse(params?.get("quickCustomer")).data ?? null,
   );
   const activeId = full ? fullId : selectedId;
+  const listScope =
+    !full && selectedId
+      ? `${identity.user.id}:${project.workspaceId}:${project.id}:${selectedId}`
+      : undefined;
+  const [listReturn] = useState(() =>
+    returningSales && listScope && customerListVisit?.scope === listScope
+      ? customerListVisit
+      : undefined,
+  );
   const [snapshot, setSnapshot] = useState<Customer | null>(null);
   const [draft, setDraft] = useState<CustomerDraft | null>(null);
-  const [section, setSection] = useState<CustomerSection>("general");
-  const [group, setGroup] = useState("");
-  const [active, setActive] = useState("");
-  const [search, setSearch] = useState("");
-  const [query, setQuery] = useState("");
-  const [page, setPage] = useState(1);
+  const [section, setSection] = useState<CustomerRecordSection>(
+    () => (returningSales ? "documents" : "general"),
+  );
+  const [group, setGroup] = useState(listReturn?.group ?? "");
+  const [active, setActive] = useState(listReturn?.active ?? "");
+  const [search, setSearch] = useState(listReturn?.search ?? "");
+  const [query, setQuery] = useState(listReturn?.query ?? "");
+  const [page, setPage] = useState(listReturn?.page ?? 1);
   const [pageGroups, setPageGroups] = useState(1);
   const [creating, setCreating] = useState(false);
   const [numbering, setNumbering] = useState(false);
@@ -203,7 +240,9 @@ function ScopedCustomers() {
   const [studioIssue, setStudioIssue] = useState<CustomerStudioIssue | null>(
     null,
   );
-  const [lastQueryKey, setLastQueryKey] = useState("");
+  const [lastQueryKey, setLastQueryKey] = useState(
+    listReturn?.layoutDefaultsKey ?? "",
+  );
   const [lookups, setLookups] = useState<{
     id: string;
     fields: readonly CustomerProfileLookup[];
@@ -275,6 +314,29 @@ function ScopedCustomers() {
     defaultsPending,
   ]);
 
+  useEffect(() => {
+    if (!listScope || !studioTable.ready || defaultsPending) return;
+    customerListVisit = {
+      scope: listScope,
+      group,
+      active,
+      search,
+      query,
+      page,
+      layoutDefaultsKey: lastQueryKey,
+    };
+  }, [
+    listScope,
+    studioTable.ready,
+    defaultsPending,
+    group,
+    active,
+    search,
+    query,
+    page,
+    lastQueryKey,
+  ]);
+
   const queryParams = new URLSearchParams({
     q: query,
     sort: sort.id,
@@ -312,6 +374,7 @@ function ScopedCustomers() {
     owner,
     editing: Boolean(activeDraft),
     issue: studioIssue,
+    returningSales,
   });
   const selectedRecordId = selected?.id;
   const loadLookup = useCallback(
@@ -358,11 +421,15 @@ function ScopedCustomers() {
   );
   const showCreate = write && (creating || Boolean(addPartner));
   const chosenGroup = groupItems.find((item) => item.id === group);
-  const tabs: { id: CustomerSection; label: string }[] = [
+  const tabs: { id: CustomerRecordSection; label: string }[] = [
     { id: "general", label: L("Allgemein", "General") },
     { id: "sales", label: L("Vertrieb", "Sales") },
     { id: "terms", label: L("Konditionen", "Terms") },
   ];
+  if (canOpenPartner && PartnerOverview)
+    tabs.push({ id: "contacts", label: L("Ansprechpartner", "Contacts") });
+  if (SalesHistory)
+    tabs.push({ id: "documents", label: L("Belege", "Documents") });
 
   useEffect(() => {
     if (full) heading.current?.focus();
@@ -563,6 +630,7 @@ function ScopedCustomers() {
   function selectCustomer(row: Customer) {
     if (row.id === selectedId) return;
     transition.run(() => {
+      if (returningSales) customerUrl("customer", null);
       setSelectedId(row.id);
       setSnapshot(null);
       setSection("general");
@@ -685,6 +753,20 @@ function ScopedCustomers() {
       {L("Geschäftspartner öffnen", "Open business partner")}
     </AppLink>
   );
+  const customerSales = selected && SalesHistory && (
+    <div className="work-stack min-w-0">
+      <SalesCustomerMetrics partnerId={selected.partnerId} />
+      <SalesHistory
+        partnerId={selected.partnerId}
+        collapsible={false}
+        returnContext={{
+          surface: "customer",
+          id: selected.id,
+          mode: full ? "detail" : "quick",
+        }}
+      />
+    </div>
+  );
   const readonly = detailError?.status === 403;
   const missing = detailError?.status === 404 || (full && !fullId);
   const detailContent =
@@ -695,56 +777,69 @@ function ScopedCustomers() {
         {!studio.layout && section === "general" && PartnerOverview && (
           <PartnerOverview partnerId={selected.partnerId} />
         )}
-        <CustomerProfile
-          base={base}
-          projectId={project.id}
-          selected={selected}
-          section={section}
-          renderLayout={studio.render}
-          onLookup={studio.layout ? loadLookup : undefined}
-          groups={groupItems}
-          draft={activeDraft}
-          setDraft={setDraft}
-          locale={locale}
-          owner={owner}
-          write={write}
-          saving={saving}
-          currencies={conditionOptions.data?.currencies}
-          employeeOptions={employeeOptions.data}
-          employeeLoading={employeeOptions.loading}
-          employeeError={Boolean(employeeOptions.error)}
-          delivery={{
-            current: currentDelivery,
-            loading: Boolean(
-              deliveryPath && !currentDelivery && !deliveryError,
-            ),
-            message: deliveryError && (
-              <Alert kind="error">
-                <p>
-                  {L(
-                    "Liefervorgaben sind nicht verfügbar.",
-                    "Delivery defaults are unavailable.",
+        {!studio.layout && section === "contacts" && canOpenPartner && PartnerOverview ? (
+          <PartnerOverview
+            partnerId={selected.partnerId}
+            sections={["contacts"]}
+          />
+        ) : !studio.layout && section === "documents" && SalesHistory ? (
+          customerSales
+        ) : (
+          <CustomerProfile
+            base={base}
+            projectId={project.id}
+            selected={selected}
+            section={
+              section === "documents" || section === "contacts"
+                ? "general"
+                : section
+            }
+            renderLayout={studio.render}
+            onLookup={studio.layout ? loadLookup : undefined}
+            groups={groupItems}
+            draft={activeDraft}
+            setDraft={setDraft}
+            locale={locale}
+            owner={owner}
+            write={write}
+            saving={saving}
+            currencies={conditionOptions.data?.currencies}
+            employeeOptions={employeeOptions.data}
+            employeeLoading={employeeOptions.loading}
+            employeeError={Boolean(employeeOptions.error)}
+            delivery={{
+              current: currentDelivery,
+              loading: Boolean(
+                deliveryPath && !currentDelivery && !deliveryError,
+              ),
+              message: deliveryError && (
+                <Alert kind="error">
+                  <p>
+                    {L(
+                      "Liefervorgaben sind nicht verfügbar.",
+                      "Delivery defaults are unavailable.",
+                    )}
+                  </p>
+                  {deliveryError.status !== 403 && (
+                    <Button
+                      variant="outline"
+                      type="button"
+                      onClick={delivery.refresh}
+                    >
+                      {L("Erneut versuchen", "Try again")}
+                    </Button>
                   )}
-                </p>
-                {deliveryError.status !== 403 && (
-                  <Button
-                    variant="outline"
-                    type="button"
-                    onClick={delivery.refresh}
-                  >
-                    {L("Erneut versuchen", "Try again")}
-                  </Button>
-                )}
-              </Alert>
-            ),
-          }}
-          onEdit={() => {
-            clearFeedback();
-            setDraft(newCustomerDraft(selected));
-          }}
-          onSave={() => void save()}
-          onCancel={discard}
-        />
+                </Alert>
+              ),
+            }}
+            onEdit={() => {
+              clearFeedback();
+              setDraft(newCustomerDraft(selected));
+            }}
+            onSave={() => void save()}
+            onCancel={discard}
+          />
+        )}
         {activeDraft && !write && (
           <Alert kind="error">
             <p>
@@ -787,7 +882,7 @@ function ScopedCustomers() {
       <Loading />
     );
 
-  const changeSection = (next: CustomerSection) => setSection(next);
+  const changeSection = (next: CustomerRecordSection) => setSection(next);
   const sectionName = L("Kundenabschnitte", "Customer sections");
   const listError = customers.errorPath === listPath ? customers.error : null;
   const listLoading = !listError && (customers.loading || !list);
@@ -818,6 +913,30 @@ function ScopedCustomers() {
       >
         {L("Angebot erstellen", "Create offer")}
       </AppLink>
+    </Button>
+  );
+  const newOrderAction = write && selected?.active && !selected.blocked && (
+    <Button
+      type="button"
+      size="sm"
+      onClick={() =>
+        transition.run(() => {
+          const query = new URLSearchParams({
+            kind: "order",
+            mode: "create",
+            work: crypto.randomUUID(),
+            customer: selected.id,
+          });
+          appendCustomerSalesContext(query, {
+            surface: "customer",
+            id: selected.id,
+            mode: full ? "detail" : "quick",
+          });
+          router.push(`${hrefOf("sales-record")}?${query}`);
+        })
+      }
+    >
+      {L("Neuer Auftrag", "New order")}
     </Button>
   );
   const customerHref = hrefOf("sales-customers");
@@ -1130,6 +1249,7 @@ function ScopedCustomers() {
       </Button>
       {partnerLink}
       {offerLink}
+      {newOrderAction}
       {studioTools}
     </div>
   );
@@ -1166,7 +1286,7 @@ function ScopedCustomers() {
         activeId ? (
           <div className="space-y-3 p-3">
             {!groupEditor && feedback}
-            {studio.layout ? (
+            {studio.layout || !selected || studio.loading ? (
               detailContent
             ) : (
               <RecordTabs
@@ -1208,7 +1328,7 @@ function ScopedCustomers() {
             </Button>
             {studio.layout
               ? studio.rail
-              : selected && (
+              : selected && !studio.loading && (
                   <>
                     <div className="grid gap-1 max-[760px]:hidden">
                       {tabs.map((tab) => (
@@ -1277,10 +1397,11 @@ function ScopedCustomers() {
               {profilePicker}
               {partnerLink}
               {offerLink}
+              {newOrderAction}
               {studioTools}
             </div>
           </div>
-          {selected && !studio.layout && (
+          {selected && !studio.layout && !studio.loading && (
             <h2>{tabs.find((tab) => tab.id === section)?.label}</h2>
           )}
           {feedback}

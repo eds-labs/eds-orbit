@@ -26,6 +26,13 @@ import {
   supplierStandardLayout,
 } from "./purchasing-supplier.ts";
 import type { StudioLayout, StudioNode } from "./layout.ts";
+import { salesOrderListTable } from "./sales-order-list.ts";
+import {
+  salesOrderDetailStandardLayout,
+  salesOrderDetailStudioViewKey,
+  salesOrderQuickStandardLayout,
+  salesOrderQuickStudioViewKey,
+} from "./sales-order-record.ts";
 import {
   studioProfileDocumentSchema,
   type StudioProfileDocument,
@@ -66,7 +73,68 @@ const references = {
   },
 } as const;
 
-export type StudioReferenceProfile = keyof typeof references;
+export const salesOrderReferenceKeys = [
+  "sales",
+  "warehouse",
+  "accounting",
+] as const;
+export type SalesOrderReferenceProfile =
+  (typeof salesOrderReferenceKeys)[number];
+export type StudioReferenceProfile = keyof typeof references | "accounting";
+
+export const salesOrderReferenceFormKeys: ReadonlySet<string> = new Set([
+  salesOrderQuickStudioViewKey,
+  salesOrderDetailStudioViewKey,
+]);
+
+const orders = {
+  sales: {
+    label: { de: "Aufträge · Vertrieb", en: "Orders · Sales" },
+    columns: [
+      "orderNumber",
+      "customerName",
+      "releaseStatus",
+      "orderStatus",
+      "createdAt",
+    ],
+    section: "overview",
+    dateDirection: "desc",
+  },
+  warehouse: {
+    label: {
+      de: "Aufträge · Lager und Versand",
+      en: "Orders · Warehouse and shipping",
+    },
+    columns: [
+      "orderNumber",
+      "deliveryStatus",
+      "orderStatus",
+      "customerName",
+      "createdAt",
+    ],
+    section: "positions",
+    dateDirection: "asc",
+  },
+  accounting: {
+    label: { de: "Aufträge · Buchhaltung", en: "Orders · Accounting" },
+    columns: [
+      "orderNumber",
+      "invoiceStatus",
+      "paymentStatus",
+      "customerName",
+      "createdAt",
+    ],
+    section: "documents",
+    dateDirection: "desc",
+  },
+} as const;
+
+export const salesOrderReferenceOptions = salesOrderReferenceKeys.map(
+  (key) => ({
+    key,
+    label: orders[key].label,
+  }),
+);
 
 function arrangeNodes(
   layout: StudioLayout,
@@ -100,7 +168,7 @@ function arrangeNodes(
 function arrangeColumns(
   definition: StudioTableDefinition,
   priority: readonly string[],
-  label: string,
+  label?: string,
 ) {
   const ranks = new Map(priority.map((id, index) => [id, index]));
   const protectedIds = new Set(
@@ -110,7 +178,7 @@ function arrangeColumns(
     .map((column) => ({
       ...column,
       visible: ranks.has(column.id) || protectedIds.has(column.id),
-      ...(column.id === "name" ? { label } : {}),
+      ...(column.id === "name" && label ? { label } : {}),
     }))
     .sort(
       (left, right) =>
@@ -120,12 +188,93 @@ function arrangeColumns(
   return { ...definition.standardLayout, columns };
 }
 
+function salesOrderReferenceViews(
+  key: SalesOrderReferenceProfile,
+  locale: "de" | "en",
+  definition: StudioTableDefinition,
+): StudioProfileView[] {
+  const { columns, section, dateDirection } = orders[key];
+  const includePayments =
+    key === "accounting" &&
+    definition.columns.some(({ id }) => id === "paymentStatus");
+  function recordLayout(layout: StudioLayout): StudioLayout {
+    return {
+      ...layout,
+      nodes: layout.nodes.map((node) => {
+        if (node.kind !== "tabs" && node.kind !== "navigation") return node;
+        return {
+          ...node,
+          children: node.children
+            .filter(({ id }) => id !== "payments" || includePayments)
+            .map((child) =>
+              child.kind === "tab" || child.kind === "navItem"
+                ? { ...child, isDefault: child.id === section }
+                : child,
+            ),
+        };
+      }),
+    };
+  }
+  return [
+    {
+      viewKey: salesOrderListTable.viewKey,
+      kind: "table",
+      source: "configuration",
+      configuration: {
+        ...arrangeColumns(definition, columns),
+        sorting: [{ id: "createdAt", direction: dateDirection }],
+      },
+    },
+    {
+      viewKey: salesOrderQuickStudioViewKey,
+      kind: "form",
+      source: "configuration",
+      configuration: recordLayout(salesOrderQuickStandardLayout(locale)),
+    },
+    {
+      viewKey: salesOrderDetailStudioViewKey,
+      kind: "form",
+      source: "configuration",
+      configuration: recordLayout(salesOrderDetailStandardLayout(locale)),
+    },
+  ];
+}
+
+/** The admin entry uses the current project/actor's projected Orders table. */
+export function salesOrderReferenceProfile(
+  key: SalesOrderReferenceProfile,
+  locale: "de" | "en",
+  authorizedTable: StudioTableDefinition,
+  name: string = orders[key].label[locale],
+): StudioProfileDocument {
+  return studioProfileDocumentSchema.parse({
+    schemaVersion: 1,
+    name,
+    views: salesOrderReferenceViews(key, locale, authorizedTable),
+  });
+}
+
 /** Presentation-only starting points. Installation creates no assignments. */
 export function studioReferenceProfile(
   key: StudioReferenceProfile,
   locale: "de" | "en",
   availableViewKeys?: ReadonlySet<string>,
 ): StudioProfileDocument {
+  if (key === "accounting") {
+    const document = salesOrderReferenceProfile(
+      key,
+      locale,
+      salesOrderListTable,
+    );
+    return availableViewKeys
+      ? {
+          ...document,
+          views: document.views.filter(({ viewKey }) =>
+            availableViewKeys.has(viewKey),
+          ),
+        }
+      : document;
+  }
   const reference = references[key];
   const name = reference.names[locale];
   const caption = (de: string, en: string) =>
@@ -246,6 +395,11 @@ export function studioReferenceProfile(
       table(customerListTable, lookup, caption("Kunden", "Customers")),
       table(supplierListTable, lookup, caption("Lieferanten", "Suppliers")),
     );
+  }
+
+  // The legacy, unscoped references only include their original views.
+  if (availableViewKeys && (key === "sales" || key === "warehouse")) {
+    views.push(...salesOrderReferenceViews(key, locale, salesOrderListTable));
   }
 
   return studioProfileDocumentSchema.parse({

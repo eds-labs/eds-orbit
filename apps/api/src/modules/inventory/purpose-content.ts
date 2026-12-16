@@ -34,7 +34,7 @@ async function articleTextDefaults<
   const [articles, content, parentByArticle] = await Promise.all([
     tx.inventoryArticle.findMany({
       where: { ...where, id: { in: articleIds } },
-      select: { id: true, name: true, canonicalNameLanguage: true },
+      select: { id: true, name: true, unit: true, canonicalNameLanguage: true },
     }),
     tx.inventoryArticleContent.findMany({
       where: {
@@ -83,6 +83,7 @@ async function articleTextDefaults<
     if (groupId) {
       const group = parentContent.get(groupId) ?? [];
       return {
+        unit: article.unit,
         articleName: resolveVariantContentName(rows, group, language,
           { ...config, canonicalNameLanguage: article.canonicalNameLanguage }, article.name),
         description: resolveVariantContentField(rows, group, "description", language, defaultLanguage).value ?? null,
@@ -101,6 +102,7 @@ async function articleTextDefaults<
       defaultLanguage,
     );
     return {
+      unit: article.unit,
       articleName: name.value ?? article.name,
       description: description.value ?? null,
     };
@@ -130,30 +132,34 @@ export async function offerArticleTextDefaults(
           projectId: scope.projectId,
           id: { in: stocks },
         },
-        select: { id: true, articleId: true },
+        select: { id: true, articleId: true, unit: true },
       })
     : [];
-  const positionMap = new Map(
-    positions.map(({ id, articleId }) => [id, articleId]),
-  );
+  const positionMap = new Map(positions.map((position) => [position.id, position]));
   const articleIds = references.map((reference) => {
     const id =
       "articleId" in reference
         ? reference.articleId
-        : positionMap.get(reference.itemId);
+        : positionMap.get(reference.itemId)?.articleId;
     if (!id) throw new DomainError("NOT_FOUND", 404);
     return id;
   });
+  const defaults = await articleTextDefaults(
+    tx,
+    scope,
+    articleIds,
+    language,
+    config,
+    "salesDescription",
+  );
   return {
     language,
-    lines: await articleTextDefaults(
-      tx,
-      scope,
-      articleIds,
-      language,
-      config,
-      "salesDescription",
-    ),
+    lines: defaults.map((line, index) => {
+      const reference = references[index]!;
+      const position =
+        "itemId" in reference ? positionMap.get(reference.itemId) : undefined;
+      return { ...line, unit: position?.unit ?? line.unit };
+    }),
   };
 }
 
@@ -168,17 +174,18 @@ export async function purchaseArticleTextDefaults(
   const config = await contentLanguages(tx, scope);
   const language = requestedLanguage ?? config.defaultLanguage;
   requireContentLanguage(config, language);
+  const defaults = articleIds.length
+    ? await articleTextDefaults(
+        tx,
+        scope,
+        articleIds,
+        language,
+        config,
+        "purchaseDescription",
+      )
+    : [];
   return {
     language,
-    lines: articleIds.length
-      ? await articleTextDefaults(
-          tx,
-          scope,
-          articleIds,
-          language,
-          config,
-          "purchaseDescription",
-        )
-      : [],
+    lines: defaults.map(({ unit: _unit, ...line }) => line),
   };
 }

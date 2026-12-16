@@ -9,13 +9,15 @@ import { partnerContactStudioView } from "../packages/studio/src/crm.ts";
 import { quickPartnerStudioView } from "../packages/studio/src/crm-quick.ts";
 import {
   customerDetailStudioView,
+  customerListTable,
   customerQuickStudioView,
 } from "../packages/studio/src/sales-customer.ts";
 import {
   supplierDetailStudioView,
   supplierQuickStudioView,
+  supplierStudioTables,
 } from "../packages/studio/src/purchasing-supplier.ts";
-import { studioTableDefinitions } from "../packages/studio/src/table-references.ts";
+import { partnerChildStudioTables, partnerListTable } from "../packages/studio/src/table-references.ts";
 import type { StudioTableDefinition } from "../packages/studio/src/table.ts";
 
 const directory = new URL("../docs/erp/requirements/", import.meta.url);
@@ -59,9 +61,12 @@ const crmExtendedViews = [
   partnerQuickEditStudioView.key,
   partnerDetailStudioView.key,
 ];
-const tables: readonly StudioTableDefinition[] = studioTableDefinitions.filter(
-  ({ module }) => module !== "inventory",
-);
+const tables: readonly StudioTableDefinition[] = [
+  partnerListTable,
+  ...partnerChildStudioTables,
+  customerListTable,
+  ...supplierStudioTables,
+];
 const registry = new Map<string, Set<string>>();
 function register(id: string, viewKeys: readonly string[]) {
   const available = registry.get(id) ?? new Set<string>();

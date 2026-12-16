@@ -7,6 +7,8 @@ import {
   removeWorkLink,
 } from "./partner-history.ts";
 import { projectTimeRoutes } from "./collaboration-routes.ts";
+import { milestoneBillingRoutes } from "./milestone-billing-routes.ts";
+import { milestoneBillingPilotEnabled } from "../../platform/modules/milestone-billing-pilot.ts";
 import { z } from "zod";
 import type { RoutesContribution } from "../../platform/http/routes.ts";
 import { createLink, linkTargets } from "../../platform/links/links.ts";
@@ -99,6 +101,7 @@ export const workRoutes: RoutesContribution = (context) => {
   // The AI project manager (ADR 0017).
   pmRoutes(context);
   projectTimeRoutes(context);
+  milestoneBillingRoutes(context);
   workPartnerHistoryRoutes(context);
   app.get(`${BASE}/overview`, (req) =>
     inWork(auth, req, WORK_READ, (tx, scope) => overview(tx, scope)),
@@ -154,6 +157,7 @@ export const workRoutes: RoutesContribution = (context) => {
   app.get(`${BASE}/milestones`, (req) =>
     inWork(auth, req, WORK_READ, async (tx, scope) => ({
       items: await listMilestones(tx, scope, milestonesQuery.parse(req.query ?? {}).initiativeId),
+      ...(milestoneBillingPilotEnabled(scope) && { billingPilot: true }),
     })),
   );
   app.post(`${BASE}/initiatives/:id/milestones`, (req) =>

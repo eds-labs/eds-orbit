@@ -1,6 +1,7 @@
 import { createServer, type Server, type Socket } from "node:net";
 import type { AddressInfo } from "node:net";
 import nodemailer from "nodemailer";
+import PostalMime from "postal-mime";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   classifySendError,
@@ -144,6 +145,35 @@ describe("SMTP outcomes with the real client", () => {
       classifySendError(await sendViaOrbit(unknown.port).catch((e) => e)),
     ).toBe("rejected");
     expect(unknown.received).toHaveLength(0);
+  });
+
+  it("sends the exact PDF bytes as a named MIME attachment", async () => {
+    const smtp = await fakeSmtp("accept");
+    const content = Buffer.from(
+      "%PDF-1.7\r\nSynthetic attachment\x80\r\n%%EOF",
+      "latin1",
+    );
+    const result = await sendViaOrbit(smtp.port, {
+      ...MAIL,
+      attachment: {
+        filename: "Rechnung-Ä.pdf",
+        content,
+        contentType: "application/pdf",
+      },
+    });
+    expect(result.accepted).toEqual(MAIL.to);
+    const parsed = await PostalMime.parse(
+      Buffer.from(smtp.received[0]!, "latin1"),
+    );
+    expect(parsed.attachments).toHaveLength(1);
+    expect(parsed.attachments[0]).toMatchObject({
+      filename: "Rechnung-Ä.pdf",
+      mimeType: "application/pdf",
+      disposition: "attachment",
+    });
+    expect(Buffer.from(parsed.attachments[0]!.content as ArrayBuffer)).toEqual(
+      content,
+    );
   });
 
   it("sends a message the server takes, with single-line headers", async () => {

@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.13",
+  "module": "sales",
+  "flag": "ORBIT_STUDIO_SALES_WORKSPACES",
+  "profileFlag": "ORBIT_STUDIO_PROFILES",
+  "views": [
+    {
+      "viewKey": "sales.order.list",
+      "tableId": "sales.orders",
+      "schemaVersion": 1,
+      "permission": "sales.read",
+      "standardLayout": "Existing Variant 1 Orders table with the native column, filter, sort and pagination adapter.",
+      "existingProjection": "The deliveryStatus column reads the current Sales order and lines after an operation is reconciled."
+    }
+  ],
+  "bindings": [
+    {
+      "id": "selection",
+      "status": "protected",
+      "owner": "Sales",
+      "permission": "sales.read",
+      "source": "The native Orders list uses scoped order IDs independently of the visible query and Quick record. The selected total, count outside the visible query and clear control remain available across pages, filters, sorts and Studio profile changes.",
+      "limit": 25
+    },
+    {
+      "id": "deliverableQuantityBatch",
+      "status": "protected",
+      "owner": "Sales",
+      "permission": "sales.write",
+      "source": "The native action bar opens the explicit selection, read-only proposal and confirmation. Each confirmation invokes the existing individual Sales delivery operation under current authorization and version checks."
+    },
+    {
+      "id": "deliveryBatchResults",
+      "status": "native",
+      "owner": "Sales",
+      "permission": "sales.write",
+      "source": "Actor- and project-scoped persisted results expose each skipped, booked, failed or unknown order. Native reconciliation and targeted retry use these results. The list reloads the authorized delivery projection after booking or reconciliation."
+    },
+    {
+      "id": "physicalDeliveryStock",
+      "status": "dependency",
+      "owner": "Inventory",
+      "permission": "inventory.write",
+      "source": "Each selected physical delivery uses the Inventory permission and stock checks of the individual Sales transaction."
+    }
+  ],
+  "compatibility": {
+    "registry": "Existing view, table, column, filter, sort and layout versions remain valid. Selection, confirmation and result operations run outside configurable table content.",
+    "profiles": "Published and profile table layouts can change how authorized order data is displayed. The scoped selection survives layout resets. The action and history follow Sales write access in the default, flag-off and Designer-unlicensed paths.",
+    "designer": "Synthetic table previews contain no action that confirms, repeats or reconciles a delivery."
+  },
+  "tests": [
+    "apps/api/tests/sales-delivery-batches.integration.test.ts",
+    "apps/web/tests/ap08-delivery-batch.spec.ts",
+    "apps/web/tests/ap08-order-list.spec.ts"
+  ]
+}

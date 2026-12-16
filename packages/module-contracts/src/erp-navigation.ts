@@ -67,6 +67,22 @@ function target(entry: Omit<ErpTarget, "kind" | "pinnable">): ErpTarget {
 
 export const erpTargets: readonly ErpTarget[] = [
   target({
+    id: "sales-orders",
+    area: "sales",
+    routeKey: "sales-orders",
+    icon: "sales",
+    label: { en: "Orders", de: "Aufträge" },
+    requirements: read("sales"),
+  }),
+  target({
+    id: "sales-offers",
+    area: "sales",
+    routeKey: "sales-offers",
+    icon: "sales",
+    label: { en: "Offers", de: "Angebote" },
+    requirements: read("sales"),
+  }),
+  target({
     id: "sales-operations",
     area: "sales",
     routeKey: "sales",

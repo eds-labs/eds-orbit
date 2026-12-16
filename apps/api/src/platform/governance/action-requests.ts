@@ -109,6 +109,7 @@ export const actionDecision = z
     version: z.number().int().positive(),
     packageHash: z.string().regex(/^[a-f0-9]{64}$/),
     decision: z.enum(["approve", "reject"]),
+    reason: z.string().trim().min(1).max(500).optional(),
     // Assignment confirmation and plan activation require this exact human image-use consent.
     imageRightsConsent: z.boolean().optional(),
   })
@@ -176,6 +177,14 @@ export type ActionDefinition<P> = {
   /** Present only for types an agent mandate may cover (ADR 0019). */
   mandate?: ActionMandateDescriptor<P>;
   deciderRole: "owner" | "editor";
+  /** This action may only be proposed and decided by an interactive member. */
+  humanOnly?: true;
+  /** Both outcomes require a reason and the type's current-source validation. */
+  requiresDecisionReason?: true;
+  /** The approved result only authorizes a separate native operation. */
+  authorizationOnly?: true;
+  /** Opt in only when the type's revalidation is read-only and stale inbox entries should be hidden. */
+  verifyCurrentInInbox?: true;
   /**
    * `editors`: an editor-decided type the approvals list shows to the
    * members who may decide it (project management). Owner-decided types
@@ -289,6 +298,13 @@ export async function createActionRequest(
         input.requestedBy,
     ),
   );
+  if (
+    type.humanOnly &&
+    (requester.kind !== "user" ||
+      requester.userId !== scope.userId ||
+      requester.crossProjectContext?.length)
+  )
+    throw new DomainError("ACTION_TYPE_NOT_PROPOSABLE", 403);
   if (requester.kind === "mcp" && type.mcpProposable !== true)
     throw new DomainError("ACTION_TYPE_NOT_PROPOSABLE", 403);
   if (requester.kind === "api_key" && type.apiProposable !== true)
@@ -422,6 +438,17 @@ export async function mcpActionRequestStatus(
   );
 }
 
+/** A pending request stops awaiting approval once its stored deadline passes. */
+export function currentActionRequestStatus(
+  request: { status?: unknown; expiresAt?: unknown },
+  now = new Date(),
+): McpActionStatus {
+  const status = String(request.status) as McpActionStatus;
+  return status === "pending" && Date.parse(String(request.expiresAt)) <= now.getTime()
+    ? "expired"
+    : status;
+}
+
 /**
  * The state of one request as `mcpActionRequestStatus` reports it, for a
  * reader `mayRead` admits: type, status, times, never the payload, hash,
@@ -438,15 +465,10 @@ export async function actionRequestStatus(
   const row = await entity(tx, scope, KIND, id);
   const d = data(row);
   if (!mayRead(row)) throw new DomainError("NOT_FOUND", 404);
-  const stored = String(d.status) as McpActionStatus;
-  const status: McpActionStatus =
-    stored === "pending" && Date.parse(d.expiresAt) <= now.getTime()
-      ? "expired"
-      : stored;
   return {
     actionRequestId: row.id,
     actionType: String(d.actionType),
-    status,
+    status: currentActionRequestStatus(d, now),
     createdAt: row.createdAt.toISOString(),
     expiresAt: String(d.expiresAt),
     decidedAt:
@@ -617,12 +639,20 @@ export async function decideActionRequest(
   else authorize(scope, PROJECT_WRITE, "EDITOR_REQUIRED");
   if (type.mayDecide && !type.mayDecide(scope, type.payload.parse(d.payload)))
     throw new DomainError("DECIDER_NOT_ALLOWED", 403);
+  if (
+    type.humanOnly &&
+    (source.channel !== "web" || d.requestedBy?.kind !== "user")
+  )
+    throw new DomainError("DECISION_USER_REQUIRED", 403);
+  if (type.requiresDecisionReason && !input.reason)
+    throw new DomainError("ACTION_DECISION_REASON_REQUIRED", 422);
   if (d.status !== "pending") {
     // A repeated click with the same decision returns the recorded result.
     if (
       d.decision?.userId === scope.userId &&
       d.decision?.decision === input.decision &&
-      d.packageHash === input.packageHash
+      d.packageHash === input.packageHash &&
+      (!type.requiresDecisionReason || d.decision.reason === input.reason)
     )
       return row;
     throw new DomainError("ACTION_REQUEST_NOT_PENDING", 409);
@@ -654,7 +684,8 @@ export async function decideActionRequest(
   // A standing decision only approves; a refusal is always a person's.
   if (source.channel !== "web" && !approve)
     throw new DomainError("DECISION_USER_REQUIRED", 403);
-  if (approve) await type.revalidate(tx, scope, type.payload.parse(d.payload));
+  if (approve || type.requiresDecisionReason)
+    await type.revalidate(tx, scope, type.payload.parse(d.payload));
   const decided = await update(tx, scope, row, {
     ...d,
     status: approve ? "approved" : "rejected",
@@ -664,6 +695,7 @@ export async function decideActionRequest(
       decidedAt: new Date().toISOString(),
       channel: source.channel,
       ...sourceFields(source),
+      ...(input.reason && { reason: input.reason }),
       ...(input.imageRightsConsent === undefined
         ? {}
         : { imageRightsConsent: input.imageRightsConsent }),
@@ -933,7 +965,7 @@ export async function openOwnerRequests(
     orderBy: { createdAt: "desc" },
     take: 50,
   });
-  return rows.filter((row) => {
+  const ownerRequests = rows.filter((row) => {
     const d = data(row);
     const type = registeredActionType(String(d.actionType));
     // As the list always read it: only a known past expiry drops a request.
@@ -942,6 +974,7 @@ export async function openOwnerRequests(
       !(Date.parse(d.expiresAt) <= now.getTime())
     );
   });
+  return currentInboxRequests(tx, scope, ownerRequests);
 }
 
 /**
@@ -950,18 +983,54 @@ export async function openOwnerRequests(
  * management, ADR 0016/0017) for members who write in the type's module,
  * both with their role in that module (WP4.5).
  */
-export async function openDecidableRequests(tx: DbTx, member: Scope, now = new Date()) {
+export async function openDecidableRequests(
+  tx: DbTx,
+  member: Scope,
+  now = new Date(),
+  requestId?: string,
+) {
   const rows = await tx.entity.findMany({
     where: {
       workspaceId: member.workspaceId,
       projectId: member.projectId,
       kind: KIND,
+      ...(requestId && { id: requestId }),
       data: { path: ["status"], equals: "pending" },
     },
     orderBy: { createdAt: "desc" },
     take: 50,
   });
-  return rows.filter((row) => decidableBy(member, row, now));
+  return currentInboxRequests(
+    tx,
+    member,
+    rows.filter((row) => decidableBy(member, row, now)),
+  );
+}
+
+async function currentInboxRequests(tx: DbTx, member: Scope, rows: Row[]) {
+  const visible: Row[] = [];
+  for (const row of rows) {
+    const d = data(row);
+    const type = registeredActionType(String(d.actionType));
+    if (type?.verifyCurrentInInbox) {
+      const payload = type.payload.safeParse(d.payload);
+      if (!payload.success) continue;
+      try {
+        const scope = moduleScope(
+          member, registeredActionTypeOwner(String(d.actionType)),
+        );
+        await type.revalidate(tx, scope, payload.data);
+      } catch (error) {
+        if (
+          error instanceof DomainError &&
+          [400, 403, 404, 409, 422].includes(error.status)
+        ) continue;
+        throw error;
+      }
+    }
+    visible.push(row);
+  }
+  return visible;
 }
 
 /**
@@ -991,8 +1060,13 @@ export function decidableBy(member: Scope, row: Row, now = new Date()) {
  * The open decisions of a member (`openDecidableRequests`) with what they
  * must see to decide.
  */
-export async function listActionRequests(tx: DbTx, scope: Scope) {
-  const rows = await openDecidableRequests(tx, scope);
+export async function listActionRequests(
+  tx: DbTx,
+  scope: Scope,
+  requestId?: string,
+) {
+  const rows = await openDecidableRequests(tx, scope, new Date(), requestId);
+  if (!rows.length) return [];
   // A decision names the channel as the owner knows it, not by its ID.
   const channels = new Map<string, Record<string, unknown>>(
     (
@@ -1044,6 +1118,8 @@ export async function listActionRequests(tx: DbTx, scope: Scope) {
       createdAt: row.createdAt,
       requestedBy: listedRequester(d.requestedBy),
       presentation: actionPresentation(String(d.actionType), String(d.riskClass)),
+      ...(definition?.requiresDecisionReason && { requiresReason: true }),
+      ...(definition?.authorizationOnly && { authorizationOnly: true }),
       summary: {
         ...summary,
         ...(d.actionType === "platform.task.start"

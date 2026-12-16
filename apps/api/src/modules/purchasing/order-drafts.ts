@@ -214,13 +214,20 @@ async function draftLines(
   );
 }
 
+type SalesOrigin = {
+  salesOrderId: string;
+  salesOrderLineId: string;
+  salesDemand: Prisma.InputJsonValue;
+};
+
 export async function saveOrderDraft(
   tx: DbTx,
   scope: Scope,
   input: DraftInput,
+  origin?: SalesOrigin,
 ): Promise<OrderDraft> {
   const where = scopeWhere(scope);
-  const requestHash = hash(input);
+  const requestHash = hash(origin ? { input, origin } : input);
   const previous = await tx.purchasingOrderDraft.findFirst({
     where: { ...where, requestId: input.requestId },
     select: { id: true, requestHash: true },
@@ -383,6 +390,7 @@ export async function saveOrderDraft(
       paymentMethodSnapshot: paymentMethod ?? Prisma.DbNull,
       supplierDocumentSnapshot: supplierDocument ?? Prisma.DbNull,
       deliveryTermSnapshot: deliveryTerm ?? Prisma.DbNull,
+      ...origin,
     },
   });
   await tx.purchasingOrderDraftLine.createMany({ data: rows });

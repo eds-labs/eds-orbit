@@ -65,6 +65,12 @@ const baseConfigSchema = z.object({
   APP_ORIGIN: z.url().default("http://localhost:4310"),
   PORT: z.coerce.number().default(4311),
   EXECUTION_MODE: z.enum(["test", "live"]).default("test"),
+  // Synthetic F06 order advances are only available in this test project.
+  ORBIT_F06_ADVANCES_PROJECT_ID: z.uuid().optional(),
+  // Synthetic AP08.37 XRechnung is available only in the selected test project.
+  ORBIT_XRECHNUNG_PILOT_PROJECT_ID: z.uuid().optional(),
+  ORBIT_SALES_RECURRING_PILOT_PROJECT_ID: z.uuid().optional(),
+  ORBIT_SALES_MILESTONE_PILOT_PROJECT_ID: z.uuid().optional(),
   ENABLE_EXTERNAL_WRITES: z.enum(["false", "true"]).default("false"),
   OPENAI_API_KEY: z.string().optional(),
   // Anthropic Claude API key: a bootstrap fallback only, like OPENAI_API_KEY;
@@ -229,6 +235,7 @@ const baseConfigSchema = z.object({
   ORBIT_LICENSE_PUBLIC_KEYS: z.string().optional(),
   ORBIT_CRM: z.enum(["false", "true"]).optional(),
   ORBIT_SALES: z.enum(["false", "true"]).optional(),
+  ORBIT_SALES_DELIVERY_FOLLOWUP: z.enum(["false", "true"]).default("false"),
   ORBIT_INVENTORY: z.enum(["false", "true"]).optional(),
   ORBIT_STUDIO_ARTICLE: z.enum(["false", "true"]).default("false"),
   ORBIT_STUDIO_ARTICLE_FULL: z.enum(["false", "true"]).default("false"),
@@ -240,8 +247,11 @@ const baseConfigSchema = z.object({
   ORBIT_STUDIO_PARTNER: z.enum(["false", "true"]).default("false"),
   ORBIT_STUDIO_PARTNER_FULL: z.enum(["false", "true"]).default("false"),
   ORBIT_STUDIO_CUSTOMERS: z.enum(["false", "true"]).default("false"),
+  ORBIT_STUDIO_SALES_WORKSPACES: z.enum(["false", "true"]).default("false"),
+  ORBIT_STUDIO_RETURNS: z.enum(["false", "true"]).default("false"),
   ORBIT_STUDIO_SUPPLIERS: z.enum(["false", "true"]).default("false"),
   ORBIT_PURCHASING: z.enum(["false", "true"]).default("false"),
+  ORBIT_REPRESENTATIVES: z.enum(["false", "true"]).default("false"),
   ORBIT_LOGISTICS: z.enum(["false", "true"]).optional(),
   ORBIT_CONTRACTS: z.enum(["false", "true"]).optional(),
   ORBIT_HR: z.enum(["false", "true"]).optional(),

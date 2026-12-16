@@ -2,6 +2,7 @@ import { z } from "zod";
 import { Prisma } from "../../../../../packages/db/src/index.ts";
 import { registerPartnerNumberingRoutes } from "../../platform/modules/partner-numbering.ts";
 import type { RoutesContribution } from "../../platform/http/routes.ts";
+import { requireCrmWrite } from "../crm/contract.ts";
 import { listOfferPaymentConditionOptions } from "../finance/contract.ts";
 import {
   customerConditionOptionsQuery,
@@ -226,6 +227,20 @@ export const customerMasterRoutes: RoutesContribution = ({ app, auth }) => {
       inModule(auth, req, WRITE, (tx, s) =>
         customers.createCustomer(tx, s, req.body),
       ),
+  );
+  app.post(
+    base + "/customers/contextual",
+    {
+      schema: { body: jsonSchema(customers.customerCreate, "input") },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inModule(auth, req, WRITE, async (tx, scope) => {
+        await requireCrmWrite(tx, scope);
+        return customers.createCustomer(tx, scope, req.body);
+      });
+    },
   );
   app.patch(base + "/customers/:id", (req) =>
     inModule(auth, req, WRITE, (tx, s, p) =>

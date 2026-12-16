@@ -4,10 +4,14 @@ import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { DomainError } from "../../shared.ts";
 import { lastArchiveError } from "../../platform/email/archive.ts";
 import { isoDate } from "./common.ts";
-import { invoiceStatusView } from "./invoices.ts";
+import { invoiceStatusView, isSalesCorrectionManaged } from "./invoices.ts";
 import { SYSTEM_ROLES } from "./ledger/accounts.ts";
 import { listMailboxBindings } from "./mailboxes.ts";
-import { invoiceBalances } from "./payments.ts";
+import {
+  invoiceBalances,
+  isStandaloneCustomerCredit,
+  refundPaymentLocks,
+} from "./payments.ts";
 
 // Read queries behind the finance HTTP API (spec §8). Every query is bound
 // to the scope's project; an id of another project is simply not found.
@@ -171,11 +175,23 @@ export async function entryDetail(tx: DbTx, scope: Scope, id: string) {
   if (!entry) throw new DomainError("FINANCE_ENTRY_NOT_FOUND", 404);
   // A payment's entry names the invoices the payment was allocated to.
   let paymentInvoices: Array<{ id: string; number: string | null }> = [];
+  let refundManaged = false;
   if (entry.sourceType === "payment" && entry.sourceId) {
-    const allocations = await tx.financePaymentAllocation.findMany({
-      where: { projectId: scope.projectId, paymentId: entry.sourceId },
-      select: { invoiceId: true },
-    });
+    const tenant = {
+      workspaceId: scope.workspaceId,
+      projectId: scope.projectId,
+    };
+    const [allocations, payment] = await Promise.all([
+      tx.financePaymentAllocation.findMany({
+        where: { ...tenant, paymentId: entry.sourceId },
+        select: { invoiceId: true },
+      }),
+      tx.financePayment.findFirst({
+        where: { ...tenant, id: entry.sourceId, entryId: entry.id },
+        select: { refundIntentId: true },
+      }),
+    ]);
+    refundManaged = Boolean(payment?.refundIntentId);
     const invoices = await tx.financeInvoice.findMany({
       where: {
         projectId: scope.projectId,
@@ -186,7 +202,12 @@ export async function entryDetail(tx: DbTx, scope: Scope, id: string) {
     });
     paymentInvoices = invoices;
   }
-  return { ...entry, lines: await linesOf(tx, scope, [id]), paymentInvoices };
+  return {
+    ...entry,
+    lines: await linesOf(tx, scope, [id]),
+    paymentInvoices,
+    ...(refundManaged && { refundManaged: true as const }),
+  };
 }
 
 const invoiceQuery = z
@@ -225,13 +246,26 @@ export async function listInvoices(tx: DbTx, scope: Scope, raw: unknown) {
     orderBy: [{ dueDate: "asc" }, { issueDate: "asc" }, { id: "asc" }],
     take: query.limit,
   });
-  const balances = await invoiceBalances(tx, scope, invoices);
+  const [balances, refundLocks] = await Promise.all([
+    invoiceBalances(tx, scope, invoices),
+    refundPaymentLocks(
+      tx,
+      scope,
+      invoices.filter(isStandaloneCustomerCredit).map(({ id }) => id),
+    ),
+  ]);
   const now = today();
   return invoices
     .map((invoice) => ({
       ...invoice,
       displayStatus: invoiceStatusView(invoice, now),
       openAmountMicros: balances.get(invoice.id)?.openAmountMicros ?? null,
+      ...(balances.get(invoice.id)?.appliedAdvanceMicros && {
+        appliedAdvanceMicros: balances.get(invoice.id)!.appliedAdvanceMicros,
+      }),
+      ...(refundLocks.has(invoice.id) && {
+        refundPaymentLocked: true as const,
+      }),
     }))
     .filter((invoice) => !wanted || invoice.displayStatus === wanted);
 }
@@ -245,36 +279,52 @@ export async function invoiceDetail(tx: DbTx, scope: Scope, id: string) {
     where: { projectId: scope.projectId, id },
   });
   if (!invoice) throw new DomainError("FINANCE_INVOICE_NOT_FOUND", 404);
-  const [lines, allocations, balances] = await Promise.all([
-    tx.financeInvoiceLine.findMany({
-      where: { projectId: scope.projectId, invoiceId: id },
-      orderBy: { position: "asc" },
-    }),
-    tx.financePaymentAllocation.findMany({
-      where: { projectId: scope.projectId, invoiceId: id },
-      orderBy: { createdAt: "asc" },
-    }),
-    invoiceBalances(tx, scope, [invoice]),
-  ]);
+  const [lines, allocations, balances, salesCorrectionManaged, refundLocks] =
+    await Promise.all([
+      tx.financeInvoiceLine.findMany({
+        where: { projectId: scope.projectId, invoiceId: id },
+        orderBy: { position: "asc" },
+      }),
+      tx.financePaymentAllocation.findMany({
+        where: { projectId: scope.projectId, invoiceId: id },
+        orderBy: { createdAt: "asc" },
+      }),
+      invoiceBalances(tx, scope, [invoice]),
+      isSalesCorrectionManaged(tx, scope, invoice.id),
+      refundPaymentLocks(
+        tx,
+        scope,
+        isStandaloneCustomerCredit(invoice) ? [invoice.id] : [],
+      ),
+    ]);
   const payments = allocations.length
     ? await tx.financePayment.findMany({
         where: {
           projectId: scope.projectId,
           id: { in: allocations.map((a) => a.paymentId) },
         },
-        select: { id: true, voidedAt: true },
+        select: { id: true, voidedAt: true, refundIntentId: true },
       })
     : [];
-  const voided = new Map(payments.map((p) => [p.id, p.voidedAt]));
+  const byPaymentId = new Map(payments.map((p) => [p.id, p]));
   return {
     ...invoice,
     displayStatus: invoiceStatusView(invoice, today()),
     openAmountMicros: balances.get(id)?.openAmountMicros ?? null,
+    ...(balances.get(id)?.appliedAdvanceMicros && {
+      appliedAdvanceMicros: balances.get(id)!.appliedAdvanceMicros,
+    }),
+    salesCorrectionManaged,
+    ...(refundLocks.has(id) && { refundPaymentLocked: true as const }),
     lines,
-    allocations: allocations.map((a) => ({
-      ...a,
-      voidedAt: voided.get(a.paymentId) ?? null,
-    })),
+    allocations: allocations.map((allocation) => {
+      const payment = byPaymentId.get(allocation.paymentId);
+      return {
+        ...allocation,
+        voidedAt: payment?.voidedAt ?? null,
+        ...(payment?.refundIntentId && { refundManaged: true as const }),
+      };
+    }),
   };
 }
 

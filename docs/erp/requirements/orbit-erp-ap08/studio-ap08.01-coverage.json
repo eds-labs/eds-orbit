@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.01",
+  "viewKey": "sales.order.list",
+  "tableId": "sales.orders",
+  "module": "sales",
+  "flag": "ORBIT_STUDIO_SALES_WORKSPACES",
+  "layoutVersion": 1,
+  "defaultLayout": "Variant 1 table with compact density and createdAt descending",
+  "requiredPermissions": {
+    "runtime": "sales.read",
+    "designer": "Studio designer entitlement and project role with sales.read",
+    "layoutWrite": "Studio designer entitlement and eligible project role with sales.write"
+  },
+  "source": "GET /api/projects/:projectId/finance/sales/orders",
+  "columns": [
+    {
+      "id": "orderNumber",
+      "status": "protected",
+      "source": "Sales order reference and linked native record opener"
+    },
+    {
+      "id": "customerName",
+      "status": "read-only",
+      "source": "Historical recipient name on the associated Sales offer"
+    },
+    {
+      "id": "createdAt",
+      "status": "read-only",
+      "source": "Sales order creation time"
+    },
+    {
+      "id": "orderStatus",
+      "status": "read-only",
+      "source": "Persisted open or closed Sales order state"
+    },
+    {
+      "id": "releaseStatus",
+      "status": "read-only",
+      "source": "Acceptance on the source offer, with unavailable explicit when absent"
+    },
+    {
+      "id": "deliveryStatus",
+      "status": "read-only",
+      "source": "Sales delivery and line state"
+    },
+    {
+      "id": "invoiceStatus",
+      "status": "read-only",
+      "source": "Sales invoice issuance for deliveries"
+    },
+    {
+      "id": "paymentStatus",
+      "status": "dependency",
+      "source": "Finance-owned projection of posted invoices and receivables",
+      "permission": "finance.read",
+      "license": "module:finance",
+      "presentation": "Studio omits the column without Finance permission or activation. The native fallback can show an unavailable payment state. No payment search, filters, sorts or export."
+    }
+  ],
+  "filters": [
+    { "id": "q", "queryKey": "q", "status": "native", "owner": "Sales" },
+    {
+      "id": "orderStatus",
+      "queryKey": "orderStatus",
+      "status": "native",
+      "owner": "Sales"
+    }
+  ],
+  "sorts": [
+    { "id": "orderNumber", "queryKey": "orderNumber" },
+    { "id": "customerName", "queryKey": "customerName" },
+    { "id": "createdAt", "queryKey": "createdAt" },
+    { "id": "orderStatus", "queryKey": "orderStatus" }
+  ],
+  "exceptions": [
+    {
+      "id": "rowId",
+      "status": "protected",
+      "reason": "Stable project-scoped record identity. The display number opens the owning native record."
+    },
+    {
+      "id": "selection",
+      "status": "native",
+      "reason": "Visible row and page selection is workspace state outside configurable actions."
+    },
+    {
+      "id": "countsAndPagination",
+      "status": "native",
+      "reason": "Sales computes authorized counts and paging after search and filter evaluation."
+    },
+    {
+      "id": "customerId",
+      "status": "dependency",
+      "reason": "The server can scope an exact customer context by the authorized partner reference. The list supplies no separate customer-directory picker."
+    },
+    {
+      "id": "lifecycleActions",
+      "status": "protected",
+      "reason": "Sales, Logistics and Finance retain all lifecycle and posting operations. This list contributes read-only presentations."
+    },
+    {
+      "id": "quickAndDetailLayout",
+      "status": "dependency",
+      "reason": "Independent quick and detail layouts belong to AP08.02. This task opens the existing native record."
+    }
+  ],
+  "tests": [
+    "packages/studio/src/sales-order-list.test.ts",
+    "apps/api/tests/orbit-studio-tables.integration.test.ts"
+  ]
+}

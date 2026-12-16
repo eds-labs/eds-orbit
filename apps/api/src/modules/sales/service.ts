@@ -1,4 +1,22 @@
+import { readOrderDraft } from "./order-drafts.ts";
+import { queueSalesDeliveryFollowup } from "./delivery-followup.ts";
+import { assertNoLegacyInvoiceAdvance } from "./invoice-advances.ts";
+import { assertOrderAdvanceDelivery, createSalesOrderAdvanceRequest } from "./order-advances.ts";
+import { assertOrderProcessContent, baselineDraftProcess } from "./order-process-policy.ts";
+import { persistSalesOrderProcess, readSalesOrderProcess, resolveSalesProcessProfile } from "./process-profiles.ts";
+import { SALES_PROCESS_PREPAYMENT_REQUIRED, type SalesProcessKind } from "../../../../../packages/schemas/src/sales-process-profiles.ts";
+import { publishRepresentativeInvoiceEvent } from "./representative-events.ts";
+import { freezeOrderRepresentative } from "./order-representative-snapshot.ts";
+import { canRecordServiceLine, requiresServiceProof } from "./service-proofs.ts";
 import { requireModule } from "./gate.ts";
+import {
+  assertCurrentOffer,
+  offerIsExpired,
+  offerLifecycleStatus,
+  offerPhaseConfirmation,
+  offerScope,
+  privateOfferFields,
+} from "./offer-lifecycle.ts";
 import {
   companyReference,
   offerCompanyForPartner,
@@ -10,7 +28,7 @@ import {
   nativeOfferPartnerId,
 } from "./offer-customer.ts";
 import {
-  offerCatalog,
+  salesOfferCatalog,
   offerArticleTextDefaults,
   offerContentLanguages,
   offerRelationSuggestions,
@@ -18,9 +36,11 @@ import {
   reservationReplay,
   applyStockDelta,
   resolveSetForOffer,
+  resolveSalesUnitSnapshot,
   validateSetOfferSnapshot,
   assertProductOperation,
   assessProductOperation,
+  requireProductOperationAllowed,
 } from "../inventory/contract.ts";
 import { active as inventoryActive } from "../inventory/contract.ts";
 import {
@@ -28,10 +48,27 @@ import {
   json,
   day,
 } from "../../../../../packages/module-contracts/src/domain-values.ts";
+import {
+  addSalesQuantities,
+  compareSalesQuantities,
+  normalizeSalesQuantity,
+  salesQuantityDecimal,
+  subtractSalesQuantities,
+  type SalesQuantity,
+  type SalesQuantitySnapshot,
+} from "../../../../../packages/module-contracts/src/sales-quantities.ts";
 import { randomUUID, createHash } from "node:crypto";
 import { z } from "zod";
+import {
+  deliveriesLinkedToOrders,
+  recordedDeliveryPositions,
+} from "./delivery-sources.ts";
 import { salesDeliverySelection } from "../../../../../packages/schemas/src/sales-delivery-details.ts";
-import { pinOfferDeliveryDetails } from "./delivery-details.ts";
+import { salesReservationTarget } from "../../../../../packages/schemas/src/sales-order-reservation.ts";
+import { offerDeliveryDetails, pinOfferDeliveryDetails } from "./delivery-details.ts";
+import type { SalesDiscountSource } from "../../../../../packages/schemas/src/sales-discount-approval.ts";
+import { bindSalesDiscountSource } from "./discount-approval-sources.ts";
+import { requireSalesDiscountApproval } from "./discount-approvals.ts";
 import type { DbTx, Prisma } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { contentLimits } from "../../../../../packages/schemas/src/inventory-content.ts";
@@ -54,6 +91,7 @@ import {
 import { saleTransportContext } from "../../../../../packages/schemas/src/customer-shipping.ts";
 import {
   orderDocumentContext,
+  readOrderSource,
   regulatoryItems,
   saleDestination,
 } from "./operations-context.ts";
@@ -70,10 +108,26 @@ import {
 
 import {
   CURRENCY_DECIMALS,
-  convert,
   formatMicros,
   parseAmount,
 } from "../finance/contract.ts";
+import {
+  salesLineDiscount,
+  salesLineLocalizedTexts,
+  salesLinePriceSource,
+  salesLineQuantity,
+  salesLineUnitCode,
+  salesQuantitySnapshot,
+  salesLineTotalsView,
+  salesLineUnit,
+} from "../../../../../packages/schemas/src/sales-line.ts";
+import {
+  salesLineAmounts,
+  salesLineNet,
+  salesLineTax,
+  salesLineTotals,
+} from "./line-amounts.ts";
+import { mergeSalesLineTexts } from "./line-texts.ts";
 import { salesBusinessType } from "../../../../../packages/schemas/src/sales-customer-conditions.ts";
 import { assertPdfLineText, invoicePdf } from "./pdf.ts";
 import {
@@ -86,13 +140,15 @@ import {
   enableSetSalesWrites,
   fulfilmentPositions,
   physicalLine,
+  shipmentLineQuantity,
+  storedSalesUnitSnapshot,
 } from "./set-fulfilment.ts";
 
 const text = z.string().trim().min(1).max(500);
 const key = z.string().trim().min(1).max(160);
-const qty = z.number().int().positive().max(1_000_000);
+const wholeQty = z.int().positive().max(1_000_000);
 const offerSetSnapshots = z.array(setSnapshot.nullable()).min(1).max(100);
-const omittedOfferFields = { requestHash: true, setSnapshots: true } as const;
+const omittedOfferFields = privateOfferFields;
 
 function readOfferSets(setSnapshots: unknown, lineCount: number) {
   if (setSnapshots == null) return null;
@@ -109,10 +165,16 @@ const found = <T>(v: T | null): T => {
   return v;
 };
 const offerLineFields = z.object({
+  id: z.uuid().optional(),
+  unit: salesLineUnit.optional(),
+  unitCode: salesLineUnitCode.optional(),
+  discountBasisPoints: salesLineDiscount.optional(),
+  priceSource: salesLinePriceSource.optional(),
+  localizedTexts: salesLineLocalizedTexts.optional(),
   itemId: z.uuid().nullable().optional(),
   articleId: z.uuid().nullable().optional(),
   setLocation: bomQuery.shape.location,
-  quantity: qty,
+  quantity: salesLineQuantity,
   unitNet: text,
   taxBasisPoints: z.number().int().min(0).max(10000),
   categoryId: z.uuid().nullable().optional(),
@@ -166,6 +228,8 @@ const offerDraft = offerHeader.extend({
     .max(100),
 });
 export const offerSnapshot = offerHeader.extend({
+  promisedDeliveryOn: z.iso.date().optional(),
+  amounts: salesLineTotalsView.optional(),
   paymentConditions: selectedPaymentConditions.optional(),
   documentAddresses: salesDocumentAddresses.optional(),
   lines: z
@@ -173,6 +237,8 @@ export const offerSnapshot = offerHeader.extend({
       offerLineFields
         .extend({
           description: text,
+          effectiveUnitNet: text.optional(),
+          unitSnapshot: salesQuantitySnapshot.optional(),
           articleName: articleName.optional(),
           salesDescription: salesDescription.nullable().optional(),
         })
@@ -239,7 +305,8 @@ export async function previewOfferText(tx: DbTx, s: Scope, raw: unknown) {
     refs,
     query.contentLanguage,
   );
-  return { contentLanguage: defaults.language, ...defaults.lines[0]! };
+  const { articleName, description } = defaults.lines[0]!;
+  return { contentLanguage: defaults.language, articleName, description };
 }
 
 export async function previewOfferRelations(tx: DbTx, s: Scope, raw: unknown) {
@@ -321,6 +388,15 @@ export async function releaseIssuer(tx: DbTx, s: Scope, raw: unknown) {
   return row;
 }
 const offerRequestFields = {
+  lifecycle: z.literal("draft").optional(),
+  previousOfferId: z.uuid().toLowerCase().optional(),
+  validThrough: day
+    .refine(
+      (value) => !value.startsWith("0000-"),
+      "Expected a calendar year from 0001",
+    )
+    .nullable()
+    .optional(),
   externalKey: key,
   revision: z.number().int().positive(),
   paymentConditions: paymentConditionSelection.nullable().optional(),
@@ -336,7 +412,24 @@ export const offerRequest = z.union([
 
 export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
   await requireModule(tx, s);
-  const i = offerRequest.parse(raw);
+  const parsed = offerRequest.parse(raw);
+  const i = {
+    ...parsed,
+    snapshot: {
+      ...parsed.snapshot,
+      lines: parsed.snapshot.lines.map((line) => ({
+        ...line,
+        quantity: normalizeSalesQuantity(line.quantity),
+      })),
+    },
+  };
+  const managed = i.lifecycle === "draft";
+  if (
+    !managed &&
+    (i.previousOfferId !== undefined || i.validThrough !== undefined)
+  )
+    throw new DomainError("OFFER_WORKFLOW_REQUIRED", 422);
+  const scope = offerScope(s);
   const company =
     "customerId" in i
       ? await offerCompanyForPartner(
@@ -345,18 +438,18 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
           await nativeOfferPartnerId(tx, s, i.customerId),
         )
       : await companyReference(tx, s, i.companyId);
+  const revisionScope = {
+    ...scope,
+    externalKey: i.externalKey,
+  };
   const previous = await tx.financeSaleOffer.findFirst({
-    where: {
-      projectId: s.projectId,
-      externalKey: i.externalKey,
-      revision: i.revision,
-    },
+    where: { ...revisionScope, revision: i.revision },
   });
-  const requestHash = hash(
+  const legacyHashPayload =
     i.paymentConditions === undefined &&
-      i.expectedDefaultBusinessType === undefined &&
-      i.addressSelection === undefined &&
-      i.deliverySelection === undefined
+    i.expectedDefaultBusinessType === undefined &&
+    i.addressSelection === undefined &&
+    i.deliverySelection === undefined
       ? i.snapshot
       : {
           snapshot: i.snapshot,
@@ -368,15 +461,32 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
           ...(i.deliverySelection === undefined
             ? {}
             : { deliverySelection: i.deliverySelection }),
-        },
+        };
+  const requestHash = hash(
+    managed
+      ? {
+          content: legacyHashPayload,
+          lifecycle: i.lifecycle,
+          previousOfferId: i.previousOfferId,
+          validThrough: i.validThrough,
+        }
+      : legacyHashPayload,
   );
   if (previous) {
     if (
-      (previous.requestHash !== requestHash &&
-        hash(previous.snapshot) !== requestHash) ||
-      previous.companyId !== company.id
+      previous.companyId !== company.id ||
+      previous.managedLifecycle !== managed
     )
       fail("RETRY_CONFLICT");
+    if (previous.requestHash !== requestHash) {
+      const previousInput = offerDraft.safeParse(previous.snapshot);
+      if (
+        managed ||
+        !previousInput.success ||
+        hash(previousInput.data) !== requestHash
+      )
+        fail("RETRY_CONFLICT");
+    }
     const {
       requestHash: _requestHash,
       setSnapshots: _setSnapshots,
@@ -384,27 +494,47 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
     } = previous;
     return view;
   }
+  const latest = await tx.financeSaleOffer.findFirst({
+    where: revisionScope,
+    orderBy: { revision: "desc" },
+    select: {
+      id: true,
+      companyId: true,
+      revision: true,
+      managedLifecycle: true,
+      setSnapshots: true,
+      snapshot: true,
+      validThrough: true,
+    },
+  });
   if (
     await tx.financeSaleOffer.findFirst({
-      where: {
-        projectId: s.projectId,
-        externalKey: i.externalKey,
-        acceptedAt: { not: null },
-      },
+      where: { ...revisionScope, acceptedAt: { not: null } },
+      select: { id: true },
     })
   )
     fail("OFFER_ALREADY_ACCEPTED");
+  if (managed) {
+    if (
+      i.revision !== (latest?.revision ?? 0) + 1 ||
+      i.previousOfferId !== latest?.id ||
+      (latest && latest.companyId !== company.id)
+    )
+      fail("OFFER_REVISION_CONFLICT");
+  } else if (latest?.managedLifecycle) {
+    fail("OFFER_WORKFLOW_REQUIRED");
+  }
   await requireCommercialPartner(tx, s, company.counterpartyId);
   const profile = await customerSalesProfile(tx, s, company.counterpartyId);
   if (profile?.active === false) fail("CUSTOMER_PROFILE_ARCHIVED");
   const references = offerReferences(i.snapshot.lines);
   const articleTypes = await assertOfferReferences(tx, s, references, "new");
-  const previousRevision =
-    i.revision > 1
+  const previousRevision = managed
+    ? latest
+    : i.revision > 1
       ? await tx.financeSaleOffer.findFirst({
           where: {
-            projectId: s.projectId,
-            externalKey: i.externalKey,
+            ...revisionScope,
             companyId: company.id,
             revision: { lt: i.revision },
           },
@@ -426,11 +556,12 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
     fail("CUSTOMER_BUSINESS_TYPE_CHANGED");
   const businessType = i.snapshot.businessType ?? inheritedBusinessType;
   if (!businessType) throw new DomainError("OFFER_BUSINESS_TYPE_REQUIRED", 422);
-  const offerCurrency =
+  const selectedCurrency =
     i.snapshot.currency ??
     previousSnapshot?.currency ??
     customer?.defaultCurrency;
-  if (!offerCurrency) throw new DomainError("OFFER_CURRENCY_REQUIRED", 422);
+  if (!selectedCurrency) throw new DomainError("OFFER_CURRENCY_REQUIRED", 422);
+  const offerCurrency = currency.parse(selectedCurrency);
   const previousSets =
     articleTypes.includes("bundle") && previousRevision?.setSnapshots
       ? readOfferSets(
@@ -449,6 +580,30 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
     pinnedSets.set(source, set);
   }
   const sets: Array<SetSnapshot | null> = [];
+  const previousLines = new Map(
+    previousSnapshot?.lines.flatMap((line) =>
+      line.id ? [[line.id.toLowerCase(), line] as const] : [],
+    ),
+  );
+  const priorLine = (line: z.infer<typeof offerLineFields>) => {
+    const prior = line.id
+      ? previousLines.get(line.id.toLowerCase())
+      : undefined;
+    return prior &&
+      (prior.itemId ?? null) === (line.itemId ?? null) &&
+      (prior.articleId ?? null) === (line.articleId ?? null) &&
+      prior.setLocation === line.setLocation
+      ? prior
+      : undefined;
+  };
+  const effectivePrices: Array<string | undefined> = [];
+  const unitSnapshots: Array<SalesQuantitySnapshot | undefined> = [];
+  if (
+    new Set(
+      i.snapshot.lines.flatMap(({ id }) => (id ? [id.toLowerCase()] : [])),
+    ).size !== i.snapshot.lines.filter(({ id }) => id).length
+  )
+    throw new DomainError("SALES_LINE_IDS_DUPLICATE", 422);
   let setReferenceIndex = 0;
   for (const line of i.snapshot.lines) {
     const articleType = lineReference(line)
@@ -475,8 +630,47 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
       if (line.setLocation) fail("SET_LOCATION_UNEXPECTED");
       sets.push(null);
     }
+    const prior = priorLine(line);
+    // Older offer clients could omit unit selection entirely. Preserve their
+    // established base-unit semantics and the frozen ratio of revised lines.
+    const unitSnapshot =
+      lineReference(line) ||
+      line.unitCode ||
+      line.unit ||
+      prior?.unitSnapshot ||
+      typeof line.quantity === "string"
+        ? await resolveSalesUnitSnapshot(
+            tx,
+            s,
+            line,
+            { ...line, previousUnit: prior?.unit },
+            prior?.unitSnapshot,
+          )
+        : undefined;
+    if (line.itemId)
+      shipmentLineQuantity(
+        {
+          id: line.id ?? line.itemId,
+          itemId: line.itemId,
+          setSnapshot: null,
+          unitSnapshot,
+        },
+        line.quantity,
+      );
+    unitSnapshots.push(unitSnapshot);
     if (line.categoryId) await assertIncomeCategory(tx, s, line.categoryId);
-    if (parseAmount(line.unitNet, offerCurrency) <= 0n) fail("PRICE_INVALID");
+    const discountBasisPoints =
+      line.discountBasisPoints ?? prior?.discountBasisPoints;
+    const amounts = salesLineAmounts(
+      offerCurrency,
+      { ...line, discountBasisPoints },
+      409,
+    );
+    effectivePrices.push(
+      discountBasisPoints
+        ? formatMicros(amounts.effectiveUnit, offerCurrency)
+        : undefined,
+    );
   }
   const defaults =
     references.length || i.snapshot.contentLanguage
@@ -517,22 +711,71 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
     currency: offerCurrency,
     ...(conditions ? { paymentConditions: conditions } : {}),
     ...(defaults ? { contentLanguage: defaults.language } : {}),
-    lines: i.snapshot.lines.map((line) => {
+    lines: i.snapshot.lines.map((line, position) => {
       const {
         articleName: nameOverride,
         salesDescription: textOverride,
         ...fields
       } = line;
-      if (!lineReference(line)) return fields;
+      const prior = priorLine(line);
+      const effectiveUnitNet = effectivePrices[position];
+      const unitSnapshot = unitSnapshots[position];
+      const discountBasisPoints =
+        line.discountBasisPoints ?? prior?.discountBasisPoints;
+      const priceSource = line.priceSource ?? prior?.priceSource;
+      const localizedTexts = mergeSalesLineTexts(
+        prior?.localizedTexts,
+        line.localizedTexts,
+      );
+      const unit = line.unitCode ?? line.unit ?? prior?.unit;
+      const metadata = {
+        ...(line.id
+          ? { id: line.id.toLowerCase() }
+          : managed
+            ? { id: randomUUID() }
+            : {}),
+        ...(unit && { unit }),
+        ...(discountBasisPoints !== undefined && { discountBasisPoints }),
+        ...(priceSource && { priceSource }),
+        ...(localizedTexts && { localizedTexts }),
+        ...(effectiveUnitNet && { effectiveUnitNet }),
+        ...(unitSnapshot && { unitSnapshot }),
+      };
+      if (!lineReference(line)) return { ...fields, ...metadata };
       const resolved = defaults!.lines[referenceIndex++]!;
-      const name = nameOverride ?? resolved.articleName;
+      const nativeUnit = prior?.unit ?? resolved.unit;
+      if (
+        line.unit &&
+        !line.unitCode &&
+        line.unit !== nativeUnit &&
+        line.unit !== unitSnapshot?.unitCode
+      )
+        throw new DomainError("SALES_LINE_UNIT_MISMATCH", 422);
+      const currentTexts = defaults?.language
+        ? localizedTexts?.[defaults.language]
+        : undefined;
+      const preservePriorLanguage =
+        previousSnapshot?.contentLanguage === defaults?.language;
+      const name =
+        nameOverride ??
+        currentTexts?.articleName ??
+        (preservePriorLanguage ? prior?.articleName : undefined) ??
+        resolved.articleName;
+      const priorText =
+        currentTexts?.salesDescription !== undefined
+          ? currentTexts.salesDescription
+          : preservePriorLanguage
+            ? prior?.salesDescription
+            : undefined;
       const description =
         textOverride === undefined
-          ? (line.description ?? resolved.description)
+          ? (line.description ??
+            (priorText !== undefined ? priorText : resolved.description))
           : textOverride;
       const trimmed = description?.trim();
       return {
         ...fields,
+        ...metadata,
         // Maintain the bounded description consumed by accounting and old clients.
         description: trimmed && trimmed.length <= 500 ? trimmed : name,
         articleName: name,
@@ -540,6 +783,13 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
       };
     }),
   });
+  if (managed) snapshot.amounts = salesLineTotals(snapshot);
+  const validThrough =
+    i.validThrough === undefined
+      ? latest?.validThrough
+      : i.validThrough
+        ? new Date(`${i.validThrough}T00:00:00.000Z`)
+        : null;
   const row = await tx.financeSaleOffer.create({
     data: {
       ...ids(s),
@@ -547,6 +797,7 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
       externalKey: i.externalKey,
       revision: i.revision,
       requestHash,
+      ...(managed && { managedLifecycle: true, validThrough }),
       snapshot: json(snapshot),
       ...(sets.some(Boolean) ? { setSnapshots: json(sets) } : {}),
     },
@@ -563,30 +814,16 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
   await audit(tx, s, "sales.offer.created", row.id, { revision: i.revision });
   return row;
 }
-export async function acceptOffer(tx: DbTx, s: Scope, id: string) {
-  await requireModule(tx, s);
-  const offer = found(
-    await tx.financeSaleOffer.findFirst({
-      where: { id, projectId: s.projectId },
-      omit: { requestHash: true },
-    }),
-  );
-  const { setSnapshots, ...view } = offer;
-  if (offer.acceptedAt) return view;
-  const newer = await tx.financeSaleOffer.count({
-    where: {
-      projectId: s.projectId,
-      externalKey: offer.externalKey,
-      revision: { gt: offer.revision },
-    },
-  });
-  if (newer) fail("OFFER_SUPERSEDED");
+async function assertOfferSourceEligibility(
+  tx: DbTx,
+  s: Scope,
+  offer: { companyId: string; snapshot: unknown; setSnapshots: unknown },
+) {
   const { counterpartyId } = await companyReference(tx, s, offer.companyId);
   await requireCommercialPartner(tx, s, counterpartyId);
   const profile = await customerSalesProfile(tx, s, counterpartyId);
   if (profile?.active === false) fail("CUSTOMER_PROFILE_ARCHIVED");
-  // Acceptance converts an offer draft into a commitment. The portal already
-  // authorized its exact offer for external buyers without Inventory roles.
+  // Recheck the current customer and Sales eligibility without replacing any frozen terms.
   const { lines, destination } = offerSnapshot.parse(offer.snapshot);
   const articleTypes = await assertOfferReferences(
     tx,
@@ -594,7 +831,7 @@ export async function acceptOffer(tx: DbTx, s: Scope, id: string) {
     offerReferences(lines),
     "accept",
   );
-  const sets = readOfferSets(setSnapshots, lines.length);
+  const sets = readOfferSets(offer.setSnapshots, lines.length);
   let referenceIndex = 0;
   for (const [position, line] of lines.entries()) {
     const articleType = lineReference(line)
@@ -614,23 +851,107 @@ export async function acceptOffer(tx: DbTx, s: Scope, id: string) {
     }
   }
   try {
-    for (const line of lines)
+    for (const line of lines) {
       if (line.articleName)
         assertPdfLineText(line.articleName, line.salesDescription);
+      if (line.unitCode) assertPdfLineText(line.unitCode);
+    }
   } catch {
     throw new DomainError("OFFER_TEXT_PDF_UNSUPPORTED", 422);
   }
-  await assertOfferedRegulations(tx, s, "accept", id, lines, sets, destination);
+  return { lines, sets, destination };
+}
+
+export async function advanceOffer(
+  tx: DbTx,
+  s: Scope,
+  id: string,
+  raw: unknown,
+  action: "release" | "reject",
+) {
+  await requireModule(tx, s);
+  const offer = await tx.financeSaleOffer.findFirst({
+    where: { ...offerScope(s), id },
+    omit: { requestHash: true },
+  });
+  if (!offer) throw new DomainError("NOT_FOUND", 404);
+  const { setSnapshots: _setSnapshots, ...view } = offer;
+  offerPhaseConfirmation.parse(raw);
+  if (action === "reject" && offer.rejectedAt) return view;
+  await assertCurrentOffer(tx, s, offer);
+  if (offer.acceptedAt) throw new DomainError("OFFER_ALREADY_ACCEPTED", 409);
+  if (offer.rejectedAt) throw new DomainError("OFFER_REJECTED", 409);
+
+  const recordedRelease = !offer.managedLifecycle || offer.releasedAt !== null;
+  if (action === "release" && recordedRelease) return view;
+  if (action === "reject" && !recordedRelease)
+    throw new DomainError("OFFER_NOT_RELEASED", 409);
+  const now = new Date();
+  if (offerIsExpired(offer, now)) throw new DomainError("OFFER_EXPIRED", 409);
+  if (action === "release") await assertOfferSourceEligibility(tx, s, offer);
+
+  const updated = await tx.financeSaleOffer.update({
+    where: { id, ...offerScope(s) },
+    data:
+      action === "release"
+        ? { releasedAt: now, releasedBy: s.userId }
+        : { rejectedAt: now, rejectedBy: s.userId },
+    omit: privateOfferFields,
+  });
+  await audit(
+    tx,
+    s,
+    `sales.offer.${action === "release" ? "released" : "rejected"}`,
+    id,
+    {
+      revision: offer.revision,
+    },
+  );
+  return updated;
+}
+
+export async function acceptOffer(
+  tx: DbTx,
+  s: Scope,
+  id: string,
+  raw?: unknown,
+) {
+  await requireModule(tx, s);
+  const offer = found(
+    await tx.financeSaleOffer.findFirst({
+      where: { ...offerScope(s), id },
+      omit: { requestHash: true },
+    }),
+  );
+  if (offer.managedLifecycle) offerPhaseConfirmation.parse(raw);
+  if (offer.acceptedAt) {
+    const { setSnapshots: _setSnapshots, ...view } = offer;
+    return view;
+  }
+  await assertCurrentOffer(tx, s, offer);
+  if (offer.rejectedAt) fail("OFFER_REJECTED");
+  if (offer.managedLifecycle && !offer.releasedAt) fail("OFFER_NOT_RELEASED");
+  const now = new Date();
+  if (offerIsExpired(offer, now)) fail("OFFER_EXPIRED");
+  const { lines, sets, destination } = await assertOfferSourceEligibility(
+    tx,
+    s,
+    offer,
+  );
+  const regulatoryOperation = await offeredRegulatoryOperation(
+    tx, s, "accept", id, lines, sets, destination,
+  );
+  if (regulatoryOperation) await assertProductOperation(tx, s, regulatoryOperation);
   if (sets?.some(Boolean)) await enableSetSalesWrites(tx);
   const accepted = await tx.financeSaleOffer.update({
-    where: { id },
-    data: { acceptedAt: new Date(), acceptedBy: s.userId },
+    where: { id, ...offerScope(s) },
+    data: { acceptedAt: now, acceptedBy: s.userId },
     omit: omittedOfferFields,
   });
   await audit(tx, s, "sales.offer.accepted", id, { revision: offer.revision });
   return accepted;
 }
-async function assertOfferedRegulations(
+async function offeredRegulatoryOperation(
   tx: DbTx,
   s: Scope,
   action: "accept" | "order",
@@ -648,105 +969,458 @@ async function assertOfferedRegulations(
     })),
   );
   if (!items.length) return;
-  await assertProductOperation(tx, s, {
+  return {
     action,
     items,
     destinationCountry: destination?.country ?? null,
-    reference: { kind: "offer", id: offerId },
-  });
+    reference: { kind: "offer" as const, id: offerId },
+  };
 }
 
-export async function createOrder(tx: DbTx, s: Scope, offerId: string) {
-  await requireModule(tx, s);
+async function orderableOffer(tx: DbTx, s: Scope, offerId: string) {
   const offer = found(
     await tx.financeSaleOffer.findFirst({
-      where: { id: offerId, projectId: s.projectId },
+      where: { ...offerScope(s), id: offerId },
     }),
   );
   if (!offer.acceptedAt) fail("OFFER_NOT_ACCEPTED");
-  const existing = await tx.financeSaleOrder.findFirst({
-    where: { projectId: s.projectId, offerId },
+  return offer;
+}
+
+async function existingOfferOrder(tx: DbTx, s: Scope, offerId: string) {
+  return tx.financeSaleOrder.findFirst({
+    where: { ...offerScope(s), offerId },
+    select: { id: true },
   });
-  if (existing) return orderView(tx, s, existing.id);
+}
+
+async function prepareAcceptedOfferOrder(
+  tx: DbTx,
+  s: Scope,
+  offer: Awaited<ReturnType<typeof orderableOffer>>,
+  processProfileKind?: SalesProcessKind,
+) {
+  await assertCurrentOffer(tx, s, offer);
   const snapshot = offerSnapshot.parse(offer.snapshot);
   const sets = readOfferSets(offer.setSnapshots, snapshot.lines.length);
-  await assertOfferedRegulations(
+  const processLines = snapshot.lines.map((line, index) => ({
+    ...line,
+    setSnapshot: sets?.[index],
+  }));
+  const process = await resolveSalesProcessProfile(tx, s, {
+    explicitKind: processProfileKind,
+    ...(snapshot.destination?.kind === "service" && {
+      baselineKind: baselineDraftProcess(processLines),
+    }),
+  });
+  if (process.kind === "direct_sale")
+    throw new DomainError("SALES_IMMEDIATE_SALE_REQUIRED", 409);
+  const destination =
+    snapshot.destination ??
+    (process.kind === "service"
+      ? {
+          kind: "service" as const,
+          country: snapshot.recipient.country,
+        }
+      : undefined);
+  await assertOrderProcessContent(tx, s, process.kind, {
+    ...snapshot,
+    destination,
+    lines: processLines,
+  });
+  if (process.kind === "service")
+    assertDocumentShippingDestination(
+      snapshot.documentAddresses?.shipping,
+      destination,
+    );
+  const regulatoryOperation = await offeredRegulatoryOperation(
     tx,
     s,
     "order",
-    offerId,
+    offer.id,
     snapshot.lines,
     sets,
-    snapshot.destination,
+    destination,
   );
+  const { counterpartyId } = await companyReference(tx, s, offer.companyId);
+  const createdAt = new Date();
+  const offerRepresentativeSnapshot = await freezeOrderRepresentative(
+    tx,
+    s,
+    counterpartyId,
+    createdAt,
+  );
+  const discount = bindSalesDiscountSource(
+    s,
+    {
+      kind: "offer_order",
+      id: offer.id,
+      version: offer.revision,
+      ...(processProfileKind && { processProfileKind }),
+    },
+    {
+      reference: offer.externalKey,
+      customerName: snapshot.recipient.name,
+      lines: snapshot.lines,
+      material: {
+        snapshot,
+        sets,
+        destination,
+        process,
+        counterpartyId,
+        offerRepresentativeSnapshot,
+        companyId: offer.companyId,
+        acceptedAt: offer.acceptedAt?.toISOString(),
+        ...(snapshot.lines.some(
+          ({ discountBasisPoints }) => discountBasisPoints,
+        ) && {
+          deliveryDetails: await offerDeliveryDetails(tx, s, offer.id),
+        }),
+      },
+    },
+  );
+  return {
+    snapshot,
+    sets,
+    process,
+    destination,
+    createdAt,
+    offerRepresentativeSnapshot,
+    discount,
+    regulatoryOperation,
+  };
+}
+
+export async function readOfferDiscountSource(
+  tx: DbTx,
+  s: Scope,
+  source: Extract<SalesDiscountSource, { kind: "offer_order" }>,
+) {
+  await requireModule(tx, s);
+  const offer = await orderableOffer(tx, s, source.id);
+  if (
+    offer.revision !== source.version ||
+    (await existingOfferOrder(tx, s, source.id))
+  )
+    throw new DomainError("SALES_DISCOUNT_SOURCE_CHANGED", 409);
+  const { discount, regulatoryOperation } = await prepareAcceptedOfferOrder(
+    tx,
+    s,
+    offer,
+    source.processProfileKind,
+  );
+  if (regulatoryOperation)
+    requireProductOperationAllowed(
+      await assessProductOperation(tx, s, regulatoryOperation),
+    );
+  return discount;
+}
+
+export async function createOrder(
+  tx: DbTx,
+  s: Scope,
+  offerId: string,
+  processProfileKind?: SalesProcessKind,
+) {
+  await requireModule(tx, s);
+  const offer = await orderableOffer(tx, s, offerId);
+  const existing = await existingOfferOrder(tx, s, offerId);
+  if (existing) {
+    const order = await orderView(tx, s, existing.id);
+    if (processProfileKind && order.processProfile?.kind !== processProfileKind)
+      throw new DomainError("SALES_ORDER_PROCESS_FROZEN", 409);
+    return { ...order, offerId: offer.id };
+  }
+  const {
+    snapshot,
+    sets,
+    process,
+    destination,
+    createdAt,
+    offerRepresentativeSnapshot,
+    discount,
+    regulatoryOperation,
+  } = await prepareAcceptedOfferOrder(tx, s, offer, processProfileKind);
+  await requireSalesDiscountApproval(tx, s, discount);
+  if (regulatoryOperation)
+    await assertProductOperation(tx, s, regulatoryOperation);
   if (sets?.some(Boolean)) await enableSetSalesWrites(tx);
   const order = await tx.financeSaleOrder.create({
     data: {
       ...ids(s),
       offerId,
+      createdAt,
+      offerRepresentativeSnapshot: json(offerRepresentativeSnapshot),
       externalKey: offer.externalKey,
-      ...(snapshot.destination
-        ? { destination: json(snapshot.destination) }
-        : {}),
+      ...(destination && { destination: json(destination) }),
     },
   });
   await tx.financeSaleLine.createMany({
     data: snapshot.lines.map(
-      ({ setLocation: _setLocation, ...line }, position) => {
+      (
+        {
+          id: sourceOfferLineId,
+          unit: _sourceUnit,
+          unitCode: _sourceUnitCode,
+          unitSnapshot,
+          setLocation: _setLocation,
+          priceSource: _priceSource,
+          localizedTexts: _localizedTexts,
+          discountBasisPoints: _discount,
+          effectiveUnitNet,
+          ...line
+        },
+        position,
+      ) => {
         const set = sets?.[position];
         return {
           ...ids(s),
           ...line,
+          quantity: salesQuantityDecimal(line.quantity),
+          unitNet: effectiveUnitNet ?? line.unitNet,
+          ...(unitSnapshot && { unitSnapshot: json(unitSnapshot) }),
           ...(set
             ? { setVersionId: set.versionId, setSnapshot: json(set) }
             : {}),
           orderId: order.id,
+          ...(sourceOfferLineId && { sourceOfferLineId }),
           position,
         };
       },
     ),
   });
+  await persistSalesOrderProcess(tx, s, order.id, process);
+  if (process.kind === "prepayment")
+    await createSalesOrderAdvanceRequest(tx, s, order.id, {
+      expectedVersion: order.version,
+      required: SALES_PROCESS_PREPAYMENT_REQUIRED,
+    });
   await audit(tx, s, "sales.order.created", order.id, { offerId });
-  return orderView(tx, s, order.id);
+  const released = await orderView(tx, s, order.id);
+  await queueSalesDeliveryFollowup(tx, s, released);
+  return { ...released, offerId: offer.id };
 }
+type Quantity = SalesQuantity | { toString(): string };
+
 export function orderOutstanding(line: {
-  quantity: number;
-  delivered: number;
-  canceled: number;
+  quantity: Quantity;
+  delivered: Quantity;
+  performed?: Quantity;
+  canceled: Quantity;
 }) {
-  return line.quantity - line.delivered - line.canceled;
+  return subtractSalesQuantities(
+    subtractSalesQuantities(
+      line.quantity,
+      addSalesQuantities(line.delivered, line.performed ?? 0),
+    ),
+    line.canceled,
+  );
+}
+
+async function salesOrderRow(tx: DbTx, s: Scope, id: string) {
+  await requireModule(tx, s);
+  return found(
+    await tx.financeSaleOrder.findFirst({
+      where: { id, workspaceId: s.workspaceId, projectId: s.projectId },
+      omit: {
+        draftPartnerId: true,
+        draftRequestId: true,
+        draftRequestHash: true,
+        draftSnapshot: true,
+      },
+    }),
+  );
+}
+
+function assertReleasedOrder(order: Awaited<ReturnType<typeof salesOrderRow>>) {
+  if (order.status === "draft" || (!order.offerId && !order.releaseVersion))
+    throw new DomainError("SALES_ORDER_DRAFT_NOT_RELEASED", 409);
+}
+
+function orderLineQuantities(line: {
+  quantity: Quantity;
+  reserved: Quantity;
+  delivered: Quantity;
+  performed: Quantity;
+  canceled: Quantity;
+}) {
+  return {
+    quantity: normalizeSalesQuantity(line.quantity),
+    reserved: normalizeSalesQuantity(line.reserved),
+    delivered: normalizeSalesQuantity(line.delivered),
+    performed: normalizeSalesQuantity(line.performed),
+    canceled: normalizeSalesQuantity(line.canceled),
+    outstanding: orderOutstanding(line),
+  };
+}
+
+/** Read the order and one page of positions without including archived document bodies. */
+export async function readOrderPositionPage(
+  tx: DbTx,
+  s: Scope,
+  id: string,
+  page: number,
+  pageSize: number,
+) {
+  const row = await salesOrderRow(tx, s, id);
+  const skip = (page - 1) * pageSize;
+  const header = {
+    id: row.id,
+    orderNumber: row.externalKey,
+    orderStatus: row.status,
+    createdAt: row.createdAt.toISOString(),
+    page,
+    pageSize,
+  };
+  if (row.status === "draft") {
+    const draft = await readOrderDraft(tx, s, id);
+    return {
+      ...header,
+      customerName: draft.customerName,
+      total: draft.lines.length,
+      lines: draft.lines.slice(skip, skip + pageSize).map((line, index) => ({
+        id: line.id,
+        position: skip + index + 1,
+        description: line.description,
+        unitCode: line.unitSnapshot?.unitCode ?? line.unitCode ?? line.unit,
+        quantity: normalizeSalesQuantity(line.quantity),
+        reserved: 0,
+        delivered: 0,
+        performed: 0,
+        canceled: 0,
+        outstanding: normalizeSalesQuantity(line.quantity),
+      })),
+    };
+  }
+  assertReleasedOrder(row);
+  const where = {
+    orderId: id,
+    projectId: s.projectId,
+    workspaceId: s.workspaceId,
+  };
+  const [lines, total, context] = await Promise.all([
+    tx.financeSaleLine.findMany({
+      where,
+      select: {
+        id: true,
+        position: true,
+        description: true,
+        unitSnapshot: true,
+        quantity: true,
+        reserved: true,
+        delivered: true,
+        performed: true,
+        canceled: true,
+      },
+      orderBy: { position: "asc" },
+      skip,
+      take: pageSize,
+    }),
+    tx.financeSaleLine.count({ where }),
+    orderDocumentContext(tx, s, row),
+  ]);
+  return {
+    ...header,
+    orderRevision: context.orderRevision,
+    customerName: context.recipient?.name ?? null,
+    total,
+    lines: lines.map((line) => ({
+      id: line.id,
+      ...(line.position >= 0 && { position: line.position + 1 }),
+      description: line.description,
+      unitCode: storedSalesUnitSnapshot(line)?.unitCode,
+      ...orderLineQuantities(line),
+    })),
+  };
 }
 
 export async function orderView(tx: DbTx, s: Scope, id: string) {
-  await requireModule(tx, s);
-  const order = found(
-    await tx.financeSaleOrder.findFirst({
-      where: { id, projectId: s.projectId },
-    }),
-  );
+  const row = await salesOrderRow(tx, s, id);
+  assertReleasedOrder(row);
+  const {
+    releaseSnapshot: _releaseSnapshot,
+    offerRepresentativeSnapshot: _offerRepresentativeSnapshot,
+    releaseCompanyId: _releaseCompanyId,
+    releasedBy: _releasedBy,
+    ...order
+  } = row;
   const lines = await tx.financeSaleLine.findMany({
     where: { orderId: id, projectId: s.projectId },
     orderBy: { position: "asc" },
   });
   const deliveries = await tx.financeDelivery.findMany({
-    where: { orderId: id, projectId: s.projectId },
+    where: await deliveriesLinkedToOrders(tx, s, [id]),
   });
+  const invoiceLinks = await tx.salesInvoiceAllocation.findMany({
+    where: { workspaceId: s.workspaceId, projectId: s.projectId, orderId: id },
+    select: { invoiceId: true, deliveryId: true },
+    distinct: ["invoiceId", "deliveryId"],
+  });
+  const deliveryIdsByInvoice = new Map<string, string[]>();
+  for (const link of invoiceLinks) {
+    const linked = deliveryIdsByInvoice.get(link.invoiceId) ?? [];
+    if (link.deliveryId) linked.push(link.deliveryId);
+    deliveryIdsByInvoice.set(link.invoiceId, linked);
+  }
   const invoices = await tx.financeIssuedInvoice.findMany({
     where: {
+      workspaceId: s.workspaceId,
       projectId: s.projectId,
-      deliveryId: { in: deliveries.map((d) => d.id) },
+      OR: [
+        { deliveryId: { in: deliveries.map((d) => d.id) } },
+        { id: { in: [...deliveryIdsByInvoice.keys()] } },
+      ],
     },
     select: { id: true, deliveryId: true, invoiceId: true, number: true },
   });
+  const linesForOrder = new Set(lines.map(({ id }) => id));
+  const documentContext = await orderDocumentContext(tx, s, row);
+  const processProfile = await readSalesOrderProcess(tx, s, id);
   return {
     ...order,
-    ...(await orderDocumentContext(tx, s, order)),
-    lines: lines.map((l) => ({
-      ...l,
-      outstanding: orderOutstanding(l),
-    })),
-    deliveries,
-    invoices,
+    ...documentContext,
+    ...(processProfile && { processProfile }),
+    lines: lines.map((line) => {
+      const { unitSnapshot: _unitSnapshot, ...stored } = line;
+      const unitSnapshot = storedSalesUnitSnapshot(line);
+      const serviceUnit = canRecordServiceLine(line);
+      return {
+        ...stored,
+        ...orderLineQuantities(line),
+        serviceEligible: Boolean(serviceUnit),
+        requiresServiceProof: requiresServiceProof(
+          line.performed,
+          serviceUnit,
+          documentContext.destination?.kind === "service",
+        ),
+        ...(unitSnapshot && {
+          unitSnapshot: {
+            ...unitSnapshot,
+            baseQuantity:
+              unitSnapshot.baseQuantity === null
+                ? null
+                : shipmentLineQuantity(line, line.quantity),
+          },
+        }),
+      };
+    }),
+    deliveries: deliveries.map((delivery) => {
+      const positions = recordedDeliveryPositions.safeParse(delivery.lines);
+      if (!positions.success || positions.data.every(({ orderId }) => !orderId))
+        return delivery;
+      const linkedLines = positions.data.filter(
+        ({ orderId, lineId }) => orderId === id && linesForOrder.has(lineId),
+      );
+      return { ...delivery, lines: json(linkedLines) };
+    }),
+    invoices: invoices.map((invoice) =>
+      invoice.deliveryId
+        ? invoice
+        : {
+            ...invoice,
+            deliveryIds: deliveryIdsByInvoice.get(invoice.id) ?? [],
+          },
+    ),
   };
 }
 function requireWarehouseOrder(order: { directFulfillment: boolean }) {
@@ -772,9 +1446,14 @@ export async function changeOrderDestination(
     input.destination,
   );
   if (order.version !== input.expectedVersion) fail("ORDER_VERSION_CONFLICT");
+  if (order.processProfile?.kind === "service" && input.destination.kind !== "service")
+    fail("SALES_PROCESS_SERVICE_ORDER_INELIGIBLE");
+  if (order.processProfile?.kind === "prepayment" &&
+    (input.destination.kind === "service" || input.destination.country !== "DE"))
+    fail("SALES_PROCESS_PREPAYMENT_ORDER_INELIGIBLE");
   if (
     order.status === "closed" ||
-    !order.lines.some((line) => line.outstanding > 0)
+    !order.lines.some((line) => compareSalesQuantities(line.outstanding, 0) > 0)
   )
     fail("ORDER_DESTINATION_CLOSED");
   if (
@@ -796,7 +1475,9 @@ export async function changeOrderDestination(
 
 export async function previewOrderOperations(tx: DbTx, s: Scope, id: string) {
   const order = await orderView(tx, s, id);
-  const open = order.lines.filter((line) => line.outstanding > 0);
+  const open = order.lines.filter(
+    (line) => compareSalesQuantities(line.outstanding, 0) > 0,
+  );
   const items = await regulatoryItems(
     tx,
     s,
@@ -826,12 +1507,18 @@ function uniqueLines(lines: Array<{ lineId: string }>) {
   );
 }
 const positions = z
-  .array(z.object({ lineId: z.uuid(), quantity: qty }).strict())
+  .array(z.object({ lineId: z.uuid(), quantity: salesLineQuantity }).strict())
   .min(1)
   .max(100)
-  .refine(uniqueLines);
+  .refine(uniqueLines)
+  .transform((lines) =>
+    lines.map((line) => ({
+      ...line,
+      quantity: normalizeSalesQuantity(line.quantity),
+    })),
+  );
 
-const reserveInput = z.union([
+export const reserveInput = z.union([
   z.strictObject({ externalKey: key, lines: positions }),
   z.strictObject({
     externalKey: key,
@@ -840,8 +1527,8 @@ const reserveInput = z.union([
       .array(
         z.strictObject({
           lineId: z.uuid(),
-          quantity: z.int().min(0).max(1_000_000),
-          expectedReserved: z.int().min(0).max(1_000_000),
+          quantity: salesReservationTarget.transform(normalizeSalesQuantity),
+          expectedReserved: salesReservationTarget.transform(normalizeSalesQuantity),
         }),
       )
       .min(1)
@@ -849,6 +1536,78 @@ const reserveInput = z.union([
       .refine(uniqueLines),
   }),
 ]);
+
+export function planOrderReservation(line: OrderLine, delta: SalesQuantity) {
+  if (!physicalLine(line)) fail("SERVICE_RESERVATION_NOT_REQUIRED");
+  const target = addSalesQuantities(line.reserved, delta);
+  if (
+    compareSalesQuantities(target, 0) < 0 ||
+    compareSalesQuantities(target, line.outstanding) > 0
+  )
+    fail("STOCK_UNAVAILABLE");
+  return { line, delta, components: fulfilmentPositions(line, delta) };
+}
+
+export async function bookOrderReservations(
+  tx: DbTx,
+  s: Scope,
+  order: Pick<Awaited<ReturnType<typeof orderView>>, "id" | "destination">,
+  changes: ReturnType<typeof planOrderReservation>[],
+  operation: {
+    prefix: string;
+    requestHash: string;
+    receipt?: { key: string; value: Prisma.InputJsonValue };
+  },
+) {
+  const items = await regulatoryItems(
+    tx,
+    s,
+    changes
+      .filter(({ delta }) => compareSalesQuantities(delta, 0) > 0)
+      .map(({ line, delta }) => ({ line, quantity: delta })),
+  );
+  if (items.length)
+    await assertProductOperation(tx, s, {
+      action: "reserve",
+      items,
+      destinationCountry: order.destination?.country ?? null,
+      reference: { kind: "order", id: order.id },
+    });
+  if (changes.some(({ line }) => line.setSnapshot))
+    await enableSetSalesWrites(tx);
+
+  // The project transaction serializes the whole booking. Apply decreases
+  // first so existing batch callers can reallocate stock between their lines.
+  changes.sort(
+    (a, b) =>
+      compareSalesQuantities(a.delta, b.delta) ||
+      a.line.id.localeCompare(b.line.id),
+  );
+  let receipt = operation.receipt;
+  for (const { line, delta, components } of changes) {
+    // Even a no-op consumes the request key in the Inventory journal.
+    for (const component of delta ? components : components.slice(0, 1)) {
+      await applyStockDelta(tx, s, {
+        itemId: component.itemId,
+        externalKey: receipt?.key ?? operation.prefix + component.key,
+        requestHash: operation.requestHash,
+        kind:
+          compareSalesQuantities(delta, 0) > 0 ? "reservation" : "cancellation",
+        delta: 0,
+        reservedDelta: component.quantity,
+        reason: order.id,
+        ...(receipt && { reservationReceipt: receipt.value }),
+      });
+      receipt = undefined;
+    }
+    if (delta) {
+      await tx.financeSaleLine.update({
+        where: { id: line.id },
+        data: { reserved: { increment: salesQuantityDecimal(delta) } },
+      });
+    }
+  }
+}
 
 export async function reserve(
   tx: DbTx,
@@ -869,83 +1628,31 @@ export async function reserve(
       order.lines.find(({ id }) => id === p.lineId.toLowerCase()) ?? null,
     );
     if (!physicalLine(line)) fail("SERVICE_RESERVATION_NOT_REQUIRED");
-    let delta = p.quantity;
-    if ("expectedReserved" in p) {
-      if (!line.setSnapshot) fail("SET_RESERVATION_REQUIRED");
-      if (line.reserved !== p.expectedReserved) fail("SET_RESERVATION_CHANGED");
-      delta -= line.reserved;
-    }
-    if (delta > line.outstanding - line.reserved) fail("STOCK_UNAVAILABLE");
-    return { line, delta, components: fulfilmentPositions(line, delta) };
+    if (!("expectedReserved" in p)) return planOrderReservation(line, p.quantity);
+    if (compareSalesQuantities(line.reserved, p.expectedReserved) !== 0)
+      fail(line.setSnapshot ? "SET_RESERVATION_CHANGED" : "RESERVATION_CHANGED");
+    return planOrderReservation(line, subtractSalesQuantities(p.quantity, line.reserved));
   });
-  const items = await regulatoryItems(
-    tx,
-    s,
-    changes
-      .filter(({ delta }) => delta > 0)
-      .map(({ line, delta }) => ({ line, quantity: delta })),
-  );
-  if (items.length)
-    await assertProductOperation(tx, s, {
-      action: "reserve",
-      items,
-      destinationCountry: order.destination?.country ?? null,
-      reference: { kind: "order", id: orderId },
-    });
-  if (changes.some(({ line }) => line.setSnapshot))
-    await enableSetSalesWrites(tx);
-  // Release first so an amendment can move units between lines of the same
-  // order. The project lock already serializes this complete stock transaction.
-  changes.sort(
-    (a, b) => a.delta - b.delta || a.line.id.localeCompare(b.line.id),
-  );
-  for (const { line, delta, components } of changes) {
-    // A no-op target still consumes its idempotency key in the stock ledger.
-    for (const component of delta ? components : components.slice(0, 1)) {
-      await applyStockDelta(tx, s, {
-        itemId: component.itemId,
-        externalKey: prefix + component.key,
-        requestHash,
-        kind: delta > 0 ? "reservation" : "cancellation",
-        delta: 0,
-        reservedDelta: component.quantity,
-        reason: orderId,
-      });
-    }
-    if (delta) {
-      await tx.financeSaleLine.update({
-        where: { id: line.id },
-        data: { reserved: { increment: delta } },
-      });
-    }
-  }
+  await bookOrderReservations(tx, s, order, changes, { prefix, requestHash });
   return orderView(tx, s, orderId);
 }
-export async function deliver(
+
+export const deliveryInput = z.strictObject({
+  externalKey: key,
+  deliveredOn: day,
+  lines: positions,
+  destination: saleDestination.optional(),
+  transport: saleTransportContext.optional(),
+});
+
+type DeliveryInput = z.output<typeof deliveryInput>;
+
+export async function planReservedDeliveryPositions(
   tx: DbTx,
   s: Scope,
   orderId: string,
-  raw: unknown,
+  i: Pick<DeliveryInput, "lines" | "destination">,
 ) {
-  await requireModule(tx, s);
-  const i = z
-    .object({
-      externalKey: key,
-      deliveredOn: day,
-      lines: positions,
-      destination: saleDestination.optional(),
-      transport: saleTransportContext.optional(),
-    })
-    .strict()
-    .parse(raw);
-  const requestHash = hash({ orderId, ...i });
-  const old = await tx.financeDelivery.findFirst({
-    where: { projectId: s.projectId, externalKey: i.externalKey },
-  });
-  if (old) {
-    if (old.requestHash !== requestHash) fail("RETRY_CONFLICT");
-    return old;
-  }
   const order = await orderView(tx, s, orderId);
   requireWarehouseOrder(order);
   const destination = i.destination ?? order.destination;
@@ -953,30 +1660,71 @@ export async function deliver(
     order.documentAddresses?.shipping,
     destination,
   );
-  const deliveryId = randomUUID();
   const selected = i.lines.map((p) => {
     const line = found(
       order.lines.find(({ id }) => id === p.lineId.toLowerCase()) ?? null,
     );
     const isPhysical = physicalLine(line);
-    if (p.quantity > (isPhysical ? line.reserved : line.outstanding))
+    if (
+      compareSalesQuantities(line.performed, 0) > 0 ||
+      (line.serviceEligible &&
+        (order.destination?.kind === "service" || destination?.kind === "service"))
+    )
+      fail("SALES_SERVICE_PROOF_REQUIRED");
+    if (
+      compareSalesQuantities(
+        p.quantity,
+        isPhysical ? line.reserved : line.outstanding,
+      ) > 0
+    )
       fail("QUANTITY_NOT_RESERVED");
-    return { p, line, isPhysical, quantity: p.quantity };
+    return {
+      p,
+      line,
+      isPhysical,
+      quantity: p.quantity,
+      components: fulfilmentPositions(line, p.quantity),
+    };
   });
+  return { order, destination, selected };
+}
+
+type ReservedDeliveryPlan = Awaited<
+  ReturnType<typeof planReservedDeliveryPositions>
+>;
+type ReservedDeliveryPositions = ReservedDeliveryPlan["selected"];
+
+export async function assertDeliveryDispatch(
+  tx: DbTx,
+  s: Scope,
+  selected: ReservedDeliveryPositions,
+  deliveryId: string,
+  destination: ReservedDeliveryPlan["destination"],
+  transport: DeliveryInput["transport"],
+) {
   const items = await regulatoryItems(tx, s, selected);
   if (items.length)
     await assertProductOperation(tx, s, {
       action: "dispatch",
       items,
       destinationCountry: destination?.country ?? null,
-      shipment: i.transport ?? null,
+      shipment: transport ?? null,
       reference: { kind: "delivery", id: deliveryId },
     });
-  for (const { p, line, isPhysical } of selected) {
-    for (const component of fulfilmentPositions(line, p.quantity)) {
+}
+
+export async function applyDeliveredPositions(
+  tx: DbTx,
+  s: Scope,
+  orderId: string,
+  selected: ReservedDeliveryPositions,
+  { externalKey, requestHash }: { externalKey: string; requestHash: string },
+) {
+  for (const { p, line, isPhysical, components } of selected) {
+    for (const component of components) {
       await applyStockDelta(tx, s, {
         itemId: component.itemId,
-        externalKey: `delivery:${i.externalKey}:${component.key}`,
+        externalKey: `delivery:${externalKey}:${component.key}`,
         requestHash,
         kind: "delivery",
         delta: -component.quantity,
@@ -988,16 +1736,64 @@ export async function deliver(
     await tx.financeSaleLine.update({
       where: { id: line.id },
       data: {
-        reserved: { decrement: isPhysical ? p.quantity : 0 },
-        delivered: { increment: p.quantity },
+        reserved: {
+          decrement: isPhysical ? salesQuantityDecimal(p.quantity) : 0,
+        },
+        delivered: { increment: salesQuantityDecimal(p.quantity) },
       },
     });
   }
+}
+
+export async function deliver(
+  tx: DbTx,
+  s: Scope,
+  orderId: string,
+  raw: unknown,
+  prepared?: { requestHash: string },
+) {
+  await requireModule(tx, s);
+  const i = deliveryInput.parse(raw);
+  const requestHash = prepared?.requestHash ?? hash({ orderId, ...i });
+  const old = await tx.financeDelivery.findFirst({
+    where: { projectId: s.projectId, externalKey: i.externalKey },
+  });
+  if (old) {
+    if (old.requestHash !== requestHash) fail("RETRY_CONFLICT");
+    return old;
+  }
+  const deliveryId = randomUUID();
+  const { order, destination, selected } = await planReservedDeliveryPositions(
+    tx,
+    s,
+    orderId,
+    i,
+  );
+  await assertOrderAdvanceDelivery(
+    tx,
+    s,
+    order,
+    destination,
+    selected.every(({ isPhysical }) => isPhysical),
+  );
+  await assertDeliveryDispatch(
+    tx,
+    s,
+    selected,
+    deliveryId,
+    destination,
+    i.transport,
+  );
+  await applyDeliveredPositions(tx, s, orderId, selected, {
+    externalKey: i.externalKey,
+    requestHash,
+  });
   const row = await tx.financeDelivery.create({
     data: {
       ...ids(s),
       id: deliveryId,
       orderId,
+      orderRevision: order.orderRevision,
       externalKey: i.externalKey,
       requestHash,
       deliveredOn: new Date(i.deliveredOn),
@@ -1013,12 +1809,137 @@ export async function deliver(
   await audit(tx, s, "sales.delivered", row.id, { orderId });
   return row;
 }
+export type OrderLine = Awaited<ReturnType<typeof orderView>>["lines"][number];
+
+/** Evaluate an open position against its committed unit factor and bundle components. */
+export function projectOpenOrderLineAdjustment(
+  line: OrderLine,
+  adjustment: {
+    quantity?: SalesQuantity;
+    cancelQuantity?: SalesQuantity;
+    unitNet?: string;
+  },
+) {
+  const quantity = adjustment.quantity ?? line.quantity;
+  const cancelQuantity = adjustment.cancelQuantity ?? 0;
+  const unitNet = adjustment.unitNet ?? line.unitNet;
+  const quantityChanged = compareSalesQuantities(quantity, line.quantity) !== 0;
+  if (quantityChanged) {
+    if (
+      compareSalesQuantities(quantity, 0) <= 0 ||
+      compareSalesQuantities(quantity, 1_000_000) > 0
+    )
+      fail("ORDER_CHANGE_QUANTITY_INVALID");
+    if (compareSalesQuantities(line.outstanding, 0) <= 0)
+      fail("ORDER_CHANGE_LINE_CLOSED");
+    fulfilmentPositions(line, quantity);
+  }
+  if (unitNet !== line.unitNet) {
+    if (
+      compareSalesQuantities(line.delivered, 0) > 0 ||
+      compareSalesQuantities(line.performed, 0) > 0
+    )
+      fail("ORDER_CHANGE_PRICE_DELIVERED");
+    if (compareSalesQuantities(line.outstanding, 0) <= 0)
+      fail("ORDER_CHANGE_LINE_CLOSED");
+  }
+  const remaining = orderOutstanding({
+    quantity,
+    delivered: line.delivered,
+    performed: line.performed,
+    canceled: line.canceled,
+  });
+  if (compareSalesQuantities(remaining, 0) < 0)
+    fail("ORDER_CHANGE_QUANTITY_COMMITTED");
+  if (
+    compareSalesQuantities(cancelQuantity, 0) < 0 ||
+    compareSalesQuantities(cancelQuantity, remaining) > 0
+  )
+    fail("ORDER_CANCELLATION_EXCEEDS_OUTSTANDING");
+  if (compareSalesQuantities(cancelQuantity, 0) > 0)
+    fulfilmentPositions(line, cancelQuantity);
+
+  const canceled = addSalesQuantities(line.canceled, cancelQuantity);
+  const outstanding = subtractSalesQuantities(remaining, cancelQuantity);
+  const reduction = subtractSalesQuantities(line.reserved, outstanding);
+  const released = compareSalesQuantities(reduction, 0) > 0 ? reduction : 0;
+  const reserved = subtractSalesQuantities(line.reserved, released);
+  const unitSnapshot =
+    quantityChanged &&
+    line.unitSnapshot &&
+    line.unitSnapshot.baseQuantity !== null
+      ? {
+          ...line.unitSnapshot,
+          baseQuantity: shipmentLineQuantity(line, quantity),
+        }
+      : line.unitSnapshot;
+  return {
+    quantity,
+    canceled,
+    reserved,
+    outstanding,
+    released,
+    unitSnapshot,
+    unitNet,
+  };
+}
+
+export async function applyOpenOrderLineAdjustment(
+  tx: DbTx,
+  s: Scope,
+  orderId: string,
+  line: OrderLine,
+  projection: ReturnType<typeof projectOpenOrderLineAdjustment>,
+  {
+    prefix,
+    requestHash,
+    persistNoop,
+  }: {
+    prefix: string;
+    requestHash: string;
+    persistNoop?: "first" | "all";
+  },
+) {
+  if (line.setSnapshot) await enableSetSalesWrites(tx);
+  const components = fulfilmentPositions(line, projection.released);
+  const stockWrites =
+    projection.released || persistNoop === "all"
+      ? components
+      : persistNoop === "first"
+        ? components.slice(0, 1)
+        : [];
+  for (const component of stockWrites) {
+    await applyStockDelta(tx, s, {
+      itemId: component.itemId,
+      externalKey: prefix + component.key,
+      requestHash,
+      kind: "cancellation",
+      delta: 0,
+      reservedDelta: -component.quantity,
+      reason: orderId,
+    });
+  }
+  await tx.financeSaleLine.update({
+    where: { id: line.id },
+    data: {
+      ...(compareSalesQuantities(projection.quantity, line.quantity) !== 0 && {
+        quantity: salesQuantityDecimal(projection.quantity),
+      }),
+      ...(projection.unitNet !== line.unitNet && {
+        unitNet: projection.unitNet,
+      }),
+      reserved: salesQuantityDecimal(projection.reserved),
+      canceled: salesQuantityDecimal(projection.canceled),
+    },
+  });
+}
+
 const cancellationInput = z
   .union([
     z.strictObject({ lineId: z.uuid().optional() }),
     z.strictObject({
       lineId: z.uuid(),
-      quantity: qty,
+      quantity: wholeQty,
       expectedCanceled: z.int().min(0).max(1_000_000),
       externalKey: key,
     }),
@@ -1036,6 +1957,7 @@ export async function cancelRemainder(
   const partial = i && "quantity" in i ? i : null;
   const lineId = i?.lineId?.toLowerCase();
   const order = await orderView(tx, s, orderId);
+  if (order.noChargeReplacement) fail("SALES_REPLACEMENT_ORDER_IMMUTABLE");
   const requestHash = hash(partial ? { orderId, ...partial } : { orderId });
   const prefix = partial
     ? `cancel-partial:${hash(partial.externalKey)}:`
@@ -1047,51 +1969,38 @@ export async function cancelRemainder(
   const selected = lineId
     ? [found(order.lines.find(({ id }) => id === lineId) ?? null)]
     : order.lines;
-  let remaining = order.lines.reduce((sum, line) => sum + line.outstanding, 0);
-  if (selected.some(({ setSnapshot }) => setSnapshot))
-    await enableSetSalesWrites(tx);
+  let pendingLines = order.lines.filter(
+    ({ outstanding }) => compareSalesQuantities(outstanding, 0) > 0,
+  ).length;
   for (const line of selected) {
     if (partial) {
       if (!line.setSnapshot) fail("SET_CANCELLATION_REQUIRED");
-      if (line.canceled !== partial.expectedCanceled)
+      if (compareSalesQuantities(line.canceled, partial.expectedCanceled) !== 0)
         fail("SET_CANCELLATION_CHANGED");
-      if (partial.quantity > line.outstanding)
+      if (compareSalesQuantities(partial.quantity, line.outstanding) > 0)
         fail("SET_CANCELLATION_EXCEEDS_OUTSTANDING");
     }
     const canceled = partial?.quantity ?? line.outstanding;
     if (!canceled) continue;
-    const released = Math.max(0, line.reserved - (line.outstanding - canceled));
-    const components = fulfilmentPositions(line, released);
-    // Persist the replay identity even when canceling an unreserved set.
-    for (const component of partial && !released
-      ? components.slice(0, 1)
-      : components) {
-      await applyStockDelta(tx, s, {
-        itemId: component.itemId,
-        externalKey: prefix + component.key,
-        requestHash,
-        kind: "cancellation",
-        delta: 0,
-        reservedDelta: -component.quantity,
-        reason: orderId,
-      });
-    }
-    await tx.financeSaleLine.update({
-      where: { id: line.id },
-      data: {
-        reserved: { decrement: released },
-        canceled: { increment: canceled },
-      },
+    const projected = projectOpenOrderLineAdjustment(line, {
+      cancelQuantity: canceled,
     });
-    remaining -= canceled;
+    await applyOpenOrderLineAdjustment(tx, s, orderId, line, projected, {
+      prefix,
+      requestHash,
+      // Preserve the legacy stock-ledger replay marker for an unreserved set.
+      persistNoop: partial ? "first" : "all",
+    });
+    if (compareSalesQuantities(projected.outstanding, 0) === 0)
+      pendingLines -= 1;
     if (partial)
       await audit(tx, s, "sales.bundle.quantity_cancelled", line.id, {
         orderId,
         canceled,
-        released,
+        released: projected.released,
       });
   }
-  if (!remaining) {
+  if (!pendingLines) {
     await tx.financeSaleOrder.update({
       where: { id: orderId },
       data: { status: "closed" },
@@ -1099,6 +2008,32 @@ export async function cancelRemainder(
   }
   return orderView(tx, s, orderId);
 }
+/** Finance posts monetary rows. The frozen Sales document retains every line. */
+function hasBillableAmount(
+  line: { amount: string; tax: string },
+  currency: string,
+) {
+  return (
+    parseAmount(line.amount, currency) + parseAmount(line.tax, currency) > 0n
+  );
+}
+
+export async function nextSalesInvoiceNumber(
+  tx: DbTx,
+  s: Scope,
+  issueDate: string,
+) {
+  const prefix = `INV-${issueDate.slice(0, 4)}-`;
+  const count = await tx.financeIssuedInvoice.count({
+    where: {
+      workspaceId: s.workspaceId,
+      projectId: s.projectId,
+      number: { startsWith: prefix },
+    },
+  });
+  return prefix + String(count + 1).padStart(6, "0");
+}
+
 export async function issueDelivery(
   tx: DbTx,
   s: Scope,
@@ -1116,8 +2051,9 @@ export async function issueDelivery(
     .strict()
     .parse(raw);
   if (i.dueDate && i.dueDate < i.issueDate) fail("DUE_DATE_INVALID");
+  const tenant = { workspaceId: s.workspaceId, projectId: s.projectId };
   const previous = await tx.financeIssuedInvoice.findFirst({
-    where: { projectId: s.projectId, deliveryId },
+    where: { ...tenant, deliveryId },
   });
   if (previous) {
     const snap = previous.snapshot as {
@@ -1133,26 +2069,48 @@ export async function issueDelivery(
         : snap.dueDate !== i.dueDate)
     )
       fail("RETRY_CONFLICT");
+    await publishRepresentativeInvoiceEvent(tx, s, "invoice_issued", previous.id);
     return issuedView(tx, s, previous.id);
   }
   const delivery = found(
     await tx.financeDelivery.findFirst({
-      where: { projectId: s.projectId, id: deliveryId },
+      where: { ...tenant, id: deliveryId },
     }),
   );
+  if (
+    await tx.salesInvoiceAllocation.findFirst({
+      where: { ...tenant, deliveryId },
+      select: { id: true },
+    })
+  )
+    throw new DomainError("DELIVERY_INVOICE_ALLOCATION_CONFLICT", 409);
+  // The legacy issuer has one commercial source. Combined deliveries need
+  // explicit invoice allocations before this path can number or post them.
+  if (
+    await tx.salesDeliverySource.findFirst({
+      where: { workspaceId: s.workspaceId, projectId: s.projectId, deliveryId },
+      select: { orderId: true },
+    })
+  )
+    fail("CONSOLIDATED_DELIVERY_REQUIRES_INVOICE_ALLOCATION");
+  await assertNoLegacyInvoiceAdvance(tx, s, [delivery.orderId]);
   const order = await orderView(tx, s, delivery.orderId);
-  const offer = found(
-    await tx.financeSaleOffer.findFirst({
-      where: { projectId: s.projectId, id: order.offerId },
-    }),
+  if (order.noChargeReplacement) fail("SALES_REPLACEMENT_NOT_INVOICEABLE");
+  if (order.immediateSale)
+    throw new DomainError("SALES_IMMEDIATE_SALE_INVOICE_REQUIRED", 409);
+  const source = await readOrderSource(
+    tx,
+    s,
+    order.id,
+    delivery.orderRevision ?? null,
   );
-  const company = await companyReference(tx, s, offer.companyId);
+  const company = await companyReference(tx, s, source.companyId);
   const issuer = found(
     await tx.financeIssuerRelease.findFirst({
       where: { projectId: s.projectId, id: i.issuerReleaseId },
     }),
   );
-  const original = offerSnapshot.parse(offer.snapshot);
+  const original = offerSnapshot.parse(source.snapshot);
   const term = original.paymentConditions?.term;
   const dueDate =
     i.dueDate ??
@@ -1171,21 +2129,36 @@ export async function issueDelivery(
     fail("PAYMENT_DISCOUNT_AFTER_DUE");
   const lines = positions.parse(delivery.lines).map((p) => {
     const l = order.lines.find((l) => l.id === p.lineId.toLowerCase())!;
-    const net = parseAmount(l.unitNet, original.currency) * BigInt(p.quantity);
-    const rate = (l.taxBasisPoints / 10000).toFixed(4);
-    const tax = convert(net, rate, CURRENCY_DECIMALS[original.currency]);
+    const net = salesLineNet(
+      original.currency,
+      parseAmount(l.unitNet, original.currency),
+      p.quantity,
+    );
+    const unit = storedSalesUnitSnapshot(l);
+    const unitSnapshot = unit
+      ? {
+          ...unit,
+          baseQuantity:
+            unit.baseQuantity === null
+              ? null
+              : shipmentLineQuantity(l, p.quantity),
+        }
+      : undefined;
+    const tax = salesLineTax(net, l.taxBasisPoints, original.currency);
     // A prior binary may have converted an offer after a code rollback. Its
     // immutable offer still carries the original document text at this position.
-    const source = original.lines[l.position];
-    const articleName = l.articleName ?? source?.articleName;
+    const originalLine =
+      original.lines[source.lineIds?.indexOf(l.id) ?? l.position];
+    const articleName = l.articleName ?? originalLine?.articleName;
     const salesDescription = l.articleName
       ? l.salesDescription
-      : source?.salesDescription;
+      : originalLine?.salesDescription;
     return {
       lineId: l.id,
       description: l.description,
       ...(articleName ? { articleName, salesDescription } : {}),
       quantity: p.quantity,
+      ...(unitSnapshot && { unitSnapshot, unitCode: unitSnapshot.unitCode }),
       unitNet: l.unitNet,
       taxBasisPoints: l.taxBasisPoints,
       amount: formatMicros(net, original.currency),
@@ -1194,7 +2167,7 @@ export async function issueDelivery(
       allocation: [],
     };
   });
-  const number = `INV-${i.issueDate.slice(0, 4)}-${String(1 + (await tx.financeIssuedInvoice.count({ where: { projectId: s.projectId, number: { startsWith: `INV-${i.issueDate.slice(0, 4)}-` } } }))).padStart(6, "0")}`;
+  const number = await nextSalesInvoiceNumber(tx, s, i.issueDate);
   const issuedId = randomUUID();
   const bookingInput = {
     kind: "invoice" as const,
@@ -1204,17 +2177,21 @@ export async function issueDelivery(
     currency: original.currency,
     issueDate: i.issueDate,
     dueDate,
-    lines: lines.map(
-      ({
-        lineId,
-        quantity,
-        unitNet,
-        taxBasisPoints,
-        articleName,
-        salesDescription,
-        ...l
-      }) => l,
-    ),
+    lines: lines
+      .filter((line) => hasBillableAmount(line, original.currency))
+      .map(
+        ({
+          lineId,
+          quantity,
+          unitCode,
+          unitSnapshot,
+          unitNet,
+          taxBasisPoints,
+          articleName,
+          salesDescription,
+          ...l
+        }) => l,
+      ),
   };
   const total = lines.reduce(
     (a, l) =>
@@ -1224,24 +2201,27 @@ export async function issueDelivery(
     0n,
   );
   const booking =
-    (await canPostIssuedDocument(tx, s)) && lines.every((l) => l.categoryId)
+    bookingInput.lines.length &&
+    bookingInput.lines.every((line) => line.categoryId) &&
+    (await canPostIssuedDocument(tx, s))
       ? await postIssuedDocument(tx, s, {
           sourceModule: "sales",
           sourceDocumentId: issuedId,
           document: bookingInput,
         })
       : null;
-  const installments = term?.installments
-    ? paymentInstallmentSchedule(
-        i.issueDate,
-        total,
-        CURRENCY_DECIMALS[original.currency],
-        term.installments,
-      ).map(({ dueOn, amountMicros }) => ({
-        dueOn,
-        amount: formatMicros(amountMicros, original.currency),
-      }))
-    : undefined;
+  const installments =
+    term?.installments && total > 0n
+      ? paymentInstallmentSchedule(
+          i.issueDate,
+          total,
+          CURRENCY_DECIMALS[original.currency],
+          term.installments,
+        ).map(({ dueOn, amountMicros }) => ({
+          dueOn,
+          amount: formatMicros(amountMicros, original.currency),
+        }))
+      : undefined;
   const snapshot = {
     number,
     issuer: issuer.snapshot,
@@ -1264,8 +2244,14 @@ export async function issueDelivery(
         }
       : {}),
     deliveredOn: delivery.deliveredOn.toISOString().slice(0, 10),
-    offerId: offer.id,
-    offerRevision: offer.revision,
+    ...(source.offer && {
+      offerId: source.offer.id,
+      offerRevision: source.offer.revision,
+    }),
+    ...((!source.offer || delivery.orderRevision !== null) && {
+      orderId: order.id,
+      orderRevision: source.orderRevision,
+    }),
     deliveryId,
     lines: lines.map((line) => {
       const articleId = order.lines.find(
@@ -1295,11 +2281,27 @@ export async function issueDelivery(
       sha256: createHash("sha256").update(pdf).digest("hex"),
     },
   });
+  await tx.salesInvoiceAllocation.createMany({
+    data: snapshot.lines.map((line) => ({
+      ...tenant,
+      invoiceId: row.id,
+      invoiceLineId: line.lineId,
+      orderId: order.id,
+      orderLineId: line.lineId,
+      deliveryId,
+      quantity: salesQuantityDecimal(line.quantity),
+      unitCode: line.unitCode ?? null,
+      orderRevision: delivery.orderRevision,
+      amount: line.amount,
+      tax: line.tax,
+    })),
+  });
   await audit(tx, s, "sales.invoice.issued", row.id, {
     deliveryId,
     invoiceId: booking?.invoiceId ?? null,
     issuerReleaseId: issuer.id,
   });
+  await publishRepresentativeInvoiceEvent(tx, s, "invoice_issued", row.id);
   return issuedView(tx, s, row.id);
 }
 export async function issuedView(tx: DbTx, s: Scope, id: string) {
@@ -1310,44 +2312,84 @@ export async function issuedView(tx: DbTx, s: Scope, id: string) {
     }),
   );
   const { pdf, ...view } = row;
+  const snapshot = row.snapshot as { total?: string; currency?: string };
+  const noReceivable =
+    typeof snapshot?.total === "string" &&
+    typeof snapshot.currency === "string" &&
+    parseAmount(snapshot.total, snapshot.currency) === 0n;
   return {
     ...view,
     finance:
       row.invoiceId && (await canPostIssuedDocument(tx, s))
         ? await invoiceDetail(tx, s, row.invoiceId)
         : null,
-    accountingStatus: row.invoiceId ? "posted" : "pending",
+    accountingStatus: row.invoiceId
+      ? "posted"
+      : noReceivable
+        ? "not_required"
+        : "pending",
   };
 }
-export async function salesOverview(tx: DbTx, s: Scope) {
+export async function offerLineCatalog(tx: DbTx, s: Scope) {
   await requireModule(tx, s);
-  const where = { projectId: s.projectId };
-  let catalog: Awaited<ReturnType<typeof offerCatalog>> = {
+  let catalog: Awaited<ReturnType<typeof salesOfferCatalog>> = {
     items: [],
     nonstockArticles: [],
     setArticles: [],
   };
   if (await inventoryActive(tx, s)) {
     try {
-      catalog = await offerCatalog(tx, s);
+      catalog = await salesOfferCatalog(tx, s);
     } catch (error) {
       if (!(error instanceof DomainError) || ![403, 404].includes(error.status))
         throw error;
     }
   }
+  return catalog;
+}
+
+export async function salesOverview(tx: DbTx, s: Scope) {
+  const where = offerScope(s);
+  const catalog = await offerLineCatalog(tx, s);
+  const offers = await tx.financeSaleOffer.findMany({
+    where,
+    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+    take: 100,
+    omit: omittedOfferFields,
+  });
+  const latest = await tx.financeSaleOffer.groupBy({
+    by: ["externalKey"],
+    where: {
+      ...where,
+      externalKey: {
+        in: [...new Set(offers.map(({ externalKey }) => externalKey))],
+      },
+    },
+    _max: { revision: true },
+  });
+  const revisions = new Map(
+    latest.map(({ externalKey, _max }) => [externalKey, _max.revision]),
+  );
+  const asOf = new Date();
   return {
     ...catalog,
     contentLanguages: await offerContentLanguages(tx, s),
-    offers: await tx.financeSaleOffer.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      take: 100,
-      omit: omittedOfferFields,
+    offers: offers.map((offer) => {
+      const current = revisions.get(offer.externalKey) === offer.revision;
+      return {
+        ...offer,
+        status: offerLifecycleStatus(offer, !current, asOf),
+        isCurrentRevision: current,
+      };
     }),
     orders: await Promise.all(
-      (await tx.financeSaleOrder.findMany({ where, take: 100 })).map((o) =>
-        orderView(tx, s, o.id),
-      ),
+      (
+        await tx.financeSaleOrder.findMany({
+          where: { ...where, status: { not: "draft" } },
+          select: { id: true },
+          take: 100,
+        })
+      ).map(({ id }) => orderView(tx, s, id)),
     ),
     drafts: [],
     issuers: await tx.financeIssuerRelease.findMany({
@@ -1356,6 +2398,46 @@ export async function salesOverview(tx: DbTx, s: Scope) {
       take: 20,
     }),
   };
+}
+
+/** Resolve only authorized, immutable source identities for a new handoff.
+ * A posted historical document is replayed earlier without resolving it again. */
+async function invoiceCounterparty(tx: DbTx, s: Scope, invoiceId: string) {
+  const tenant = { workspaceId: s.workspaceId, projectId: s.projectId };
+  const [finding, sources] = await Promise.all([
+    tx.salesInvoiceSourceFinding.findFirst({
+      where: { ...tenant, invoiceId },
+      select: { invoiceId: true },
+    }),
+    tx.salesInvoiceAllocation.findMany({
+      where: { ...tenant, invoiceId },
+      select: { orderId: true, orderRevision: true },
+      distinct: ["orderId", "orderRevision"],
+    }),
+  ]);
+  if (finding || !sources.length)
+    throw new DomainError("INVOICE_SOURCE_UNVERIFIED", 409);
+  await assertNoLegacyInvoiceAdvance(tx, s, sources.map(({ orderId }) => orderId));
+
+  const companies = new Set(
+    await Promise.all(
+      sources.map(
+        async ({ orderId, orderRevision }) =>
+          (await readOrderSource(tx, s, orderId, orderRevision)).companyId,
+      ),
+    ),
+  );
+  const counterparties = new Set(
+    await Promise.all(
+      [...companies].map(
+        async (companyId) =>
+          (await companyReference(tx, s, companyId)).counterpartyId,
+      ),
+    ),
+  );
+  if (counterparties.size !== 1)
+    throw new DomainError("INVOICE_SOURCE_COUNTERPARTY_CONFLICT", 409);
+  return [...counterparties][0]!;
 }
 
 export async function handoffIssuedInvoice(
@@ -1369,30 +2451,19 @@ export async function handoffIssuedInvoice(
     .object({ categories: z.record(z.string(), z.uuid()).default({}) })
     .strict()
     .parse(raw);
+  const tenant = { workspaceId: s.workspaceId, projectId: s.projectId };
   const row = found(
-    await tx.financeIssuedInvoice.findFirst({
-      where: { projectId: s.projectId, id },
-    }),
+    await tx.financeIssuedInvoice.findFirst({ where: { ...tenant, id } }),
   );
   if (row.invoiceId) return issuedView(tx, s, id);
-  const delivery = found(
-    await tx.financeDelivery.findFirst({
-      where: { projectId: s.projectId, id: row.deliveryId },
-    }),
-  );
-  const order = await orderView(tx, s, delivery.orderId);
-  const offer = found(
-    await tx.financeSaleOffer.findFirst({
-      where: { projectId: s.projectId, id: order.offerId },
-    }),
-  );
-  const company = await companyReference(tx, s, offer.companyId);
+  const counterpartyId = await invoiceCounterparty(tx, s, id);
   const snapshot = row.snapshot as {
     currency: string;
     issueDate: string;
     dueDate: string;
     lines: Array<{
-      lineId: string;
+      positionId?: string;
+      lineId?: string;
       description: string;
       amount: string;
       tax: string;
@@ -1402,19 +2473,24 @@ export async function handoffIssuedInvoice(
   const document = {
     kind: "invoice",
     direction: "receivable",
-    counterpartyId: company.counterpartyId,
+    counterpartyId,
     number: row.number,
     currency: snapshot.currency,
     issueDate: snapshot.issueDate,
     dueDate: snapshot.dueDate,
-    lines: snapshot.lines.map((l) => ({
-      description: l.description,
-      amount: l.amount,
-      tax: l.tax,
-      categoryId: l.categoryId ?? input.categories[l.lineId],
-      allocation: [],
-    })),
+    lines: snapshot.lines
+      .filter((line) => hasBillableAmount(line, snapshot.currency))
+      .map((l) => ({
+        description: l.description,
+        amount: l.amount,
+        tax: l.tax,
+        categoryId:
+          l.categoryId ?? input.categories[l.positionId ?? l.lineId ?? ""],
+        allocation: [],
+      })),
   };
+  if (!document.lines.length)
+    throw new DomainError("FINANCE_AMOUNT_INVALID", 422);
   const result = await postIssuedDocument(tx, s, {
     sourceModule: "sales",
     sourceDocumentId: row.id,

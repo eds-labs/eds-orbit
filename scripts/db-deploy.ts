@@ -303,19 +303,41 @@ try {
   await migrator.query('GRANT SELECT,INSERT ON "FinanceDocumentHandoff" TO orbit_app');
   await migrator.query('GRANT UPDATE ("invoiceId") ON "FinanceIssuedInvoice" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT ON "FinancePaymentNotice" TO orbit_app');
+  await migrator.query(
+    'GRANT SELECT,INSERT ON "RepresentativeAssignmentRevision","RepresentativeEventReceipt" TO orbit_app',
+  );
+  await migrator.query('GRANT SELECT,INSERT ON "FinanceRefundIntent","FinanceRefundEvent" TO orbit_app');
+  await migrator.query('GRANT UPDATE (status,"paymentId","externalReference","externalReferenceKey","updatedAt") ON "FinanceRefundIntent" TO orbit_app');
   // EOP #37: bindings/history cannot be deleted or rebound by the app role.
   await migrator.query('GRANT SELECT,INSERT ON "LogisticsDirectFulfillment" TO orbit_app');
   await migrator.query('GRANT UPDATE ("deliveryId","shipmentId","releaseHash","dispatchHash","cancelHash",state,version,quote) ON "LogisticsDirectFulfillment" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT ON "FinanceTrackingEvent","FinanceShipment","FinanceReturnCase","CustomerPortalMember","CustomerPortalGrant" TO orbit_app');
   await migrator.query('GRANT UPDATE ("bookingState","leaseToken","leaseUntil","labelFileId","bookingId","trackingNumber","costMinor","currency",status,"lastEventAt") ON "FinanceShipment" TO orbit_app');
   await migrator.query('GRANT UPDATE (state,"receivedAt") ON "FinanceReturnCase" TO orbit_app');
+  await migrator.query(
+    'GRANT SELECT,INSERT ON "LogisticsReturnLine","LogisticsReturnReceipt","LogisticsReturnReceiptLine","LogisticsReturnDisposition","LogisticsReturnDispositionLine","LogisticsReturnReplacement" TO orbit_app',
+  );
   await migrator.query('GRANT UPDATE ("redeemedAt","userId","revokedAt") ON "CustomerPortalMember" TO orbit_app');
   await migrator.query('GRANT UPDATE ("revokedAt") ON "CustomerPortalGrant" TO orbit_app');
   // EOP #36: append-only snapshots/events; no deletion of pilot history.
   await migrator.query('GRANT SELECT,INSERT ON "FinanceIssuerRelease","FinanceStockMovement","FinanceDelivery","FinanceIssuedInvoice","FinanceSubscriptionPeriod","WorkEquipmentEvent","WorkInstructionRevision" TO orbit_app');
+  await migrator.query('GRANT SELECT,INSERT ON "SalesOrderConfirmation","SalesOrderRevision","SalesDeliverySource" TO orbit_app');
+  await migrator.query('GRANT SELECT,INSERT ON "SalesAdvanceRequest","FinanceAdvanceReceipt","FinanceAdvanceAction", "FinanceAdvanceApplication" TO orbit_app');
+  await migrator.query('GRANT SELECT,INSERT ON "SalesProcessProfileRevision","SalesOrderProcessAssignment" TO orbit_app');
+  await migrator.query('GRANT SELECT,INSERT ON "SalesDiscountApprovalRule" TO orbit_app');
+  await migrator.query('GRANT SELECT,INSERT ON "SalesDeliveryFollowup" TO orbit_app');
+  await migrator.query('GRANT UPDATE ("jobId",attempt,status,"errorCode",draft,"updatedAt") ON "SalesDeliveryFollowup" TO orbit_app');
+  await migrator.query(
+    'GRANT SELECT,INSERT ON "SalesInvoiceAllocation","SalesServiceProof","SalesImmediateSale","SalesInvoiceCorrection" TO orbit_app',
+  );
+  await migrator.query('GRANT SELECT ON "SalesInvoiceSourceFinding" TO orbit_app');
+  await migrator.query('GRANT SELECT,INSERT ON "SalesInvoiceDraft" TO orbit_app');
+  await migrator.query('GRANT UPDATE (version,status,snapshot,"updatedAt","issuedInvoiceId","issueRequestId","issueRequestHash") ON "SalesInvoiceDraft" TO orbit_app');
+  await migrator.query('GRANT SELECT,INSERT ON "FinanceDeliveryBatch" TO orbit_app');
+  await migrator.query('GRANT UPDATE (entries,"updatedAt") ON "FinanceDeliveryBatch" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT,UPDATE ON "FinanceSaleOffer","FinanceStockItem","FinanceSaleOrder","FinanceSaleLine","FinanceContract","FinanceContractRevision","FinanceSubscription","FinanceLicenseSeat","WorkHrGrant","WorkEmployee","WorkAttendance","WorkTimeCorrection","WorkAbsence","WorkEquipment","WorkQualityCheck","WorkQualityMeasure" TO orbit_app');
   await migrator.query('REVOKE UPDATE ON "FinanceSaleOffer", "FinanceContractRevision", "WorkTimeCorrection", "WorkQualityMeasure" FROM orbit_app');
-  await migrator.query('GRANT UPDATE ("acceptedAt","acceptedBy") ON "FinanceSaleOffer" TO orbit_app');
+  await migrator.query('GRANT UPDATE ("acceptedAt","acceptedBy","releasedAt","releasedBy","rejectedAt","rejectedBy") ON "FinanceSaleOffer" TO orbit_app');
   await migrator.query('GRANT UPDATE ("reminderState","remindedAt") ON "FinanceContractRevision" TO orbit_app');
   await migrator.query('GRANT UPDATE (state,"decidedBy","decidedAt") ON "WorkTimeCorrection" TO orbit_app');
   await migrator.query('GRANT UPDATE ("completedAt","completedBy","effectivenessAt","effectivenessBy","effectivenessEvidence") ON "WorkQualityMeasure" TO orbit_app');

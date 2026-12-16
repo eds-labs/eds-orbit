@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.34",
+  "module": "sales",
+  "flag": "ORBIT_STUDIO_SALES_WORKSPACES",
+  "profileFlag": "ORBIT_STUDIO_PROFILES",
+  "views": [
+    {
+      "viewKey": "sales.order.quick",
+      "layoutType": "tabs",
+      "modes": ["view"],
+      "components": ["sales.order.process-status"]
+    },
+    {
+      "viewKey": "sales.order.detail",
+      "layoutType": "tree",
+      "modes": ["view"],
+      "components": ["sales.order.process-status"]
+    },
+    {
+      "viewKey": "sales.cockpit.list",
+      "tableId": "sales.cockpit",
+      "layoutType": "table",
+      "modes": ["view"],
+      "filters": ["kind"],
+      "taskKinds": ["discount_approval"]
+    }
+  ],
+  "bindings": [
+    {
+      "id": "sales.order.process-status",
+      "status": "read-only",
+      "owner": "Sales",
+      "permission": "Scoped sales.read on the order",
+      "source": "The authorized native order projection supplies discount approval state, threshold version, affected lines and any recorded decision reason. It renders in the existing process section."
+    },
+    {
+      "id": "sales.cockpit",
+      "status": "read-only",
+      "owner": "Sales",
+      "permission": "Scoped sales.read and authorized source object",
+      "source": "The native Sales query adds pending discount approvals to the existing task kind and authorized filter, count and paging path. The row opens the source without authorizing or posting it."
+    },
+    {
+      "id": "sales.discount-approval-rule",
+      "status": "protected",
+      "owner": "Sales",
+      "permission": "sales.settings in the project",
+      "source": "The rule is set in the native Sales section of project settings. It versions a single optional manual discount threshold."
+    },
+    {
+      "id": "sales.discount_approval",
+      "status": "protected",
+      "owner": "Sales and ActionRequest",
+      "permission": "sales.write on the source to request, authorized current Sales project owner to decide",
+      "source": "Draft release, direct sale and accepted offer conversion use the native approval path. Both decisions require a reason and bind the reviewed operation. An approval authorizes a separate native commercial action."
+    }
+  ],
+  "compatibility": {
+    "standard": "The existing process component and cockpit columns keep their IDs. The new cockpit task uses the existing task-kind enum and layout filter.",
+    "nativeFallback": "Earlier or customized publications that omit the optional process component retain a native disclosure and the protected approval controls. The default workspaces remain functional with the Studio flag off or designer licensing absent.",
+    "scope": "The Studio placement controls presentation. Rule changes, requests, decisions and commercial mutations use their native APIs."
+  },
+  "tests": [
+    "packages/studio/src/sales-order-record.test.ts",
+    "packages/studio/src/sales-cockpit.test.ts",
+    "apps/web/tests/ap08-discount-approval.spec.ts"
+  ]
+}

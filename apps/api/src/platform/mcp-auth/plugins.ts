@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import {
   AGENTS_SCOPE,
+  SALES_PROPOSE_SCOPE,
+  SALES_READ_SCOPE,
   SEO_READ_SCOPE,
   SEO_RESEARCH_SCOPE,
   SEO_WRITE_SCOPE,
@@ -44,6 +46,8 @@ export const MCP_SCOPES = [
   // orbit:support, explicit and unchecked on the consent screen.
   "orbit:finance.read",
   "orbit:finance.extract",
+  SALES_READ_SCOPE,
+  SALES_PROPOSE_SCOPE,
   // Project management (ADR 0016): explicit and unchecked like the above.
   "orbit:work",
   // The AI project manager's paid requests and coding work orders (ADR 0017).

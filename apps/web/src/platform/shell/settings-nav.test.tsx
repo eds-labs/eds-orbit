@@ -285,6 +285,7 @@ describe("module settings links into the settings center (P5-R6)", () => {
       webmail: "/manage/p/p1/modules/webmail/settings",
       issues: "/manage/p/p1/modules/issues/settings",
       finance: "/manage/p/p1/modules/finance/mailboxes",
+      sales: "/manage/p/p1/modules/sales/process-profiles",
       // Content opens on its websites (ADR 0029, CH1.14f).
       cms: "/manage/p/p1/modules/cms/sites",
     });
@@ -326,8 +327,14 @@ describe("module settings visibility metadata", () => {
     expect(moduleSettingsSection("webmail", webmail.settings!)).toBe("integrations");
   });
   it("preserves readable settings for other enabled modules", () => {
-    for (const module of webRegistry.modules.filter(module => module.id !== "webmail")) {
-      expect(moduleSettingsSection(module.id, module.settings ?? [], { moduleRole: "viewer" })).toBe(moduleSettingsSection(module.id, module.settings ?? []));
+    for (const module of webRegistry.modules) {
+      const readable = (module.settings ?? []).filter(({ access }) => access !== "owner");
+      expect(moduleSettingsSection(module.id, module.settings ?? [], { moduleRole: "viewer" })).toBe(moduleSettingsSection(module.id, readable));
     }
+  });
+  it("keeps native Sales process settings owner-only", () => {
+    const sales = webRegistry.modules.find(({ id }) => id === "sales")!;
+    expect(moduleSettingsSection("sales", sales.settings!, { moduleRole: "owner" })).toBe("sales-process-profiles");
+    expect(moduleSettingsSection("sales", sales.settings!, { moduleRole: "editor", projectRole: "owner" })).toBeUndefined();
   });
 });

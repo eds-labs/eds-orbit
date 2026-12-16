@@ -112,6 +112,7 @@ export function MasterDetailWorkspace({
   locale,
   master,
   masterLabel,
+  masterRef,
   detail,
   detailLabel,
   detailTitle,
@@ -119,11 +120,13 @@ export function MasterDetailWorkspace({
   detailRef,
   detailAttention = null,
   dividerLabel,
+  resizeOnMobile = false,
 }: {
   scope: WorkspacePreferenceScope;
   locale: Locale;
   master: ReactNode;
   masterLabel?: string;
+  masterRef?: Ref<HTMLDivElement>;
   detail: ReactNode;
   detailLabel: string;
   detailTitle?: ReactNode;
@@ -131,6 +134,7 @@ export function MasterDetailWorkspace({
   detailRef?: Ref<HTMLElement>;
   detailAttention?: Attention;
   dividerLabel?: string;
+  resizeOnMobile?: boolean;
 }) {
   const scopeKey = workspacePreferenceKey("pane", scope);
   const [storedPreference, savePreference] = useStoredPreference(scopeKey);
@@ -179,10 +183,12 @@ export function MasterDetailWorkspace({
       ref={workspace}
       className={styles.workspace}
       data-mode={mode}
+      data-mobile-resize={resizeOnMobile || undefined}
       style={{ "--detail-height": `${preference.height}px` } as CSSProperties}
     >
       <div
         className={styles.master}
+        ref={masterRef}
         role={masterLabel ? "region" : undefined}
         aria-label={masterLabel}
         hidden={maximized}
@@ -203,7 +209,7 @@ export function MasterDetailWorkspace({
           expandOnUp
         />
       )}
-      <section ref={detailRef} className={styles.detail} tabIndex={-1} aria-label={detailLabel}>
+      <section ref={detailRef} className={styles.detail} tabIndex={-1} aria-label={detailLabel} hidden={detail == null}>
         <header className={styles.header}>
           <div className={styles.title}>{detailTitle ?? detailLabel}</div>
           {detailActive && (

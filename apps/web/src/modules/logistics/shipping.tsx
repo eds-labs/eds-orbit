@@ -1,7 +1,7 @@
 "use client";
 import { useSearchParams } from "next/navigation";
 import { ErpPageStar } from "@/platform/erp/workspace";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useWorkspace } from "@/components/workspace-context";
 import { Alert, Button, Empty, Loading } from "@/components/ui/primitives";
 import { ApiError, post, useResource } from "@/lib/api";
@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useShell } from "@/platform/shell/shell-context";
 import type { ProductOperationAssessment } from "../../../../../packages/schemas/src/inventory-regulatory";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
+import { AppLink } from "@/platform/ui/app-link";
 import {
   ActionForm,
   formText as t,
@@ -19,6 +20,11 @@ import styles from "@/platform/ui/operations.module.css";
 import { financePath } from "./api";
 import { useFinanceAccess } from "./access";
 import { shippingText } from "./shipping-text";
+import { transportFields, transportFromForm } from "./shipping-transport";
+import { LogisticsReturnsWorkspace } from "./returns-workspace";
+import { ReturnRequestAction } from "./return-request";
+import { returnHref } from "./return-links";
+import type { LogisticsReturnDetail } from "../../../../../packages/schemas/src/logistics-return";
 type Shipment = {
   id: string;
   externalKey: string;
@@ -64,7 +70,27 @@ type BundlePick = {
   }>;
 };
 export function ShippingView() {
-  const view = useSearchParams()?.get("view");
+  const { project, identity } = useWorkspace();
+  const { modules } = useShell();
+  const access = modules.find(({ id }) => id === "logistics")?.access;
+  const search = useSearchParams();
+  if (search?.get("view") === "returns") return <LogisticsReturnsWorkspace />;
+  return (
+    <ShipmentsWorkspace
+      key={`${identity.user.id}:${project.workspaceId}:${project.id}:${access ?? ""}`}
+      view={search?.get("view") ?? null}
+      shipmentId={search?.get("shipment") ?? null}
+    />
+  );
+}
+
+function ShipmentsWorkspace({
+  view,
+  shipmentId,
+}: {
+  view: string | null;
+  shipmentId: string | null;
+}) {
   const { project, locale, canEdit } = useWorkspace(),
     { write } = useFinanceAccess(),
     shell = useShell(),
@@ -84,6 +110,13 @@ export function ShippingView() {
     : null;
   const base = financePath(project.id),
     data = useResource<Shipping>(base + "/shipping");
+  const [createdReturn, setCreatedReturn] =
+    useState<LogisticsReturnDetail | null>(null);
+  const logisticsHref = shell.hrefOf("logistics");
+  useEffect(() => {
+    if (!data.loading && shipmentId)
+      document.getElementById(`shipment-${shipmentId}`)?.focus();
+  }, [data.loading, shipmentId]);
   const act = async (path: string, body: unknown = {}) => {
     try {
       await post(base + path, body);
@@ -140,46 +173,6 @@ export function ShippingView() {
         t(f, prefix + k),
       ]),
     );
-  const customerReturns = (
-    <>
-      {d.returns.map((r) => (
-        <article className="panel work-stack" key={r.id}>
-          <h2>
-            {L("Retoure", "Return")}: {r.externalKey}
-          </h2>
-          <p>{shippingText(r.state, de)}</p>
-          {write && r.state !== "received" && (
-            <ActionForm
-              title={`receive-${r.externalKey}`}
-              submit={L("Wareneingang buchen", "Record receipt")}
-              fields={[
-                {
-                  name: "confirmed",
-                  label: L(
-                    "Die Ware ist tatsächlich eingegangen.",
-                    "The goods have physically arrived.",
-                  ),
-                  type: "checkbox",
-                },
-              ]}
-              onSubmit={() => act(`/returns/${r.id}/receive`)}
-            />
-          )}
-        </article>
-      ))}
-    </>
-  );
-  if (view === "returns")
-    return (
-      <div className={`support-page ${styles.root}`}>
-        <PageHead title={L("Kundenretouren", "Customer returns")} description="">
-          <ErpPageStar />
-        </PageHead>
-        {d.returns.length ? customerReturns : (
-          <Empty title={L("Keine Kundenretouren", "No customer returns")} />
-        )}
-      </div>
-    );
   return (
     <div className={`support-page ${styles.root}`}>
       <PageHead
@@ -195,6 +188,20 @@ export function ShippingView() {
       >
         <ErpPageStar />
       </PageHead>
+      <AppLink className="text-link" href={returnHref(logisticsHref)}>
+        {L("Kundenretouren", "Customer returns")}
+      </AppLink>
+      {createdReturn && (
+        <Alert kind="success">
+          {L("Retoure wurde angemeldet.", "Return requested.")}{" "}
+          <AppLink
+            className="text-link"
+            href={returnHref(logisticsHref, createdReturn.id)}
+          >
+            {L("Retoure öffnen", "Open return")} {createdReturn.reference}
+          </AppLink>
+        </Alert>
+      )}
       {supplierDispatch && (
         <Link className="text-link" href={supplierDispatch}>
           {L("Lieferantenversand", "Supplier dispatch")}
@@ -315,7 +322,7 @@ export function ShippingView() {
       )}
       {d.shipments.map((p) => (
         <article className="panel work-stack" key={p.id}>
-          <h2>
+          <h2 id={`shipment-${p.id}`} tabIndex={-1}>
             {p.bookingState === "supplier_dispatched"
               ? `${L("Lieferantensendung", "Supplier shipment")} · ${p.carrier}`
               : p.externalKey}
@@ -379,173 +386,35 @@ export function ShippingView() {
               onSubmit={() => act(`/shipping/${p.id}/tracking`)}
             />
           )}
-          {write &&
-            p.bookingState === "booked" &&
-            !p.originShipmentId &&
-            !d.returns.some((r) => r.originShipmentId === p.id) && (
-              <details>
-                <summary>{L("Retoure anlegen", "Create return")}</summary>
-                <ActionForm
-                  title={`return-${p.externalKey}`}
-                  submit={L("Retoure speichern", "Save return")}
-                  fields={[
-                    {
-                      name: "reason",
-                      label: L(
-                        "Interner Retourengrund",
-                        "Internal return reason",
-                      ),
-                    },
-                    {
-                      name: "customerMessage",
-                      label: L("Nachricht für den Kunden", "Customer message"),
-                    },
-                    ...transportFields(L),
-                    {
-                      name: "returnCarrier",
-                      required: false,
-                      label: L(
-                        "Rücktransport · Dienstleister",
-                        "Return transport · Carrier",
-                      ),
-                      options: [
-                        {
-                          value: "",
-                          label: L("Noch offen", "Not yet specified"),
-                        },
-                        ...d.carriers.map((carrier) => ({
-                          value: carrier.id,
-                          label: carrier.name,
-                        })),
-                      ],
-                    },
-                    {
-                      name: "returnService",
-                      required: false,
-                      label: L(
-                        "Rücktransport · Service",
-                        "Return transport · Service",
-                      ),
-                    },
-                    {
-                      name: "returnWeight",
-                      type: "number",
-                      min: 1,
-                      required: false,
-                      label: L(
-                        "Rückpaketmasse in g",
-                        "Return parcel weight in g",
-                      ),
-                    },
-                    {
-                      name: "returnLength",
-                      type: "number",
-                      min: 1,
-                      required: false,
-                      label: L(
-                        "Rückpaketlänge in mm",
-                        "Return parcel length in mm",
-                      ),
-                    },
-                    {
-                      name: "returnWidth",
-                      type: "number",
-                      min: 1,
-                      required: false,
-                      label: L(
-                        "Rückpaketbreite in mm",
-                        "Return parcel width in mm",
-                      ),
-                    },
-                    {
-                      name: "returnHeight",
-                      type: "number",
-                      min: 1,
-                      required: false,
-                      label: L(
-                        "Rückpakethöhe in mm",
-                        "Return parcel height in mm",
-                      ),
-                    },
-                  ]}
-                  onSubmit={(f, key) => {
-                    const transport = transportFromForm(f);
-                    return act(`/shipping/${p.id}/returns`, {
-                      externalKey: key,
-                      reason: t(f, "reason"),
-                      customerMessage: t(f, "customerMessage"),
-                      ...(transport
-                        ? {
-                            returnTransport: {
-                              ...transport,
-                              carrier: t(f, "returnCarrier"),
-                              service: t(f, "returnService"),
-                              weightGrams: n(f, "returnWeight"),
-                              lengthMm: n(f, "returnLength"),
-                              widthMm: n(f, "returnWidth"),
-                              heightMm: n(f, "returnHeight"),
-                            },
-                          }
-                        : {}),
-                    });
-                  }}
-                />
-              </details>
-            )}
+          {d.returns
+            .filter((record) => record.originShipmentId === p.id)
+            .map((record) => (
+              <AppLink
+                key={record.id}
+                className="text-link [overflow-wrap:anywhere]"
+                href={returnHref(logisticsHref, record.id)}
+              >
+                {L("Retoure", "Return")} {record.externalKey}
+              </AppLink>
+            ))}
+          {write && p.bookingState === "booked" && !p.originShipmentId && (
+            <ReturnRequestAction
+              shipmentId={p.id}
+              reference={p.externalKey}
+              carriers={d.carriers}
+              onCreated={(record) => {
+                setCreatedReturn(record);
+                data.refresh();
+              }}
+            />
+          )}
         </article>
       ))}
-      {view !== "shipments" && customerReturns}
     </div>
   );
 }
 
 type Localize = (de: string, en: string) => string;
-
-function transportFields(L: Localize): ActionField[] {
-  return [
-    {
-      name: "transportMode",
-      required: false,
-      label: L("Verkehrsträger", "Transport mode"),
-      options: [
-        { value: "", label: L("Noch offen", "Not yet specified") },
-        { value: "road", label: L("Straße", "Road") },
-        { value: "rail", label: L("Schiene", "Rail") },
-        { value: "air", label: L("Luft", "Air") },
-        { value: "sea", label: L("See", "Sea") },
-        {
-          value: "inland_waterway",
-          label: L("Binnenwasserstraße", "Inland waterways"),
-        },
-      ],
-    },
-    {
-      name: "transportPackaging",
-      required: false,
-      label: L("Verpackung", "Packaging"),
-    },
-    {
-      name: "transportCondition",
-      required: false,
-      label: L("Zustand", "Condition"),
-      options: [
-        { value: "", label: L("Noch offen", "Not yet specified") },
-        { value: "normal", label: L("Unbeschädigt", "Undamaged") },
-        { value: "damaged", label: L("Beschädigt", "Damaged") },
-        { value: "defective", label: L("Defekt", "Defective") },
-      ],
-    },
-  ];
-}
-
-function transportFromForm(form: FormData) {
-  const mode = t(form, "transportMode");
-  const packaging = t(form, "transportPackaging");
-  const condition = t(form, "transportCondition");
-  return mode || packaging || condition
-    ? { mode, packaging, condition }
-    : undefined;
-}
 
 function ShipmentOperationPreview({
   path,

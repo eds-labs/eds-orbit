@@ -7,6 +7,8 @@ import { inventoryModule } from "./inventory/manifest.ts";
 import { inventoryContributions } from "./inventory/contributions.ts";
 import { purchasingModule } from "./purchasing/manifest.ts";
 import { purchasingContributions } from "./purchasing/contributions.ts";
+import { representativesModule } from "./representatives/manifest.ts";
+import { representativesContributions } from "./representatives/contributions.ts";
 import { logisticsModule } from "./logistics/manifest.ts";
 import { logisticsContributions } from "./logistics/contributions.ts";
 import { directFulfillmentRoutes } from "./logistics/direct-fulfillment-routes.ts";
@@ -63,6 +65,18 @@ import type { StudioViewRegistration } from "../platform/studio/access.ts";
 import { registerStudioDashboardRoutes } from "../platform/studio/dashboard-routes.ts";
 import { registerStudioRoutes } from "../platform/studio/routes.ts";
 import { registerStudioTableRoutes, type StudioTableRegistration } from "../platform/studio/table-routes.ts";
+import { salesOfferDetailStudioView, salesOfferQuickStudioView } from "../../../../packages/studio/src/sales-offer-editor.ts";
+import { salesOfferListTable } from "../../../../packages/studio/src/sales-offer-list.ts";
+import { salesOrderListTable } from "../../../../packages/studio/src/sales-order-list.ts";
+import { salesBacklogTable } from "../../../../packages/studio/src/sales-backlog.ts";
+import { salesCockpitTable } from "../../../../packages/studio/src/sales-cockpit.ts";
+import { salesInvoiceDetailStudioView, salesInvoiceListTable, salesInvoiceQuickStudioView } from "../../../../packages/studio/src/sales-invoices.ts";
+import { salesDeliveryDetailStudioView, salesDeliveryListTable, salesDeliveryQuickStudioView } from "../../../../packages/studio/src/sales-deliveries.ts";
+import { salesOrderConfirmationStudioView, salesOrderConfirmationTable } from "../../../../packages/studio/src/sales-order-confirmation.ts";
+import {
+  salesOrderDetailStudioView,
+  salesOrderQuickStudioView,
+} from "../../../../packages/studio/src/sales-order-record.ts";
 import { partnerChildStudioTables, partnerListTable, studioTableDefinitions } from "../../../../packages/studio/src/table-references.ts";
 import { advancedArticleStudioView, articleStudioView } from "../../../../packages/studio/src/inventory.ts";
 import { fullArticleStudioView } from "../../../../packages/studio/src/inventory-full.ts";
@@ -80,8 +94,15 @@ import {
   supplierQuickStudioView,
   supplierStudioTables,
 } from "../../../../packages/studio/src/purchasing-supplier.ts";
+import {
+  logisticsReturnDetailStudioView,
+  logisticsReturnListTable,
+  logisticsReturnQuickStudioView,
+} from "../../../../packages/studio/src/logistics-returns.ts";
+import { READ as logisticsRead, WRITE as logisticsWrite } from "./logistics/permissions.ts";
 import { READ as purchasingRead, WRITE as purchasingWrite } from "./purchasing/permissions.ts";
-import { READ as salesRead, WRITE as salesWrite } from "./sales/permissions.ts";
+import { READ as salesRead, WRITE as salesWrite, SETTINGS as salesSettings } from "./sales/permissions.ts";
+import { salesRecurringOrdersStudioView } from "../../../../packages/studio/src/sales-recurring-orders.ts";
 import { partnerContactStudioView } from "../../../../packages/studio/src/crm.ts";
 import { quickArticleStudioView } from "../../../../packages/studio/src/inventory-quick.ts";
 import { quickPartnerStudioView } from "../../../../packages/studio/src/crm-quick.ts";
@@ -97,6 +118,7 @@ const implementations: readonly ServerModule[] = [
   salesModule,
   inventoryModule,
   purchasingModule,
+  representativesModule,
   logisticsModule,
   contractsModule,
   customer_portalModule,
@@ -164,6 +186,8 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
     ORBIT_STUDIO_PARTNER,
     ORBIT_STUDIO_PARTNER_FULL,
     ORBIT_STUDIO_CUSTOMERS,
+    ORBIT_STUDIO_SALES_WORKSPACES,
+    ORBIT_STUDIO_RETURNS,
     ORBIT_STUDIO_SUPPLIERS,
     ORBIT_STUDIO_TABLES,
     ORBIT_STUDIO_QUICK_EDIT,
@@ -194,6 +218,26 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
           { view: customerQuickStudioView, runtimeRead: salesRead, runtimeWrite: salesWrite },
         ]
       : []),
+    ...(ORBIT_STUDIO_SALES_WORKSPACES === "true"
+      ? [
+          { view: salesOrderQuickStudioView, runtimeRead: salesRead, runtimeWrite: salesWrite },
+          { view: salesOrderDetailStudioView, runtimeRead: salesRead, runtimeWrite: salesWrite },
+          { view: salesOfferDetailStudioView, runtimeRead: salesRead, runtimeWrite: salesWrite },
+          { view: salesOfferQuickStudioView, runtimeRead: salesRead, runtimeWrite: salesWrite },
+          { view: salesOrderConfirmationStudioView, runtimeRead: salesRead, runtimeWrite: salesWrite },
+          { view: salesDeliveryQuickStudioView, runtimeRead: salesRead, runtimeWrite: salesWrite },
+          { view: salesDeliveryDetailStudioView, runtimeRead: salesRead, runtimeWrite: salesWrite },
+          { view: salesInvoiceQuickStudioView, runtimeRead: salesRead, runtimeWrite: salesWrite },
+          { view: salesInvoiceDetailStudioView, runtimeRead: salesRead, runtimeWrite: salesWrite },
+          { view: salesRecurringOrdersStudioView, runtimeRead: salesSettings, runtimeWrite: salesSettings },
+        ]
+      : []),
+    ...(ORBIT_STUDIO_RETURNS === "true"
+      ? [
+          { view: logisticsReturnQuickStudioView, runtimeRead: logisticsRead, runtimeWrite: logisticsWrite },
+          { view: logisticsReturnDetailStudioView, runtimeRead: logisticsRead, runtimeWrite: logisticsWrite },
+        ]
+      : []),
     ...(ORBIT_STUDIO_SUPPLIERS === "true"
       ? [
           { view: supplierDetailStudioView, runtimeRead: purchasingRead, runtimeWrite: purchasingWrite },
@@ -218,6 +262,17 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
     partnerQuickEditStudioView.key,
     customerDetailStudioView.key,
     customerQuickStudioView.key,
+    salesOrderQuickStudioView.key,
+    salesOrderDetailStudioView.key,
+    salesOfferDetailStudioView.key,
+    salesOfferQuickStudioView.key,
+    salesOrderConfirmationStudioView.key,
+    salesDeliveryQuickStudioView.key,
+    salesDeliveryDetailStudioView.key,
+    salesInvoiceQuickStudioView.key,
+    salesInvoiceDetailStudioView.key,
+    logisticsReturnQuickStudioView.key,
+    logisticsReturnDetailStudioView.key,
     supplierDetailStudioView.key,
     supplierQuickStudioView.key,
   ]);
@@ -225,6 +280,17 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
   const supplierTables = new Set(supplierStudioTables);
   const tables: StudioTableRegistration[] = studioTableDefinitions.filter((definition) => {
     if (supplierTables.has(definition)) return ORBIT_STUDIO_SUPPLIERS === "true";
+    if (
+      definition === salesOrderListTable ||
+      definition === salesOfferListTable ||
+      definition === salesOrderConfirmationTable ||
+      definition === salesDeliveryListTable ||
+      definition === salesBacklogTable ||
+      definition === salesCockpitTable ||
+      definition === salesInvoiceListTable
+    )
+      return ORBIT_STUDIO_SALES_WORKSPACES === "true";
+    if (definition === logisticsReturnListTable) return ORBIT_STUDIO_RETURNS === "true";
     if (definition === customerListTable) return ORBIT_STUDIO_CUSTOMERS === "true";
     if (childTables.has(definition)) return ORBIT_STUDIO_PARTNER_FULL === "true";
     return ORBIT_STUDIO_TABLES === "true" ||
@@ -258,6 +324,7 @@ export function registerModules(): ValidatedRegistry {
     "sales": salesContributions,
     "inventory": inventoryContributions,
     "purchasing": purchasingContributions,
+    representatives: representativesContributions,
     "logistics": logisticsContributions,
     "contracts": contractsContributions,
     "customer-portal": customer_portalContributions,

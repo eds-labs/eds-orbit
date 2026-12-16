@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.32",
+  "module": "sales",
+  "flag": "ORBIT_STUDIO_CUSTOMERS",
+  "profileFlag": "ORBIT_STUDIO_PROFILES",
+  "views": [
+    {
+      "viewKey": "sales.customer.quick",
+      "layoutType": "tabs",
+      "components": ["sales.customer.sales-history", "sales.customer.sales-metrics"]
+    },
+    {
+      "viewKey": "sales.customer.detail",
+      "layoutType": "tree",
+      "components": ["sales.customer.sales-history", "sales.customer.sales-metrics"]
+    }
+  ],
+  "bindings": [
+    {
+      "id": "sales.customer.sales-history",
+      "status": "read-only",
+      "owner": "Sales",
+      "permission": "sales.read; corrections and payment details independently require finance.read",
+      "source": "Existing partner history projects authorized offers, orders, deliveries, invoices and commercial corrections. Kind, reference or retained public position, document date and pagination are native table controls. The compound table keeps its existing placement ID and owns its document row IDs and links."
+    },
+    {
+      "id": "sales.customer.sales-metrics",
+      "status": "read-only",
+      "owner": "Sales and Finance",
+      "permission": "sales.read; booked turnover and open receivables independently require finance.read",
+      "source": "Released commercial order value and Finance posted net revenue and gross open receivables are independent per-currency projections."
+    },
+    {
+      "id": "sales.customer.shared-contacts",
+      "status": "dependency",
+      "owner": "CRM",
+      "permission": "crm.read",
+      "source": "The existing CRM contact component and native business partner link open independently authorized CRM records."
+    },
+    {
+      "id": "customerSalesDocumentOpeners",
+      "status": "protected",
+      "owner": "Sales and Finance",
+      "permission": "Current source and target permission; creation also requires sales.write",
+      "source": "History and Order Quick use the native Sales record routes. Offers and order drafts open in their existing editors with the customer selected. Layout does not initiate a business write."
+    },
+    {
+      "id": "sales.order.quick",
+      "status": "native",
+      "owner": "Sales",
+      "permission": "sales.read",
+      "source": "The customer history renders the existing Sales Order Quick with its normal Studio resolver and native fallback."
+    }
+  ],
+  "compatibility": {
+    "registry": "The existing sales.customer.list, sales.customers, form component IDs and preferences are preserved. The history table has no separate layout preference because it is a single compound component.",
+    "fallback": "Native quick and detail expose the same authorized customer projections. Existing published layouts keep their configured placements. Studio metrics appear where placed and follow access and conditional visibility rules."
+  },
+  "unchangedViews": [
+    {
+      "viewKeys": ["sales.customer.list", "sales.order.quick", "sales.order.detail"],
+      "reason": "Existing list, table preferences and order layout definitions are reused. The order record adds a return link for customer-origin navigation."
+    }
+  ],
+  "tests": [
+    "packages/studio/src/sales-customer.test.ts",
+    "apps/api/tests/orbit-studio-partner-masters.integration.test.ts",
+    "apps/web/tests/ap08-customer-sales.spec.ts"
+  ]
+}

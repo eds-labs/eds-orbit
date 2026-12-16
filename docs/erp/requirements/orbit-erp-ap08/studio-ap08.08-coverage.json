@@ -1,0 +1,131 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.08",
+  "module": "sales",
+  "flag": "ORBIT_STUDIO_SALES_WORKSPACES",
+  "views": [
+    {
+      "viewKey": "sales.offer.list",
+      "tableId": "sales.offers",
+      "schemaVersion": 1,
+      "permission": "sales.read",
+      "columns": [
+        "reference",
+        "customerName",
+        "revision",
+        "status",
+        "validThrough",
+        "updatedAt"
+      ],
+      "filters": ["q", "status"],
+      "sorts": [
+        "reference",
+        "customerName",
+        "revision",
+        "status",
+        "validThrough",
+        "updatedAt"
+      ],
+      "pagination": "server",
+      "status": "native"
+    },
+    {
+      "viewKey": "sales.offer.detail",
+      "modes": ["create", "edit", "view"],
+      "layoutVersion": 2,
+      "standardLayout": "Native form for new drafts and full record navigation for reading",
+      "components": [
+        "sales.offer.overview",
+        "sales.offer.positions",
+        "sales.offer.summary-totals",
+        "sales.offer.revisions",
+        "sales.offer.line-editor",
+        "sales.offer.totals"
+      ]
+    },
+    {
+      "viewKey": "sales.offer.quick",
+      "modes": ["view", "edit"],
+      "layoutVersion": 2,
+      "standardLayout": "Tabbed quick view with native offer editor",
+      "components": [
+        "sales.offer.overview",
+        "sales.offer.positions",
+        "sales.offer.summary-totals",
+        "sales.offer.revisions",
+        "sales.offer.line-editor",
+        "sales.offer.totals"
+      ]
+    }
+  ],
+  "bindings": [
+    {
+      "id": "recordIdentity",
+      "status": "read-only",
+      "fields": [
+        "sales.offer.reference",
+        "sales.offer.customerName",
+        "sales.offer.revision",
+        "sales.offer.status",
+        "sales.offer.currency"
+      ],
+      "source": "Saved revision and authoritative Sales lifecycle projection."
+    },
+    {
+      "id": "validThrough",
+      "status": "editable",
+      "fields": ["sales.offer.validThrough"],
+      "source": "An optional native date input in the editor and a saved date in View mode."
+    },
+    {
+      "id": "partyAddressesAndConditions",
+      "status": "native",
+      "source": "Required recipient, business type, currency, address selections and payment terms remain in the native draft header. The read overview uses stored document details and established snapshot semantics."
+    },
+    {
+      "id": "revisionHistoryAndTotals",
+      "status": "read-only",
+      "source": "Selected revision, historical links, frozen positions, stored quantities, prices and authoritative totals come from scoped Sales reads."
+    },
+    {
+      "id": "save",
+      "status": "protected",
+      "source": "The original Sales editor owns the project-scoped, explicitly saved and versioned draft. The native transition guard protects draft state and focuses validation feedback."
+    },
+    {
+      "id": "release",
+      "status": "protected",
+      "source": "The native Sales action checks the owning project, rights and current revision and records a local release."
+    },
+    {
+      "id": "accept",
+      "status": "protected",
+      "source": "Sales verifies revision eligibility and records acceptance. A Studio profile or designer example gives no action rights."
+    },
+    {
+      "id": "reject",
+      "status": "protected",
+      "source": "Rejection is a separate native business transition."
+    },
+    {
+      "id": "createOrder",
+      "status": "protected",
+      "source": "The native Sales conversion receives the exact accepted revision and replays its linked order."
+    },
+    {
+      "id": "catalogAndPriceCalculation",
+      "status": "dependency",
+      "source": "Existing authorized Sales, Inventory and AP03 price and quantity projections remain authoritative."
+    }
+  ],
+  "compatibility": {
+    "existingOfferEditor": "The original detail view key, component IDs and flat editor publications remain valid. A historical editor-only publication falls back to the standard read record in View mode.",
+    "nativeAndProfiles": "Flag-off and unavailable designer use the owning Sales workspace. Table preferences and quick/detail profiles resolve through the existing Studio scope and licensing gates."
+  },
+  "tests": [
+    "packages/studio/src/sales-document-editor.test.ts",
+    "packages/studio/src/sales-offer-workspace.test.ts",
+    "apps/api/tests/orbit-studio.integration.test.ts",
+    "apps/web/tests/ap08-offer-lifecycle.spec.ts"
+  ]
+}

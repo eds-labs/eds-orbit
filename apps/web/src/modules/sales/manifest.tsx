@@ -3,6 +3,14 @@ import type { WebModule } from "@/platform/shell/types";
 import { SalesView } from "./sales";
 import { SalesRecordView } from "./sales-record";
 import { CustomerWorkspace } from "./customer-workspace";
+import { SalesOrdersView } from "./order-workspace";
+import { SalesOffersView } from "./offer-workspace";
+import { SalesDeliveriesView } from "./delivery-workspace";
+import { SalesBacklogView } from "./backlog-workspace";
+import { SalesInvoicesView } from "./invoice-workspace";
+import { salesActionRequests } from "./action-requests";
+import { salesProcessSettings } from "./process-settings";
+import { salesDiscountApprovalSettings } from "./discount-approval-settings";
 export const salesWeb: WebModule = {
   id: "sales",
   optIn: true,
@@ -10,6 +18,8 @@ export const salesWeb: WebModule = {
   displayName: { en: "Sales", de: "Vertrieb" },
   description: { en: "Sales", de: "Vertrieb" },
   groupOrder: 42,
+  actionRequests: salesActionRequests,
+  settings: [...salesProcessSettings, salesDiscountApprovalSettings],
   views: [
     {
       key: "sales",
@@ -17,6 +27,41 @@ export const salesWeb: WebModule = {
       component: SalesView,
       legacyPaths: ["/finance/sales"],
       nav: { label: { en: "Sales", de: "Vertrieb" }, icon: Receipt, order: 0 },
+    },
+    {
+      key: "sales-offers",
+      path: "offers",
+      component: SalesOffersView,
+      navKey: "sales",
+      title: { en: "Offers", de: "Angebote" },
+    },
+    {
+      key: "sales-orders",
+      path: "orders",
+      component: SalesOrdersView,
+      navKey: "sales",
+      title: { en: "Orders", de: "Aufträge" },
+    },
+    {
+      key: "sales-deliveries",
+      path: "deliveries",
+      component: SalesDeliveriesView,
+      navKey: "sales",
+      title: { en: "Delivery notes", de: "Lieferscheine" },
+    },
+    {
+      key: "sales-invoices",
+      path: "invoices",
+      component: SalesInvoicesView,
+      navKey: "sales",
+      title: { en: "Invoices", de: "Rechnungen" },
+    },
+    {
+      key: "sales-backlog",
+      path: "backlog",
+      component: SalesBacklogView,
+      navKey: "sales",
+      title: { en: "Backlog", de: "Rückstände" },
     },
     {
       key: "sales-record",

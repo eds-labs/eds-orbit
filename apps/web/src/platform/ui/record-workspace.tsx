@@ -66,8 +66,9 @@ export type TableView<Id extends string> = {
 };
 
 export type TablePresentation<Id extends string> = {
-  id: string;
+  id?: string;
   className?: string;
+  stackOnMobile?: boolean;
   sortColumns: readonly Id[];
   columnStyle: (id: Id, header: boolean) => CSSProperties | undefined;
   pin: (id: Id) => "left" | "right" | undefined;
@@ -91,6 +92,7 @@ export function ConfigurableTable<Row, Id extends string>({
   selectedId,
   onSelect,
   rowDrag,
+  rowGroup,
   loading,
   empty,
   locale,
@@ -111,6 +113,7 @@ export function ConfigurableTable<Row, Id extends string>({
     start: (row: Row, event: DragEvent<HTMLTableRowElement>) => void;
     end: () => void;
   };
+  rowGroup?: (row: Row) => { key: string; label: string };
   loading?: boolean;
   empty?: ReactNode;
   locale: Locale;
@@ -141,6 +144,7 @@ export function ConfigurableTable<Row, Id extends string>({
   const sortableColumns = presentation
     ? columns.filter(({ id }) => presentation.sortColumns.includes(id))
     : columns;
+  const stacked = !presentation || presentation.stackOnMobile;
 
   function sort(id: Id, direction: "asc" | "desc") {
     onViewChange({ ...view, sort: { id, direction } });
@@ -164,6 +168,16 @@ export function ConfigurableTable<Row, Id extends string>({
     [next[index], next[target]] = [next[target], next[index]];
     onViewChange({ ...view, columns: next });
   }
+
+  const groups: { key: string; label?: string; rows: Row[] }[] = [];
+  if (rowGroup) {
+    for (const row of rows) {
+      const group = rowGroup(row);
+      const current = groups.at(-1);
+      if (current?.key === group.key) current.rows.push(row);
+      else groups.push({ ...group, rows: [row] });
+    }
+  } else groups.push({ key: "", rows });
 
   return (
     <div className={styles.tableSurface}>
@@ -303,8 +317,8 @@ export function ConfigurableTable<Row, Id extends string>({
             "table-plain-head",
             styles.table,
             presentation?.className,
-            !presentation && "stacked-table",
-            !presentation && styles.stackedTable,
+            stacked && "stacked-table",
+            stacked && styles.stackedTable,
           )}
           aria-label={label}
           data-studio-table={presentation?.id}
@@ -353,78 +367,90 @@ export function ConfigurableTable<Row, Id extends string>({
                       {column.label}
                       {current && <Direction size={14} aria-hidden="true" />}
                     </button> : column.label}
-                    {!presentation && <span className={styles.mobileHeader}>{column.label}</span>}
+                    {stacked && <span className={styles.mobileHeader}>{column.label}</span>}
                   </th>
                 );
               })}
             </tr>
           </thead>
-          <tbody role="rowgroup">
-            {rows.map((row) => {
-              const id = rowId(row);
-              const active = selectedId === id;
-              return (
-                <tr
-                  key={id}
-                  role="row"
-                  data-active={active || undefined}
-                  draggable={rowDrag ? true : undefined}
-                  onDragStart={
-                    rowDrag && ((event) => rowDrag.start(row, event))
-                  }
-                  onDragEnd={rowDrag?.end}
-                  onClick={() => onSelect(row)}
-                >
-                  {visible.map((setting) => {
-                    const column = byId.get(setting.id)!;
-                    const primary = setting.id === opener?.id;
-                    const value = column.render(row);
-                    const format = presentation?.format(setting.id);
-                    const visibleValue = format === "truncate" && typeof value === "string"
-                      ? <span className={styles.truncatedValue} title={value}>{value}</span>
-                      : value;
-                    return (
-                      <td
-                        key={setting.id}
-                        role="cell"
-                        data-align={presentation?.align(setting.id) ?? column.align}
-                        data-studio-pin={presentation?.pin(setting.id)}
-                        data-studio-format={format}
-                        style={presentation?.columnStyle(setting.id, false)}
-                        data-primary={primary || undefined}
-                      >
-                        {!presentation && !primary && (
-                          <span
-                            className={styles.mobileLabel}
-                            aria-hidden="true"
-                          >
-                            {column.label}
-                          </span>
-                        )}
-                        {primary ? (
-                          <button
-                            type="button"
-                            className="row-button"
-                            data-record-row-id={id}
-                            aria-label={rowLabel?.(row)}
-                            aria-current={active || undefined}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              onSelect(row);
-                            }}
-                          >
-                            {visibleValue}
-                          </button>
-                        ) : (
-                          visibleValue
-                        )}
-                      </td>
-                    );
-                  })}
+          {groups.map((group) => (
+            <tbody
+              key={rowGroup && group.rows[0] ? rowId(group.rows[0]) : group.key}
+              role="rowgroup"
+            >
+              {group.label && (
+                <tr className={styles.groupHeading} role="row">
+                  <th scope="rowgroup" colSpan={Math.max(1, visible.length)}>
+                    {group.label}
+                  </th>
                 </tr>
-              );
-            })}
-          </tbody>
+              )}
+              {group.rows.map((row) => {
+                const id = rowId(row);
+                const active = selectedId === id;
+                return (
+                  <tr
+                    key={id}
+                    role="row"
+                    data-active={active || undefined}
+                    draggable={rowDrag ? true : undefined}
+                    onDragStart={
+                      rowDrag && ((event) => rowDrag.start(row, event))
+                    }
+                    onDragEnd={rowDrag?.end}
+                    onClick={() => onSelect(row)}
+                  >
+                    {visible.map((setting) => {
+                      const column = byId.get(setting.id)!;
+                      const primary = setting.id === opener?.id;
+                      const value = column.render(row);
+                      const format = presentation?.format(setting.id);
+                      const visibleValue = format === "truncate" && typeof value === "string"
+                        ? <span className={styles.truncatedValue} title={value}>{value}</span>
+                        : value;
+                      return (
+                        <td
+                          key={setting.id}
+                          role="cell"
+                          data-align={presentation?.align(setting.id) ?? column.align}
+                          data-studio-pin={presentation?.pin(setting.id)}
+                          data-studio-format={format}
+                          style={presentation?.columnStyle(setting.id, false)}
+                          data-primary={primary || undefined}
+                        >
+                          {stacked && !primary && (
+                            <span
+                              className={styles.mobileLabel}
+                              aria-hidden="true"
+                            >
+                              {column.label}
+                            </span>
+                          )}
+                          {primary ? (
+                            <button
+                              type="button"
+                              className="row-button"
+                              data-record-row-id={id}
+                              aria-label={rowLabel?.(row)}
+                              aria-current={active || undefined}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                onSelect(row);
+                              }}
+                            >
+                              {visibleValue}
+                            </button>
+                          ) : (
+                            visibleValue
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
+            </tbody>
+          ))}
         </table>
         {!rows.length && empty}
       </div>

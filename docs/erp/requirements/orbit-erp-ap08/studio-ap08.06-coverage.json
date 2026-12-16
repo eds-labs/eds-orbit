@@ -1,0 +1,129 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.06",
+  "module": "sales",
+  "flag": "ORBIT_STUDIO_SALES_WORKSPACES",
+  "layoutVersion": 2,
+  "views": [
+    {
+      "viewKey": "sales.order.quick",
+      "modes": [
+        "view",
+        "edit"
+      ],
+      "standardLayout": "Tabs, with Positions selected for reading and Overview selected when editing",
+      "runtime": "Native MasterDetailWorkspace and OrderDraftRoute with the same underlying draft as the full record"
+    },
+    {
+      "viewKey": "sales.order.detail",
+      "modes": [
+        "view",
+        "create",
+        "edit"
+      ],
+      "standardLayout": "Existing detail tree",
+      "runtime": "The full OrderDraftRoute shares the same project-scoped draft and optimistic revision with Quick"
+    },
+    {
+      "viewKey": "sales.offer.detail",
+      "modes": [
+        "create",
+        "edit"
+      ],
+      "standardLayout": "Existing native Offer positions and totals",
+      "runtime": "The native form uses project-scoped work memory and existing Studio layout resolution. Contextual create stays inside the owning customer or article control."
+    }
+  ],
+  "permissions": {
+    "layoutDiscoveryAndRead": "sales.read",
+    "editDraft": "sales.write",
+    "designer": "Studio designer entitlement and eligible project role with Sales permission"
+  },
+  "sharedFields": [
+    {
+      "id": "sales.order.customerId",
+      "status": "editable",
+      "required": true,
+      "permission": "sales.write"
+    },
+    {
+      "id": "sales.order.currency",
+      "status": "editable",
+      "required": true,
+      "permission": "sales.write"
+    }
+  ],
+  "sharedComponents": [
+    {
+      "id": "sales.order.draft-address",
+      "status": "native",
+      "required": true,
+      "permission": "sales.write",
+      "preview": "synthetic"
+    },
+    {
+      "id": "sales.order.line-editor",
+      "status": "native",
+      "required": true,
+      "permission": "sales.write",
+      "preview": "synthetic"
+    },
+    {
+      "id": "sales.order.totals",
+      "status": "native",
+      "required": false,
+      "permission": "sales.write",
+      "preview": "synthetic"
+    }
+  ],
+  "compatibility": {
+    "read": "Previous quick and detail publications remain valid for reading.",
+    "edit": "If an active layout or profile hides a required native field or component, that editor uses its corresponding delivered standard.",
+    "fallback": "Feature-off and designer-license loss retain eligible native draft editing under Sales permission."
+  },
+  "contextualCreation": {
+    "customer": {
+      "status": "protected",
+      "endpoint": "POST /api/projects/:projectId/sales/customers/contextual",
+      "requiredPermissions": [
+        "sales.write",
+        "crm.write"
+      ],
+      "result": "Native customer dialog returns the specific created Sales customer ID."
+    },
+    "article": {
+      "status": "protected",
+      "endpoint": "POST /api/projects/:projectId/inventory/articles",
+      "requiredPermissions": [
+        "inventory.write"
+      ],
+      "result": "The Inventory-owned create dialog returns the exact eligible created article or stock position to the originating line. The draft itself remains governed by Sales write access."
+    }
+  },
+  "exceptions": [
+    {
+      "id": "workTabsAndDraftState",
+      "status": "native",
+      "reason": "Project workspace memory isolates open records by user, organization and project. The tab strip and stable native draft keys remain outside layout configuration."
+    },
+    {
+      "id": "saveDiscardCloseAndFocus",
+      "status": "protected",
+      "reason": "Native actions and the shared transition guard own explicit saving, conflict recovery, dirty close, profile changes and focus restoration."
+    },
+    {
+      "id": "offerWorkspace",
+      "status": "dependency",
+      "reason": "The existing native offer editor can use contextual creation. Its registered layout remains sales.offer.detail. Offer list and quick layout registration belong to AP08.08."
+    }
+  ],
+  "tests": [
+    "packages/studio/src/sales-order-record.test.ts",
+    "apps/api/tests/orbit-studio.integration.test.ts",
+    "apps/api/tests/sales-customer-master.integration.test.ts",
+    "apps/api/tests/inventory-article-master.integration.test.ts",
+    "apps/web/src/modules/inventory/sales-article-creation.test.tsx",
+    "apps/web/tests/ap08-work-tabs.spec.ts",
+    "apps/web/tests/ap08-offer-work-tabs.spec.ts"
+  ]
+}

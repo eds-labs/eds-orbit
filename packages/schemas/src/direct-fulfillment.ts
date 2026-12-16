@@ -139,8 +139,29 @@ export const directSummary = z.strictObject({
     })
     .nullable(),
 });
+const directRequestBlockReason = z.enum([
+  "already_claimed",
+  "not_released",
+  "order_closed",
+  "warehouse_touched",
+  "mixed_order",
+  "destination_required",
+  "module_unavailable",
+  "permission_required",
+  "procurement_handoff",
+]);
+
+export const directSalesRequestContext = z.strictObject({
+  expectedVersion: version,
+  country: country.nullable(),
+  address: deliveryAddress.nullable(),
+  canRequest: z.boolean(),
+  blockReason: directRequestBlockReason.nullable(),
+});
+
 export const directSalesView = z.strictObject({
   fulfillment: directSummary.nullable(),
+  requestContext: directSalesRequestContext.optional(),
 });
 export const directReleasedQuote = z.strictObject({
   at: timestamp,
@@ -195,3 +216,6 @@ export type DirectPurchasingQueue = z.output<typeof directPurchasingQueue>;
 export type DirectLogisticsQueue = z.output<typeof directLogisticsQueue>;
 export type DirectCandidates = z.output<typeof directCandidates>;
 export type DirectSalesView = z.output<typeof directSalesView>;
+export type DirectSalesRequestContext = z.output<
+  typeof directSalesRequestContext
+>;

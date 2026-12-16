@@ -96,6 +96,16 @@
     --record-table-max-height: initial;
   }
 
+  .workspace[data-mobile-resize][data-mode="split"] > [role="separator"] {
+    display: flex;
+    min-block-size: 44px;
+  }
+
+  .workspace[data-mobile-resize][data-mode="split"] .detailBody {
+    block-size: var(--pane-height);
+    overflow: auto;
+  }
+
   .controls > button {
     min-block-size: 44px;
     min-inline-size: 44px;

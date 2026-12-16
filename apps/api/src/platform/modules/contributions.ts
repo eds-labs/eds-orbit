@@ -6,6 +6,14 @@ import type { TeamSource } from "../analytics/team-report.ts";
 import type { ZodObject } from "zod";
 import type { AnalyticsSummaryContribution, OrganicAnalyticsContribution } from "../analytics/summary.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import type { WorkMilestoneBillingAcceptance } from "../../../../../packages/schemas/src/work-milestone-billing.ts";
+import type { SalesAdvanceRequestRef } from "../../../../../packages/schemas/src/sales-order-advance.ts";
+import type { SalesRepresentativeReference } from "../../../../../packages/schemas/src/sales-record.ts";
+import type {
+  RepresentativeEventReceiptView,
+  RepresentativeOrderEvent,
+  RepresentativeReleaseAssignment,
+} from "../../../../../packages/schemas/src/representatives.ts";
 import type { RecallTrace } from "../../../../../packages/schemas/src/inventory-regulatory.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { FetchLike } from "../../../../../packages/connectors/src/index.ts";
@@ -64,6 +72,7 @@ import type {
 import type { LinkTypeDef } from "../links/types.ts";
 import type { HandoffTarget } from "../handoffs/types.ts";
 import type { EmailImportTarget } from "../email/import-contract.ts";
+import type { EmailSourceAttachmentResolver } from "../email/source-attachment.ts";
 import type {
   EventSubscription,
   EventsContribution,
@@ -93,11 +102,63 @@ export type WebhookEventDef = {
  * never imports a module; the composition roots (API, worker, test setup)
  * register every module's contributions once at startup.
  */
+export type RepresentativeNativeSource =
+  | { kind: "invoice_issued" | "invoice_corrected"; sourceId: string }
+  | {
+      kind: "payment_recorded";
+      allocations: readonly { id: string; invoiceId: string }[];
+    };
+
 export type ModuleContributions = {
+  /** Work owns current commercial acceptance and its visibility. */
+  workMilestoneBilling?: {
+    read(
+      tx: DbTx, scope: Scope, milestoneId: string, options?: { lock?: true },
+    ): Promise<WorkMilestoneBillingAcceptance>;
+    list(tx: DbTx, scope: Scope, orderId: string): Promise<WorkMilestoneBillingAcceptance[]>;
+  };
+  /** Sales checks a proposed order reference for the commercial Work approval. */
+  salesMilestoneOrderReference?: (tx: DbTx, scope: Scope, orderId: string) => Promise<void>;
+  salesAdvanceRequest?: (
+    tx: DbTx, scope: Scope, requestId: string,
+  ) => Promise<SalesAdvanceRequestRef | null>;
+  financeAdvanceBalance?: (
+    tx: DbTx, scope: Scope, request: SalesAdvanceRequestRef,
+  ) => Promise<{ effectiveMicros: bigint; availableMicros: bigint } | null>;
   productRecallTask?: (tx: DbTx, scope: Scope, originPath: string) => Promise<{ id: string }>;
   productRecallTrace?: (tx: DbTx, scope: Scope, articleIds: string[]) => Promise<RecallTrace>;
   businessPartnerExtension?: BusinessPartnerExtension;
   customerObjects?: readonly CustomerObjectProvider[];
+  /** AP07 owns effective assignment and native event receipts. */
+  representatives?: {
+    projectFrozenReference(scope: Scope, snapshot: unknown): Promise<SalesRepresentativeReference | undefined>;
+    resolveAssignmentForRelease(
+      tx: DbTx, scope: Scope, customerId: string, at?: Date,
+    ): Promise<RepresentativeReleaseAssignment>;
+    acceptRepresentativeEvent(
+      tx: DbTx, scope: Scope, event: RepresentativeOrderEvent,
+    ): Promise<RepresentativeEventReceiptView>;
+    acceptRepresentativeNativeEvents(
+      tx: DbTx, scope: Scope, source: RepresentativeNativeSource,
+    ): Promise<void>;
+  };
+  /** Native Sales finds order attribution for persisted commercial operations. */
+  representativeEventOrders?: (
+    tx: DbTx, scope: Scope, source: RepresentativeNativeSource,
+  ) => Promise<readonly RepresentativeOrderEvent[]>;
+  /** Native Sales verifies the order and issued or corrected invoice. */
+  representativeInvoiceSource?: (
+    tx: DbTx, scope: Scope, event: RepresentativeOrderEvent,
+  ) => Promise<{
+    customerId: string;
+    releasedAt: Date;
+    financeInvoiceId: string | null;
+    frozenAssignmentRevisionId?: string;
+  }>;
+  /** Native Finance verifies its payment allocation for the issued invoice. */
+  representativePaymentSource?: (
+    tx: DbTx, scope: Scope, allocationId: string, invoiceId: string,
+  ) => Promise<void>;
   /** Identifies an ordered product and its frozen component identities after commercial read authorization. */
   orderProductReference?: (tx: DbTx, scope: Scope, lineId: string) => Promise<{
     articleId: string | null;
@@ -263,6 +324,8 @@ export type ModuleContributions = {
    * local name; the full key is "<module>.<name>".
    */
   emailImport?: Readonly<Record<string, EmailImportTarget>>;
+  /** Resolves an authorized retained PDF for one outbound delivery attempt. */
+  emailSourceAttachment?: EmailSourceAttachmentResolver;
   /**
    * Member notification kinds the module sends with `notifyMembers`
    * (WP4.7), by kind name, unique across modules.
@@ -1333,6 +1396,10 @@ export function registeredFileReadPermission(moduleId: string) {
   return current().byModule.get(moduleId)?.files?.readPermission;
 }
 
+export function registeredEmailSourceAttachment(moduleId: string) {
+  return current().byModule.get(moduleId)?.emailSourceAttachment;
+}
+
 export function registeredEmailInbound() {
   return current().emailInbound;
 }
@@ -1563,6 +1630,38 @@ export function registeredProductRecallTask() {
 
 export function registeredProductRecallTrace(owner: string) {
   return current().byModule.get(owner)?.productRecallTrace;
+}
+
+export function registeredWorkMilestoneBilling() {
+  return current().byModule.get("work")?.workMilestoneBilling;
+}
+
+export function registeredSalesMilestoneOrderReference() {
+  return current().byModule.get("sales")?.salesMilestoneOrderReference;
+}
+
+export function registeredSalesAdvanceRequest() {
+  return current().byModule.get("sales")?.salesAdvanceRequest;
+}
+
+export function registeredFinanceAdvanceBalance() {
+  return current().byModule.get("finance")?.financeAdvanceBalance;
+}
+
+export function registeredRepresentativesContract() {
+  return registered?.byModule.get("representatives")?.representatives;
+}
+
+export function registeredRepresentativeEventOrders() {
+  return current().byModule.get("sales")?.representativeEventOrders;
+}
+
+export function registeredRepresentativeInvoiceSource() {
+  return current().byModule.get("sales")?.representativeInvoiceSource;
+}
+
+export function registeredRepresentativePaymentSource() {
+  return current().byModule.get("finance")?.representativePaymentSource;
 }
 
 export function registeredOrderProductReference(owner: string) {

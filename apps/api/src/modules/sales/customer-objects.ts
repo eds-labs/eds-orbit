@@ -4,26 +4,32 @@ const missing = (): never => {
   throw new DomainError("NOT_FOUND", 404);
 };
 import { offerSnapshot, acceptOffer } from "./service.ts";
+import { offerLifecycleStatus, offerScope } from "./offer-lifecycle.ts";
+
+const publishedOffer = {
+  OR: [{ managedLifecycle: false }, { releasedAt: { not: null } }],
+} as const;
 export const offerProvider: CustomerObjectProvider = {
   kind: "offer",
   async resolve(tx, s, companyId, id, grantorId) {
     const offer =
       (await tx.financeSaleOffer.findFirst({
-        where: { projectId: s.projectId, id: id, companyId },
+        where: { ...offerScope(s), id, companyId, OR: [...publishedOffer.OR] },
       })) ?? missing();
     const snapshot = offerSnapshot.parse(offer.snapshot);
     const newer = await tx.financeSaleOffer.count({
       where: {
-        projectId: s.projectId,
+        ...offerScope(s),
         externalKey: offer.externalKey,
         revision: { gt: offer.revision },
       },
     });
+    const status = offerLifecycleStatus(offer, newer > 0);
     return {
       kind: "offer" as const,
       title: offer.externalKey,
       version: offer.revision,
-      current: newer === 0,
+      current: status === "released" || (newer === 0 && status === "accepted"),
       acceptedAt: offer.acceptedAt,
       currency: snapshot.currency,
       ...(snapshot.contentLanguage
@@ -36,13 +42,19 @@ export const offerProvider: CustomerObjectProvider = {
           articleName,
           salesDescription,
           quantity,
+          unitSnapshot,
+          unit,
           unitNet,
+          effectiveUnitNet,
           taxBasisPoints,
         }) => ({
           description,
           ...(articleName ? { articleName, salesDescription } : {}),
           quantity,
-          unitNet,
+          ...((unitSnapshot?.unitCode ?? unit) && {
+            unit: unitSnapshot?.unitCode ?? unit,
+          }),
+          unitNet: effectiveUnitNet ?? unitNet,
           taxBasisPoints,
         }),
       ),
@@ -51,7 +63,7 @@ export const offerProvider: CustomerObjectProvider = {
   async list(tx, s) {
     return (
       await tx.financeSaleOffer.findMany({
-        where: { projectId: s.projectId },
+        where: { ...offerScope(s), OR: [...publishedOffer.OR] },
         take: 200,
       })
     ).map((o) => ({
@@ -63,7 +75,7 @@ export const offerProvider: CustomerObjectProvider = {
   },
   async accept(tx, scope, id) {
     try {
-      return await acceptOffer(tx, scope, id);
+      return await acceptOffer(tx, scope, id, { confirmed: true });
     } catch (error) {
       // Buyers get the refusal without the project's internal source references.
       if (

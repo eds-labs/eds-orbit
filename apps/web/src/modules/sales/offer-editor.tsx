@@ -1,7 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useWorkspace } from "@/components/workspace-context";
+import { useShell } from "@/platform/shell/shell-context";
+import {
+  ErpStudioLayoutTools,
+  useErpStudioLayout,
+} from "@/platform/studio/erp-layout";
+import { StudioLayoutRuntime } from "@/platform/studio/layout-runtime";
+import { StudioProfilePicker } from "@/platform/studio/profile-runtime";
+import { useRecordTransition } from "@/platform/ui/record-transition";
 import { Alert, Button, Input, Loading } from "@/components/ui/primitives";
 import { ApiError, useResource } from "@/lib/api";
 import type { CustomerOfferDefaults } from "../../../../../packages/schemas/src/sales-customer-conditions";
@@ -10,24 +19,51 @@ import { ActionForm, formText as t } from "@/platform/ui/action-form";
 import { languageName } from "@/platform/project-settings/catalog";
 import type { Localize, SuggestedSelection } from "./offer-suggestions";
 import { OfferPosition } from "./offer-line-editor";
-import { DestinationFields, destinationFromForm } from "./operation-fields";
+import { SalesPositionEditor } from "./sales-position-editor";
+import {
+  SalesPositionQuantityError,
+  SalesPositionTotals,
+  salesUnitError,
+  useSalesPositionQuote,
+} from "./sales-position-totals";
+import {
+  canUseSalesOfferDraftStudioLayout,
+  salesOfferDetailStudioView,
+  salesOfferDraftStandardLayout,
+  salesOfferLineEditorId,
+  salesOfferQuickDraftStandardLayout,
+  salesOfferQuickStudioView,
+  salesOfferStudioFieldIds,
+  salesOfferTotalsId,
+} from "../../../../../packages/studio/src/sales-offer-editor";
+import {
+  DestinationFields,
+  destinationFromForm,
+  type DestinationDraft,
+} from "./operation-fields";
 import {
   defaultSalesDocumentAddress,
   type SalesDocumentAddressChoices,
 } from "../../../../../packages/schemas/src/sales-document-addresses";
 import type { SalesRecord } from "../../../../../packages/schemas/src/sales-record";
+import { salesLineTotalsInput } from "../../../../../packages/schemas/src/sales-line";
 import {
   deliveryFields,
   DeliverySelectionField,
   deliverySelectionFromForm,
+  type DeliveryFieldDraft,
 } from "./delivery-details";
 import { DocumentAddressPicker } from "./document-address-fields";
+import { ContextualCustomerCreate } from "./contextual-customer-create";
+import { useSalesWork, useWorkDraft } from "./work-tabs";
 import {
   catalogChoices,
   manual,
   MAX_OFFER_LINES,
   operationKey,
   offerCustomerChoices,
+  offerPositionTerms,
+  positionQuoteReference,
   restoreLine,
   snapshotLine,
   type DraftLine,
@@ -35,7 +71,6 @@ import {
   type OfferCatalog,
   type OfferContext,
 } from "./offer-draft";
-import styles from "./offer-editor.module.css";
 
 export type {
   LineText,
@@ -44,45 +79,217 @@ export type {
   OfferContext,
 } from "./offer-draft";
 
-export function OfferEditor({
-  base,
-  sales,
-  context,
-  offer,
-  initialCustomerId,
-  save,
-}: {
+type OfferEditorProps = {
   base: string;
   sales: OfferCatalog;
   context: OfferContext | null;
   offer?: Offer;
   initialCustomerId?: string;
+  workId: string;
+  workHref: string;
+  readOnly?: boolean;
+  onCancel?: () => void;
+  managed?: {
+    presentation: "quick" | "detail";
+    legacySurface?: boolean;
+    preserveDraftOnHref?: string;
+  };
+  onComplete: () => void;
   save: (body: unknown) => Promise<void>;
-}) {
+};
+
+export function OfferEditor(props: OfferEditorProps) {
+  const work = useSalesWork();
+  const workKey = `offer:${props.offer ? "edit" : "new"}:${props.workId}`;
+  const [reset, setReset] = useState(0);
+  return (
+    <OfferEditorForm
+      {...props}
+      workKey={workKey}
+      key={`${workKey}:${reset}`}
+      discard={() => {
+        work.reset(workKey);
+        setReset((version) => version + 1);
+      }}
+    />
+  );
+}
+
+function OfferEditorForm({
+  base,
+  sales,
+  context,
+  offer,
+  initialCustomerId,
+  workId,
+  workKey,
+  workHref,
+  readOnly,
+  managed,
+  onCancel,
+  onComplete,
+  save,
+  discard,
+}: OfferEditorProps & { workKey: string; discard: () => void }) {
   const { locale, project } = useWorkspace();
+  const work = useSalesWork();
+  const { features } = useShell();
+  const pathname = usePathname();
+  const search = useSearchParams().toString();
+  const owner = useRef<HTMLDivElement>(null);
+  const customerControl = useRef<HTMLSelectElement>(null);
+  const registered = useRef(false);
+  const continueAfterSave = useRef<{
+    resolve: (saved: boolean) => void;
+    purpose?: "in-place";
+  } | null>(null);
+  const [dirty, setDirty] = useWorkDraft(workKey, "dirty", false);
+  const [saving, setSaving] = useWorkDraft(workKey, "saving", false);
+  const [conflicted, setConflicted] = useWorkDraft(
+    workKey,
+    "superseded",
+    false,
+  );
+  useWorkDraft<Offer | null>(workKey, "sourceOffer", offer ?? null);
   const L: Localize = (de, en) => (locale === "de" ? de : en);
+  const stale = readOnly || conflicted;
+  const staleReason = stale
+    ? L(
+        "Diese Angebotsfassung kann nicht mehr gespeichert werden. Deine Eingaben stehen weiterhin zur Ansicht bereit.",
+        "This offer revision can no longer be saved. You can still review your changes.",
+      )
+    : undefined;
   const defaultLanguage =
     offer?.snapshot.contentLanguage ??
     sales.contentLanguages?.defaultLanguage ??
     "";
-  const [language, setLanguage] = useState(defaultLanguage);
-  const [lines, setLines] = useState<DraftLine[]>(() =>
-    offer
-      ? offer.snapshot.lines.map((line, index) =>
-          restoreLine(line, index, defaultLanguage),
-        )
-      : [{ ...manual("line-0"), quantity: "1", unitNet: "100.00" }],
+  const [language, setLanguage] = useWorkDraft(
+    workKey,
+    "language",
+    defaultLanguage,
   );
-  const [replacement, setReplacement] = useState<{
+  const [lines, setLineDrafts] = useWorkDraft<DraftLine[]>(
+    workKey,
+    "lines",
+    () =>
+      offer
+        ? offer.snapshot.lines.map((line, index) =>
+            restoreLine(line, index, defaultLanguage),
+          )
+        : [
+            {
+              ...manual("line-0"),
+              quantity: "1",
+              unitNet: "100.00",
+              priceSource: "manual",
+            },
+          ],
+  );
+  const [replacement, setReplacement] = useWorkDraft<{
     lineKey: string;
     line: DraftLine;
-  } | null>(null);
+  } | null>(workKey, "replacement", null);
+  function setLines(update: (current: DraftLine[]) => DraftLine[]) {
+    setDirty(true);
+    setLineDrafts(update);
+  }
+
+  const workTitle = offer?.externalKey ?? L("Neues Angebot", "New offer");
+  const isDirty = dirty || Boolean(replacement);
+  useEffect(() => {
+    if (registered.current && !work.tabs().some((tab) => tab.key === workKey))
+      return;
+    registered.current = true;
+    work.remember({
+      key: workKey,
+      href: workHref,
+      title: workTitle,
+      dirty: isDirty,
+      saving,
+    });
+  }, [work, workKey, workHref, workTitle, isDirty, saving]);
+
+  const saveForNavigation = useCallback(
+    async (purpose?: "in-place") => {
+      if (stale || saving || continueAfterSave.current) return false;
+      const form = owner.current?.querySelector("form");
+      if (!form || !form.reportValidity()) return false;
+      return new Promise<boolean>((resolve) => {
+        continueAfterSave.current = { resolve, purpose };
+        form.requestSubmit();
+      });
+    },
+    [stale, saving],
+  );
+  useEffect(() => {
+    if (!stale) return work.attachSave(workKey, saveForNavigation);
+  }, [work, workKey, stale, saveForNavigation]);
+
+  const transition = useRecordTransition({
+    dirty: isDirty,
+    saving,
+    saveBlockReason: staleReason,
+    save: saveForNavigation,
+    discard: stale ? () => work.reset(workKey) : discard,
+    locale,
+    preserveDraftOnHref: managed?.preserveDraftOnHref,
+  });
+  const quick = managed?.presentation === "quick";
+  const studioView = quick
+    ? salesOfferQuickStudioView
+    : salesOfferDetailStudioView;
+  const draftLayout = quick
+    ? salesOfferQuickDraftStandardLayout
+    : salesOfferDraftStandardLayout;
+  const studio = useErpStudioLayout(
+    project.id,
+    features?.studioSalesWorkspaces === true,
+    studioView,
+    locale,
+    draftLayout,
+  );
+  const standardLayout = useMemo(
+    () => draftLayout(locale),
+    [draftLayout, locale],
+  );
+  const activeLayout =
+    studio.layout && canUseSalesOfferDraftStudioLayout(studio.layout)
+      ? studio.layout
+      : standardLayout;
+  const layoutKey =
+    studio.active?.source === "published" && activeLayout !== standardLayout
+      ? JSON.stringify(activeLayout)
+      : "standard";
+
   const start = offer?.snapshot;
-  const choices = offerCustomerChoices(context);
+  const [validThrough, setValidThrough] = useWorkDraft(
+    workKey,
+    "validThrough",
+    offer?.validThrough?.slice(0, 10) ?? "",
+  );
+
+  const [recentCustomers, setRecentCustomers] = useWorkDraft<
+    OfferContext["customers"]
+  >(workKey, "recentCustomers", []);
+  const availableCustomers = context && {
+    ...context,
+    customers: [
+      ...context.customers,
+      ...recentCustomers.filter(
+        (customer) =>
+          !context.customers.some(
+            (known) => known.customerId === customer.customerId,
+          ),
+      ),
+    ],
+  };
+  const choices = offerCustomerChoices(availableCustomers);
   const nameCount = new Map<string, number>();
   for (const { name } of choices)
     nameCount.set(name, (nameCount.get(name) ?? 0) + 1);
-  const [pickedCustomer, setPickedCustomer] = useState(
+  const [pickedCustomer, setPickedCustomer] = useWorkDraft(
+    workKey,
+    "customer",
     initialCustomerId ? `customer:${initialCustomerId}` : "",
   );
   const chosen = pickedCustomer
@@ -92,6 +299,31 @@ export function OfferEditor({
   const referenceQuery = reference
     ? new URLSearchParams(reference).toString()
     : "";
+  const addressScope = offer?.id ?? referenceQuery;
+  const [recipientEdits, editRecipients] = useWorkDraft<
+    Record<string, Partial<Record<"name" | "address" | "country", string>>>
+  >(workKey, "recipients", {});
+  const recipientFields = recipientEdits[addressScope];
+  function editRecipient(field: "name" | "address" | "country", value: string) {
+    editRecipients((current) => ({
+      ...current,
+      [addressScope]: { ...current[addressScope], [field]: value },
+    }));
+  }
+  const [deliveryEdits, editDelivery] = useWorkDraft<
+    Record<
+      string,
+      Partial<Record<(typeof deliveryFields)[number][0], DeliveryFieldDraft>>
+    >
+  >(workKey, "delivery", {});
+  const [destination, setDestination] = useWorkDraft<DestinationDraft>(
+    workKey,
+    "destination",
+    {
+      kind: start?.destination?.kind ?? "",
+      country: start?.destination?.country ?? "",
+    },
+  );
   const defaultsPath =
     !offer && reference
       ? `/projects/${project.id}/sales/offer-defaults?${referenceQuery}`
@@ -99,12 +331,16 @@ export function OfferEditor({
   const defaults = useResource<CustomerOfferDefaults>(defaultsPath);
   const currentDefaults =
     defaults.path === defaultsPath && !defaults.error ? defaults.data : null;
-  const previousRecordPath = offer ? `${base}/records/offer/${offer.id}` : null;
+  const previousRecordPath =
+    offer && offer.deliveryDetails === undefined
+      ? `${base}/records/offer/${offer.id}`
+      : null;
   const previousRecord = useResource<SalesRecord>(previousRecordPath);
   const inheritedDeliveryDetails = offer
-    ? previousRecord.path === previousRecordPath && !previousRecord.error
-      ? previousRecord.data?.deliveryDetails
-      : undefined
+    ? (offer.deliveryDetails ??
+      (previousRecord.path === previousRecordPath && !previousRecord.error
+        ? previousRecord.data?.deliveryDetails
+        : undefined))
     : currentDefaults?.deliveryDefaults;
   const addressPath = reference
     ? `${base}/offer-addresses?${referenceQuery}`
@@ -115,11 +351,11 @@ export function OfferEditor({
   const directory =
     addresses.path === addressPath && !addressError ? addresses.data : null;
   const addressLoading = addressPath !== null && !directory && !addressError;
-  const [addressChoices, setAddressChoices] = useState<{
+  const [addressChoices, setAddressChoices] = useWorkDraft<{
     referenceQuery: string;
     billing?: string;
     shipping?: string;
-  } | null>(null);
+  } | null>(workKey, "addressChoices", null);
   const pickedAddresses =
     addressChoices?.referenceQuery === referenceQuery
       ? addressChoices
@@ -145,30 +381,57 @@ export function OfferEditor({
       ...pickedAddresses,
       [purpose]: selection,
     });
-  const [businessTypeOverride, setBusinessTypeOverride] = useState("");
+  const [businessTypeOverride, setBusinessTypeOverride] = useWorkDraft(
+    workKey,
+    "businessType",
+    "",
+  );
   const inheritedBusinessType =
     start?.businessType ?? currentDefaults?.defaultBusinessType;
   const customerArchived = currentDefaults?.customerArchived === true;
-  const [currencyOverride, setCurrencyOverride] = useState("");
+  const [currencyOverride, setCurrencyOverride] = useWorkDraft(
+    workKey,
+    "currency",
+    "",
+  );
   const inheritedCurrency =
     start?.currency ?? currentDefaults?.defaultCurrency ?? "EUR";
   const currency = currencyOverride || inheritedCurrency;
-  const [paymentMode, setPaymentMode] = useState<"default" | "custom" | "none">(
-    "default",
-  );
-  const [methodId, setMethodId] = useState(
+  const [paymentMode, setPaymentMode] = useWorkDraft<
+    "default" | "custom" | "none"
+  >(workKey, "paymentMode", "default");
+  const [methodId, setMethodId] = useWorkDraft(
+    workKey,
+    "paymentMethod",
     start?.paymentConditions?.method?.id ?? "",
   );
-  const [termId, setTermId] = useState(
+  const [termId, setTermId] = useWorkDraft(
+    workKey,
+    "paymentTerm",
     start?.paymentConditions?.term?.id ?? "",
   );
+  const articleChoices = catalogChoices(sales, L);
+  for (const { suggestion } of lines) {
+    if (
+      suggestion &&
+      !articleChoices.some(({ value }) => value === suggestion.source)
+    ) {
+      articleChoices.push({
+        value: suggestion.source,
+        label: suggestion.label,
+        unit: suggestion.unit,
+      });
+    }
+  }
   const ctx = {
     base,
     language,
     currency,
     decimals: context?.settings.currencyDecimals[currency],
+    locale,
     L,
-    choices: catalogChoices(sales, L),
+    choices: articleChoices,
+    locations: [...new Set(sales.items.map(({ location }) => location))],
     categories:
       context?.categories.filter(({ kind }) => kind === "income") ?? [],
   };
@@ -181,469 +444,810 @@ export function OfferEditor({
     location: selection.location,
     suggestion: selection,
   });
-  return (
+  const monetaryLines = lines.map((line) => {
+    const terms = offerPositionTerms(line, ctx.decimals);
+    return (
+      terms && {
+        ...terms,
+        ...positionQuoteReference({
+          ...line,
+          unit:
+            line.unit ||
+            line.suggestion?.unit ||
+            articleChoices.find(({ value }) => value === line.source)?.unit,
+        }),
+      }
+    );
+  });
+  const monetaryInput =
+    salesLineTotalsInput.safeParse({
+      currency,
+      offerId: offer?.id,
+      lines: monetaryLines,
+    }).data ?? null;
+  const calculation = useSalesPositionQuote(base, monetaryInput);
+
+  const form = (
     <ActionForm
       title={
         offer ? L("Angebotsentwurf bearbeiten", "Edit offer draft") : "offer"
       }
       submit={
-        offer
-          ? L("Neue Angebotsfassung speichern", "Save new offer revision")
-          : L("Angebot speichern", "Save offer")
+        managed && !managed.legacySurface
+          ? L("Entwurf speichern", "Save draft")
+          : offer
+            ? L("Neue Angebotsfassung speichern", "Save new offer revision")
+            : L("Angebot speichern", "Save offer")
       }
       fields={[]}
-      onSubmit={async (form, requestKey) => {
-        if (!reference)
-          throw new Error(L("Wähle einen Kunden.", "Choose a customer."));
-        if (customerArchived)
+      onSubmit={async (form) => {
+        if (staleReason) throw new Error(staleReason);
+        if (studio.loading) {
+          continueAfterSave.current?.resolve(false);
+          continueAfterSave.current = null;
           throw new Error(
-            L(
-              "Das Kundenprofil ist archiviert.",
-              "The customer profile is archived.",
-            ),
+            L("Positionen werden geladen …", "Loading line items…"),
           );
-        if (replacement)
-          throw new Error(
-            L(
-              "Bestätige oder verwirf zuerst die Ersetzung.",
-              "Confirm or cancel the replacement first.",
-            ),
-          );
-        if (paymentMode === "custom" && !methodId && !termId)
-          throw new Error(
-            L(
-              "Wähle mindestens eine Zahlungskondition.",
-              "Select at least one payment condition.",
-            ),
-          );
-        if (
-          defaultsPath !== null &&
-          !currentDefaults &&
-          (!businessTypeOverride || !currencyOverride)
-        )
-          throw new Error(
-            L(
-              "Warte auf die Kundenvorgaben oder wähle Geschäftstyp und Währung.",
-              "Wait for the customer defaults or choose a business type and currency.",
-            ),
-          );
-        if (addressLoading)
-          throw new Error(
-            L(
-              "Warte auf die Kundenadressen.",
-              "Wait for the customer addresses.",
-            ),
-          );
-        const choose = (value: string) =>
-          value === "manual" ? null : value === "previous" ? undefined : value;
-        const useBilling = choose(billingAddress);
-        const useShipping = choose(shippingAddress);
-        const reviewedSelection =
-          typeof useBilling === "string" || typeof useShipping === "string";
-        if (reviewedSelection && !directory)
-          throw new Error(
-            L(
-              "Lade die Kundenadressen erneut.",
-              "Reload the customer addresses.",
-            ),
-          );
-        const addressSelection = {
-          ...(reviewedSelection ? { version: directory?.version } : {}),
-          ...(useBilling !== undefined ? { billing: useBilling } : {}),
-          ...(useShipping !== undefined ? { shipping: useShipping } : {}),
-        };
-        const recipient =
-          billingAddress === "manual"
-            ? {
-                name: t(form, "name"),
-                address: t(form, "address"),
-                country: t(form, "country").toUpperCase(),
-              }
-            : undefined;
-        const destination = destinationFromForm(form);
-        const paymentConditions =
-          paymentMode === "custom"
-            ? { methodId: methodId || undefined, termId: termId || undefined }
-            : null;
-        const deliverySelection = deliverySelectionFromForm(form);
-        if (
-          !offer &&
-          defaultsPath !== null &&
-          !currentDefaults &&
-          (deliverySelection.deliveryTerms === undefined ||
-            deliverySelection.dispatchInstructions === undefined)
-        )
-          throw new Error(
-            L(
-              "Warte auf die Kundenvorgaben oder wähle für beide Lieferfelder einen Eintrag.",
-              "Wait for the customer defaults or choose a value for both delivery fields.",
-            ),
-          );
-        if (!offer && currentDefaults) {
-          deliverySelection.expectedProfileVersion =
-            currentDefaults.deliveryDefaults?.version ?? null;
         }
+        setSaving(true);
+        work.remember({
+          key: workKey,
+          href: workHref,
+          title: workTitle,
+          dirty: isDirty,
+          saving: true,
+        });
+        let committed = false;
         try {
-          await save({
-            ...reference,
-            ...(paymentMode === "default" ? {} : { paymentConditions }),
-            ...(Object.keys(addressSelection).length
-              ? { addressSelection }
-              : {}),
-            ...(Object.keys(deliverySelection).length
-              ? { deliverySelection }
-              : {}),
-            ...(!businessTypeOverride && inheritedBusinessType
-              ? { expectedDefaultBusinessType: inheritedBusinessType }
-              : {}),
-            externalKey: offer?.externalKey ?? requestKey,
-            revision: offer ? offer.revision + 1 : 1,
-            snapshot: {
-              ...(businessTypeOverride || !inheritedBusinessType
-                ? { businessType: businessTypeOverride || "B2B" }
-                : {}),
-              currency,
-              ...(destination ? { destination } : {}),
-              ...(language ? { contentLanguage: language } : {}),
-              ...(recipient ? { recipient } : {}),
-              lines: lines.map((line) => snapshotLine(form, line, ctx)),
-            },
-          });
-        } catch (error) {
-          if (
-            error instanceof ApiError &&
-            error.code === "CUSTOMER_DELIVERY_DEFAULTS_CHANGED"
-          ) {
-            defaults.refresh();
+          if (!reference)
+            throw new Error(L("Wähle einen Kunden.", "Choose a customer."));
+          if (customerArchived)
             throw new Error(
               L(
-                "Die Liefervorgaben wurden aktualisiert. Prüfe sie und speichere das Angebot erneut.",
-                "The delivery defaults changed. Review them and save the offer again.",
+                "Das Kundenprofil ist archiviert.",
+                "The customer profile is archived.",
               ),
             );
+          if (replacement)
+            throw new Error(
+              L(
+                "Bestätige oder verwirf zuerst die Ersetzung.",
+                "Confirm or cancel the replacement first.",
+              ),
+            );
+          if (paymentMode === "custom" && !methodId && !termId)
+            throw new Error(
+              L(
+                "Wähle mindestens eine Zahlungskondition.",
+                "Select at least one payment condition.",
+              ),
+            );
+          if (
+            defaultsPath !== null &&
+            !currentDefaults &&
+            (!businessTypeOverride || !currencyOverride)
+          )
+            throw new Error(
+              L(
+                "Warte auf die Kundenvorgaben oder wähle Geschäftstyp und Währung.",
+                "Wait for the customer defaults or choose a business type and currency.",
+              ),
+            );
+          if (addressLoading)
+            throw new Error(
+              L(
+                "Warte auf die Kundenadressen.",
+                "Wait for the customer addresses.",
+              ),
+            );
+          const choose = (value: string) =>
+            value === "manual"
+              ? null
+              : value === "previous"
+                ? undefined
+                : value;
+          const useBilling = choose(billingAddress);
+          const useShipping = choose(shippingAddress);
+          const reviewedSelection =
+            typeof useBilling === "string" || typeof useShipping === "string";
+          if (reviewedSelection && !directory)
+            throw new Error(
+              L(
+                "Lade die Kundenadressen erneut.",
+                "Reload the customer addresses.",
+              ),
+            );
+          const addressSelection = {
+            ...(reviewedSelection ? { version: directory?.version } : {}),
+            ...(useBilling !== undefined ? { billing: useBilling } : {}),
+            ...(useShipping !== undefined ? { shipping: useShipping } : {}),
+          };
+          const recipient =
+            billingAddress === "manual"
+              ? {
+                  name: t(form, "name"),
+                  address: t(form, "address"),
+                  country: t(form, "country").toUpperCase(),
+                }
+              : undefined;
+          const destination = destinationFromForm(form);
+          const paymentConditions =
+            paymentMode === "custom"
+              ? {
+                  methodId: methodId || undefined,
+                  termId: termId || undefined,
+                }
+              : null;
+          const deliverySelection = deliverySelectionFromForm(form);
+          if (
+            !offer &&
+            defaultsPath !== null &&
+            !currentDefaults &&
+            (deliverySelection.deliveryTerms === undefined ||
+              deliverySelection.dispatchInstructions === undefined)
+          )
+            throw new Error(
+              L(
+                "Warte auf die Kundenvorgaben oder wähle für beide Lieferfelder einen Eintrag.",
+                "Wait for the customer defaults or choose a value for both delivery fields.",
+              ),
+            );
+          if (!offer && currentDefaults) {
+            deliverySelection.expectedProfileVersion =
+              currentDefaults.deliveryDefaults?.version ?? null;
           }
-          throw error;
+          try {
+            await save({
+              ...reference,
+              ...(paymentMode === "default" ? {} : { paymentConditions }),
+              ...(Object.keys(addressSelection).length
+                ? { addressSelection }
+                : {}),
+              ...(Object.keys(deliverySelection).length
+                ? { deliverySelection }
+                : {}),
+              ...(!businessTypeOverride && inheritedBusinessType
+                ? { expectedDefaultBusinessType: inheritedBusinessType }
+                : {}),
+              ...(managed && {
+                lifecycle: "draft",
+                previousOfferId: offer?.id,
+                validThrough: validThrough || null,
+              }),
+              externalKey: offer?.externalKey ?? workId,
+              revision: offer ? offer.revision + 1 : 1,
+              snapshot: {
+                ...(businessTypeOverride || !inheritedBusinessType
+                  ? { businessType: businessTypeOverride || "B2B" }
+                  : {}),
+                currency,
+                ...(destination ? { destination } : {}),
+                ...(language ? { contentLanguage: language } : {}),
+                ...(recipient ? { recipient } : {}),
+                lines: lines.map((line) => snapshotLine(form, line, ctx)),
+              },
+            });
+          } catch (error) {
+            const quantityError =
+              error instanceof ApiError && salesUnitError(error.code, locale);
+            if (quantityError) throw new Error(quantityError);
+            if (
+              error instanceof ApiError &&
+              error.code === "CUSTOMER_DELIVERY_DEFAULTS_CHANGED"
+            ) {
+              defaults.refresh();
+              throw new Error(
+                L(
+                  "Die Liefervorgaben wurden aktualisiert. Prüfe sie und speichere das Angebot erneut.",
+                  "The delivery defaults changed. Review them and save the offer again.",
+                ),
+              );
+            }
+            if (
+              error instanceof ApiError &&
+              error.code === "PRICE_DISCOUNT_INVALID"
+            ) {
+              throw new Error(
+                L(
+                  "Der rabattierte Nettostückpreis muss größer als null bleiben.",
+                  "The discounted net unit price must remain positive.",
+                ),
+              );
+            }
+            if (
+              offer &&
+              error instanceof ApiError &&
+              [
+                "RETRY_CONFLICT",
+                "OFFER_ALREADY_ACCEPTED",
+                "OFFER_SUPERSEDED",
+                "OFFER_REVISION_CONFLICT",
+              ].includes(error.code)
+            ) {
+              setConflicted(true);
+              if (managed)
+                throw new Error(
+                  error.code === "OFFER_ALREADY_ACCEPTED"
+                    ? L(
+                        "Diese Angebotsfassung wurde bereits angenommen.",
+                        "This offer revision has already been accepted.",
+                      )
+                    : L(
+                        "Diese Fassung wurde inzwischen ersetzt. Prüfe die aktuelle Fassung.",
+                        "This revision has been replaced. Review the current revision.",
+                      ),
+                );
+            }
+            throw error;
+          }
+          committed = true;
+        } finally {
+          const continuation = continueAfterSave.current;
+          continueAfterSave.current = null;
+          if (committed) {
+            work.close(workKey);
+            if (
+              !managed ||
+              !continuation ||
+              continuation.purpose === "in-place"
+            )
+              onComplete();
+          } else {
+            setSaving(false);
+            work.remember({
+              key: workKey,
+              href: workHref,
+              title: workTitle,
+              dirty: isDirty,
+              saving: false,
+            });
+          }
+          continuation?.resolve(committed);
         }
       }}
     >
-      {!offer && (
-        <label>
-          {L("Kunde", "Customer")}
-          <select
-            className="input"
-            required
-            value={chosen?.key ?? ""}
-            onChange={(event) => setPickedCustomer(event.currentTarget.value)}
-          >
-            {!chosen && (
-              <option value="">
-                {choices.length
-                  ? L("Kunde auswählen", "Choose customer")
-                  : L("Keine Kunden verfügbar", "No customers available")}
-              </option>
+      <fieldset className="grid min-w-0 gap-3 border-0 p-0" disabled={saving}>
+        {studio.active && (
+          <div className="flex flex-wrap gap-2 min-w-0">
+            <ErpStudioLayoutTools
+              projectId={project.id}
+              locale={locale}
+              viewKey={studioView.key}
+              returnTo={search ? `${pathname}?${search}` : pathname}
+              active={studio.active}
+            />
+            <StudioProfilePicker projectId={project.id} locale={locale} />
+          </div>
+        )}
+        {!offer && (
+          <div className="flex min-w-0 flex-wrap items-end gap-2">
+            <label className="grid flex-1 min-w-0 gap-1">
+              {L("Kunde", "Customer")}
+              <select
+                className="input"
+                required
+                ref={customerControl}
+                value={chosen?.key ?? ""}
+                onChange={(event) =>
+                  setPickedCustomer(event.currentTarget.value)
+                }
+              >
+                {!chosen && (
+                  <option value="">
+                    {choices.length
+                      ? L("Kunde auswählen", "Choose customer")
+                      : L("Keine Kunden verfügbar", "No customers available")}
+                  </option>
+                )}
+                {choices.map(({ key, name, number }) => (
+                  <option value={key} key={key}>
+                    {(nameCount.get(name) ?? 0) > 1
+                      ? `${name} · ${number ?? L("Kundenakte", "Client record")}`
+                      : name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <ContextualCustomerCreate
+              selectionRef={customerControl}
+              disabled={saving}
+              onSelected={(customer) => {
+                setRecentCustomers((current) => [
+                  ...current.filter(
+                    ({ customerId }) => customerId !== customer.customerId,
+                  ),
+                  customer,
+                ]);
+                setPickedCustomer(`customer:${customer.customerId}`);
+                setDirty(true);
+              }}
+            />
+          </div>
+        )}
+        {customerArchived && (
+          <Alert kind="warning">
+            {L(
+              "Dieses Kundenprofil ist archiviert. Wähle einen aktiven Kunden.",
+              "This customer profile is archived. Choose an active customer.",
             )}
-            {choices.map(({ key, name, number }) => (
-              <option value={key} key={key}>
-                {(nameCount.get(name) ?? 0) > 1
-                  ? `${name} · ${number ?? L("Kundenakte", "Client record")}`
-                  : name}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {customerArchived && (
-        <Alert kind="warning">
-          {L(
-            "Dieses Kundenprofil ist archiviert. Wähle einen aktiven Kunden.",
-            "This customer profile is archived. Choose an active customer.",
-          )}
-        </Alert>
-      )}
-      <label>
-        {L("Geschäftstyp", "Business type")}
-        <select
-          className="input"
-          value={businessTypeOverride}
-          onChange={(event) =>
-            setBusinessTypeOverride(event.currentTarget.value)
-          }
-        >
-          <option value="">
-            {inheritedBusinessType ?? "B2B"}
-            {" · "}
-            {offer
-              ? L("Vorherige Fassung", "Previous revision")
-              : inheritedBusinessType
-                ? L("Kundenvorgabe", "Customer default")
-                : L("Standard", "Default")}
-          </option>
-          <option value="B2B">B2B</option>
-          <option value="B2C">B2C</option>
-        </select>
-      </label>
-      <label>
-        {L("Währung", "Currency")}
-        <select
-          className="input"
-          value={currencyOverride}
-          onChange={(event) => setCurrencyOverride(event.currentTarget.value)}
-        >
-          <option value="">
-            {inheritedCurrency}
-            {" · "}
-            {offer
-              ? L("Vorherige Fassung", "Previous revision")
-              : currentDefaults?.defaultCurrency
-                ? L("Kundenvorgabe", "Customer default")
-                : L("Standard", "Default")}
-          </option>
-          {currencies.map((value) => (
-            <option key={value} value={value}>
-              {value}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        {L("Zahlungskonditionen", "Payment conditions")}
-        <select
-          className="input"
-          value={paymentMode}
-          onChange={(event) => {
-            const next = event.currentTarget.value;
-            if (next === "default" || next === "custom" || next === "none")
-              setPaymentMode(next);
-          }}
-        >
-          <option value="default">
-            {offer
-              ? L("Vorherige Fassung", "Previous revision")
-              : L("Kundenvorgabe", "Customer default")}
-          </option>
-          <option value="custom">
-            {L("Für diesen Beleg auswählen", "Choose for this document")}
-          </option>
-          <option value="none">{L("Keine", "None")}</option>
-        </select>
-      </label>
-      {paymentMode === "custom" && (
-        <>
-          <PaymentConditionChoice
-            projectId={project.id}
-            kind="method"
-            label={L("Zahlungsart", "Payment method")}
-            value={methodId}
-            change={setMethodId}
-            L={L}
-          />
-          <PaymentConditionChoice
-            projectId={project.id}
-            kind="term"
-            label={L("Zahlungsbedingung", "Payment term")}
-            value={termId}
-            change={setTermId}
-            L={L}
-          />
-        </>
-      )}
-      <fieldset
-        key={offer?.id ?? referenceQuery}
-        className="grid min-w-0 gap-3"
-      >
-        <legend className="sr-only">
-          {L("Lieferdetails", "Delivery details")}
-        </legend>
-        {deliveryFields.map(([name, de, en]) => (
-          <DeliverySelectionField
-            key={name}
-            name={name}
-            label={L(de, en)}
-            inherited={inheritedDeliveryDetails?.[name]}
-            previous={Boolean(offer)}
-            L={L}
-          />
-        ))}
-      </fieldset>
-      {sales.contentLanguages && (
+          </Alert>
+        )}
         <label>
-          {L("Belegsprache", "Document language")}
+          {L("Geschäftstyp", "Business type")}
           <select
             className="input"
-            value={language}
-            onChange={(event) => setLanguage(event.currentTarget.value)}
+            value={businessTypeOverride}
+            onChange={(event) =>
+              setBusinessTypeOverride(event.currentTarget.value)
+            }
           >
-            {sales.contentLanguages.languages.map((value) => (
+            <option value="">
+              {inheritedBusinessType ?? "B2B"}
+              {" · "}
+              {offer
+                ? L("Vorherige Fassung", "Previous revision")
+                : inheritedBusinessType
+                  ? L("Kundenvorgabe", "Customer default")
+                  : L("Standard", "Default")}
+            </option>
+            <option value="B2B">B2B</option>
+            <option value="B2C">B2C</option>
+          </select>
+        </label>
+        <label>
+          {L("Währung", "Currency")}
+          <select
+            className="input"
+            value={currencyOverride}
+            onChange={(event) => setCurrencyOverride(event.currentTarget.value)}
+          >
+            <option value="">
+              {inheritedCurrency}
+              {" · "}
+              {offer
+                ? L("Vorherige Fassung", "Previous revision")
+                : currentDefaults?.defaultCurrency
+                  ? L("Kundenvorgabe", "Customer default")
+                  : L("Standard", "Default")}
+            </option>
+            {currencies.map((value) => (
               <option key={value} value={value}>
-                {languageName(value, locale)}
+                {value}
               </option>
             ))}
           </select>
         </label>
-      )}
-      {addressLoading ? (
+        <label>
+          {L("Zahlungskonditionen", "Payment conditions")}
+          <select
+            className="input"
+            value={paymentMode}
+            onChange={(event) => {
+              const next = event.currentTarget.value;
+              if (next === "default" || next === "custom" || next === "none")
+                setPaymentMode(next);
+            }}
+          >
+            <option value="default">
+              {offer
+                ? L("Vorherige Fassung", "Previous revision")
+                : L("Kundenvorgabe", "Customer default")}
+            </option>
+            <option value="custom">
+              {L("Für diesen Beleg auswählen", "Choose for this document")}
+            </option>
+            <option value="none">{L("Keine", "None")}</option>
+          </select>
+        </label>
+        {paymentMode === "custom" && (
+          <>
+            <PaymentConditionChoice
+              projectId={project.id}
+              kind="method"
+              label={L("Zahlungsart", "Payment method")}
+              value={methodId}
+              change={setMethodId}
+              L={L}
+            />
+            <PaymentConditionChoice
+              projectId={project.id}
+              kind="term"
+              label={L("Zahlungsbedingung", "Payment term")}
+              value={termId}
+              change={setTermId}
+              L={L}
+            />
+          </>
+        )}
+        <fieldset
+          key={offer?.id ?? referenceQuery}
+          className="grid min-w-0 gap-3"
+        >
+          <legend className="sr-only">
+            {L("Lieferdetails", "Delivery details")}
+          </legend>
+          {deliveryFields.map(([name, de, en]) => (
+            <DeliverySelectionField
+              key={name}
+              name={name}
+              label={L(de, en)}
+              inherited={inheritedDeliveryDetails?.[name]}
+              previous={Boolean(offer)}
+              value={
+                deliveryEdits[addressScope]?.[name] ?? {
+                  mode: "inherit",
+                  text: "",
+                }
+              }
+              onChange={(value) =>
+                editDelivery((current) => ({
+                  ...current,
+                  [addressScope]: { ...current[addressScope], [name]: value },
+                }))
+              }
+              L={L}
+            />
+          ))}
+        </fieldset>
+        {sales.contentLanguages && (
+          <label>
+            {L("Belegsprache", "Document language")}
+            <select
+              className="input"
+              value={language}
+              onChange={(event) => setLanguage(event.currentTarget.value)}
+            >
+              {sales.contentLanguages.languages.map((value) => (
+                <option key={value} value={value}>
+                  {languageName(value, locale)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {addressLoading ? (
+          <Loading
+            label={L(
+              "Kundenadressen werden geladen …",
+              "Loading customer addresses…",
+            )}
+          />
+        ) : (
+          <>
+            {addressError && (
+              <Alert kind="warning">
+                {L(
+                  "Kundenadressen konnten nicht geladen werden.",
+                  "Customer addresses could not be loaded.",
+                )}{" "}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={addresses.refresh}
+                >
+                  {L("Erneut laden", "Reload addresses")}
+                </Button>
+              </Alert>
+            )}
+            <DocumentAddressPicker
+              purpose="billing"
+              directory={directory}
+              previous={Boolean(start)}
+              selection={billingAddress}
+              onChange={(selection) => selectAddress("billing", selection)}
+              L={L}
+            />
+            {billingAddress === "manual" && (
+              <>
+                <label>
+                  {L("Empfängername", "Recipient name")}
+                  <Input
+                    name="name"
+                    value={
+                      recipientFields?.name ??
+                      start?.recipient.name ??
+                      chosen?.name ??
+                      ""
+                    }
+                    onChange={(event) =>
+                      editRecipient("name", event.currentTarget.value)
+                    }
+                    required
+                  />
+                </label>
+                <label>
+                  {L("Rechnungsanschrift", "Billing address")}
+                  <Input
+                    name="address"
+                    value={
+                      recipientFields?.address ?? start?.recipient.address ?? ""
+                    }
+                    onChange={(event) =>
+                      editRecipient("address", event.currentTarget.value)
+                    }
+                    required
+                  />
+                </label>
+                <label>
+                  {L("Ländercode", "Country code")}
+                  <Input
+                    name="country"
+                    value={
+                      recipientFields?.country ?? start?.recipient.country ?? ""
+                    }
+                    onChange={(event) =>
+                      editRecipient("country", event.currentTarget.value)
+                    }
+                    required
+                  />
+                </label>
+              </>
+            )}
+            <DocumentAddressPicker
+              purpose="shipping"
+              directory={directory}
+              previous={Boolean(start?.documentAddresses?.shipping)}
+              selection={shippingAddress}
+              onChange={(selection) => selectAddress("shipping", selection)}
+              L={L}
+            />
+            {shippingAddress === "manual" && (
+              <DestinationFields
+                L={L}
+                value={destination}
+                onChange={setDestination}
+              />
+            )}
+          </>
+        )}
+      </fieldset>
+      {studio.loading ? (
         <Loading
-          label={L(
-            "Kundenadressen werden geladen …",
-            "Loading customer addresses…",
-          )}
+          label={L("Positionen werden geladen …", "Loading line items…")}
         />
       ) : (
-        <>
-          {addressError && (
-            <Alert kind="warning">
-              {L(
-                "Kundenadressen konnten nicht geladen werden.",
-                "Customer addresses could not be loaded.",
-              )}{" "}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={addresses.refresh}
-              >
-                {L("Erneut laden", "Reload addresses")}
-              </Button>
-            </Alert>
-          )}
-          <DocumentAddressPicker
-            purpose="billing"
-            directory={directory}
-            previous={Boolean(start)}
-            selection={billingAddress}
-            onChange={(selection) => selectAddress("billing", selection)}
-            L={L}
-          />
-          {billingAddress === "manual" && (
-            <>
+        <StudioLayoutRuntime
+          key={layoutKey}
+          layout={activeLayout}
+          view={studioView}
+          mode={offer ? "edit" : "create"}
+          locale={locale}
+          canRead={(field) =>
+            Boolean(
+              managed && field.id === salesOfferStudioFieldIds.validThrough,
+            )
+          }
+          canWrite={(field) =>
+            Boolean(
+              managed &&
+              !stale &&
+              field.id === salesOfferStudioFieldIds.validThrough,
+            )
+          }
+          canReadComponent={(component) =>
+            component.permission === "sales.write"
+          }
+          renderField={(node, field) =>
+            managed && field.id === salesOfferStudioFieldIds.validThrough ? (
               <label>
-                {L("Empfängername", "Recipient name")}
+                {node.label ?? field.label[locale]}
                 <Input
-                  name="name"
-                  defaultValue={start?.recipient.name ?? chosen?.name}
-                  required
+                  name="validThrough"
+                  type="date"
+                  value={validThrough}
+                  disabled={saving}
+                  onChange={(event) => {
+                    setValidThrough(event.currentTarget.value);
+                    setDirty(true);
+                  }}
                 />
+                {node.helpText && <p className="field-hint">{node.helpText}</p>}
               </label>
-              <label>
-                {L("Rechnungsanschrift", "Billing address")}
-                <Input
-                  name="address"
-                  defaultValue={start?.recipient.address}
-                  required
+            ) : null
+          }
+          renderComponent={(_node, component) => {
+            if (component.id === salesOfferTotalsId)
+              return (
+                <SalesPositionTotals
+                  calculation={calculation}
+                  locale={locale}
                 />
-              </label>
-              <label>
-                {L("Ländercode", "Country code")}
-                <Input
-                  name="country"
-                  defaultValue={start?.recipient.country}
-                  required
+              );
+            if (component.id !== salesOfferLineEditorId) return null;
+            return (
+              <div className="work-stack min-w-0">
+                <SalesPositionQuantityError
+                  code={calculation.current?.errorCode}
+                  locale={locale}
                 />
-              </label>
-            </>
-          )}
-          <DocumentAddressPicker
-            purpose="shipping"
-            directory={directory}
-            previous={Boolean(start?.documentAddresses?.shipping)}
-            selection={shippingAddress}
-            onChange={(selection) => selectAddress("shipping", selection)}
-            L={L}
-          />
-          {shippingAddress === "manual" && (
-            <DestinationFields L={L} initial={start?.destination} />
-          )}
-        </>
-      )}
-      <div className={styles.lines}>
-        {lines.map((line, index) => (
-          <OfferPosition
-            key={line.key}
-            line={line}
-            ctx={ctx}
-            ordinal={index + 1}
-            edit={(next) =>
-              setLines((current) =>
-                current.map((row) => (row.key === line.key ? next : row)),
-              )
-            }
-            remove={
-              lines.length > 1
-                ? () => {
+                <SalesPositionEditor
+                  rows={lines}
+                  rowId={(line) => line.id}
+                  limit={MAX_OFFER_LINES}
+                  L={L}
+                  disabled={saving}
+                  onAdd={() => {
+                    const next = manual(crypto.randomUUID());
+                    setLines((current) => [...current, next]);
+                    return next.id;
+                  }}
+                  onDuplicate={(line) => {
+                    const next = {
+                      ...line,
+                      key: crypto.randomUUID(),
+                      id: crypto.randomUUID(),
+                      operation: undefined,
+                    };
+                    setLines((current) =>
+                      current.flatMap((row) =>
+                        row.id === line.id ? [row, next] : [row],
+                      ),
+                    );
+                    return next.id;
+                  }}
+                  onRemove={(line) => {
                     if (replacement?.lineKey === line.key) setReplacement(null);
                     setLines((current) =>
-                      current.filter((row) => row.key !== line.key),
+                      current.filter((row) => row.id !== line.id),
                     );
-                  }
-                : undefined
-            }
-            replacement={
-              replacement?.lineKey === line.key ? replacement.line : undefined
-            }
-            replacementOpen={Boolean(replacement)}
-            maxLines={lines.length >= MAX_OFFER_LINES}
-            updateReplacement={(value) =>
-              setReplacement(value ? { lineKey: line.key, line: value } : null)
-            }
-            added={(selection) =>
-              lines.some(
-                (row) => row.operation === operationKey(line.key, selection),
-              )
-            }
-            add={(selection) => {
-              const operation = operationKey(line.key, selection);
-              const next = {
-                ...select(selection, crypto.randomUUID()),
-                operation,
-              };
-              setLines((current) =>
-                current.length >= MAX_OFFER_LINES ||
-                current.some((row) => row.operation === operation)
-                  ? current
-                  : [...current, next],
-              );
-            }}
-            propose={(selection) =>
-              setReplacement({
-                lineKey: line.key,
-                line: select(selection, `replacement-${line.key}`),
-              })
-            }
-          />
-        ))}
-        <div>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={lines.length >= MAX_OFFER_LINES}
-            onClick={() => {
-              const next = manual(crypto.randomUUID());
-              setLines((current) =>
-                current.length < MAX_OFFER_LINES ? [...current, next] : current,
-              );
-            }}
-          >
-            {L("Weitere Position", "Add another line")}
-          </Button>
-        </div>
-      </div>
+                  }}
+                  renderRow={(line, index) => (
+                    <OfferPosition
+                      line={line}
+                      unitSnapshot={
+                        calculation.quote?.lines[index]?.unitSnapshot
+                      }
+                      disabled={saving}
+                      ctx={ctx}
+                      edit={(next) =>
+                        setLines((current) =>
+                          current.map((row) =>
+                            row.key === line.key ? next : row,
+                          ),
+                        )
+                      }
+                      replacement={
+                        replacement?.lineKey === line.key
+                          ? replacement.line
+                          : undefined
+                      }
+                      replacementOpen={Boolean(replacement)}
+                      maxLines={lines.length >= MAX_OFFER_LINES}
+                      updateReplacement={(value) =>
+                        setReplacement(
+                          value ? { lineKey: line.key, line: value } : null,
+                        )
+                      }
+                      added={(selection) =>
+                        lines.some(
+                          (row) =>
+                            row.operation === operationKey(line.key, selection),
+                        )
+                      }
+                      add={(selection) => {
+                        const operation = operationKey(line.key, selection);
+                        const next = {
+                          ...select(selection, crypto.randomUUID()),
+                          operation,
+                        };
+                        setLines((current) =>
+                          current.length >= MAX_OFFER_LINES ||
+                          current.some((row) => row.operation === operation)
+                            ? current
+                            : [...current, next],
+                        );
+                      }}
+                      propose={(selection) =>
+                        setReplacement({
+                          lineKey: line.key,
+                          line: select(selection, `replacement-${line.key}`),
+                        })
+                      }
+                    />
+                  )}
+                />
+              </div>
+            );
+          }}
+        />
+      )}
     </ActionForm>
+  );
+
+  return (
+    <div
+      ref={owner}
+      onChange={(event) => {
+        if (
+          event.target instanceof HTMLElement &&
+          !event.target.closest("dialog") &&
+          !(
+            event.target instanceof HTMLInputElement &&
+            event.target.type === "search"
+          )
+        ) {
+          setDirty(true);
+        }
+      }}
+    >
+      {staleReason && (
+        <div className="work-stack">
+          <Alert kind="warning">{staleReason}</Alert>
+          <div>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() =>
+                transition.run(() => {
+                  work.close(workKey);
+                  onComplete();
+                })
+              }
+            >
+              {L(
+                "Wiederhergestellten Entwurf verwerfen",
+                "Discard recovered draft",
+              )}
+            </Button>
+          </div>
+        </div>
+      )}
+      {staleReason ? (
+        <fieldset className="grid min-w-0 gap-3 border-0 p-0" disabled>
+          {form}
+        </fieldset>
+      ) : (
+        form
+      )}
+      {onCancel && !staleReason && (
+        <Button
+          className="mt-2"
+          type="button"
+          variant="ghost"
+          disabled={saving}
+          onClick={() =>
+            transition.run(() => {
+              work.close(workKey);
+              onCancel();
+            })
+          }
+        >
+          {L("Abbrechen", "Cancel")}
+        </Button>
+      )}
+      {transition.dialog}
+    </div>
   );
 }
 
-export function OfferRevisionPanel(props: Parameters<typeof OfferEditor>[0]) {
+export function OfferRevisionPanel({
+  active,
+  onActiveChange,
+  canToggle,
+  ...props
+}: OfferEditorProps & {
+  active: boolean;
+  onActiveChange: (active: boolean) => void;
+  canToggle: () => boolean;
+}) {
   const { locale } = useWorkspace();
-  const [opened, setOpened] = useState(false);
   return (
     <details
+      open={active}
       onToggle={(event) => {
-        if (event.currentTarget.open) setOpened(true);
+        if (event.currentTarget.open !== active)
+          onActiveChange(event.currentTarget.open);
       }}
     >
-      <summary>
+      <summary
+        onClick={(event) => {
+          if (!canToggle()) event.preventDefault();
+        }}
+      >
         {locale === "de" ? "Angebotsentwurf bearbeiten" : "Edit offer draft"}
       </summary>
-      {opened && <OfferEditor {...props} />}
+      {active && <OfferEditor {...props} />}
     </details>
   );
 }

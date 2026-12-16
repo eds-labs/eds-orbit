@@ -167,8 +167,13 @@ describe("Studio routes", () => {
     const editor = studioViewHref("project", articleStudioView.key, article);
     expect(editor).toContain("/p/project/studio/inventory.article.general?");
     expect(studioReturnHref("project", article)).toBe(article);
+    const processSettings = "/manage/p/project/modules/sales/process-profiles";
+    expect(studioReturnHref("project", processSettings)).toBe(processSettings);
     for (const unsafe of [
       "/p/other/inventory",
+      "/manage/p/other/modules/sales/process-profiles",
+      "/manage/p/project/modules/sales/process-profiles/%2e%2e",
+      "/manage/system/studio",
       "https://example.test/p/project/inventory",
       "//example.test/p/project/inventory",
       "/p/project/%2e%2e/other",

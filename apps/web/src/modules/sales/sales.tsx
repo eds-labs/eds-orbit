@@ -3,10 +3,18 @@ import { ErpPageStar } from "@/platform/erp/workspace";
 import styles from "@/platform/ui/operations.module.css";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { z } from "zod";
 import { useWorkspace } from "@/components/workspace-context";
-import { Alert, Button, Empty, Loading } from "@/components/ui/primitives";
+import {
+  Alert,
+  Button,
+  Empty,
+  Input,
+  Loading,
+} from "@/components/ui/primitives";
 import { api, ApiError, post, put, useResource } from "@/lib/api";
+import { AppLink } from "@/platform/ui/app-link";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
 import {
   ActionForm,
@@ -14,13 +22,25 @@ import {
   formNumber as n,
 } from "@/platform/ui/action-form";
 import { financePath } from "./api";
+import { SalesCockpit } from "./cockpit";
 import { EarlyPaymentDiscountFields } from "@/platform/ui/early-payment-discount";
 import { DocumentAddressDetails } from "./document-address-fields";
+import { deliveryRecordHref } from "./delivery-record";
+import { invoiceRecordHref } from "./invoice-record";
 import { formatMoney } from "@/platform/ui/money";
 import { useShell } from "@/platform/shell/shell-context";
 import { useFinanceAccess } from "./access";
 import { SalesDirectFulfillment } from "./direct-fulfillment";
 import type { SetSnapshot } from "../../../../../packages/schemas/src/inventory-bundles";
+import type { SalesProcessKind } from "../../../../../packages/schemas/src/sales-process-profiles";
+import {
+  salesDiscountApprovalPreviewView,
+  type SalesDiscountApproval,
+} from "../../../../../packages/schemas/src/sales-discount-approval";
+import {
+  DiscountApprovalControls,
+  DiscountApprovalStatus,
+} from "./discount-approval";
 import {
   OfferEditor,
   OfferRevisionPanel,
@@ -30,6 +50,30 @@ import {
   type OfferContext,
 } from "./offer-editor";
 import type { Destination } from "./offer-draft";
+
+import {
+  compareSalesQuantities,
+  wholeSalesQuantity,
+} from "../../../../../packages/module-contracts/src/sales-quantities";
+import {
+  displaySalesQuantity,
+  hasSalesQuantity,
+  parsePositionQuantity,
+  type SalesQuantity,
+} from "./sales-position-values";
+import {
+  SalesQuantityBasis,
+  type SalesQuantitySnapshot,
+} from "./sales-position-unit";
+import { salesUnitError } from "./sales-position-totals";
+import { SalesWorkTabs, useSalesWork } from "./work-tabs";
+import { offerRecordHref } from "./offer-links";
+import { OfferActions, OfferStatus } from "./offer-record";
+import {
+  OrderProcessSelection,
+  orderProcessChoices,
+  useSalesProcessProfiles,
+} from "./order-process-profile";
 import {
   DestinationFields,
   destinationFromForm,
@@ -39,7 +83,9 @@ import {
 } from "./operation-fields";
 type Order = {
   id: string;
-  offerId: string;
+  offerId: string | null;
+  recipient?: { name: string };
+  contentLanguage?: string;
   version: number;
   status: string;
   directFulfillment?: boolean;
@@ -50,22 +96,30 @@ type Order = {
       itemId: string | null;
       articleId?: string | null;
       setSnapshot?: SetSnapshot | null;
-      quantity: number;
-      reserved: number;
-      delivered: number;
-      canceled?: number;
-      outstanding: number;
+      quantity: SalesQuantity;
+      unit?: string;
+      unitSnapshot?: SalesQuantitySnapshot;
+      reserved: SalesQuantity;
+      delivered: SalesQuantity;
+      canceled?: SalesQuantity;
+      outstanding: SalesQuantity;
     }
   >;
   deliveries: Array<{
     id: string;
     directFulfillment?: boolean;
-    lines: Array<{ lineId: string; quantity: number }>;
+    lines: Array<{
+      lineId: string;
+      orderId?: string;
+      quantity: SalesQuantity;
+      unitSnapshot?: SalesQuantitySnapshot;
+    }>;
   }>;
   invoices: Array<{
     id: string;
-    invoiceId: string;
-    deliveryId: string;
+    invoiceId: string | null;
+    deliveryId: string | null;
+    deliveryIds?: string[];
     number: string;
   }>;
 };
@@ -221,6 +275,13 @@ const salePolicyErrors = new Map<string, readonly [string, string]>([
     ],
   ],
   [
+    "DELIVERY_INVOICE_ALLOCATION_CONFLICT",
+    [
+      "Zu dieser Lieferung gibt es bereits Rechnungszuordnungen. Öffne den Lieferschein, um die verknüpften Rechnungen zu prüfen.",
+      "This delivery already has invoice allocations. Open the delivery note to review the linked invoices.",
+    ],
+  ],
+  [
     "PAYMENT_INSTALLMENT_DEADLINE_MISMATCH",
     [
       "Das Rechnungsziel muss bei einem Ratenplan dem Datum der letzten Rate entsprechen.",
@@ -250,9 +311,148 @@ const salePolicyErrors = new Map<string, readonly [string, string]>([
   ],
 ] as const);
 export function SalesView() {
-  const initialCustomerId = useSearchParams().get("customer") ?? undefined;
+  const params = useSearchParams();
+  const { locale } = useWorkspace();
+  const { hrefOf } = useShell();
+  const { write } = useFinanceAccess();
+  const L = (de: string, en: string) => (locale === "de" ? de : en);
+  const offerWork = ["offerDraft", "offerRevision", "customer"].some((key) =>
+    z.uuid().safeParse(params.get(key)).success,
+  );
+  return (
+    <div className={`support-page ${styles.root}`}>
+      <PageHead
+        title={L("Vertrieb", "Sales")}
+        description={L(
+          "Angebot, Reservierung, Teillieferung und Rechnung mit offenem Rückstand.",
+          "Offers, reservations, partial deliveries and invoices with outstanding quantities.",
+        )}
+      >
+        <Button asChild size="sm" variant="outline">
+          <AppLink href={hrefOf("sales-offers")}>
+            {L("Angebotsliste", "Offers")}
+          </AppLink>
+        </Button>
+        <Button asChild size="sm" variant="outline">
+          <AppLink href={hrefOf("sales-orders")}>
+            {L("Auftragsliste", "Orders")}
+          </AppLink>
+        </Button>
+        <Button asChild size="sm" variant="outline">
+          <AppLink href={hrefOf("sales-deliveries")}>
+            {L("Lieferscheine", "Delivery notes")}
+          </AppLink>
+        </Button>
+        <Button asChild size="sm" variant="outline">
+          <AppLink href={hrefOf("sales-invoices")}>
+            {L("Rechnungen", "Invoices")}
+          </AppLink>
+        </Button>
+        <Button asChild size="sm" variant="outline">
+          <AppLink href={hrefOf("sales-backlog")}>
+            {L("Rückstände", "Backlog")}
+          </AppLink>
+        </Button>
+        <ErpPageStar />
+      </PageHead>
+      {(!write || !offerWork) && <SalesCockpit />}
+      <SalesOperations />
+    </div>
+  );
+}
+
+function LegacyOfferConversion({
+  base,
+  offer,
+  choices,
+  explicitRequired,
+  onConvert,
+}: {
+  base: string;
+  offer: Pick<Offer, "id" | "revision">;
+  choices: ReturnType<typeof orderProcessChoices>;
+  explicitRequired: boolean;
+  onConvert: (kind?: SalesProcessKind) => Promise<void>;
+}) {
+  const { locale } = useWorkspace();
+  const [kind, setKind] = useState<SalesProcessKind | "">("");
+  const [reviewed, setReviewed] = useState<{
+    kind: typeof kind;
+    approval: SalesDiscountApproval | null;
+  }>();
+  const [converting, setConverting] = useState(false);
+  const approval = reviewed?.kind === kind ? reviewed.approval : null;
+  const L = (de: string, en: string) => (locale === "de" ? de : en);
+  return (
+    <ActionForm
+      title="create-order"
+      fields={[]}
+      submit={L("Auftrag erstellen", "Create order")}
+      onSubmit={async () => {
+        if (explicitRequired && !kind)
+          throw new Error(
+            L(
+              "Wähle ein verfügbares Auftragsprofil für dieses Angebot.",
+              "Choose an available order profile for this offer.",
+            ),
+          );
+        setConverting(true);
+        try {
+          const review = salesDiscountApprovalPreviewView.parse(
+            await post<unknown>(`${base}/discount-approvals/preview`, {
+              kind: "offer_order",
+              id: offer.id,
+              version: offer.revision,
+              ...(kind && { processProfileKind: kind }),
+            }),
+          );
+          setReviewed({ kind, approval: review.approval });
+          if (!review.approval || review.approval.status === "approved")
+            await onConvert(kind || undefined);
+        } finally {
+          setConverting(false);
+        }
+      }}
+    >
+      {choices.length > 0 && (
+        <OrderProcessSelection
+          choices={choices}
+          value={kind}
+          automatic={!explicitRequired}
+          disabled={converting}
+          onChange={(value) => {
+            setKind(value);
+            setReviewed(undefined);
+          }}
+        />
+      )}
+      {approval && (
+        <>
+          <DiscountApprovalStatus approval={approval} locale={locale} />
+          <DiscountApprovalControls
+            approval={approval}
+            disabled={converting}
+            onRequested={(current) => setReviewed({ kind, approval: current })}
+          />
+        </>
+      )}
+    </ActionForm>
+  );
+}
+
+function SalesOperations() {
+  const params = useSearchParams();
+  const initialCustomerId = z.uuid().safeParse(params.get("customer")).data;
+  const offerDraftId = z.uuid().safeParse(params.get("offerDraft")).data;
+  const offerRevisionId = z.uuid().safeParse(params.get("offerRevision")).data;
+  const activeOfferKey = offerRevisionId
+    ? `offer:edit:${offerRevisionId}`
+    : offerDraftId
+      ? `offer:new:${offerDraftId}`
+      : undefined;
   const { project, locale, isOwner, canEdit } = useWorkspace();
   const shell = useShell();
+  const work = useSalesWork();
   const inventory = shell.modules.find(({ id }) => id === "inventory");
   const inventoryReadable =
     inventory?.enabled &&
@@ -263,6 +463,13 @@ export function SalesView() {
     L = (a: string, b: string) => (de ? a : b);
   const { write } = useFinanceAccess();
   const purchasing = shell.modules.find(({ id }) => id === "purchasing");
+  const processProfiles = useSalesProcessProfiles(write);
+  const processChoices = orderProcessChoices(
+    processProfiles.data?.profiles ?? [],
+    false,
+  );
+  const explicitProcessRequired =
+    processProfiles.data?.defaultKind === "direct_sale";
   const logistics = shell.modules.find(({ id }) => id === "logistics");
   // Navigation also hides modules by the current role. Project activation is
   // enough for a Sales handoff, even when the actor cannot open the worklists.
@@ -291,6 +498,41 @@ export function SalesView() {
     )
       ? shell.hrefOf("purchasing-direct-fulfillment")
       : undefined;
+  const salesHref = shell.hrefOf("sales");
+  function offerHref(mode: "create" | "edit", id: string) {
+    const next = new URLSearchParams({
+      [mode === "create" ? "offerDraft" : "offerRevision"]: id,
+    });
+    if (mode === "create" && initialCustomerId)
+      next.set("customer", initialCustomerId);
+    return `${salesHref}?${next}`;
+  }
+  function changeOffer(href: string) {
+    window.history.replaceState(null, "", href);
+  }
+  function canToggleOffer() {
+    return !work.tabs().some((tab) => tab.key === activeOfferKey && tab.saving);
+  }
+
+  function finishOffer(mode: "create" | "edit", id: string) {
+    const current = new URL(window.location.href);
+    const target = new URL(salesHref, current.origin);
+    if (
+      current.pathname === target.pathname &&
+      current.searchParams.get(
+        mode === "create" ? "offerDraft" : "offerRevision",
+      ) === id
+    ) {
+      changeOffer(salesHref);
+    }
+  }
+
+  useEffect(() => {
+    if (!write || !initialCustomerId || offerDraftId || offerRevisionId) return;
+    const url = new URL(window.location.href);
+    url.searchParams.set("offerDraft", crypto.randomUUID());
+    window.history.replaceState(null, "", url);
+  }, [write, initialCustomerId, offerDraftId, offerRevisionId]);
   const base = financePath(project.id) + "/sales";
   const context = useResource<OfferContext>(base + "/context");
   const data = useResource<Sales>(base);
@@ -301,6 +543,9 @@ export function SalesView() {
       else await post(base + path, body);
       data.refresh();
     } catch (error) {
+      const quantityError =
+        error instanceof ApiError && salesUnitError(error.code, locale);
+      if (quantityError) throw new Error(quantityError);
       const message =
         error instanceof ApiError
           ? salePolicyErrors.get(error.code)
@@ -317,6 +562,16 @@ export function SalesView() {
   const offersById = new Map(
     s.offers.map((offer) => [offer.id, offer.snapshot]),
   );
+  const recoveredOffer =
+    write &&
+    offerRevisionId &&
+    activeOfferKey &&
+    !s.offers.some(({ id }) => id === offerRevisionId)
+      ? work.read<Offer | null>(activeOfferKey, "sourceOffer", null)
+      : null;
+  const visibleOffers = recoveredOffer
+    ? [...s.offers, recoveredOffer]
+    : s.offers;
   const latestRevisions = new Map<string, number>();
   for (const offer of s.offers) {
     latestRevisions.set(
@@ -325,16 +580,11 @@ export function SalesView() {
     );
   }
   return (
-    <div className={`support-page ${styles.root}`}>
-      <PageHead
-        title={L("Vertrieb", "Sales")}
-        description={L(
-          "Angebot, Reservierung, Teillieferung und Rechnung mit offenem Rückstand.",
-          "Offers, reservations, partial deliveries and invoices with outstanding quantities.",
-        )}
-      >
-        <ErpPageStar />
-      </PageHead>
+    <>
+      <SalesWorkTabs
+        activeKey={activeOfferKey}
+        onCloseActive={() => changeOffer(salesHref)}
+      />
       {isOwner && (
         <details className="panel">
           <summary>
@@ -346,31 +596,61 @@ export function SalesView() {
       {write && (
         <details
           className="panel"
-          key={initialCustomerId}
-          open={initialCustomerId ? true : undefined}
+          open={Boolean(offerDraftId && !offerRevisionId)}
+          onToggle={(event) => {
+            if (event.currentTarget.open && !offerDraftId) {
+              changeOffer(offerHref("create", crypto.randomUUID()));
+            } else if (
+              !event.currentTarget.open &&
+              offerDraftId &&
+              !offerRevisionId
+            ) {
+              changeOffer(salesHref);
+            }
+          }}
         >
-          <summary>{L("Angebot erstellen", "Create offer")}</summary>
-          {context.error ? (
-            <ResourceError error={context.error} retry={context.refresh} />
-          ) : !context.data ? (
-            <Loading
-              label={L("Kunden werden geladen …", "Loading customers…")}
-            />
-          ) : (
-            <OfferEditor
-              base={base}
-              sales={s}
-              context={context.data}
-              initialCustomerId={initialCustomerId}
-              save={(body) => act("/offers", body)}
-            />
-          )}
+          <summary
+            onClick={(event) => {
+              if (!canToggleOffer()) event.preventDefault();
+            }}
+          >
+            {L("Angebot erstellen", "Create offer")}
+          </summary>
+          {offerDraftId &&
+            !offerRevisionId &&
+            (context.error ? (
+              <ResourceError error={context.error} retry={context.refresh} />
+            ) : !context.data ? (
+              <Loading
+                label={L("Kunden werden geladen …", "Loading customers…")}
+              />
+            ) : (
+              <OfferEditor
+                key={offerDraftId}
+                base={base}
+                sales={s}
+                context={context.data}
+                initialCustomerId={initialCustomerId}
+                workId={offerDraftId}
+                workHref={offerHref("create", offerDraftId)}
+                managed={{ presentation: "detail", legacySurface: true }}
+                onComplete={() => finishOffer("create", offerDraftId)}
+                save={(body) => act("/offers", body)}
+              />
+            ))}
         </details>
       )}
       <section className="panel work-stack">
         <h2>{L("Angebote und Aufträge", "Offers and orders")}</h2>
-        {s.offers.map((o) => {
-          const current = o.revision === latestRevisions.get(o.externalKey);
+        {visibleOffers.map((o) => {
+          const current =
+            o !== recoveredOffer &&
+            (o.isCurrentRevision ??
+              o.revision === latestRevisions.get(o.externalKey));
+          const status =
+            o.status ??
+            (o.acceptedAt ? "accepted" : current ? "released" : "superseded");
+          const canEditRevision = current && status !== "accepted";
           return (
             <article className="panel work-stack" key={o.id}>
               <h3>
@@ -401,20 +681,31 @@ export function SalesView() {
                   />
                 </dl>
               )}
-              <p>
-                {o.acceptedAt
-                  ? L("Angenommen", "Accepted")
-                  : current
-                    ? L("Entwurf", "Draft")
-                    : L("Ersetzt", "Superseded")}
-                {o.snapshot.contentLanguage
-                  ? ` · ${o.snapshot.contentLanguage}`
-                  : ""}
-              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <OfferStatus state={status} locale={locale} />
+                {o.snapshot.contentLanguage && (
+                  <span>{o.snapshot.contentLanguage}</span>
+                )}
+                <Button asChild size="sm" variant="outline">
+                  <AppLink
+                    href={offerRecordHref(shell.hrefOf("sales-record"), {
+                      id: o.id,
+                    })}
+                  >
+                    {L("Angebot öffnen", "Open offer")}
+                  </AppLink>
+                </Button>
+              </div>
               <ul>
                 {o.snapshot.lines.map((line, position) => (
                   <li key={position} lang={o.snapshot.contentLanguage}>
-                    {line.quantity} × {line.articleName ?? line.description}
+                    {displaySalesQuantity(line.quantity, locale)}{" "}
+                    {line.unitSnapshot?.unitCode ?? line.unit} ×{" "}
+                    {line.articleName ?? line.description}
+                    <SalesQuantityBasis
+                      snapshot={line.unitSnapshot}
+                      locale={locale}
+                    />
                     <SalesLineDescription
                       line={line}
                       language={o.snapshot.contentLanguage}
@@ -422,16 +713,39 @@ export function SalesView() {
                   </li>
                 ))}
               </ul>
-              {write && current && !o.acceptedAt && (
+              {write && (canEditRevision || offerRevisionId === o.id) && (
                 <OfferRevisionPanel
                   offer={o}
                   base={base}
                   sales={s}
                   context={context.data}
+                  workId={o.id}
+                  workHref={offerHref("edit", o.id)}
+                  managed={{ presentation: "detail", legacySurface: true }}
+                  active={offerRevisionId === o.id}
+                  readOnly={!canEditRevision}
+                  onActiveChange={(active) =>
+                    changeOffer(active ? offerHref("edit", o.id) : salesHref)
+                  }
+                  canToggle={canToggleOffer}
+                  onComplete={() => finishOffer("edit", o.id)}
                   save={(body) => act("/offers", body)}
                 />
               )}
-              {write && current && !o.acceptedAt && (
+              {write && current && (
+                <OfferActions
+                  base={base}
+                  offer={{
+                    id: o.id,
+                    revision: o.revision,
+                    status,
+                    orderId: null,
+                  }}
+                  commands={["release", "reject"]}
+                  changed={data.refresh}
+                />
+              )}
+              {write && current && status === "released" && (
                 <ActionForm
                   title="accept"
                   fields={[
@@ -445,17 +759,26 @@ export function SalesView() {
                     },
                   ]}
                   submit={L("Annahme festhalten", "Record acceptance")}
-                  onSubmit={() => act(`/offers/${o.id}/accept`)}
+                  onSubmit={() =>
+                    act(`/offers/${o.id}/accept`, { confirmed: true })
+                  }
                 />
               )}{" "}
               {write &&
                 o.acceptedAt &&
                 !s.orders.some((x) => x.offerId === o.id) && (
-                  <ActionForm
-                    title="create-order"
-                    fields={[]}
-                    submit={L("Auftrag erstellen", "Create order")}
-                    onSubmit={() => act(`/offers/${o.id}/order`)}
+                  <LegacyOfferConversion
+                    key={`${o.id}:${o.revision}`}
+                    base={base}
+                    offer={o}
+                    choices={processChoices}
+                    explicitRequired={explicitProcessRequired}
+                    onConvert={(processProfileKind) =>
+                      act(
+                        `/offers/${o.id}/order`,
+                        processProfileKind ? { processProfileKind } : undefined,
+                      )
+                    }
                   />
                 )}
             </article>
@@ -466,7 +789,10 @@ export function SalesView() {
         <section className="panel work-stack" key={o.id}>
           <h2>
             {L("Auftrag", "Order")} ·{" "}
-            {offersById.get(o.offerId)?.recipient.name}
+            {o.recipient?.name ??
+              (o.offerId
+                ? offersById.get(o.offerId)?.recipient.name
+                : undefined)}
           </h2>
           <p>
             {L("Bestimmungsland", "Destination country")} ·{" "}
@@ -491,16 +817,17 @@ export function SalesView() {
                 (line) =>
                   Boolean(line.itemId || line.articleId) &&
                   !line.setSnapshot &&
-                  line.quantity > 0 &&
-                  line.outstanding === line.quantity &&
-                  !line.reserved,
+                  hasSalesQuantity(line.quantity) &&
+                  compareSalesQuantities(line.outstanding, line.quantity) ===
+                    0 &&
+                  !hasSalesQuantity(line.reserved),
               )
             }
             purchaseQueue={purchaseQueue}
             refreshOrder={data.refresh}
           />
           {!o.directFulfillment &&
-            o.lines.some((line) => line.outstanding > 0) && (
+            o.lines.some((line) => hasSalesQuantity(line.outstanding)) && (
               <>
                 <OrderOperationPreview
                   key={o.version}
@@ -554,234 +881,258 @@ export function SalesView() {
             )}
           {write &&
             !o.directFulfillment &&
-            o.lines.some(
-              (line) => line.setSnapshot && line.outstanding > 0,
-            ) && (
-              <details>
-                <summary>
-                  {L("Offenen Auftrag stornieren", "Cancel outstanding order")}
-                </summary>
-                <ActionForm
-                  title={L("Auftrag stornieren", "Cancel order")}
-                  submit={L(
-                    "Offenen Auftrag stornieren",
-                    "Cancel outstanding order",
-                  )}
-                  fields={[
-                    {
-                      name: "confirmed",
-                      type: "checkbox",
-                      label: L(
-                        "Alle offenen Positionen stornieren und Reservierungen freigeben.",
-                        "Cancel all outstanding lines and release reservations.",
-                      ),
-                    },
-                  ]}
-                  onSubmit={() => act(`/orders/${o.id}/cancel`)}
-                />
-              </details>
+            o.lines.some((line) => hasSalesQuantity(line.outstanding)) && (
+              <AppLink
+                href={`${shell.hrefOf("sales-record")}?${new URLSearchParams({
+                  kind: "order",
+                  id: o.id,
+                })}`}
+              >
+                {L("Auftrag ändern oder stornieren", "Amend or cancel order")}
+              </AppLink>
             )}
-          {o.lines.map((l) => (
-            <article key={l.id}>
-              <h3>{l.articleName ?? l.description}</h3>
-              <SalesLineDescription
-                line={l}
-                language={offersById.get(o.offerId)?.contentLanguage}
-              />
-              <p>
-                {L("Bestellt", "Ordered")}: {l.quantity} ·{" "}
-                {o.directFulfillment || isPhysicalLine(l)
-                  ? L("Geliefert", "Delivered")
-                  : L("Erbracht", "Completed")}
-                : {l.delivered} · {L("Offen", "Outstanding")}: {l.outstanding}
-                {!o.directFulfillment && isPhysicalLine(l)
-                  ? " · " + L("Reserviert", "Reserved") + " " + l.reserved
-                  : ""}
-                {!!l.canceled &&
-                  " · " + L("Storniert", "Canceled") + " " + l.canceled}
-              </p>
-              {l.setSnapshot && (
-                <details>
-                  <summary>
-                    {L("Stückliste", "Bill of materials")} ·{" "}
-                    {L("Version", "Version")} {l.setSnapshot.version} ·{" "}
-                    {l.setSnapshot.location}
-                  </summary>
-                  <ul>
-                    {l.setSnapshot.components.map((component) => (
-                      <li key={component.articleId}>
-                        {component.sku} · {component.name} ·{" "}
-                        {component.quantityPerSet} {component.baseUnitCode}{" "}
-                        {L("je Set", "per set")} ·{" "}
-                        {component.quantityPerSet * l.reserved}{" "}
-                        {L("reserviert", "reserved")} ·{" "}
-                        {component.quantityPerSet * l.delivered}{" "}
-                        {L("geliefert", "delivered")}
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              )}
-              {inventoryReadable &&
-                (l.setSnapshot?.articleId || l.articleId) && (
-                  <p>
-                    <Link
-                      href={`${shell.hrefOf("inventory-article")}/${encodeURIComponent(l.setSnapshot?.articleId ?? l.articleId!)}?safetyOrderLineId=${encodeURIComponent(l.id)}`}
+          {o.lines.map((l) => {
+            const unit = l.unitSnapshot?.unitCode ?? l.unit;
+            const setReserved = l.setSnapshot
+              ? wholeSalesQuantity(l.reserved)
+              : null;
+            const setOutstanding = l.setSnapshot
+              ? wholeSalesQuantity(l.outstanding)
+              : null;
+            const setDelivered = l.setSnapshot
+              ? wholeSalesQuantity(l.delivered)
+              : null;
+            const reservedOrOutstanding = hasSalesQuantity(l.reserved)
+              ? l.reserved
+              : l.outstanding;
+            const quantityText = (value: SalesQuantity) =>
+              [displaySalesQuantity(value, locale), unit]
+                .filter(Boolean)
+                .join(" ");
+            return (
+              <article key={l.id}>
+                <h3>{l.articleName ?? l.description}</h3>
+                <SalesLineDescription
+                  line={l}
+                  language={
+                    o.contentLanguage ??
+                    (o.offerId
+                      ? offersById.get(o.offerId)?.contentLanguage
+                      : undefined)
+                  }
+                />
+                <p>
+                  {L("Bestellt", "Ordered")}: {quantityText(l.quantity)} ·{" "}
+                  {o.directFulfillment || isPhysicalLine(l)
+                    ? L("Geliefert", "Delivered")
+                    : L("Erbracht", "Completed")}
+                  : {quantityText(l.delivered)} · {L("Offen", "Outstanding")}:{" "}
+                  {quantityText(l.outstanding)}
+                  {!o.directFulfillment && isPhysicalLine(l)
+                    ? " · " +
+                      L("Reserviert", "Reserved") +
+                      " " +
+                      quantityText(l.reserved)
+                    : ""}
+                  {l.canceled !== undefined &&
+                    hasSalesQuantity(l.canceled) &&
+                    " · " +
+                      L("Storniert", "Canceled") +
+                      " " +
+                      quantityText(l.canceled)}
+                </p>
+                <SalesQuantityBasis snapshot={l.unitSnapshot} locale={locale} />
+                {l.setSnapshot &&
+                  setReserved !== null &&
+                  setDelivered !== null && (
+                    <details>
+                      <summary>
+                        {L("Stückliste", "Bill of materials")} ·{" "}
+                        {L("Version", "Version")} {l.setSnapshot.version} ·{" "}
+                        {l.setSnapshot.location}
+                      </summary>
+                      <ul>
+                        {l.setSnapshot.components.map((component) => (
+                          <li key={component.articleId}>
+                            {component.sku} · {component.name} ·{" "}
+                            {component.quantityPerSet} {component.baseUnitCode}{" "}
+                            {L("je Set", "per set")} ·{" "}
+                            {component.quantityPerSet * setReserved}{" "}
+                            {L("reserviert", "reserved")} ·{" "}
+                            {component.quantityPerSet * setDelivered}{" "}
+                            {L("geliefert", "delivered")}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
+                {inventoryReadable &&
+                  (l.setSnapshot?.articleId || l.articleId) && (
+                    <p>
+                      <Link
+                        href={`${shell.hrefOf("inventory-article")}/${encodeURIComponent(l.setSnapshot?.articleId ?? l.articleId!)}?safetyOrderLineId=${encodeURIComponent(l.id)}`}
+                      >
+                        {L(
+                          "Produktsicherheit mit Belegposition prüfen",
+                          "Assess product safety using this order line",
+                        )}
+                      </Link>
+                    </p>
+                  )}
+                {write &&
+                  !o.directFulfillment &&
+                  hasSalesQuantity(l.outstanding) &&
+                  (!l.setSnapshot || hasSalesQuantity(l.reserved)) && (
+                    <ActionForm
+                      title={l.articleName ?? l.description}
+                      submit={L("Buchen", "Record")}
+                      fields={[
+                        {
+                          name: "action",
+                          label: L("Schritt", "Action"),
+                          options: [
+                            ...(isPhysicalLine(l) && !l.setSnapshot
+                              ? [
+                                  {
+                                    value: "reserve",
+                                    label: L("Reservieren", "Reserve"),
+                                  },
+                                ]
+                              : []),
+                            {
+                              value: "deliver",
+                              label: isPhysicalLine(l)
+                                ? L("Liefern", "Deliver")
+                                : L("Leistung erfassen", "Record service"),
+                            },
+                          ],
+                        },
+                        ...(l.setSnapshot && setReserved !== null
+                          ? [
+                              {
+                                name: "quantity",
+                                label: L("Menge", "Quantity"),
+                                type: "number" as const,
+                                min: 1,
+                                max: setReserved,
+                                value: String(setReserved),
+                              },
+                            ]
+                          : []),
+                        {
+                          name: "date",
+                          label: isPhysicalLine(l)
+                            ? L("Lieferdatum", "Delivery date")
+                            : L("Leistungsdatum", "Service date"),
+                          type: "date",
+                          value: today(),
+                        },
+                      ]}
+                      onSubmit={(f, requestKey) => {
+                        const quantity = parsePositionQuantity(
+                          t(f, "quantity"),
+                        );
+                        if (quantity === undefined) {
+                          throw new Error(
+                            L(
+                              "Gib eine positive Menge bis 1.000.000 mit höchstens sechs Nachkommastellen ein.",
+                              "Enter a positive quantity up to 1,000,000 with at most six decimal places.",
+                            ),
+                          );
+                        }
+                        return act(`/orders/${o.id}/${t(f, "action")}`, {
+                          externalKey: requestKey,
+                          lines: [{ lineId: l.id, quantity }],
+                          ...(t(f, "action") === "deliver"
+                            ? {
+                                deliveredOn: t(f, "date"),
+                                destination: destinationFromForm(f),
+                                transport: saleTransportFromForm(f),
+                              }
+                            : {}),
+                        });
+                      }}
                     >
-                      {L(
-                        "Produktsicherheit mit Belegposition prüfen",
-                        "Assess product safety using this order line",
+                      {!l.setSnapshot && (
+                        <label key={l.id + ":" + String(reservedOrOutstanding)}>
+                          {L("Menge", "Quantity")}
+                          <Input
+                            name="quantity"
+                            inputMode="decimal"
+                            defaultValue={displaySalesQuantity(
+                              reservedOrOutstanding,
+                              locale,
+                            )}
+                            required
+                          />
+                        </label>
                       )}
-                    </Link>
-                  </p>
-                )}
-              {write &&
-                !o.directFulfillment &&
-                l.outstanding > 0 &&
-                (!l.setSnapshot || l.reserved > 0) && (
-                  <ActionForm
-                    title={l.articleName ?? l.description}
-                    submit={L("Buchen", "Record")}
-                    fields={[
-                      {
-                        name: "action",
-                        label: L("Schritt", "Action"),
-                        options: [
-                          ...(isPhysicalLine(l) && !l.setSnapshot
-                            ? [
-                                {
-                                  value: "reserve",
-                                  label: L("Reservieren", "Reserve"),
-                                },
-                              ]
-                            : []),
-                          {
-                            value: "deliver",
-                            label: isPhysicalLine(l)
-                              ? L("Liefern", "Deliver")
-                              : L("Leistung erfassen", "Record service"),
-                          },
-                        ],
-                      },
-                      {
-                        name: "quantity",
-                        label: L("Menge", "Quantity"),
-                        type: "number",
-                        min: 1,
-                        max: l.setSnapshot ? l.reserved : l.outstanding,
-                        value: String(l.reserved || l.outstanding),
-                      },
-                      {
-                        name: "date",
-                        label: isPhysicalLine(l)
-                          ? L("Lieferdatum", "Delivery date")
-                          : L("Leistungsdatum", "Service date"),
-                        type: "date",
-                        value: today(),
-                      },
-                    ]}
-                    onSubmit={(f, requestKey) =>
-                      act(`/orders/${o.id}/${t(f, "action")}`, {
-                        externalKey: requestKey,
-                        lines: [{ lineId: l.id, quantity: n(f, "quantity") }],
-                        ...(t(f, "action") === "deliver"
-                          ? {
-                              deliveredOn: t(f, "date"),
-                              destination: destinationFromForm(f),
-                              transport: saleTransportFromForm(f),
-                            }
-                          : {}),
-                      })
-                    }
-                  >
+                      <details>
+                        <summary>
+                          {L(
+                            "Abweichender Erfüllungsort dieser Lieferung",
+                            "Different destination for this delivery",
+                          )}
+                        </summary>
+                        <DestinationFields L={L} />
+                      </details>
+                      {isPhysicalLine(l) && <SaleTransportFields L={L} />}
+                    </ActionForm>
+                  )}
+                {write &&
+                  !o.directFulfillment &&
+                  l.setSnapshot &&
+                  setOutstanding !== null &&
+                  setReserved !== null &&
+                  setOutstanding > 0 && (
                     <details>
                       <summary>
                         {L(
-                          "Abweichender Erfüllungsort dieser Lieferung",
-                          "Different destination for this delivery",
+                          "Setreservierung ändern",
+                          "Change bundle reservation",
                         )}
                       </summary>
-                      <DestinationFields L={L} />
+                      <ActionForm
+                        key={l.reserved}
+                        title={L("Setreservierung", "Bundle reservation")}
+                        submit={L("Reservierung speichern", "Save reservation")}
+                        fields={[
+                          {
+                            name: "quantity",
+                            label: L(
+                              "Zu reservierende Sets",
+                              "Sets to reserve",
+                            ),
+                            type: "number",
+                            min: 0,
+                            max: setOutstanding,
+                            value: String(l.reserved),
+                          },
+                        ]}
+                        onSubmit={(form, externalKey) =>
+                          act(`/orders/${o.id}/reserve`, {
+                            externalKey,
+                            mode: "target",
+                            lines: [
+                              {
+                                lineId: l.id,
+                                quantity: n(form, "quantity"),
+                                expectedReserved: setReserved,
+                              },
+                            ],
+                          })
+                        }
+                      />
                     </details>
-                    {isPhysicalLine(l) && <SaleTransportFields L={L} />}
-                  </ActionForm>
-                )}
-              {write &&
-                !o.directFulfillment &&
-                l.setSnapshot &&
-                l.outstanding > 0 && (
-                  <details>
-                    <summary>
-                      {L("Setreservierung ändern", "Change bundle reservation")}
-                    </summary>
-                    <ActionForm
-                      key={l.reserved}
-                      title={L("Setreservierung", "Bundle reservation")}
-                      submit={L("Reservierung speichern", "Save reservation")}
-                      fields={[
-                        {
-                          name: "quantity",
-                          label: L("Zu reservierende Sets", "Sets to reserve"),
-                          type: "number",
-                          min: 0,
-                          max: l.outstanding,
-                          value: String(l.reserved),
-                        },
-                      ]}
-                      onSubmit={(form, externalKey) =>
-                        act(`/orders/${o.id}/reserve`, {
-                          externalKey,
-                          mode: "target",
-                          lines: [
-                            {
-                              lineId: l.id,
-                              quantity: n(form, "quantity"),
-                              expectedReserved: l.reserved,
-                            },
-                          ],
-                        })
-                      }
-                    />
-                    <ActionForm
-                      key={`cancel:${l.canceled ?? 0}`}
-                      title={L(
-                        "Offene Setmenge stornieren",
-                        "Cancel outstanding sets",
-                      )}
-                      submit={L("Setmenge stornieren", "Cancel set quantity")}
-                      fields={[
-                        {
-                          name: "quantity",
-                          label: L("Zu stornierende Sets", "Sets to cancel"),
-                          type: "number",
-                          min: 1,
-                          max: l.outstanding,
-                          value: String(l.outstanding),
-                        },
-                        {
-                          name: "confirmed",
-                          type: "checkbox",
-                          label: L(
-                            "Stornierung und Freigabe bestätigen.",
-                            "Confirm cancellation and release.",
-                          ),
-                        },
-                      ]}
-                      onSubmit={(form, externalKey) =>
-                        act(`/orders/${o.id}/cancel`, {
-                          externalKey,
-                          lineId: l.id,
-                          quantity: n(form, "quantity"),
-                          expectedCanceled: l.canceled ?? 0,
-                        })
-                      }
-                    />
-                  </details>
-                )}
-            </article>
-          ))}
+                  )}
+              </article>
+            );
+          })}
           {o.deliveries.map((d) => {
-            const invoice = o.invoices.find((i) => i.deliveryId === d.id);
+            const invoices = o.invoices.filter(
+              (invoice) => invoice.deliveryId === d.id || invoice.deliveryIds?.includes(d.id),
+            );
+            const consolidated = d.lines.some(({ orderId }) => orderId);
             const stockDelivery = d.lines.some(({ lineId }) =>
               o.lines.some(
                 (line) => line.id === lineId && isPhysicalLine(line),
@@ -795,29 +1146,60 @@ export function SalesView() {
                         "Lieferschein für Direktversand",
                         "Dropshipping delivery note",
                       )
-                    : stockDelivery
-                      ? L("Lieferschein", "Delivery note")
-                      : L("Leistungsnachweis", "Service completion")}{" "}
-                  · {d.lines.reduce((a, l) => a + l.quantity, 0)}{" "}
-                  {L("Stück", "units")}
+                    : consolidated
+                      ? L("Sammellieferschein", "Combined delivery note")
+                      : stockDelivery
+                        ? L("Lieferschein", "Delivery note")
+                        : L("Leistungsnachweis", "Service completion")}
                 </h3>
-                {invoice ? (
-                  <>
-                    <Button
-                      variant="outline"
-                      onClick={() => setSelectedInvoice(invoice.id)}
-                    >
-                      {invoice.number}
-                    </Button>
-                    <a
-                      className="text-link"
-                      href={`/api${base}/invoices/${invoice.id}/pdf`}
-                    >
-                      PDF
-                    </a>
-                  </>
+                {consolidated && (
+                  <AppLink
+                    href={deliveryRecordHref(shell.hrefOf("sales-record"), d.id)}
+                  >
+                    {L("Sammellieferschein öffnen", "Open combined delivery note")}
+                  </AppLink>
+                )}
+                <ul>
+                  {d.lines.map((line) => {
+                    const orderLine = o.lines.find(
+                      ({ id }) => id === line.lineId,
+                    );
+                    const unit =
+                      line.unitSnapshot?.unitCode ??
+                      orderLine?.unitSnapshot?.unitCode ??
+                      orderLine?.unit;
+                    return (
+                      <li key={line.lineId}>
+                        {displaySalesQuantity(line.quantity, locale)} {unit} ·{" "}
+                        {orderLine?.articleName ?? orderLine?.description}
+                        <SalesQuantityBasis
+                          snapshot={line.unitSnapshot}
+                          locale={locale}
+                        />
+                      </li>
+                    );
+                  })}
+                </ul>
+                {invoices.length ? (
+                  <ul className="work-stack">
+                    {invoices.map((invoice) => (
+                      <li key={invoice.id} className="flex flex-wrap items-center gap-2">
+                        <Button variant="outline" onClick={() => setSelectedInvoice(invoice.id)}>
+                          {invoice.number}
+                        </Button>
+                        <AppLink
+                          className="text-link"
+                          href={invoiceRecordHref(shell.hrefOf("sales-record"), invoice.id)}
+                          aria-label={L(`Rechnung ${invoice.number} öffnen`, `Open invoice ${invoice.number}`)}
+                        >
+                          {L("Rechnung öffnen", "Open invoice")}
+                        </AppLink>
+                        <a className="text-link" href={`/api${base}/invoices/${invoice.id}/pdf`}>PDF</a>
+                      </li>
+                    ))}
+                  </ul>
                 ) : (
-                  write && (
+                  write && !consolidated && (
                     <ActionForm
                       title="issue"
                       submit={L(
@@ -883,7 +1265,7 @@ export function SalesView() {
           }
         />
       )}
-    </div>
+    </>
   );
 }
 function SalesLineDescription({
@@ -917,14 +1299,19 @@ function InvoiceStatus({
   const { locale } = useWorkspace();
   const v = useResource<{
     number: string;
-    accountingStatus: "posted" | "pending";
+    accountingStatus: "posted" | "pending" | "not_required";
     snapshot: {
       contentLanguage?: string;
+      total?: string;
+      currency?: string;
       paymentConditions?: Offer["snapshot"]["paymentConditions"];
       discountUntil?: string | null;
       lines: Array<
         LineText & {
           lineId: string;
+          quantity?: SalesQuantity;
+          unitCode?: string;
+          unitSnapshot?: SalesQuantitySnapshot;
           categoryId: string | null;
         }
       >;
@@ -937,6 +1324,10 @@ function InvoiceStatus({
     };
   }>(base + `/invoices/${id}`);
   const discount = v.data?.snapshot.paymentConditions?.term?.discount;
+  const total = v.data?.snapshot.total;
+  const noReceivable =
+    v.data?.accountingStatus === "not_required" ||
+    (total !== undefined && /^0+(?:\.0+)?$/u.test(total));
   return v.data ? (
     <section className="panel">
       <h2>{v.data.number}</h2>
@@ -954,7 +1345,14 @@ function InvoiceStatus({
       <ul>
         {v.data.snapshot.lines.map((line) => (
           <li key={line.lineId} lang={v.data?.snapshot.contentLanguage}>
+            {line.quantity !== undefined && (
+              <>
+                {displaySalesQuantity(line.quantity, locale)}{" "}
+                {line.unitSnapshot?.unitCode ?? line.unitCode} ×{" "}
+              </>
+            )}
             {line.articleName ?? line.description}
+            <SalesQuantityBasis snapshot={line.unitSnapshot} locale={locale} />
             <SalesLineDescription
               line={line}
               language={v.data?.snapshot.contentLanguage}
@@ -981,6 +1379,11 @@ function InvoiceStatus({
             )}
           </p>
         </>
+      ) : noReceivable ? (
+        <p>
+          {locale === "de" ? "Rechnungssumme" : "Invoice total"}: {total}{" "}
+          {v.data.snapshot.currency}
+        </p>
       ) : (
         <>
           <p>
