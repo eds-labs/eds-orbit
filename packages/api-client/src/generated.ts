@@ -169601,6 +169601,19 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        netValue?: {
+                            amount: string;
+                            /** @enum {string} */
+                            currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                            /** @enum {string} */
+                            basis: "net";
+                        };
+                        /** @enum {string} */
+                        availability?: "reserved" | "available" | "missing_stock" | "not_applicable" | "unavailable";
+                        /** @enum {string} */
+                        shippingStatus?: "pending" | "label_created" | "in_transit" | "out_for_delivery" | "delivered" | "mixed" | "unavailable";
+                        /** @enum {boolean} */
+                        stockReviewRequired?: true;
                         /** Format: uuid */
                         id: string;
                         /** @enum {string} */
@@ -170123,6 +170136,19 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        netValue?: {
+                            amount: string;
+                            /** @enum {string} */
+                            currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                            /** @enum {string} */
+                            basis: "net";
+                        };
+                        /** @enum {string} */
+                        availability?: "reserved" | "available" | "missing_stock" | "not_applicable" | "unavailable";
+                        /** @enum {string} */
+                        shippingStatus?: "pending" | "label_created" | "in_transit" | "out_for_delivery" | "delivered" | "mixed" | "unavailable";
+                        /** @enum {boolean} */
+                        stockReviewRequired?: true;
                         /** Format: uuid */
                         id: string;
                         /** @enum {string} */

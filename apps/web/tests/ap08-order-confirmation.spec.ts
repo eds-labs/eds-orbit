@@ -9,6 +9,7 @@ import {
   salesOrderConfirmationTable,
   salesOrderConfirmationTableId,
 } from "../../../packages/studio/src/sales-order-confirmation";
+import { revealDocumentActions } from "./ap08-header-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -180,6 +181,7 @@ test("releases a saved order, issues its immutable PDF, and reserves it only on 
     .getByRole("button", { name: released.externalKey, exact: true })
     .click();
   const quick = page.getByTestId("sales-order-quick");
+  await revealDocumentActions(quick);
   await quick
     .getByRole("button", { name: "Issue order confirmation", exact: true })
     .click();
@@ -222,6 +224,7 @@ test("releases a saved order, issues its immutable PDF, and reserves it only on 
   await expect(
     history(page).getByRole("button", { name: archived.number, exact: true }),
   ).toBeVisible();
+  await revealDocumentActions(rootOrder);
   await rootOrder
     .getByRole("link", { name: "Open order confirmation", exact: true })
     .click();

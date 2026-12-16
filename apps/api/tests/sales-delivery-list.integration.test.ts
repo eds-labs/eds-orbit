@@ -192,7 +192,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             requestHash: privateValue,
             deliveredOn: new Date("2026-12-07T00:00:00Z"),
             directFulfillment: true,
-            lines: [{ lineId: warehouseId, quantity: 2 }],
+            // An explicit revision conflicts with this unversioned legacy header.
+            lines: [{ lineId: warehouseId, quantity: 2, orderRevision: 3 }],
           },
         });
         return { order, warehouse, service, direct, warehouseId, serviceId };
@@ -336,6 +337,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(salesRecordView.parse(result.json())).toMatchObject({
         kind: "delivery",
         deliveryKind: "delivery",
+        netValue: { amount: "1.25", currency: "EUR", basis: "net" },
         documentDate: "2026-12-06",
         deliveryDestination: { kind: "delivery", country: "DE" },
         customerName: "Pinned consignee",
@@ -367,9 +369,19 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(service.statusCode, service.body).toBe(200);
       expect(salesRecordView.parse(service.json())).toMatchObject({
         deliveryKind: "service",
+        netValue: { amount: "5.00", currency: "EUR", basis: "net" },
         deliveryDestination: { kind: "pickup", country: "DE" },
         lines: [{ id: main.serviceId, position: 2, quantity: 2, unit: "hour" }],
       });
+    });
+
+    it("omits a misleading value when legacy quantity and header revisions disagree", async () => {
+      const result = await request(`/records/delivery/${main.direct.id}`, "editor");
+      expect(result.statusCode, result.body).toBe(200);
+      const record = salesRecordView.parse(result.json());
+      expect(record.lines).toMatchObject([{ id: main.warehouseId, quantity: 2 }]);
+      expect(record.netValue).toBeUndefined();
+      expect(record.lines[0]).not.toHaveProperty("unitNet");
     });
 
     it("enforces project, module and Sales read boundaries independent of Inventory", async () => {

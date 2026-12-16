@@ -53,6 +53,8 @@ import {
   salesInvoiceQuickStudioView,
 } from "../../../../../packages/studio/src/sales-invoices";
 import { useFinanceAccess } from "./access";
+import { invoiceHeaderAmount } from "./billing-header";
+import { DocumentHeader } from "./document-header";
 import { financePath, salesOrdersResume } from "./api";
 import { resumeDeliveries } from "./delivery-record";
 import {
@@ -925,6 +927,43 @@ function InvoiceDraftEditor({
     />
   );
 
+  const saveDisabled =
+    !payload ||
+    saving ||
+    conflict ||
+    contextResource.loading ||
+    Boolean(saved && !dirty);
+  const saveAction = canWrite && (
+    <Button
+      type="submit"
+      size="sm"
+      variant={saveDisabled ? "outline" : undefined}
+      disabled={saveDisabled}
+    >
+      <Save size={16} aria-hidden="true" />
+      {L("Entwurf speichern", "Save draft")}
+    </Button>
+  );
+  // A retry replays the original request, even if it already consumed the balance.
+  const issueReady =
+    !busy &&
+    (Boolean(attempt) ||
+      (!dirty && !conflict && Boolean(payload) && !contextResource.loading));
+  const issueAction = saved?.status === "draft" && write && (
+    <Button
+      type="button"
+      size="sm"
+      variant={issueReady ? undefined : "outline"}
+      disabled={!issueReady}
+      onClick={() => setIssueOpen(true)}
+    >
+      <FileCheck2 size={16} aria-hidden="true" />
+      {attempt
+        ? L("Ausgabe fortsetzen", "Resume issuance")
+        : L("Rechnung ausstellen", "Issue invoice")}
+    </Button>
+  );
+
   const editor = (
     <form
       className="work-stack min-w-0"
@@ -957,126 +996,149 @@ function InvoiceDraftEditor({
           fallbackHref={fallbackHref}
         />
       )}
-      <div className="work-inline min-w-0">
-        <h2
-          tabIndex={-1}
-          ref={heading}
-          className="min-w-0 font-semibold [overflow-wrap:anywhere]"
-        >
-          {title}
-        </h2>
-        <Badge>
-          {issued
-            ? L("Ausgestellt", "Issued")
-            : closed
-              ? L("Verworfen", "Discarded")
-              : L("Entwurf", "Draft")}
-        </Badge>
-        {!closed && canWrite && (
-          <>
-            <Button
-              type="submit"
-              disabled={
-                !payload ||
-                saving ||
-                conflict ||
-                contextResource.loading ||
-                Boolean(saved && !dirty)
-              }
-            >
-              <Save size={16} aria-hidden="true" />
-              {L("Entwurf speichern", "Save draft")}
+      <DocumentHeader
+        kind="invoice"
+        quick={quick}
+        headingRef={heading}
+        reference={title}
+        customer={customer}
+        badges={
+          <Badge>
+            {issued
+              ? L("Ausgestellt", "Issued")
+              : closed
+                ? L("Verworfen", "Discarded")
+                : L("Entwurf", "Draft")}
+          </Badge>
+        }
+        facts={[
+          ...(saved
+            ? [
+                {
+                  label: L("Zuletzt gespeichert", "Last saved"),
+                  value: (
+                    <time dateTime={saved.updatedAt}>
+                      {new Intl.DateTimeFormat(locale, {
+                        dateStyle: "medium",
+                        timeZone: project.timezone,
+                      }).format(new Date(saved.updatedAt))}
+                    </time>
+                  ),
+                },
+              ]
+            : []),
+          {
+            label: result?.data
+              ? L("Vorschau brutto", "Gross preview")
+              : L("Gesamt (brutto)", "Gross total"),
+            value: invoiceHeaderAmount(previewTotals?.gross, currency, locale),
+          },
+        ]}
+        primary={
+          issuedHref ? (
+            <Button asChild size="sm">
+              <AppLink
+                href={issuedHref}
+                onNavigate={() => {
+                  if (quick) beforeOpenFull?.();
+                }}
+              >
+                <ExternalLink size={16} aria-hidden="true" />
+                {L("Ausgestellte Rechnung öffnen", "Open issued invoice")}
+              </AppLink>
             </Button>
-            {dirty && (
+          ) : saveAction && !saveDisabled ? (
+            saveAction
+          ) : issueReady ? (
+            issueAction
+          ) : null
+        }
+        blocker={
+          !closed && !write
+            ? L(
+                "Nur Lesezugriff. Für die Rechnungsausgabe ist eine Schreibberechtigung erforderlich.",
+                "Read-only access. Issuing an invoice requires write access.",
+              )
+            : !closed &&
+                !attempt &&
+                context?.sourceStatus === "historical_source_uncertain"
+              ? L(
+                  "Die historischen Mengen sind unklar. Prüfe die ursprünglichen Belege.",
+                  "Historical quantities are uncertain. Check the original documents.",
+                )
+              : saved?.status === "draft" && canWrite && dirty
+                ? L(
+                    "Speichere oder verwirf deine Änderungen vor der Rechnungsausgabe.",
+                    "Save or discard your changes before issuing the invoice.",
+                  )
+                : canWrite &&
+                    !payload &&
+                    !contextResource.loading &&
+                    fallbackContext &&
+                    !groupUnavailable
+                  ? L(
+                      "Prüfe die verfügbaren Mengen und gib die Rechnungsmenge ein.",
+                      "Check the available quantities and enter the quantity to invoice.",
+                    )
+                  : null
+        }
+        links={
+          <>
+            {saveDisabled && saveAction}
+            {!issueReady && issueAction}
+            {canWrite && dirty && (
               <Button
                 type="button"
                 variant="outline"
+                size="sm"
                 disabled={saving}
                 onClick={discardLocal}
               >
                 {L("Änderungen verwerfen", "Discard changes")}
               </Button>
             )}
-            {saved && (
+            {canWrite && saved && (
               <Button
                 type="button"
                 variant="outline"
+                size="sm"
                 disabled={saving || conflict}
                 onClick={() => setConfirmDiscard(true)}
               >
                 {L("Entwurf verwerfen", "Discard draft")}
               </Button>
             )}
+            {quick && !closed && persistedHref && (
+              <Button asChild size="sm" variant="outline" aria-disabled={busy}>
+                <AppLink
+                  href={persistedHref}
+                  onNavigate={(event) => {
+                    if (busy) event.preventDefault();
+                    else beforeOpenFull?.();
+                  }}
+                >
+                  <ExternalLink size={16} aria-hidden="true" />
+                  {L("Vollansicht bearbeiten", "Open full editor")}
+                </AppLink>
+              </Button>
+            )}
           </>
-        )}
-        {saved?.status === "draft" && write && (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={
-              busy ||
-              (!attempt &&
-                (dirty ||
-                  conflict ||
-                  ((grouped ||
-                    Boolean(serviceProofId) ||
-                    Boolean(immediateSaleId)) &&
-                    (!payload || contextResource.loading))))
-            }
-            onClick={() => setIssueOpen(true)}
-          >
-            <FileCheck2 size={16} aria-hidden="true" />
-            {attempt
-              ? L("Ausgabe fortsetzen", "Resume issuance")
-              : L("Rechnung ausstellen", "Issue invoice")}
-          </Button>
-        )}
-        {issuedHref && (
-          <Button asChild size="sm" variant="outline">
-            <AppLink
-              href={issuedHref}
-              onNavigate={() => {
-                if (quick) beforeOpenFull?.();
-              }}
-            >
-              <ExternalLink size={16} aria-hidden="true" />
-              {L("Ausgestellte Rechnung öffnen", "Open issued invoice")}
-            </AppLink>
-          </Button>
-        )}
-        {quick && !closed && persistedHref && (
-          <Button asChild size="sm" variant="outline" aria-disabled={busy}>
-            <AppLink
-              href={persistedHref}
-              onNavigate={(event) => {
-                if (busy) event.preventDefault();
-                else beforeOpenFull?.();
-              }}
-            >
-              <ExternalLink size={16} aria-hidden="true" />
-              {L("Vollansicht bearbeiten", "Open full editor")}
-            </AppLink>
-          </Button>
-        )}
-        <ErpStudioLayoutTools
-          projectId={project.id}
-          locale={locale}
-          viewKey={view.key}
-          returnTo={activeHref}
-          active={studio.active}
-        />
-        {studio.active && (
-          <StudioProfilePicker projectId={project.id} locale={locale} />
-        )}
-      </div>
-      {saved?.status === "draft" && canWrite && dirty && (
-        <p className="muted text-sm">
-          {L(
-            "Speichere oder verwirf deine Änderungen vor der Rechnungsausgabe.",
-            "Save or discard your changes before issuing the invoice.",
-          )}
-        </p>
-      )}
+        }
+        studio={
+          <>
+            <ErpStudioLayoutTools
+              projectId={project.id}
+              locale={locale}
+              viewKey={view.key}
+              returnTo={activeHref}
+              active={studio.active}
+            />
+            {studio.active && (
+              <StudioProfilePicker projectId={project.id} locale={locale} />
+            )}
+          </>
+        }
+      />
       {(error || conflict) && (
         <div ref={summary} tabIndex={-1}>
           {error && <Alert kind="error">{error}</Alert>}

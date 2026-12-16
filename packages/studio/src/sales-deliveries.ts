@@ -181,6 +181,7 @@ export const salesDeliveryFieldIds = {
   orderRevision: "sales.delivery.orderRevision",
   customerName: "sales.delivery.customerName",
   createdAt: "sales.delivery.createdAt",
+  netValue: "sales.delivery.netValue",
 } as const;
 
 const detailMetadata = {
@@ -189,13 +190,19 @@ const detailMetadata = {
     sample: "Nordlicht Technik GmbH",
   },
   createdAt: { label: text("Angelegt am", "Created on"), sample: "2026-12-03" },
+  netValue: {
+    label: text("Lieferwert netto", "Net delivery value"),
+    sample: "740.00 EUR",
+  },
 };
 
 const fields: readonly StudioField[] = (
-  [...salesDeliveryColumns, "customerName", "createdAt"] as const
+  [...salesDeliveryColumns, "customerName", "createdAt", "netValue"] as const
 ).map((binding) => {
   const [label, sample] =
-    binding === "customerName" || binding === "createdAt"
+    binding === "customerName" ||
+    binding === "createdAt" ||
+    binding === "netValue"
       ? [detailMetadata[binding].label, detailMetadata[binding].sample]
       : [metadata[binding][0], metadata[binding][2]];
   return {
@@ -215,7 +222,7 @@ const fields: readonly StudioField[] = (
     modes,
     readPermission: salesRead,
     writePermission: null,
-    introducedIn: 1,
+    introducedIn: binding === "netValue" ? 2 : 1,
     status: "active",
   };
 });

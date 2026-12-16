@@ -21,6 +21,7 @@ import {
   salesOrderDraftStandardLayout,
   salesOrderStudioFieldIds,
 } from "../../../packages/studio/src/sales-order-record";
+import { revealDocumentActions } from "./ap08-header-helpers";
 import { body, fixture, mutate, responseFor } from "./ap08-invoice-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
@@ -140,6 +141,7 @@ test("A1–A3 F01: direct order, 6 + 4 delivered and 4 + 2 + 4 invoiced through 
   });
   const lineId = released.lines[0].id;
 
+  await revealDocumentActions(record, "Issue order confirmation");
   await record
     .getByRole("button", { name: "Issue order confirmation", exact: true })
     .click();
@@ -175,6 +177,7 @@ test("A1–A3 F01: direct order, 6 + 4 delivered and 4 + 2 + 4 invoiced through 
     reserved: number,
   ) {
     await page.goto(recordURL);
+    await revealDocumentActions(record, "Prepare delivery");
     await record
       .getByRole("button", { name: "Prepare delivery", exact: true })
       .click();

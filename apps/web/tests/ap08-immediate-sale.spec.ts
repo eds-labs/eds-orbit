@@ -86,9 +86,14 @@ test("books a direct sale from the native order editor and recovers a lost booki
     ),
   ).toMatchObject({ immediateSale: true, state: "draft" });
   await expect(
-    orderView.getByRole("button", { name: "Release order", exact: true }),
+    orderView.getByRole("button", {
+      name: "Release order",
+      exact: true,
+      includeHidden: true,
+    }),
   ).toHaveCount(0);
   await orderView
+    .getByTestId("sales-document-primary")
     .getByRole("button", { name: "Book direct sale", exact: true })
     .click();
   const booking = page.getByTestId("sales-immediate-sale-form");

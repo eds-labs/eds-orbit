@@ -328,7 +328,11 @@ test("keeps the Finance refund status visible through older Sales layouts, profi
       "Prepared",
     );
     await expect(
-      full.getByRole("button", { name: "Approve refund", exact: true }),
+      full.getByRole("button", {
+        name: "Approve refund",
+        exact: true,
+        includeHidden: true,
+      }),
     ).toHaveCount(0);
   }
 

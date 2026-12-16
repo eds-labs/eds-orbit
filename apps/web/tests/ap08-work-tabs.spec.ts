@@ -6,6 +6,7 @@ import {
   salesOrderDraftStudioFieldIds,
 } from "../../../packages/studio/src/sales-order-record";
 import { walkStudioNodes } from "../../../packages/studio/src/layout";
+import { revealDocumentActions } from "./ap08-header-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -157,6 +158,7 @@ test("keeps two order tabs independent through history and keyboard close, then 
     lines: [{ description: "First work tab text" }],
   });
   expect(writes).toEqual(["create"]);
+  await revealDocumentActions(page);
   await page.getByRole("link", { name: "Edit draft", exact: true }).click();
   await expect(draft(page)).toBeVisible();
   await lineItems(page);
@@ -304,7 +306,10 @@ test("adopts the returned customer and item in the originating draft and keeps i
   await lineItems(page);
   await scope.getByRole("button", { name: "Add line", exact: true }).click();
   const row = scope.getByRole("group", { name: "Line 2", exact: true });
+  // Let the new row receive its initial focus before typing into another cell.
+  await expect(row.getByLabel("Description", { exact: true })).toBeFocused();
   await row.getByLabel("Quantity", { exact: true }).fill("4");
+  await expect(row.getByLabel("Quantity", { exact: true })).toHaveValue("4");
   await row.getByTestId("sales-create-item").click();
   const itemDialog = page.getByRole("dialog", {
     name: "Create item",

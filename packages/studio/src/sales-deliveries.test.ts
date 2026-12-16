@@ -249,7 +249,10 @@ describe("AP08.12 delivery Studio registrations", () => {
         viewKey: view.key,
         layoutType,
         modes: view.modes,
-        fields: view.fields.map(({ id }) => id),
+        // AP08-UX.03 covers the optional net value added after AP08.12.
+        fields: view.fields
+          .filter(({ introducedIn }) => introducedIn === 1)
+          .map(({ id }) => id),
         // AP08.36 has its own coverage for the optional dispatch placement.
         components: view.complexComponents
           .filter(({ id }) => id !== salesDeliveryComponentIds.dispatchStatus)

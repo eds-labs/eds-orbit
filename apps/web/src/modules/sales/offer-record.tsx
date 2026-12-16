@@ -27,7 +27,9 @@ import { AppLink } from "@/platform/ui/app-link";
 import { BackToCustomerSales } from "@/platform/ui/partner-sales-navigation";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
 import { EarlyPaymentDiscountFields } from "@/platform/ui/early-payment-discount";
+import { formatExactMoney } from "@/platform/ui/money";
 import { RecordWorkspace } from "@/platform/ui/record-workspace";
+import { parseAmount } from "../../../../../packages/money/src/index";
 import type { SalesOfferDetailMeta } from "../../../../../packages/schemas/src/sales-offer-list";
 import type { SalesProcessKind } from "../../../../../packages/schemas/src/sales-process-profiles";
 import {
@@ -55,6 +57,8 @@ import {
   SalesDocumentOutputActions,
   useSalesDocumentOutput,
 } from "./document-output";
+import { DocumentHeader } from "./document-header";
+import { mayRevise, offerHeaderPlan } from "./offer-header";
 import { DeliveryDetailsReadout } from "./delivery-details";
 import { DocumentAddressDetails } from "./document-address-fields";
 import {
@@ -71,13 +75,6 @@ import { SalesWorkTabs } from "./work-tabs";
 
 type OfferDetail = SalesOfferDetailMeta & { snapshot: Offer["snapshot"] };
 type Presentation = "quick" | "detail";
-
-function mayRevise(offer: OfferDetail) {
-  return (
-    offer.revisions[0]?.id === offer.id &&
-    !["accepted", "superseded"].includes(offer.status)
-  );
-}
 
 const states = {
   draft: ["Entwurf", "Draft"],
@@ -333,7 +330,7 @@ export function OfferActions({
           </Button>
         ))}
       {linkedOrder && (
-        <Button asChild size="sm" variant="outline">
+        <Button asChild size="sm">
           <AppLink href={orderHref(hrefOf("sales-record"), linkedOrder)}>
             {L("Auftrag öffnen", "Open order")}
           </AppLink>
@@ -668,12 +665,100 @@ function OfferReadView({
     offer.status === "draft"
       ? L("Entwurf bearbeiten", "Edit draft")
       : L("Neue Fassung erstellen", "Create revision");
+  const plan = offerHeaderPlan(
+    offer,
+    write,
+    new Date().toISOString().slice(0, 10),
+  );
+  const blockers = {
+    expired: L(
+      "Die Gültigkeit ist abgelaufen. Aktualisiere das Datum vor der Freigabe.",
+      "The validity period has expired. Update the date before release.",
+    ),
+    rejected: L(
+      "Die abgelehnte Fassung kann nur als neue Fassung angeboten werden.",
+      "The rejected offer requires a new revision.",
+    ),
+    superseded: L(
+      "Diese Fassung wurde ersetzt. Öffne die aktuelle Fassung.",
+      "This revision was superseded. Open the latest revision.",
+    ),
+    unverified: L(
+      "Die aktuelle Fassung ist unbekannt. Lade das Angebot erneut.",
+      "The latest revision is unknown. Reload the offer.",
+    ),
+    readOnly: L(
+      "Nur Leserechte. Änderungen und Freigaben übernimmt der Vertrieb.",
+      "Read-only access. Sales handles changes and releases.",
+    ),
+  };
+  const edit =
+    editable &&
+    (onEdit ? (
+      <Button
+        type="button"
+        size="sm"
+        variant={plan.primary === "edit" ? "default" : "outline"}
+        onClick={onEdit}
+      >
+        {editLabel}
+      </Button>
+    ) : (
+      <Button
+        asChild
+        size="sm"
+        variant={plan.primary === "edit" ? "default" : "outline"}
+      >
+        <AppLink href={href(offer.id, "edit")}>{editLabel}</AppLink>
+      </Button>
+    ));
+  const latest = offer.revisions[0];
+  const latestLabel = L("Aktuelle Fassung öffnen", "Open latest revision");
+  function primaryAction() {
+    switch (plan.primary) {
+      case null:
+        return null;
+      case "latest":
+        if (!latest) return null;
+        return onHistorical ? (
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => onHistorical(latest.id)}
+          >
+            {latestLabel}
+          </Button>
+        ) : (
+          <Button asChild size="sm">
+            <AppLink href={href(latest.id)}>{latestLabel}</AppLink>
+          </Button>
+        );
+      case "edit":
+        return edit;
+      default:
+        return (
+          <OfferActions
+            base={base}
+            offer={offer}
+            changed={changed}
+            commands={plan.primary === "linked" ? [] : [plan.primary]}
+          />
+        );
+    }
+  }
   const values = {
     [salesOfferStudioFieldIds.reference]: offer.externalKey,
     [salesOfferStudioFieldIds.customerName]: offer.snapshot.recipient.name,
     [salesOfferStudioFieldIds.revision]: offer.revision,
     [salesOfferStudioFieldIds.status]: (
       <OfferStatus state={offer.status} locale={locale} />
+    ),
+    [salesOfferStudioFieldIds.createdAt]: (
+      <RecordDate
+        value={offer.createdAt}
+        locale={locale}
+        timezone={project.timezone}
+      />
     ),
     [salesOfferStudioFieldIds.validThrough]: (
       <RecordDate value={offer.validThrough} locale={locale} />
@@ -759,59 +844,88 @@ function OfferReadView({
       className="work-stack min-w-0"
       data-testid={full ? "sales-offer-detail" : "sales-offer-quick"}
     >
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <h2
-          tabIndex={full ? -1 : undefined}
-          ref={heading}
-          className="min-w-0 font-semibold [overflow-wrap:anywhere]"
-        >
-          {offer.externalKey}
-        </h2>
-        <span>
-          {L(`Fassung ${offer.revision}`, `Revision ${offer.revision}`)}
-        </span>
-        <OfferStatus state={offer.status} locale={locale} />
-      </div>
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        {!full && (
-          <Button asChild size="sm" variant="outline">
-            <AppLink href={href(offer.id)} onNavigate={beforeOpenFull}>
-              {L("Angebot öffnen", "Open offer")}
-            </AppLink>
-          </Button>
-        )}
-        {editable &&
-          (onEdit ? (
-            <Button type="button" size="sm" variant="outline" onClick={onEdit}>
-              {editLabel}
-            </Button>
-          ) : (
+      <DocumentHeader
+        kind="offer"
+        quick={!full}
+        headingRef={heading}
+        reference={offer.externalKey}
+        customer={offer.snapshot.recipient.name}
+        badges={
+          <>
+            <span>
+              {L(`Fassung ${offer.revision}`, `Revision ${offer.revision}`)}
+            </span>
+            <OfferStatus state={offer.status} locale={locale} />
+          </>
+        }
+        facts={[
+          {
+            label: L("Angebotsdatum", "Offer date"),
+            value: values[salesOfferStudioFieldIds.createdAt],
+          },
+          {
+            label: L("Gültig bis", "Valid through"),
+            value: values[salesOfferStudioFieldIds.validThrough],
+          },
+          {
+            label: L("Gesamt (brutto)", "Gross total"),
+            value: formatExactMoney(
+              parseAmount(offer.amounts.totals.gross, 6).toString(),
+              offer.amounts.currency,
+              locale,
+            ),
+          },
+        ]}
+        primary={primaryAction()}
+        blocker={plan.blocker && blockers[plan.blocker]}
+        links={
+          !full && (
             <Button asChild size="sm" variant="outline">
-              <AppLink href={href(offer.id, "edit")}>{editLabel}</AppLink>
+              <AppLink href={href(offer.id)} onNavigate={beforeOpenFull}>
+                {L("Angebot öffnen", "Open offer")}
+              </AppLink>
             </Button>
-          ))}
-        <OfferActions
-          key={`offer-actions:${offer.id}`}
-          base={base}
-          offer={offer}
-          changed={changed}
-        />
-        <SalesDocumentOutputActions
-          key={`offer-output:${offer.id}`}
-          output={output}
-          write={write}
-        />
-        <ErpStudioLayoutTools
-          projectId={project.id}
-          locale={locale}
-          viewKey={view.key}
-          returnTo={search ? `${pathname}?${search}` : pathname}
-          active={studio.active}
-        />
-        {full && studio.active && (
-          <StudioProfilePicker projectId={project.id} locale={locale} />
-        )}
-      </div>
+          )
+        }
+        groups={[
+          { id: "edit", content: plan.primary !== "edit" && edit },
+          {
+            id: "output",
+            content: output.path && (
+              <SalesDocumentOutputActions
+                key={offer.id}
+                output={output}
+                write={write}
+              />
+            ),
+          },
+          {
+            id: "more",
+            content: plan.primary === "accept" && (
+              <OfferActions
+                base={base}
+                offer={offer}
+                changed={changed}
+                commands={["reject"]}
+              />
+            ),
+          },
+        ]}
+        studio={
+          <>
+            <ErpStudioLayoutTools
+              projectId={project.id}
+              locale={locale}
+              viewKey={view.key}
+              returnTo={search ? `${pathname}?${search}` : pathname}
+              active={studio.active}
+            />
+            {full && studio.active && (
+              <StudioProfilePicker projectId={project.id} locale={locale} />
+            )}
+          </>
+        }
+      />
       {full ? (
         <RecordWorkspace navigation={navigation.rail}>
           {runtime}

@@ -256,6 +256,8 @@ export function OrderServiceProofs({
 }
 
 export function OrderServiceRecording({
+  open,
+  setOpen,
   orderId,
   resource,
   canWrite,
@@ -265,6 +267,8 @@ export function OrderServiceRecording({
   resource: ServiceResource;
   canWrite: boolean;
   onRecorded: () => void;
+  open: boolean;
+  setOpen: (next: boolean) => void;
 }) {
   const { locale } = useWorkspace();
   const L = (de: string, en: string) => (locale === "de" ? de : en);
@@ -274,7 +278,6 @@ export function OrderServiceRecording({
     "attempt",
     null,
   );
-  const [open, setOpen] = useState(false);
   const [lineId, setLineId] = useState("");
   const [quantity, setQuantity] = useState("");
   const [performedOn, setPerformedOn] = useState("");

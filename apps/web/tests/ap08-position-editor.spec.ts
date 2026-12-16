@@ -5,6 +5,7 @@ import {
   salesOfferDraftStandardLayout,
   salesOfferTotalsId,
 } from "../../../packages/studio/src/sales-offer-editor";
+import { revealDocumentActions } from "./ap08-header-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -95,6 +96,10 @@ test("records a telephone order using the keyboard and saves exact totals and va
   await expect(search).toBeFocused();
   await search.pressSequentially("Blue grid");
   await expect(search).toHaveValue("Blue grid");
+  // The searchable editor mounts before the project catalog has loaded.
+  await expect(
+    first.getByRole("option", { name: /Blue grid kit/ }),
+  ).toBeAttached();
   await search.press("Enter");
   await expect(
     first.getByRole("combobox", { name: "Item or service" }),
@@ -203,6 +208,7 @@ test("records a telephone order using the keyboard and saves exact totals and va
     tax: "11.96",
     gross: "74.96",
   });
+  await revealDocumentActions(page);
   await page
     .getByRole("link", { name: "Edit draft", exact: true })
     .press("Enter");

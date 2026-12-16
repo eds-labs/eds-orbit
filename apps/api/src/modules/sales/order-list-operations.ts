@@ -1,11 +1,12 @@
-import { Prisma } from "../../../../../packages/db/src/index.ts";
+import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { salesCurrencies } from "../../../../../packages/schemas/src/sales-line.ts";
 import type { SalesOrderListItem } from "../../../../../packages/schemas/src/sales-order-list.ts";
 import { salesOrderDraftSnapshot } from "../../../../../packages/schemas/src/sales-order-draft.ts";
 import { DomainError } from "../../shared.ts";
 import { formatMicros, parseAmount } from "../finance/contract.ts";
-import type { salesStockIndicators } from "../inventory/contract.ts";
+import { salesShipmentStatus } from "../logistics/contract.ts";
+import { salesStockIndicators } from "../inventory/contract.ts";
 import { salesLineNet, salesLineTotals } from "./line-amounts.ts";
 
 type Projection = Awaited<ReturnType<typeof salesStockIndicators>>;
@@ -112,19 +113,65 @@ export function advanceReview(s: Scope) {
   `;
 }
 
+const shipmentSummary = Prisma.sql`CASE WHEN NOT bool_and(shipment.status IN ('pending','label_created','in_transit','out_for_delivery','delivered'))
+             THEN 'unavailable'
+           WHEN count(DISTINCT shipment.status)>1 THEN 'mixed'
+           ELSE min(shipment.status) END`;
+
+/** Only shipments tied to both a visible delivery and this order's positions
+ * count. A booked delivery alone says nothing about transport. */
+export async function readOrderTransport(
+  tx: DbTx, s: Scope, deliveryIds: string[], lineIds: string[],
+) {
+  if (!deliveryIds.length || !lineIds.length) return;
+  const source = await salesShipmentStatus(tx, s);
+  if (!source) return;
+  const [row] = await tx.$queryRaw<{ status: SalesOrderListItem["shippingStatus"] | null }[]>`
+    SELECT ${shipmentSummary} AS status
+    FROM (${source}) shipment
+    WHERE shipment."deliveryId" = ANY(${deliveryIds}::uuid[])
+      AND shipment."lineId" = ANY(${lineIds}::text[])
+  `;
+  return row?.status ?? undefined;
+}
+
 export function orderShipments(source: Prisma.Sql | null) {
   if (!source)
     return Prisma.sql`SELECT NULL::uuid AS "orderId", NULL::text AS status WHERE false`;
   return Prisma.sql`
     SELECT page.id AS "orderId",
-      CASE WHEN NOT bool_and(shipment.status IN ('pending','label_created','in_transit','out_for_delivery','delivered'))
-             THEN 'unavailable'
-           WHEN count(DISTINCT shipment.status)>1 THEN 'mixed'
-           ELSE min(shipment.status) END AS status
+      ${shipmentSummary} AS status
     FROM page
     JOIN delivery_references delivery ON delivery."orderId" = page.id
     JOIN (${source}) shipment ON shipment."deliveryId" = delivery.id
     JOIN line_state line ON line."orderId" = page.id AND line.id::text = shipment."lineId"
     GROUP BY page.id
   `;
+}
+
+// Both projections must use the same pending quantities, frozen units and reservations.
+export const orderStockColumns = Prisma.sql`line."orderId", line."itemId", line."articleId", line."unitSnapshot",
+        line."setSnapshot", line."unitNet", line.quantity - line.canceled AS effective,
+        line.delivered + line.performed AS done,
+        line.quantity - line.delivered - line.performed - line.canceled - line.reserved AS need,
+        (line."itemId" IS NOT NULL OR line."setSnapshot" IS NOT NULL) AS physical,
+        line.quantity > line.delivered + line.performed + line.canceled AS pending`;
+
+export async function readOrderStock(tx: DbTx, s: Scope, id: string) {
+  const stock = await salesStockIndicators(tx, s);
+  if (!stock) return;
+  const [row] = await tx.$queryRaw<{
+    availability: SalesOrderListItem["availability"];
+    review: boolean;
+  }[]>`
+    WITH line_state AS (
+      SELECT ${orderStockColumns}
+      FROM "FinanceSaleLine" line
+      WHERE line."workspaceId" = ${s.workspaceId}::uuid
+        AND line."projectId" = ${s.projectId}::uuid
+        AND line."orderId" = ${id}::uuid
+    )
+    SELECT availability, review FROM (${orderStock(stock)}) scoped
+  `;
+  return row;
 }

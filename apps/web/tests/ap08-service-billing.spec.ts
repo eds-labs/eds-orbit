@@ -180,8 +180,14 @@ test("records and invoices 1.5 hours through the native Sales flow without Inven
   await expect(
     orderRecord.getByRole("button", {
       name: /delivery assistant|reserve stock|create delivery|deliver order|book delivery/i,
+      includeHidden: true,
     }),
   ).toHaveCount(0);
+  await expect(
+    orderRecord
+      .getByTestId("sales-document-primary")
+      .getByRole("button", { name: "Record service", exact: true }),
+  ).toBeVisible();
   await orderRecord
     .getByRole("button", { name: "Record service", exact: true })
     .click();
@@ -199,6 +205,32 @@ test("records and invoices 1.5 hours through the native Sales flow without Inven
     .selectOption(lineId);
   await modal.getByLabel("Performed quantity", { exact: true }).fill("1.5");
   await modal.getByLabel("Performed on", { exact: true }).fill(performedOn);
+
+  // Send a quantity above the real balance once. The native refresh must
+  // preserve the open modal, entered data and the server rejection.
+  const proofPath = path + "/service-proofs";
+  await page.route(
+    (url) => url.pathname === proofPath,
+    (route) =>
+      route.continue({
+        postData: JSON.stringify({
+          ...route.request().postDataJSON(),
+          quantity: 2,
+        }),
+      }),
+    { times: 1 },
+  );
+  const rejected = responseFor(page, proofPath, "POST");
+  const refreshed = responseFor(page, proofPath, "GET");
+  await modal
+    .getByRole("button", { name: "Confirm service recording", exact: true })
+    .click();
+  expect((await rejected).status()).toBe(409);
+  expect((await refreshed).status()).toBe(200);
+  await expect(modal.getByRole("alert")).toContainText("could not be recorded");
+  await expect(
+    modal.getByLabel("Performed quantity", { exact: true }),
+  ).toHaveValue("1.5");
 
   const first: { proof?: SalesServiceProof; input?: unknown } = {};
   await page.route(

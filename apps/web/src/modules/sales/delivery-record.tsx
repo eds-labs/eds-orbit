@@ -51,15 +51,15 @@ import {
   useSalesDocumentOutput,
 } from "./document-output";
 import { useFinanceAccess } from "./access";
+import { deliveryBillingState } from "./billing-header";
+import { DocumentHeader } from "./document-header";
+import { OrderNet } from "./order-indicators";
 import { invoiceRecordHref, newInvoiceDraftHref } from "./invoice-record";
 import { logisticsReturnHref, useLogisticsReturnsHref } from "./logistics-return-link";
 import { DeliveryDetailsReadout } from "./delivery-details";
 import { DocumentAddressDetails } from "./document-address-fields";
 import { SalesQuantityBasis } from "./sales-position-unit";
-import {
-  displaySalesQuantity,
-  hasSalesQuantity,
-} from "./sales-position-values";
+import { displaySalesQuantity } from "./sales-position-values";
 import { SalesWorkTabs } from "./work-tabs";
 
 export const resumeDeliveries = "resumeDeliveries";
@@ -174,19 +174,31 @@ function DeliveryLayout({
   const { write } = useFinanceAccess();
   const output = useSalesDocumentOutput("delivery", record.id);
   const draftContextPath =
-    write && record.lines.length
+    write && record.lines.length && !record.noChargeReplacement
       ? `${financePath(project.id)}/sales/deliveries/${record.id}/invoice-draft-context`
       : null;
   const draftContext = useResource<SalesInvoiceDraftContext>(draftContextPath);
-  const canCreateInvoiceDraft =
+  const billing = deliveryBillingState(
+    record,
+    write,
     draftContextPath !== null &&
-    draftContext.path === draftContextPath &&
-    !draftContext.loading &&
-    !draftContext.error &&
-    draftContext.data?.sourceStatus === "ready" &&
-    draftContext.data.lines.some(({ available }) =>
-      hasSalesQuantity(available),
-    );
+      draftContext.path === draftContextPath &&
+      !draftContext.loading &&
+      !draftContext.error
+      ? draftContext.data
+      : null,
+  );
+  const billedInvoices = record.relatedDocuments?.filter(
+    ({ kind }) => kind === "invoice",
+  );
+  const linkedInvoice =
+    billing === "invoiced" && billedInvoices?.length === 1
+      ? billedInvoices[0]
+      : null;
+  const billingError =
+    draftContextPath &&
+    draftContext.errorPath === draftContextPath &&
+    draftContext.error;
 
   const pathname = usePathname();
   const params = useSearchParams();
@@ -257,6 +269,9 @@ function DeliveryLayout({
       : record.source?.revision,
     [salesDeliveryFieldIds.customerName]: record.customerName,
     [salesDeliveryFieldIds.kind]: title,
+    [salesDeliveryFieldIds.netValue]: (
+      <OrderNet value={record.netValue ?? null} locale={locale} />
+    ),
     [salesDeliveryFieldIds.createdAt]: (
       <time dateTime={record.createdAt}>
         {new Intl.DateTimeFormat(locale, {
@@ -300,71 +315,145 @@ function DeliveryLayout({
         </PageHead>
       )}
       {!quick && <SalesWorkTabs />}
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <h2
-          tabIndex={-1}
-          ref={heading}
-          className="min-w-0 font-semibold [overflow-wrap:anywhere]"
-        >
-          {record.reference}
-        </h2>
-        <Badge>{L("Gebucht", "Booked")}</Badge>
-        {!consolidatedSources && record.source?.kind === "order" && (
-          <CustomerSalesDocumentLink
-            href={orderHref(record.source.id)}
-            className="text-link min-w-0 [overflow-wrap:anywhere]"
-          >
-            {L("Auftrag", "Order")} {record.source?.reference}
-          </CustomerSalesDocumentLink>
-        )}
-        {quick && (
-          <Button
-            asChild
-            variant="outline"
-            size="sm"
-            className="min-h-11 sm:min-h-9"
-          >
-            <AppLink
-              href={deliveryRecordHref(hrefOf("sales-record"), record.id, true)}
-              onNavigate={beforeOpenFull}
-            >
-              {L("Lieferschein öffnen", "Open delivery note")}
-            </AppLink>
-          </Button>
-        )}
-        {canCreateInvoiceDraft && (
-          <Button
-            asChild
-            variant="outline"
-            size="sm"
-            className="min-h-11 sm:min-h-9"
-          >
-            <AppLink
-              href={newInvoiceDraftHref(hrefOf("sales-record"), record.id)}
-              onNavigate={beforeOpenFull}
-            >
-              {L("Rechnungsentwurf erstellen", "Create invoice draft")}
-            </AppLink>
-          </Button>
-        )}
-        <SalesDocumentOutputActions
-          key={record.id}
-          output={output}
-          write={write}
-        />
-        <ErpStudioLayoutTools
-          projectId={project.id}
-          locale={locale}
-          viewKey={view.key}
-          returnTo={
-            returnTo ?? (params.size ? `${pathname}?${params}` : pathname)
-          }
-          active={studio.active}
-        />
-        {!quick && studio.active && (
-          <StudioProfilePicker projectId={project.id} locale={locale} />
-        )}
-      </div>
+      <DocumentHeader
+        kind="delivery"
+        quick={quick}
+        headingRef={heading}
+        reference={record.reference}
+        customer={record.customerName}
+        badges={
+          <>
+            <Badge tone="success">{L("Gebucht", "Booked")}</Badge>
+            {record.deliveryKind && record.deliveryKind !== "delivery" && (
+              <Badge>{title}</Badge>
+            )}
+            {billing === "noCharge" && (
+              <Badge>{L("Kostenloser Ersatz", "No-charge replacement")}</Badge>
+            )}
+            {billing === "partial" && (
+              <Badge tone="blue">
+                {L("Teilweise berechnet", "Partly invoiced")}
+              </Badge>
+            )}
+            {billing === "invoiced" && (
+              <Badge>{L("Vollständig berechnet", "Fully invoiced")}</Badge>
+            )}
+          </>
+        }
+        facts={[
+          {
+            label:
+              record.deliveryKind === "service"
+                ? L("Leistungsdatum", "Performed on")
+                : L("Lieferdatum", "Delivery date"),
+            value: values[salesDeliveryFieldIds.deliveredOn] ?? "—",
+          },
+          {
+            label: L("Nettowert", "Net value"),
+            value: values[salesDeliveryFieldIds.netValue],
+          },
+        ]}
+        primary={
+          billing === "open" || billing === "partial" ? (
+            <Button asChild size="sm">
+              <AppLink
+                href={newInvoiceDraftHref(hrefOf("sales-record"), record.id)}
+                onNavigate={beforeOpenFull}
+              >
+                {L("Rechnungsentwurf erstellen", "Create invoice draft")}
+              </AppLink>
+            </Button>
+          ) : linkedInvoice ? (
+            <Button asChild size="sm">
+              <CustomerSalesDocumentLink
+                href={invoiceRecordHref(
+                  hrefOf("sales-record"),
+                  linkedInvoice.id,
+                )}
+              >
+                {L("Rechnung öffnen", "Open invoice")}
+              </CustomerSalesDocumentLink>
+            </Button>
+          ) : null
+        }
+        blocker={
+          billing === "historical"
+            ? L(
+                "Die historischen Rechnungsmengen sind unklar. Prüfe die ursprünglichen Belege vor der Abrechnung.",
+                "Historical invoice quantities are uncertain. Check the original documents before invoicing.",
+              )
+            : billing === "readOnly"
+              ? L(
+                  "Nur Lesezugriff. Für die Abrechnung ist eine Schreibberechtigung erforderlich.",
+                  "Read-only access. Invoicing requires write access.",
+                )
+              : billingError
+                ? L(
+                    "Die abrechenbaren Mengen sind nicht verfügbar. Öffne den Lieferschein erneut.",
+                    "Billable quantities are unavailable. Reopen the delivery note.",
+                  )
+                : null
+        }
+        links={
+          <>
+            {!consolidatedSources && record.source?.kind === "order" && (
+              <CustomerSalesDocumentLink
+                href={orderHref(record.source.id)}
+                className="text-link min-w-0 [overflow-wrap:anywhere]"
+              >
+                {L("Auftrag", "Order")} {record.source?.reference}
+              </CustomerSalesDocumentLink>
+            )}
+            {quick && (
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="min-h-11 sm:min-h-9"
+              >
+                <AppLink
+                  href={deliveryRecordHref(
+                    hrefOf("sales-record"),
+                    record.id,
+                    true,
+                  )}
+                  onNavigate={beforeOpenFull}
+                >
+                  {L("Lieferschein öffnen", "Open delivery note")}
+                </AppLink>
+              </Button>
+            )}
+          </>
+        }
+        groups={[
+          {
+            id: "output",
+            content: (
+              <SalesDocumentOutputActions
+                key={record.id}
+                output={output}
+                write={write}
+              />
+            ),
+          },
+        ]}
+        studio={
+          <>
+            <ErpStudioLayoutTools
+              projectId={project.id}
+              locale={locale}
+              viewKey={view.key}
+              returnTo={
+                returnTo ?? (params.size ? `${pathname}?${params}` : pathname)
+              }
+              active={studio.active}
+            />
+            {!quick && studio.active && (
+              <StudioProfilePicker projectId={project.id} locale={locale} />
+            )}
+          </>
+        }
+      />
       {consolidatedSources && (
         <section
           className="work-stack min-w-0"

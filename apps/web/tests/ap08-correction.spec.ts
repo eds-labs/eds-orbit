@@ -12,6 +12,7 @@ import {
   salesInvoiceDetailStudioView,
   salesInvoiceQuickStudioView,
 } from "../../../packages/studio/src/sales-invoices";
+import { revealDocumentActions } from "./ap08-header-helpers";
 import {
   body,
   createPaidIssuedInvoice,
@@ -61,6 +62,7 @@ test("corrects a partially paid invoice, preserves the payment and shows its usa
   expect(originalDigest).toBe(invoice.sha256);
   await page.goto(invoiceUrl);
   const record = page.getByTestId("sales-invoice-detail");
+  await revealDocumentActions(record);
   await record
     .getByRole("button", { name: "Correct invoice", exact: true })
     .click();
@@ -209,7 +211,11 @@ test("corrects a partially paid invoice, preserves the payment and shows its usa
       denied.getByRole("heading", { name: invoice.number, exact: true }),
     ).toBeVisible();
     await expect(
-      denied.getByRole("button", { name: "Correct invoice", exact: true }),
+      denied.getByRole("button", {
+        name: "Correct invoice",
+        exact: true,
+        includeHidden: true,
+      }),
     ).toHaveCount(0);
     await expect(denied.getByTestId("sales-invoice-corrections")).toHaveCount(
       0,

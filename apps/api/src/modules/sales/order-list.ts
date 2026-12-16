@@ -19,6 +19,7 @@ import {
   orderNet,
   orderShipments,
   orderStock,
+  orderStockColumns,
   type PageAmounts,
 } from "./order-list-operations.ts";
 import { DomainError } from "../../shared.ts";
@@ -233,12 +234,7 @@ export async function listSalesOrders(
       FROM sources
     ),
     line_state AS (
-      SELECT line.id, line."orderId", line."itemId", line."articleId", line."unitSnapshot",
-        line."setSnapshot", line."unitNet", line.quantity - line.canceled AS effective,
-        line.delivered + line.performed AS done,
-        line.quantity - line.delivered - line.performed - line.canceled - line.reserved AS need,
-        (line."itemId" IS NOT NULL OR line."setSnapshot" IS NOT NULL) AS physical,
-        line.quantity > line.delivered + line.performed + line.canceled AS pending,
+      SELECT line.id, ${orderStockColumns},
         line."itemId" IS NULL AND line."setSnapshot" IS NULL
           AND line.reserved = 0 AND line.delivered = 0
           AND (

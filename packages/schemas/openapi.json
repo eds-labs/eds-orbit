@@ -421532,6 +421532,65 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "netValue": {
+                      "type": "object",
+                      "properties": {
+                        "amount": {
+                          "type": "string",
+                          "pattern": "^[0-9]+(?:\\.[0-9]{1,6})?$"
+                        },
+                        "currency": {
+                          "type": "string",
+                          "enum": [
+                            "EUR",
+                            "USD",
+                            "GBP",
+                            "CHF",
+                            "USDC"
+                          ]
+                        },
+                        "basis": {
+                          "type": "string",
+                          "enum": [
+                            "net"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "amount",
+                        "currency",
+                        "basis"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "availability": {
+                      "type": "string",
+                      "enum": [
+                        "reserved",
+                        "available",
+                        "missing_stock",
+                        "not_applicable",
+                        "unavailable"
+                      ]
+                    },
+                    "shippingStatus": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "label_created",
+                        "in_transit",
+                        "out_for_delivery",
+                        "delivered",
+                        "mixed",
+                        "unavailable"
+                      ]
+                    },
+                    "stockReviewRequired": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
                     "id": {
                       "type": "string",
                       "format": "uuid",
@@ -424034,6 +424093,65 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "netValue": {
+                      "type": "object",
+                      "properties": {
+                        "amount": {
+                          "type": "string",
+                          "pattern": "^[0-9]+(?:\\.[0-9]{1,6})?$"
+                        },
+                        "currency": {
+                          "type": "string",
+                          "enum": [
+                            "EUR",
+                            "USD",
+                            "GBP",
+                            "CHF",
+                            "USDC"
+                          ]
+                        },
+                        "basis": {
+                          "type": "string",
+                          "enum": [
+                            "net"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "amount",
+                        "currency",
+                        "basis"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "availability": {
+                      "type": "string",
+                      "enum": [
+                        "reserved",
+                        "available",
+                        "missing_stock",
+                        "not_applicable",
+                        "unavailable"
+                      ]
+                    },
+                    "shippingStatus": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "label_created",
+                        "in_transit",
+                        "out_for_delivery",
+                        "delivered",
+                        "mixed",
+                        "unavailable"
+                      ]
+                    },
+                    "stockReviewRequired": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
                     "id": {
                       "type": "string",
                       "format": "uuid",

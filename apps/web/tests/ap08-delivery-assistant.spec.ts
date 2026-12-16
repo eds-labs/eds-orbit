@@ -12,6 +12,7 @@ import {
 } from "../../../packages/studio/src/sales-deliveries";
 import type { StudioProfileView } from "../../../packages/studio/src/profile";
 import { walkStudioNodes } from "../../../packages/studio/src/layout";
+import { revealDocumentActions } from "./ap08-header-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -237,6 +238,7 @@ test("previews, books and replays a partial delivery, then rechecks and books th
 
   await stockIn(4);
   await page.goto(`${root}/record?kind=order&id=${order.id}`);
+  await revealDocumentActions(page, "Prepare delivery");
   await page
     .getByTestId("sales-order-detail")
     .getByRole("button", { name: "Prepare delivery", exact: true })

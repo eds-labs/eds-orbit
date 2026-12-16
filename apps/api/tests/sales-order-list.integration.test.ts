@@ -515,6 +515,26 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       vi.unstubAllEnvs();
     });
 
+    async function order(index: number, actor: Person = "owner") {
+      const { id } = primary.ids[index]!;
+      const result = await app.inject({
+        method: "GET",
+        url: `/api/projects/${project}/finance/sales/records/order/${id}`,
+        headers: {
+          origin: process.env.APP_ORIGIN!,
+          cookie: users.get(actor)!.cookie,
+        },
+      });
+      expect(result.statusCode, result.body).toBe(200);
+      expect(result.headers["cache-control"]).toBe("private, no-store");
+      expect(result.body).not.toContain(privateText);
+      expect(result.body).not.toContain("FINANCE-PRIVATE");
+      const raw = result.json();
+      const record = salesRecordView.parse(raw);
+      expect(raw.relatedDocuments).toEqual(record.relatedDocuments);
+      return record;
+    }
+
     it("counts and sorts the complete filtered set with stable order across pages", async () => {
       const first = await read("pageSize=100&sort=orderNumber&direction=asc");
       const second = await read(
@@ -728,6 +748,19 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           availability: "unavailable",
           clarification: "unavailable",
         });
+        expect(await order(120)).toMatchObject({ availability: "missing_stock" });
+        expect(await order(121)).toMatchObject({
+          availability: "available",
+          netValue: { amount: "3.75", currency: "CHF", basis: "net" },
+        });
+        expect(await order(122)).toMatchObject({
+          availability: "reserved",
+          shippingStatus: "in_transit",
+        });
+        expect((await order(122, "salesOnly")).shippingStatus).toBeUndefined();
+        const restricted = await order(120, "salesOnly");
+        expect(restricted.availability).toBe("unavailable");
+        expect(restricted.stockReviewRequired).toBeUndefined();
         const missing = await read("workGroup=missing_stock&pageSize=1");
         expect(missing).toMatchObject({
           total: 1,
@@ -897,26 +930,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
     });
 
     it("projects frozen order fields and all native document references with scoped Finance states", async () => {
-      async function order(index: number, actor: Person = "owner") {
-        const { id } = primary.ids[index]!;
-        const result = await app.inject({
-          method: "GET",
-          url: `/api/projects/${project}/finance/sales/records/order/${id}`,
-          headers: {
-            origin: process.env.APP_ORIGIN!,
-            cookie: users.get(actor)!.cookie,
-          },
-        });
-        expect(result.statusCode, result.body).toBe(200);
-        expect(result.headers["cache-control"]).toBe("private, no-store");
-        expect(result.body).not.toContain(privateText);
-        expect(result.body).not.toContain("FINANCE-PRIVATE");
-        const raw = result.json();
-        const record = salesRecordView.parse(raw);
-        expect(raw.relatedDocuments).toEqual(record.relatedDocuments);
-        return record;
-      }
       const owner = await order(5);
+      expect(owner.netValue).toEqual({ amount: "2.50", currency: "EUR", basis: "net" });
+      expect(owner.availability).toBe("not_applicable");
+      expect((await order(122)).shippingStatus).toBeUndefined();
+      expect((await order(120)).availability).toBe("unavailable");
       expect(owner).toMatchObject({
         customerName: "primary snapshot customer",
         source: { kind: "offer", id: primary.ids[5]!.offerId },

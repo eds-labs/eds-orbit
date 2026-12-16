@@ -21,6 +21,9 @@ export const salesOrderStudioFieldIds = {
   promisedDeliveryOn: "sales.order.promisedDeliveryOn",
   orderStatus: "sales.order.orderStatus",
   currency: "sales.order.currency",
+  netValue: "sales.order.netValue",
+  availability: "sales.order.availability",
+  shippingStatus: "sales.order.shippingStatus",
   releaseStatus: "sales.order.releaseStatus",
   releaseRevision: "sales.order.releaseRevision",
   releasedAt: "sales.order.releasedAt",
@@ -75,12 +78,24 @@ const fieldMetadata = {
   ],
   orderStatus: [text("Auftragsstatus", "Order status"), "open"],
   currency: [text("Währung", "Currency"), "EUR"],
+  netValue: [text("Auftragswert netto", "Net order value"), "1,260.00 EUR"],
+  availability: [text("Verfügbarkeit", "Availability"), "Missing stock"],
+  shippingStatus: [text("Transport", "Transport"), "In transit"],
   releaseStatus: [text("Freigabestand", "Release status"), "Released"],
   releaseRevision: [text("Freigaberevision", "Release revision"), "2"],
   releasedAt: [text("Freigegeben am", "Released on"), "2026-12-03"],
 } as const;
 
 type Field = keyof typeof fieldMetadata;
+const fieldVersions: Partial<Record<Field, number>> = {
+  releaseStatus: 2,
+  releaseRevision: 2,
+  releasedAt: 2,
+  promisedDeliveryOn: 3,
+  netValue: 5,
+  availability: 5,
+  shippingStatus: 5,
+};
 const fields: readonly StudioField[] = (
   Object.keys(fieldMetadata) as Field[]
 ).map((binding) => {
@@ -102,12 +117,7 @@ const fields: readonly StudioField[] = (
     modes,
     readPermission: salesRead,
     writePermission: null,
-    introducedIn:
-      binding === "promisedDeliveryOn"
-        ? 3
-        : ["releaseStatus", "releaseRevision", "releasedAt"].includes(binding)
-          ? 2
-          : 1,
+    introducedIn: fieldVersions[binding] ?? 1,
     status: "active",
   };
 });
@@ -443,7 +453,10 @@ function sectionRule(section: Section) {
   return section === "payments" ? { rule: paymentAvailable } : {};
 }
 
-function sectionContent(section: Section): StudioNode[] {
+function sectionContent(
+  section: Section,
+  includeReadSections = false,
+): StudioNode[] {
   const component: StudioNode = {
     id: `panel-${section}`,
     kind: "registered",
@@ -454,7 +467,14 @@ function sectionContent(section: Section): StudioNode[] {
   if (section !== "overview") return [component];
   return [
     ...fields
-      .filter(({ binding }) => binding !== "orderNumber")
+      .filter(
+        ({ binding }) =>
+          binding !== "orderNumber" &&
+          (includeReadSections ||
+            (binding !== "netValue" &&
+              binding !== "availability" &&
+              binding !== "shippingStatus")),
+      )
       .map(({ binding, id }): StudioNode => ({
         id: `field-${binding}`,
         kind: "field",
@@ -673,7 +693,7 @@ function orderSectionContent(
   section: Section,
   includeReadSections: boolean,
 ): StudioNode[] {
-  const content = sectionContent(section);
+  const content = sectionContent(section, includeReadSections);
   if (section === "documents" && includeReadSections)
     content.push(...sectionContent("replacements"));
   if (section === "positions") {

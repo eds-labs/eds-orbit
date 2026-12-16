@@ -93,9 +93,33 @@ test("retries an uncertain invoice response and separately hands off the issued 
 
   const { draft, delivery, lineId, article } = await seedDraft(page);
   const draftPath = `${api}/invoice-drafts/${draft.id}`;
+  // A saved single-source draft also needs a fresh, authorized balance.
+  const source = `${api}/deliveries/${delivery.id}/invoice-draft-context`;
+  let resume!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  const requested = page.waitForRequest((url) => url.url().endsWith(source));
+  await page.route(
+    (url) => url.pathname === source,
+    async (route) => {
+      await gate;
+      await route.continue();
+    },
+    { times: 1 },
+  );
   await page.goto(`${sales}/record?kind=invoice&mode=draft&id=${draft.id}`);
   const editor = page.getByTestId("sales-invoice-draft");
+  try {
+    await requested;
+    await expect(
+      editor.getByRole("button", { name: "Issue invoice", exact: true }),
+    ).toBeDisabled();
+  } finally {
+    resume();
+  }
   await editor
+    .getByTestId("sales-document-primary")
     .getByRole("button", { name: "Issue invoice", exact: true })
     .click();
   const dialog = page.getByRole("dialog", {

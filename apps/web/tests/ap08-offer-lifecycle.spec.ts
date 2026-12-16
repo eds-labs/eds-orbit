@@ -7,6 +7,7 @@ import {
 } from "../../../packages/studio/src/sales-offer-editor";
 import { salesOfferListTable } from "../../../packages/studio/src/sales-offer-list";
 import { walkStudioNodes } from "../../../packages/studio/src/layout";
+import { revealDocumentActions } from "./ap08-header-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -117,7 +118,11 @@ test("revises an offer from Quick and full, accepts only the current release and
     full(page).getByText("Draft", { exact: true }).first(),
   ).toBeVisible();
   await expect(
-    full(page).getByRole("button", { name: "Record acceptance", exact: true }),
+    full(page).getByRole("button", {
+      name: "Record acceptance",
+      exact: true,
+      includeHidden: true,
+    }),
   ).toHaveCount(0);
   await action(
     page,
@@ -134,6 +139,7 @@ test("revises an offer from Quick and full, accepts only the current release and
     .getByRole("button", { name: saved.externalKey, exact: true })
     .click();
   await expect(quick(page)).toBeVisible();
+  await revealDocumentActions(quick(page));
   await quick(page)
     .getByRole("button", { name: "Create revision", exact: true })
     .click();
@@ -150,6 +156,12 @@ test("revises an offer from Quick and full, accepts only the current release and
     form(page).getByLabel("Valid through", { exact: true }),
   ).toHaveValue(validThrough);
   await form(page).getByLabel("Net unit price", { exact: true }).fill("120.00");
+  await expect(
+    form(page).getByText("Loading customer addresses…", { exact: true }),
+  ).toBeHidden();
+  await expect(form(page).getByTestId("sales-total-net")).toHaveText(
+    "180.00 EUR",
+  );
   const revisedWrite = postResponse(page, base);
   await form(page)
     .getByRole("button", { name: /Save.*revision|Save draft/u })
@@ -183,7 +195,11 @@ test("revises an offer from Quick and full, accepts only the current release and
     full(page).getByText("Superseded", { exact: true }).first(),
   ).toBeVisible();
   await expect(
-    full(page).getByRole("button", { name: "Record acceptance", exact: true }),
+    full(page).getByRole("button", {
+      name: "Record acceptance",
+      exact: true,
+      includeHidden: true,
+    }),
   ).toHaveCount(0);
 
   await page.goto(`${detail}&id=${second.id}`);
@@ -418,6 +434,7 @@ test("applies and restores a Quick publication with native lifecycle controls at
     await quick(page)
       .getByRole("link", { name: "Open offer", exact: true })
       .click();
+    await revealDocumentActions(full(page));
     await full(page)
       .getByRole("link", { name: "Edit draft", exact: true })
       .click();

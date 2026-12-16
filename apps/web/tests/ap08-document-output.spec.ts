@@ -25,6 +25,7 @@ import {
   salesOfferQuickStudioView,
 } from "../../../packages/studio/src/sales-offer-editor";
 import { salesOrderConfirmationStudioView } from "../../../packages/studio/src/sales-order-confirmation";
+import { revealDocumentActions } from "./ap08-header-helpers";
 import { body, createDelivery, fixture, mutate } from "./ap08-invoice-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
@@ -113,6 +114,7 @@ test("reviews the exact PDF and checks a lost send response without a duplicate"
   );
   expect(first.document.recipient).toBe(customer.name);
 
+  await revealDocumentActions(page);
   await opener(page).click();
   const dialog = page.getByRole("dialog", {
     name: "Document output and dispatch",
@@ -266,6 +268,8 @@ test("exposes all seven registered views and preserves native dispatch across pu
   async function verify(visible: boolean) {
     for (const variant of variants) {
       await variant.open();
+      if (variant.view !== salesOrderConfirmationStudioView)
+        await revealDocumentActions(page);
       await expect(opener(page)).toBeVisible();
       if (visible) await expect(status(page)).toBeVisible();
       else {
