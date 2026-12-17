@@ -1,16 +1,16 @@
 # Implementation status
 
-## AP08-UX.08 Sales standard layouts and work profiles (2026-12-17, local)
+## AP08-UX.09 integrated Sales UX acceptance (2026-12-17, local)
 
-The standard Sales tables bring offer status, delivery type and invoice status
-into view near the document identity. Sales, Warehouse and Shipping, and
-Accounting starters include the existing work tables available to the project
-and actor. The project profile picker is available from the full order.
-The list owns profile selection during Quick editing and uses the existing
-draft guard. Published layouts and personal preferences keep their saved scope.
+The six Sales scenarios link the native records from quote and order to
+delivery, billing, settlement and returns, with separate module and role
+checks. The review brought Backlog's next action into the default viewport,
+distinguished duplicate Finance category controls, made customer payment
+rows readable and corrected the strict Sales clarification projection. The local record links the results to the
+original AP08 references and the remaining AP06 and shipping dependencies.
 
-See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.08.md)
-and [Studio coverage](erp/requirements/orbit-erp-ap08-ux/studio-ap08-ux.08-coverage.json).
+See the [integrated local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.09.md)
+and [Studio coverage](erp/requirements/orbit-erp-ap08-ux/studio-ap08-ux.09-coverage.json).
 
 ## AP08-UX.08 Sales standard layouts and work profiles (2026-12-17, local)
 
