@@ -99,7 +99,7 @@ Recovery:
 
 Lifecycle and scheduling readiness are independent. The scheduler evaluates the active configuration and its latest uninterrupted activation interval. It uses ISO weekdays and the project timezone for calendar schedules. A daylight-saving gap uses the first valid minute. A repeated local time uses its earlier instant. Intervals use UTC epoch multiples. Paused periods and draft changes cannot authorize a scheduled run. A project timezone change takes effect from the time of the change and does not apply the new zone to earlier slots.
 
-Activation of a schedule or event trigger requires both agent flags and the matching entitlements. A manual-only agent can be active with the platform flag alone. Existing active configurations retain their lifecycle when a flag or entitlement blocks automation.
+Activation of an automatic trigger requires the agent platform, its applicable automation flag and the matching entitlements. A manual-only agent can be active with the platform flag alone. Existing active configurations retain their lifecycle when a flag or entitlement blocks automation.
 
 | Recovery policy | Eligible late work |
 | --- | --- |
@@ -127,7 +127,8 @@ A work order may name a subject (`subjectType`, `subjectId`), such as `support.t
 | Variable | Default | Effect |
 |---|---|---|
 | `ORBIT_AGENT_PLATFORM` | `false` | Routes, builder, manual runs, execution. Off: every agent route answers 404, queued work orders end `blocked AGENT_PLATFORM_DISABLED`. |
-| `ORBIT_AGENT_AUTOMATION` | `false` | Schedule and event triggers. Off: no work order is started by a trigger. |
+| `ORBIT_AGENT_AUTOMATION` | `false` | Enables schedule and event triggers together. |
+| `ORBIT_AGENT_SCHEDULE_AUTOMATION` | `false` | Enables schedule triggers independently of event triggers. |
 | `AGENT_WORK_CONCURRENCY` | `2` | Parallel agent work orders per worker process. |
 | `AGENT_WORK_PROJECT_CONCURRENCY` | `3` | Running work orders per project. |
 
@@ -157,7 +158,7 @@ The organization overview uses `GET /api/agents/summary`: per-project counts onl
 1. The migrations `202611040001_agent_platform`, `202611040002_support_inbox_agent_mode`, `202611040003_personal_space`, `202611040004_chat_notice_role`, `202611050001_notification_dedupe` and `202611050002_ai_price_units` are additive. Approve their schema hash in Coolify **before** the `main` push that deploys them (`docs/deployment/COOLIFY.md`). The hash computed locally for this branch (all six migrations, on `main` `469b1dae`) was `f641f3f978fa15b05d4b750000be02b1cf4d846cd11f1445152317335cd5b234`; recompute it with `sh scripts/check-pve-schema.sh --print-hash` after rebasing onto the current `main`.
 2. Deploy with both flags off. Nothing changes for users.
 3. Switch `ORBIT_AGENT_PLATFORM` on, still in a test project only. A first real run costs money and needs Mario's approval (at most USD 0.50).
-4. Switch `ORBIT_AGENT_AUTOMATION` on later, separately.
+4. Enable `ORBIT_AGENT_SCHEDULE_AUTOMATION` for schedules alone. Use `ORBIT_AGENT_AUTOMATION` only when both schedule and event triggers are approved.
 5. Support agent (Phase 2): before deploying, check that no project routes `support_triage`, `support_draft` or `agent_custom` to Anthropic (D-11 would refuse those calls). Then one synthetic test inbox in `agent` mode, a paid live eval within its cap (Mario's approval), and Mario's go for a real inbox.
 
 Rollback: switch the flags off. Routes answer 404, triggers stop, and stored definitions and work orders stay inert. The table and column stay.

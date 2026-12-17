@@ -24,7 +24,7 @@ import {
 } from "../../tenancy/permissions.ts";
 import { triggerableEvent } from "../triggers/declarations.ts";
 import { staticScheduleBlocker } from "../triggers/schedule-guards.ts";
-import { agentAutomationEnabled } from "./flags.ts";
+import { agentAutomationEnabled, agentScheduleAutomationEnabled } from "./flags.ts";
 import { assertGrantable } from "./catalog.ts";
 import {
   AGENT_DEFINITIONS,
@@ -223,8 +223,10 @@ export async function assertAgentActivation(tx: DbTx, scope: Scope, id: string, 
     throw new DomainError("AGENT_VERSION_CHANGED", 409);
   await validateConfig(tx, scope, draft, id);
   const kinds = new Set(draft.triggers.map((t) => t.kind));
-  if ((kinds.has("schedule") || kinds.has("event")) && !agentAutomationEnabled())
-    throw new DomainError("AGENT_AUTOMATION_DISABLED", 409);
+  if (
+    (kinds.has("event") && !agentAutomationEnabled()) ||
+    (kinds.has("schedule") && !agentScheduleAutomationEnabled())
+  ) throw new DomainError("AGENT_AUTOMATION_DISABLED", 409);
   if (kinds.has("schedule")) {
     const blocker = staticScheduleBlocker(await requireEntitlement(scope.workspaceId));
     if (blocker) throw new DomainError(blocker, 403);

@@ -8,13 +8,13 @@ import { DomainError } from "../../shared.ts";
 import { actorScope } from "../../tenancy/member-scope.ts";
 import { AGENTS_MANAGE, can } from "../../tenancy/permissions.ts";
 import { assertGrantable } from "../definitions/catalog.ts";
-import { agentAutomationEnabled, agentPlatformEnabled } from "../definitions/flags.ts";
+import { agentScheduleAutomationEnabled, agentPlatformEnabled } from "../definitions/flags.ts";
 import { configHash, type AgentActivation, type AgentConfig } from "../definitions/schema.ts";
 import { agentMonthSpend } from "../work-orders/spend.ts";
 
 export function staticScheduleBlocker(entitlements: Entitlements) {
   if (!agentPlatformEnabled()) return "AGENT_PLATFORM_DISABLED";
-  if (!agentAutomationEnabled()) return "AGENT_AUTOMATION_DISABLED";
+  if (!agentScheduleAutomationEnabled()) return "AGENT_AUTOMATION_DISABLED";
   if (!entitled(entitlements, "agentsAutomation") || !entitled(entitlements, { triggerKind: "schedule" }))
     return "AGENT_SCHEDULE_ENTITLEMENT_REQUIRED";
   return null;

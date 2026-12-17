@@ -75,6 +75,7 @@ describe.skipIf(!enabled)("agent platform (ADR 0021, Phase 1)", () => {
   const flags = {
     ORBIT_AGENT_PLATFORM: "true",
     ORBIT_AGENT_AUTOMATION: "true",
+    ORBIT_AGENT_SCHEDULE_AUTOMATION: "false",
     ORBIT_NOTIFICATIONS: "true",
   };
   const runIn = <T>(work: (tx: DbTx) => Promise<T>) => scoped(p.owner.workspaceId, p.owner.projectId, work);
@@ -342,11 +343,12 @@ describe.skipIf(!enabled)("agent platform (ADR 0021, Phase 1)", () => {
     expect((await count()) - before).toBe(1);
     await runIn((tx) => agentTriggerSubscriber.handler(tx, p.owner, event("s2", { data: { channel: "b" } })));
     await runIn((tx) => agentTriggerSubscriber.handler(tx, p.owner, event("s3", { actor: { kind: "agent", id: randomUUID() } })));
-    process.env.ORBIT_AGENT_AUTOMATION = "false";
+    vi.stubEnv("ORBIT_AGENT_AUTOMATION", "false");
+    vi.stubEnv("ORBIT_AGENT_SCHEDULE_AUTOMATION", "true");
     try {
       await runIn((tx) => agentTriggerSubscriber.handler(tx, p.owner, event("s4")));
     } finally {
-      process.env.ORBIT_AGENT_AUTOMATION = "true";
+      vi.unstubAllEnvs();
     }
     expect((await count()) - before).toBe(1);
   });
@@ -409,6 +411,21 @@ describe.skipIf(!enabled)("agent platform (ADR 0021, Phase 1)", () => {
     }
   });
 
+  it("can activate schedules separately from event-bearing definitions", async () => {
+    const event = { kind: "event", type: TEST_PING, filter: {}, debounceSeconds: 0 };
+    vi.stubEnv("ORBIT_AGENT_AUTOMATION", "false");
+    vi.stubEnv("ORBIT_AGENT_SCHEDULE_AUTOMATION", "true");
+    try {
+      await expect(activeAgent({ triggers: [event] })).rejects.toMatchObject({ code: "AGENT_AUTOMATION_DISABLED" });
+      await expect(activeAgent({ triggers: [...familyPlanSchedule, event] })).rejects.toMatchObject({ code: "AGENT_AUTOMATION_DISABLED" });
+      const scheduled = await activeAgent({ triggers: familyPlanSchedule });
+      expect(scheduled.definition.status).toBe("active");
+      await disable(scheduled);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("starts one work order per schedule slot and skips stale slots", async () => {
     await authDb.project.update({ where: { id: p.owner.projectId }, data: { timezone: "UTC" } });
     // The database records the timezone boundary in real time. Place the
@@ -455,13 +472,19 @@ describe.skipIf(!enabled)("agent platform (ADR 0021, Phase 1)", () => {
     } finally {
       setEntitlementsResolver();
     }
-    await sweepAt("2026-12-01T10:15:00Z");
-    expect(await scheduleOrders(agent.id)).toHaveLength(0);
-    expect((await scheduleHistory(agent.id)).map(({ state, reasonCode }) => [state, reasonCode])).toEqual([
-      ["blocked", "AGENT_AUTOMATION_DISABLED"],
-      ["blocked", "AGENT_SCHEDULE_ENTITLEMENT_REQUIRED"],
-    ]);
-    await sweepAt("2026-12-01T11:00:00Z");
+    vi.stubEnv("ORBIT_AGENT_AUTOMATION", "false");
+    vi.stubEnv("ORBIT_AGENT_SCHEDULE_AUTOMATION", "true");
+    try {
+      await sweepAt("2026-12-01T10:15:00Z");
+      expect(await scheduleOrders(agent.id)).toHaveLength(0);
+      expect((await scheduleHistory(agent.id)).map(({ state, reasonCode }) => [state, reasonCode])).toEqual([
+        ["blocked", "AGENT_AUTOMATION_DISABLED"],
+        ["blocked", "AGENT_SCHEDULE_ENTITLEMENT_REQUIRED"],
+      ]);
+      await sweepAt("2026-12-01T11:00:00Z");
+    } finally {
+      vi.unstubAllEnvs();
+    }
     expect((await scheduleOrders(agent.id)).map((row) => row.originRef)).toEqual(["2026-12-01T11:00:00.000Z"]);
     expect(vi.mocked(respond)).toHaveBeenCalledTimes(paidCallCount);
     await disable(agent);

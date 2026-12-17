@@ -1,6 +1,6 @@
 import Redis from "ioredis";
 import { authDb } from "../../../../../packages/db/src/index.ts";
-import { agentAutomationEnabled, agentPlatformEnabled } from "../agents/definitions/flags.ts";
+import { agentScheduleAutomationEnabled, agentPlatformEnabled } from "../agents/definitions/flags.ts";
 import { agentSchedulerFaultsKey, SCHEDULER_LAG_MS } from "./scheduler-health.ts";
 import { registeredPeriodicTask } from "../modules/contributions.ts";
 let redis: Redis | undefined;
@@ -73,7 +73,7 @@ export async function runtimeHealth() {
 }
 /** Read from the API, even when the worker or a particular sweep has stopped. */
 export async function agentSchedulerHealth() {
-  if (!agentPlatformEnabled() || !agentAutomationEnabled()) return "disabled";
+  if (!agentPlatformEnabled() || !agentScheduleAutomationEnabled()) return "disabled";
   try {
     const redis = client();
     const instance = process.env.PUBLISHER_INSTANCE_ID;

@@ -23,7 +23,7 @@ import {
   SCHEDULER_LAG_MS,
   agentSchedulerFaultsKey,
 } from "../../api/src/platform/jobs/scheduler-health.ts";
-import { agentAutomationEnabled, agentPlatformEnabled } from "../../api/src/platform/agents/definitions/flags.ts";
+import { agentScheduleAutomationEnabled, agentPlatformEnabled } from "../../api/src/platform/agents/definitions/flags.ts";
 import { writeFile, rename, unlink, mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
 import {
@@ -411,7 +411,7 @@ async function processProject(p: DueProject, claimed: Date) {
 }
 /** Scheduler faults are independently visible even when the pump heartbeat is fresh. */
 async function recordSchedulerHealth(projectId: string, degraded: boolean) {
-  if (!agentPlatformEnabled() || !agentAutomationEnabled()) return;
+  if (!agentPlatformEnabled() || !agentScheduleAutomationEnabled()) return;
   const now = Date.now();
   const key = agentSchedulerFaultsKey(config.PUBLISHER_INSTANCE_ID);
   const marks = connection.multi().zremrangebyscore(key, "-inf", now);
@@ -491,7 +491,7 @@ async function pump() {
       JSON.stringify({
         checkedAt: Date.now(),
         queues: classes,
-        schedulerEnabled: agentPlatformEnabled() && agentAutomationEnabled(),
+        schedulerEnabled: agentPlatformEnabled() && agentScheduleAutomationEnabled(),
         workspaces,
       }),
       "EX",

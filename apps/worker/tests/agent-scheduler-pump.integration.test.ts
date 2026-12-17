@@ -19,7 +19,8 @@ describe.skipIf(!enabled)("Agent schedule through the durable worker pump", () =
     const first = workerProcess("agent-scheduler-first");
     const second = workerProcess("agent-scheduler-second");
     vi.stubEnv("ORBIT_AGENT_PLATFORM", "true");
-    vi.stubEnv("ORBIT_AGENT_AUTOMATION", "true");
+    vi.stubEnv("ORBIT_AGENT_AUTOMATION", "false");
+    vi.stubEnv("ORBIT_AGENT_SCHEDULE_AUTOMATION", "true");
     vi.stubEnv("ORBIT_NOTIFICATIONS", "true");
     vi.stubEnv("ORBIT_PROACTIVE", "false");
     vi.stubEnv("ORBIT_SPEND_POLICY_SOURCE", "fallback");
@@ -176,7 +177,8 @@ describe.skipIf(!enabled)("Agent schedule through the durable worker pump", () =
     try {
       const project = await authDb.project.create({ data: { workspaceId: workspace.id, name: "Scheduler health test" } });
       vi.stubEnv("ORBIT_AGENT_PLATFORM", "true");
-      vi.stubEnv("ORBIT_AGENT_AUTOMATION", "true");
+      vi.stubEnv("ORBIT_AGENT_AUTOMATION", "false");
+      vi.stubEnv("ORBIT_AGENT_SCHEDULE_AUTOMATION", "true");
       worker.start(workspace.id);
       const instance = await worker.waitFor(async () => {
         const heartbeat = await readFile(worker.healthFile, "utf8").catch(() => undefined);
@@ -203,7 +205,7 @@ describe.skipIf(!enabled)("Agent schedule through the durable worker pump", () =
       expect(await agentSchedulerHealth()).toBe("degraded");
       await redis.del(`orbit:worker:health:${instance}`);
       expect(await agentSchedulerHealth()).toBe("degraded");
-      vi.stubEnv("ORBIT_AGENT_AUTOMATION", "false");
+      vi.stubEnv("ORBIT_AGENT_SCHEDULE_AUTOMATION", "false");
       expect(await agentSchedulerHealth()).toBe("disabled");
     } finally {
       vi.unstubAllEnvs();

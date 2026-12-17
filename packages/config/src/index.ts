@@ -130,6 +130,8 @@ const baseConfigSchema = z.object({
   // Agent platform (ADR 0021): builder and manual runs; schedule and event triggers.
   ORBIT_AGENT_PLATFORM: z.enum(["false", "true"]).default("false"),
   ORBIT_AGENT_AUTOMATION: z.enum(["false", "true"]).default("false"),
+  // Enables calendar and interval schedules independently of event triggers.
+  ORBIT_AGENT_SCHEDULE_AUTOMATION: z.enum(["false", "true"]).default("false"),
   ORBIT_PERSONAL_ASSISTANT: z.enum(["false", "true"]).default("false"),
   ORBIT_PROACTIVE: z.enum(["false", "true"]).default("false"),
   ORBIT_CHATKIT: z.enum(["false", "true"]).default("false"),
