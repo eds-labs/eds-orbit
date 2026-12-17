@@ -15,6 +15,7 @@ import { Alert, Button, Input, Loading } from "@/components/ui/primitives";
 import { ApiError, useResource } from "@/lib/api";
 import type { CustomerOfferDefaults } from "../../../../../packages/schemas/src/sales-customer-conditions";
 import { PaymentConditionChoice } from "./payment-condition-choice";
+import { DocumentHeader } from "./document-header";
 import { ActionForm, formText as t } from "@/platform/ui/action-form";
 import { languageName } from "@/platform/project-settings/catalog";
 import type { Localize, SuggestedSelection } from "./offer-suggestions";
@@ -93,6 +94,7 @@ type OfferEditorProps = {
     presentation: "quick" | "detail";
     legacySurface?: boolean;
     preserveDraftOnHref?: string;
+    openRecord?: React.ReactNode;
   };
   onComplete: () => void;
   save: (body: unknown) => Promise<void>;
@@ -480,6 +482,39 @@ function OfferEditorForm({
             : L("Angebot speichern", "Save offer")
       }
       fields={[]}
+      renderSubmit={
+        quick && !staleReason
+          ? (submit) => (
+              <DocumentHeader
+                kind="offer"
+                quick
+                reference={workTitle}
+                customer={
+                  recipientFields?.name ??
+                  offer?.snapshot.recipient.name ??
+                  chosen?.name
+                }
+                facts={[]}
+                primary={submit}
+                openRecord={managed?.openRecord}
+                links={
+                  isDirty &&
+                  !staleReason && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={saving}
+                      onClick={discard}
+                    >
+                      {L("Änderungen verwerfen", "Discard changes")}
+                    </Button>
+                  )
+                }
+              />
+            )
+          : undefined
+      }
       onSubmit={async (form) => {
         if (staleReason) throw new Error(staleReason);
         if (studio.loading) {
@@ -1186,6 +1221,16 @@ function OfferEditorForm({
     >
       {staleReason && (
         <div className="work-stack">
+          {quick && (
+            <DocumentHeader
+              kind="offer"
+              quick
+              reference={workTitle}
+              customer={offer?.snapshot.recipient.name}
+              facts={[]}
+              openRecord={managed?.openRecord}
+            />
+          )}
           <Alert kind="warning">{staleReason}</Alert>
           <div>
             <Button

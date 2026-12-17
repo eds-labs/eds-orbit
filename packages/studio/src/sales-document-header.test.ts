@@ -45,6 +45,7 @@ import {
   salesOrderQuickDraftStandardLayout,
   salesOrderQuickStandardLayout,
   salesOrderQuickStudioView,
+  salesOrderStudioComponentIds,
 } from "./sales-order-record.ts";
 
 const coverage = JSON.parse(
@@ -195,7 +196,13 @@ describe("AP08-UX.03 document header coverage", () => {
         ids(view.fields.filter((field) => field.writePermission === write)),
       );
       expect(catalog.native).toEqual(
-        ids(components.filter((component) => component.permission !== write)),
+        ids(
+          components.filter(
+            ({ id, permission }) =>
+              permission !== write &&
+              id !== salesOrderStudioComponentIds.deliveryShipping,
+          ),
+        ),
       );
       expect(catalog.draftComponents).toEqual(
         ids(components.filter((component) => component.permission === write)),

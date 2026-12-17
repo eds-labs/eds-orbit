@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Alert, Button, Input, Textarea } from "@/components/ui/primitives";
 export type ActionField = {
   name: string;
@@ -19,6 +19,7 @@ export function ActionForm({
   submit,
   onSubmit,
   children,
+  renderSubmit,
 }: {
   title: string;
   fields: ActionField[];
@@ -29,9 +30,19 @@ export function ActionForm({
     requestedAt: string,
   ) => Promise<void>;
   children?: ReactNode;
+  renderSubmit?: (submit: ReactNode) => ReactNode;
 }) {
   const [pending, setPending] = useState(false),
     [error, setError] = useState("");
+  const submitButton = (
+    <Button type="submit" disabled={pending}>
+      {submit}
+    </Button>
+  );
+  const errorSummary = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (error) errorSummary.current?.focus();
+  }, [error]);
   const requestKey = useRef<{ key: string; at: string } | null>(null);
   return (
     <form
@@ -60,6 +71,12 @@ export function ActionForm({
           .finally(() => setPending(false));
       }}
     >
+      {renderSubmit?.(submitButton)}
+      {renderSubmit && error && (
+        <div ref={errorSummary} tabIndex={-1}>
+          <Alert kind="error">{error}</Alert>
+        </div>
+      )}
       {fields.map((f) => (
         <label
           key={f.name}
@@ -112,10 +129,8 @@ export function ActionForm({
         </label>
       ))}
       {children}
-      {error && <Alert kind="error">{error}</Alert>}
-      <Button type="submit" disabled={pending}>
-        {submit}
-      </Button>
+      {!renderSubmit && error && <Alert kind="error">{error}</Alert>}
+      {!renderSubmit && submitButton}
     </form>
   );
 }

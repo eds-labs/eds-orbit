@@ -878,7 +878,7 @@ function OfferReadView({
         ]}
         primary={primaryAction()}
         blocker={plan.blocker && blockers[plan.blocker]}
-        links={
+        openRecord={
           !full && (
             <Button asChild size="sm" variant="outline">
               <AppLink href={href(offer.id)} onNavigate={beforeOpenFull}>
@@ -1021,24 +1021,21 @@ export function OfferDocument({
           label={L("Angebotseditor wird geladen …", "Loading offer editor…")}
         />
       );
+    const editorLink = editionLink && (
+      <Button asChild type="button" size="sm" variant="outline">
+        <AppLink
+          href={editionLink}
+          onNavigate={presentation === "quick" ? beforeOpenFull : undefined}
+        >
+          {presentation === "quick"
+            ? L("Vollständigen Editor öffnen", "Open full editor")
+            : L("Schnelleditor öffnen", "Open quick editor")}
+        </AppLink>
+      </Button>
+    );
     return (
       <div className="work-stack min-w-0" data-testid="sales-offer-editor">
-        {editionLink && (
-          <div>
-            <Button asChild type="button" size="sm" variant="outline">
-              <AppLink
-                href={editionLink}
-                onNavigate={
-                  presentation === "quick" ? beforeOpenFull : undefined
-                }
-              >
-                {presentation === "quick"
-                  ? L("Vollständigen Editor öffnen", "Open full editor")
-                  : L("Schnelleditor öffnen", "Open quick editor")}
-              </AppLink>
-            </Button>
-          </div>
-        )}
+        {presentation !== "quick" && editorLink && <div>{editorLink}</div>}
         <OfferEditor
           key={workId}
           base={base}
@@ -1057,6 +1054,7 @@ export function OfferDocument({
           managed={{
             presentation,
             preserveDraftOnHref: editionLink || undefined,
+            openRecord: presentation === "quick" ? editorLink : undefined,
           }}
           save={async (body) => {
             const saved = await post<{ id: string }>(`${base}/offers`, body);

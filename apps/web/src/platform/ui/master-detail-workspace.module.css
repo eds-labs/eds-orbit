@@ -19,7 +19,9 @@
 }
 
 .workspace[data-mode="split"] > .master {
-  --master-height: calc(clamp(780px, 100dvh - 180px, 1060px) - var(--pane-height));
+  --master-height: calc(
+    clamp(780px, 100dvh - 180px, 1060px) - var(--pane-height)
+  );
   --record-table-max-height: max(160px, var(--master-height) - 96px);
   max-block-size: var(--master-height);
   overflow: auto;
@@ -110,4 +112,14 @@
     min-block-size: 44px;
     min-inline-size: 44px;
   }
+}
+
+.detail:has(.detailBody [data-detail-controls])
+  > .header[data-controls-in-detail] {
+  display: none;
+}
+
+.detail:has(.detailBody [data-detail-controls]) > .detailBody {
+  border-block-start: 0;
+  border-radius: 12px;
 }

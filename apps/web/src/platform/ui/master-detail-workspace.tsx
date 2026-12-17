@@ -1,7 +1,9 @@
 "use client";
 
 import {
+  createContext,
   useCallback,
+  useContext,
   useId,
   useRef,
   useState,
@@ -31,8 +33,20 @@ const preferenceEvent = "orbit-workspace-preference";
 const serverPreference = () => null;
 const subscribeToNothing = () => () => {};
 
+const narrowScreen = "(max-width: 760px)";
+const serverNarrowScreen = () => false;
+
+function subscribeToNarrowScreen(onChange: () => void) {
+  const media = window.matchMedia(narrowScreen);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+
 function useStoredPreference(storageKey: string | null) {
-  const [unavailable, setUnavailable] = useState<{ key: string | null; value: string } | null>(null);
+  const [unavailable, setUnavailable] = useState<{
+    key: string | null;
+    value: string;
+  } | null>(null);
   const stored = useSyncExternalStore(
     storageKey ? subscribeToPreferences : subscribeToNothing,
     () => {
@@ -60,7 +74,10 @@ function useStoredPreference(storageKey: string | null) {
     }
   }
 
-  return [unavailable?.key === storageKey ? unavailable.value : stored, save] as const;
+  return [
+    unavailable?.key === storageKey ? unavailable.value : stored,
+    save,
+  ] as const;
 }
 
 function subscribeToPreferences(onChange: () => void) {
@@ -77,9 +94,12 @@ export function useWorkspaceTabPreference<Id extends string>(
   defaultTab: Id,
   allowedTabs?: readonly Id[],
 ) {
-  const [stored, save] = useStoredPreference(workspacePreferenceKey("tab", scope));
+  const [stored, save] = useStoredPreference(
+    workspacePreferenceKey("tab", scope),
+  );
   const isAllowed = (id: string | null): id is Id =>
-    isWorkspaceTabId(id) && (!allowedTabs || allowedTabs.some((allowed) => allowed === id));
+    isWorkspaceTabId(id) &&
+    (!allowedTabs || allowedTabs.some((allowed) => allowed === id));
   return [
     isAllowed(stored) ? stored : defaultTab,
     (id: Id) => {
@@ -105,6 +125,20 @@ const labels = {
   },
 } satisfies Record<Locale, Record<string, string>>;
 
+const DetailControlsContext = createContext<ReactNode>(null);
+
+/** Place the pane controls in an existing record toolbar when the workspace opts in. */
+export function MasterDetailControls() {
+  const controls = useContext(DetailControlsContext);
+  return (
+    controls && (
+      <div className={styles.controls} data-detail-controls>
+        {controls}
+      </div>
+    )
+  );
+}
+
 type Attention = object | number | string | null;
 
 export function MasterDetailWorkspace({
@@ -121,6 +155,8 @@ export function MasterDetailWorkspace({
   detailAttention = null,
   dividerLabel,
   resizeOnMobile = false,
+  mobileDefaultHeight,
+  controlsInDetail = false,
 }: {
   scope: WorkspacePreferenceScope;
   locale: Locale;
@@ -135,10 +171,22 @@ export function MasterDetailWorkspace({
   detailAttention?: Attention;
   dividerLabel?: string;
   resizeOnMobile?: boolean;
+  mobileDefaultHeight?: number;
+  controlsInDetail?: boolean;
 }) {
   const scopeKey = workspacePreferenceKey("pane", scope);
   const [storedPreference, savePreference] = useStoredPreference(scopeKey);
-  const preference = parsePanePreference(storedPreference);
+  const narrow = useSyncExternalStore(
+    mobileDefaultHeight ? subscribeToNarrowScreen : subscribeToNothing,
+    () =>
+      Boolean(mobileDefaultHeight && window.matchMedia(narrowScreen).matches),
+    serverNarrowScreen,
+  );
+  const stored = parsePanePreference(storedPreference);
+  const preference =
+    !storedPreference && narrow && mobileDefaultHeight
+      ? { ...stored, height: mobileDefaultHeight }
+      : stored;
   const [display, setDisplay] = useState({
     scopeKey,
     maximized: false,
@@ -161,12 +209,17 @@ export function MasterDetailWorkspace({
       scopeKey,
       maximized: sameScope && display.maximized,
       attention: detailAttention,
-      openedForAttention: detailAttention != null || (sameScope && display.openedForAttention),
+      openedForAttention:
+        detailAttention != null || (sameScope && display.openedForAttention),
     });
   }
 
   const maximized = detailActive && sameScope && display.maximized;
-  const collapsed = detailActive && preference.collapsed && !display.openedForAttention && !maximized;
+  const collapsed =
+    detailActive &&
+    preference.collapsed &&
+    !display.openedForAttention &&
+    !maximized;
   const split = detailActive && !collapsed && !maximized;
   const mode = maximized ? "maximized" : split ? "split" : "stacked";
   const expandLabel = collapsed ? ui.expand : ui.collapse;
@@ -177,6 +230,52 @@ export function MasterDetailWorkspace({
   function updatePreference(next: PanePreference) {
     savePreference(JSON.stringify(next));
   }
+
+  const controls = detailActive && (
+    <>
+      <Button
+        variant="ghost"
+        size="icon"
+        type="button"
+        aria-label={expandLabel}
+        title={expandLabel}
+        data-detail-toggle
+        aria-expanded={!collapsed}
+        aria-controls={detailBodyId}
+        onClick={() => {
+          setDisplay({
+            ...display,
+            maximized: false,
+            openedForAttention: false,
+          });
+          updatePreference({ ...preference, collapsed: !collapsed });
+          if (controlsInDetail) {
+            requestAnimationFrame(() => {
+              const toggles =
+                workspace.current?.querySelectorAll<HTMLButtonElement>(
+                  "[data-detail-toggle]",
+                );
+              Array.from(toggles ?? [])
+                .find((button) => button.getClientRects().length)
+                ?.focus({ preventScroll: true });
+            });
+          }
+        }}
+      >
+        <CollapseIcon size={16} aria-hidden="true" />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon"
+        type="button"
+        aria-label={maximizeLabel}
+        title={maximizeLabel}
+        onClick={() => setDisplay({ ...display, maximized: !maximized })}
+      >
+        <MaximizeIcon size={16} aria-hidden="true" />
+      </Button>
+    </>
+  );
 
   return (
     <div
@@ -209,38 +308,19 @@ export function MasterDetailWorkspace({
           expandOnUp
         />
       )}
-      <section ref={detailRef} className={styles.detail} tabIndex={-1} aria-label={detailLabel} hidden={detail == null}>
-        <header className={styles.header}>
+      <section
+        ref={detailRef}
+        className={styles.detail}
+        tabIndex={-1}
+        aria-label={detailLabel}
+        hidden={detail == null}
+      >
+        <header
+          className={styles.header}
+          data-controls-in-detail={controlsInDetail || undefined}
+        >
           <div className={styles.title}>{detailTitle ?? detailLabel}</div>
-          {detailActive && (
-            <div className={styles.controls}>
-              <Button
-                variant="ghost"
-                size="icon"
-                type="button"
-                aria-label={expandLabel}
-                title={expandLabel}
-                aria-expanded={!collapsed}
-                aria-controls={detailBodyId}
-                onClick={() => {
-                  setDisplay({ ...display, maximized: false, openedForAttention: false });
-                  updatePreference({ ...preference, collapsed: !collapsed });
-                }}
-              >
-                <CollapseIcon size={16} aria-hidden="true" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                type="button"
-                aria-label={maximizeLabel}
-                title={maximizeLabel}
-                onClick={() => setDisplay({ ...display, maximized: !maximized })}
-              >
-                <MaximizeIcon size={16} aria-hidden="true" />
-              </Button>
-            </div>
-          )}
+          {controls && <div className={styles.controls}>{controls}</div>}
         </header>
         <div
           id={detailBodyId}
@@ -250,7 +330,11 @@ export function MasterDetailWorkspace({
           aria-label={detailLabel}
           hidden={collapsed}
         >
-          {detail}
+          <DetailControlsContext.Provider
+            value={controlsInDetail && !collapsed ? controls : null}
+          >
+            {detail}
+          </DetailControlsContext.Provider>
         </div>
       </section>
     </div>

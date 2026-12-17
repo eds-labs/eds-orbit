@@ -1082,6 +1082,24 @@ function InvoiceDraftEditor({
                     )
                   : null
         }
+        openRecord={
+          quick &&
+          !closed &&
+          persistedHref && (
+            <Button asChild size="sm" variant="outline" aria-disabled={busy}>
+              <AppLink
+                href={persistedHref}
+                onNavigate={(event) => {
+                  if (busy) event.preventDefault();
+                  else beforeOpenFull?.();
+                }}
+              >
+                <ExternalLink size={16} aria-hidden="true" />
+                {L("Vollansicht bearbeiten", "Open full editor")}
+              </AppLink>
+            </Button>
+          )
+        }
         links={
           <>
             {saveDisabled && saveAction}
@@ -1106,20 +1124,6 @@ function InvoiceDraftEditor({
                 onClick={() => setConfirmDiscard(true)}
               >
                 {L("Entwurf verwerfen", "Discard draft")}
-              </Button>
-            )}
-            {quick && !closed && persistedHref && (
-              <Button asChild size="sm" variant="outline" aria-disabled={busy}>
-                <AppLink
-                  href={persistedHref}
-                  onNavigate={(event) => {
-                    if (busy) event.preventDefault();
-                    else beforeOpenFull?.();
-                  }}
-                >
-                  <ExternalLink size={16} aria-hidden="true" />
-                  {L("Vollansicht bearbeiten", "Open full editor")}
-                </AppLink>
               </Button>
             )}
           </>

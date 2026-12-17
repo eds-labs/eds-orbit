@@ -205,6 +205,60 @@ test("finds an order during a customer call and returns from the invoice to the 
     .press("Enter");
   expect((await filteredCustomers).ok()).toBe(true);
   await customerRow.press("Enter");
+  const customerQuick = page.getByRole("region", {
+    name: "Customer quick edit",
+  });
+  const divider = page.getByRole("separator", { name: "Resize quick details" });
+  await expect(divider).toBeVisible();
+  await divider.press("Home");
+  const originalHeight = Number(await divider.getAttribute("aria-valuenow"));
+  await divider.press("ArrowUp");
+  const resizedHeight = String(originalHeight + 24);
+  await expect(divider).toHaveAttribute("aria-valuenow", resizedHeight);
+  await customerQuick
+    .getByRole("button", { name: "Collapse quick details" })
+    .click();
+  await expect(divider).toHaveCount(0);
+  await customerQuick
+    .getByRole("button", { name: "Expand quick details" })
+    .click();
+  await expect(divider).toHaveAttribute("aria-valuenow", resizedHeight);
+  // Leave the pane tall enough to capture an actual window offset.
+  await divider.press("End");
+
+  await page.setViewportSize({ width: 1440, height: 480 });
+  const fullCustomer = customerQuick.getByRole("button", {
+    name: "Full record",
+  });
+  await expect(fullCustomer).toBeEnabled();
+  await fullCustomer.focus();
+  const listTop = await page.evaluate(() => {
+    window.scrollTo(0, 100);
+    return window.scrollY;
+  });
+  expect(listTop).toBeGreaterThan(0);
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("heading", { name: "AP08 Position Customer" }),
+  ).toBeFocused();
+  const backToList = page.getByRole("button", {
+    name: "Back to list",
+    exact: true,
+  });
+  await backToList.focus();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.keyboard.press("Enter");
+  await expect(customerRow).toBeFocused();
+  await expect(customerRow).toHaveAttribute("aria-current", "true");
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(listTop);
+  await expect(divider).toHaveAttribute(
+    "aria-valuenow",
+    (await divider.getAttribute("aria-valuemax"))!,
+  );
+  await divider.press("Home");
+  await divider.press("ArrowUp");
+  await page.setViewportSize({ width: 1440, height: 900 });
+
   await openDocuments(page, true, "Documents");
   if (mode !== "studio") {
     await expect(

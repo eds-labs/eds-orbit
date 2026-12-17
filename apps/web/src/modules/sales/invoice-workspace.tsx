@@ -25,7 +25,7 @@ import {
   type StudioTableModel,
 } from "@/platform/studio/table-runtime";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
-import { MasterDetailWorkspace } from "@/platform/ui/master-detail-workspace";
+import { SalesQuickWorkspace } from "./quick-workspace";
 import { requestRecordNavigation } from "@/platform/ui/record-transition";
 import {
   ConfigurableTable,
@@ -685,7 +685,9 @@ function InvoiceWorklist({
             )}
           </Alert>
         )}
-        <MasterDetailWorkspace
+        <SalesQuickWorkspace
+          kind="invoice"
+          selection={rows.find((row) => row.id === selectedId)}
           scope={{
             userId: identity.user.id,
             workspaceId: project.workspaceId,
@@ -696,7 +698,6 @@ function InvoiceWorklist({
           master={table}
           masterRef={masterRef}
           masterLabel={L("Rechnungsliste", "Invoice list")}
-          detailLabel={L("Rechnungs-Schnellansicht", "Invoice quick view")}
           detailActive={Boolean(selectedId)}
           detail={
             selection &&

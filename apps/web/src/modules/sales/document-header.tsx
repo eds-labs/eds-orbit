@@ -3,6 +3,7 @@
 import { ChevronDown, CircleAlert, Ellipsis } from "lucide-react";
 import { useId, useRef, useState, type ReactNode, type Ref } from "react";
 import { useWorkspace } from "@/components/workspace-context";
+import { MasterDetailControls } from "@/platform/ui/master-detail-workspace";
 import { Button } from "@/components/ui/primitives";
 import styles from "./document-header.module.css";
 
@@ -29,6 +30,7 @@ type Props = {
   facts: { label: string; value: ReactNode }[];
   primary?: ReactNode;
   blocker?: ReactNode;
+  openRecord?: ReactNode;
   links?: ReactNode;
   groups?: { id: keyof typeof sections; content: ReactNode }[];
   studio?: ReactNode;
@@ -45,6 +47,7 @@ export function DocumentHeader({
   facts,
   primary,
   blocker,
+  openRecord,
   links,
   groups,
   studio,
@@ -93,6 +96,7 @@ export function DocumentHeader({
           <div className={styles.primary} data-testid="sales-document-primary">
             {primary}
           </div>
+          {openRecord}
           <Button
             type="button"
             ref={trigger}
@@ -109,6 +113,7 @@ export function DocumentHeader({
             <ChevronDown className={styles.chevron} aria-hidden="true" />
             <Ellipsis className={styles.ellipsis} aria-hidden="true" />
           </Button>
+          {quick && <MasterDetailControls />}
         </div>
       </div>
       <div className={styles.summary}>

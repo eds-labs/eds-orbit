@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  ChevronLeft,
-  ChevronRight,
-  ExternalLink,
-  Plus,
-  Search,
-  X,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Search, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useWorkspace } from "@/components/workspace-context";
@@ -33,8 +26,9 @@ import {
 } from "@/platform/studio/table-runtime";
 import { studioVisibleColumns } from "@/platform/studio/table-columns";
 import { AppLink } from "@/platform/ui/app-link";
+import { requestRecordNavigation } from "@/platform/ui/record-transition";
 import { PageHead } from "@/platform/ui/collection";
-import { MasterDetailWorkspace } from "@/platform/ui/master-detail-workspace";
+import { SalesQuickWorkspace } from "./quick-workspace";
 import { SALES_DELIVERY_BATCH_LIMIT } from "../../../../../packages/schemas/src/sales-delivery-batch";
 import { salesOrderQuickStudioView } from "../../../../../packages/studio/src/sales-order-record";
 import { OrderIndicator, OrderNet, Fulfillment } from "./order-indicators";
@@ -527,7 +521,7 @@ function OrderWorklist({
   ) {
     setPreviousSort(sort);
     setContext((previous) => ({ ...previous, page: 1 }));
-    setSelectedId(null);
+    if (!quickEditId) setSelectedId(null);
     setMissing(false);
   }
 
@@ -643,10 +637,16 @@ function OrderWorklist({
   const outsideViewCount =
     pending || error ? 0 : batchMarked.length - visibleMarkedCount;
 
-  function changeQuery(changes: Partial<ListContext>) {
+  function applyQuery(changes: Partial<ListContext>) {
     setContext((previous) => ({ ...previous, page: 1, ...changes }));
+    if (changes.q !== undefined) setDraftQuery(changes.q);
     setSelectedId(null);
+    setQuickEditId(null);
     setMissing(false);
+  }
+
+  function changeQuery(changes: Partial<ListContext>) {
+    requestRecordNavigation(() => applyQuery(changes), "in-place");
   }
 
   function runSearch(event: FormEvent<HTMLFormElement>) {
@@ -695,19 +695,17 @@ function OrderWorklist({
         !policy.tableSorting ||
         policy.lockedNodeIds.length),
     );
-    void studio
-      .savePreferences({
-        ...studio.preferences,
-        quick: restricted ? standard : null,
-      })
-      .then(
-        () => {
-          const defaults = contextFromLayout(standard);
-          setDraftQuery(defaults.q);
-          changeQuery(defaults);
-        },
-        () => undefined,
-      );
+    requestRecordNavigation(() => {
+      void studio
+        .savePreferences({
+          ...studio.preferences,
+          quick: restricted ? standard : null,
+        })
+        .then(
+          () => applyQuery(contextFromLayout(standard)),
+          () => undefined,
+        );
+    }, "in-place");
   }
 
   function rememberOpen(orderId?: string) {
@@ -913,13 +911,22 @@ function OrderWorklist({
     ),
   ];
 
-  const activeRecordHref = active
-    ? `${hrefOf("sales-record")}?${new URLSearchParams({
-        kind: "order",
-        id: active.id,
-        [salesOrdersResume]: "1",
-      })}`
-    : "";
+  const openFull = active && !quickEditId && (
+    <Button asChild size="sm" variant="outline">
+      <AppLink
+        href={`${hrefOf("sales-record")}?${new URLSearchParams({
+          kind: "order",
+          id: active.id,
+          [salesOrdersResume]: "1",
+        })}`}
+        className={styles.openOrder}
+        prefetch={false}
+        onNavigate={() => rememberOpen(active.id)}
+      >
+        {L("Auftrag öffnen", "Open order")}
+      </AppLink>
+    </Button>
+  );
 
   const tableAndPager = (
     <>
@@ -992,8 +999,11 @@ function OrderWorklist({
             rowLabel={(row) => row.orderNumber}
             selectedId={active?.id ?? null}
             onSelect={(row) => {
-              setSelectedId(row.id);
-              if (row.id !== quickEditId) setQuickEditId(null);
+              if (row.id === selectedId) return;
+              requestRecordNavigation(() => {
+                setSelectedId(row.id);
+                setQuickEditId(null);
+              }, "in-place");
             }}
             loading={pending}
             locale={locale}
@@ -1139,6 +1149,7 @@ function OrderWorklist({
                 locale={locale}
                 returnTo={orderHref}
                 workingLayout={workingLayout}
+                guardViewChange={requestRecordNavigation}
               />
               {canResetPersonalTable && (
                 <Button
@@ -1166,10 +1177,9 @@ function OrderWorklist({
               type="button"
               size="sm"
               variant="outline"
-              onClick={() => {
-                setDraftQuery("");
-                changeQuery({ q: "", status: "all", workGroup: "all" });
-              }}
+              onClick={() =>
+                changeQuery({ q: "", status: "all", workGroup: "all" })
+              }
             >
               <X size={14} aria-hidden="true" />
               {L("Filter zurücksetzen", "Clear filters")}
@@ -1260,7 +1270,14 @@ function OrderWorklist({
             </>
           )}
         </div>
-        <MasterDetailWorkspace
+        <SalesQuickWorkspace
+          kind="order"
+          selection={
+            active && {
+              reference: active.orderNumber,
+              customerName: active.customerName,
+            }
+          }
           scope={{
             userId: identity.user.id,
             workspaceId: project.workspaceId,
@@ -1271,6 +1288,7 @@ function OrderWorklist({
           master={tableAndPager}
           masterRef={masterRef}
           masterLabel={L("Auftragsliste", "Order list")}
+          fallbackAction={openFull}
           detail={
             quickEditId && write ? (
               <OrderDraftRoute
@@ -1291,52 +1309,19 @@ function OrderWorklist({
                 mode="quick"
                 returnTo={orderHref}
                 onUpdated={resource.refresh}
+                onEditQuick={
+                  write
+                    ? () => {
+                        rememberOpen(active.id);
+                        setQuickEditId(active.id);
+                      }
+                    : undefined
+                }
+                openFull={openFull}
               />
             ) : null
           }
-          detailLabel={L("Auftrags-Schnellansicht", "Order quick view")}
           detailActive={Boolean(active || (quickEditId && write))}
-          detailTitle={
-            (active || quickEditId) && (
-              <div className={styles.actions}>
-                <span>{L("Schnellansicht", "Quick view")}</span>
-                {active?.orderStatus === "draft" && write && !quickEditId && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      rememberOpen(active.id);
-                      setQuickEditId(active.id);
-                    }}
-                  >
-                    {L(
-                      "Entwurf schnell bearbeiten",
-                      "Edit draft in quick view",
-                    )}
-                  </Button>
-                )}
-                {active && !quickEditId && (
-                  <Button asChild size="sm" variant="outline">
-                    <AppLink
-                      href={activeRecordHref}
-                      prefetch={false}
-                      onNavigate={() => rememberOpen(active.id)}
-                      className={styles.openOrder}
-                    >
-                      <ExternalLink size={16} aria-hidden="true" />
-                      {L("Auftrag öffnen", "Open order")}
-                    </AppLink>
-                  </Button>
-                )}
-              </div>
-            )
-          }
-          dividerLabel={L(
-            "Höhe der Auftrags-Schnellansicht ändern",
-            "Resize order quick view",
-          )}
-          resizeOnMobile
         />
       </OrderPage>
     </RecordWorkspace>

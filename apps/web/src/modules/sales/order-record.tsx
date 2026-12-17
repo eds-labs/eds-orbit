@@ -23,6 +23,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ReactNode,
 } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useWorkspace } from "@/components/workspace-context";
@@ -236,6 +237,8 @@ type OrderRecordProps = {
   mode: "quick" | "detail";
   returnTo?: string;
   onUpdated?: () => void;
+  onEditQuick?: () => void;
+  openFull?: ReactNode;
 };
 type OrderDocument = NonNullable<SalesRecord["relatedDocuments"]>[number];
 type DocumentReference = Omit<OrderDocument, "kind"> & {
@@ -255,7 +258,7 @@ export function OrderRecordContent({
   id,
   mode,
   returnTo,
-  onUpdated,
+  ...actions
 }: OrderRecordProps) {
   const { identity, project, revision, locale } = useWorkspace();
   const { modules } = useShell();
@@ -275,7 +278,7 @@ export function OrderRecordContent({
           id={id}
           mode={mode}
           returnTo={returnTo}
-          onUpdated={onUpdated}
+          {...actions}
           financeRead={financeRead}
         />
       ) : (
@@ -291,6 +294,7 @@ function LoadedOrderRecord({
   returnTo,
   financeRead,
   onUpdated,
+  ...actions
 }: OrderRecordProps & { financeRead: boolean }) {
   const { project, locale } = useWorkspace();
   const { hrefOf } = useShell();
@@ -322,6 +326,7 @@ function LoadedOrderRecord({
           returnTo ?? (mode === "quick" ? hrefOf("sales-orders") : undefined)
         }
         financeRead={financeRead}
+        {...actions}
         onUpdated={() => {
           result.refresh();
           onUpdated?.();
@@ -356,6 +361,8 @@ function OrderLayout({
   returnTo,
   financeRead,
   onUpdated,
+  onEditQuick,
+  openFull,
 }: Omit<OrderRecordProps, "id"> & {
   record: SalesRecord;
   financeRead: boolean;
@@ -475,6 +482,10 @@ function OrderLayout({
     ],
     [record.source, record.relatedDocuments],
   );
+  const deliveries = documents.filter(({ kind }) => kind === "delivery");
+  const hasDeliveryShipping = Boolean(
+    deliveries.length || record.shippingStatus,
+  );
   const payments = useMemo(
     () =>
       financeRead
@@ -532,6 +543,8 @@ function OrderLayout({
             return true;
           case salesOrderStudioComponentIds.documents:
             return hasDocuments;
+          case salesOrderStudioComponentIds.deliveryShipping:
+            return hasDeliveryShipping;
           case salesOrderStudioComponentIds.documentFlow:
           case salesOrderStudioComponentIds.documentFlowSources:
             return true;
@@ -567,6 +580,7 @@ function OrderLayout({
       record.shippingStatus,
       hasTerms,
       hasDocuments,
+      hasDeliveryShipping,
       hasReplacements,
       noChargeReplacement,
       payments.length,
@@ -869,6 +883,26 @@ function OrderLayout({
                 {history}
               </div>
             );
+          case salesOrderStudioComponentIds.deliveryShipping:
+            return (
+              <div className="work-stack min-w-0">
+                {deliveries.length > 0 && (
+                  <OrderDocuments
+                    documents={deliveries}
+                    locale={locale}
+                    title={L("Lieferscheine", "Delivery notes")}
+                  />
+                )}
+                {record.shippingStatus && (
+                  <dl className="record-detail">
+                    <div>
+                      <dt>{L("Transport", "Transport")}</dt>
+                      <dd>{fields[salesOrderStudioFieldIds.shippingStatus]}</dd>
+                    </div>
+                  </dl>
+                )}
+              </div>
+            );
           case salesOrderStudioComponentIds.documentFlow:
             return <OrderDocumentFlow section="documentFlow" />;
           case salesOrderStudioComponentIds.documentFlowSources:
@@ -899,7 +933,6 @@ function OrderLayout({
       }}
     />
   );
-  const deliveries = documents.filter(({ kind }) => kind === "delivery");
   const invoices = documents.filter(({ kind }) => kind === "invoice");
   const delivery = deliveries.length === 1 ? deliveries[0] : undefined;
   const invoice = invoices.length === 1 ? invoices[0] : undefined;
@@ -975,23 +1008,35 @@ function OrderLayout({
           ? null
           : billing,
   });
+  const quickPrimary =
+    plan.primary ??
+    (onEditQuick && write && record.state === "draft" ? "edit" : null);
   const actions = {
-    edit: (detail || dirty) && write && record.state === "draft" && (
-      <Button asChild size="sm">
-        <CustomerSalesDocumentLink
-          href={orderDraftHref(
-            hrefOf("sales-record"),
-            "edit",
-            record.id,
-            params.get(salesOrdersResume) === "1",
-            undefined,
-            directSale,
-          )}
-        >
-          {labels.editDraft}
-        </CustomerSalesDocumentLink>
-      </Button>
-    ),
+    edit:
+      write &&
+      record.state === "draft" &&
+      (onEditQuick ? (
+        <Button type="button" size="sm" variant="outline" onClick={onEditQuick}>
+          {L("Entwurf schnell bearbeiten", "Edit draft in quick view")}
+        </Button>
+      ) : (
+        (detail || dirty) && (
+          <Button asChild size="sm">
+            <CustomerSalesDocumentLink
+              href={orderDraftHref(
+                hrefOf("sales-record"),
+                "edit",
+                record.id,
+                params.get(salesOrdersResume) === "1",
+                undefined,
+                directSale,
+              )}
+            >
+              {labels.editDraft}
+            </CustomerSalesDocumentLink>
+          </Button>
+        )
+      )),
     direct: directSale && (
       <ImmediateSaleAction
         key={record.id}
@@ -1187,7 +1232,7 @@ function OrderLayout({
     ),
   };
   const secondary = (name: keyof typeof actions) =>
-    name !== plan.primary && actions[name];
+    name !== quickPrimary && actions[name];
   const paymentStates = invoices.map(({ paymentStatus, settlement }) => {
     if (paymentStatus) return labels.payment[paymentStatus];
     switch (settlement?.status) {
@@ -1304,7 +1349,13 @@ function OrderLayout({
           </>
         }
         facts={facts}
-        primary={plan.primary && actions[plan.primary]}
+        primary={quickPrimary && actions[quickPrimary]}
+        openRecord={
+          <>
+            {onEditQuick && secondary("edit")}
+            {openFull}
+          </>
+        }
         blocker={
           plan.blocker && orderBlockers[plan.blocker][locale === "de" ? 0 : 1]
         }
@@ -1313,7 +1364,7 @@ function OrderLayout({
             id: "edit",
             content: (
               <>
-                {secondary("edit")}
+                {!onEditQuick && secondary("edit")}
                 {actions.revision}
                 {actions.process}
               </>
@@ -1551,11 +1602,13 @@ function OrderDocuments({
   documents,
   locale,
   regionRef,
+  title,
   payment = false,
 }: {
   documents: DocumentReference[];
   locale: Locale;
   regionRef?: React.Ref<HTMLDivElement>;
+  title?: string;
   payment?: boolean;
 }) {
   const labels = copy[locale];
@@ -1564,16 +1617,16 @@ function OrderDocuments({
   const visible = returnsHref
     ? documents
     : documents.filter(({ kind }) => kind !== "return");
-  const title = payment ? labels.payments : labels.documents;
+  const tableTitle = title ?? (payment ? labels.payments : labels.documents);
   return (
     <div
       ref={regionRef}
       className="table-wrap max-w-full"
       role="region"
-      aria-label={title}
+      aria-label={tableTitle}
       tabIndex={0}
     >
-      <table className="table-plain-head" aria-label={title}>
+      <table className="table-plain-head" aria-label={tableTitle}>
         <thead>
           <tr>
             <th scope="col">{labels.document}</th>

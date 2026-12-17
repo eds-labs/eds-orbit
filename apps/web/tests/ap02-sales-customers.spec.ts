@@ -56,7 +56,7 @@ test("registers a Sales customer using a CRM partner and retains archived group 
   ).toHaveCount(1);
 
   await page
-    .getByRole("button", { name: "Create customer", exact: true })
+    .getByRole("button", { name: /^Create (?:the first )?customer$/u })
     .click();
   const newCustomer = page.getByRole("dialog", {
     name: "Create customer",
@@ -453,14 +453,15 @@ test("persists a scoped column view and keeps a stale draft across sections", as
       page.getByRole("tab", { name: "Sales", exact: true }),
     ).toBeFocused();
     await page.keyboard.press("End");
-    const terms = page.getByRole("tab", { name: "Terms", exact: true });
-    await expect(terms).toBeFocused();
+    const quickTabs = page.getByRole("tablist", { name: "Customer sections" });
+    await expect(quickTabs.getByRole("tab").last()).toBeFocused();
+    const terms = quickTabs.getByRole("tab", { name: "Terms", exact: true });
     const divider = page.getByRole("separator", {
-      name: "Resize record details",
+      name: "Resize quick details",
     });
     const height = Number(await divider.getAttribute("aria-valuenow"));
     await divider.focus();
-    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowUp");
     await expect(divider).toHaveAttribute("aria-valuenow", String(height + 24));
 
     await general.click();

@@ -55,7 +55,10 @@ import { deliveryBillingState } from "./billing-header";
 import { DocumentHeader } from "./document-header";
 import { OrderNet } from "./order-indicators";
 import { invoiceRecordHref, newInvoiceDraftHref } from "./invoice-record";
-import { logisticsReturnHref, useLogisticsReturnsHref } from "./logistics-return-link";
+import {
+  logisticsReturnHref,
+  useLogisticsReturnsHref,
+} from "./logistics-return-link";
 import { DeliveryDetailsReadout } from "./delivery-details";
 import { DocumentAddressDetails } from "./document-address-fields";
 import { SalesQuantityBasis } from "./sales-position-unit";
@@ -394,6 +397,27 @@ function DeliveryLayout({
                   )
                 : null
         }
+        openRecord={
+          quick && (
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="min-h-11 sm:min-h-9"
+            >
+              <AppLink
+                href={deliveryRecordHref(
+                  hrefOf("sales-record"),
+                  record.id,
+                  true,
+                )}
+                onNavigate={beforeOpenFull}
+              >
+                {L("Lieferschein öffnen", "Open delivery note")}
+              </AppLink>
+            </Button>
+          )
+        }
         links={
           <>
             {!consolidatedSources && record.source?.kind === "order" && (
@@ -403,25 +427,6 @@ function DeliveryLayout({
               >
                 {L("Auftrag", "Order")} {record.source?.reference}
               </CustomerSalesDocumentLink>
-            )}
-            {quick && (
-              <Button
-                asChild
-                variant="outline"
-                size="sm"
-                className="min-h-11 sm:min-h-9"
-              >
-                <AppLink
-                  href={deliveryRecordHref(
-                    hrefOf("sales-record"),
-                    record.id,
-                    true,
-                  )}
-                  onNavigate={beforeOpenFull}
-                >
-                  {L("Lieferschein öffnen", "Open delivery note")}
-                </AppLink>
-              </Button>
             )}
           </>
         }
@@ -671,10 +676,11 @@ function DeliveryContext({
   L: Localize;
   recordHref: string;
 }) {
-  const invoices = record.relatedDocuments?.filter(({ kind }) => kind === "invoice") ?? [];
+  const invoices =
+    record.relatedDocuments?.filter(({ kind }) => kind === "invoice") ?? [];
   const returnsHref = useLogisticsReturnsHref();
   const returns = returnsHref
-    ? record.relatedDocuments?.filter(({ kind }) => kind === "return") ?? []
+    ? (record.relatedDocuments?.filter(({ kind }) => kind === "return") ?? [])
     : [];
 
   const destination = record.deliveryDestination;
@@ -736,7 +742,9 @@ function DeliveryContext({
       <DeliveryDetailsReadout details={record.deliveryDetails} L={L} />
       {returnsHref && returns.length > 0 && (
         <section>
-          <h3 className="font-semibold">{L("Zugeordnete Retouren", "Linked returns")}</h3>
+          <h3 className="font-semibold">
+            {L("Zugeordnete Retouren", "Linked returns")}
+          </h3>
           <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
             {returns.map(({ id, reference }) => (
               <li key={id} className="min-w-0 max-w-full">
@@ -753,7 +761,9 @@ function DeliveryContext({
       )}
       {invoices.length > 0 && (
         <section>
-          <h3 className="font-semibold">{L("Zugeordnete Rechnungen", "Linked invoices")}</h3>
+          <h3 className="font-semibold">
+            {L("Zugeordnete Rechnungen", "Linked invoices")}
+          </h3>
           <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
             {invoices.map(({ id, reference }) => (
               <li key={id} className="min-w-0 max-w-full">

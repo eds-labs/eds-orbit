@@ -145,6 +145,36 @@ test("revises an offer from Quick and full, accepts only the current release and
   await quick(page)
     .getByRole("button", { name: "Create revision", exact: true })
     .click();
+  const quickEditor = form(page);
+  const description = quickEditor.getByLabel("Service / description", {
+    exact: true,
+  });
+  await description.fill("Discard this quick revision");
+  await quickEditor
+    .getByRole("combobox", { name: "Payment conditions", exact: true })
+    .selectOption("custom");
+  await quickEditor
+    .getByRole("button", { name: "Save draft", exact: true })
+    .click();
+  const invalidPayment = quickEditor.getByRole("alert").filter({
+    hasText: "Select at least one payment condition.",
+  });
+  await expect(invalidPayment).toBeInViewport();
+  await expect(page.locator(":focus").getByRole("alert")).toHaveText(
+    "Select at least one payment condition.",
+  );
+  const original = await page.request.get(
+    `${api}/finance/sales/records/offer/${saved.id}`,
+  );
+  expect(original.status(), await original.text()).toBe(200);
+  expect(await original.json()).toMatchObject({
+    lines: [{ description: "Synthetic first revision" }],
+  });
+  await quickEditor
+    .getByRole("button", { name: "Discard changes", exact: true })
+    .click();
+  await expect(description).toHaveValue("Synthetic first revision");
+  await expect(invalidPayment).toHaveCount(0);
   await form(page)
     .getByLabel("Service / description", { exact: true })
     .fill("Synthetic shared revision");

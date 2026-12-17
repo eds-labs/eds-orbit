@@ -25,7 +25,7 @@ import {
   type StudioTableModel,
 } from "@/platform/studio/table-runtime";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
-import { MasterDetailWorkspace } from "@/platform/ui/master-detail-workspace";
+import { SalesQuickWorkspace } from "./quick-workspace";
 import {
   ConfigurableTable,
   RecordWorkspace,
@@ -783,7 +783,9 @@ function DeliveryWorklist({
             )}
           </Alert>
         )}
-        <MasterDetailWorkspace
+        <SalesQuickWorkspace
+          kind="delivery"
+          selection={rows.find((row) => row.id === selectedId)}
           scope={{
             userId: identity.user.id,
             workspaceId: project.workspaceId,
@@ -794,10 +796,6 @@ function DeliveryWorklist({
           master={table}
           masterRef={masterRef}
           masterLabel={L("Lieferscheinliste", "Delivery notes list")}
-          detailLabel={L(
-            "Lieferschein-Schnellansicht",
-            "Delivery note quick view",
-          )}
           detailActive={Boolean(selectedId)}
           detail={
             selectedId && (

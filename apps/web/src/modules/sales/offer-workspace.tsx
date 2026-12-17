@@ -27,7 +27,7 @@ import {
 } from "@/platform/studio/table-runtime";
 import { AppLink } from "@/platform/ui/app-link";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
-import { MasterDetailWorkspace } from "@/platform/ui/master-detail-workspace";
+import { SalesQuickWorkspace } from "./quick-workspace";
 import { requestRecordNavigation } from "@/platform/ui/record-transition";
 import {
   ConfigurableTable,
@@ -715,7 +715,9 @@ function OfferWorklist({
             )}
           </Alert>
         )}
-        <MasterDetailWorkspace
+        <SalesQuickWorkspace
+          kind="offer"
+          selection={active}
           scope={{
             userId: identity.user.id,
             workspaceId: project.workspaceId,
@@ -726,7 +728,6 @@ function OfferWorklist({
           master={table}
           masterRef={masterRef}
           masterLabel={L("Angebotsliste", "Offer list")}
-          detailLabel={L("Angebots-Schnellansicht", "Offer quick view")}
           detailActive={Boolean(selectedId)}
           detail={
             selectedId && (

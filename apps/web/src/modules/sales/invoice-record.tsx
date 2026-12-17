@@ -367,12 +367,18 @@ function InvoiceLayout({
     locale,
     standard,
   );
+  const hasAllocations = Boolean(
+    record.invoiceAllocations?.length ||
+    (record.invoiceDeliverySources?.length ?? 0) > 1,
+  );
   const access: StudioAccess = {
     view,
     mode: "view",
     canRead: (field) => field.readPermission === "sales.read",
     canReadComponent: (component) => {
       switch (component.id) {
+        case salesInvoiceComponentIds.allocations:
+          return !quick || hasAllocations;
         case salesInvoiceComponentIds.advanceApplication:
           return Boolean(record.advanceApplication);
         case salesInvoiceComponentIds.xrechnungStatus:
@@ -632,7 +638,9 @@ function InvoiceLayout({
             variant="outline"
             className="min-h-11 sm:min-h-9"
           >
-            <InvoiceBackLink href={orderHref ?? deliveryListHref ?? invoicesHref}>
+            <InvoiceBackLink
+              href={orderHref ?? deliveryListHref ?? invoicesHref}
+            >
               {orderHref
                 ? L("Zurück zum Auftrag", "Back to order")
                 : deliveryListHref
@@ -762,26 +770,24 @@ function InvoiceLayout({
                 )
               : null
         }
-        links={
-          <>
-            {quick && (
-              <Button
-                asChild
-                variant="outline"
-                size="sm"
-                className="min-h-11 sm:min-h-9"
+        openRecord={
+          quick && (
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="min-h-11 sm:min-h-9"
+            >
+              <AppLink
+                href={invoiceRecordHref(recordHref, record.id, true)}
+                onNavigate={beforeOpenFull}
               >
-                <AppLink
-                  href={invoiceRecordHref(recordHref, record.id, true)}
-                  onNavigate={beforeOpenFull}
-                >
-                  {L("Rechnung öffnen", "Open invoice")}
-                </AppLink>
-              </Button>
-            )}
-            {plan.primary !== "pdf" && pdf}
-          </>
+                {L("Rechnung öffnen", "Open invoice")}
+              </AppLink>
+            </Button>
+          )
         }
+        links={<>{plan.primary !== "pdf" && pdf}</>}
         groups={[
           {
             id: "output",
@@ -933,7 +939,7 @@ function InvoiceLayout({
           {refundsPanel &&
             !hasPlacement(salesInvoiceComponentIds.refunds) &&
             refundsPanel}
-          {hideAllocations && (
+          {hideAllocations && (!quick || hasAllocations) && (
             <details className="work-stack min-w-0">
               <summary className="min-h-11 cursor-pointer py-2">
                 {L("Zuordnungen", "Source allocations")}

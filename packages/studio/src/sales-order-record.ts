@@ -36,6 +36,7 @@ export const salesOrderStudioComponentIds = {
   serviceProofs: "sales.order.service-proofs",
   milestoneBilling: "sales.order.milestone-billing",
   documents: "sales.order.documents",
+  deliveryShipping: "sales.order.delivery-shipping",
   documentFlow: "sales.order.document-flow",
   documentFlowSources: "sales.order.document-flow-sources",
   replacements: "sales.order.replacements",
@@ -247,6 +248,17 @@ const sectionMetadata = {
     permission: salesRead,
     dataNeeds: ["sales.order.documents"],
   },
+  deliveryShipping: {
+    label: text("Lieferung / Versand", "Delivery / shipping"),
+    icon: "documents",
+    description: text(
+      "Gebuchte Lieferscheine und ein verfügbarer Transportstatus des Auftrags.",
+      "Booked delivery notes and the order's transport status when available.",
+    ),
+    category: "table",
+    permission: salesRead,
+    dataNeeds: ["sales.order.documents", "sales.order.shippingStatus"],
+  },
   documentFlow: {
     label: text("Belegfluss", "Document flow"),
     icon: "documents",
@@ -374,7 +386,7 @@ const components: readonly StudioComplexComponent[] = (
     ...metadata,
     id: salesOrderStudioComponentIds[key],
     entities: ["order"],
-    views,
+    views: key === "deliveryShipping" ? [salesOrderQuickStudioViewKey] : views,
     modes,
     minSpan: 8,
     defaultSpan: 12,
@@ -488,6 +500,7 @@ function sectionContent(
 const quickSections: readonly Section[] = [
   "positions",
   "documents",
+  "deliveryShipping",
   "overview",
   "payments",
 ];
@@ -615,6 +628,9 @@ function orderQuickLayout(
   defaultSection: Section,
   includeReadSections = false,
 ): StudioLayout {
+  const sections = includeReadSections
+    ? quickSections
+    : quickSections.filter((section) => section !== "deliveryShipping");
   return {
     schemaVersion: 2,
     layoutType: "tabs",
@@ -623,7 +639,7 @@ function orderQuickLayout(
         id: "quick-order-tabs",
         kind: "tabs",
         span: 12,
-        children: orderSections(quickSections, includeReadSections).map(
+        children: orderSections(sections, includeReadSections).map(
           (section) => ({
             id: section,
             kind: "tab",
@@ -828,7 +844,12 @@ export const salesOrderDetailStudioView = {
   label: text("Auftrag – Auftragsakte", "Order – Full record"),
   modes: detailModes,
   fields: detailFields,
-  complexComponents: [...components, ...draftComponents],
+  complexComponents: [
+    ...components.filter(({ views }) =>
+      views.includes(salesOrderDetailStudioViewKey),
+    ),
+    ...draftComponents,
+  ],
   previewContexts: [
     ...common.previewContexts,
     {

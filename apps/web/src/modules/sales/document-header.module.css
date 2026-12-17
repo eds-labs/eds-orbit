@@ -135,8 +135,7 @@
 .secondary:not(:has(a, button, select, [role="alert"])),
 .primary:empty,
 .ellipsis,
-.header:not(:has(.items :is(button, a[href], [role="alert"])))
-  .actions:has(.primary:empty),
+.summary:not(:has(dt, a, button, select, [role="alert"])),
 .studio:not(:has(a, button, select, [role="alert"])) {
   display: none;
 }
@@ -165,7 +164,7 @@
   }
 }
 
-.header[data-quick="true"]:is([data-kind="invoice"], [data-kind="delivery"]) {
+.header[data-quick="true"]:not([data-kind="order"]) {
   padding: 8px 12px 0;
 }
 .studio :global(.button):not(:where(dialog *)) {
@@ -186,7 +185,9 @@
     padding-inline: 8px;
   }
   .actions {
-    flex-wrap: nowrap;
     max-width: 100%;
+  }
+  .header[data-quick="false"] .actions {
+    flex-wrap: nowrap;
   }
 }
