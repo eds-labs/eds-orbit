@@ -1,12 +1,12 @@
 # Requirements traceability
 
-## AP08-UX.13 order defaults and commercial snapshots (local, blocked)
+## AP08-UX.13 order defaults, pricing and commercial snapshots (local)
 
 | Requirement | Implementation and verification |
 | --- | --- |
 | KUN-020–022 and KUN-036–039 | Authorized address and customer-condition suggestions, order-local overrides, frozen draft and release snapshots, and explicit default refresh. Covered by the AP08-UX.13 browser and Sales API tests. |
 | SAL-002, SAL-003 and UX-015 | Shared versioned workspace, exact native amounts for explicit prices, and Sales role boundaries. See the [local evidence](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.13.md) and [Studio coverage](erp/requirements/orbit-erp-ap08-ux/studio-ap08-ux.13-coverage.json). |
-| PRE-011, PRE-012 and PRE-023 | Automatic Sales price selection remains blocked on the AP03 owner contract. The verified native manual path identifies missing and recorded prices. |
+| PRE-009–012, PRE-023 and KUN-033–035 | Native AP03 customer, group and tier selection, dated publication, exact amounts, authorization and frozen native order prices. Verified by `sales-order-pricing.integration.test.ts` and `ap08-ux13-pricing.spec.ts`. |
 
 ## AP08-UX.12 integrated order workspace (local)
 

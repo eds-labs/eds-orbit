@@ -2,11 +2,12 @@
 
 | Local checkpoint | Value |
 | --- | --- |
-| Status | AP03 resolution in local verification |
+| Status | DONE, locally accepted 2026-12-17T20:31:55+01:00 |
 | Branch | `codex/orbit-ap08-ux13` |
 | Start | `f7722685972fdfdd16ff32e68bef1986cc5ac8da`, locally accepted AP08-UX.12 |
 | Customer defaults implementation | `5b6dd4e72947e433b671fe834e759b9a082b3df9` |
 | AP03 resolution start | `45320abf`, previously blocked local acceptance |
+| AP03 implementation | `b2089fec80de5bb7e6b5d329723efcb072e17105` |
 | Environment | Isolated loopback PostgreSQL and Redis, synthetic Sales records |
 | Requirements in scope | KUN-020–022, KUN-036–039, SAL-002, SAL-003 and UX-015 |
 | Pricing requirements | PRE-009–012, PRE-023 and the relevant parts of KUN-033–035 |
@@ -167,7 +168,9 @@ keeps the unit price and source above fixed navigation.
 
 Six additional Chromium cases preserved the existing AP08-UX.13 terms, scoped
 access and published Studio layout. Two WebKit checks repeated the managed
-pricing round trip and owner override. Use `E2E_AP08_PRICING=1` for the pricing
+pricing round trip and owner override. A Chromium run with the Studio workspace
+flag off confirmed the native resolver, tier and snapshot behavior. The final
+browser run comprises 12 functional checks. Use `E2E_AP08_PRICING=1` for the pricing
 browser fixture and `E2E_AP08_PRICING_VISUAL=before` or `after` for the matched
 screenshots. The isolated web and API listen on ports 4320 and 4321.
 
