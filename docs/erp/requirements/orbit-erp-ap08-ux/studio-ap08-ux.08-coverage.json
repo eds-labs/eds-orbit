@@ -1,0 +1,153 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08-UX.08",
+  "module": "sales",
+  "flags": ["ORBIT_STUDIO_SALES_WORKSPACES", "ORBIT_STUDIO_PROFILES"],
+  "views": [
+    {
+      "viewKey": "sales.order.list",
+      "tableId": "sales.orders"
+    },
+    {
+      "viewKey": "sales.order.quick",
+      "workspace": "quick"
+    },
+    {
+      "viewKey": "sales.order.detail",
+      "workspace": "full"
+    },
+    {
+      "viewKey": "sales.offer.list",
+      "tableId": "sales.offers",
+      "standardColumns": [
+        "reference",
+        "customerName",
+        "status",
+        "validThrough",
+        "revision",
+        "updatedAt"
+      ],
+      "protectedColumns": ["reference"]
+    },
+    {
+      "viewKey": "sales.offer.quick",
+      "workspace": "quick"
+    },
+    {
+      "viewKey": "sales.offer.detail",
+      "workspace": "full"
+    },
+    {
+      "viewKey": "sales.delivery.list",
+      "tableId": "sales.delivery-notes",
+      "standardColumns": ["reference", "orderReference", "kind", "deliveredOn"],
+      "protectedColumns": ["reference"],
+      "optionalColumns": ["orderRevision"]
+    },
+    {
+      "viewKey": "sales.delivery.quick",
+      "workspace": "quick",
+      "openingSection": "positions"
+    },
+    {
+      "viewKey": "sales.delivery.detail",
+      "workspace": "full"
+    },
+    {
+      "viewKey": "sales.invoice.list",
+      "tableId": "sales.invoices",
+      "standardColumns": [
+        "reference",
+        "customerName",
+        "documentStatus",
+        "issuedOn",
+        "total",
+        "sourceStatus"
+      ],
+      "protectedColumns": ["reference"],
+      "optionalColumns": [
+        "orderReferences",
+        "deliveryReferences",
+        "serviceProofReferences"
+      ]
+    },
+    {
+      "viewKey": "sales.invoice.quick",
+      "workspace": "quick"
+    },
+    {
+      "viewKey": "sales.invoice.detail",
+      "workspace": "full"
+    },
+    {
+      "viewKey": "sales.cockpit.list",
+      "tableId": "sales.cockpit"
+    },
+    {
+      "viewKey": "sales.backlog.list",
+      "tableId": "sales.backlog"
+    }
+  ],
+  "referenceProfiles": {
+    "sharedViews": [
+      "sales.order.list",
+      "sales.order.quick",
+      "sales.order.detail"
+    ],
+    "sales": [
+      {
+        "viewKey": "sales.offer.list"
+      },
+      {
+        "viewKey": "sales.cockpit.list"
+      }
+    ],
+    "warehouse": [
+      {
+        "viewKey": "sales.backlog.list",
+        "sourceModule": "inventory",
+        "sourcePermission": "inventory.read"
+      },
+      {
+        "viewKey": "sales.delivery.list"
+      }
+    ],
+    "accounting": [
+      {
+        "viewKey": "sales.invoice.list",
+        "sourceModule": "finance",
+        "sourcePermission": "finance.read"
+      },
+      {
+        "viewKey": "sales.delivery.list"
+      }
+    ]
+  },
+  "bindings": [
+    {
+      "id": "layoutProfilePicker",
+      "status": "native",
+      "reason": "The list hosts the single project picker during Quick editing. The full record hosts its own picker. The common profile resolver and unsaved draft guard handle selection."
+    },
+    {
+      "id": "layoutPublication",
+      "status": "protected",
+      "reason": "Existing Designer entitlements, project and organization permissions, role assignments and profile revisions govern publication and restoration."
+    },
+    {
+      "id": "documentActions",
+      "status": "protected",
+      "reason": "Document identity, source links and authorized native actions stay with their owning Sales or Finance workflow. Layout operations write only Studio preferences or definitions."
+    }
+  ],
+  "compatibility": "Uses existing registry entries, table and view IDs, and stored schema versions. New starters use the current authorized definitions, with projected columns and explicit source module checks. Existing publications, profiles and personal preferences resolve as stored.",
+  "evidence": [
+    "packages/studio/src/profile.test.ts",
+    "packages/studio/src/sales-deliveries.test.ts",
+    "packages/studio/src/sales-invoices.test.ts",
+    "packages/studio/src/sales-offer-workspace.test.ts",
+    "apps/api/tests/orbit-studio-profiles.integration.test.ts",
+    "apps/web/tests/ap08-order-preferences.spec.ts",
+    "apps/web/tests/ap08-studio-layout-guard.spec.ts"
+  ]
+}

@@ -1,5 +1,29 @@
 # Implementation status
 
+## AP08-UX.08 Sales standard layouts and work profiles (2026-12-17, local)
+
+The standard Sales tables bring offer status, delivery type and invoice status
+into view near the document identity. Sales, Warehouse and Shipping, and
+Accounting starters include the existing work tables available to the project
+and actor. The project profile picker is available from the full order.
+The list owns profile selection during Quick editing and uses the existing
+draft guard. Published layouts and personal preferences keep their saved scope.
+
+See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.08.md)
+and [Studio coverage](erp/requirements/orbit-erp-ap08-ux/studio-ap08-ux.08-coverage.json).
+
+## AP08-UX.08 Sales standard layouts and work profiles (2026-12-17, local)
+
+The standard Sales tables bring offer status, delivery type and invoice status
+into view near the document identity. Sales, Warehouse and Shipping, and
+Accounting starters include the existing work tables available to the project
+and actor. The project profile picker is available from the full order.
+The list owns profile selection during Quick editing and uses the existing
+draft guard. Published layouts and personal preferences keep their saved scope.
+
+See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.08.md)
+and [Studio coverage](erp/requirements/orbit-erp-ap08-ux/studio-ap08-ux.08-coverage.json).
+
 ## AP08-UX.07 Sales cockpit worklist (2026-12-17, local)
 
 A compact count strip filters the existing Sales worklist. Open tasks show
