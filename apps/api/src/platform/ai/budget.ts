@@ -53,17 +53,12 @@ async function projectSpend(tx: DbTx, scope: Scope, now: Date) {
   return { month, monthly, daily };
 }
 
-/**
- * Why `reserve` would refuse `amount` under these limits now, or null. Reads
- * only, so a page can say so before a run starts; `reserve` stays the check
- * that counts and also applies grant and organization budgets.
- */
-export async function reservationRefusal(
+/** Preflight the project mandate and quota without reserving or pricing a run. */
+export async function projectBudgetRefusal(
   tx: DbTx,
   scope: Scope,
   amount: number,
   limits: SpendLimits,
-  model: string,
   now = new Date(),
 ) {
   if (now < new Date(limits.startAt) || now >= new Date(limits.endAt))
@@ -81,6 +76,24 @@ export async function reservationRefusal(
     daily + amount > limits.dailyBudgetMicros
   )
     return "BUDGET_EXCEEDED";
+  return null;
+}
+
+/**
+ * Why `reserve` would refuse `amount` under these limits now, or null. Reads
+ * only, so a page can say so before a run starts; `reserve` stays the check
+ * that counts and also applies grant and organization budgets.
+ */
+export async function reservationRefusal(
+  tx: DbTx,
+  scope: Scope,
+  amount: number,
+  limits: SpendLimits,
+  model: string,
+  now = new Date(),
+) {
+  const refusal = await projectBudgetRefusal(tx, scope, amount, limits, now);
+  if (refusal) return refusal;
   return (await providerBudgetStops(tx, scope, model, amount, now))
     ? PROVIDER_BUDGET_STOP
     : null;

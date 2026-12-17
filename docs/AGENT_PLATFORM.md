@@ -74,7 +74,7 @@ Proposals become ActionRequests that name the agent (`requestedBy.kind = "agent"
 | Origin | Started by | Idempotency |
 |---|---|---|
 | `manual` | An owner or editor (the click is the start confirmation, D-06) | `agent:<id>:manual:<requestId>` |
-| `schedule` | Daily, weekly or interval slots in the project's timezone; slots older than 2 hours are skipped, not caught up | `agent:<id>:slot:<iso>` |
+| `schedule` | Daily, weekly or interval slots with durable decisions and a bounded recovery policy | `agent:<id>:slot:<iso>` |
 | `event` | A module-declared triggerable event matching the trigger's filter; events caused by agents never start agents | `agent:<id>:evt:<eventId>`, plus one open work order per agent and subject |
 
 Each work order is one bounded turn on the task host:
@@ -94,6 +94,25 @@ Recovery:
 - A crash before any paid call starts the work order over.
 - A crash after a call was sent ends it as `outcome_unknown`; nothing is sent again.
 - A failed work order sends the sponsor one in-app notice per agent, error code and UTC day. No model is called.
+
+## Scheduling status and recovery
+
+Lifecycle and scheduling readiness are independent. The scheduler evaluates the active configuration and its latest uninterrupted activation interval. It uses ISO weekdays and the project timezone for calendar schedules. A daylight-saving gap uses the first valid minute. A repeated local time uses its earlier instant. Intervals use UTC epoch multiples. Paused periods and draft changes cannot authorize a scheduled run. A project timezone change takes effect from the time of the change and does not apply the new zone to earlier slots.
+
+Activation of a schedule or event trigger requires both agent flags and the matching entitlements. A manual-only agent can be active with the platform flag alone. Existing active configurations retain their lifecycle when a flag or entitlement blocks automation.
+
+| Recovery policy | Eligible late work |
+| --- | --- |
+| Omitted on legacy definitions | One recent slot within the existing two-hour recovery window |
+| `skip` | Regular scheduling within the 15-minute delivery tolerance |
+| `latest_once` | The latest eligible late slot within the configured maximum age |
+| `bounded_all` | Up to the configured count of recent late slots within the configured maximum age |
+
+The configured maximum age is 15–1,440 minutes and the configured count is 1–3. Late recovery still uses the agent's UTC daily count, concurrency, monthly ceiling, sponsor and module authority, and project spending mandate. A newly tracked legacy agent's first pass treats older outstanding slots as historical decisions. The first regular tick can evaluate a slot within the 15-minute tolerance. The cursor drains older history from the current eligible interval in bounded batches. Already recorded decisions stay visible across stops and version changes. Earlier eligible slots that were never observed before the interval closed cannot be reconstructed by this cursor.
+
+Project-scoped schedule history stores the planned UTC timestamp and zone, activation version, decision, observation time, reason, retry hint and any work order link. The project, agent and planned UTC time identify a slot across activation versions. A `missed` slot reached the end of its recovery window, a `blocked` slot met an authority or capacity guard, and a `skipped` slot was excluded by policy or by the end of its active interval. `queued` and `recovered` link to the normal execution record. Execution start, result and possible failure are recorded on that work order. Each recovered order carries the original planned slot and zone independently of the actual start.
+
+The agent list reports scheduling readiness. Detail and history use `GET /api/projects/:projectId/agents/:id/scheduling` with `limit` and an ISO `before` cursor. MCP has the scoped [agent scheduling read](MCP_AGENTS.md). Member notifications are delivered after planning through the existing notification preferences. See the [scheduler recovery runbook](deployment/AGENT_SCHEDULER_RECOVERY.md) for the independent health probe and the December incident.
 
 ## Delegation limits (D-07)
 

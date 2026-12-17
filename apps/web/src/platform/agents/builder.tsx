@@ -25,13 +25,14 @@ import {
   usdToMicros,
 } from "./logic";
 import { AgentError, ReviewDiff, ToolCatalog } from "./parts";
-import { modeHint, modeText, weekdayText } from "./text";
+import { modeHint, modeText, recoveryPolicyText, weekdayText } from "./text";
 import type {
   AgentConfig,
   AgentMode,
   AgentTemplate,
   AgentView,
   Catalog,
+  ScheduleRecovery,
   ScheduleTrigger,
   Trigger,
 } from "./types";
@@ -500,6 +501,13 @@ function BuilderForm({
               locale={locale}
               onChange={(triggers) => update({ ...config, triggers })}
             />
+            {config.triggers.some((trigger) => trigger.kind === "schedule") && (
+              <ScheduleRecoveryFields
+                recovery={config.scheduleRecovery}
+                locale={locale}
+                onChange={(scheduleRecovery) => update({ ...config, scheduleRecovery })}
+              />
+            )}
           </Section>
 
           <Section
@@ -1025,6 +1033,58 @@ export function ReviewActivate({
         </p>
       )}
     </div>
+  );
+}
+
+function ScheduleRecoveryFields({
+  recovery, locale, onChange,
+}: {
+  recovery: ScheduleRecovery | undefined;
+  locale: Locale;
+  onChange(recovery: ScheduleRecovery | undefined): void;
+}) {
+  const de = locale === "de";
+  const policies = ["skip", "latest_once", "bounded_all"] as const;
+  return (
+    <fieldset className="agents-trigger">
+      <legend>{de ? "Nachholung" : "Catch-up"}</legend>
+      <label className="agents-field">
+        <span>{de ? "Regel für verpasste Termine" : "Policy for missed slots"}</span>
+        <select
+          className="input"
+          value={recovery?.policy ?? ""}
+          onChange={(event) => {
+            const policy = policies.find((candidate) => candidate === event.target.value);
+            onChange(policy ? {
+              policy,
+              maxAgeMinutes: policy === "skip" ? 15 : recovery?.policy === "skip" ? 120 : recovery?.maxAgeMinutes ?? 120,
+              ...(policy === "bounded_all" ? { maxCatchUpRuns: recovery?.maxCatchUpRuns ?? 1 } : {}),
+            } : undefined);
+          }}
+        >
+          <option value="">{de ? "Standardregel (bis 2 Stunden)" : "Default policy (up to 2 hours)"}</option>
+          {policies.map((policy) => <option key={policy} value={policy}>{recoveryPolicyText(policy, locale)}</option>)}
+        </select>
+      </label>
+      {recovery && recovery.policy !== "skip" && (
+        <NumberField
+          label={de ? "Nachholfrist in Minuten" : "Catch-up window in minutes"}
+          min={15}
+          max={1440}
+          value={recovery.maxAgeMinutes}
+          onChange={(maxAgeMinutes) => onChange({ ...recovery, maxAgeMinutes })}
+        />
+      )}
+      {recovery?.policy === "bounded_all" && (
+        <NumberField
+          label={de ? "Maximale Nachholungen" : "Maximum catch-up runs"}
+          min={1}
+          max={3}
+          value={recovery.maxCatchUpRuns ?? 1}
+          onChange={(maxCatchUpRuns) => onChange({ ...recovery, maxCatchUpRuns })}
+        />
+      )}
+    </fieldset>
   );
 }
 

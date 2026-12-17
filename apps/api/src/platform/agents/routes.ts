@@ -6,8 +6,11 @@
  */
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
-import { authDb, scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
+import { authDb, scoped, scopedRead, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import {
+  agentSchedulingQuery, agentSchedulingView,
+} from "../../../../../packages/schemas/src/agent-scheduling.ts";
 import type { RoutesContribution } from "../http/routes.ts";
 import { DomainError } from "../shared.ts";
 import { scopeFor, userFor, type Auth } from "../tenancy/auth.ts";
@@ -37,6 +40,7 @@ import {
 } from "./definitions/service.ts";
 import { managedAgentGroups } from "./managed.ts";
 import { triggerableEvents } from "./triggers/declarations.ts";
+import { visibleScheduleHistory, visibleScheduleStatuses } from "./triggers/scheduling-status.ts";
 import {
   agentPlatformEnabled,
   cancelWorkOrder,
@@ -56,18 +60,31 @@ async function inProject<T>(
   req: FastifyRequest,
   required: PermissionDef,
   work: (tx: DbTx, scope: Scope, params: Record<string, string>) => Promise<T>,
+  unlockedRead = false,
 ) {
   if (!agentPlatformEnabled()) throw new DomainError("NOT_FOUND", 404);
   const params = req.params as Record<string, string>;
   const scope = await scopeFor(auth, req, uuid.parse(params.projectId), required);
-  return scoped(scope.workspaceId, scope.projectId, (tx) => work(tx, scope, params));
+  const execute = (tx: DbTx) => work(tx, scope, params);
+  return unlockedRead
+    ? scopedRead(scope.workspaceId, scope.projectId, execute, undefined, { consistent: true })
+    : scoped(scope.workspaceId, scope.projectId, execute);
 }
 
 const id = (params: Record<string, string>, key = "id") => uuid.parse(params[key]);
-
+const { $schema: _queryDraft, ...schedulingQuery } = z.toJSONSchema(
+  agentSchedulingQuery, { target: "draft-7", io: "input" },
+);
+const { $schema: _responseDraft, ...schedulingResponse } = z.toJSONSchema(
+  agentSchedulingView, { target: "draft-7" },
+);
 export const agentRoutes: RoutesContribution = ({ app, auth }) => {
   app.get(`${BASE}/agents`, (req) =>
-    inProject(auth, req, AGENTS_READ, async (tx, scope) => ({ items: await listAgents(tx, scope) })),
+    inProject(auth, req, AGENTS_READ, async (tx, scope) => {
+      const agents = await listAgents(tx, scope);
+      const statuses = await visibleScheduleStatuses(tx, scope, agents);
+      return { items: agents.map((agent) => ({ ...agent, scheduling: statuses.get(agent.id) })) };
+    }, true),
   );
   app.post(`${BASE}/agents`, (req) =>
     inProject(auth, req, AGENTS_MANAGE, async (tx, scope) => agentView(await createAgent(tx, scope, req.body))),
@@ -101,6 +118,21 @@ export const agentRoutes: RoutesContribution = ({ app, auth }) => {
   );
   app.get(`${BASE}/agents/:id`, (req) =>
     inProject(auth, req, AGENTS_READ, async (tx, scope, p) => agentView(await readVisibleAgent(tx, scope, id(p)))),
+  );
+  app.get(
+    `${BASE}/agents/:id/scheduling`,
+    {
+      config: { openApiResponse: "declared" },
+      schema: { querystring: schedulingQuery, response: { 200: schedulingResponse } },
+      validatorCompiler: () => (value: unknown) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inProject(auth, req, AGENTS_READ, async (tx, scope, p) => {
+        const agent = agentView(await readVisibleAgent(tx, scope, id(p)));
+        return visibleScheduleHistory(tx, scope, agent, agentSchedulingQuery.parse(req.query));
+      }, true);
+    },
   );
   app.patch(`${BASE}/agents/:id`, (req) =>
     inProject(auth, req, AGENTS_MANAGE, async (tx, scope, p) => agentView(await updateAgentDraft(tx, scope, id(p), req.body))),

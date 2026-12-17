@@ -3,7 +3,7 @@
 // and the overview figures. No React, so each is unit-tested.
 import { usd } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
-import { dataClassText, fieldText, modeText, weekdayText } from "./text";
+import { dataClassText, fieldText, modeText, recoveryPolicyText, weekdayText } from "./text";
 import type {
   AgentConfig,
   AgentTemplate,
@@ -302,6 +302,14 @@ export function fieldValueText(
     }
     case "model":
       return `${config.model.override ?? (de ? "Standardroute" : "Default route")}${config.model.maxOutputTokens ? ` · ${config.model.maxOutputTokens} tokens` : ""}`;
+    case "scheduleRecovery": {
+      const recovery = config.scheduleRecovery;
+      if (!recovery) return de ? "Standardregel (bis 2 Stunden)" : "Default policy (up to 2 hours)";
+      const policy = recoveryPolicyText(recovery.policy, locale);
+      if (recovery.policy === "skip") return policy;
+      const limit = recovery.policy === "latest_once" ? 1 : recovery.maxCatchUpRuns ?? 1;
+      return `${policy} · ${recovery.maxAgeMinutes} min · ${de ? "max." : "up to"} ${limit}`;
+    }
     case "triggers":
       return config.triggers.length
         ? config.triggers.map((t) => triggerText(t, locale)).join("; ")
@@ -343,6 +351,7 @@ export const CONFIG_FIELDS: ReadonlyArray<keyof AgentConfig> = [
   "limits",
   "budget",
   "triggers",
+  "scheduleRecovery",
   "delegateTo",
   "outputs",
 ];
@@ -365,7 +374,7 @@ export function configDiff(
 ): DiffRow[] {
   if (!draft) return [];
   return CONFIG_FIELDS.filter(
-    (field) => (field !== "parameters" || active?.parameters !== undefined || draft.parameters !== undefined) && (!active || canonical(active[field]) !== canonical(draft[field])),
+    (field) => (field !== "parameters" || active?.parameters !== undefined || draft.parameters !== undefined) && (field !== "scheduleRecovery" || active?.scheduleRecovery !== undefined || draft.scheduleRecovery !== undefined) && (!active || canonical(active[field]) !== canonical(draft[field])),
   ).map((field) => ({
     field,
     label: fieldText(field, locale),

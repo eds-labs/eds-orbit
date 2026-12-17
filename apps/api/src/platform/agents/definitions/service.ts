@@ -23,6 +23,8 @@ import {
   PROJECT_READ,
 } from "../../tenancy/permissions.ts";
 import { triggerableEvent } from "../triggers/declarations.ts";
+import { staticScheduleBlocker } from "../triggers/schedule-guards.ts";
+import { agentAutomationEnabled } from "./flags.ts";
 import { assertGrantable } from "./catalog.ts";
 import {
   AGENT_DEFINITIONS,
@@ -221,6 +223,12 @@ export async function assertAgentActivation(tx: DbTx, scope: Scope, id: string, 
     throw new DomainError("AGENT_VERSION_CHANGED", 409);
   await validateConfig(tx, scope, draft, id);
   const kinds = new Set(draft.triggers.map((t) => t.kind));
+  if ((kinds.has("schedule") || kinds.has("event")) && !agentAutomationEnabled())
+    throw new DomainError("AGENT_AUTOMATION_DISABLED", 409);
+  if (kinds.has("schedule")) {
+    const blocker = staticScheduleBlocker(await requireEntitlement(scope.workspaceId));
+    if (blocker) throw new DomainError(blocker, 403);
+  }
   await requireEntitlement(
     scope.workspaceId,
     ...[...kinds].map((triggerKind) => ({ triggerKind })),
@@ -230,12 +238,31 @@ export async function assertAgentActivation(tx: DbTx, scope: Scope, id: string, 
   return { stored, draft, draftHash: input.configHash };
 }
 
+/** New activations know when recovery may begin, even if the worker is down. */
+async function initializeScheduleCursor(tx: DbTx, scope: Scope, agentId: string, activationVersion: number, since: string) {
+  const started = new Date(since);
+  const scopeKey = { projectId: scope.projectId, agentId };
+  const state = {
+    activationVersion,
+    evaluatedThrough: new Date(started.getTime() - 1),
+    lastSuccessfulSweepAt: null,
+    reasonCode: null,
+    bootstrapAt: started,
+  };
+  await tx.agentScheduleCursor.upsert({
+    where: { projectId_agentId: scopeKey },
+    create: { workspaceId: scope.workspaceId, ...scopeKey, ...state },
+    update: state,
+  });
+}
+
 export async function activateAgent(tx: DbTx, scope: Scope, id: string, raw: unknown) {
   const { stored, draft, draftHash } = await assertAgentActivation(tx, scope, id, raw);
   const previous = stored.definition.activation;
+  const activatedAt = new Date().toISOString();
   const activation = {
     sponsorUserId: scope.userId,
-    activatedAt: new Date().toISOString(),
+    activatedAt,
     version: (previous?.version ?? 0) + 1,
     configHash: draftHash,
   };
@@ -246,6 +273,8 @@ export async function activateAgent(tx: DbTx, scope: Scope, id: string, raw: unk
     activation,
   });
   await update(tx, scope, stored, next);
+  if (draft.triggers.some((trigger) => trigger.kind === "schedule"))
+    await initializeScheduleCursor(tx, scope, id, activation.version, activatedAt);
   await audit(tx, scope, "agent.activated", id, {
     version: activation.version,
     configHash: activation.configHash,
@@ -311,7 +340,15 @@ export async function setAgentStatus(
   raw: unknown,
 ) {
   const { stored, step } = await assertAgentStatusChange(tx, scope, id, action, raw);
-  await update(tx, scope, stored, { ...stored.definition, status: step.to });
+  const activation = stored.definition.activation;
+  const scheduledSince = action === "resume" ? new Date().toISOString() : null;
+  await update(tx, scope, stored, {
+    ...stored.definition,
+    status: step.to,
+    activation: scheduledSince && activation ? { ...activation, scheduledSince } : activation,
+  });
+  if (scheduledSince && activation && stored.definition.active?.triggers.some((trigger) => trigger.kind === "schedule"))
+    await initializeScheduleCursor(tx, scope, id, activation.version, scheduledSince);
   await audit(tx, scope, step.event, id, { from: stored.definition.status });
   return readAgentDefinition(tx, scope, id);
 }

@@ -14,6 +14,8 @@ export const agentPaths = {
     `${project(p)}/agents/${encodeURIComponent(id)}`,
   action: (p: string, id: string, action: string) =>
     `${project(p)}/agents/${encodeURIComponent(id)}/${action}`,
+  scheduling: (p: string, id: string, before?: string) =>
+    `${project(p)}/agents/${encodeURIComponent(id)}/scheduling${before ? `?before=${encodeURIComponent(before)}` : ""}`,
   versions: (p: string, id: string) =>
     `${project(p)}/agents/${encodeURIComponent(id)}/versions`,
   runs: (p: string, id: string) =>

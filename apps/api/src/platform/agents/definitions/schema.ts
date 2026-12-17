@@ -80,6 +80,13 @@ export const Trigger = z.discriminatedUnion("kind", [
 ]);
 export type Trigger = z.infer<typeof Trigger>;
 
+/** Omitted on older definitions to preserve their activation hashes. */
+export const ScheduleRecovery = z.strictObject({
+  policy: z.enum(["skip", "latest_once", "bounded_all"]),
+  maxAgeMinutes: z.int().min(15).max(1440),
+  maxCatchUpRuns: z.int().min(1).max(3).optional(),
+});
+
 export const AgentConfig = z
   .strictObject({
     name: z.string().trim().min(1).max(80),
@@ -125,6 +132,7 @@ export const AgentConfig = z
         message: "a run ceiling above the month ceiling",
       }),
     triggers: z.array(Trigger).max(5),
+    scheduleRecovery: ScheduleRecovery.optional(),
     // Named agents of the same project this one may hand work to.
     delegateTo: distinct(z.uuid()).max(5),
     outputs: z.strictObject({
@@ -146,9 +154,12 @@ export type AgentStatus = z.infer<typeof AgentStatus>;
 export const AgentActivation = z.strictObject({
   sponsorUserId: z.string().min(1),
   activatedAt: z.iso.datetime(),
+  scheduledSince: z.iso.datetime().optional(),
   version: z.int().min(1),
   configHash: z.string().regex(/^[a-f0-9]{64}$/),
 });
+
+export type AgentActivation = z.infer<typeof AgentActivation>;
 
 export const AgentDefinition = z
   .strictObject({

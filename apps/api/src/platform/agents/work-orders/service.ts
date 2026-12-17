@@ -7,7 +7,6 @@
 import { z } from "zod";
 import type { DbTx } from "../../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../../packages/schemas/src/index.ts";
-import { loadConfig } from "../../../../../../packages/config/src/index.ts";
 import { enqueue } from "../../jobs/enqueue.ts";
 import { requireEntitlement } from "../../entitlements/entitlements.ts";
 import { audit, DomainError } from "../../shared.ts";
@@ -31,8 +30,7 @@ export const OPEN_STATUSES = ["queued", "awaiting_start", "running", "waiting_ap
 export const WORK_ORDER_WAIT_MS = 3_600_000;
 const MAX_GOAL = 2000;
 
-export const agentPlatformEnabled = () => loadConfig().ORBIT_AGENT_PLATFORM === "true";
-export const agentAutomationEnabled = () => loadConfig().ORBIT_AGENT_AUTOMATION === "true";
+export { agentAutomationEnabled, agentPlatformEnabled } from "../definitions/flags.ts";
 
 export type WorkOrderOrigin = "manual" | "schedule" | "event" | "assistant" | "agent" | "mcp";
 
@@ -93,6 +91,25 @@ export async function insertWorkOrder(
   if (definition.status !== "active" || !definition.active || !definition.activation)
     throw new DomainError("AGENT_NOT_ACTIVE", 409);
   const config = definition.active;
+  if (input.origin === "schedule") {
+    const project = await tx.project.findUniqueOrThrow({
+      where: { id: scope.projectId },
+      select: { paused: true, scheduleResumedAt: true },
+    });
+    if (project.paused) throw new DomainError("PROJECT_PAUSED", 409);
+    const scheduledSince = Math.max(
+      Date.parse(definition.activation.scheduledSince ?? definition.activation.activatedAt),
+      project.scheduleResumedAt?.getTime() ?? 0,
+    );
+    const plannedAt = Date.parse(input.originRef ?? "");
+    if (!Number.isFinite(plannedAt) || plannedAt < scheduledSince || plannedAt > now.getTime())
+      throw new DomainError("AGENT_SCHEDULE_WINDOW_ENDED", 409);
+    const scheduledWork = await tx.agentWorkOrder.count({
+      where: { projectId: scope.projectId, agentId: input.agentId, status: { in: ["queued", "running", "awaiting_start"] } },
+    });
+    if (scheduledWork >= config.limits.maxConcurrent)
+      throw new DomainError("AGENT_CONCURRENCY_LIMIT", 409);
+  }
   const allowedTools = input.restrictTools && new Set(input.restrictTools);
   if (input.subject) {
     const open = await tx.agentWorkOrder.findFirst({
@@ -144,6 +161,7 @@ export async function insertWorkOrder(
       goal: (input.goal ?? "").slice(0, MAX_GOAL),
       input: (input.input ?? {}) as object,
       status: "queued",
+      createdAt: now,
       startRequestId: input.startRequestId,
       ceilingMicros: BigInt(ceiling),
       expiresAt: new Date(now.getTime() + WORK_ORDER_WAIT_MS),

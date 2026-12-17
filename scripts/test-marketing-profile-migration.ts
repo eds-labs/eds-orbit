@@ -210,6 +210,23 @@ try {
       );
       if (moduleApplied.rowCount !== 1)
         throw new Error("Module activation migration was not recorded");
+      const schedulingTables = await verify.query(`
+        SELECT relname, relrowsecurity, relforcerowsecurity
+          FROM pg_class WHERE relname IN ('AgentScheduleSlot', 'AgentScheduleCursor')
+      `);
+      if (schedulingTables.rowCount !== 2 ||
+          schedulingTables.rows.some((table) => !table.relrowsecurity || !table.relforcerowsecurity))
+        throw new Error("Configured agent schedule records are missing FORCE RLS");
+      const scheduleBoundary = await verify.query(
+        `UPDATE "Project" SET timezone = 'Europe/Berlin' WHERE id = $1
+          RETURNING timezone, "scheduleResumedAt", "workDueAt"`,
+        [projectId],
+      );
+      const changed = scheduleBoundary.rows[0];
+      if (changed?.timezone !== "Europe/Berlin" || !(changed.scheduleResumedAt instanceof Date) ||
+          changed.workDueAt > changed.scheduleResumedAt)
+        throw new Error("Project timezone change did not fence prior slots and wake the scheduler");
+
     } finally {
       await verify.end();
     }

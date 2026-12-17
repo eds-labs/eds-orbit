@@ -1,4 +1,7 @@
 import Redis from "ioredis";
+import { authDb } from "../../../../../packages/db/src/index.ts";
+import { agentAutomationEnabled, agentPlatformEnabled } from "../agents/definitions/flags.ts";
+import { agentSchedulerFaultsKey, SCHEDULER_LAG_MS } from "./scheduler-health.ts";
 import { registeredPeriodicTask } from "../modules/contributions.ts";
 let redis: Redis | undefined;
 function client() {
@@ -68,6 +71,37 @@ export async function runtimeHealth() {
     };
   }
 }
+/** Read from the API, even when the worker or a particular sweep has stopped. */
+export async function agentSchedulerHealth() {
+  if (!agentPlatformEnabled() || !agentAutomationEnabled()) return "disabled";
+  try {
+    const redis = client();
+    const instance = process.env.PUBLISHER_INSTANCE_ID;
+    const now = Date.now();
+    const [pulse, faults] = await Promise.all([
+      redis.get("orbit:worker:health:" + instance),
+      redis.zcount(agentSchedulerFaultsKey(instance), now, "+inf"),
+    ]);
+    if (!pulse) return "degraded";
+    const heartbeat = JSON.parse(pulse);
+    if (!Number.isFinite(heartbeat.checkedAt) ||
+        now - heartbeat.checkedAt >= 30_000 ||
+        heartbeat.schedulerEnabled !== true || faults > 0) return "degraded";
+    const workspaces: string[] | undefined = Array.isArray(heartbeat.workspaces) ? heartbeat.workspaces : undefined;
+    const overdue = await authDb.project.findFirst({
+      where: {
+        paused: false,
+        workDueAt: { lte: new Date(now - SCHEDULER_LAG_MS) },
+        ...(workspaces ? { workspaceId: { in: workspaces } } : {}),
+      },
+      select: { id: true },
+    });
+    return overdue ? "degraded" : "ready";
+  } catch {
+    return "unknown";
+  }
+}
+
 export function closeRuntime() {
   redis?.disconnect();
   redis = undefined;

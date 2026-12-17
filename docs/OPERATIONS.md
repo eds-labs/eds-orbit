@@ -16,6 +16,8 @@ Migration `202609300001_project_work_due` is additive and forward-only; existing
 
 Compose caps API/web at one CPU and 768 MiB each, worker at two CPUs/1536 MiB, database at two CPUs/2048 MiB and Redis at 0.5 CPU/384 MiB. Redis reserves 256 MiB with `noeviction` and AOF; application state is recoverable from PostgreSQL/outbox. Containers use bounded logs and process counts, dropped capabilities, no-new-privileges, non-root runtime and a read-only application filesystem. CPU/RAM limits do not guarantee host disk IOPS, free-space isolation or all-neighbor latency. See the hosting report for measured versus proposed capacity.
 
+Configured agent lifecycle, scheduler readiness and slot history are visible separately. The [scheduler incident and recovery runbook](deployment/AGENT_SCHEDULER_RECOVERY.md) covers read-only diagnosis, independent monitoring, release checks and rollback.
+
 ## Agent telemetry, cost attribution and API logs
 
 Migration `202609300001_agent_telemetry` adds `AgentRun` (one row per chat run, generation, retrieval, ingestion, reindex, index evaluation or image call; kind, agent name, task class, subject, optional mission, status, duration, error code) and `AgentSpan` (model call, tool call, embedding or image span with model, status, attempt, duration, token counts, cost micros, budget reservation ID and provider response ID). Both tables are project-scoped with forced row level security (`project_scope`). `BudgetReservation` gains nullable `agentRunId`, `taskClass`, `model` and `missionId`. The migration is additive; deploy it with the normal migration step before the API that uses it.

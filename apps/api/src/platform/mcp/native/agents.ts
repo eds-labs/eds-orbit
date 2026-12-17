@@ -1,6 +1,7 @@
 import { z } from "zod";
-import type { DbTx } from "../../../../../../packages/db/src/index.ts";
+import { scopedRead, type DbTx } from "../../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../../packages/schemas/src/index.ts";
+import { agentSchedulingView } from "../../../../../../packages/schemas/src/agent-scheduling.ts";
 import {
   agentModuleCatalog,
   agentToolCatalog,
@@ -38,6 +39,7 @@ import {
   runMcpInput,
 } from "../../agents/mcp-operations.ts";
 import { triggerableEvents } from "../../agents/triggers/declarations.ts";
+import { visibleScheduleHistory } from "../../agents/triggers/scheduling-status.ts";
 import {
   listInput,
   listWorkOrders,
@@ -125,6 +127,7 @@ function agentTool<Input extends typeof base>(spec: {
   permission: Permission;
   inputSchema: Input;
   outputSchema: NativeTool["outputSchema"];
+  unlockedRead?: true;
   run: (
     tx: DbTx,
     scope: Scope,
@@ -147,16 +150,19 @@ function agentTool<Input extends typeof base>(spec: {
       authorize(scope, spec.permission);
       return ctx.withProjectSlot(scope.projectId, async () => {
         await ctx.startRun(scope.projectId);
-        return userScoped(scope, async (tx) =>
-          spec.run(
+        async function runWithAccess(tx: DbTx) {
+          return spec.run(
             tx,
             scope,
             await agentMcpAccess(tx, scope, principal),
             input,
             principal,
             ctx,
-          ),
-        );
+          );
+        }
+        return spec.unlockedRead
+          ? scopedRead(scope.workspaceId, scope.projectId, runWithAccess, undefined, { consistent: true })
+          : userScoped(scope, runWithAccess);
       });
     },
   };
@@ -395,6 +401,24 @@ export const agentTools: readonly NativeTool[] = [
           checkConfigs(access, definition),
         ),
       };
+    },
+  }),
+  agentTool({
+    name: "agent_schedule_get",
+    unlockedRead: true,
+    risk: read,
+    permission: AGENTS_READ,
+    inputSchema: target.extend({
+      before: z.iso.datetime().optional(),
+      limit: z.int().min(1).max(25).default(20),
+    }),
+    description:
+      "Read an agent's lifecycle, scheduler readiness, next slot, overdue status and recent slot decisions. Use nextCursor as before for older history.",
+    outputSchema: agentSchedulingView.extend({ schemaVersion: z.literal(1) }),
+    async run(tx, scope, access, args) {
+      const agent = agentView(await visibleAgent(tx, scope, access, args.agentId));
+      const history = await visibleScheduleHistory(tx, scope, agent, args, (definition) => checkConfigs(access, definition));
+      return { schemaVersion, ...history };
     },
   }),
   agentTool({

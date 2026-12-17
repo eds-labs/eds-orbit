@@ -320,6 +320,7 @@ describe("module contributions", () => {
       "personal-space-cleanup",
       // Periodic signal detectors (ADR 0023), off while ORBIT_PROACTIVE is off.
       "signals-periodic",
+      "agent-schedule-notices",
       // Revocation-only cleanup remains active when native Analytics is disabled.
       "analytics-availability-cleanup",
       "seo-retention",
@@ -331,6 +332,7 @@ describe("module contributions", () => {
       "social-hold-sync",
       "released-post-watch",
     ]);
+    expect(registeredUserNotification("agent_schedule_status")?.owner).toBe("platform");
     // Support's task counts only while support is available (WP5.3, WP5.6).
     process.env.ORBIT_SUPPORT = "true";
     try {

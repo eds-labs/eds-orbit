@@ -41,6 +41,7 @@ import {
   WorkStatusBadge,
 } from "./parts";
 import { agentErrorText, modeText } from "./text";
+import { AgentScheduling, ScheduleReadiness } from "./scheduling";
 import type {
   AgentTemplate,
   AgentVersionRow,
@@ -177,6 +178,7 @@ function AgentsOverview() {
                 <tr>
                   <th scope="col">{de ? "Name" : "Name"}</th>
                   <th scope="col">{de ? "Status" : "Status"}</th>
+                  <th scope="col">{de ? "Zeitplanung" : "Scheduling"}</th>
                   <th scope="col">{de ? "Modus" : "Mode"}</th>
                   <th scope="col">
                     {de ? "Letzte Ausführung" : "Last execution"}
@@ -214,6 +216,7 @@ function AgentsOverview() {
                           locale={locale}
                         />
                       </td>
+                      <td>{agent.scheduling ? <ScheduleReadiness schedule={agent.scheduling} locale={locale} /> : "—"}</td>
                       <td>{config ? modeText(config.mode, locale) : "—"}</td>
                       <td>
                         {f?.lastRun ? (
@@ -478,11 +481,11 @@ function AgentOverviewTab({
                   : "Never activated. Review and activate the draft under Configuration."
                 : agent.draft
                   ? de
-                    ? "Es läuft die aktive Version; ein geänderter Entwurf wartet auf die Aktivierung."
-                    : "The active version runs; a changed draft waits for activation."
+                    ? "Die aktive Konfiguration gilt. Ein geänderter Entwurf wartet auf die Aktivierung."
+                    : "The active configuration applies. A changed draft is waiting for activation."
                   : de
-                    ? "Es läuft die aktive Version."
-                    : "The active version runs."}
+                    ? "Die aktive Konfiguration gilt."
+                    : "The active configuration applies."}
             </p>
           </div>
           <div className="page-actions agents-wrap">
@@ -532,9 +535,7 @@ function AgentOverviewTab({
           {!confirm && <AgentError code={action.code} locale={locale} />}
           {canEdit && agent.status === "active" && !manual && (
             <p className="agents-note">
-              {de
-                ? "Dieser Agent hat keinen manuellen Auslöser und startet nur über Zeitplan oder Ereignis."
-                : "This agent has no manual trigger and starts only by schedule or event."}
+              {de ? "Für diesen Agenten ist kein manueller Start eingerichtet." : "Manual starts are not configured for this agent."}
             </p>
           )}
           <dl className="agents-facts">
@@ -596,6 +597,7 @@ function AgentOverviewTab({
           )}
         </div>
       </section>
+      <AgentScheduling key={agent.version} agentId={agent.id} base={base} />
       {confirm === "run" && (
         <Modal
           title={de ? "Agent jetzt ausführen" : "Run the agent now"}

@@ -149,6 +149,8 @@ model Project {
   personalUser     User?               @relation("PersonalSpaces", fields: [personalUserId], references: [id], onDelete: Cascade)
   paused           Boolean             @default(false)
   generation       Int                 @default(1)
+  /// Latest project resume or timezone change, whichever came last.
+  scheduleResumedAt DateTime?          @db.Timestamptz(3)
   createdAt        DateTime            @default(now()) @db.Timestamptz(3)
   /// Earliest time the worker must process this project; maintained by triggers and the worker.
   workDueAt        DateTime            @default(now()) @db.Timestamptz(3)
@@ -169,6 +171,8 @@ model Project {
   chatConversations ChatConversation[]
   agentRuns        AgentRun[]
   agentWorkOrders  AgentWorkOrder[]
+  agentScheduleSlots AgentScheduleSlot[]
+  agentScheduleCursors AgentScheduleCursor[]
   modules          ProjectModule[]
   invitationGrants InvitationProjectGrant[]
   connections      Connection[]
@@ -1282,6 +1286,8 @@ model Entity {
   project     Project             @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Cascade)
   versions    EntityVersion[]
   documents   KnowledgeDocument[]
+  agentScheduleSlots AgentScheduleSlot[]
+  agentScheduleCursor AgentScheduleCursor?
 
   @@unique([projectId, id])
   @@unique([workspaceId, projectId, id])
@@ -1640,6 +1646,46 @@ model KnowledgeIndex {
 // getAuthTables(). They belong to the auth set: orbit_auth only, no RLS, no
 // orbit_app access. The Prisma adapter reaches them by the delegate name, which
 // is the model name with a lower-case first letter (prisma.oauthClient).
+
+/// A tenant-scoped decision for one UTC slot, shared across activation versions.
+/// The optional work-order FK clears only workOrderId when retention deletes the order.
+model AgentScheduleSlot {
+  workspaceId       String   @db.Uuid
+  projectId         String   @db.Uuid
+  agentId           String   @db.Uuid
+  plannedAt         DateTime @db.Timestamptz(3)
+  timeZone          String
+  activationVersion Int
+  state             String
+  reasonCode        String?
+  observedAt        DateTime @db.Timestamptz(3)
+  workOrderId       String?  @db.Uuid
+  nextRetryAt       DateTime? @db.Timestamptz(3)
+  noticeSentAt      DateTime? @db.Timestamptz(3)
+  project           Project  @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Cascade)
+  agent             Entity   @relation(fields: [workspaceId, projectId, agentId], references: [workspaceId, projectId, id], onDelete: Cascade)
+
+  @@id([projectId, agentId, plannedAt])
+  @@index([projectId, agentId, state, plannedAt])
+  @@index([workspaceId, projectId, workOrderId])
+}
+
+/// Each active version advances a bounded scheduling window in the sweep txn.
+model AgentScheduleCursor {
+  workspaceId           String   @db.Uuid
+  projectId             String   @db.Uuid
+  agentId               String   @db.Uuid
+  activationVersion     Int
+  evaluatedThrough      DateTime @db.Timestamptz(3)
+  bootstrapAt           DateTime? @db.Timestamptz(3)
+  lastSuccessfulSweepAt DateTime? @db.Timestamptz(3)
+  reasonCode            String?
+  project               Project  @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Cascade)
+  agent                 Entity   @relation(fields: [workspaceId, projectId, agentId], references: [workspaceId, projectId, id], onDelete: Cascade)
+
+  @@id([projectId, agentId])
+  @@unique([workspaceId, projectId, agentId])
+}
 
 /// Signing keys of the jwt plugin; the private key is stored encrypted.
 model Jwks {

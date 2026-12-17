@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "./fixtures";
 import { cmsAgentTemplates } from "../../api/src/modules/cms/agent-template";
+import type { AgentSchedulingView } from "../../../packages/schemas/src/agent-scheduling";
 
 const template = cmsAgentTemplates[0]!;
 const sites = [
@@ -20,11 +21,25 @@ const sites = [
     archived: false,
   },
 ];
-async function fixture(page: Page, index = 0) {
+async function fixture(page: Page, index = 0, scheduling?: AgentSchedulingView) {
   const projectId = `editorial-project-${index}`;
   const root = `/api/projects/${projectId}`;
   const writes: { path: string; body: any }[] = [];
-  let saved: any;
+  let saved: any = scheduling && {
+    id: "saved-agent",
+    version: 2,
+    name: "Blog- und SEO-Agent für Familienorganisation",
+    status: "active",
+    active: {
+      ...template.defaults,
+      description: "Redaktionelle Vorbereitung für Familienorganisation",
+      triggers: [{ kind: "schedule", rhythm: "weekly", times: ["09:00"], days: [2, 6] }],
+    },
+    draft: null,
+    activation: { version: 1, activatedAt: "2026-12-12T08:10:00.000Z", sponsorUserId: "synthetic-user", configHash: "fixture-hash" },
+    draftHash: null,
+    scheduling: scheduling.scheduling,
+  };
   await page.addInitScript(() => localStorage.setItem("orbit.locale", "de"));
   await page.route("**/api/**", async (route) => {
     const req = route.request(),
@@ -137,6 +152,7 @@ async function fixture(page: Page, index = 0) {
       });
     }
     if (path === `${root}/agents/saved-agent`) return reply(saved);
+    if (path === `${root}/agents/saved-agent/scheduling` && scheduling) return reply(scheduling);
     if (
       path.endsWith("/agents") ||
       path.endsWith("/sources") ||
@@ -238,3 +254,72 @@ for (const index of [0, 1]) {
     expect(writes).toHaveLength(1);
   });
 }
+
+test("Agent overview and detail distinguish lifecycle, missed slots and linked runs", async ({ page }) => {
+  const recovered = "2026-12-19T08:00:00.000Z";
+  const missed = "2026-12-15T08:00:00.000Z";
+  const { projectId, writes } = await fixture(page, 0, {
+    lifecycle: "active",
+    scheduling: {
+      state: "degraded",
+      reasonCode: "AGENT_SCHEDULER_OVERDUE",
+      timeZone: "Europe/Berlin",
+      nextSlotAt: "2026-12-26T08:00:00.000Z",
+      overdueSince: "2026-12-22T08:00:00.000Z",
+      lastSuccessfulSweepAt: "2026-12-19T08:32:00.000Z",
+    },
+    lastPlannedAt: recovered,
+    lastCreatedAt: "2026-12-19T08:31:00.000Z",
+    lastStartedAt: "2026-12-19T08:32:00.000Z",
+    lastSucceededAt: null,
+    latestWorkOrderStatus: "failed",
+    operations: {
+      workDueAt: "2026-12-22T08:00:00.000Z",
+      schedulerLagSeconds: 960,
+      outboxLast24h: { pending: 0, dispatched: 1 },
+    },
+    counts: { queued: 0, recovered: 1, missed: 1, blocked: 0, skipped: 0 },
+    items: [
+      {
+        plannedAt: recovered,
+        timeZone: "Europe/Berlin",
+        activationVersion: 1,
+        state: "recovered",
+        reasonCode: null,
+        observedAt: "2026-12-19T08:31:00.000Z",
+        workOrderId: "synthetic-order",
+        nextRetryAt: null,
+      },
+      {
+        plannedAt: missed,
+        timeZone: "Europe/Berlin",
+        activationVersion: 1,
+        state: "missed",
+        reasonCode: "SCHEDULE_RECOVERY_EXPIRED",
+        observedAt: "2026-12-19T08:31:00.000Z",
+        workOrderId: null,
+        nextRetryAt: null,
+      },
+    ],
+    nextCursor: null,
+  });
+  const base = `/p/${projectId}/agents`;
+  await page.goto(base);
+  const agent = page.getByRole("link", { name: "Blog- und SEO-Agent für Familienorganisation" });
+  await expect(page.getByRole("cell", { name: "Aktiv", exact: true })).toBeVisible();
+  await expect(page.getByText("Zeitplanung verzögert", { exact: true })).toBeVisible();
+  await agent.click();
+  const panel = page.getByRole("region", { name: "Zeitplanung", exact: true });
+  const run = panel.getByRole("link", { name: /Ausführung öffnen/ });
+  await expect(run).toHaveAttribute("href", `${base}/saved-agent/executions/synthetic-order`);
+  await expect(panel.getByText("Verpasst", { exact: true })).toBeVisible();
+  await expect(panel.getByText("Fehlgeschlagen", { exact: true })).toBeVisible();
+  await expect(panel.getByText(/Fällig seit/)).toBeVisible();
+  await expect(panel.getByText(/Nächster Termin/)).toContainText("Europe/Berlin");
+  for (const width of [320, 390, 759, 761, 1440, 2560]) {
+    await page.setViewportSize({ width, height: 950 });
+    await expect(run).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+  expect(writes).toEqual([]);
+});

@@ -695,6 +695,14 @@
     "sysadmin": "allowed:400",
     "owner": "allowed:400"
   },
+  "GET /api/health/agent-scheduler": {
+    "anonymous": "public",
+    "outsider": "public",
+    "viewer": "public",
+    "editor": "public",
+    "sysadmin": "public",
+    "owner": "public"
+  },
   "GET /api/health/postiz": {
     "anonymous": "public",
     "outsider": "public",
@@ -1072,6 +1080,14 @@
     "owner": "allowed:200"
   },
   "GET /api/projects/{projectId}/agents/{id}": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "forbidden:FORBIDDEN",
+    "editor": "not_found:AGENT_NOT_FOUND",
+    "sysadmin": "not_found",
+    "owner": "not_found:AGENT_NOT_FOUND"
+  },
+  "GET /api/projects/{projectId}/agents/{id}/scheduling": {
     "anonymous": "unauthenticated",
     "outsider": "not_found",
     "viewer": "forbidden:FORBIDDEN",

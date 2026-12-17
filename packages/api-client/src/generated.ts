@@ -20397,6 +20397,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/health/agent-scheduler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/health/agent-scheduler */
+        get: operations["GET__api_health_agent_scheduler"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/agents/{id}/scheduling": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/agents/:id/scheduling */
+        get: operations["GET__api_projects__projectId_agents__id_scheduling"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -245017,6 +245051,336 @@ export interface operations {
                 content: {
                     "application/json": {
                         [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_health_agent_scheduler: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_agents__id_scheduling: {
+        parameters: {
+            query?: {
+                before?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        lifecycle: "draft" | "active" | "paused" | "disabled" | "budget_exhausted";
+                        scheduling: {
+                            /** @enum {string} */
+                            state: "ready" | "disabled" | "blocked" | "paused" | "degraded" | "unknown";
+                            reasonCode: null | string;
+                            timeZone: string;
+                            nextSlotAt: string | null;
+                            overdueSince: string | null;
+                            lastSuccessfulSweepAt: string | null;
+                        };
+                        lastPlannedAt: string | null;
+                        lastCreatedAt: string | null;
+                        lastStartedAt: string | null;
+                        lastSucceededAt: string | null;
+                        latestWorkOrderStatus: null | string;
+                        operations: {
+                            /** Format: date-time */
+                            workDueAt: string;
+                            schedulerLagSeconds: number | null;
+                            outboxLast24h: {
+                                pending: number;
+                                dispatched: number;
+                            };
+                        };
+                        counts: {
+                            queued: number;
+                            recovered: number;
+                            missed: number;
+                            blocked: number;
+                            skipped: number;
+                        };
+                        items: {
+                            /** Format: date-time */
+                            plannedAt: string;
+                            timeZone: string;
+                            activationVersion: number;
+                            /** @enum {string} */
+                            state: "queued" | "recovered" | "blocked" | "missed" | "skipped";
+                            reasonCode: null | string;
+                            /** Format: date-time */
+                            observedAt: string;
+                            workOrderId: string | null;
+                            nextRetryAt: string | null;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        lifecycle: "draft" | "active" | "paused" | "disabled" | "budget_exhausted";
+                        scheduling: {
+                            /** @enum {string} */
+                            state: "ready" | "disabled" | "blocked" | "paused" | "degraded" | "unknown";
+                            reasonCode: null | string;
+                            timeZone: string;
+                            nextSlotAt: string | null;
+                            overdueSince: string | null;
+                            lastSuccessfulSweepAt: string | null;
+                        };
+                        lastPlannedAt: string | null;
+                        lastCreatedAt: string | null;
+                        lastStartedAt: string | null;
+                        lastSucceededAt: string | null;
+                        latestWorkOrderStatus: null | string;
+                        operations: {
+                            /** Format: date-time */
+                            workDueAt: string;
+                            schedulerLagSeconds: number | null;
+                            outboxLast24h: {
+                                pending: number;
+                                dispatched: number;
+                            };
+                        };
+                        counts: {
+                            queued: number;
+                            recovered: number;
+                            missed: number;
+                            blocked: number;
+                            skipped: number;
+                        };
+                        items: {
+                            /** Format: date-time */
+                            plannedAt: string;
+                            timeZone: string;
+                            activationVersion: number;
+                            /** @enum {string} */
+                            state: "queued" | "recovered" | "blocked" | "missed" | "skipped";
+                            reasonCode: null | string;
+                            /** Format: date-time */
+                            observedAt: string;
+                            workOrderId: string | null;
+                            nextRetryAt: string | null;
+                        }[];
+                        nextCursor: string | null;
                     };
                 };
             };

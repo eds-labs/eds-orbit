@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { authDb, closeDatabase, scoped, type DbTx } from "../../../packages/db/src/index.ts";
 import type { Scope } from "../../../packages/schemas/src/index.ts";
+import { respond } from "../../../packages/ai/src/index.ts";
+import { defaultEntitlements, setEntitlementsResolver } from "../src/platform/entitlements/entitlements.ts";
 import { agentToolCatalog } from "../src/platform/agents/definitions/catalog.ts";
 import { configHash } from "../src/platform/agents/definitions/schema.ts";
 import {
@@ -22,7 +24,7 @@ import { agentTriggerSubscriber, TEST_PING } from "../src/platform/agents/trigge
 import { agentScheduleScheduler, slotsBetween } from "../src/platform/agents/triggers/schedule.ts";
 import { planChildWorkOrders } from "../src/platform/agents/work-orders/delegation.ts";
 import { managedAgentGroups } from "../src/platform/agents/managed.ts";
-import { create } from "../src/shared.ts";
+import { create, data, update } from "../src/shared.ts";
 import { registerModules } from "../src/modules/registry.ts";
 import { createPackageProject } from "./support/package-project.ts";
 
@@ -118,6 +120,13 @@ describe.skipIf(!enabled)("agent platform (ADR 0021, Phase 1)", () => {
       process.env[k] = v;
     }
     p = await createPackageProject({ name: "Synthetic agent platform" });
+    // The test provider fixture covers the fixed incident dates and real-clock tests.
+    await runIn(async (tx) => {
+      const row = await tx.entity.findFirstOrThrow({ where: { projectId: p.owner.projectId, kind: "policies" } });
+      await tx.entity.update({ where: { id: row.id }, data: {
+        data: { ...data(row), startAt: "2026-01-01T00:00:00.000Z", endAt: "2090-01-01T00:00:00.000Z" },
+      } });
+    });
   });
   beforeEach(() => {
     mocked.replies.length = 0;
@@ -342,20 +351,330 @@ describe.skipIf(!enabled)("agent platform (ADR 0021, Phase 1)", () => {
     expect((await count()) - before).toBe(1);
   });
 
+  const familyPlanSchedule = [{ kind: "schedule", rhythm: "weekly", times: ["09:00"], days: [2, 6] }];
+
+  const sweepAt = (at: string) => runIn((tx) => agentScheduleScheduler.sweep(tx, worker(), new Date(at)));
+  const daily = (...times: string[]) => [{ kind: "schedule", rhythm: "daily", times }];
+  const scheduleHistory = (agentId: string) => runIn((tx) => tx.agentScheduleSlot.findMany({
+    where: { agentId },
+    orderBy: { plannedAt: "asc" },
+  }));
+  const scheduleOrders = (agentId: string) => runIn((tx) => tx.agentWorkOrder.findMany({
+    where: { agentId, origin: "schedule" },
+    orderBy: { createdAt: "asc" },
+  }));
+  const disable = (agent: { id: string; version: number }) =>
+    runIn((tx) => setAgentStatus(tx, p.owner, agent.id, "disable", { version: agent.version }));
+
+  async function activeAgentAt(at: string, extra: Record<string, unknown> = {}) {
+    vi.setSystemTime(new Date(at));
+    try {
+      return await activeAgent(extra);
+    } finally {
+      vi.useRealTimers();
+    }
+  }
+
+  it("starts the first FamilyPlan slot after activation exactly once", async () => {
+    await authDb.project.update({ where: { id: p.owner.projectId }, data: { timezone: "Europe/Berlin" } });
+    const agent = await activeAgentAt("2026-12-12T08:10:26.159Z", {
+      triggers: familyPlanSchedule,
+      budget: { monthlyCeilingMicros: 10_000_000, runCeilingMicros: 1_000_000 },
+      limits: { maxModelCalls: 4, maxToolCalls: 4, wallSeconds: 60, maxRunsPerDay: 3, maxConcurrent: 1 },
+    });
+    const slots = () => runIn((tx) => tx.agentWorkOrder.findMany({
+      where: { projectId: p.owner.projectId, agentId: agent.id },
+      select: { originRef: true },
+    }));
+    const sweep = (at: string) => runIn((tx) => agentScheduleScheduler.sweep(tx, worker(), new Date(at)));
+    await sweep("2026-12-12T08:11:00Z");
+    expect(await slots()).toEqual([]);
+    await sweep("2026-12-15T07:59:59Z");
+    expect(await slots()).toEqual([]);
+    await sweep("2026-12-15T08:00:00Z");
+    await sweep("2026-12-15T08:01:00Z");
+    expect(await slots()).toEqual([{ originRef: "2026-12-15T08:00:00.000Z" }]);
+    expect(await runIn((tx) => agentScheduleScheduler.nextDueAt(tx, worker(), new Date("2026-12-15T08:01:00Z"))))
+      .toEqual(new Date("2026-12-19T08:00:00Z"));
+    await runIn((tx) => setAgentStatus(tx, p.owner, agent.id, "disable", { version: agent.version }));
+  });
+
+  it("refuses scheduled activation with automation off and keeps manual activation available", async () => {
+    vi.stubEnv("ORBIT_AGENT_AUTOMATION", "false");
+    try {
+      await expect(activeAgent({ triggers: familyPlanSchedule })).rejects.toMatchObject({ code: "AGENT_AUTOMATION_DISABLED" });
+      await expect(activeAgent()).resolves.toMatchObject({ definition: { status: "active" } });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("starts one work order per schedule slot and skips stale slots", async () => {
     await authDb.project.update({ where: { id: p.owner.projectId }, data: { timezone: "UTC" } });
-    const agent = await activeAgent({ triggers: [{ kind: "schedule", rhythm: "daily", times: ["09:00"] }] });
+    // The database records the timezone boundary in real time. Place the
+    // fixture's change before its fixed-clock activation.
+    await authDb.project.update({
+      where: { id: p.owner.projectId }, data: { scheduleResumedAt: new Date("2026-11-04T08:54:00Z") },
+    });
+    const agent = await activeAgentAt("2026-11-04T08:55:00Z", { triggers: [{ kind: "schedule", rhythm: "daily", times: ["09:00"] }] });
     const at = new Date("2026-11-04T09:30:00Z");
     await runIn((tx) => agentScheduleScheduler.sweep(tx, p.owner, at));
     await runIn((tx) => agentScheduleScheduler.sweep(tx, p.owner, new Date(at.getTime() + 60_000)));
     const rows = await runIn((tx) => tx.agentWorkOrder.findMany({ where: { projectId: p.owner.projectId, agentId: agent.id } }));
     expect(rows.map((r) => [r.origin, r.originRef])).toEqual([["schedule", "2026-11-04T09:00:00.000Z"]]);
-    // Three hours later the 09:00 slot is stale; the next one is tomorrow.
+    expect(await runIn((tx) => agentScheduleScheduler.nextDueAt(tx, p.owner, new Date(at.getTime() + 60_000))))
+      .toEqual(new Date("2026-11-05T09:00:00Z"));
+    // Three hours later the next day's slot is expired and recorded.
     await runIn((tx) => agentScheduleScheduler.sweep(tx, p.owner, new Date("2026-11-05T12:30:00Z")));
     expect(await runIn((tx) => tx.agentWorkOrder.count({ where: { projectId: p.owner.projectId, agentId: agent.id } }))).toBe(1);
-    expect(await runIn((tx) => agentScheduleScheduler.nextDueAt(tx, p.owner, at))).toEqual(new Date("2026-11-05T09:00:00Z"));
+    expect(await runIn((tx) => tx.agentScheduleSlot.findMany({
+      where: { agentId: agent.id },
+      orderBy: { plannedAt: "asc" },
+      select: { state: true, reasonCode: true, workOrderId: true },
+    }))).toEqual([
+      { state: "recovered", reasonCode: null, workOrderId: rows[0]!.id },
+      { state: "missed", reasonCode: "SCHEDULE_RECOVERY_EXPIRED", workOrderId: null },
+    ]);
+    await runIn((tx) => setAgentStatus(tx, p.owner, agent.id, "disable", { version: agent.version }));
     const listed = await runIn((tx) => listWorkOrders(tx, p.editor, { agentId: agent.id }));
     expect(listed.items).toHaveLength(1);
+  });
+
+  it("records rejected slots under runtime flag and entitlement changes without replay", async () => {
+    const agent = await activeAgentAt("2026-12-01T08:55:00Z", { triggers: daily("09:00", "10:00", "11:00") });
+    const paidCallCount = vi.mocked(respond).mock.calls.length;
+    vi.stubEnv("ORBIT_AGENT_AUTOMATION", "false");
+    try {
+      await sweepAt("2026-12-01T09:00:00Z");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    setEntitlementsResolver(() => ({ ...defaultEntitlements(), agentTriggerKinds: new Set(["manual"]) }));
+    try {
+      await sweepAt("2026-12-01T10:00:00Z");
+    } finally {
+      setEntitlementsResolver();
+    }
+    await sweepAt("2026-12-01T10:15:00Z");
+    expect(await scheduleOrders(agent.id)).toHaveLength(0);
+    expect((await scheduleHistory(agent.id)).map(({ state, reasonCode }) => [state, reasonCode])).toEqual([
+      ["blocked", "AGENT_AUTOMATION_DISABLED"],
+      ["blocked", "AGENT_SCHEDULE_ENTITLEMENT_REQUIRED"],
+    ]);
+    await sweepAt("2026-12-01T11:00:00Z");
+    expect((await scheduleOrders(agent.id)).map((row) => row.originRef)).toEqual(["2026-12-01T11:00:00.000Z"]);
+    expect(vi.mocked(respond)).toHaveBeenCalledTimes(paidCallCount);
+    await disable(agent);
+  });
+
+  it("caps a three-day interval outage, progressively records the old decisions and keeps slot time in the job", async () => {
+    const agent = await activeAgentAt("2026-12-02T08:55:00Z", {
+      triggers: [{ kind: "schedule", rhythm: "interval", times: [], everyMinutes: 60 }],
+      scheduleRecovery: { policy: "latest_once", maxAgeMinutes: 1440, maxCatchUpRuns: 3 },
+    });
+    const recoveryAt = "2026-12-05T08:30:00Z";
+    const paidCallCount = vi.mocked(respond).mock.calls.length;
+    await Promise.all([sweepAt(recoveryAt), sweepAt(recoveryAt)]);
+    const orders = await scheduleOrders(agent.id);
+    expect(orders).toHaveLength(1);
+    expect(orders[0]).toMatchObject({
+      originRef: "2026-12-05T08:00:00.000Z",
+      input: { schedule: { plannedAt: "2026-12-05T08:00:00.000Z", timeZone: "UTC", recovered: true } },
+      createdAt: new Date(recoveryAt),
+      startedAt: null,
+    });
+    expect((await scheduleHistory(agent.id)).length).toBeLessThan(72);
+    await sweepAt("2026-12-05T08:31:00Z");
+    const slots = await scheduleHistory(agent.id);
+    expect(slots).toHaveLength(72);
+    expect(slots.filter((slot) => slot.state === "recovered")).toHaveLength(1);
+    expect(slots.filter((slot) => slot.state === "missed")).toHaveLength(48);
+    expect(slots.filter((slot) => slot.state === "skipped")).toHaveLength(23);
+    expect(vi.mocked(respond)).toHaveBeenCalledTimes(paidCallCount);
+    await disable(agent);
+  });
+
+  it("applies explicit skip and bounded-all policies without exceeding the confirmed cap", async () => {
+    const triggers = daily("09:00", "09:10", "10:00");
+    const skipped = await activeAgentAt("2026-12-06T08:45:00Z", {
+      triggers,
+      scheduleRecovery: { policy: "skip", maxAgeMinutes: 1440, maxCatchUpRuns: 3 },
+    });
+    const bounded = await activeAgentAt("2026-12-06T08:45:00Z", {
+      triggers,
+      scheduleRecovery: { policy: "bounded_all", maxAgeMinutes: 120, maxCatchUpRuns: 2 },
+    });
+    await sweepAt("2026-12-06T10:30:00Z");
+    expect(await scheduleOrders(skipped.id)).toHaveLength(0);
+    expect((await scheduleHistory(skipped.id)).map((slot) => slot.state)).toEqual(["missed", "missed", "missed"]);
+    expect((await scheduleHistory(bounded.id)).map((slot) => slot.state)).toEqual(["skipped", "recovered", "recovered"]);
+    await disable(skipped);
+    await disable(bounded);
+  });
+
+  it("does not recover a legacy activation on scheduler bootstrap", async () => {
+    const agent = await activeAgentAt("2026-12-06T08:45:00Z", { triggers: daily("09:00", "10:00") });
+    await runIn((tx) => tx.agentScheduleCursor.delete({
+      where: { projectId_agentId: { projectId: p.owner.projectId, agentId: agent.id } },
+    }));
+    await sweepAt("2026-12-06T09:30:00Z");
+    expect(await scheduleOrders(agent.id)).toHaveLength(0);
+    expect(await scheduleHistory(agent.id)).toMatchObject([{ state: "missed", reasonCode: "SCHEDULE_BOOTSTRAP_NO_RECOVERY" }]);
+    await sweepAt("2026-12-06T10:01:00Z");
+    expect(await scheduleOrders(agent.id)).toHaveLength(1);
+    await disable(agent);
+  });
+
+  it("clamps project and agent resume, preserves the active schedule while editing a draft and deduplicates reactivation", async () => {
+    const agent = await activeAgentAt("2026-12-07T08:45:00Z", { triggers: daily("09:00", "10:00", "11:00", "12:00") });
+    const paused = await runIn((tx) => setAgentStatus(tx, p.owner, agent.id, "pause", { version: agent.version }));
+    await sweepAt("2026-12-07T09:00:00Z");
+    vi.setSystemTime(new Date("2026-12-07T09:05:00Z"));
+    let resumed;
+    try {
+      resumed = await runIn((tx) => setAgentStatus(tx, p.owner, agent.id, "resume", { version: paused.version }));
+    } finally {
+      vi.useRealTimers();
+    }
+    await authDb.project.update({ where: { id: p.owner.projectId }, data: { paused: true } });
+    expect(await sweepAt("2026-12-07T10:00:00Z")).toEqual({ queued: 0 });
+    await authDb.project.update({ where: { id: p.owner.projectId }, data: { paused: false } });
+    // The trigger uses PostgreSQL time. Pin the recorded boundary for this
+    // fixed-clock scheduler fixture after verifying the trigger wrote one.
+    await expect(authDb.project.findUnique({ where: { id: p.owner.projectId } }))
+      .resolves.toMatchObject({ scheduleResumedAt: expect.any(Date) });
+    await authDb.project.update({ where: { id: p.owner.projectId }, data: { scheduleResumedAt: new Date("2026-12-07T10:05:00Z") } });
+    try {
+      const draft = await runIn((tx) => updateAgentDraft(tx, p.owner, agent.id, {
+        version: resumed.version,
+        config: config({ triggers: daily("11:00", "13:00") }),
+      }));
+      await sweepAt("2026-12-07T11:00:00Z");
+      vi.setSystemTime(new Date("2026-12-07T11:00:00Z"));
+      let reactivated;
+      try {
+        reactivated = await runIn((tx) => activateAgent(tx, p.owner, agent.id, {
+          version: draft.version, configHash: configHash(draft.definition.draft),
+        }));
+      } finally {
+        vi.useRealTimers();
+      }
+      await sweepAt("2026-12-07T11:01:00Z");
+      await sweepAt("2026-12-07T12:00:00Z");
+      await sweepAt("2026-12-07T13:00:00Z");
+      expect((await scheduleHistory(agent.id)).map((slot) => [slot.plannedAt.toISOString(), slot.activationVersion]))
+        .toEqual([["2026-12-07T11:00:00.000Z", 1], ["2026-12-07T13:00:00.000Z", 2]]);
+      await disable(reactivated);
+    } finally {
+      await authDb.project.update({ where: { id: p.owner.projectId }, data: { scheduleResumedAt: null } });
+    }
+  });
+
+  it("retries concurrency with one slot record and enforces the UTC creation-day cap", async () => {
+    const agent = await activeAgentAt("2026-12-09T08:55:00Z", {
+      triggers: daily("09:00", "09:01", "10:00"),
+      limits: { maxModelCalls: 2, maxToolCalls: 2, wallSeconds: 60, maxRunsPerDay: 2, maxConcurrent: 1 },
+    });
+    await sweepAt("2026-12-09T09:00:00Z");
+    await sweepAt("2026-12-09T09:01:00Z");
+    const slots = await scheduleHistory(agent.id);
+    expect(slots[1]).toMatchObject({
+      state: "blocked", reasonCode: "AGENT_CONCURRENCY_LIMIT", nextRetryAt: new Date("2026-12-09T09:02:00Z"),
+    });
+    const first = slots[0]!.workOrderId!;
+    await runIn((tx) => tx.agentWorkOrder.update({ where: { id: first }, data: { status: "succeeded" } }));
+    await sweepAt("2026-12-09T09:02:00Z");
+    const second = (await scheduleHistory(agent.id))[1]!;
+    expect(second).toMatchObject({ state: "queued", reasonCode: null, nextRetryAt: null, workOrderId: expect.any(String) });
+    await runIn((tx) => tx.agentWorkOrder.update({ where: { id: second.workOrderId! }, data: { status: "succeeded" } }));
+    await sweepAt("2026-12-09T10:00:00Z");
+    expect((await scheduleHistory(agent.id))[2]).toMatchObject({
+      state: "blocked", reasonCode: "AGENT_RUN_LIMIT", nextRetryAt: null, workOrderId: null,
+    });
+    await sweepAt("2026-12-10T09:00:00Z");
+    expect(await scheduleOrders(agent.id)).toHaveLength(3);
+    await disable(agent);
+  });
+
+  it("blocks budget, sponsor and module loss and only recovers authority for future slots", async () => {
+    const agent = await activeAgentAt("2026-12-13T08:55:00Z", { triggers: daily("09:00", "10:00", "11:00", "12:00") });
+    const usage = await runIn((tx) => tx.budgetReservation.create({
+      data: {
+        workspaceId: p.owner.workspaceId,
+        projectId: p.owner.projectId,
+        agentId: agent.id,
+        key: randomUUID(),
+        amountMicros: 1_000_000n,
+        settledMicros: 1_000_000n,
+        category: "agent_work",
+        state: "settled",
+        createdAt: new Date("2026-12-13T08:59:00Z"),
+      },
+    }));
+    const paidCallCount = vi.mocked(respond).mock.calls.length;
+    await sweepAt("2026-12-13T09:00:00Z");
+    await runIn((tx) => tx.budgetReservation.update({ where: { id: usage.id }, data: { state: "released" } }));
+    await authDb.user.update({ where: { id: p.owner.userId }, data: { banned: true } });
+    try {
+      await sweepAt("2026-12-13T10:00:00Z");
+    } finally {
+      await authDb.user.update({ where: { id: p.owner.userId }, data: { banned: false } });
+    }
+    setEntitlementsResolver(() => ({ ...defaultEntitlements(), modulesAllowed: new Set<string>() }));
+    try {
+      await sweepAt("2026-12-13T11:00:00Z");
+    } finally {
+      setEntitlementsResolver();
+    }
+    await sweepAt("2026-12-13T12:05:00Z");
+    expect(await scheduleOrders(agent.id)).toHaveLength(0);
+    expect((await scheduleHistory(agent.id)).map((slot) => slot.reasonCode)).toEqual([
+      "AGENT_BUDGET_EXHAUSTED",
+      "AGENT_PRINCIPAL_FORBIDDEN",
+      "MODULE_ENTITLEMENT_REQUIRED",
+      "MODULE_ENTITLEMENT_REQUIRED",
+    ]);
+    await sweepAt("2026-12-14T09:00:00Z");
+    expect((await scheduleOrders(agent.id)).map((order) => order.originRef)).toEqual(["2026-12-14T09:00:00.000Z"]);
+    expect(vi.mocked(respond)).toHaveBeenCalledTimes(paidCallCount);
+    await disable(agent);
+  });
+
+  it("rechecks the scheduled entitlement when claiming queued work, without a model call", async () => {
+    const agent = await activeAgentAt("2026-12-11T08:55:00Z", { triggers: daily("09:00") });
+    await sweepAt("2026-12-11T09:00:00Z");
+    const [order] = await scheduleOrders(agent.id);
+    expect(order?.status).toBe("queued");
+    const paidCallCount = vi.mocked(respond).mock.calls.length;
+    setEntitlementsResolver(() => ({ ...defaultEntitlements(), agentTriggerKinds: new Set(["manual"]) }));
+    vi.setSystemTime(new Date("2026-12-11T09:01:00Z"));
+    try {
+      await runJob(order!.id);
+    } finally {
+      vi.useRealTimers();
+      setEntitlementsResolver();
+    }
+    expect(await workOrder(order!.id)).toMatchObject({ status: "blocked", errorCode: "AGENT_SCHEDULE_ENTITLEMENT_REQUIRED", startedAt: null });
+    expect(vi.mocked(respond)).toHaveBeenCalledTimes(paidCallCount);
+    await disable(agent);
+  });
+
+  it("logs an invalid agent without interrupting a healthy agent", async () => {
+    const bad = await activeAgentAt("2026-12-08T08:55:00Z", { triggers: daily("09:00") });
+    const good = await activeAgentAt("2026-12-08T08:55:00Z", { triggers: daily("09:00") });
+    await runIn((tx) => tx.entity.update({ where: { id: bad.id }, data: { data: { status: "active", active: "invalid" } } }));
+    const faults: string[] = [];
+    await runIn((tx) => agentScheduleScheduler.sweep(tx, worker(), new Date("2026-12-08T09:00:00Z"), (key) => faults.push(key)));
+    expect(faults).toEqual(["agent-schedule"]);
+    expect(await scheduleOrders(bad.id)).toHaveLength(0);
+    expect(await scheduleOrders(good.id)).toHaveLength(1);
+    await expect(runIn((tx) => tx.agentScheduleCursor.findFirst({ where: { agentId: bad.id } })))
+      .resolves.toMatchObject({ reasonCode: "AGENT_DEFINITION_INVALID", lastSuccessfulSweepAt: null });
+    await runIn(async (tx) => {
+      const row = await tx.entity.findUniqueOrThrow({ where: { id: bad.id } });
+      await update(tx, p.owner, row, { ...bad.definition, status: "disabled" });
+    });
+    await disable(good);
   });
 
   it("lists the assignments Marketing manages as read-only managed agents (WP1.9)", async () => {
@@ -420,6 +739,24 @@ describe.skipIf(!enabled)("agent platform (ADR 0021, Phase 1)", () => {
 });
 
 describe("schedule slots across daylight saving", () => {
+  it("resolves the incident's weekly timezone and 2027 transitions independently of host time", () => {
+    const weekly = { kind: "schedule" as const, rhythm: "weekly" as const, times: ["09:00"], days: [2, 6] };
+    const daily = { kind: "schedule" as const, rhythm: "daily" as const, times: ["02:30"] };
+    for (const hostZone of ["UTC", "America/Los_Angeles"]) {
+      vi.stubEnv("TZ", hostZone);
+      try {
+        expect(slotsBetween(weekly, "Europe/Berlin", new Date("2027-07-12T00:00:00Z"), new Date("2027-07-18T23:59:00Z"))
+          .map((slot) => slot.toISOString())).toEqual(["2027-07-13T07:00:00.000Z", "2027-07-17T07:00:00.000Z"]);
+        expect(slotsBetween(daily, "Europe/Berlin", new Date("2027-03-28T00:00:00Z"), new Date("2027-03-28T04:00:00Z"))
+          .map((slot) => slot.toISOString())).toEqual(["2027-03-28T01:00:00.000Z"]);
+        expect(slotsBetween(daily, "Europe/Berlin", new Date("2027-10-31T00:00:00Z"), new Date("2027-10-31T04:00:00Z"))
+          .map((slot) => slot.toISOString())).toEqual(["2027-10-31T00:30:00.000Z"]);
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    }
+  });
+
   it("keeps the local time and resolves gaps and overlaps", () => {
     const daily = { kind: "schedule" as const, rhythm: "daily" as const, times: ["02:30", "09:00"] };
     // Europe/Berlin springs forward on 2026-03-29 at 02:00 -> 03:00.

@@ -59,6 +59,31 @@ export function afterCommit(tx: DbTx, fn: () => void): boolean {
   return Boolean(hooks);
 }
 
+/**
+ * Isolates one part of a scoped transaction, including its commit hooks.
+ * PostgreSQL uses the innermost matching savepoint, so callers may nest it.
+ */
+export async function withSavepoint<T>(
+  tx: DbTx,
+  work: () => Promise<T>,
+  onFailure: (error: unknown) => T | Promise<T>,
+): Promise<T> {
+  const hooks = commitHooks.get(tx);
+  const hookCount = hooks?.length ?? 0;
+  await tx.$executeRaw`SAVEPOINT orbit_savepoint`;
+  let result: T;
+  try {
+    result = await work();
+  } catch (error) {
+    await tx.$executeRaw`ROLLBACK TO SAVEPOINT orbit_savepoint`;
+    await tx.$executeRaw`RELEASE SAVEPOINT orbit_savepoint`;
+    if (hooks) hooks.length = hookCount;
+    return onFailure(error);
+  }
+  await tx.$executeRaw`RELEASE SAVEPOINT orbit_savepoint`;
+  return result;
+}
+
 export async function scoped<T>(
   workspaceId: string,
   projectId: string,
