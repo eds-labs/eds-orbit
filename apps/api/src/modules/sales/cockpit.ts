@@ -107,26 +107,37 @@ async function draftTasks(
   }));
 }
 
-async function salesOwnersForOrders(tx: DbTx, s: Scope, ids: string[]) {
-  if (!ids.length) return new Map<string, string>();
-  const assignments = await tx.$queryRaw<{ id: string; employeeId: string }[]>`
-    SELECT sale.id, customer."assignedEmployeeUserId" AS "employeeId"
+async function stockOrderContext(tx: DbTx, s: Scope, ids: string[]) {
+  type OrderContext = {
+    id: string;
+    employeeId: string | null;
+    customerName: string | null;
+  };
+  if (!ids.length) return new Map<string, OrderContext>();
+  const orders = await tx.$queryRaw<OrderContext[]>`
+    SELECT sale.id, customer."assignedEmployeeUserId" AS "employeeId",
+           CASE
+             WHEN sale."releaseVersion" IS NOT NULL
+              AND jsonb_typeof(sale."releaseSnapshot" #> '{recipient,name}') = 'string'
+               THEN NULLIF(sale."releaseSnapshot" #>> '{recipient,name}', '')
+             WHEN jsonb_typeof(offer.snapshot #> '{recipient,name}') = 'string'
+               THEN NULLIF(offer.snapshot #>> '{recipient,name}', '')
+           END AS "customerName"
     FROM "FinanceSaleOrder" sale
     LEFT JOIN "FinanceSaleOffer" offer
       ON (offer."workspaceId", offer."projectId", offer.id) =
          (sale."workspaceId", sale."projectId", sale."offerId")
     LEFT JOIN (${offerCompanyLinkProjection(s)}) company
       ON company.id = COALESCE(sale."releaseCompanyId", offer."companyId")
-    JOIN "SalesCustomerProfile" customer
+    LEFT JOIN "SalesCustomerProfile" customer
       ON (customer."workspaceId", customer."projectId", customer."partnerId") =
          (sale."workspaceId", sale."projectId", COALESCE(sale."draftPartnerId", company."counterpartyId"))
       AND customer.active
     WHERE sale."workspaceId" = ${s.workspaceId}::uuid
       AND sale."projectId" = ${s.projectId}::uuid
       AND sale.id = ANY(${ids}::uuid[])
-      AND customer."assignedEmployeeUserId" IS NOT NULL
   `;
-  return new Map(assignments.map(({ id, employeeId }) => [id, employeeId]));
+  return new Map(orders.map((order) => [order.id, order]));
 }
 
 async function stockTasks(tx: DbTx, s: Scope, limit?: number) {
@@ -142,36 +153,38 @@ async function stockTasks(tx: DbTx, s: Scope, limit?: number) {
   );
   if (!projection) return null;
   const { rows, partial } = projection;
-  const owners = await salesOwnersForOrders(tx, s, [
-    ...new Set(
-      rows
-        .filter(({ cause }) => cause === "stock_shortage")
-        .map(({ orderId }) => orderId),
-    ),
+  const actionable = rows.filter(
+    ({ cause }) => cause !== "availability_unknown",
+  );
+  const orders = await stockOrderContext(tx, s, [
+    ...new Set(actionable.map(({ orderId }) => orderId)),
   ]);
-  const items = rows.flatMap<Candidate>((row) => {
+  const items = actionable.map<Candidate>((row) => {
     const available = row.cause === "stock_available";
-    if (row.cause === "availability_unknown") return [];
-    return [
-      {
-        id: `${available ? "delivery_available" : "stock_shortage"}:${row.orderId}:${row.lineId}`,
-        kind: available ? "delivery_available" : "order_clarification",
-        cause: row.cause,
-        team: available ? "warehouse" : "sales",
-        employeeId: available ? null : owners.get(row.orderId),
-        reference: row.orderReference,
-        subject: row.article,
-        dueOn: row.promisedOn,
-        quantity: {
-          value: available ? (row.available ?? row.need) : row.need,
-          unit: row.unit,
-        },
-        action:
-          row.action === "allocate"
-            ? { kind: "allocate", id: row.orderId, lineId: row.lineId }
-            : { kind: "order", id: row.orderId },
+    const context = orders.get(row.orderId);
+    return {
+      id: `${available ? "delivery_available" : "stock_shortage"}:${row.orderId}:${row.lineId}`,
+      kind: available ? "delivery_available" : "order_clarification",
+      cause: available ? "stock_available" : "stock_shortage",
+      team: available ? "warehouse" : "sales",
+      employeeId: available ? null : context?.employeeId,
+      reference: row.orderReference,
+      subject: row.article,
+      ...(context?.customerName && { customerName: context.customerName }),
+      dueOn: row.promisedOn,
+      quantity: {
+        value: available ? (row.available ?? row.need) : row.need,
+        unit: row.unit,
       },
-    ];
+      action:
+        row.action === "allocate"
+          ? { kind: "allocate", id: row.orderId, lineId: row.lineId }
+          : {
+              kind: "order",
+              id: row.orderId,
+              ...(!available && { lineId: row.lineId }),
+            },
+    };
   });
   return { items, partial };
 }
@@ -390,9 +403,12 @@ async function projectSalesCockpit(
     const person = employeeId ? (people.get(employeeId) ?? null) : null;
     if (
       search &&
-      ![candidate.reference, candidate.subject, person].some((value) =>
-        value?.toLowerCase().includes(search),
-      )
+      ![
+        candidate.reference,
+        candidate.subject,
+        candidate.customerName,
+        person,
+      ].some((value) => value?.toLowerCase().includes(search))
     )
       continue;
     counts[candidate.kind] = (counts[candidate.kind] ?? 0) + 1;

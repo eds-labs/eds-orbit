@@ -179087,6 +179087,8 @@ export interface operations {
                             priority: "urgent" | "high" | "normal";
                             reference: string;
                             subject: null | string;
+                            /** @description Frozen Sales customer name for a positional stock task. */
+                            customerName?: string;
                             owner: {
                                 /** @enum {string} */
                                 team: "sales" | "warehouse" | "finance";
@@ -179102,7 +179104,14 @@ export interface operations {
                                 lineId: string;
                             } | {
                                 /** @enum {string} */
-                                kind: "offer" | "order" | "finance_invoice" | "invoice_draft";
+                                kind: "order";
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                lineId?: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "offer" | "finance_invoice" | "invoice_draft";
                                 /** Format: uuid */
                                 id: string;
                             };
@@ -179138,6 +179147,8 @@ export interface operations {
                             priority: "urgent" | "high" | "normal";
                             reference: string;
                             subject: null | string;
+                            /** @description Frozen Sales customer name for a positional stock task. */
+                            customerName?: string;
                             owner: {
                                 /** @enum {string} */
                                 team: "sales" | "warehouse" | "finance";
@@ -179153,7 +179164,14 @@ export interface operations {
                                 lineId: string;
                             } | {
                                 /** @enum {string} */
-                                kind: "offer" | "order" | "finance_invoice" | "invoice_draft";
+                                kind: "order";
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                lineId?: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "offer" | "finance_invoice" | "invoice_draft";
                                 /** Format: uuid */
                                 id: string;
                             };

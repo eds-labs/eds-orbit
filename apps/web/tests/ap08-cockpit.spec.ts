@@ -29,6 +29,10 @@ const table = (page: Page) =>
   cockpit(page).getByRole("table", { name: "Sales tasks", exact: true });
 const deliveryMetric = (page: Page) =>
   cockpit(page).getByTestId("sales-cockpit-count-delivery_available");
+const openTasks = (page: Page, count: number) =>
+  cockpit(page).getByText(`${count} open ${count === 1 ? "task" : "tasks"}`, {
+    exact: true,
+  });
 
 function daysAhead(days: number) {
   return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
@@ -214,7 +218,24 @@ test("turns actual stock receipt into an exact native allocation and removes onl
       });
   }
   await page.setViewportSize({ width: 390, height: 844 });
+  const filteredResponse = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return (
+      url.pathname === api + "/cockpit" &&
+      url.searchParams.get("q") === q &&
+      url.searchParams.get("kind") === "delivery_available" &&
+      response.request().method() === "GET"
+    );
+  });
   await deliveryMetric(page).press("Enter");
+  const filtered = await body<SalesCockpit>(await filteredResponse);
+  expect(filtered.total).toBe(filtered.counts.delivery_available);
+  expect(filtered.items.map(({ id }) => id)).toEqual([allocation.id]);
+  await expect(deliveryMetric(page)).toHaveAttribute("aria-pressed", "true");
+  await expect(openTasks(page, filtered.total)).toBeVisible();
+  await expect(table(page).getByRole("row").filter({ hasText: q })).toHaveCount(
+    filtered.total,
+  );
   const action = table(page).getByRole("button", {
     name: "Preview allocation",
     exact: true,
@@ -245,13 +266,47 @@ test("turns actual stock receipt into an exact native allocation and removes onl
   await expect(
     dialog.getByText("Stock allocated.", { exact: true }),
   ).toBeVisible();
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(deliveryMetric(page)).toHaveAttribute("aria-pressed", "true");
   await expect(deliveryMetric(page)).toContainText("0");
+  await expect(openTasks(page, 0)).toBeVisible();
+  await expect(table(page).getByRole("row").filter({ hasText: q })).toHaveCount(
+    0,
+  );
+  await deliveryMetric(page).click();
+  await expect(deliveryMetric(page)).toHaveAttribute("aria-pressed", "false");
+  await expect(openTasks(page, 1)).toBeVisible();
+  await expect(table(page).getByRole("row").filter({ hasText: q })).toHaveCount(
+    1,
+  );
   const remaining = await tasks(page, { q });
   expect(remaining.items.map(({ id }) => id)).toEqual([other.id]);
   const reserved = await body<SalesOrderReservations>(
     await page.request.get(source.path + "/reservations"),
   );
   expect(reserved.lines.map(({ bound }) => bound)).toEqual([2, 0]);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const shortage = table(page).getByRole("link", {
+    name: "Review shortage",
+    exact: true,
+  });
+  const shortageLine = order.lines[1].id;
+  await shortage.press("Enter");
+  await expect(page.getByTestId("sales-order-procurement")).toBeVisible();
+  const procurement = new URL(page.url());
+  expect(procurement.pathname).toBe(sales + "/record");
+  expect(procurement.searchParams.get("id")).toBe(order.id);
+  expect(procurement.searchParams.get("procurementLine")).toBe(shortageLine);
+  if (process.env.E2E_AP08_PROCUREMENT === "1") {
+    await expect(
+      page.locator(`[data-procurement-line="${shortageLine}"]`),
+    ).toHaveAttribute("aria-current", "true");
+  } else {
+    await expect(page.getByTestId("sales-order-procurement")).toContainText(
+      "Purchasing is unavailable in this project.",
+    );
+  }
 
   const delivery = await body<{ id: string; externalKey: string }>(
     await mutate(page, source.path + "/deliver", {
@@ -491,6 +546,167 @@ test("protects the open Finance task, counts and exact invoice link and closes i
   ).toBe(400);
 });
 
+test("switches the cockpit to the current project and hides unavailable module counts", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { api, customerId, sales } = fixture();
+  const { draftProjectId, draftCustomer } = JSON.parse(
+    readFileSync(SEED, "utf8"),
+  ) as {
+    draftProjectId: string;
+    draftCustomer: { id: string };
+  };
+  const draftApi = `/api/projects/${draftProjectId}/finance/sales`;
+  async function createDraft(path: string, customer: string) {
+    const draft = await body<{ id: string }>(
+      await mutate(page, path + "/order-drafts", {
+        id: randomUUID(),
+        customerId: customer,
+        currency: "EUR",
+        address: {
+          street: "Synthetic Project Lane",
+          postalCode: "10115",
+          city: "Berlin",
+          countryCode: "DE",
+        },
+        lines: [
+          {
+            id: randomUUID(),
+            description: "Synthetic project task",
+            quantity: 1,
+            unit: "hour",
+            unitNet: "30.00",
+            taxBasisPoints: 1900,
+          },
+        ],
+      }),
+    );
+    const record = await body<{ reference: string }>(
+      await page.request.get(`${path}/records/order/${draft.id}`),
+    );
+    return { id: draft.id, externalKey: record.reference };
+  }
+
+  const original = await createDraft(api, customerId);
+  const other = await createDraft(draftApi, draftCustomer.id);
+  await page.goto(sales);
+  await filterSearch(page, original.externalKey);
+  await expect(openTasks(page, 1)).toBeVisible();
+  await expect(table(page)).toContainText(original.externalKey);
+  await expect(deliveryMetric(page)).toBeVisible();
+
+  await page
+    .getByRole("combobox", { name: "Project", exact: true })
+    .first()
+    .selectOption(draftProjectId);
+  await expect(page).toHaveURL(new RegExp(`/p/${draftProjectId}/`, "u"));
+  const otherSales = `/p/${draftProjectId}/sales`;
+  if (new URL(page.url()).pathname !== otherSales) await page.goto(otherSales);
+
+  await expect(
+    cockpit(page).getByRole("searchbox", { name: "Search tasks", exact: true }),
+  ).toHaveValue("");
+  await expect(table(page)).toContainText(other.externalKey);
+  await expect(table(page)).not.toContainText(original.externalKey);
+  const otherCockpit = await body<SalesCockpit>(
+    await page.request.get(draftApi + "/cockpit"),
+  );
+  expect(otherCockpit.counts).not.toHaveProperty("delivery_available");
+  expect(otherCockpit.counts).not.toHaveProperty("billing_open");
+  await expect(deliveryMetric(page)).toHaveCount(0);
+  await expect(
+    cockpit(page).getByTestId("sales-cockpit-count-billing_open"),
+  ).toHaveCount(0);
+
+  const draftLink = table(page)
+    .getByRole("row")
+    .filter({ hasText: other.externalKey })
+    .getByRole("link", { name: "Open order", exact: true });
+  const href = await draftLink.getAttribute("href");
+  const url = new URL(href ?? "", page.url());
+  expect(url.pathname).toBe(otherSales + "/record");
+  expect(url.searchParams.get("id")).toBe(other.id);
+  expect(url.searchParams.get("mode")).toBe("draft");
+});
+
+test("rebuilds the cockpit scope when entering a project in another organization", async ({
+  page,
+}) => {
+  test.skip(
+    mode !== "studio",
+    "the additional organization uses the internal test entitlement",
+  );
+  await signIn(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { sales } = fixture();
+  const { email, workspaceId } = JSON.parse(readFileSync(SEED, "utf8")) as {
+    email: string;
+    workspaceId: string;
+  };
+  expect(email).toMatch(/@example\.invalid$/u);
+  const source = await stockDemand(page);
+  const ownTask = (
+    await tasks(page, { kind: "order_clarification" })
+  ).items.find(({ action }) => action.id === source.draft.id);
+  expect(ownTask?.reference).toBeTruthy();
+
+  const newOrganization = await mutate(page, "/api/admin/organizations", {
+    name: "Synthetic cockpit scope",
+    ownerEmail: email,
+  });
+  expect(newOrganization.status(), await newOrganization.text()).toBe(201);
+  const { id: otherWorkspace } = (await newOrganization.json()) as {
+    id: string;
+  };
+  expect(otherWorkspace).not.toBe(workspaceId);
+  await body(
+    await mutate(
+      page,
+      `/api/organizations/${otherWorkspace}/modules/sales`,
+      {
+        enabled: true,
+      },
+      "PUT",
+    ),
+  );
+  const newProject = await mutate(page, "/api/projects", {
+    name: "Synthetic Sales scope",
+    workspaceId: otherWorkspace,
+    language: "en",
+  });
+  expect(newProject.status(), await newProject.text()).toBe(201);
+  const project = (await newProject.json()) as {
+    id: string;
+    workspaceId: string;
+  };
+  expect(project.workspaceId).toBe(otherWorkspace);
+  await body(
+    await mutate(
+      page,
+      `/api/projects/${project.id}/modules/sales`,
+      {
+        enabled: true,
+      },
+      "PUT",
+    ),
+  );
+
+  await page.goto(sales);
+  await filterSearch(page, ownTask!.reference);
+  await expect(openTasks(page, 1)).toBeVisible();
+  await page.goto(`/p/${project.id}/sales`);
+  await expect(
+    cockpit(page).getByRole("searchbox", { name: "Search tasks", exact: true }),
+  ).toHaveValue("");
+  await expect(openTasks(page, 0)).toBeVisible();
+  await expect(table(page)).not.toContainText(ownTask!.reference);
+  await page.goBack();
+  expect(new URL(page.url()).pathname).toBe(sales);
+  await expect(table(page)).toContainText(ownTask!.reference);
+});
+
 test("keeps its native tasks with a published layout, profile and restored Studio standard", async ({
   page,
 }) => {
@@ -549,7 +765,7 @@ test("keeps its native tasks with a published layout, profile and restored Studi
     else await expect(column).toHaveCount(0);
     await expect(
       table(page)
-        .getByRole("link", { name: "Open order", exact: true })
+        .getByRole("link", { name: "Review shortage", exact: true })
         .first(),
     ).toBeVisible();
   }
@@ -595,4 +811,15 @@ test("keeps its native tasks with a published layout, profile and restored Studi
     );
   }
   await check(true);
+  const settings = cockpit(page).getByText("Table settings", { exact: true });
+  const editLayout = cockpit(page).getByRole("link", {
+    name: "Edit table layout",
+    exact: true,
+  });
+  await expect(editLayout).toBeHidden();
+  await settings.press("Enter");
+  await expect(editLayout).toBeVisible();
+  expect(
+    new URL((await editLayout.getAttribute("href"))!, page.url()).pathname,
+  ).toBe(designer);
 });

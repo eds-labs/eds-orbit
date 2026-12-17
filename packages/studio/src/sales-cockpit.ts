@@ -32,17 +32,17 @@ export const salesCockpitColumns = [
 export type SalesCockpitColumn = (typeof salesCockpitColumns)[number];
 
 const metadata = {
-  priority: [text("Priorität", "Priority"), "status", "High", 104],
-  reference: [text("Vorgang", "Record"), "reference", "AU-2026-1042", 176],
+  priority: [text("Priorität", "Priority"), "status", "High", 82],
+  reference: [text("Vorgang", "Record"), "reference", "AU-2026-1042", 172],
   kind: [text("Aufgabe", "Task"), "text", "Stock available", 172],
-  cause: [text("Ursache", "Reason"), "multiline", "Parts in stock", 220],
-  owner: [text("Zuständigkeit", "Responsible"), "user", "Alex Sample", 144],
-  due: [text("Termin", "Due date"), "date", "2026-12-14", 118],
+  cause: [text("Ursache", "Reason"), "multiline", "Parts in stock", 178],
+  owner: [text("Zuständigkeit", "Responsible"), "user", "Alex Sample", 106],
+  due: [text("Termin", "Due date"), "date", "2026-12-14", 99],
   action: [
     text("Nächste Aktion", "Next action"),
     "actions",
     "Open allocation",
-    164,
+    142,
   ],
 } satisfies Record<
   SalesCockpitColumn,
@@ -65,7 +65,7 @@ const columns: StudioTableColumn[] = salesCockpitColumns.map(
       minWidth: 80,
       maxWidth: 600,
       defaultPosition,
-      defaultVisible: true,
+      defaultVisible: id !== "kind",
       protected: id === "reference" || id === "action",
       sortable: salesCockpitSorts.some((sort) => sort === id),
       filterable: id === "reference" || id === "kind" || id === "owner",
@@ -102,7 +102,7 @@ const filters: readonly StudioTableFilter[] = [
     dataType: "enum",
     values: salesCockpitKinds,
     operators: ["equals"],
-    standardVisible: true,
+    standardVisible: false,
   },
   {
     id: "team",
@@ -112,7 +112,7 @@ const filters: readonly StudioTableFilter[] = [
     dataType: "enum",
     values: salesCockpitTeams,
     operators: ["equals"],
-    standardVisible: true,
+    standardVisible: false,
   },
 ];
 

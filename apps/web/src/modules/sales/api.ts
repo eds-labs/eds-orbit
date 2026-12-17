@@ -4,6 +4,21 @@ export const financePath = (projectId: string) =>
 export const salesOrdersResume = "resumeOrders";
 export const salesBacklogResume = "resumeBacklog";
 
+export function orderProcurementHref(
+  recordHref: string,
+  orderId: string,
+  lineId: string,
+  resumeBacklog = false,
+) {
+  const params = new URLSearchParams({
+    kind: "order",
+    id: orderId,
+    procurementLine: lineId,
+  });
+  if (resumeBacklog) params.set(salesBacklogResume, "1");
+  return `${recordHref}?${params}`;
+}
+
 export function orderDraftHref(
   recordHref: string,
   mode: "create" | "edit",

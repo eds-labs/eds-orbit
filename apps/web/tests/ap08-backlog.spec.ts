@@ -180,6 +180,36 @@ test("shares backlog demand between groups and allocates only stock actually rec
     page.getByRole("searchbox", { name: "Search backlog" }),
   ).toHaveValue(variant);
 
+  const line = second.lines[0].id;
+  const backlogItem = before.items.find(({ lineId }) => lineId === line);
+  if (!backlogItem) throw new Error("Missing the second order's backlog item");
+  const procurement = table.getByRole("link", {
+    name: `Review purchasing for ${second.externalKey} · ${backlogItem.article}`,
+    exact: true,
+  });
+  await expect(procurement).toHaveAttribute(
+    "href",
+    `${root}/record?kind=order&id=${second.id}&procurementLine=${line}&resumeBacklog=1`,
+  );
+  await procurement.press("Enter");
+  await expect(page.getByTestId("sales-order-procurement")).toBeVisible();
+  expect(new URL(page.url()).searchParams.get("procurementLine")).toBe(line);
+  if (process.env.E2E_AP08_PROCUREMENT === "1") {
+    await expect(
+      page.locator(`[data-procurement-line="${line}"]`),
+    ).toHaveAttribute("aria-current", "true");
+  } else {
+    await expect(page.getByTestId("sales-order-procurement")).toContainText(
+      "Purchasing is unavailable in this project.",
+    );
+  }
+  await page
+    .getByRole("link", { name: "Back to backlog", exact: true })
+    .click();
+  await expect(
+    page.getByRole("searchbox", { name: "Search backlog" }),
+  ).toHaveValue(variant);
+
   if (mode === "native" || mode === "unlicensed") {
     const path = `${api}/studio/tables/${salesBacklogTable.id}`;
     expect([403, 404]).toContain((await page.request.get(path)).status());

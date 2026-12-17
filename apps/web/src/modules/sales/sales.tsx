@@ -321,7 +321,7 @@ export function SalesView() {
         title={
           operations
             ? L("Belegbearbeitung", "Sales operations")
-            : L("Verkauf", "Sales")
+            : L("Verkaufscockpit", "Sales cockpit")
         }
         description=""
       />
