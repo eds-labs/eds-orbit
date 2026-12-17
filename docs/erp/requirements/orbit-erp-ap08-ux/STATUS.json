@@ -3,7 +3,7 @@
   "package": "orbit-erp-ap08-ux",
   "baseline_sha": "b1bf1fe28a84e0dad4959a1dbc17744670ea2475",
   "current_task": null,
-  "next_task": "AP08-UX.16",
+  "next_task": null,
   "tasks": [
     {
       "id": "AP08-UX.01",
@@ -157,12 +157,12 @@
     },
     {
       "id": "AP08-UX.16",
-      "status": "TODO",
-      "start_head": null,
-      "implementation_commit": null,
+      "status": "DONE",
+      "start_head": "76c757a88c90f35868e9ee071e1624c36e46bad1",
+      "implementation_commit": "5bcab0e703f9aa98b2f479c74c27eaec3ee01422",
       "evidence_file": "evidence/AP08-UX.16.md",
-      "completed_at": null,
-      "delivery": null,
+      "completed_at": "2026-12-17T22:16:26+01:00",
+      "delivery": "local",
       "blocker": null
     }
   ]

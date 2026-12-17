@@ -26,6 +26,16 @@ real-role isolation, restart, bounded load and backup/restore acceptance passed.
 Stale refresh deadlines warn without stopping capture; explicit synchronized suspension
 blocks it. AP02–AP04 follow. Nothing is deployed, live-enabled or switched from Matomo.
 
+## AP08-UX.16 Sales workflow acceptance (local)
+
+The integrated Sales UX check exercises scoped order intake, long position
+lists, list-to-draft navigation, offer conversion, fulfilment, invoice and
+Finance settlement, service billing, concurrent drafts and Studio fallback.
+The local [acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.16.md)
+lists the persisted results, interaction comparison and visual evidence.
+Warehouse and external Commerce dependencies retain their separate ownership
+and acceptance.
+
 ## AP08-UX.15 shared offer and order editing (local)
 
 The Offers list opens the current writable draft directly. The shared Sales

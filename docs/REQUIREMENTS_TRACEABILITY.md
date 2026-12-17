@@ -1,5 +1,13 @@
 # Requirements traceability
 
+## AP08-UX.16 Sales workflow acceptance (local)
+
+| Requirement | Implementation and verification |
+| --- | --- |
+| SAL-001, SAL-002, UX-003, UX-005 and UX-007 | Browser checks for article and customer intake, 20/50 positions, direct opening of writable orders and restoration of list context in the tested workflow. The same synthetic data is used for the interaction and viewport comparison. |
+| SAL-003–006, SAL-008–010, SAL-014, UX-014, ARC-006 and ARC-011 | Journey checks for Offer and Order identity, explicit release, stock and financial actions, quantities, persisted source references, service proof and frozen commercial values. The settlement case records one full payment. |
+| UX-015, UX-022, ARC-003 and ARC-005 | Two draft contexts, version conflicts, scoped permissions, module boundaries and the Studio standard, custom and fallback paths. See the [Studio coverage](erp/requirements/orbit-erp-ap08-ux/studio-ap08-ux.16-coverage.json) and [acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.16.md). |
+
 ## AP08-UX.15 shared offer and order editing (local)
 
 | Requirement | Implementation and verification |
