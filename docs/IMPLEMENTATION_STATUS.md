@@ -1,5 +1,16 @@
 # Implementation status
 
+## AP08-UX.06 Sales follow-up documents (2026-12-17, local)
+
+Sales delivery and invoice assistants start from eligible source quantities.
+Compact reviews leave the underlying positions available by disclosure.
+Existing confirmation and retry controls lead to the verified delivery
+note or invoice. The order document flow and source list link to the
+actual related Sales and authorized Finance records.
+
+See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.06.md)
+and [Studio coverage](erp/requirements/orbit-erp-ap08-ux/studio-ap08-ux.06-coverage.json).
+
 ## AP08-UX.05 Sales quick workspaces (2026-12-17, local)
 
 Sales offers, orders, delivery notes and invoices share a resizable quick pane
