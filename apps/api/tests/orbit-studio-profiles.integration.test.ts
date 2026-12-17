@@ -8,6 +8,11 @@ import {
   salesOrderQuickStudioView,
   salesOrderStudioComponentIds,
 } from "../../../packages/studio/src/sales-order-record.ts";
+import { salesBacklogTable } from "../../../packages/studio/src/sales-backlog.ts";
+import { salesCockpitTable } from "../../../packages/studio/src/sales-cockpit.ts";
+import { salesDeliveryListTable } from "../../../packages/studio/src/sales-deliveries.ts";
+import { salesInvoiceListTable } from "../../../packages/studio/src/sales-invoices.ts";
+import { salesOfferListTable } from "../../../packages/studio/src/sales-offer-list.ts";
 import { articleListTable } from "../../../packages/studio/src/table-references.ts";
 import {
   studioProfileDocumentSchema,
@@ -254,7 +259,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         profiles: [],
         references: [
           { key: "sales", label: { en: "Orders · Sales" } },
-          { key: "warehouse", label: { en: "Orders · Warehouse and shipping" } },
+          {
+            key: "warehouse",
+            label: { en: "Orders · Warehouse and shipping" },
+          },
           { key: "accounting", label: { en: "Orders · Accounting" } },
         ],
       });
@@ -269,7 +277,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       const sales = await response(create("sales"));
       const warehouse = await response(create("warehouse"));
       const accounting = await response(create("accounting"));
-      for (const draft of [sales, warehouse, accounting]) {
+      for (const [draft, related] of [
+        [sales, [salesOfferListTable, salesCockpitTable]],
+        [warehouse, [salesBacklogTable, salesDeliveryListTable]],
+        [accounting, [salesInvoiceListTable, salesDeliveryListTable]],
+      ] as const) {
         expect(draft).toMatchObject({
           origin: "project",
           revision: 1,
@@ -283,6 +295,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
                 { viewKey: salesOrderListTable.viewKey, kind: "table" },
                 { viewKey: salesOrderQuickStudioView.key, kind: "form" },
                 { viewKey: salesOrderDetailStudioView.key, kind: "form" },
+                ...related.map(({ viewKey }) => ({ viewKey, kind: "table" })),
               ],
             },
           },
@@ -329,7 +342,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         profile: { level: "standard" },
       });
 
-      const setEnabled = (moduleId: "sales" | "finance", enabled: boolean) =>
+      const setEnabled = (
+        moduleId: "sales" | "finance" | "inventory",
+        enabled: boolean,
+      ) =>
         scoped(current.workspaceId, current.id, (tx) =>
           tx.projectModule.updateMany({
             where: {
@@ -340,12 +356,27 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             data: { enabled },
           }),
         );
+      await setEnabled("inventory", false);
+      const stockLimited = await response(
+        create("warehouse", current, "manager"),
+      );
+      expect(stockLimited.draft.document.views.slice(3)).toMatchObject([
+        { viewKey: salesDeliveryListTable.viewKey, kind: "table" },
+      ]);
+      await setEnabled("inventory", true);
+
       await setEnabled("finance", false);
-      expect(await response(read(current, "manager"))).toHaveProperty("references");
+      expect(await response(read(current, "manager"))).toHaveProperty(
+        "references",
+      );
       const limited = await response(create("accounting", current, "manager"));
       expect(limited.draft.document.name).toBe("Aufträge · Buchhaltung");
-      expect(limited.draft.document.views).toHaveLength(3);
-      expect(JSON.stringify(limited.draft.document)).not.toContain("paymentStatus");
+      expect(limited.draft.document.views.slice(3)).toMatchObject([
+        { viewKey: salesDeliveryListTable.viewKey, kind: "table" },
+      ]);
+      expect(JSON.stringify(limited.draft.document)).not.toContain(
+        "paymentStatus",
+      );
       expect(JSON.stringify(limited.draft.document)).not.toContain(
         salesOrderStudioComponentIds.payments,
       );
@@ -392,9 +423,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           },
         }),
       );
-      await response(publication(current, accounting.id, financeAssigned.revision));
+      await response(
+        publication(current, accounting.id, financeAssigned.revision),
+      );
       const selected = await response(tableActive(current, "editor"));
-      expect(selected.profile).toMatchObject({ level: "user", profileId: accounting.id });
+      expect(selected.profile).toMatchObject({
+        level: "user",
+        profileId: accounting.id,
+      });
       expect(selected.definition.columns).not.toContainEqual(
         expect.objectContaining({ id: "paymentStatus" }),
       );

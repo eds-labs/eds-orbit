@@ -26,6 +26,11 @@ import {
   supplierStandardLayout,
 } from "./purchasing-supplier.ts";
 import type { StudioLayout, StudioNode } from "./layout.ts";
+import { salesBacklogTable } from "./sales-backlog.ts";
+import { salesCockpitTable } from "./sales-cockpit.ts";
+import { salesDeliveryListTable } from "./sales-deliveries.ts";
+import { salesInvoiceListTable } from "./sales-invoices.ts";
+import { salesOfferListTable } from "./sales-offer-list.ts";
 import { salesOrderListTable } from "./sales-order-list.ts";
 import {
   salesOrderDetailStandardLayout,
@@ -141,6 +146,77 @@ const orders = {
   },
 } as const;
 
+const deliveryReference = {
+  definition: salesDeliveryListTable,
+  columns: ["reference", "orderReference", "deliveredOn", "kind"],
+};
+
+type RelatedReferenceTable = {
+  definition: StudioTableDefinition;
+  columns: readonly string[];
+  source?: { module: string; permission: string };
+};
+
+const relatedReferenceTables = {
+  sales: [
+    {
+      definition: salesOfferListTable,
+      columns: [
+        "reference",
+        "customerName",
+        "status",
+        "validThrough",
+        "revision",
+        "updatedAt",
+      ],
+    },
+    {
+      definition: salesCockpitTable,
+      columns: ["priority", "reference", "cause", "due", "owner", "action"],
+    },
+  ],
+  warehouse: [
+    {
+      definition: salesBacklogTable,
+      columns: [
+        "order",
+        "article",
+        "need",
+        "available",
+        "promisedOn",
+        "cause",
+        "action",
+      ],
+      source: { module: "inventory", permission: "inventory.read" },
+    },
+    deliveryReference,
+  ],
+  accounting: [
+    {
+      definition: salesInvoiceListTable,
+      columns: [
+        "reference",
+        "customerName",
+        "documentStatus",
+        "issuedOn",
+        "total",
+        "sourceStatus",
+      ],
+      source: { module: "finance", permission: "finance.read" },
+    },
+    deliveryReference,
+  ],
+} satisfies Record<
+  SalesOrderReferenceProfile,
+  readonly RelatedReferenceTable[]
+>;
+
+export function salesOrderRelatedReferenceTables(
+  key: SalesOrderReferenceProfile,
+): readonly RelatedReferenceTable[] {
+  return relatedReferenceTables[key];
+}
+
 export const salesOrderReferenceOptions = salesOrderReferenceKeys.map(
   (key) => ({
     key,
@@ -252,17 +328,45 @@ function salesOrderReferenceViews(
   ];
 }
 
-/** The admin entry uses the current project/actor's projected Orders table. */
+function salesRelatedReferenceViews(
+  key: SalesOrderReferenceProfile,
+  authorizedTables: readonly StudioTableDefinition[],
+): StudioProfileView[] {
+  const available = new Map(
+    authorizedTables.map((table) => [table.viewKey, table]),
+  );
+  return salesOrderRelatedReferenceTables(key).flatMap(
+    ({ definition, columns }) => {
+      const table = available.get(definition.viewKey);
+      return table
+        ? [
+            {
+              viewKey: table.viewKey,
+              kind: "table" as const,
+              source: "configuration" as const,
+              configuration: arrangeColumns(table, columns),
+            },
+          ]
+        : [];
+    },
+  );
+}
+
+/** The admin entry uses the current project/actor's projected Sales tables. */
 export function salesOrderReferenceProfile(
   key: SalesOrderReferenceProfile,
   locale: "de" | "en",
   authorizedTable: StudioTableDefinition,
   name: string = orders[key].label[locale],
+  relatedTables: readonly StudioTableDefinition[] = [],
 ): StudioProfileDocument {
   return studioProfileDocumentSchema.parse({
     schemaVersion: 1,
     name,
-    views: salesOrderReferenceViews(key, locale, authorizedTable),
+    views: [
+      ...salesOrderReferenceViews(key, locale, authorizedTable),
+      ...salesRelatedReferenceViews(key, relatedTables),
+    ],
   });
 }
 

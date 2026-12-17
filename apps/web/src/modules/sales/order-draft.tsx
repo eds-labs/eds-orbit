@@ -1057,7 +1057,7 @@ function OrderDraftEditor({
           returnTo={query ? `${pathname}?${query}` : pathname}
           active={studio.active}
         />
-        {features?.studioSalesWorkspaces === true && (
+        {!quick && studio.active && (
           <StudioProfilePicker projectId={project.id} locale={locale} />
         )}
         {quick && <MasterDetailControls />}

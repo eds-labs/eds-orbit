@@ -54,6 +54,20 @@ describe("AP08.08 Studio Offers workspace", () => {
     expect(table.columns.map(({ id }) => id)).toEqual([
       ...salesOfferListColumns,
     ]);
+    expect(table.standardLayout.columns.map(({ id }) => id)).toEqual([
+      "reference",
+      "customerName",
+      "status",
+      "validThrough",
+      "revision",
+      "updatedAt",
+    ]);
+    expect(
+      table.standardLayout.columns.reduce(
+        (total, { width }) => total + width,
+        0,
+      ),
+    ).toBeLessThanOrEqual(820);
     expect(table.columns.find(({ id }) => id === "reference")).toMatchObject({
       protected: true,
       sortable: true,

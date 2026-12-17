@@ -345,26 +345,44 @@ test("renders selectable project profiles from all three Orders starters and res
   await page.setViewportSize({ width: 1536, height: 960 });
   await signIn(page);
   const profiles = `${api}/studio/profiles`;
+  await write(page, `${api}/modules/inventory`, "PUT", { enabled: true });
   const starts = [
     {
       key: "sales",
       name: "Orders · Sales",
       columnName: "Release source",
       section: "Overview",
+      additionalViews: ["sales.offer.list", "sales.cockpit.list"],
+      related: { list: "offers", table: "sales.offers" },
     },
     {
       key: "warehouse",
       name: "Orders · Warehouse and shipping",
       columnName: "Delivery",
       section: "Line items",
+      additionalViews: ["sales.backlog.list", "sales.delivery.list"],
+      related: { list: "deliveries", table: "sales.delivery-notes" },
     },
     {
       key: "accounting",
       name: "Orders · Accounting",
       columnName: "Invoice",
       section: "Documents",
+      additionalViews: ["sales.invoice.list", "sales.delivery.list"],
+      related: { list: "invoices", table: "sales.invoices" },
     },
   ] as const;
+  const orderPath = `${api}/finance/sales/records/order/${orderRecord.id}`;
+  const orderBefore = await read(page, orderPath);
+  const businessWrites: string[] = [];
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (
+      request.method() !== "GET" &&
+      pathname.startsWith(`${api}/finance/sales/`)
+    )
+      businessWrites.push(pathname);
+  });
   const records = [];
   for (const reference of starts) {
     await page.goto(`${root}/studio/profiles`);
@@ -398,7 +416,14 @@ test("renders selectable project profiles from all three Orders starters and res
     });
     expect(
       saved.draft.document.views.map(({ viewKey }) => viewKey).sort(),
-    ).toEqual(["sales.order.detail", "sales.order.list", "sales.order.quick"]);
+    ).toEqual(
+      [
+        "sales.order.detail",
+        "sales.order.list",
+        "sales.order.quick",
+        ...reference.additionalViews,
+      ].sort(),
+    );
     await page
       .getByRole("checkbox", {
         name: "Offer for personal profile selection",
@@ -469,6 +494,24 @@ test("renders selectable project profiles from all three Orders starters and res
       .getByRole("link", { name: "Back to orders", exact: true })
       .click();
     await expect(orderButton(page, orderRecord.number)).toBeFocused();
+
+    await page.goto(`${root}/sales/${reference.related.list}`);
+    await expect(
+      page.getByTestId(`sales-${reference.related.list}-table`),
+    ).toBeVisible();
+    expect(
+      await read(
+        page,
+        `${api}/studio/tables/${reference.related.table}/active`,
+      ),
+    ).toMatchObject({ profile: { level: "choice", profileId: reference.id } });
+    await page.screenshot({
+      path: testInfo.outputPath(
+        `${reference.key}-profile-${reference.related.list}.png`,
+      ),
+      animations: "disabled",
+    });
+    await page.goto(orders);
   }
   await selectProfile("");
   await expect(column(page, "Availability")).toBeVisible();
@@ -478,6 +521,8 @@ test("renders selectable project profiles from all three Orders starters and res
     source: "standard",
     profile: { level: "standard" },
   });
+  expect(await read(page, orderPath)).toEqual(orderBefore);
+  expect(businessWrites).toEqual([]);
   for (const { id } of records) {
     const { revision } = await read<{ revision: number }>(
       page,

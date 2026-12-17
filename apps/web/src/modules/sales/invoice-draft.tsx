@@ -1173,7 +1173,7 @@ function InvoiceDraftEditor({
               returnTo={activeHref}
               active={studio.active}
             />
-            {studio.active && (
+            {!quick && studio.active && (
               <StudioProfilePicker projectId={project.id} locale={locale} />
             )}
           </>

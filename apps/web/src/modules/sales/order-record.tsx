@@ -52,6 +52,7 @@ import {
   type StudioAccess,
 } from "@/platform/studio/layout-navigation";
 import { StudioLayoutRuntime } from "@/platform/studio/layout-runtime";
+import { StudioProfilePicker } from "@/platform/studio/profile-runtime";
 import { AppLink } from "@/platform/ui/app-link";
 import { CustomerSalesDocumentLink } from "@/platform/ui/partner-sales-navigation";
 import { CustomerReplacementList } from "@/platform/ui/customer-replacement-list";
@@ -1397,13 +1398,18 @@ function OrderLayout({
           },
         ]}
         studio={
-          <ErpStudioLayoutTools
-            projectId={project.id}
-            locale={locale}
-            viewKey={view.key}
-            returnTo={recordReturnTo}
-            active={studio.active}
-          />
+          <>
+            <ErpStudioLayoutTools
+              projectId={project.id}
+              locale={locale}
+              viewKey={view.key}
+              returnTo={recordReturnTo}
+              active={studio.active}
+            />
+            {detail && studio.active && (
+              <StudioProfilePicker projectId={project.id} locale={locale} />
+            )}
+          </>
         }
       />
       {detail ? (

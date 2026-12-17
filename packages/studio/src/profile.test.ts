@@ -10,6 +10,11 @@ import {
   salesOrderReferenceProfile,
   studioReferenceProfile,
 } from "./profile-references.ts";
+import { salesBacklogTable } from "./sales-backlog.ts";
+import { salesCockpitTable } from "./sales-cockpit.ts";
+import { salesDeliveryListTable } from "./sales-deliveries.ts";
+import { salesInvoiceListTable } from "./sales-invoices.ts";
+import { salesOfferListTable } from "./sales-offer-list.ts";
 import { salesOrderListTable } from "./sales-order-list.ts";
 import {
   salesOrderDetailStudioView,
@@ -289,6 +294,98 @@ describe("Studio profile contracts", () => {
         }
       }
     }
+  });
+
+  it("adds only the authorized role-related Sales tables in reference priority", () => {
+    const related = [
+      salesOfferListTable,
+      salesCockpitTable,
+      salesBacklogTable,
+      salesDeliveryListTable,
+      salesInvoiceListTable,
+    ];
+    const expected = {
+      sales: [
+        [
+          salesOfferListTable,
+          ["reference", "customerName", "status", "validThrough"],
+        ],
+        [salesCockpitTable, ["priority", "reference", "cause", "due"]],
+      ],
+      warehouse: [
+        [salesBacklogTable, ["order", "article", "need", "available"]],
+        [
+          salesDeliveryListTable,
+          ["reference", "orderReference", "deliveredOn", "kind"],
+        ],
+      ],
+      accounting: [
+        [
+          salesInvoiceListTable,
+          ["reference", "customerName", "documentStatus", "issuedOn"],
+        ],
+        [
+          salesDeliveryListTable,
+          ["reference", "orderReference", "deliveredOn", "kind"],
+        ],
+      ],
+    } as const;
+
+    for (const role of salesOrderReferenceKeys) {
+      const legacy = salesOrderReferenceProfile(
+        role,
+        "en",
+        salesOrderListTable,
+      );
+      const expanded = salesOrderReferenceProfile(
+        role,
+        "en",
+        salesOrderListTable,
+        undefined,
+        related,
+      );
+      expect(expanded.views.slice(0, 3)).toEqual(legacy.views);
+      expect(expanded.views.slice(3).map(({ viewKey }) => viewKey)).toEqual(
+        expected[role].map(([table]) => table.viewKey),
+      );
+      expect(expanded).toMatchObject({
+        defaultForProject: false,
+        selectable: false,
+        assignments: { userIds: [], roles: [] },
+      });
+      for (const [table, columns] of expected[role]) {
+        const view = expanded.views.find(
+          ({ viewKey }) => viewKey === table.viewKey,
+        );
+        if (view?.kind !== "table" || view.source !== "configuration")
+          throw new Error("Missing role-related table");
+        const result = validateStudioTableLayout(
+          table,
+          view.configuration,
+          "publish",
+        );
+        if (!result.ok) throw new Error(JSON.stringify(result.issues));
+        expect(
+          result.layout.columns
+            .filter(({ visible }) => visible)
+            .slice(0, 4)
+            .map(({ id }) => id),
+        ).toEqual(columns);
+        expect(result.layout.filters).toEqual(table.standardLayout.filters);
+        expect(result.layout.sorting).toEqual(table.standardLayout.sorting);
+      }
+    }
+
+    const limited = salesOrderReferenceProfile(
+      "accounting",
+      "en",
+      salesOrderListTable,
+      undefined,
+      [salesDeliveryListTable],
+    );
+    expect(limited.views.slice(3).map(({ viewKey }) => viewKey)).toEqual([
+      salesDeliveryListTable.viewKey,
+    ]);
   });
 
   it("omits Finance from the Accounting starter when unavailable to its author", () => {

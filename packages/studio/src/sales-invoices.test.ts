@@ -32,6 +32,25 @@ describe("Sales invoice Studio views", () => {
     ({ view, standard, type }) => {
       expect(view.layoutTypes).toEqual([type]);
       expect(view.standardLayout).toEqual(standard("en"));
+      const entries = [...walkStudioNodes(view.standardLayout.nodes)]
+        .map(({ node }) => node)
+        .filter((node) => node.kind === "navItem" || node.kind === "tab");
+      expect(entries.map(({ id }) => id)).toEqual([
+        "overview",
+        "positions",
+        "allocations",
+      ]);
+      if (type === "tree") {
+        expect(entries).toMatchObject([
+          { icon: "overview", isDefault: true },
+          { icon: "details" },
+          { icon: "documents" },
+        ]);
+      } else {
+        expect(
+          entries.find((node) => "isDefault" in node && node.isDefault)?.id,
+        ).toBe("allocations");
+      }
       for (const locale of ["de", "en"] as const) {
         expect(validateStudioLayout(view, standard(locale), "publish").ok).toBe(
           true,
@@ -265,7 +284,7 @@ describe("Sales invoice Studio views", () => {
     });
     expect(
       standard.columns.find(({ id }) => id === "serviceProofReferences"),
-    ).toMatchObject({ visible: true, format: "wrap" });
+    ).toMatchObject({ visible: false, format: "wrap" });
     expect(
       validateStudioTableLayout(salesInvoiceListTable, {
         ...standard,
@@ -274,6 +293,47 @@ describe("Sales invoice Studio views", () => {
         ),
       }).ok,
     ).toBe(true);
+  });
+
+  it("prioritizes the invoice worklist and retains saved source columns", () => {
+    const table = salesInvoiceListTable;
+    const standard = table.standardLayout;
+    const visible = standard.columns.filter(({ visible }) => visible);
+    expect(visible.map(({ id }) => id)).toEqual([
+      "reference",
+      "customerName",
+      "documentStatus",
+      "issuedOn",
+      "total",
+      "sourceStatus",
+    ]);
+    expect(
+      visible.reduce((total, { width }) => total + width, 0),
+    ).toBeLessThanOrEqual(820);
+
+    const previous = {
+      ...standard,
+      columns: [
+        { id: "reference", visible: true, width: 170 },
+        { id: "issuedOn", visible: true, width: 132, format: "short" },
+        { id: "customerName", visible: true, width: 210 },
+        { id: "total", visible: true, width: 145 },
+        { id: "sourceStatus", visible: true, width: 160 },
+        { id: "orderReferences", visible: true, width: 175 },
+        { id: "deliveryReferences", visible: false, width: 175 },
+        { id: "documentStatus", visible: true, width: 140 },
+        {
+          id: "serviceProofReferences",
+          visible: true,
+          width: 220,
+          format: "wrap",
+        },
+      ],
+    };
+    expect(validateStudioTableLayout(table, previous, "stored")).toEqual({
+      ok: true,
+      layout: previous,
+    });
   });
 
   it("shares the authorized server filters and keeps the invoice reference visible", () => {

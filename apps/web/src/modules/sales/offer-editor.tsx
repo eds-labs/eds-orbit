@@ -751,7 +751,9 @@ function OfferEditorForm({
               returnTo={search ? `${pathname}?${search}` : pathname}
               active={studio.active}
             />
-            <StudioProfilePicker projectId={project.id} locale={locale} />
+            {!quick && (
+              <StudioProfilePicker projectId={project.id} locale={locale} />
+            )}
           </div>
         )}
         {!offer && (

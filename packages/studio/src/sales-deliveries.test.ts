@@ -50,9 +50,19 @@ describe("AP08.12 delivery Studio registrations", () => {
       for (const locale of ["de", "en"] as const) {
         const layout = localized(locale);
         expect(validateStudioLayout(view, layout, "publish").ok).toBe(true);
-        const defaultEntry = [...walkStudioNodes(layout.nodes)]
+        const entries = [...walkStudioNodes(layout.nodes)]
           .map(({ node }) => node)
-          .find((node) => node.kind === entryKind && node.isDefault);
+          .filter((node) => node.kind === entryKind);
+        expect(entries.map(({ id }) => id)).toEqual(["overview", "positions"]);
+        if (entryKind === "navItem") {
+          expect(entries).toMatchObject([
+            { icon: "overview" },
+            { icon: "details" },
+          ]);
+        }
+        const defaultEntry = entries.find(
+          (node) => "isDefault" in node && node.isDefault,
+        );
         expect(defaultEntry).toMatchObject({
           id: defaultId,
           title: defaultLabel[locale],
@@ -169,6 +179,13 @@ describe("AP08.12 delivery Studio registrations", () => {
       ok: true,
       layout: standard,
     });
+    expect(standard.columns.map(({ id }) => id)).toEqual([
+      "reference",
+      "orderReference",
+      "kind",
+      "deliveredOn",
+      "orderRevision",
+    ]);
     const filtered: StudioTableLayout = {
       ...standard,
       filters: [

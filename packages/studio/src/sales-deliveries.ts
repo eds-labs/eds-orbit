@@ -38,6 +38,14 @@ export const salesDeliveryColumns = [
   "kind",
   "orderRevision",
 ] as const;
+
+const columnOrder = [
+  "reference",
+  "orderReference",
+  "kind",
+  "deliveredOn",
+  "orderRevision",
+] as const;
 export type SalesDeliveryColumn = (typeof salesDeliveryColumns)[number];
 
 const metadata = {
@@ -71,40 +79,37 @@ export const salesDeliveryListStudioKey = "sales.delivery.list";
 export const salesDeliveryQuickStudioKey = "sales.delivery.quick";
 export const salesDeliveryDetailStudioKey = "sales.delivery.detail";
 
-const columns: StudioTableColumn[] = salesDeliveryColumns.map(
-  (id, defaultPosition) => {
-    const [label, renderer, sample, defaultWidth] = metadata[id];
-    return {
-      id,
-      tableId: salesDeliveryListTableId,
-      category: identity,
-      label,
-      description: label,
-      renderer,
-      dataType: renderer,
-      sample,
-      defaultWidth,
-      minWidth: 80,
-      maxWidth: 600,
-      defaultPosition,
-      defaultVisible: id !== "orderRevision",
-      protected: id === "reference",
-      sortable: salesDeliverySorts.some((sort) => sort === id),
-      filterable:
-        id === "reference" || id === "orderReference" || id === "kind",
-      fixable: true,
-      exportable: false,
-      formats:
-        renderer === "date"
-          ? ["default", "short", "long"]
-          : renderer === "reference"
-            ? ["default", "truncate", "wrap"]
-            : ["default"],
-      introducedIn: 1,
-      status: "active",
-    };
-  },
-);
+const columns: StudioTableColumn[] = salesDeliveryColumns.map((id) => {
+  const [label, renderer, sample, defaultWidth] = metadata[id];
+  return {
+    id,
+    tableId: salesDeliveryListTableId,
+    category: identity,
+    label,
+    description: label,
+    renderer,
+    dataType: renderer,
+    sample,
+    defaultWidth,
+    minWidth: 80,
+    maxWidth: 600,
+    defaultPosition: columnOrder.indexOf(id),
+    defaultVisible: id !== "orderRevision",
+    protected: id === "reference",
+    sortable: salesDeliverySorts.some((sort) => sort === id),
+    filterable: id === "reference" || id === "orderReference" || id === "kind",
+    fixable: true,
+    exportable: false,
+    formats:
+      renderer === "date"
+        ? ["default", "short", "long"]
+        : renderer === "reference"
+          ? ["default", "truncate", "wrap"]
+          : ["default"],
+    introducedIn: 1,
+    status: "active",
+  };
+});
 
 const filters: readonly StudioTableFilter[] = [
   {
@@ -159,11 +164,13 @@ export const salesDeliveryListTable = {
   standardLayout: {
     tableId: salesDeliveryListTableId,
     schemaVersion: 1,
-    columns: columns.map(({ id, defaultVisible, defaultWidth }) => ({
-      id,
-      visible: defaultVisible,
-      width: defaultWidth,
-    })),
+    columns: columns
+      .toSorted((left, right) => left.defaultPosition - right.defaultPosition)
+      .map(({ id, defaultVisible, defaultWidth }) => ({
+        id,
+        visible: defaultVisible,
+        width: defaultWidth,
+      })),
     sorting: [{ id: "deliveredOn", direction: "desc" }],
     filters: filters.map(({ id, standardVisible }) => ({
       id,
@@ -238,7 +245,6 @@ const sections = {
   positions: text("Positionen", "Line items"),
 } as const;
 const sectionIds = ["overview", "positions"] as const;
-const quickSectionIds = ["positions", "overview"] as const;
 type Section = (typeof sectionIds)[number];
 
 const components: readonly StudioComplexComponent[] = [
@@ -307,7 +313,7 @@ export function salesDeliveryQuickStandardLayout(
         id: "quick-delivery-tabs",
         kind: "tabs",
         span: 12,
-        children: quickSectionIds.map((section) => ({
+        children: sectionIds.map((section) => ({
           id: section,
           kind: "tab",
           title: sections[section][locale],
@@ -342,6 +348,7 @@ export function salesDeliveryDetailStandardLayout(
           id: section,
           kind: "navItem",
           title: sections[section][locale],
+          icon: section === "overview" ? "overview" : "details",
           span: 12,
           isDefault: section === "overview",
           children: sectionContent(section),

@@ -2,11 +2,18 @@ import type { Config } from "../../../../../packages/config/src/index.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { getDashboard } from "../../../../../packages/studio/src/dashboard.ts";
-import { salesOrderReferenceFormKeys } from "../../../../../packages/studio/src/profile-references.ts";
+import {
+  salesOrderReferenceFormKeys,
+  salesOrderRelatedReferenceTables,
+  type SalesOrderReferenceProfile,
+} from "../../../../../packages/studio/src/profile-references.ts";
 import { salesOrderListTable } from "../../../../../packages/studio/src/sales-order-list.ts";
 import type { StudioProfileView } from "../../../../../packages/studio/src/profile.ts";
+import { registeredRegistry } from "../modules/contributions.ts";
 import { enabledModules } from "../modules/enforcement.ts";
 import { DomainError } from "../shared.ts";
+import { effectiveRole } from "../tenancy/module-roles.ts";
+import { can } from "../tenancy/permissions.ts";
 import { studioPermissions, type StudioViewRegistration } from "./access.ts";
 import {
   dashboardAccess,
@@ -43,18 +50,55 @@ export function studioProfileCatalog(
     salesOrderReferenceFormKeys.has(view.key),
   );
 
-  async function orderReferenceDefinition(tx: DbTx, scope: Scope) {
+  async function orderReferenceDefinition(
+    tx: DbTx,
+    scope: Scope,
+    reference?: SalesOrderReferenceProfile,
+  ) {
     if (!orders || orderForms.length !== salesOrderReferenceFormKeys.size)
       return null;
     const active = await enabledModules(tx, scope);
-    const { module } = orders.definition;
+    const canEdit = (table: StudioTableRegistration) => {
+      const { module } = table.definition;
+      return (
+        active.has(module) &&
+        studioPermissions(scope, { ...table, view: { module } }).edit
+      );
+    };
     if (
-      !active.has(module) ||
-      !studioPermissions(scope, { ...orders, view: { module } }).edit ||
+      !canEdit(orders) ||
       !orderForms.every((form) => studioPermissions(scope, form).edit)
     )
       return null;
-    return allowedDefinition(tx, scope, orders.definition, active);
+    const order = await allowedDefinition(tx, scope, orders.definition, active);
+    if (!order) return null;
+    if (!reference) return { order, related: [] };
+
+    const related = await Promise.all(
+      salesOrderRelatedReferenceTables(reference).map(
+        async ({ definition, source }) => {
+          const registration = tables.find(
+            ({ definition: entry }) => entry.viewKey === definition.viewKey,
+          );
+          if (!registration || !canEdit(registration)) return null;
+          if (source) {
+            const permission = registeredRegistry()
+              .modules.find(({ id }) => id === source.module)
+              ?.permissions.find(({ key }) => key === source.permission);
+            const role = effectiveRole(scope, source.module);
+            if (
+              !active.has(source.module) ||
+              !permission ||
+              role === "none" ||
+              !can({ role }, permission)
+            )
+              return null;
+          }
+          return allowedDefinition(tx, scope, registration.definition, active);
+        },
+      ),
+    );
+    return { order, related: related.filter((table) => table !== null) };
   }
 
   async function readableCatalog(tx: DbTx, scope: Scope) {
