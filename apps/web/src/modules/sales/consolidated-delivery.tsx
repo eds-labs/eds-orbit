@@ -35,6 +35,7 @@ import {
 import type { SalesDeliveryAssistant } from "../../../../../packages/schemas/src/sales-delivery-assistant";
 import { financePath } from "./api";
 import { deliveryRecordHref } from "./delivery-record";
+import { FollowupMetrics, FollowupReview } from "./followup-review";
 import { SaleTransportFields, saleTransportFromForm } from "./operation-fields";
 import {
   displaySalesQuantity,
@@ -301,6 +302,8 @@ function ConsolidatedDelivery({
   const [preparing, setPreparing] = useState(false);
   const previewLock = useRef(false);
   const focusHeading = useRef<HTMLHeadingElement>(null);
+  const errorNotice = useRef<HTMLDivElement>(null);
+  const quantityDetails = useRef<HTMLDetailsElement>(null);
   const busy = preparing || attempt?.status === "booking";
 
   useEffect(() => {
@@ -311,12 +314,19 @@ function ConsolidatedDelivery({
         if (!live) return;
         const next = consolidatedDeliveryOverviewView.parse(response);
         setOverview(next);
+        const available = new Set(
+          next.orders
+            .filter(({ assistant }) => assistant)
+            .map(({ orderId }) => orderId),
+        );
+        const eligible = next.groups.filter(
+          ({ orderIds }) =>
+            orderIds.filter((id) => available.has(id)).length >= 2,
+        );
         setGroupId((previous) =>
-          next.groups.some(
-            ({ id, orderIds }) => id === previous && orderIds.length >= 2,
-          )
+          eligible.some(({ id }) => id === previous)
             ? previous
-            : next.groups.find(({ orderIds }) => orderIds.length >= 2)?.id,
+            : eligible[0]?.id,
         );
       })
       .catch((failure) => {
@@ -343,6 +353,12 @@ function ConsolidatedDelivery({
     const order = overview?.orders.find(({ orderId }) => orderId === id);
     return order?.assistant ? [order.assistant] : [];
   });
+
+  function revealQuantities() {
+    const details = quantityDetails.current;
+    if (details) details.open = true;
+    return details;
+  }
 
   function reload() {
     setLoading(true);
@@ -371,8 +387,8 @@ function ConsolidatedDelivery({
               "Enter a valid quantity for each selected line.",
             ),
           );
-          event.currentTarget
-            .querySelector<HTMLElement>(`[data-line-id="${line.lineId}"]`)
+          revealQuantities()
+            ?.querySelector<HTMLElement>(`[data-line-id="${line.lineId}"]`)
             ?.focus();
           return;
         }
@@ -387,6 +403,7 @@ function ConsolidatedDelivery({
           "Enter quantities for at least two orders in the same group.",
         ),
       );
+      revealQuantities()?.querySelector("summary")?.focus();
       return;
     }
     const input = consolidatedDeliveryPreviewInput.safeParse({
@@ -453,6 +470,7 @@ function ConsolidatedDelivery({
         setReviewed(undefined);
         setError(failureMessage(failure, L));
         reload();
+        requestAnimationFrame(() => errorNotice.current?.focus());
       }
     }
   }
@@ -469,7 +487,11 @@ function ConsolidatedDelivery({
         className="work-stack min-w-0"
         data-testid="sales-consolidated-delivery"
       >
-        {error && <Alert kind="error">{error}</Alert>}
+        {error && (
+          <div ref={errorNotice} tabIndex={-1}>
+            <Alert kind="error">{error}</Alert>
+          </div>
+        )}
         {booked ? (
           <section
             className="work-stack"
@@ -550,21 +572,36 @@ function ConsolidatedDelivery({
                         className="work-stack min-w-0"
                         disabled={preparing}
                       >
-                        {orders.map((order) => (
-                          <QuantityEditor
-                            key={order.orderId}
-                            order={order}
-                            locale={locale}
-                            L={L}
-                            values={lineInputs}
-                            onInput={(id, value) =>
-                              setLineInputs((previous) => ({
-                                ...previous,
-                                [id]: value,
-                              }))
-                            }
-                          />
-                        ))}
+                        <FollowupReview
+                          summary={
+                            <p>
+                              {L(
+                                "Die verfügbaren Liefermengen sind vorausgefüllt.",
+                                "Available quantities are prefilled.",
+                              )}
+                            </p>
+                          }
+                          detailsLabel={L(
+                            "Mengen je Auftrag bearbeiten",
+                            "Edit quantities by order",
+                          )}
+                          detailsRef={quantityDetails}
+                          details={orders.map((order) => (
+                            <QuantityEditor
+                              key={order.orderId}
+                              order={order}
+                              locale={locale}
+                              L={L}
+                              values={lineInputs}
+                              onInput={(id, value) =>
+                                setLineInputs((previous) => ({
+                                  ...previous,
+                                  [id]: value,
+                                }))
+                              }
+                            />
+                          ))}
+                        />
                         <label className="work-stack">
                           {L("Lieferdatum", "Delivery date")}
                           <Input
@@ -612,51 +649,11 @@ function ConsolidatedDelivery({
                         "Combined delivery preview",
                       )}
                     </h3>
-                    <p className="muted">
-                      <time dateTime={reviewed.preview.deliveredOn}>
-                        {reviewed.preview.deliveredOn}
-                      </time>
-                      {reviewed.preview.destination &&
-                        ` · ${destinationText(reviewed.preview.destination, L)}`}
-                    </p>
-                    <ul className="work-stack m-0 list-none p-0">
-                      {reviewed.preview.orders.map((order) => (
-                        <li
-                          key={order.orderId}
-                          className="panel work-stack min-w-0 p-3"
-                          data-testid="sales-consolidation-reviewed-order"
-                          data-order-id={order.orderId}
-                        >
-                          <strong className="[overflow-wrap:anywhere]">
-                            {order.orderReference}
-                          </strong>
-                          {order.lines.map((line) => (
-                            <div
-                              key={line.lineId}
-                              className="flex flex-wrap justify-between gap-2 text-sm"
-                            >
-                              <span className="[overflow-wrap:anywhere]">
-                                {line.description}
-                              </span>
-                              <span>
-                                {formatQuantity(
-                                  line.quantity,
-                                  line.unit,
-                                  locale,
-                                )}{" "}
-                                ·{" "}
-                                {L("Offener Rest", "Outstanding after booking")}{" "}
-                                {formatQuantity(
-                                  line.remaining,
-                                  line.unit,
-                                  locale,
-                                )}
-                              </span>
-                            </div>
-                          ))}
-                        </li>
-                      ))}
-                    </ul>
+                    <CombinedReview
+                      preview={reviewed.preview}
+                      locale={locale}
+                      L={L}
+                    />
                     <div className="flex flex-wrap gap-2">
                       <Button
                         type="button"
@@ -687,6 +684,90 @@ function ConsolidatedDelivery({
         )}
       </div>
     </Modal>
+  );
+}
+
+function CombinedReview({
+  preview,
+  locale,
+  L,
+}: {
+  preview: ConsolidatedDeliveryPreview;
+  locale: string;
+  L: Localize;
+}) {
+  const count = preview.orders.reduce(
+    (total, order) => total + order.lines.length,
+    0,
+  );
+  return (
+    <FollowupReview
+      summary={
+        <FollowupMetrics
+          items={[
+            {
+              label: L("Lieferdatum", "Delivery date"),
+              value: (
+                <time dateTime={preview.deliveredOn}>
+                  {preview.deliveredOn}
+                </time>
+              ),
+            },
+            ...(preview.destination
+              ? [
+                  {
+                    label: L("Lieferziel", "Destination"),
+                    value: destinationText(preview.destination, L),
+                  },
+                ]
+              : []),
+            { label: L("Aufträge", "Orders"), value: preview.orders.length },
+            { label: L("Positionen", "Positions"), value: count },
+          ]}
+        />
+      }
+      detailsLabel={L(
+        "Lieferpositionen nach Auftrag prüfen",
+        "Review delivery positions by order",
+      )}
+      details={
+        <ul className="work-stack m-0 list-none p-0">
+          {preview.orders.map((order) => (
+            <li
+              key={order.orderId}
+              className="work-stack min-w-0 border-t border-border pt-3"
+              data-testid="sales-consolidation-reviewed-order"
+              data-order-id={order.orderId}
+            >
+              <strong className="[overflow-wrap:anywhere]">
+                {order.orderReference}
+              </strong>
+              {order.lines.map((line) => (
+                <div key={line.lineId} className="grid gap-1">
+                  <span>{line.description}</span>
+                  <FollowupMetrics
+                    items={[
+                      {
+                        label: L("Jetzt liefern", "Deliver now"),
+                        value: formatQuantity(line.quantity, line.unit, locale),
+                      },
+                      {
+                        label: L("Offener Rest", "Outstanding after booking"),
+                        value: formatQuantity(
+                          line.remaining,
+                          line.unit,
+                          locale,
+                        ),
+                      },
+                    ]}
+                  />
+                </div>
+              ))}
+            </li>
+          ))}
+        </ul>
+      }
+    />
   );
 }
 

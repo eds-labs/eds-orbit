@@ -53,6 +53,10 @@ test("edits a six-unit delivery as a four-unit draft then discards it without bi
     .getByRole("link", { name: "Create invoice draft", exact: true })
     .click();
   await expect(editor).toBeVisible();
+  await expect(quantity(page, article)).toHaveValue("6");
+  await expect(
+    editor.getByTestId("sales-invoice-draft-totals").getByText("214.20 EUR"),
+  ).toBeVisible();
 
   const quote = responseFor(page, `${source}/invoice-draft-preview`, "POST");
   await quantity(page, article).fill("4");
@@ -105,10 +109,11 @@ test("edits a six-unit delivery as a four-unit draft then discards it without bi
     .getByRole("link", { name: "Open full editor", exact: true })
     .click();
   await expect(quantity(page, article)).toHaveValue("4");
-  const revisedQuote = responseFor(
-    page,
-    `${source}/invoice-draft-preview`,
-    "POST",
+  const revisedQuote = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === `${source}/invoice-draft-preview` &&
+      response.request().method() === "POST" &&
+      response.request().postDataJSON()?.lines[0]?.quantity === 5,
   );
   await quantity(page, article).fill("5");
   expect(

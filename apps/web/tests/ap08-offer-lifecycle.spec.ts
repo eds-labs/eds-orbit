@@ -284,6 +284,20 @@ test("revises an offer from Quick and full, accepts only the current release and
     .getByRole("link", { name: "Open order", exact: true })
     .click();
   await expect(page.getByTestId("sales-order-detail")).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Layout sections", exact: true })
+    .getByRole("button", { name: "Document flow", exact: true })
+    .click();
+  const offerSource = page
+    .getByTestId("sales-order-document-flow")
+    .getByRole("link", { name: /^Open document · Offer /u });
+  await expect(offerSource).toHaveAttribute(
+    "href",
+    `${detail}&id=${second.id}`,
+  );
+  await offerSource.press("Enter");
+  await expect(full(page)).toBeVisible();
+  expect(new URL(page.url()).searchParams.get("id")).toBe(second.id);
 });
 
 test("applies and restores a Quick publication with native lifecycle controls at each width", async ({

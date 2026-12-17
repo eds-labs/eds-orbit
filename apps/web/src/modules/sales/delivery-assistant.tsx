@@ -22,12 +22,14 @@ import { AppLink } from "@/platform/ui/app-link";
 import {
   salesDeliveryBookingView,
   salesDeliveryPreviewInput,
+  salesDeliveryPreviewView,
   type SalesDeliveryAssistant,
   type SalesDeliveryBooking,
   type SalesDeliveryPreview,
   type SalesDeliveryPreviewInput,
 } from "../../../../../packages/schemas/src/sales-delivery-assistant";
 import { financePath } from "./api";
+import { FollowupMetrics, FollowupReview } from "./followup-review";
 import {
   DestinationFields,
   destinationFromForm,
@@ -242,7 +244,9 @@ function DeliveryAssistant({
     resource.path === path && !resource.loading && resource.data
       ? {
           ...resource.data,
-          lines: resource.data.lines.filter((line) => !line.requiresServiceProof),
+          lines: resource.data.lines.filter(
+            (line) => !line.requiresServiceProof,
+          ),
         }
       : null;
   const currentAttempt = () =>
@@ -270,6 +274,8 @@ function DeliveryAssistant({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
   const activeHeading = useRef<HTMLHeadingElement>(null);
+  const errorNotice = useRef<HTMLDivElement>(null);
+  const pendingNotice = useRef<HTMLParagraphElement>(null);
   const busy = pending || attempt?.status === "booking";
   const preparedLinesChanged = Boolean(
     preparedDraft &&
@@ -281,6 +287,9 @@ function DeliveryAssistant({
   useEffect(() => {
     if (reviewed || booked) activeHeading.current?.focus();
   }, [reviewed, booked]);
+  useEffect(() => {
+    if (attempt?.status === "uncertain") pendingNotice.current?.focus();
+  }, [attempt]);
 
   function finish() {
     if (busy) return;
@@ -335,10 +344,14 @@ function DeliveryAssistant({
     setPending(true);
     setError(undefined);
     try {
-      const preview = await api<SalesDeliveryPreview>(`${path}/preview`, {
-        method: "POST",
-        body: JSON.stringify(input.data),
-      });
+      const preview = salesDeliveryPreviewView.parse(
+        await api<unknown>(`${path}/preview`, {
+          method: "POST",
+          body: JSON.stringify(input.data),
+          signal: AbortSignal.timeout(20_000),
+        }),
+      );
+      if (preview.orderId !== orderId) throw new Error("Unexpected preview");
       setReviewed({ input: input.data, preview });
     } catch (error) {
       setError(failureMessage(error, L));
@@ -348,7 +361,8 @@ function DeliveryAssistant({
   }
 
   async function book(data: Attempt["data"]) {
-    if (currentAttempt()?.status === "booking") return;
+    const previous = currentAttempt();
+    if (previous?.status === "booking") return;
     setAttempt({ status: "booking", data });
     setError(undefined);
     try {
@@ -364,13 +378,21 @@ function DeliveryAssistant({
       setReviewed(undefined);
       setAttempt(undefined);
     } catch (failure) {
-      if (!(failure instanceof ApiError) || failure.status >= 500) {
+      if (
+        !(failure instanceof ApiError) ||
+        failure.status >= 500 ||
+        (previous?.status === "uncertain" &&
+          [401, 403, 404].includes(failure.status))
+      ) {
         setAttempt({ status: "uncertain", data });
+        if (failure instanceof ApiError && failure.status < 500)
+          setError(failureMessage(failure, L));
       } else {
         setAttempt(undefined);
         setReviewed(undefined);
         setError(failureMessage(failure, L));
         resource.refresh();
+        requestAnimationFrame(() => errorNotice.current?.focus());
       }
     }
   }
@@ -381,7 +403,11 @@ function DeliveryAssistant({
         className="work-stack min-w-0"
         data-testid="sales-delivery-assistant"
       >
-        {error && <Alert kind="error">{error}</Alert>}
+        {error && (
+          <div ref={errorNotice} tabIndex={-1}>
+            <Alert kind="error">{error}</Alert>
+          </div>
+        )}
         {booked ? (
           <section className="work-stack">
             <h3 className="font-semibold" tabIndex={-1} ref={activeHeading}>
@@ -397,7 +423,7 @@ function DeliveryAssistant({
         ) : attempt ? (
           <Alert kind="warning">
             <div className="work-stack">
-              <p>
+              <p ref={pendingNotice} tabIndex={-1} role="status">
                 {attempt.status === "booking"
                   ? L("Die Lieferung wird gebucht …", "Booking delivery…")
                   : L(
@@ -420,30 +446,12 @@ function DeliveryAssistant({
             <h3 className="font-semibold" tabIndex={-1} ref={activeHeading}>
               {L("Lieferungsvorschau", "Delivery preview")}
             </h3>
-            <p>
-              {reviewed.preview.deliveredOn}{" "}
-              {reviewed.preview.destination && (
-                <>
-                  {
-                    {
-                      delivery: L("Versand", "Shipping"),
-                      pickup: L("Abholung", "Collection"),
-                      service: L("Leistungsort", "Place of service"),
-                    }[reviewed.preview.destination.kind]
-                  }{" "}
-                  · {reviewed.preview.destination.country}
-                </>
-              )}
-              {reviewed.input.transport && (
-                <>
-                  {" "}
-                  · {reviewed.input.transport.carrier} /{" "}
-                  {reviewed.input.transport.service}
-                </>
-              )}
-            </p>
-            <DeliveryQuantities
+            <DeliveryReview
               lines={reviewed.preview.lines}
+              orderReference={reviewed.preview.orderReference}
+              deliveredOn={reviewed.preview.deliveredOn}
+              destination={reviewed.preview.destination}
+              transport={reviewed.input.transport}
               locale={locale}
               L={L}
             />
@@ -509,22 +517,14 @@ function DeliveryAssistant({
             )}
             {overview.lines.length > 0 && !preparedLinesChanged ? (
               <>
-                <DeliveryQuantities
-                  lines={overview.lines}
-                  locale={locale}
-                  L={L}
-                  edit={
-                    advanced
-                      ? (lineId, text) =>
-                          setValues((current) => ({
-                            ...current,
-                            [lineId]: text,
-                          }))
-                      : undefined
-                  }
-                  values={values}
-                  defaultToZero={Boolean(preparedDraft)}
-                />
+                {!advanced && (
+                  <DeliveryReview
+                    lines={overview.lines}
+                    destination={overview.destination}
+                    locale={locale}
+                    L={L}
+                  />
+                )}
                 <label className="work-stack">
                   {L("Lieferdatum", "Delivery date")}
                   <Input
@@ -555,6 +555,16 @@ function DeliveryAssistant({
                 )}
                 {advanced && (
                   <>
+                    <DeliveryQuantities
+                      lines={overview.lines}
+                      locale={locale}
+                      L={L}
+                      edit={(lineId, text) =>
+                        setValues((current) => ({ ...current, [lineId]: text }))
+                      }
+                      values={values}
+                      defaultToZero={Boolean(preparedDraft)}
+                    />
                     <DestinationFields
                       L={L}
                       initial={
@@ -616,6 +626,111 @@ type DisplayLine = SalesDeliveryAssistant["lines"][number] & {
   remaining?: SalesQuantity;
   additionalReservation?: SalesQuantity;
 };
+
+function DeliveryReview({
+  lines,
+  orderReference,
+  deliveredOn,
+  destination,
+  transport,
+  locale,
+  L,
+}: {
+  lines: DisplayLine[];
+  orderReference?: string;
+  deliveredOn?: string;
+  destination?: SalesDeliveryAssistant["destination"];
+  transport?: SalesDeliveryPreviewInput["transport"];
+  locale: string;
+  L: L;
+}) {
+  const single = lines.length === 1 ? lines[0] : undefined;
+  const amount = (quantity: SalesQuantity) =>
+    [displaySalesQuantity(quantity, locale), single?.unit]
+      .filter(Boolean)
+      .join(" ");
+  const method =
+    destination &&
+    {
+      delivery: L("Versand", "Shipping"),
+      pickup: L("Abholung", "Collection"),
+      service: L("Leistungsort", "Place of service"),
+    }[destination.kind];
+  return (
+    <FollowupReview
+      summary={
+        <>
+          {orderReference && <strong>{orderReference}</strong>}
+          {single && <p>{single.description}</p>}
+          <FollowupMetrics
+            items={[
+              ...(deliveredOn
+                ? [
+                    {
+                      label: L("Lieferdatum", "Delivery date"),
+                      value: <time dateTime={deliveredOn}>{deliveredOn}</time>,
+                    },
+                  ]
+                : []),
+              ...(method && destination
+                ? [
+                    {
+                      label: L("Lieferziel", "Destination"),
+                      value: `${method} · ${destination.country}`,
+                    },
+                  ]
+                : []),
+              ...(transport
+                ? [
+                    {
+                      label: L("Transport", "Transport"),
+                      value: `${transport.carrier} / ${transport.service}`,
+                    },
+                  ]
+                : []),
+              ...(single
+                ? [
+                    {
+                      label: L("Jetzt liefern", "Deliver now"),
+                      value: amount(single.quantity ?? single.recommended),
+                    },
+                    ...(single.remaining !== undefined
+                      ? [
+                          {
+                            label: L("Bleibt offen", "Remains open"),
+                            value: amount(single.remaining),
+                          },
+                        ]
+                      : single.available !== null
+                        ? [
+                            {
+                              label: L(
+                                "Zusätzlich verfügbar",
+                                "Available to add",
+                              ),
+                              value: amount(single.available),
+                            },
+                          ]
+                        : []),
+                  ]
+                : [
+                    {
+                      label: L("Positionen", "Positions"),
+                      value: lines.length,
+                    },
+                  ]),
+            ]}
+          />
+        </>
+      }
+      detailsLabel={L(
+        "Bestand und Lieferpositionen prüfen",
+        "Review stock and delivery positions",
+      )}
+      details={<DeliveryQuantities lines={lines} locale={locale} L={L} />}
+    />
+  );
+}
 
 function DeliveryQuantities({
   lines,

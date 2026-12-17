@@ -187,19 +187,38 @@ test("keeps explicit off-screen selection, books each order separately and retri
   );
   for (const order of [a, b, c])
     expect((await readOrder(page, order.path)).deliveries).toEqual([]);
+  const firstReview = row(page, a.id);
+  const position = firstReview.getByText("Synthetic batch position", {
+    exact: true,
+  });
+  const positionReview = firstReview
+    .locator("summary")
+    .filter({ hasText: "Review delivery positions (1)" });
+  await expect(
+    firstReview.getByText("Deliver now", { exact: true }).first(),
+  ).toBeVisible();
+  await expect(position).toBeHidden();
+  await positionReview.press("Enter");
+  await expect(position).toBeVisible();
+  await positionReview.press("Enter");
+  await expect(position).toBeHidden();
   await c.stockIn(1);
   await button(page, "Book selected deliveries").click();
   for (const order of [a, b]) {
     await expect(
       row(page, order.id).getByText("Booked", { exact: true }),
     ).toBeVisible();
+    const { deliveries } = await readOrder(page, order.path);
+    expect(deliveries).toHaveLength(1);
     await expect(
       row(page, order.id).getByRole("link", {
         name: "Open delivery note",
         exact: true,
       }),
-    ).toBeVisible();
-    expect((await readOrder(page, order.path)).deliveries).toHaveLength(1);
+    ).toHaveAttribute(
+      "href",
+      new RegExp(`kind=delivery&id=${deliveries[0]!.id}$`, "u"),
+    );
   }
   await expect(
     row(page, c.id).getByText("Failed", { exact: true }),

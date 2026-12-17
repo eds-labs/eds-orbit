@@ -141,6 +141,86 @@ async function inventory(page: Page, id: string) {
   return result.items.find((row) => row.id === id);
 }
 
+test("books a standard delivery from the proposed quantity and reconciles the same request", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 390, height: 900 });
+  const { order, path, flow, stock, root } = await seed(page, 6);
+  await page.goto(`${root}/record?kind=order&id=${order.id}`);
+  await revealDocumentActions(page, "Prepare delivery");
+  await page
+    .getByRole("button", { name: "Prepare delivery", exact: true })
+    .click();
+
+  const dialog = assistant(page);
+  await expect(
+    dialog.getByRole("definition").filter({ hasText: "6 piece" }).first(),
+  ).toBeVisible();
+  const reviewed = responseFor(page, `${flow}/preview`);
+  await dialog
+    .getByRole("button", { name: "Preview delivery", exact: true })
+    .click();
+  expect(await body<SalesDeliveryPreview>(await reviewed)).toMatchObject({
+    lines: [{ lineId: order.lines[0].id, quantity: 6, remaining: 0 }],
+  });
+  const preview = dialog.getByTestId("sales-delivery-preview");
+  const quantities = preview.getByTestId("sales-delivery-line");
+  const disclosure = preview.getByText("Review stock and delivery positions", {
+    exact: true,
+  });
+  await expect(quantities.first()).toBeHidden();
+  await disclosure.press("Enter");
+  await expect(quantities.first()).toBeVisible();
+  await disclosure.press("Enter");
+  await expect(quantities.first()).toBeHidden();
+  expect(await inventory(page, stock.id)).toMatchObject({ onHand: 6 });
+
+  let firstRequest: unknown;
+  let receipt: SalesDeliveryBooking | undefined;
+  await page.route(
+    (url) => url.pathname === `${flow}/book`,
+    async (route) => {
+      if (firstRequest) return route.fallback();
+      firstRequest = route.request().postDataJSON();
+      receipt = await body<SalesDeliveryBooking>(await route.fetch());
+      await route.abort();
+    },
+  );
+  await dialog
+    .getByRole("button", { name: "Book delivery", exact: true })
+    .click();
+  const retry = dialog.getByRole("button", {
+    name: "Retry same booking",
+    exact: true,
+  });
+  await expect(retry).toBeVisible();
+  const retryResponse = responseFor(page, `${flow}/book`);
+  await retry.click();
+  const replay = await retryResponse;
+  expect(replay.request().postDataJSON()).toEqual(firstRequest);
+  const verified = await body<SalesDeliveryBooking>(replay);
+  expect(verified).toEqual(receipt);
+  expect(await inventory(page, stock.id)).toMatchObject({ onHand: 0 });
+  expect(await body(await page.request.get(path))).toMatchObject({
+    status: "closed",
+    deliveries: [{ id: verified.id }],
+    lines: [{ delivered: 6, outstanding: 0 }],
+  });
+  const link = dialog.getByRole("link", {
+    name: "Open delivery note",
+    exact: true,
+  });
+  await expect(link).toHaveAttribute(
+    "href",
+    `${root}/record?kind=delivery&id=${verified.id}`,
+  );
+  await link.click();
+  await expect(page.getByTestId("sales-delivery-detail")).toContainText(
+    verified.reference,
+  );
+});
+
 test("previews, books and replays a partial delivery, then rechecks and books the exact remainder", async ({
   page,
 }) => {
@@ -163,7 +243,7 @@ test("previews, books and replays a partial delivery, then rechecks and books th
     })
     .click();
   await expect(
-    assistant(page).getByText("Available to add", { exact: true }),
+    assistant(page).getByRole("term").filter({ hasText: "Available to add" }),
   ).toBeVisible();
 
   const firstPreview = responseFor(page, `${flow}/preview`);

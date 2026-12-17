@@ -22,6 +22,7 @@ import {
   type SalesDeliveryBatchSummary,
 } from "../../../../../packages/schemas/src/sales-delivery-batch";
 import { financePath } from "./api";
+import { FollowupMetrics, FollowupReview } from "./followup-review";
 import { displaySalesQuantity } from "./sales-position-values";
 import { useSalesWork } from "./work-tabs";
 
@@ -596,9 +597,24 @@ function ScopedDeliveryBatchAction({
                 <h3 ref={heading} tabIndex={-1} className="font-semibold">
                   {L("Lieferung je Auftrag", "Delivery by order")}
                 </h3>
-                <p className="text-sm" role="status">
-                  {summarize(counts, L, locale)}
-                </p>
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm" role="status">
+                    {summarize(counts, L, locale)}
+                  </p>
+                  {!!ready.length && (
+                    <Button
+                      type="button"
+                      disabled={pending}
+                      className="min-h-11 sm:min-h-9"
+                      onClick={() => book(ready)}
+                    >
+                      {L(
+                        "Ausgewählte Lieferungen buchen",
+                        "Book selected deliveries",
+                      )}
+                    </Button>
+                  )}
+                </div>
                 {posting && (
                   <Loading
                     label={L(
@@ -613,6 +629,8 @@ function ScopedDeliveryBatchAction({
                 >
                   {batch.entries.map((entry) => {
                     const status = statusOf(entry);
+                    const preview =
+                      status === "ready" ? entry.preview : undefined;
                     const reason =
                       status === "unknown"
                         ? L(
@@ -623,111 +641,120 @@ function ScopedDeliveryBatchAction({
                     return (
                       <li
                         key={entry.orderId}
-                        className="panel work-stack min-w-0 p-3"
+                        className="min-w-0"
                         data-testid="sales-delivery-batch-entry"
                         data-order-id={entry.orderId}
                         tabIndex={-1}
                       >
-                        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-                          <strong className="[overflow-wrap:anywhere]">
-                            {entry.reference ??
-                              entry.preview?.orderReference ??
-                              entry.orderId}
-                          </strong>
-                          <Badge tone={statusTone(status)}>
-                            {posting === entry.orderId
-                              ? L("Wird gebucht", "Booking")
-                              : statusText(status, L)}
-                          </Badge>
-                        </div>
-                        {reason && <p className="text-sm">{reason}</p>}
-                        {status === "ready" && entry.preview && (
-                          <EntryPreview
-                            preview={entry.preview}
-                            L={L}
-                            locale={locale}
-                          />
-                        )}
-                        {status === "succeeded" && entry.delivery && (
-                          <div className="flex min-w-0 flex-wrap items-center gap-2">
-                            <span className="text-sm [overflow-wrap:anywhere]">
-                              {entry.delivery.reference}
-                            </span>
-                            {!pending && (
-                              <Button
-                                asChild
-                                size="sm"
-                                variant="outline"
-                                className="min-h-11 sm:min-h-9"
-                              >
-                                <AppLink
-                                  href={`${hrefOf("sales-record")}?${new URLSearchParams({ kind: "delivery", id: entry.delivery.id })}`}
-                                >
-                                  {L(
-                                    "Lieferschein öffnen",
-                                    "Open delivery note",
+                        <FollowupReview
+                          summary={
+                            <>
+                              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                                <strong className="[overflow-wrap:anywhere]">
+                                  {entry.reference ??
+                                    entry.preview?.orderReference ??
+                                    entry.orderId}
+                                </strong>
+                                <Badge tone={statusTone(status)}>
+                                  {posting === entry.orderId
+                                    ? L("Wird gebucht", "Booking")
+                                    : statusText(status, L)}
+                                </Badge>
+                              </div>
+                              {reason && <p className="text-sm">{reason}</p>}
+                              {preview && (
+                                <EntryPreviewMetrics
+                                  preview={preview}
+                                  L={L}
+                                  locale={locale}
+                                />
+                              )}
+                              {status === "succeeded" && entry.delivery && (
+                                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                  <span className="text-sm [overflow-wrap:anywhere]">
+                                    {entry.delivery.reference}
+                                  </span>
+                                  {!pending && (
+                                    <Button
+                                      asChild
+                                      size="sm"
+                                      variant="outline"
+                                      className="min-h-11 sm:min-h-9"
+                                    >
+                                      <AppLink
+                                        href={`${hrefOf("sales-record")}?${new URLSearchParams({ kind: "delivery", id: entry.delivery.id })}`}
+                                      >
+                                        {L(
+                                          "Lieferschein öffnen",
+                                          "Open delivery note",
+                                        )}
+                                      </AppLink>
+                                    </Button>
                                   )}
-                                </AppLink>
-                              </Button>
-                            )}
-                          </div>
-                        )}
-                        <div className="flex flex-wrap gap-2 empty:hidden">
-                          {status === "unknown" &&
-                            entry.attemptId &&
-                            entry.preview && (
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                className="min-h-11 sm:min-h-9"
-                                disabled={pending}
-                                onClick={() => reconcile(entry)}
-                              >
-                                {L("Buchung klären", "Reconcile booking")}
-                              </Button>
-                            )}
-                          {status === "failed" && entry.attemptId && (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              className="min-h-11 sm:min-h-9"
-                              disabled={pending}
-                              onClick={() => previewRetry(entry)}
-                            >
-                              {L("Wiederholung prüfen", "Preview retry")}
-                            </Button>
+                                </div>
+                              )}
+                              <div className="flex flex-wrap gap-2 empty:hidden">
+                                {status === "unknown" &&
+                                  entry.attemptId &&
+                                  entry.preview && (
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="outline"
+                                      className="min-h-11 sm:min-h-9"
+                                      disabled={pending}
+                                      onClick={() => reconcile(entry)}
+                                    >
+                                      {L("Buchung klären", "Reconcile booking")}
+                                    </Button>
+                                  )}
+                                {status === "failed" && entry.attemptId && (
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    className="min-h-11 sm:min-h-9"
+                                    disabled={pending}
+                                    onClick={() => previewRetry(entry)}
+                                  >
+                                    {L("Wiederholung prüfen", "Preview retry")}
+                                  </Button>
+                                )}
+                                {status === "ready" && entry.retry === true && (
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    className="min-h-11 sm:min-h-9"
+                                    disabled={pending}
+                                    onClick={() => book([entry])}
+                                  >
+                                    {L(
+                                      "Erneut verbindlich buchen",
+                                      "Book retry",
+                                    )}
+                                  </Button>
+                                )}
+                              </div>
+                            </>
+                          }
+                          detailsLabel={L(
+                            `Lieferpositionen prüfen (${preview?.lines.length ?? 0})`,
+                            `Review delivery positions (${preview?.lines.length ?? 0})`,
                           )}
-                          {status === "ready" && entry.retry === true && (
-                            <Button
-                              type="button"
-                              size="sm"
-                              className="min-h-11 sm:min-h-9"
-                              disabled={pending}
-                              onClick={() => book([entry])}
-                            >
-                              {L("Erneut verbindlich buchen", "Book retry")}
-                            </Button>
-                          )}
-                        </div>
+                          details={
+                            preview && (
+                              <EntryPreviewPositions
+                                preview={preview}
+                                L={L}
+                                locale={locale}
+                              />
+                            )
+                          }
+                        />
                       </li>
                     );
                   })}
                 </ul>
-                {!!ready.length && (
-                  <Button
-                    type="button"
-                    disabled={pending}
-                    className="min-h-11 self-start sm:min-h-9"
-                    onClick={() => book(ready)}
-                  >
-                    {L(
-                      "Ausgewählte Lieferungen buchen",
-                      "Book selected deliveries",
-                    )}
-                  </Button>
-                )}
               </>
             )}
           </div>
@@ -737,64 +764,82 @@ function ScopedDeliveryBatchAction({
   );
 }
 
-function EntryPreview({
-  preview,
-  L,
-  locale,
-}: {
+type EntryPreviewProps = {
   preview: NonNullable<SalesDeliveryBatchEntry["preview"]>;
   L: Localize;
   locale: string;
-}) {
+};
+
+function EntryPreviewMetrics({ preview, L, locale }: EntryPreviewProps) {
   const date = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
     timeZone: "UTC",
   });
+  const destination = preview.destination;
+  const line = preview.lines.length === 1 ? preview.lines[0] : undefined;
   return (
-    <div
-      className="grid min-w-0 gap-2"
-      data-testid="sales-delivery-batch-preview"
-    >
-      <p className="text-sm">
-        {L("Lieferdatum", "Delivery date")}{" "}
-        <time dateTime={preview.deliveredOn}>
-          {date.format(new Date(preview.deliveredOn))}
-        </time>
-        {preview.destination && (
-          <>
-            {" "}
-            ·{" "}
-            {
-              {
-                delivery: L("Versand", "Shipping"),
-                pickup: L("Abholung", "Collection"),
-                service: L("Leistungsort", "Place of service"),
-              }[preview.destination.kind]
-            }{" "}
-            · {preview.destination.country}
-          </>
-        )}
-      </p>
-      <dl className="grid min-w-0 gap-2 text-sm">
-        {preview.lines.map((line) => (
-          <div
-            key={line.lineId}
-            className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1"
-          >
-            <dt className="[overflow-wrap:anywhere]">{line.description}</dt>
-            <dd className="flex flex-wrap gap-x-2 tabular-nums">
-              <span>
-                {L("Jetzt liefern", "Deliver now")}{" "}
-                {displaySalesQuantity(line.quantity, locale)} {line.unit}
-              </span>
-              <span>
-                {L("Offener Rest", "Remaining")}{" "}
-                {displaySalesQuantity(line.remaining, locale)} {line.unit}
-              </span>
-            </dd>
-          </div>
-        ))}
-      </dl>
+    <div data-testid="sales-delivery-batch-preview">
+      <FollowupMetrics
+        items={[
+          {
+            label: L("Lieferdatum", "Delivery date"),
+            value: (
+              <time dateTime={preview.deliveredOn}>
+                {date.format(new Date(preview.deliveredOn))}
+              </time>
+            ),
+          },
+          ...(destination
+            ? [
+                {
+                  label: L("Lieferart", "Delivery method"),
+                  value:
+                    {
+                      delivery: L("Versand", "Shipping"),
+                      pickup: L("Abholung", "Collection"),
+                      service: L("Leistungsort", "Place of service"),
+                    }[destination.kind] + ` · ${destination.country}`,
+                },
+              ]
+            : []),
+          ...(line
+            ? [
+                {
+                  label: L("Jetzt liefern", "Deliver now"),
+                  value: `${displaySalesQuantity(line.quantity, locale)} ${line.unit}`,
+                },
+                {
+                  label: L("Offener Rest", "Remaining"),
+                  value: `${displaySalesQuantity(line.remaining, locale)} ${line.unit}`,
+                },
+              ]
+            : []),
+        ]}
+      />
     </div>
+  );
+}
+
+function EntryPreviewPositions({ preview, L, locale }: EntryPreviewProps) {
+  return (
+    <ul className="divide-y divide-border">
+      {preview.lines.map((line) => (
+        <li key={line.lineId} className="grid min-w-0 gap-2 py-2">
+          <strong className="text-sm">{line.description}</strong>
+          <FollowupMetrics
+            items={[
+              {
+                label: L("Jetzt liefern", "Deliver now"),
+                value: `${displaySalesQuantity(line.quantity, locale)} ${line.unit}`,
+              },
+              {
+                label: L("Offener Rest", "Remaining"),
+                value: `${displaySalesQuantity(line.remaining, locale)} ${line.unit}`,
+              },
+            ]}
+          />
+        </li>
+      ))}
+    </ul>
   );
 }

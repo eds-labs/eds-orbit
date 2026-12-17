@@ -279,6 +279,11 @@ test("records and invoices 1.5 hours through the native Sales flow without Inven
   });
   await expect(start).toBeVisible();
   await verifyResponsive(page, proofs);
+  const preview = responseFor(
+    page,
+    `${api}/service-proofs/${proof.id}/invoice-draft-preview`,
+    "POST",
+  );
   await start.click();
 
   const editor = page.getByTestId("sales-invoice-draft");
@@ -289,14 +294,12 @@ test("records and invoices 1.5 hours through the native Sales flow without Inven
   await expect(
     editor.getByRole("columnheader", { name: "Performed", exact: true }),
   ).toBeVisible();
-  const preview = responseFor(
-    page,
-    `${api}/service-proofs/${proof.id}/invoice-draft-preview`,
-    "POST",
-  );
-  await editor
-    .getByLabel(`Invoice quantity for ${description}`, { exact: true })
-    .fill("1.5");
+  await expect(
+    editor.getByLabel(`Invoice quantity for ${description}`, { exact: true }),
+  ).toHaveValue("1.5");
+  await expect(
+    editor.getByTestId("sales-invoice-draft-totals").getByText("107.10 EUR"),
+  ).toBeVisible();
   expect(await body<SalesInvoiceDraftPreview>(await preview)).toMatchObject({
     context: { serviceProof: { id: proof.id, orderId: order.id } },
     lines: [{ lineId, quantity: "1.5", remaining: 0 }],
@@ -329,6 +332,9 @@ test("records and invoices 1.5 hours through the native Sales flow without Inven
     serviceProof: { id: proof.id, performedOn },
     totals: { gross: "107.10" },
   });
+  await expect(
+    approval.getByTestId("sales-invoice-issue-preview"),
+  ).toContainText(proof.reference);
   const issuance = responseFor(page, issuePath + "/issue", "POST");
   await approval
     .getByRole("button", { name: "Confirm issue", exact: true })

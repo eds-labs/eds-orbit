@@ -9,7 +9,16 @@ import {
   useId,
   useState,
 } from "react";
-import { ArrowDownRight, ExternalLink, FileText } from "lucide-react";
+import {
+  ArrowDownRight,
+  ClipboardList,
+  CreditCard,
+  ExternalLink,
+  FilePenLine,
+  FileText,
+  ReceiptText,
+  Truck,
+} from "lucide-react";
 import { Alert, Badge, Button, Loading } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { api, ApiError } from "@/lib/api";
@@ -143,6 +152,14 @@ const kinds = [
   "correction",
   "payment",
 ] as const;
+const kindIcons = {
+  offer: FileText,
+  order: ClipboardList,
+  delivery: Truck,
+  invoice: ReceiptText,
+  correction: FilePenLine,
+  payment: CreditCard,
+};
 
 const nodeKey = ({ kind, id }: FlowNode) => `${kind}:${id}`;
 const nodeLabel = (node: FlowNode, labels: Labels) =>
@@ -398,7 +415,7 @@ export function OrderDocumentFlow({ section }: { section: FlowSection }) {
   );
 }
 
-const cardWidth = 158;
+const cardWidth = 184;
 const cardHeight = 88;
 const columnGap = 66;
 const rowGap = 23;
@@ -529,7 +546,7 @@ function FlowDiagram({
           })}
         </svg>
         {[...placements].map(([key, { node, left, top }]) => (
-          <FlowNodeButton
+          <FlowNodeCard
             key={key}
             node={node}
             labels={labels}
@@ -543,7 +560,7 @@ function FlowDiagram({
   );
 }
 
-function FlowNodeButton({
+function FlowNodeCard({
   node,
   labels,
   selected,
@@ -557,31 +574,43 @@ function FlowNodeButton({
   placement?: { left: number; top: number };
 }) {
   const state = stateLabel(node, labels);
+  const Icon = kindIcons[node.kind];
   return (
-    <button
-      type="button"
-      className={`flex min-h-11 min-w-0 flex-col items-start justify-center gap-1 rounded-lg border px-3 py-2 text-start hover:bg-accent focus-visible:outline-2 focus-visible:outline-primary/70 ${selected ? "border-primary bg-primary/10" : "border-border bg-card"} ${placement ? "absolute" : "w-full"}`}
+    <div
+      className={`flex min-w-0 rounded-lg border ${selected ? "border-primary bg-primary/10" : "border-border bg-card"} ${placement ? "absolute" : ""}`}
       style={
         placement && { ...placement, width: cardWidth, height: cardHeight }
       }
-      data-testid="sales-document-flow-node"
-      data-node-kind={node.kind}
-      data-node-id={node.id}
-      aria-label={nodeLabel(node, labels)}
-      aria-pressed={selected}
-      onClick={() => selectNode(nodeKey(node))}
     >
-      <span className="flex max-w-full items-center gap-1.5 text-xs text-muted-foreground">
-        <FileText size={13} className="shrink-0" aria-hidden="true" />
-        {labels.kinds[node.kind]}
-      </span>
-      <strong
-        className={`max-w-full text-sm ${placement ? "truncate" : "[overflow-wrap:anywhere]"}`}
+      <button
+        type="button"
+        className="flex min-h-11 min-w-0 flex-1 flex-col items-start justify-center gap-1 rounded-[inherit] px-3 py-2 text-start hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+        data-testid="sales-document-flow-node"
+        data-node-kind={node.kind}
+        data-node-id={node.id}
+        aria-label={nodeLabel(node, labels)}
+        aria-pressed={selected}
+        onClick={() => selectNode(nodeKey(node))}
       >
-        {node.reference}
-      </strong>
-      {state && <span className="text-xs text-muted-foreground">{state}</span>}
-    </button>
+        <span className="flex max-w-full items-center gap-1.5 text-xs text-muted-foreground">
+          <Icon
+            size={15}
+            className="shrink-0 text-primary"
+            aria-hidden="true"
+          />
+          {labels.kinds[node.kind]}
+        </span>
+        <strong
+          className={`max-w-full text-sm ${placement ? "truncate" : "[overflow-wrap:anywhere]"}`}
+        >
+          {node.reference}
+        </strong>
+        {state && (
+          <span className="text-xs text-muted-foreground">{state}</span>
+        )}
+      </button>
+      <FlowRecordLink node={node} labels={labels} compact />
+    </div>
   );
 }
 
@@ -611,7 +640,7 @@ function FlowSources({
         const key = nodeKey(node);
         return (
           <li key={key} className="min-w-0">
-            <FlowNodeButton
+            <FlowNodeCard
               node={node}
               labels={labels}
               selected={key === selectedKey}
@@ -726,6 +755,56 @@ function EdgeList({
   );
 }
 
+function FlowRecordLink({
+  node,
+  labels,
+  compact = false,
+}: {
+  node: FlowNode;
+  labels: Labels;
+  compact?: boolean;
+}) {
+  const { hrefOf } = useShell();
+  const DocumentLink =
+    node.kind === "payment" ? AppLink : CustomerSalesDocumentLink;
+  const href =
+    node.kind === "payment"
+      ? node.paymentEntryId &&
+        `${hrefOf("finance.bookings")}?${new URLSearchParams({ entry: node.paymentEntryId })}`
+      : node.kind === "correction"
+        ? node.originalInvoiceId &&
+          `${hrefOf("sales-record")}?${new URLSearchParams({ kind: "invoice", id: node.originalInvoiceId, correction: node.id })}`
+        : `${hrefOf("sales-record")}?${new URLSearchParams({ kind: node.kind, id: node.id })}`;
+  if (!href) return null;
+
+  const label = `${labels.open} · ${nodeLabel(node, labels)}`;
+  if (compact)
+    return (
+      <DocumentLink
+        href={href}
+        prefetch={false}
+        className="inline-flex w-11 shrink-0 items-center justify-center rounded-e-[inherit] border-s border-border text-primary hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+        aria-label={label}
+        title={label}
+      >
+        <ExternalLink size={16} aria-hidden="true" />
+      </DocumentLink>
+    );
+
+  return (
+    <Button asChild size="sm" variant="outline">
+      <DocumentLink
+        href={href}
+        aria-label={label}
+        data-testid="sales-document-flow-open"
+      >
+        <ExternalLink size={14} aria-hidden="true" />
+        {labels.open}
+      </DocumentLink>
+    </Button>
+  );
+}
+
 function FlowInspector({
   node,
   nodes,
@@ -737,21 +816,11 @@ function FlowInspector({
   edges: readonly FlowEdge[];
   locale: Locale;
 }) {
-  const { hrefOf } = useShell();
   const labels = copy[locale];
   const key = nodeKey(node);
   const state = stateLabel(node, labels);
   const incoming = edges.filter(({ to }) => to === key);
   const outgoing = edges.filter(({ from }) => from === key);
-  const DocumentLink = node.kind === "payment" ? AppLink : CustomerSalesDocumentLink;
-  const href =
-    node.kind === "payment"
-      ? node.paymentEntryId &&
-        `${hrefOf("finance.bookings")}?${new URLSearchParams({ entry: node.paymentEntryId })}`
-      : node.kind === "correction"
-        ? node.originalInvoiceId &&
-          `${hrefOf("sales-record")}?${new URLSearchParams({ kind: "invoice", id: node.originalInvoiceId, correction: node.id })}`
-        : `${hrefOf("sales-record")}?${new URLSearchParams({ kind: node.kind, id: node.id })}`;
   return (
     <section
       className="work-stack min-w-0 rounded-lg border border-border bg-card p-3"
@@ -768,18 +837,7 @@ function FlowInspector({
           </h3>
           {state && <Badge>{state}</Badge>}
         </div>
-        {href && (
-          <Button asChild size="sm" variant="outline">
-            <DocumentLink
-              href={href}
-              aria-label={`${labels.open} · ${nodeLabel(node, labels)}`}
-              data-testid="sales-document-flow-open"
-            >
-              <ExternalLink size={14} aria-hidden="true" />
-              {labels.open}
-            </DocumentLink>
-          </Button>
-        )}
+        <FlowRecordLink node={node} labels={labels} />
       </div>
       {(node.documentDate || node.revision !== undefined) && (
         <dl className="record-detail min-w-0">

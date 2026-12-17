@@ -142,6 +142,32 @@ test("retries an uncertain invoice response and separately hands off the issued 
     totals: { net: "120.00", tax: "22.80", gross: "142.80" },
     lines: [{ lineId, quantity: 4 }],
   });
+  await expect(dialog.getByText("142.80 EUR", { exact: true })).toBeVisible();
+  const positions = dialog.getByRole("region", {
+    name: "Invoice positions",
+    exact: true,
+  });
+  await expect(positions).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 900 });
+  const disclosure = dialog.getByText("Review invoice positions (1)", {
+    exact: true,
+  });
+  await disclosure.press("Enter");
+  await expect(
+    positions.getByRole("rowheader", { name: new RegExp(article) }),
+  ).toBeVisible();
+  await expect(
+    positions.getByRole("cell", { name: "4 piece", exact: true }),
+  ).toBeVisible();
+  await expect
+    .poll(() =>
+      positions.evaluate((area) => area.scrollWidth - area.clientWidth),
+    )
+    .toBeLessThanOrEqual(1);
+  await disclosure.press("Enter");
+  await expect(positions).toBeHidden();
+  await page.setViewportSize({ width: 1440, height: 900 });
+
   const before = await body<SalesInvoiceDraftContext>(
     await page.request.get(
       `${api}/deliveries/${delivery.id}/invoice-draft-context`,
@@ -187,6 +213,16 @@ test("retries an uncertain invoice response and separately hands off the issued 
   await expect(
     recordView.getByRole("heading", { name: receipt.number, exact: true }),
   ).toBeVisible();
+  const result = recordView.getByTestId("sales-invoice-issue-receipt");
+  await expect(
+    result.getByText("Invoice issued", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    result.getByRole("link", {
+      name: `Open invoice ${receipt.number}`,
+      exact: true,
+    }),
+  ).toHaveAttribute("href", `${sales}/record?kind=invoice&id=${receipt.id}`);
   await expect(
     recordView.getByText("Accounting handoff pending", { exact: true }).first(),
   ).toBeVisible();
@@ -256,6 +292,76 @@ test("retries an uncertain invoice response and separately hands off the issued 
     accountingStatus: "posted",
     financeHandoffAvailable: false,
   });
+
+  await page.goto(`${sales}/record?kind=delivery&id=${delivery.id}`);
+  await page
+    .getByRole("link", { name: "Create invoice draft", exact: true })
+    .click();
+  await expect(
+    editor.getByLabel(`Invoice quantity for ${article}`, { exact: true }),
+  ).toHaveValue("2");
+  await expect(
+    editor.getByTestId("sales-invoice-draft-totals").getByText("71.40 EUR"),
+  ).toBeVisible();
+});
+
+test("returns to the current source quantities after a competing invoice consumes the balance", async ({
+  page,
+}) => {
+  await signIn(page);
+  const { api, sales, issuerId } = fixture();
+  const { draft, article, delivery, lineId } = await seedDraft(page);
+  const competitor = await body<SalesInvoiceDraft>(
+    await mutate(page, `${api}/invoice-drafts`, {
+      requestId: randomUUID(),
+      deliveryId: delivery.id,
+      currency: "EUR",
+      lines: [{ lineId, quantity: 4 }],
+    }),
+  );
+
+  await page.goto(`${sales}/record?kind=invoice&mode=draft&id=${draft.id}`);
+  const editor = page.getByTestId("sales-invoice-draft");
+  await editor
+    .getByRole("button", { name: "Issue invoice", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", {
+    name: "Issue invoice",
+    exact: true,
+  });
+  await dialog
+    .getByRole("combobox", { name: /issuer/i })
+    .selectOption(issuerId);
+  await dialog.getByLabel("Issue date", { exact: true }).fill("2026-12-12");
+  await dialog.getByLabel(/^Due date/).fill("2027-01-11");
+  await dialog.getByRole("button", { name: "Preview issuance" }).click();
+  await expect(
+    dialog.getByRole("heading", { name: "Review invoice details" }),
+  ).toBeVisible();
+
+  await nativeIssue(page, competitor);
+  const attempted = responseFor(
+    page,
+    `${api}/invoice-drafts/${draft.id}/issue`,
+    "POST",
+  );
+  await dialog
+    .getByRole("button", { name: "Confirm issue", exact: true })
+    .click();
+  expect((await attempted).status()).toBe(409);
+  await expect(dialog.getByRole("alert")).toContainText(
+    "The delivery source or billable quantity has changed.",
+  );
+  await dialog
+    .getByRole("button", { name: "Load latest version", exact: true })
+    .click();
+  await expect(dialog).toBeHidden();
+  await expect(
+    editor.getByLabel(`Invoice quantity for ${article}`, { exact: true }),
+  ).toHaveAttribute("aria-invalid", "true");
+  await expect(
+    editor.getByRole("button", { name: "Issue invoice", exact: true }),
+  ).toBeDisabled();
 });
 
 test("shows the accounting status field through issued invoice publication and profile restoration", async ({

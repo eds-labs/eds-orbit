@@ -41,6 +41,7 @@ import type {
   SalesInvoiceCorrection,
   SalesInvoiceCorrectionContext,
 } from "../../../../../packages/schemas/src/sales-invoice-correction";
+import type { SalesInvoiceIssueReceipt } from "../../../../../packages/schemas/src/sales-invoice-issue";
 import {
   salesRecordParams,
   type SalesRecord,
@@ -84,9 +85,10 @@ import {
 } from "./invoice-xrechnung";
 import { SalesQuantityBasis } from "./sales-position-unit";
 import { displaySalesQuantity } from "./sales-position-values";
-import { SalesWorkTabs } from "./work-tabs";
+import { SalesWorkTabs, useSalesWork } from "./work-tabs";
 
 export const resumeInvoices = "resumeInvoices";
+export const invoiceIssueHandoff = "invoice-issue-receipt";
 
 export function invoiceRecordHref(base: string, id: string, resume = false) {
   return `${base}?${new URLSearchParams({
@@ -213,6 +215,7 @@ export function InvoiceRecord({
   beforeOpenFull?: () => void;
 }) {
   const { project, locale } = useWorkspace();
+  const work = useSalesWork();
   const path = allowed
     ? `${financePath(project.id)}/sales/records/invoice/${id}`
     : null;
@@ -255,10 +258,20 @@ export function InvoiceRecord({
       </div>
     );
   }
+  const receipt = work.read<SalesInvoiceIssueReceipt | null>(
+    invoiceIssueHandoff,
+    "latest",
+    null,
+  );
   return (
     <InvoiceLayout
       key={path}
       record={resource.data}
+      issueReceipt={
+        receipt?.id === id && receipt.number === resource.data.reference
+          ? receipt
+          : null
+      }
       quick={quick}
       returnTo={returnTo}
       deliveryListHref={deliveryListHref}
@@ -279,6 +292,7 @@ export function InvoiceRecord({
 
 function InvoiceLayout({
   record,
+  issueReceipt,
   quick,
   returnTo,
   deliveryListHref,
@@ -290,6 +304,7 @@ function InvoiceLayout({
   onCorrectionBooked,
 }: {
   record: SalesRecord;
+  issueReceipt: SalesInvoiceIssueReceipt | null;
   quick: boolean;
   returnTo?: string;
   deliveryListHref?: string;
@@ -842,6 +857,30 @@ function InvoiceLayout({
           </>
         }
       />
+      {!quick && issueReceipt && (
+        <div data-testid="sales-invoice-issue-receipt">
+          <Alert kind="success">
+            <div className="work-inline">
+              <strong>{L("Rechnung ausgestellt", "Invoice issued")}</strong>
+              <AppLink
+                className="text-link [overflow-wrap:anywhere]"
+                href={invoiceRecordHref(recordHref, issueReceipt.id)}
+                aria-label={L(
+                  `Rechnung ${issueReceipt.number} öffnen`,
+                  `Open invoice ${issueReceipt.number}`,
+                )}
+              >
+                {issueReceipt.number}
+              </AppLink>
+              <InvoiceDate
+                value={issueReceipt.issuedAt}
+                locale={locale}
+                timeZone={project.timezone}
+              />
+            </div>
+          </Alert>
+        </div>
+      )}
       {bookedCorrection &&
         correctionContext?.corrections.some(
           ({ id }) => id === bookedCorrection.id,

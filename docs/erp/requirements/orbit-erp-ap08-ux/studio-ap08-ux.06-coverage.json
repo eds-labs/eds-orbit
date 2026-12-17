@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08-UX.06",
+  "module": "sales",
+  "flags": ["ORBIT_STUDIO_SALES_WORKSPACES", "ORBIT_STUDIO_PROFILES"],
+  "runtime": { "read": "sales.read", "write": "sales.write", "preview": "synthetic" },
+  "views": [
+    {
+      "viewKey": "sales.order.quick",
+      "modes": ["view", "edit"],
+      "controls": [
+        {
+          "id": "sales.order.document-flow",
+          "status": "read-only",
+          "reason": "The existing graph placement uses authorized edges and project-scoped document links."
+        },
+        {
+          "id": "sales.order.document-flow-sources",
+          "status": "read-only",
+          "reason": "The existing source list placement uses the same graph read and record destinations. The filtered line remains shared with the graph."
+        }
+      ]
+    },
+    { "viewKey": "sales.order.detail", "modes": ["view", "edit"] },
+    { "viewKey": "sales.delivery.quick", "modes": ["view"] },
+    { "viewKey": "sales.delivery.detail", "modes": ["view"] },
+    { "viewKey": "sales.invoice.quick", "modes": ["view", "edit"] },
+    { "viewKey": "sales.invoice.detail", "modes": ["view", "edit"] }
+  ],
+  "exceptions": [
+    {
+      "id": "followupReview",
+      "status": "protected",
+      "reason": "Selection, review, confirmation, retry and receipt keep their native controls and Sales contracts. Disclosures and record links are part of the read and review path."
+    },
+    {
+      "id": "shipmentReferences",
+      "status": "dependency",
+      "reason": "The authorized order transport projection exposes status linked to relevant delivery positions. Direct shipment links require a shipment-specific reference in the projection."
+    }
+  ],
+  "evidence": [
+    "apps/web/tests/ap08-delivery-assistant.spec.ts",
+    "apps/web/tests/ap08-delivery-batch.spec.ts",
+    "apps/web/tests/ap08-consolidated-delivery.spec.ts",
+    "apps/web/tests/ap08-document-flow.spec.ts",
+    "apps/web/tests/ap08-offer-lifecycle.spec.ts",
+    "apps/web/tests/ap08-invoice-draft.spec.ts",
+    "apps/web/tests/ap08-invoice-issue.spec.ts",
+    "apps/web/tests/ap08-consolidated-invoice.spec.ts",
+    "apps/web/tests/ap08-service-billing.spec.ts"
+  ]
+}

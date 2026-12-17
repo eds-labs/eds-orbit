@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import {
   Alert,
   Button,
@@ -22,6 +22,8 @@ import {
   type SalesInvoiceIssuePreview,
   type SalesInvoiceIssueReceipt,
 } from "../../../../../packages/schemas/src/sales-invoice-issue";
+import { FollowupMetrics, FollowupReview } from "./followup-review";
+import reviewStyles from "./followup-review.module.css";
 import { InvoiceAdvanceApplication } from "./invoice-advance-application";
 import { displaySalesQuantity } from "./sales-position-values";
 
@@ -244,6 +246,7 @@ export function InvoiceIssueDialog({
   const [busy, setBusy] = useState(false);
   const operation = useRef(false);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
+  const errorSummary = useRef<HTMLDivElement>(null);
   const dateHint = useId();
   const optionsError =
     optionsResource.errorPath === optionsPath ? optionsResource.error : null;
@@ -253,10 +256,18 @@ export function InvoiceIssueDialog({
     staleReview ||
     Boolean(optionsError && reloadCodes.has(optionsError.code));
 
+  useEffect(() => {
+    if (error) errorSummary.current?.focus();
+  }, [error]);
+
   function failure(cause: unknown) {
     setError(describeError(cause, L, Boolean(serviceProofId)));
     if (cause instanceof ApiError) {
-      if (reloadCodes.has(cause.code)) setReloadRequired(true);
+      if (
+        reloadCodes.has(cause.code) ||
+        cause.code === "SALES_INVOICE_ISSUE_SOURCE_CHANGED"
+      )
+        setReloadRequired(true);
       if (cause.code === "SALES_INVOICE_ISSUE_ISSUER_UNAVAILABLE")
         optionsResource.refresh();
     }
@@ -406,7 +417,11 @@ export function InvoiceIssueDialog({
       wide
     >
       <div className="work-stack min-w-0" aria-busy={busy || undefined}>
-        {error && <Alert kind="error">{error}</Alert>}
+        {error && (
+          <div ref={errorSummary} tabIndex={-1}>
+            <Alert kind="error">{error}</Alert>
+          </div>
+        )}
         {reviewNeedsReload ? (
           <>
             {!error && (
@@ -507,7 +522,15 @@ export function InvoiceIssueDialog({
               <select
                 className="input"
                 name="issuerReleaseId"
-                defaultValue={input?.issuerReleaseId ?? ""}
+                defaultValue={
+                  options.issuers.some(
+                    ({ id }) => id === input?.issuerReleaseId,
+                  )
+                    ? input?.issuerReleaseId
+                    : options.issuers.length === 1
+                      ? options.issuers[0].id
+                      : ""
+                }
                 disabled={busy}
                 required
               >
@@ -526,29 +549,31 @@ export function InvoiceIssueDialog({
                 ))}
               </select>
             </label>
-            <label>
-              {L("Rechnungsdatum", "Issue date")}
-              <Input
-                name="issueDate"
-                type="date"
-                defaultValue={input?.issueDate ?? options.issueDate}
-                disabled={busy}
-                required
-              />
-            </label>
-            <label>
-              {options.dueDate
-                ? L("Fälligkeitsdatum (optional)", "Due date (optional)")
-                : L("Fälligkeitsdatum", "Due date")}
-              <Input
-                name="dueDate"
-                type="date"
-                defaultValue={input?.dueDate}
-                disabled={busy}
-                required={!options.dueDate}
-                aria-describedby={options.dueDate ? dateHint : undefined}
-              />
-            </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label>
+                {L("Rechnungsdatum", "Issue date")}
+                <Input
+                  name="issueDate"
+                  type="date"
+                  defaultValue={input?.issueDate ?? options.issueDate}
+                  disabled={busy}
+                  required
+                />
+              </label>
+              <label>
+                {options.dueDate
+                  ? L("Fälligkeitsdatum (optional)", "Due date (optional)")
+                  : L("Fälligkeitsdatum", "Due date")}
+                <Input
+                  name="dueDate"
+                  type="date"
+                  defaultValue={input?.dueDate}
+                  disabled={busy}
+                  required={!options.dueDate}
+                  aria-describedby={options.dueDate ? dateHint : undefined}
+                />
+              </label>
+            </div>
             {options.dueDate && (
               <p id={dateHint} className="muted text-sm">
                 {L(
@@ -640,76 +665,52 @@ function InvoiceIssueReview({
     L("Netto", "Net"),
     L("Steuer", "Tax"),
   ];
-  return (
+  const source = review.immediateSale
+    ? {
+        label: L("Direktverkauf", "Direct sale"),
+        value: review.immediateSale.orderReference,
+      }
+    : review.serviceProof
+      ? {
+          label: L("Leistungsnachweis", "Service proof"),
+          value: review.serviceProof.reference,
+        }
+      : review.deliverySources
+        ? {
+            label: L("Quelllieferungen", "Source deliveries"),
+            value: review.deliverySources.length,
+          }
+        : {
+            label: L("Quelllieferung", "Source delivery"),
+            value: review.deliveryReference,
+          };
+  const summary = (
     <>
-      <dl
-        className="record-detail min-w-0"
-        data-testid="sales-invoice-issue-preview"
-      >
-        <div>
-          <dt>{L("Freigegebener Aussteller", "Approved issuer")}</dt>
-          <dd className="[overflow-wrap:anywhere]">{review.issuer.name}</dd>
-        </div>
-        <div>
-          <dt>{L("Kunde", "Customer")}</dt>
-          <dd className="[overflow-wrap:anywhere]">
-            {review.customerName ?? "—"}
-          </dd>
-        </div>
-        <div>
-          <dt>
-            {review.immediateSale
-              ? L("Direktverkauf", "Direct sale")
-              : review.serviceProof
-                ? L("Leistungsnachweis", "Service proof")
-                : review.deliverySources
-                  ? L("Quelllieferungen", "Source deliveries")
-                  : L("Quelllieferung", "Source delivery")}
-          </dt>
-          <dd className="[overflow-wrap:anywhere]">
-            {review.immediateSale ? (
-              <>
-                {review.immediateSale.orderReference} ·{" "}
-                <time dateTime={review.immediateSale.soldOn}>
-                  {review.immediateSale.soldOn}
-                </time>
-              </>
-            ) : review.serviceProof ? (
-              <>
-                {review.serviceProof.reference} ·{" "}
-                <time dateTime={review.serviceProof.performedOn}>
-                  {review.serviceProof.performedOn}
-                </time>
-              </>
-            ) : review.deliverySources ? (
-              <ul>
-                {review.deliverySources.map(
-                  ({ deliveryId, deliveryReference, deliveredOn }) => (
-                    <li key={deliveryId}>
-                      {deliveryReference} ·{" "}
-                      <time dateTime={deliveredOn}>{deliveredOn}</time>
-                    </li>
-                  ),
-                )}
-              </ul>
-            ) : (
-              review.deliveryReference
-            )}
-          </dd>
-        </div>
-        <div>
-          <dt>{L("Rechnungsdatum", "Issue date")}</dt>
-          <dd>
-            <time dateTime={review.issueDate}>{review.issueDate}</time>
-          </dd>
-        </div>
-        <div>
-          <dt>{L("Fälligkeitsdatum", "Due date")}</dt>
-          <dd>
-            <time dateTime={review.dueDate}>{review.dueDate}</time>
-          </dd>
-        </div>
-      </dl>
+      <div data-testid="sales-invoice-issue-preview">
+        <FollowupMetrics
+          items={[
+            {
+              label: L("Freigegebener Aussteller", "Approved issuer"),
+              value: review.issuer.name,
+            },
+            {
+              label: L("Kunde", "Customer"),
+              value: review.customerName ?? "—",
+            },
+            source,
+            {
+              label: L("Rechnungsdatum", "Issue date"),
+              value: (
+                <time dateTime={review.issueDate}>{review.issueDate}</time>
+              ),
+            },
+            {
+              label: L("Fälligkeitsdatum", "Due date"),
+              value: <time dateTime={review.dueDate}>{review.dueDate}</time>,
+            },
+          ]}
+        />
+      </div>
       {review.xrechnung && (
         <section
           className="work-stack min-w-0"
@@ -733,58 +734,6 @@ function InvoiceIssueReview({
           </dl>
         </section>
       )}
-      <div
-        className="table-wrap max-w-full"
-        role="region"
-        tabIndex={0}
-        aria-label={L("Rechnungspositionen", "Invoice positions")}
-      >
-        <table className="table-plain-head">
-          <thead>
-            <tr>
-              {labels.map((label) => (
-                <th key={label} scope="col">
-                  {label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {review.lines.map((line) => (
-              <tr
-                key={[line.deliveryId, line.lineId].join(":")}
-                data-invoice-source-line={line.lineId}
-                data-invoice-source-delivery={line.deliveryId}
-                data-service-proof-id={
-                  line.serviceProofId ?? review.serviceProof?.id
-                }
-              >
-                <th scope="row">
-                  <div className="[overflow-wrap:anywhere]">
-                    {line.description}
-                  </div>
-                  <small className="muted block [overflow-wrap:anywhere]">
-                    {line.deliveryReference && line.deliveryReference + " · "}
-                    {line.serviceProofReference &&
-                      line.serviceProofReference + " · "}
-                    {line.orderReference}
-                    {line.orderRevision !== null
-                      ? " · r" + line.orderRevision
-                      : ""}
-                  </small>
-                </th>
-                <td>
-                  {displaySalesQuantity(line.quantity, locale)} {line.unitCode}
-                </td>
-                <td>{amount(line.unitNet)}</td>
-                <td>{taxRate.format(line.taxBasisPoints / 10_000)}</td>
-                <td>{amount(line.amount)}</td>
-                <td>{amount(line.tax)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
       {review.advanceApplication ? (
         <InvoiceAdvanceApplication
           application={review.advanceApplication}
@@ -792,21 +741,135 @@ function InvoiceIssueReview({
           preview
         />
       ) : (
-        <dl className="record-detail min-w-0">
-          <div>
-            <dt>{L("Netto", "Net")}</dt>
-            <dd>{amount(review.totals.net)}</dd>
-          </div>
-          <div>
-            <dt>{L("Steuer", "Tax")}</dt>
-            <dd>{amount(review.totals.tax)}</dd>
-          </div>
-          <div>
-            <dt>{L("Brutto", "Gross")}</dt>
-            <dd>{amount(review.totals.gross)}</dd>
-          </div>
-        </dl>
+        <FollowupMetrics
+          items={[
+            { label: L("Netto", "Net"), value: amount(review.totals.net) },
+            { label: L("Steuer", "Tax"), value: amount(review.totals.tax) },
+            { label: L("Brutto", "Gross"), value: amount(review.totals.gross) },
+          ]}
+        />
       )}
     </>
+  );
+
+  return (
+    <FollowupReview
+      summary={summary}
+      detailsLabel={L(
+        `Rechnungspositionen prüfen (${review.lines.length})`,
+        `Review invoice positions (${review.lines.length})`,
+      )}
+      details={
+        <>
+          {review.deliverySources && (
+            <ul aria-label={L("Quelllieferungen", "Source deliveries")}>
+              {review.deliverySources.map(
+                ({ deliveryId, deliveryReference, deliveredOn }) => (
+                  <li key={deliveryId}>
+                    {deliveryReference} ·{" "}
+                    <time dateTime={deliveredOn}>{deliveredOn}</time>
+                  </li>
+                ),
+              )}
+            </ul>
+          )}
+          {review.immediateSale && (
+            <FollowupMetrics
+              items={[
+                {
+                  label: L("Verkaufsdatum", "Sold on"),
+                  value: (
+                    <time dateTime={review.immediateSale.soldOn}>
+                      {review.immediateSale.soldOn}
+                    </time>
+                  ),
+                },
+              ]}
+            />
+          )}
+          {review.serviceProof && (
+            <FollowupMetrics
+              items={[
+                {
+                  label: L("Leistungstag", "Performed on"),
+                  value: (
+                    <time dateTime={review.serviceProof.performedOn}>
+                      {review.serviceProof.performedOn}
+                    </time>
+                  ),
+                },
+              ]}
+            />
+          )}
+          <div
+            className="table-wrap max-w-full"
+            role="region"
+            tabIndex={0}
+            aria-label={L("Rechnungspositionen", "Invoice positions")}
+          >
+            <table
+              className={`table-plain-head ${reviewStyles.positions}`}
+              role="table"
+            >
+              <thead role="rowgroup">
+                <tr role="row">
+                  {labels.map((label) => (
+                    <th key={label} scope="col" role="columnheader">
+                      {label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody role="rowgroup">
+                {review.lines.map((line) => (
+                  <tr
+                    role="row"
+                    key={[line.deliveryId, line.lineId].join(":")}
+                    data-invoice-source-line={line.lineId}
+                    data-invoice-source-delivery={line.deliveryId}
+                    data-service-proof-id={
+                      line.serviceProofId ?? review.serviceProof?.id
+                    }
+                  >
+                    <th scope="row" role="rowheader">
+                      <div className="[overflow-wrap:anywhere]">
+                        {line.description}
+                      </div>
+                      <small className="muted block [overflow-wrap:anywhere]">
+                        {line.deliveryReference &&
+                          line.deliveryReference + " · "}
+                        {line.serviceProofReference &&
+                          line.serviceProofReference + " · "}
+                        {line.orderReference}
+                        {line.orderRevision !== null
+                          ? " · r" + line.orderRevision
+                          : ""}
+                      </small>
+                    </th>
+                    {[
+                      `${displaySalesQuantity(line.quantity, locale)} ${line.unitCode}`,
+                      amount(line.unitNet),
+                      taxRate.format(line.taxBasisPoints / 10_000),
+                      amount(line.amount),
+                      amount(line.tax),
+                    ].map((value, index) => (
+                      <td key={labels[index + 1]} role="cell">
+                        <span
+                          className={reviewStyles.cellLabel}
+                          aria-hidden="true"
+                        >
+                          {labels[index + 1]}
+                        </span>
+                        {value}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      }
+    />
   );
 }
