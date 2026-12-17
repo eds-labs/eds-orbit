@@ -326,6 +326,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         revision: 1,
         draftAddress: created.address,
         currency: created.currency,
+        orderTotals: { currency: "EUR", net: "90.00", tax: "17.10", gross: "107.10" },
         lines: [{ ...created.lines[0], position: 1 }],
       });
       expect(record.json()).not.toHaveProperty("source");

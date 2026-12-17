@@ -200,7 +200,8 @@ describe("AP08-UX.03 document header coverage", () => {
           components.filter(
             ({ id, permission }) =>
               permission !== write &&
-              id !== salesOrderStudioComponentIds.deliveryShipping,
+              id !== salesOrderStudioComponentIds.deliveryShipping &&
+              id !== salesOrderStudioComponentIds.workspaceSummary,
           ),
         ),
       );

@@ -171015,6 +171015,13 @@ export interface operations {
                             /** @enum {string} */
                             basis: "net";
                         };
+                        orderTotals?: {
+                            net: string;
+                            tax: string;
+                            gross: string;
+                            /** @enum {string} */
+                            currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                        };
                         /** @enum {string} */
                         availability?: "reserved" | "available" | "missing_stock" | "not_applicable" | "unavailable";
                         /** @enum {string} */

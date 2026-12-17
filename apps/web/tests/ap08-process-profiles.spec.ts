@@ -13,6 +13,10 @@ import { salesOrderStudioComponentIds } from "../../../packages/studio/src/sales
 import { revealDocumentActions } from "./ap08-header-helpers";
 import { body, mutate, responseFor } from "./ap08-invoice-helpers";
 import { openPositionDetails, positionLine } from "./ap08-position-helpers";
+import {
+  revealDraftBillingAddress,
+  revealDraftPositions,
+} from "./ap08-order-workspace-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -79,8 +83,10 @@ async function seedOrder(page: Page, kind?: SalesProcessKind) {
   );
 }
 
-async function openDetail(page: Page, id: string) {
-  await page.goto(`${fixture().sales}/record?kind=order&id=${id}`);
+async function openDetail(page: Page, id: string, reviewDraft = false) {
+  await page.goto(
+    `${fixture().sales}/record?kind=order&id=${id}${reviewDraft ? "&mode=review" : ""}`,
+  );
   const form = page.getByTestId("sales-order-detail");
   await expect(form.getByRole("heading", { level: 2 }).first()).toBeVisible();
   return form;
@@ -170,7 +176,7 @@ test("versions native Sales settings and explicitly reviews a draft process chan
     source: "project_default",
   });
 
-  const detail = await openDetail(page, original.id);
+  const detail = await openDetail(page, original.id, true);
   await selectDetailSection(page);
   await expect(detail.getByTestId(status)).toContainText("B2B");
   await revealDocumentActions(detail);
@@ -367,9 +373,16 @@ test("selects a native service profile on a new order without Inventory", async 
   const sales = `/p/${draftProjectId}/sales`;
   const api = `/api/projects/${draftProjectId}/finance/sales`;
   await signIn(page);
+  expect(
+    (await page.request.get(`/api/projects/${draftProjectId}/inventory/items`)).status(),
+  ).toBe(404);
   await page.goto(`${sales}/orders`);
   await page.getByRole("link", { name: "New order", exact: true }).click();
   const draft = page.getByTestId("sales-order-draft");
+  await draft
+    .locator("summary")
+    .filter({ hasText: "Sales process and release options" })
+    .click();
   const process = draft.getByRole("combobox", { name: title, exact: true });
   await process.selectOption("service");
   await expect(process.locator("option[value=prepayment]")).toHaveCount(0);
@@ -377,6 +390,7 @@ test("selects a native service profile on a new order without Inventory", async 
     draft.getByRole("combobox", { name: "Customer", exact: true }),
     draftCustomer.id,
   );
+  await revealDraftBillingAddress(draft);
   for (const [label, value] of [
     ["Street", "12 Service Avenue"],
     ["Postal code", "10115"],
@@ -385,7 +399,7 @@ test("selects a native service profile on a new order without Inventory", async 
   ]) {
     await draft.getByLabel(label!, { exact: true }).fill(value!);
   }
-  await selectDetailSection(page, "Line items");
+  await revealDraftPositions(page);
   await openPositionDetails(positionLine(draft));
   for (const [label, value] of [
     ["Description", "Synthetic consulting"],

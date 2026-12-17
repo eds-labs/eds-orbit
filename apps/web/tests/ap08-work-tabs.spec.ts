@@ -1,3 +1,7 @@
+import {
+  revealDraftBillingAddress,
+  revealDraftPositions,
+} from "./ap08-order-workspace-helpers";
 import { chooseSalesCustomer } from "./ap08-search-helpers";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
@@ -7,7 +11,6 @@ import {
   salesOrderDraftStudioFieldIds,
 } from "../../../packages/studio/src/sales-order-record";
 import { walkStudioNodes } from "../../../packages/studio/src/layout";
-import { revealDocumentActions } from "./ap08-header-helpers";
 import { openPositionDetails, positionLine } from "./ap08-position-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
@@ -37,13 +40,6 @@ const draft = (page: Page) => page.getByTestId("sales-order-draft");
 const work = (page: Page) =>
   page.getByRole("navigation", { name: "Open sales documents" });
 
-async function lineItems(page: Page) {
-  await page
-    .getByRole("navigation", { name: "Layout sections" })
-    .getByRole("button", { name: "Line items", exact: true })
-    .click();
-}
-
 async function newOrder(page: Page) {
   await page.goto(`${fixture().root}/orders`);
   await page.getByRole("link", { name: "New order", exact: true }).click();
@@ -55,6 +51,7 @@ async function fillOrder(page: Page, description: string, street: string) {
     draft(page).getByRole("combobox", { name: "Customer", exact: true }),
     fixture().customerId,
   );
+  await revealDraftBillingAddress(draft(page));
   for (const [label, value] of [
     ["Street", street],
     ["Postal code", "10115"],
@@ -63,7 +60,7 @@ async function fillOrder(page: Page, description: string, street: string) {
   ]) {
     await draft(page).getByLabel(label!, { exact: true }).fill(value!);
   }
-  await lineItems(page);
+  await revealDraftPositions(page);
   await draft(page)
     .getByLabel("Description", { exact: true })
     .fill(description);
@@ -116,7 +113,7 @@ test("keeps two order tabs independent through history and keyboard close, then 
   await expect(draft(page).getByLabel("Street", { exact: true })).toHaveValue(
     "First Tab Street",
   );
-  await lineItems(page);
+  await revealDraftPositions(page);
   await expect(
     draft(page).getByLabel("Description", { exact: true }),
   ).toHaveValue("First work tab text");
@@ -125,7 +122,7 @@ test("keeps two order tabs independent through history and keyboard close, then 
   await expect(draft(page).getByLabel("Street", { exact: true })).toHaveValue(
     "Second Tab Street",
   );
-  await lineItems(page);
+  await revealDraftPositions(page);
   await expect(
     draft(page).getByLabel("Description", { exact: true }),
   ).toHaveValue("Second work tab text");
@@ -162,10 +159,8 @@ test("keeps two order tabs independent through history and keyboard close, then 
     lines: [{ description: "First work tab text" }],
   });
   expect(writes).toEqual(["create"]);
-  await revealDocumentActions(page);
-  await page.getByRole("link", { name: "Edit draft", exact: true }).click();
   await expect(draft(page)).toBeVisible();
-  await lineItems(page);
+  await revealDraftPositions(page);
   await draft(page)
     .getByLabel("Description", { exact: true })
     .fill("Full to quick unsaved");
@@ -203,20 +198,27 @@ test("keeps two order tabs independent through history and keyboard close, then 
   await draft(page).getByRole("link", { name: "Open quick editor" }).click();
   const quick = page.getByRole("region", { name: "Order quick view" });
   await expect(quick.getByTestId("sales-order-draft")).toBeVisible();
-  if (publishedRevision !== undefined)
+  const positionsTab = quick.getByRole("tab", {
+    name: "Line items",
+    exact: true,
+  });
+  await expect(positionsTab).toHaveAttribute("aria-selected", "true");
+  if (publishedRevision !== undefined) {
+    await quick.getByRole("tab", { name: "Overview", exact: true }).click();
     await expect(
       quick.getByRole("combobox", {
         name: "Quick document currency",
         exact: true,
       }),
     ).toBeVisible();
-  await quick.getByRole("tab", { name: "Line items", exact: true }).click();
+    await positionsTab.click();
+  }
   const description = quick.getByLabel("Description", { exact: true });
   await expect(description).toHaveValue("Full to quick unsaved");
   await description.fill("Quick to full unsaved");
   await quick.getByRole("link", { name: "Open full editor" }).click();
   await expect(page).toHaveURL(/mode=edit/u);
-  await lineItems(page);
+  await revealDraftPositions(page);
   await expect(
     draft(page).getByLabel("Description", { exact: true }),
   ).toHaveValue("Quick to full unsaved");
@@ -307,7 +309,7 @@ test("adopts the returned customer and item in the originating draft and keeps i
     "Keep this billing input",
   );
 
-  await lineItems(page);
+  await revealDraftPositions(page);
   await scope.getByRole("button", { name: "Add line", exact: true }).click();
   const row = scope.getByRole("group", { name: "Line 2", exact: true });
   // Let the new row receive its initial focus before typing into another cell.
@@ -389,7 +391,7 @@ test("keeps Sales selection usable when CRM and Inventory creation are denied", 
       customerId,
     );
     await expect(order.getByTestId("sales-create-customer")).toHaveCount(0);
-    await lineItems(seller);
+    await revealDraftPositions(seller);
     await order.getByRole("combobox", { name: "Item or service" }).press("F2");
     await expect(order.getByTestId("sales-create-item")).toHaveCount(0);
     await order
@@ -451,6 +453,7 @@ test("asks before leaving a project with an unsaved background work tab", async 
   await signIn(page);
   await newOrder(page);
   const id = new URL(page.url()).searchParams.get("work");
+  await revealDraftBillingAddress(draft(page));
   await draft(page)
     .getByLabel("Street", { exact: true })
     .fill("Keep this background draft");

@@ -1,3 +1,7 @@
+import {
+  revealDraftBillingAddress,
+  revealDraftPositions,
+} from "./ap08-order-workspace-helpers";
 import { chooseSalesCustomer } from "./ap08-search-helpers";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
@@ -50,13 +54,6 @@ async function inventoryWrite<T>(
     200,
   );
   return response.json();
-}
-
-async function orderLines(page: Page) {
-  await page
-    .getByRole("navigation", { name: "Layout sections" })
-    .getByRole("button", { name: "Line items", exact: true })
-    .click();
 }
 
 function itemPicker(editor: Locator, row: number) {
@@ -205,6 +202,7 @@ test("saves and reopens master article references in orders and offers regardles
     order.getByRole("combobox", { name: "Customer", exact: true }),
     customerId,
   );
+  await revealDraftBillingAddress(order);
   for (const [label, value] of Object.entries({
     Street: "Synthetic acceptance street",
     "Postal code": "10115",
@@ -213,7 +211,7 @@ test("saves and reopens master article references in orders and offers regardles
   })) {
     await order.getByLabel(label, { exact: true }).fill(value);
   }
-  await orderLines(page);
+  await revealDraftPositions(page);
   const blockedPicker = itemPicker(order, 1);
   await blockedPicker.fill(`UX10-BLOCKED-${suffix}`);
   await expect(
@@ -245,7 +243,7 @@ test("saves and reopens master article references in orders and offers regardles
     orderLinesSaved.every(({ itemId, setLocation }) => !itemId && !setLocation),
   ).toBe(true);
   await page.goto(`${root}/record?kind=order&mode=edit&id=${saved.id}`);
-  await orderLines(page);
+  await revealDraftPositions(page);
   for (const [index, { code }] of expected.entries()) {
     await expect(itemPicker(order, index + 1)).toHaveValue(
       new RegExp(`UX10-${code}-${suffix}`),
@@ -340,7 +338,7 @@ for (const kind of ["order", "offer"] as const) {
     if (kind === "order") {
       await page.goto(`${root}/orders`);
       await page.getByRole("link", { name: "New order", exact: true }).click();
-      await orderLines(page);
+      await revealDraftPositions(page);
       editor = page.getByTestId("sales-order-draft");
     } else {
       await page.goto(`${root}?erpView=sales-operations`);

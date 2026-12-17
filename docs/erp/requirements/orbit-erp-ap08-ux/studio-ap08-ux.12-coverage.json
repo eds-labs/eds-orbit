@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08-UX.12",
+  "module": "sales",
+  "flags": ["ORBIT_STUDIO_SALES_WORKSPACES", "ORBIT_STUDIO_PROFILES"],
+  "runtime": { "read": "sales.read", "write": "sales.write", "preview": "synthetic" },
+  "views": [
+    {
+      "viewKey": "sales.order.detail",
+      "modes": ["create", "edit"],
+      "fields": ["sales.order.customerId", "sales.order.currency", "sales.order.promisedDeliveryOn"],
+      "components": ["sales.order.draft-address", "sales.order.line-editor", "sales.order.totals"],
+      "standard": "Version 2 form showing header fields, the address disclosure, positions and totals together."
+    },
+    {
+      "viewKey": "sales.order.detail",
+      "modes": ["view"],
+      "components": ["sales.order.workspace-summary", "sales.order.positions"],
+      "standard": "Positions opens with a compact native record summary. The existing detail tree still links to the authorized workflow sections."
+    },
+    {
+      "viewKey": "sales.order.quick",
+      "modes": ["view", "edit"],
+      "fields": ["sales.order.customerId", "sales.order.currency"],
+      "components": ["sales.order.positions", "sales.order.line-editor", "sales.order.totals"],
+      "standard": "Positions opens first for the record and the draft. Effective published and profile choices remain supported."
+    }
+  ],
+  "exceptions": [
+    {
+      "id": "orderDraftActions",
+      "status": "native",
+      "reason": "Save, save and close, cancellation and the dirty guard belong to the versioned domain editor. Release, booking and approved amendments keep their separate native actions."
+    },
+    {
+      "id": "orderListNavigation",
+      "status": "native",
+      "reason": "Quick selection and full opening use the authorized record identity and the list session. The actor-scoped visit restores list controls and focus independently of Studio preferences."
+    },
+    {
+      "id": "orderDraftAddressDisclosure",
+      "status": "native",
+      "reason": "The registered address component keeps its existing field contract. Its compact disclosure exposes the native validation controls and maintains focus during error recovery."
+    }
+  ],
+  "layoutVersions": "Both stable view keys keep existing trees, tabs, fields, components, published revisions and profile preferences. Required draft components use the native standard when an effective layout cannot render them.",
+  "evidence": [
+    "packages/studio/src/sales-order-record.test.ts",
+    "packages/studio/src/sales-document-editor.test.ts",
+    "apps/web/tests/ap08-ux12-order-workspace.spec.ts"
+  ]
+}

@@ -16,6 +16,7 @@ import { createPortal } from "react-dom";
 import {
   ArrowDown,
   ArrowUp,
+  ChevronDown,
   GripHorizontal,
   SlidersHorizontal,
 } from "lucide-react";
@@ -58,6 +59,7 @@ export type TableColumn<Row, Id extends string> = {
   render: (row: Row) => ReactNode;
   align?: "end";
   primary?: boolean;
+  renderPrimary?: (row: Row, value: ReactNode, select: ReactNode) => ReactNode;
 };
 
 export type TableView<Id extends string> = {
@@ -91,6 +93,7 @@ export function ConfigurableTable<Row, Id extends string>({
   rowLabel,
   selectedId,
   onSelect,
+  onOpenRow,
   rowDrag,
   rowGroup,
   loading,
@@ -109,6 +112,7 @@ export function ConfigurableTable<Row, Id extends string>({
   rowLabel?: (row: Row) => string;
   selectedId: string | null;
   onSelect: (row: Row) => void;
+  onOpenRow?: (row: Row, trigger: HTMLTableRowElement) => void;
   rowDrag?: {
     start: (row: Row, event: DragEvent<HTMLTableRowElement>) => void;
     end: () => void;
@@ -399,6 +403,13 @@ export function ConfigurableTable<Row, Id extends string>({
                     }
                     onDragEnd={rowDrag?.end}
                     onClick={() => onSelect(row)}
+                    onDoubleClick={onOpenRow && ((event) => {
+                      if (
+                        event.target instanceof Element &&
+                        event.target.closest("a, button, input, select, textarea, label")
+                      ) return;
+                      onOpenRow(row, event.currentTarget);
+                    })}
                   >
                     {visible.map((setting) => {
                       const column = byId.get(setting.id)!;
@@ -408,6 +419,24 @@ export function ConfigurableTable<Row, Id extends string>({
                       const visibleValue = format === "truncate" && typeof value === "string"
                         ? <span className={styles.truncatedValue} title={value}>{value}</span>
                         : value;
+                      const select = primary ? (
+                        <button
+                          type="button"
+                          className="row-button"
+                          data-record-row-id={id}
+                          aria-label={rowLabel?.(row)}
+                          aria-current={active || undefined}
+                          title={column.renderPrimary ? L("Schnellansicht", "Quick view") : undefined}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onSelect(row);
+                          }}
+                        >
+                          {column.renderPrimary ? (
+                            <ChevronDown size={16} aria-hidden="true" />
+                          ) : visibleValue}
+                        </button>
+                      ) : null;
                       return (
                         <td
                           key={setting.id}
@@ -426,23 +455,9 @@ export function ConfigurableTable<Row, Id extends string>({
                               {column.label}
                             </span>
                           )}
-                          {primary ? (
-                            <button
-                              type="button"
-                              className="row-button"
-                              data-record-row-id={id}
-                              aria-label={rowLabel?.(row)}
-                              aria-current={active || undefined}
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                onSelect(row);
-                              }}
-                            >
-                              {visibleValue}
-                            </button>
-                          ) : (
-                            visibleValue
-                          )}
+                          {primary
+                            ? column.renderPrimary?.(row, visibleValue, select) ?? select
+                            : visibleValue}
                         </td>
                       );
                     })}

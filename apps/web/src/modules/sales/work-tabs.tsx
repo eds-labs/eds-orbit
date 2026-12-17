@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus, X } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   createContext,
   useContext,
@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { useShell } from "@/platform/shell/shell-context";
 import { useRecordTransition } from "@/platform/ui/record-transition";
-import { orderDraftHref } from "./api";
+import { orderDraftHref, orderListResumeHref, salesOrdersVisit } from "./api";
 
 type WorkTab = {
   key: string;
@@ -181,6 +181,7 @@ export function SalesWorkTabs({
   const bar = useRef<HTMLElement>(null);
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   const orderList = hrefOf("sales-orders");
+  const visit = useSearchParams().get(salesOrdersVisit);
   const [closing, setClosing] = useState<string>();
   const canSave =
     closing !== undefined && closing === activeKey && work.canSave(closing);
@@ -207,8 +208,14 @@ export function SalesWorkTabs({
       const neighbor = tabs[index + 1] ?? tabs[index - 1];
       if (tab.key === activeKey) {
         onCloseActive?.();
+        const closingVisit = new URL(
+          tab.href,
+          window.location.origin,
+        ).searchParams.get(salesOrdersVisit);
         router.push(
-          neighbor?.href ?? fallbackHref ?? `${orderList}?resumeOrders=1`,
+          neighbor?.href ??
+            fallbackHref ??
+            orderListResumeHref(orderList, closingVisit),
         );
       }
       work.close(tab.key);
@@ -311,6 +318,8 @@ export function SalesWorkTabs({
                 undefined,
                 true,
                 crypto.randomUUID(),
+                false,
+                visit,
               ),
             )
           }

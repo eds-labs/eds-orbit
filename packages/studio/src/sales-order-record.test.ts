@@ -99,6 +99,53 @@ describe("AP08.02 Sales order Studio registry", () => {
     },
   );
 
+  it("places the compact order context directly before the position table in the full read workspace", () => {
+    const componentId = salesOrderStudioComponentIds.workspaceSummary;
+    expect(
+      salesOrderDetailStudioView.complexComponents.find(
+        ({ id }) => id === componentId,
+      ),
+    ).toMatchObject({
+      views: [salesOrderDetailStudioView.key],
+      modes: ["view"],
+      permission: "sales.read",
+      preview: "synthetic",
+      state: "none",
+    });
+    expect(
+      salesOrderQuickStudioView.complexComponents.some(
+        ({ id }) => id === componentId,
+      ),
+    ).toBe(false);
+
+    for (const locale of ["de", "en"] as const) {
+      const layout = salesOrderDetailStandardLayout(locale);
+      const placements = [...walkStudioNodes(layout.nodes)];
+      const summary = placements.find(
+        ({ node }) =>
+          node.kind === "registered" && node.componentId === componentId,
+      );
+      expect(summary?.ancestors.some(({ id }) => id === "positions")).toBe(
+        true,
+      );
+      const positions = placements.find(
+        ({ node }) =>
+          node.kind === "registered" &&
+          node.componentId === salesOrderStudioComponentIds.positions,
+      );
+      expect(summary?.node.id).toBe("panel-workspaceSummary");
+      expect(positions?.node.id).toBe("panel-positions");
+      expect(summary && positions && placements.indexOf(summary) + 1).toBe(
+        positions && placements.indexOf(positions),
+      );
+      expect(
+        placements
+          .find(({ node }) => node.id === "panel-overview")
+          ?.ancestors.some(({ id }) => id === "overview"),
+      ).toBe(true);
+    }
+  });
+
   it("adds a read-only delivery tab without altering saved quick layouts or the draft", () => {
     const componentId = salesOrderStudioComponentIds.deliveryShipping;
     const view = salesOrderQuickStudioView;
@@ -327,8 +374,10 @@ describe("AP08.02 Sales order Studio registry", () => {
         .map(({ id, binding }) => ({ id, binding })),
     ).toEqual(quickReadFields.map(({ id, binding }) => ({ id, binding })));
     expect(
-      detail.view.complexComponents.filter(({ modes }) =>
-        modes.includes("view"),
+      detail.view.complexComponents.filter(
+        ({ modes, id }) =>
+          modes.includes("view") &&
+          id !== salesOrderStudioComponentIds.workspaceSummary,
       ),
     ).toEqual(sharedReadComponents);
     // AP08.09 separately records the optional release fields introduced in
@@ -392,18 +441,17 @@ describe("AP08.04 Sales order draft Studio registry", () => {
     salesOrderDraftLineEditorId,
   ];
 
-  it("reuses the order detail identity and renders both write modes from an Overview-first standard", () => {
+  it("reuses the order detail identity and renders both write modes in the integrated form", () => {
     expect(view.key).toBe("sales.order.detail");
     for (const locale of ["de", "en"] as const) {
       const draft = salesOrderDraftStandardLayout(locale);
       expect(validateStudioLayout(view, draft, "publish").ok).toBe(true);
-      const defaultSection = [...walkStudioNodes(draft.nodes)]
-        .map(({ node }) => node)
-        .find((node) => node.kind === "navItem" && node.isDefault);
-      expect(defaultSection).toMatchObject({
-        id: "overview",
-        title: locale === "de" ? "Übersicht" : "Overview",
-      });
+      expect(draft.layoutType).toBe("form");
+      expect(
+        [...walkStudioNodes(draft.nodes)].some(
+          ({ node }) => node.kind === "navItem",
+        ),
+      ).toBe(false);
       expect(canUseSalesOrderDraftStudioLayout(draft, "create")).toBe(true);
       expect(canUseSalesOrderDraftStudioLayout(draft, "edit")).toBe(true);
     }
@@ -456,11 +504,7 @@ describe("AP08.04 Sales order draft Studio registry", () => {
     expect(canUseSalesOrderDraftStudioLayout(historical, "edit")).toBe(false);
 
     const missingLines = salesOrderDraftStandardLayout("en");
-    const positions = [...walkStudioNodes(missingLines.nodes)].find(
-      ({ node }) => node.id === "positions",
-    )?.node;
-    if (positions?.kind !== "navItem") throw new Error("Missing positions");
-    positions.children = positions.children.filter(
+    missingLines.nodes = missingLines.nodes.filter(
       (node) =>
         node.kind !== "registered" ||
         node.componentId !== salesOrderDraftLineEditorId,
@@ -562,8 +606,8 @@ describe("AP08.06 Sales Order quick draft Studio registry", () => {
         .map(({ node }) => node)
         .find((node) => node.kind === "tab" && node.isDefault);
       expect(defaultTab).toMatchObject({
-        id: "overview",
-        title: locale === "de" ? "Übersicht" : "Overview",
+        id: "positions",
+        title: locale === "de" ? "Positionen" : "Line items",
       });
       expect(canUseSalesOrderDraftStudioLayout(layout, "edit")).toBe(true);
     }

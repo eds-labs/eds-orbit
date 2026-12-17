@@ -51,7 +51,13 @@ import {
   salesOrderDraftStudioFieldIds,
   salesOrderStudioFieldIds,
 } from "../../../../../packages/studio/src/sales-order-record";
-import { financePath, orderDraftHref, salesOrdersResume } from "./api";
+import {
+  financePath,
+  orderDraftHref,
+  orderListResumeHref,
+  salesOrdersResume,
+  salesOrdersVisit,
+} from "./api";
 import {
   DiscountApprovalControls,
   DiscountApprovalStatus,
@@ -292,6 +298,7 @@ export function OrderDraftRoute({
   initialCustomerId,
   quick = false,
   directSale = false,
+  onClose,
 }: {
   id?: string;
   workId?: string;
@@ -300,6 +307,7 @@ export function OrderDraftRoute({
   resume: boolean;
   quick?: boolean;
   directSale?: boolean;
+  onClose?: (orderId?: string) => void;
 }) {
   const { locale, project } = useWorkspace();
   const { hrefOf } = useShell();
@@ -367,6 +375,7 @@ export function OrderDraftRoute({
         catalog={catalog}
         resume={resume}
         quick={quick}
+        onClose={onClose}
       />
     );
   }
@@ -450,6 +459,7 @@ function OrderDraftEditor({
   catalog,
   resume,
   quick,
+  onClose,
 }: {
   workKey: string;
   workId?: string;
@@ -462,12 +472,15 @@ function OrderDraftEditor({
   catalog: SalesLineCatalogResource;
   resume: boolean;
   quick: boolean;
+  onClose?: (orderId?: string) => void;
 }) {
   const { project, locale } = useWorkspace();
   const { hrefOf, features } = useShell();
   const router = useRouter();
   const pathname = usePathname();
-  const query = useSearchParams().toString();
+  const search = useSearchParams();
+  const query = search.toString();
+  const visit = search.get(salesOrdersVisit);
   const L: Localize = (de, en) => (locale === "de" ? de : en);
   const work = useSalesWork();
   const view = quick ? salesOrderQuickStudioView : salesOrderDetailStudioView;
@@ -513,7 +526,7 @@ function OrderDraftEditor({
       : saved?.customerId === values.customerId
         ? { name: saved.customerName, formattedNumber: null, number: null }
         : undefined;
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useWorkDraft(workKey, "notice", "");
   const heading = useRef<HTMLHeadingElement>(null);
   const summary = useRef<HTMLDivElement>(null);
   const [createId] = useWorkDraft(
@@ -544,8 +557,15 @@ function OrderDraftEditor({
     (directSale
       ? L("Neuer Direktverkaufsentwurf", "New direct sale draft")
       : L("Neuer Auftragsentwurf", "New order draft"));
+  const ordersHref = orderListResumeHref(hrefOf("sales-orders"), visit);
   const quickHref = saved
-    ? `${hrefOf("sales-orders")}?quickDraft=${encodeURIComponent(saved.id)}&${salesOrdersResume}=1`
+    ? hrefOf("sales-orders") +
+      "?" +
+      new URLSearchParams({
+        quickDraft: saved.id,
+        [salesOrdersResume]: "1",
+        ...(visit && { [salesOrdersVisit]: visit }),
+      })
     : undefined;
   const tabHref = orderDraftHref(
     hrefOf("sales-record"),
@@ -554,6 +574,7 @@ function OrderDraftEditor({
     resume,
     saved ? undefined : workId,
     directSale,
+    visit,
   );
   useEffect(() => {
     if (
@@ -784,10 +805,14 @@ function OrderDraftEditor({
     () => standardLayout(locale),
     [locale, standardLayout],
   );
-  const layout =
-    studio.layout && canUseSalesOrderDraftStudioLayout(studio.layout, mode)
+  const publication =
+    studio.active?.source === "published" &&
+    studio.layout &&
+    canUseSalesOrderDraftStudioLayout(studio.layout, mode)
       ? studio.layout
-      : fallback;
+      : null;
+  const layout = publication ?? fallback;
+  const integrated = !quick && !publication;
   const access: StudioAccess = {
     view,
     mode,
@@ -811,6 +836,44 @@ function OrderDraftEditor({
       </>
     );
   }
+  function closeDraft(orderId?: string) {
+    work.close(workKey);
+    if (onClose) onClose(orderId);
+    else router.push(ordersHref);
+  }
+
+  async function submit(close: boolean) {
+    const origin = window.location.pathname + window.location.search;
+    const result = await save();
+    if (!result || window.location.pathname + window.location.search !== origin)
+      return;
+    if (close) {
+      closeDraft(result.id);
+      return;
+    }
+    if (!saved) {
+      const href = orderDraftHref(
+        hrefOf("sales-record"),
+        "edit",
+        result.id,
+        resume,
+        undefined,
+        directSale,
+        visit,
+      );
+      const savedKey = `order:${result.id}`;
+      work.close(workKey);
+      work.write(
+        savedKey,
+        "notice",
+        L("Entwurf gespeichert.", "Draft saved."),
+        "",
+      );
+      work.remember({ key: savedKey, title: result.reference, href });
+      router.replace(href, { scroll: false });
+    }
+  }
+
   const title = tabTitle;
   const customerId = draftFieldInputId("customerId");
   const currencyId = draftFieldInputId("currency");
@@ -896,6 +959,7 @@ function OrderDraftEditor({
           return (
             <OrderDraftAddress
               address={values.address}
+              compact={integrated}
               invalidId={issue?.controlId}
               disabled={saving}
               L={L}
@@ -904,7 +968,12 @@ function OrderDraftEditor({
           );
         if (component.id === salesOrderDraftLineEditorId)
           return (
-            <div className="work-stack min-w-0">
+            <div
+              className={
+                integrated ? styles.orderJumpTarget : "work-stack min-w-0"
+              }
+              id={integrated ? "sales-order-lines" : undefined}
+            >
               <SalesPositionQuantityError
                 code={calculation.current?.errorCode}
                 locale={locale}
@@ -939,107 +1008,11 @@ function OrderDraftEditor({
       }}
     />
   );
-  return (
-    <form
-      className="work-stack min-w-0"
-      data-testid="sales-order-draft"
-      noValidate
-      aria-label={
-        directSale
-          ? L("Direktverkaufsentwurf", "Direct sale draft")
-          : L("Auftragsentwurf", "Order draft")
-      }
-      onSubmit={(event) => {
-        event.preventDefault();
-        const origin = window.location.pathname + window.location.search;
-        void save().then((result) => {
-          if (!result || saved) return;
-          work.close(workKey);
-          work.remember({
-            key: `order:${result.id}`,
-            title: result.reference,
-            href: orderDraftHref(
-              hrefOf("sales-record"),
-              "edit",
-              result.id,
-              resume,
-              undefined,
-              directSale,
-            ),
-          });
-          const params = new URLSearchParams({ kind: "order", id: result.id });
-          if (resume) params.set(salesOrdersResume, "1");
-          if (window.location.pathname + window.location.search === origin)
-            router.replace(`${hrefOf("sales-record")}?${params}`);
-        });
-      }}
-    >
-      <div className={styles.actions}>
-        <h2 ref={heading} tabIndex={-1} className="break-all font-semibold">
-          {title}
-        </h2>
-        <Badge>{L("Entwurf", "Draft")}</Badge>
-        {directSale && <Badge>{L("Direktverkauf", "Direct sale")}</Badge>}
-        {quick && saved?.customerName && <span>{saved.customerName}</span>}
-        <Button
-          type="submit"
-          disabled={saving || conflict || Boolean(saved && !dirty)}
-        >
-          <Save size={16} aria-hidden="true" />
-          {L("Entwurf speichern", "Save draft")}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={!dirty || saving}
-          onClick={discard}
-        >
-          {L("Änderungen verwerfen", "Discard changes")}
-        </Button>
-        {directSale && saved && !dirty && !saving && !conflict && (
-          <Button asChild size="sm" variant="outline">
-            <AppLink
-              href={
-                hrefOf("sales-record") +
-                "?" +
-                new URLSearchParams({
-                  kind: "order",
-                  id: saved.id,
-                  ...(resume && { [salesOrdersResume]: "1" }),
-                })
-              }
-            >
-              {L("Direktverkauf öffnen", "Open direct sale")}
-            </AppLink>
-          </Button>
-        )}
-        {quick && saved && (
-          <Button asChild size="sm" variant="outline">
-            <AppLink href={tabHref}>
-              <ExternalLink size={16} aria-hidden="true" />
-              {L("Vollansicht bearbeiten", "Open full editor")}
-            </AppLink>
-          </Button>
-        )}
-        {!quick && quickHref && (
-          <Button asChild size="sm" variant="outline">
-            <AppLink href={quickHref}>
-              {L("Schnellbearbeitung öffnen", "Open quick editor")}
-            </AppLink>
-          </Button>
-        )}
-        <ErpStudioLayoutTools
-          projectId={project.id}
-          locale={locale}
-          viewKey={view.key}
-          returnTo={query ? `${pathname}?${query}` : pathname}
-          active={studio.active}
-        />
-        {!quick && studio.active && (
-          <StudioProfilePicker projectId={project.id} locale={locale} />
-        )}
-        {quick && <MasterDetailControls />}
-      </div>
+  const hasProcessOptions =
+    (!saved && processChoices.length > 0) ||
+    Boolean(saved?.processProfile || saved?.discountApproval);
+  const processOptions = (
+    <>
       {!saved && processChoices.length > 0 && (
         <OrderProcessSelection
           choices={processChoices}
@@ -1090,6 +1063,129 @@ function OrderDraftEditor({
           />
         </div>
       )}
+    </>
+  );
+  return (
+    <form
+      className={integrated ? styles.integrated : "work-stack min-w-0"}
+      data-testid="sales-order-draft"
+      data-order-layout={
+        integrated ? "integrated" : quick ? "quick" : "published"
+      }
+      noValidate
+      aria-label={
+        directSale
+          ? L("Direktverkaufsentwurf", "Direct sale draft")
+          : L("Auftragsentwurf", "Order draft")
+      }
+      onSubmit={(event) => {
+        event.preventDefault();
+        const button = (event.nativeEvent as SubmitEvent).submitter;
+        void submit(
+          button instanceof HTMLButtonElement && button.value === "close",
+        );
+      }}
+    >
+      <div className={integrated ? styles.integratedActions : styles.actions}>
+        <div className={styles.draftIdentity}>
+          <h2
+            ref={heading}
+            tabIndex={-1}
+            className="font-semibold"
+            title={title}
+          >
+            {title}
+          </h2>
+          <Badge>{L("Entwurf", "Draft")}</Badge>
+          {directSale && <Badge>{L("Direktverkauf", "Direct sale")}</Badge>}
+          {quick && saved?.customerName && <span>{saved.customerName}</span>}
+        </div>
+        <div className={styles.draftTools}>
+          <Button
+            type="submit"
+            disabled={saving || conflict || Boolean(saved && !dirty)}
+          >
+            <Save size={16} aria-hidden="true" />
+            {L("Entwurf speichern", "Save draft")}
+          </Button>
+          {(!quick || onClose) && (
+            <>
+              <Button
+                type="submit"
+                value="close"
+                variant="outline"
+                disabled={saving || conflict}
+              >
+                {L("Speichern & schließen", "Save & close")}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={saving}
+                onClick={() => transition.run(() => closeDraft(saved?.id))}
+              >
+                {L("Abbrechen", "Cancel")}
+              </Button>
+            </>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!dirty || saving}
+            onClick={discard}
+          >
+            {L("Änderungen verwerfen", "Discard changes")}
+          </Button>
+          {saved && !dirty && !saving && !conflict && (
+            <Button asChild size="sm" variant="outline">
+              <AppLink
+                href={
+                  hrefOf("sales-record") +
+                  "?" +
+                  new URLSearchParams({
+                    kind: "order",
+                    id: saved.id,
+                    ...(!directSale && { mode: "review" }),
+                    ...(resume && { [salesOrdersResume]: "1" }),
+                    ...(visit && { [salesOrdersVisit]: visit }),
+                  })
+                }
+              >
+                {directSale
+                  ? L("Direktverkauf öffnen", "Open direct sale")
+                  : L("Freigabe prüfen", "Review release")}
+              </AppLink>
+            </Button>
+          )}
+          {quick && saved && (
+            <Button asChild size="sm" variant="outline">
+              <AppLink href={tabHref}>
+                <ExternalLink size={16} aria-hidden="true" />
+                {L("Vollansicht bearbeiten", "Open full editor")}
+              </AppLink>
+            </Button>
+          )}
+          {!quick && quickHref && (
+            <Button asChild size="sm" variant="outline">
+              <AppLink href={quickHref}>
+                {L("Schnellbearbeitung öffnen", "Open quick editor")}
+              </AppLink>
+            </Button>
+          )}
+          <ErpStudioLayoutTools
+            projectId={project.id}
+            locale={locale}
+            viewKey={view.key}
+            returnTo={query ? `${pathname}?${query}` : pathname}
+            active={studio.active}
+          />
+          {!quick && studio.active && (
+            <StudioProfilePicker projectId={project.id} locale={locale} />
+          )}
+          {quick && <MasterDetailControls />}
+        </div>
+      </div>
+      {!integrated && processOptions}
       {(issue || conflict) && (
         <div ref={summary} tabIndex={-1}>
           {issue && <Alert kind="error">{issue.message}</Alert>}
@@ -1107,7 +1203,38 @@ function OrderDraftEditor({
         </div>
       )}
       {notice && <p role="status">{notice}</p>}
-      {quick ? (
+      {integrated ? (
+        <RecordWorkspace
+          navigation={
+            <nav
+              className={styles.orderContext}
+              aria-label={L("Auftragsbereiche", "Order sections")}
+            >
+              <a className="text-link" href="#sales-order-primary">
+                {L("Kunde und Auftragsdaten", "Customer and order details")}
+              </a>
+              <a className="text-link" href="#sales-order-lines">
+                {L("Positionen", "Line items")}
+              </a>
+            </nav>
+          }
+        >
+          <div className={styles.orderJumpTarget} id="sales-order-primary">
+            {runtime}
+          </div>
+          {hasProcessOptions && (
+            <details className={styles.processDisclosure}>
+              <summary>
+                {L(
+                  "Verkaufsprozess und Freigabeoptionen",
+                  "Sales process and release options",
+                )}
+              </summary>
+              <div className={styles.processDetails}>{processOptions}</div>
+            </details>
+          )}
+        </RecordWorkspace>
+      ) : quick || !navigation.rail ? (
         runtime
       ) : (
         <RecordWorkspace navigation={navigation.rail}>

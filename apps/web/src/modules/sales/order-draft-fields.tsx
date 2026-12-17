@@ -2,7 +2,7 @@
 
 import type { SalesPositionTermsValue } from "./sales-position-values";
 import type { SalesLineTotalsView } from "../../../../../packages/schemas/src/sales-line";
-import { useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import type { Locale } from "@/lib/i18n";
 import type { SalesArticleCreation } from "@/platform/shell/types";
@@ -117,16 +117,32 @@ export function OrderDraftAddress({
   onChange,
   disabled,
   L,
+  compact = false,
 }: {
   address: DraftAddressFields;
   invalidId?: string;
   onChange: (address: DraftAddressFields) => void;
   disabled: boolean;
   L: Localize;
+  compact?: boolean;
 }) {
-  return (
-    <fieldset className={styles.fields} disabled={disabled}>
-      <legend>{L("Rechnungsanschrift", "Billing address")}</legend>
+  const disclosure = useRef<HTMLDetailsElement>(null);
+  const title = L("Rechnungsanschrift", "Billing address");
+  useLayoutEffect(() => {
+    if (
+      invalidId?.startsWith("sales-order-draft-address-") &&
+      disclosure.current
+    )
+      disclosure.current.open = true;
+  }, [invalidId]);
+
+  const fields = (
+    <fieldset
+      className={styles.fields}
+      disabled={disabled}
+      aria-label={compact ? title : undefined}
+    >
+      {!compact && <legend>{title}</legend>}
       {draftAddressFields.map(([key, de, en, autoComplete, required]) => (
         <label key={key}>
           {L(de, en)}
@@ -151,6 +167,27 @@ export function OrderDraftAddress({
         </label>
       ))}
     </fieldset>
+  );
+  if (!compact) return fields;
+
+  const street = [address.street, address.houseNumber]
+    .filter(Boolean)
+    .join(" ");
+  const city = [address.postalCode, address.city].filter(Boolean).join(" ");
+  const addressSummary = [street, city, address.countryCode]
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <details ref={disclosure} className={styles.addressDisclosure}>
+      <summary>
+        <span>{title}</span>
+        <span>
+          {addressSummary || L("Anschrift eingeben", "Enter address")}
+        </span>
+      </summary>
+      {fields}
+    </details>
   );
 }
 

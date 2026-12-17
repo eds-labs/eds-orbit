@@ -128,10 +128,26 @@ if (operation === "seed") {
       where: { id: editor.id },
       data: { locale: "en" },
     });
+    const workspaceAcceptance = process.env.E2E_AP08_ORDER_WORKSPACE === "1";
+    const viewerEmail = `ap08-viewer-${randomUUID()}@example.invalid`;
+    const viewerPassword = randomBytes(24).toString("base64url");
+    const viewer = workspaceAcceptance
+      ? (await makeAuth().api.signUpEmail({
+          body: {
+            email: viewerEmail,
+            password: viewerPassword,
+            name: "Synthetic Orders viewer",
+          },
+        })).user
+      : undefined;
+    if (viewer)
+      await authDb.user.update({ where: { id: viewer.id }, data: { locale: "en" } });
+    const viewers = viewer ? [{ userId: viewer.id, role: "viewer" as const }] : [];
     const members = {
       create: [
         { userId: user.id, role: "owner" },
         { userId: editor.id, role: "editor" },
+        ...viewers,
       ],
     };
     const workspace = await authDb.workspace.create({
@@ -141,6 +157,7 @@ if (operation === "seed") {
           create: [
             { userId: user.id, role: "owner" },
             { userId: editor.id, role: "viewer" },
+            ...viewers,
           ],
         },
       },
@@ -188,6 +205,15 @@ if (operation === "seed") {
             enabled: true,
           },
         });
+        if (advances)
+          await tx.projectModule.create({
+            data: {
+              ...draftTenant,
+              moduleId: "inventory",
+              moduleVersion: "1.0.0",
+              enabled: false,
+            },
+          });
         const name = "AP08 Direct Draft Customer";
         const partner = await tx.financeCounterparty.create({
           data: {
@@ -238,14 +264,14 @@ if (operation === "seed") {
           data: [
             "sales",
             "crm",
-            ...(serviceBilling ? [] : ["inventory"]),
+            "inventory",
             ...optionalModules,
             ...(invoiceIssuance || advances ? ["finance"] : []),
           ].map((moduleId) => ({
             ...positionTenant,
             moduleId,
             moduleVersion: "1.0.0",
-            enabled: true,
+            enabled: moduleId !== "inventory" || !serviceBilling,
             ...(advances && moduleId === "finance" && {
               settings: { baseCurrency: "EUR", currencies: ["EUR"] },
             }),
@@ -703,6 +729,13 @@ if (operation === "seed") {
         offerId: record.offerId,
         deliveryId: delivery.id,
         invoiceId: issued.id,
+        ...(workspaceAcceptance && {
+          samples: {
+            open: { id: records[0]!.orderId, number: records[0]!.externalKey },
+            partlyDelivered: { id: overlapping.orderId, number: overlapping.externalKey },
+            cancelled: { id: records[26]!.orderId, number: records[26]!.externalKey },
+          },
+        }),
       };
     });
     const search = process.env.E2E_AP08_SEARCH === "1"
@@ -728,6 +761,7 @@ if (operation === "seed") {
         procurement: procurementSeed,
         editor: { id: editor.id, email: editorEmail, password: editorPassword },
         orderRecord,
+        ...(viewer && { viewer: { id: viewer.id, email: viewerEmail, password: viewerPassword } }),
       }),
       {
         mode: 0o600,

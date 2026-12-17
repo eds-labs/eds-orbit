@@ -1,3 +1,7 @@
+import {
+  revealDraftBillingAddress,
+  revealDraftPositions,
+} from "./ap08-order-workspace-helpers";
 import { chooseSalesCustomer } from "./ap08-search-helpers";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
@@ -6,7 +10,6 @@ import {
   salesOfferDraftStandardLayout,
   salesOfferTotalsId,
 } from "../../../packages/studio/src/sales-offer-editor";
-import { revealDocumentActions } from "./ap08-header-helpers";
 import { openPositionDetails, positionLine } from "./ap08-position-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
@@ -82,6 +85,7 @@ test("records a telephone order using the keyboard and saves exact totals and va
   await customer.press("ArrowDown");
   await customer.press("Enter");
   await expect(customer).toHaveValue(/AP08 Position Customer/);
+  await revealDraftBillingAddress(editor);
   for (const [label, value] of [
     ["Street", "Keyboard Plaza"],
     ["Postal code", "10115"],
@@ -90,10 +94,7 @@ test("records a telephone order using the keyboard and saves exact totals and va
   ]) {
     await editor.getByLabel(label!, { exact: true }).pressSequentially(value!);
   }
-  await page
-    .getByRole("navigation", { name: "Layout sections" })
-    .getByRole("button", { name: "Line items", exact: true })
-    .press("Enter");
+  await revealDraftPositions(page);
   const first = rows(page).nth(0);
   const description = first.getByLabel("Description", { exact: true });
   const search = first.getByRole("combobox", { name: "Item or service" });
@@ -231,15 +232,8 @@ test("records a telephone order using the keyboard and saves exact totals and va
     tax: "11.96",
     gross: "74.96",
   });
-  await revealDocumentActions(page);
-  await page
-    .getByRole("link", { name: "Edit draft", exact: true })
-    .press("Enter");
   await expect(editor).toBeVisible();
-  await page
-    .getByRole("navigation", { name: "Layout sections" })
-    .getByRole("button", { name: "Line items", exact: true })
-    .press("Enter");
+  await revealDraftPositions(page);
   await expect(discount).toHaveValue("12.5");
   await discount.press("ControlOrMeta+a");
   await discount.press("Backspace");
@@ -579,10 +573,7 @@ for (const scenario of [
     const matrix = editor.getByTestId("sales-position-editor");
     const open = async () => {
       await page.goto(`${root}/record?kind=order&mode=edit&id=${saved.id}`);
-      await page
-        .getByRole("navigation", { name: "Layout sections" })
-        .getByRole("button", { name: "Line items", exact: true })
-        .click();
+      await revealDraftPositions(page);
       await expect(rows(page)).toHaveCount(count);
     };
     await open();
@@ -691,7 +682,9 @@ for (const scenario of [
       await expect(quick.getByTestId("sales-document-header")).toContainText(
         saved.reference,
       );
-      await quick.getByRole("tab", { name: "Line items", exact: true }).click();
+      await expect(
+        quick.getByRole("tab", { name: "Line items", exact: true }),
+      ).toHaveAttribute("aria-selected", "true");
       await expect(
         quick.getByText("Synthetic on-site service 50", { exact: true }),
       ).toBeVisible();
@@ -703,21 +696,18 @@ for (const scenario of [
         .getByRole("link", { name: "Open order", exact: true })
         .click();
       await expect(
-        page.getByTestId("sales-document-header").getByRole("heading", {
+        editor.getByRole("heading", {
           name: saved.reference,
           exact: true,
         }),
       ).toBeFocused();
-      await page
-        .getByRole("navigation", { name: "Layout sections" })
-        .getByRole("button", { name: "Line items", exact: true })
-        .press("Enter");
-      const lastLine = page.getByRole("row").filter({
-        hasText: "Synthetic on-site service 50",
-      });
+      await revealDraftPositions(page);
       await expect(
-        lastLine.getByRole("cell", { name: "2.5 hour", exact: true }),
-      ).toBeVisible();
+        positionLine(editor, count).getByLabel("Description", { exact: true }),
+      ).toHaveValue("Synthetic on-site service 50");
+      await expect(
+        positionLine(editor, count).getByLabel("Quantity", { exact: true }),
+      ).toHaveValue("2.5");
       await page
         .getByRole("link", { name: "Back to orders", exact: true })
         .press("Enter");

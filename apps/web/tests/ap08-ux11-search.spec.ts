@@ -1,9 +1,13 @@
+import {
+  revealDraftBillingAddress,
+  revealDraftPositions,
+} from "./ap08-order-workspace-helpers";
 import { existsSync, readFileSync } from "node:fs";
 import type { seedAp08Search } from "../../../scripts/ap08-search-fixture";
 import { walkStudioNodes } from "../../../packages/studio/src/layout";
 import {
   salesOrderDetailStudioView,
-  salesOrderDraftStandardLayout,
+  salesOrderDetailStandardLayout,
 } from "../../../packages/studio/src/sales-order-record";
 import type { SalesOrderDraftView } from "../../../packages/schemas/src/sales-order-draft";
 import { body, mutate } from "./ap08-invoice-helpers";
@@ -215,6 +219,7 @@ function savedAt(page: Page, pathname: string) {
 }
 
 async function fillOrderAddress(order: Locator) {
+  await revealDraftBillingAddress(order);
   for (const [label, value] of Object.entries({
     Street: "Synthetic search street",
     "Postal code": "10115",
@@ -274,7 +279,7 @@ test.describe("live search and draft persistence", () => {
     await customer.press("Escape");
     await expect(customer).toHaveValue(new RegExp(search.customer.name));
     await fillOrderAddress(order);
-    await orderSection(page, "Line items");
+    await revealDraftPositions(page);
     const first = articlePicker(order);
     await first.press("F2");
     await expect(first).toBeFocused();
@@ -409,7 +414,7 @@ test.describe("live search and draft persistence", () => {
     await expect(customerPicker(order)).toHaveValue(
       new RegExp(search.customer.name),
     );
-    await orderSection(page, "Line items");
+    await revealDraftPositions(page);
     for (const [index, { sku }] of expected.entries())
       await expect(articlePicker(order, index + 1)).toHaveValue(
         new RegExp(sku),
@@ -498,7 +503,7 @@ test("uses the registered customer and lines in a published layout and falls bac
       search.customer.city,
       search.customer.name,
     );
-    await orderSection(page, "Line items");
+    await revealDraftPositions(page);
     await pick(
       page,
       articlePicker(order),
@@ -507,7 +512,7 @@ test("uses the registered customer and lines in a published layout and falls bac
     );
     return;
   }
-  const publishedLayout = salesOrderDraftStandardLayout("en");
+  const publishedLayout = salesOrderDetailStandardLayout("en");
   for (const { node } of walkStudioNodes(publishedLayout.nodes)) {
     if (node.kind === "navItem" && node.id === "overview")
       node.title = "Published customer";
@@ -561,14 +566,13 @@ test("uses the registered customer and lines in a published layout and falls bac
     await expect(
       page.getByRole("button", { name: "Published customer", exact: true }),
     ).toHaveCount(0);
-    await orderSection(page, "Overview");
     await pick(
       page,
       customerPicker(order),
       search.customer.city,
       search.customer.name,
     );
-    await orderSection(page, "Line items");
+    await revealDraftPositions(page);
     await pick(
       page,
       articlePicker(order),

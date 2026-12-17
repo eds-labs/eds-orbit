@@ -28,6 +28,10 @@ import {
 import { revealDocumentActions } from "./ap08-header-helpers";
 import { body, fixture, mutate, responseFor } from "./ap08-invoice-helpers";
 import { openPositionDetails, positionLine } from "./ap08-position-helpers";
+import {
+  revealDraftBillingAddress,
+  revealDraftPositions,
+} from "./ap08-order-workspace-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -86,6 +90,7 @@ test("A1–A3 F01: direct order, 6 + 4 delivered and 4 + 2 + 4 invoiced through 
     editor.getByRole("combobox", { name: "Customer", exact: true }),
     customerId,
   );
+  await revealDraftBillingAddress(editor);
   for (const [label, value] of Object.entries({
     Street: "45 Acceptance Lane",
     "Postal code": "10115",
@@ -94,10 +99,7 @@ test("A1–A3 F01: direct order, 6 + 4 delivered and 4 + 2 + 4 invoiced through 
   })) {
     await editor.getByLabel(label, { exact: true }).fill(value);
   }
-  await page
-    .getByRole("navigation", { name: "Layout sections" })
-    .getByRole("button", { name: "Line items", exact: true })
-    .click();
+  await revealDraftPositions(page);
   await chooseSalesStockPosition(positionLine(editor), stock.id);
   await editor.getByLabel("Quantity", { exact: true }).fill("10");
   await editor.getByLabel("Net unit price", { exact: true }).fill("100.00");
@@ -112,6 +114,9 @@ test("A1–A3 F01: direct order, 6 + 4 delivered and 4 + 2 + 4 invoiced through 
   });
 
   const orderPath = `${api}/orders/${draft.id}`;
+  await editor
+    .getByRole("link", { name: "Review release", exact: true })
+    .click();
   const recordURL = `${sales}/record?kind=order&id=${draft.id}`;
   const record = page.getByTestId("sales-order-detail");
   const reviewing = responseFor(page, `${orderPath}/release-preview`, "GET");

@@ -423388,6 +423388,37 @@
                       ],
                       "additionalProperties": false
                     },
+                    "orderTotals": {
+                      "type": "object",
+                      "properties": {
+                        "net": {
+                          "type": "string"
+                        },
+                        "tax": {
+                          "type": "string"
+                        },
+                        "gross": {
+                          "type": "string"
+                        },
+                        "currency": {
+                          "type": "string",
+                          "enum": [
+                            "EUR",
+                            "USD",
+                            "GBP",
+                            "CHF",
+                            "USDC"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "net",
+                        "tax",
+                        "gross",
+                        "currency"
+                      ],
+                      "additionalProperties": false
+                    },
                     "availability": {
                       "type": "string",
                       "enum": [

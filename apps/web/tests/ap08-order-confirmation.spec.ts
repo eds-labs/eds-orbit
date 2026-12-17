@@ -15,6 +15,10 @@ import {
 } from "../../../packages/studio/src/sales-order-confirmation";
 import { revealDocumentActions } from "./ap08-header-helpers";
 import { openPositionDetails, positionLine } from "./ap08-position-helpers";
+import {
+  revealDraftBillingAddress,
+  revealDraftPositions,
+} from "./ap08-order-workspace-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -84,6 +88,7 @@ test("releases a saved order, issues its immutable PDF, and reserves it only on 
     draft.getByRole("combobox", { name: "Customer", exact: true }),
     customerId,
   );
+  await revealDraftBillingAddress(draft);
   for (const [label, value] of [
     ["Street", "12 Approval Avenue"],
     ["Postal code", "10115"],
@@ -92,10 +97,7 @@ test("releases a saved order, issues its immutable PDF, and reserves it only on 
   ]) {
     await draft.getByLabel(label!, { exact: true }).fill(value!);
   }
-  await page
-    .getByRole("navigation", { name: "Layout sections" })
-    .getByRole("button", { name: "Line items", exact: true })
-    .click();
+  await revealDraftPositions(page);
   await chooseSalesStockPosition(positionLine(draft), cartonItemId);
   await draft
     .getByRole("combobox", { name: "Sales unit", exact: true })
@@ -113,6 +115,9 @@ test("releases a saved order, issues its immutable PDF, and reserves it only on 
     lines: [{ id: string }];
   }>(await writing);
 
+  await draft
+    .getByRole("link", { name: "Review release", exact: true })
+    .click();
   const rootOrder = orderRecord(page);
   const orderPath = `${base}/orders/${saved.id}`;
   await rootOrder
