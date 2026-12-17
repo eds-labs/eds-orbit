@@ -1,5 +1,16 @@
 # Implementation status
 
+## AP08-UX.07 Sales cockpit worklist (2026-12-17, local)
+
+A compact count strip filters the existing Sales worklist. Open tasks show
+the document, available customer, reason, responsibility, due date and next
+action. Cockpit and backlog shortages can open the exact position in the
+owning order. The scoped count and list follow the real source state and
+the current project and permissions.
+
+See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.07.md)
+and [Studio coverage](erp/requirements/orbit-erp-ap08-ux/studio-ap08-ux.07-coverage.json).
+
 ## AP08-UX.06 Sales follow-up documents (2026-12-17, local)
 
 Sales delivery and invoice assistants start from eligible source quantities.
