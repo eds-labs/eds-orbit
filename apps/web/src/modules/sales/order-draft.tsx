@@ -597,6 +597,7 @@ function OrderDraftEditor({
   const [notice, setNotice] = useWorkDraft(workKey, "notice", "");
   const heading = useRef<HTMLHeadingElement>(null);
   const summary = useRef<HTMLDivElement>(null);
+  const saveButton = useRef<HTMLButtonElement>(null);
   const [createId] = useWorkDraft(
     workKey,
     "requestId",
@@ -1254,6 +1255,23 @@ function OrderDraftEditor({
           ? L("Direktverkaufsentwurf", "Direct sale draft")
           : L("Auftragsentwurf", "Order draft")
       }
+      onKeyDown={(event) => {
+        if (
+          directSale ||
+          event.defaultPrevented ||
+          event.nativeEvent.isComposing ||
+          !(event.ctrlKey || event.metaKey) ||
+          event.altKey ||
+          event.shiftKey ||
+          event.key.toLowerCase() !== "s" ||
+          !(event.target instanceof Element) ||
+          !event.currentTarget.contains(event.target)
+        )
+          return;
+        event.preventDefault();
+        if (!event.repeat && saveButton.current && !saveButton.current.disabled)
+          event.currentTarget.requestSubmit(saveButton.current);
+      }}
       onSubmit={(event) => {
         event.preventDefault();
         const button = (event.nativeEvent as SubmitEvent).submitter;
@@ -1262,7 +1280,13 @@ function OrderDraftEditor({
         );
       }}
     >
-      <div className={integrated ? styles.integratedActions : styles.actions}>
+      <div
+        className={[
+          integrated ? styles.integratedActions : styles.actions,
+          !directSale && styles.entryActions,
+          !directSale && quick && styles.quickEntryActions,
+        ].filter(Boolean).join(" ")}
+      >
         <div className={styles.draftIdentity}>
           <h2
             ref={heading}
@@ -1277,88 +1301,94 @@ function OrderDraftEditor({
           {quick && saved?.customerName && <span>{saved.customerName}</span>}
         </div>
         <div className={styles.draftTools}>
-          <Button
-            type="submit"
-            disabled={saving || defaultsLoading || prices.pending || conflict || Boolean(saved && !dirty)}
-          >
-            <Save size={16} aria-hidden="true" />
-            {L("Entwurf speichern", "Save draft")}
-          </Button>
-          {(!quick || onClose) && (
-            <>
-              <Button
-                type="submit"
-                value="close"
-                variant="outline"
-                disabled={saving || defaultsLoading || prices.pending || conflict}
-              >
-                {L("Speichern & schließen", "Save & close")}
+          <div className={styles.saveTools}>
+            <Button
+              ref={saveButton}
+              type="submit"
+              aria-keyshortcuts={directSale ? undefined : "Control+S Meta+S"}
+              disabled={saving || defaultsLoading || prices.pending || conflict || Boolean(saved && !dirty)}
+            >
+              <Save size={16} aria-hidden="true" />
+              {L("Entwurf speichern", "Save draft")}
+            </Button>
+            {(!quick || onClose) && (
+              <>
+                <Button
+                  type="submit"
+                  value="close"
+                  variant="outline"
+                  disabled={saving || defaultsLoading || prices.pending || conflict}
+                >
+                  {L("Speichern & schließen", "Save & close")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={saving}
+                  onClick={() => transition.run(() => closeDraft(saved?.id))}
+                >
+                  {L("Abbrechen", "Cancel")}
+                </Button>
+              </>
+            )}
+          </div>
+          <div className={styles.secondaryTools}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!dirty || saving}
+              onClick={discard}
+            >
+              {L("Änderungen verwerfen", "Discard changes")}
+            </Button>
+            {saved && !dirty && !saving && !conflict && (
+              <Button asChild size="sm" variant="outline">
+                <AppLink
+                  href={
+                    hrefOf("sales-record") +
+                    "?" +
+                    new URLSearchParams({
+                      kind: "order",
+                      id: saved.id,
+                      ...(!directSale && { mode: "review" }),
+                      ...(resume && { [salesOrdersResume]: "1" }),
+                      ...(visit && { [salesOrdersVisit]: visit }),
+                    })
+                  }
+                >
+                  {directSale
+                    ? L("Direktverkauf öffnen", "Open direct sale")
+                    : L("Freigabe prüfen", "Review release")}
+                </AppLink>
               </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={saving}
-                onClick={() => transition.run(() => closeDraft(saved?.id))}
-              >
-                {L("Abbrechen", "Cancel")}
+            )}
+            {quick && saved && (
+              <Button asChild size="sm" variant="outline">
+                <AppLink href={tabHref}>
+                  <ExternalLink size={16} aria-hidden="true" />
+                  {L("Vollansicht bearbeiten", "Open full editor")}
+                </AppLink>
               </Button>
-            </>
-          )}
-          <Button
-            type="button"
-            variant="outline"
-            disabled={!dirty || saving}
-            onClick={discard}
-          >
-            {L("Änderungen verwerfen", "Discard changes")}
-          </Button>
-          {saved && !dirty && !saving && !conflict && (
-            <Button asChild size="sm" variant="outline">
-              <AppLink
-                href={
-                  hrefOf("sales-record") +
-                  "?" +
-                  new URLSearchParams({
-                    kind: "order",
-                    id: saved.id,
-                    ...(!directSale && { mode: "review" }),
-                    ...(resume && { [salesOrdersResume]: "1" }),
-                    ...(visit && { [salesOrdersVisit]: visit }),
-                  })
-                }
-              >
-                {directSale
-                  ? L("Direktverkauf öffnen", "Open direct sale")
-                  : L("Freigabe prüfen", "Review release")}
-              </AppLink>
-            </Button>
-          )}
-          {quick && saved && (
-            <Button asChild size="sm" variant="outline">
-              <AppLink href={tabHref}>
-                <ExternalLink size={16} aria-hidden="true" />
-                {L("Vollansicht bearbeiten", "Open full editor")}
-              </AppLink>
-            </Button>
-          )}
-          {!quick && quickHref && (
-            <Button asChild size="sm" variant="outline">
-              <AppLink href={quickHref}>
-                {L("Schnellbearbeitung öffnen", "Open quick editor")}
-              </AppLink>
-            </Button>
-          )}
-          <ErpStudioLayoutTools
-            projectId={project.id}
-            locale={locale}
-            viewKey={view.key}
-            returnTo={query ? `${pathname}?${query}` : pathname}
-            active={studio.active}
-          />
-          {!quick && studio.active && (
-            <StudioProfilePicker projectId={project.id} locale={locale} />
-          )}
-          {quick && <MasterDetailControls />}
+            )}
+            {!quick && quickHref && (
+              <Button asChild size="sm" variant="outline">
+                <AppLink href={quickHref}>
+                  {L("Schnellbearbeitung öffnen", "Open quick editor")}
+                </AppLink>
+              </Button>
+            )}
+            <ErpStudioLayoutTools
+              projectId={project.id}
+              locale={locale}
+              viewKey={view.key}
+              returnTo={query ? `${pathname}?${query}` : pathname}
+              active={studio.active}
+            />
+            {!quick && studio.active && (
+              <StudioProfilePicker projectId={project.id} locale={locale} />
+            )}
+            {quick && <MasterDetailControls />}
+          </div>
         </div>
       </div>
       {!integrated && processOptions}

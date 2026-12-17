@@ -459,6 +459,32 @@ describe("AP08-UX.13 Sales order commercial terms", () => {
   });
 });
 
+describe("AP08-UX.14 fast order entry in Studio", () => {
+  it.each([
+    { view: salesOrderDetailStudioView, standard: salesOrderDraftStandardLayout, modes: ["create", "edit"] },
+    { view: salesOrderQuickStudioView, standard: salesOrderQuickDraftStandardLayout, modes: ["edit"] },
+  ] as const)("reuses the existing draft line placement in $view.key", ({ view, standard, modes }) => {
+    expect(view.complexComponents.find(({ id }) => id === salesOrderDraftLineEditorId))
+      .toMatchObject({
+        permission: "sales.write",
+        modes,
+        views: [view.key],
+        preview: "synthetic",
+        dataNeeds: ["sales.order.draft.lines"],
+      });
+    for (const locale of ["de", "en"] as const) {
+      const published = standard(locale);
+      const placements = [...walkStudioNodes(published.nodes)].filter(({ node }) =>
+        node.kind === "registered" && node.componentId === salesOrderDraftLineEditorId,
+      );
+      expect(placements).toHaveLength(1);
+      expect(validateStudioLayout(view, published, "publish").ok).toBe(true);
+      for (const mode of modes)
+        expect(canUseSalesOrderDraftStudioLayout(published, mode)).toBe(true);
+    }
+  });
+});
+
 describe("AP08.04 Sales order draft Studio registry", () => {
   const view = salesOrderDetailStudioView;
   const draftFields = Object.values(salesOrderDraftStudioFieldIds);

@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08-UX.14",
+  "module": "sales",
+  "flags": ["ORBIT_STUDIO_SALES_WORKSPACES", "ORBIT_STUDIO_PROFILES"],
+  "runtime": { "read": "sales.read", "write": "sales.write", "preview": "synthetic" },
+  "views": [
+    {
+      "viewKey": "sales.order.detail",
+      "modes": ["create", "edit"],
+      "components": ["sales.order.line-editor", "sales.order.totals"],
+      "standard": "The existing line-editor placement provides direct intake, optional staged selection, keyboard navigation and native amounts in the standard or a compatible publication."
+    },
+    {
+      "viewKey": "sales.order.quick",
+      "modes": ["edit"],
+      "components": ["sales.order.line-editor"],
+      "standard": "The position-first Quick edit renders the same registered line editor and draft-save path."
+    }
+  ],
+  "exceptions": [
+    {
+      "id": "nativeOrderDraftSave",
+      "status": "native",
+      "reason": "Control+S and Meta+S submit the owning draft form through its normal Save Draft button. Version checks, conflict resolution, Sales RBAC and release remain native."
+    },
+    {
+      "id": "nativeDirectSaleStockSelection",
+      "status": "native",
+      "reason": "Direct sales retain physical stock-position picking and booking in their existing workflow."
+    }
+  ],
+  "evidence": [
+    "packages/studio/src/sales-order-record.test.ts",
+    "apps/web/tests/ap08-ux14.spec.ts"
+  ]
+}

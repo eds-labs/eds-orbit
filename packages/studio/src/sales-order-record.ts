@@ -448,8 +448,8 @@ const draftComponents: readonly StudioComplexComponent[] = (
       id: salesOrderDraftLineEditorId,
       label: text("Auftragspositionen bearbeiten", "Edit order lines"),
       description: text(
-        "Artikel, Verkaufsmenge und Preise im Auftrag bearbeiten. Preisprüfung, Lagerposition, Steuer und Umrechnung stehen in den Zeilendetails zur Verfügung. Die Servervorschau liefert die Summen.",
-        "Edit the article, sales quantity and price on each order line. Price review, stock position, tax and conversion are available in line details. The server preview supplies the totals.",
+        "Artikel direkt suchen und einzeln oder gesammelt einfügen. Verkaufsmenge, Einheit, Preis und Rabatt per Tastatur bearbeiten. Zeilendetails zeigen Preisprüfung, Lagerposition und Umrechnung. Die Servervorschau liefert Netto, Steuer und Summen.",
+        "Search for items and insert one or several at a time. Edit sales quantity, unit, price and discount by keyboard. Line details show price review, stock position and conversion. The server preview supplies net amounts, tax and totals.",
       ),
       category: "table",
       state: "shared",

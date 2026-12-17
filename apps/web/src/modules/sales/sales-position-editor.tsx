@@ -36,12 +36,54 @@ import {
 import styles from "./sales-position-editor.module.css";
 
 const cellSelector = "[data-position-cell]:not(:disabled)";
+const quantitySelector = '[data-position-cell="quantity"]:not(:disabled)';
 const firstCell = (row: HTMLElement) =>
   row.querySelector<HTMLElement>("[data-position-primary]:not(:disabled)") ??
   row.querySelector<HTMLElement>(cellSelector);
 
+function findPositionRow(region: HTMLElement | null, id: string) {
+  return region?.querySelector<HTMLElement>(
+    `[data-position-row="${CSS.escape(id)}"]`,
+  );
+}
+
+function focusOrderCell(control: HTMLElement) {
+  control.focus({ preventScroll: true });
+  control.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+export function focusSalesPositionQuantity(
+  context: HTMLElement | null,
+  id: string,
+) {
+  const region =
+    context?.closest<HTMLElement>("[data-position-fast-entry]") ??
+    context?.querySelector<HTMLElement>("[data-position-fast-entry]");
+  if (!region) return;
+  const active = document.activeElement;
+  requestAnimationFrame(() => {
+    if (
+      document.activeElement !== active &&
+      document.activeElement !== document.body
+    )
+      return;
+    const quantity =
+      findPositionRow(region, id)?.querySelector<HTMLInputElement>(quantitySelector);
+    if (quantity) {
+      focusOrderCell(quantity);
+      quantity.select();
+    }
+  });
+}
+
 export type SalesPositionRowControls = {
   details: (content: ReactNode) => ReactNode;
+};
+
+type SalesPositionFastEntry<Row> = {
+  toolbar: ReactNode;
+  searchRef: RefObject<HTMLInputElement | null>;
+  secondaryAmount?: (row: Row, index: number) => ReactNode;
 };
 
 function showDetails(control: HTMLElement) {
@@ -129,6 +171,7 @@ export function SalesPositionEditor<Row>({
   catalog,
   L,
   disabled,
+  fastEntry,
 }: {
   rows: readonly Row[];
   rowId: (row: Row) => string;
@@ -147,15 +190,31 @@ export function SalesPositionEditor<Row>({
   catalog?: SalesLineCatalogResource;
   L: Localize;
   disabled?: boolean;
+  fastEntry?: SalesPositionFastEntry<Row>;
 }) {
   const region = useRef<HTMLFieldSetElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const firstInvalid = useRef<HTMLElement | null>(null);
+  const scroll = useRef<HTMLDivElement>(null);
+  const sticky = useRef<HTMLDivElement>(null);
   const full = rows.length >= limit;
-  const findRow = (id: string) =>
-    region.current?.querySelector<HTMLElement>(
-      `[data-position-row="${CSS.escape(id)}"]`,
-    );
+  const hasFastEntry = Boolean(fastEntry);
+  const findRow = (id: string) => findPositionRow(region.current, id);
+
+  useLayoutEffect(() => {
+    const scrollRegion = scroll.current;
+    const header = sticky.current;
+    if (!hasFastEntry || !scrollRegion || !header) return;
+    const adjustScrollPadding = () =>
+      scrollRegion.style.setProperty(
+        "--position-header-height",
+        `${header.offsetHeight + 4}px`,
+      );
+    adjustScrollPadding();
+    const observer = new ResizeObserver(adjustScrollPadding);
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, [hasFastEntry]);
 
   useLayoutEffect(() => {
     const invalid = invalidId
@@ -164,7 +223,11 @@ export function SalesPositionEditor<Row>({
     if (invalid) showDetails(invalid);
   }, [invalidId]);
 
-  function focusRow(id: string) {
+  function focusRow(id: string, quantity = false) {
+    if (fastEntry && quantity) {
+      focusSalesPositionQuantity(region.current, id);
+      return;
+    }
     const active = document.activeElement;
     requestAnimationFrame(() => {
       if (
@@ -173,7 +236,10 @@ export function SalesPositionEditor<Row>({
       )
         return;
       const row = findRow(id);
-      if (row) firstCell(row)?.focus();
+      const target = row && firstCell(row);
+      if (!target) return;
+      if (fastEntry) focusOrderCell(target);
+      else target.focus();
     });
   }
 
@@ -181,9 +247,37 @@ export function SalesPositionEditor<Row>({
     if (event.defaultPrevented || event.nativeEvent.isComposing || disabled)
       return;
     if (!(event.target instanceof HTMLElement)) return;
-    const row = event.target.closest<HTMLElement>("[data-position-row]");
-    if (!row) return;
+    const control = event.target;
+    if (fastEntry && !event.currentTarget.contains(control)) return;
+    const row = control.closest<HTMLElement>("[data-position-row]");
+    if (fastEntry && event.key === "Escape") {
+      const openDetails = "details[data-position-details][open]";
+      const details =
+        control.closest<HTMLDetailsElement>(openDetails) ??
+        row?.querySelector<HTMLDetailsElement>(openDetails);
+      if (!details) return;
+      event.preventDefault();
+      event.stopPropagation();
+      details.open = false;
+      const toggle = details.querySelector<HTMLElement>("summary");
+      if (toggle) focusOrderCell(toggle);
+      return;
+    }
     if (event.key === "F2") {
+      if (
+        fastEntry &&
+        (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+      )
+        return;
+      const intakeSearch = fastEntry?.searchRef.current;
+      if (intakeSearch && !intakeSearch.matches(":disabled")) {
+        event.preventDefault();
+        event.stopPropagation();
+        intakeSearch.focus();
+        intakeSearch.click();
+        return;
+      }
+      if (!row) return;
       const search = row.querySelector<HTMLElement>(
         "[data-position-search]:not(:disabled)",
       );
@@ -194,14 +288,24 @@ export function SalesPositionEditor<Row>({
       if (search.getAttribute("role") === "combobox") search.click();
       return;
     }
+    if (!row) return;
     const index = rows.findIndex(
       (entry) => rowId(entry) === row.dataset.positionRow,
     );
-    const cell = event.target.dataset.positionCell;
+    const cell = control.dataset.positionCell;
     if (
       event.altKey &&
       (event.key === "ArrowUp" || event.key === "ArrowDown")
     ) {
+      if (
+        fastEntry &&
+        (!cell ||
+          control instanceof HTMLSelectElement ||
+          event.ctrlKey ||
+          event.metaKey ||
+          event.shiftKey)
+      )
+        return;
       const adjacent = rows[index + (event.key === "ArrowUp" ? -1 : 1)];
       if (!adjacent) return;
       const target = findRow(rowId(adjacent));
@@ -213,7 +317,36 @@ export function SalesPositionEditor<Row>({
           )
         : null;
       if (sameCell) showDetails(sameCell);
-      (sameCell ?? firstCell(target))?.focus();
+      const next = sameCell ?? firstCell(target);
+      if (!next) return;
+      if (!fastEntry) {
+        next.focus();
+        return;
+      }
+      const selection =
+        sameCell &&
+        (control instanceof HTMLInputElement ||
+          control instanceof HTMLTextAreaElement) &&
+        control.selectionStart !== null &&
+        control.selectionEnd !== null
+          ? {
+              start: control.selectionStart,
+              end: control.selectionEnd,
+              direction: control.selectionDirection ?? undefined,
+            }
+          : null;
+      focusOrderCell(next);
+      if (
+        selection &&
+        (next instanceof HTMLInputElement ||
+          next instanceof HTMLTextAreaElement) &&
+        next.selectionStart !== null
+      )
+        next.setSelectionRange(
+          selection.start,
+          selection.end,
+          selection.direction,
+        );
       return;
     }
     if (
@@ -223,21 +356,30 @@ export function SalesPositionEditor<Row>({
       event.shiftKey ||
       event.ctrlKey ||
       event.metaKey ||
-      !(event.target instanceof HTMLInputElement)
+      !(control instanceof HTMLInputElement)
     )
       return;
     const cells = Array.from(
       row.querySelectorAll<HTMLElement>(cellSelector),
     ).filter(
-      (control) =>
-        !control.closest("details:not([open])") &&
-        control.getClientRects().length > 0,
+      (field) =>
+        !field.closest("details:not([open])") &&
+        field.getClientRects().length > 0,
     );
-    const following = cells[cells.indexOf(event.target) + 1];
+    const following = cells
+      .slice(cells.indexOf(control) + 1)
+      .find((field) => !fastEntry || !field.matches("input[readonly]"));
     const nextRow = rows[index + 1];
     const target = nextRow && findRow(rowId(nextRow));
     event.preventDefault();
-    (following ?? (target ? firstCell(target) : addButton.current))?.focus();
+    if (!fastEntry) {
+      (following ?? (target ? firstCell(target) : addButton.current))?.focus();
+      return;
+    }
+    const next =
+      following ?? target?.querySelector<HTMLElement>(quantitySelector);
+    if (next) focusOrderCell(next);
+    else fastEntry.searchRef.current?.focus();
   }
 
   return (
@@ -258,18 +400,25 @@ export function SalesPositionEditor<Row>({
             opened &&
             control.isConnected &&
             document.activeElement !== control
-          )
-            control.focus();
+          ) {
+            if (fastEntry) focusOrderCell(control);
+            else control.focus();
+          }
         });
       }}
-      className={styles.editor}
+      className={
+        fastEntry ? `${styles.editor} ${styles.fastEntry}` : styles.editor
+      }
       data-testid="sales-position-editor"
+      data-position-fast-entry={fastEntry ? "" : undefined}
+      aria-keyshortcuts={fastEntry ? "F2 Alt+ArrowUp Alt+ArrowDown" : undefined}
     >
       <legend>{L("Positionen", "Line items")}</legend>
       {catalog && <CatalogStatus resource={catalog} L={L} />}
-      <div className={styles.scroll}>
-        <div className={styles.sticky}>
-          <div className={styles.toolbar}>
+      <div className={styles.scroll} ref={scroll} data-position-scroll>
+        <div className={styles.sticky} ref={sticky}>
+          <div className={styles.toolbar} data-position-toolbar>
+            {fastEntry && <div className={styles.intake}>{fastEntry.toolbar}</div>}
             <Button
               ref={addButton}
               type="button"
@@ -279,7 +428,9 @@ export function SalesPositionEditor<Row>({
               onClick={() => focusRow(onAdd())}
             >
               <Plus size={16} aria-hidden="true" />
-              {L("Position hinzufügen", "Add line")}
+              {fastEntry
+                ? L("Freiposition hinzufügen", "Add manual line")
+                : L("Position hinzufügen", "Add line")}
             </Button>
             {totals}
           </div>
@@ -334,7 +485,7 @@ export function SalesPositionEditor<Row>({
                                 `Position ${ordinal} duplizieren`,
                                 `Duplicate line ${ordinal}`,
                               )}
-                              onClick={() => focusRow(onDuplicate(row))}
+                              onClick={() => focusRow(onDuplicate(row), true)}
                             >
                               <Copy size={16} aria-hidden="true" />
                               {L("Duplizieren", "Duplicate")}
@@ -352,7 +503,7 @@ export function SalesPositionEditor<Row>({
                                 const adjacent =
                                   rows[index + 1] ?? rows[index - 1];
                                 onRemove(row);
-                                if (adjacent) focusRow(rowId(adjacent));
+                                if (adjacent) focusRow(rowId(adjacent), true);
                               }}
                             >
                               <Trash2 size={16} aria-hidden="true" />
@@ -368,6 +519,11 @@ export function SalesPositionEditor<Row>({
                     <strong data-position-net>
                       {lineAmounts[index] ?? "—"}
                     </strong>
+                    {fastEntry?.secondaryAmount && (
+                      <div className={styles.secondary} data-position-secondary>
+                        {fastEntry.secondaryAmount(row, index)}
+                      </div>
+                    )}
                   </div>
                 </fieldset>
               </li>

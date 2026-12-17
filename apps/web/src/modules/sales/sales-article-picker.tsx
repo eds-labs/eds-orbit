@@ -24,9 +24,18 @@ export function useSalesArticleReference(
   const resource = useResource<SalesArticleReferenceView>(path);
   const result =
     path && resource.path === path && !resource.loading ? resource.data : null;
+  const item =
+    result?.availability === "ready" &&
+    result.items.length === 1 &&
+    !result.hasMore
+      ? result.items[0]
+      : undefined;
   return {
     choice: getChoice({ source }, catalogChoices(result, L)),
     hasMore: result?.hasMore ?? false,
+    stock: item
+      ? { quantity: item.available, unit: item.baseUnitCode ?? item.unit }
+      : undefined,
   };
 }
 
@@ -34,6 +43,10 @@ export function SalesArticlePicker({
   base,
   choice,
   currentLabel,
+  label,
+  intake,
+  selectedOptionKeys,
+  describedBy,
   onSelect,
   disabled,
   inputRef,
@@ -42,20 +55,27 @@ export function SalesArticlePicker({
   base: string | null;
   choice?: Choice;
   currentLabel?: string;
+  label?: string;
+  intake?: boolean;
+  selectedOptionKeys?: ReadonlySet<string>;
+  describedBy?: string;
   onSelect: (choice: Choice) => void;
   disabled?: boolean;
-  inputRef: RefObject<HTMLInputElement | null>;
+  inputRef?: RefObject<HTMLInputElement | null>;
   L: Localize;
 }) {
   return (
     <SalesSearchPicker
       base={base && `${base}/line-catalog/search`}
-      label={L("Artikel oder Leistung", "Item or service")}
+      label={label ?? L("Artikel oder Leistung", "Item or service")}
       placeholder={L("Artikel suchen (F2)", "Search items (F2)")}
       selected={choice?.label ?? currentLabel}
       inputRef={inputRef}
       disabled={disabled}
       article
+      intake={intake}
+      selectedOptionKeys={selectedOptionKeys}
+      describedBy={describedBy}
       L={L}
       empty={L("Keine passenden Artikel.", "No matching items.")}
       option={(row: SalesArticleSearchView["items"][number]) => {

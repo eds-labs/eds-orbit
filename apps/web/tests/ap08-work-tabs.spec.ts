@@ -273,6 +273,7 @@ test("adopts the returned customer and item in the originating draft and keeps i
     exact: true,
   });
   await chooseSalesCustomer(customer, customerId);
+  await revealDraftBillingAddress(scope);
   await scope
     .getByLabel("Street", { exact: true })
     .fill("Keep this billing input");
@@ -310,7 +311,9 @@ test("adopts the returned customer and item in the originating draft and keeps i
   );
 
   await revealDraftPositions(page);
-  await scope.getByRole("button", { name: "Add line", exact: true }).click();
+  await scope
+    .getByRole("button", { name: "Add manual line", exact: true })
+    .click();
   const row = scope.getByRole("group", { name: "Line 2", exact: true });
   // Let the new row receive its initial focus before typing into another cell.
   await expect(row.getByLabel("Description", { exact: true })).toBeFocused();

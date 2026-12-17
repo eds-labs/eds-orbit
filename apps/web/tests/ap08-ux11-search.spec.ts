@@ -340,7 +340,10 @@ test.describe("live search and draft persistence", () => {
       for (const [index, entry] of expected.entries()) {
         if (index > 0)
           await editor
-            .getByRole("button", { name: "Add line", exact: true })
+            .getByRole("button", {
+              name: isOffer ? "Add line" : "Add manual line",
+              exact: true,
+            })
             .click();
         const article = articlePicker(editor, index + 1);
         const line = positionLine(editor, index + 1);

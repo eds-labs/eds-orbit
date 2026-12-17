@@ -40,6 +40,8 @@ export function SalesSearchPicker<Row>({
   id: explicitId,
   disabled,
   article = false,
+  intake = false,
+  selectedOptionKeys,
   required,
   invalid,
   describedBy,
@@ -56,6 +58,8 @@ export function SalesSearchPicker<Row>({
   id?: string;
   disabled?: boolean;
   article?: boolean;
+  intake?: boolean;
+  selectedOptionKeys?: ReadonlySet<string>;
   required?: boolean;
   invalid?: boolean;
   describedBy?: string;
@@ -205,7 +209,7 @@ export function SalesSearchPicker<Row>({
     const row = rows[index];
     if (!row) return;
     onSelect(row);
-    close();
+    if (!selectedOptionKeys) close();
   }
 
   function changePage(next: number) {
@@ -231,8 +235,9 @@ export function SalesSearchPicker<Row>({
     >
       <label htmlFor={id}>{label}</label>
       <Input
-        data-position-cell={article ? "article" : undefined}
-        data-position-search={article ? "" : undefined}
+        data-position-intake-search={intake || undefined}
+        data-position-cell={article && !intake ? "article" : undefined}
+        data-position-search={article && !intake ? "" : undefined}
         aria-keyshortcuts={article ? "F2" : undefined}
         id={id}
         ref={input}
@@ -286,9 +291,12 @@ export function SalesSearchPicker<Row>({
           } else if (article && event.key === "F2") {
             event.preventDefault();
             setOpen(true);
-          } else if (visible && event.key === "Enter") {
+          } else if ((visible || intake) && event.key === "Enter") {
             event.preventDefault();
-            select(active < 0 ? 0 : active);
+            if (intake && event.repeat) return;
+            if (!visible) setOpen(true);
+            else if (!intake || active >= 0 || term)
+              select(Math.max(active, 0));
           } else if (visible && event.key === "PageDown" && result?.hasMore) {
             event.preventDefault();
             changePage(page + 1);
@@ -328,6 +336,7 @@ export function SalesSearchPicker<Row>({
           id={listId}
           role="listbox"
           aria-label={label}
+          aria-multiselectable={selectedOptionKeys ? true : undefined}
           aria-busy={!result && !error}
         >
           {options.map(({ key, label: title, detail }, index) => (
@@ -335,7 +344,7 @@ export function SalesSearchPicker<Row>({
               key={key}
               id={`${listId}-${index}`}
               role="option"
-              aria-selected={index === active}
+              aria-selected={selectedOptionKeys?.has(key) ?? index === active}
               data-active={index === active || undefined}
               data-choice-id={key}
               onPointerDown={(event) => event.preventDefault()}
@@ -343,6 +352,9 @@ export function SalesSearchPicker<Row>({
             >
               <strong>{title}</strong>
               {detail && <span>{detail}</span>}
+              {selectedOptionKeys?.has(key) && (
+                <span aria-hidden="true">{L("Ausgewählt", "Selected")}</span>
+              )}
             </li>
           ))}
         </ul>

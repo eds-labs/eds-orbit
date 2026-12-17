@@ -99,6 +99,10 @@ test("records a telephone order using the keyboard and saves exact totals and va
   const description = first.getByLabel("Description", { exact: true });
   const search = first.getByRole("combobox", { name: "Item or service" });
   await description.press("F2");
+  const intake = editor.getByRole("combobox", { name: "Search and add item" });
+  await expect(intake).toBeFocused();
+  await intake.press("Escape");
+  await search.press("F2");
   await expect(search).toBeFocused();
   await search.pressSequentially("AP08-GRID");
   await expect(
@@ -131,9 +135,6 @@ test("records a telephone order using the keyboard and saves exact totals and va
   await quantity.press("ControlOrMeta+a");
   await page.keyboard.type("3");
   await quantity.press("Enter");
-  const unit = first.getByLabel("Unit", { exact: true });
-  await expect(unit).toBeFocused();
-  await unit.press("Enter");
   await expect(price).toBeFocused();
   await page.keyboard.type("12.00");
   await price.press("Enter");
@@ -148,7 +149,7 @@ test("records a telephone order using the keyboard and saves exact totals and va
   await page.keyboard.type("19");
   await editor.getByRole("button", { name: "Duplicate line 1" }).press("Enter");
   const second = rows(page).nth(1);
-  await expect(second.getByLabel("Description", { exact: true })).toBeFocused();
+  await expect(second.getByLabel("Quantity", { exact: true })).toBeFocused();
   await second.getByLabel("Quantity", { exact: true }).press("Alt+ArrowUp");
   await expect(quantity).toBeFocused();
   const ids = await rows(page).evaluateAll((lines) =>
@@ -581,7 +582,7 @@ for (const scenario of [
     await expect(columns).toBeVisible();
     await totals(page, initial);
     const last = positionLine(editor, count);
-    const add = matrix.getByRole("button", { name: "Add line", exact: true });
+    const add = matrix.getByRole("button", { name: "Add manual line", exact: true });
     const quantity = last.getByLabel("Quantity", { exact: true });
     const unit = last.getByLabel("Unit", { exact: true });
     const tax = last.getByLabel("Tax rate (%)", { exact: true });
@@ -634,7 +635,7 @@ for (const scenario of [
       .getByRole("button", { name: `Remove line ${count + 1}` })
       .click();
     await expect(rows(page)).toHaveCount(count);
-    await expect(last.getByLabel("Description", { exact: true })).toBeFocused();
+    await expect(quantity).toBeFocused();
 
     await totals(page, changed);
     const patch = responseTo(page, `${endpoint}/${saved.id}`, "PATCH");
