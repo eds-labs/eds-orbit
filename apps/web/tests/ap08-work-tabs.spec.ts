@@ -6,6 +6,8 @@ import {
   salesOrderDraftStudioFieldIds,
 } from "../../../packages/studio/src/sales-order-record";
 import { walkStudioNodes } from "../../../packages/studio/src/layout";
+import { revealDocumentActions } from "./ap08-header-helpers";
+import { openPositionDetails, positionLine } from "./ap08-position-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -65,6 +67,7 @@ async function fillOrder(page: Page, description: string, street: string) {
     .fill(description);
   await draft(page).getByLabel("Unit", { exact: true }).fill("h");
   await draft(page).getByLabel("Net unit price", { exact: true }).fill("30.00");
+  await openPositionDetails(positionLine(draft(page)));
   await draft(page).getByLabel("Tax rate (%)", { exact: true }).fill("19");
 }
 
@@ -157,6 +160,7 @@ test("keeps two order tabs independent through history and keyboard close, then 
     lines: [{ description: "First work tab text" }],
   });
   expect(writes).toEqual(["create"]);
+  await revealDocumentActions(page);
   await page.getByRole("link", { name: "Edit draft", exact: true }).click();
   await expect(draft(page)).toBeVisible();
   await lineItems(page);
@@ -304,7 +308,11 @@ test("adopts the returned customer and item in the originating draft and keeps i
   await lineItems(page);
   await scope.getByRole("button", { name: "Add line", exact: true }).click();
   const row = scope.getByRole("group", { name: "Line 2", exact: true });
+  // Let the new row receive its initial focus before typing into another cell.
+  await expect(row.getByLabel("Description", { exact: true })).toBeFocused();
   await row.getByLabel("Quantity", { exact: true }).fill("4");
+  await expect(row.getByLabel("Quantity", { exact: true })).toHaveValue("4");
+  await row.getByRole("combobox", { name: "Item or service" }).press("F2");
   await row.getByTestId("sales-create-item").click();
   const itemDialog = page.getByRole("dialog", {
     name: "Create item",
@@ -380,6 +388,7 @@ test("keeps Sales selection usable when CRM and Inventory creation are denied", 
       .selectOption(customerId);
     await expect(order.getByTestId("sales-create-customer")).toHaveCount(0);
     await lineItems(seller);
+    await order.getByRole("combobox", { name: "Item or service" }).press("F2");
     await expect(order.getByTestId("sales-create-item")).toHaveCount(0);
     await order
       .getByRole("searchbox", { name: "Search items", exact: true })

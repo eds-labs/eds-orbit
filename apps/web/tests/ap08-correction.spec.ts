@@ -1,17 +1,22 @@
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
+import type { LogisticsReturnDetail } from "../../../packages/schemas/src/logistics-return";
+import type { SalesDocumentFlow } from "../../../packages/schemas/src/sales-document-flow";
 import type {
   SalesInvoiceCorrection,
+  SalesInvoiceCorrectionContext,
   SalesInvoiceCorrectionInput,
   SalesInvoiceCorrectionPreview,
   SalesInvoiceCorrectionPreviewInput,
 } from "../../../packages/schemas/src/sales-invoice-correction";
+import type { SalesRecord } from "../../../packages/schemas/src/sales-record";
 import { walkStudioNodes } from "../../../packages/studio/src/layout";
 import type { StudioProfileView } from "../../../packages/studio/src/profile";
 import {
   salesInvoiceDetailStudioView,
   salesInvoiceQuickStudioView,
 } from "../../../packages/studio/src/sales-invoices";
+import { revealDocumentActions } from "./ap08-header-helpers";
 import {
   body,
   createPaidIssuedInvoice,
@@ -19,6 +24,12 @@ import {
   mutate,
   responseFor,
 } from "./ap08-invoice-helpers";
+import {
+  bookFixtureShipment,
+  makeReturn,
+  recordReceipt,
+  returnPath,
+} from "./ap08-return-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -50,7 +61,7 @@ async function archivedDigest(page: Page, path: string) {
 test("corrects a partially paid invoice, preserves the payment and shows its usable customer credit", async ({
   page,
   browser,
-}) => {
+}, testInfo) => {
   await signIn(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   const { api, sales } = fixture();
@@ -59,8 +70,77 @@ test("corrects a partially paid invoice, preserves the payment and shows its usa
   const invoiceUrl = `${sales}/record?kind=invoice&id=${invoice.id}`;
   const originalDigest = await archivedDigest(page, pdf);
   expect(originalDigest).toBe(invoice.sha256);
+
+  let originalReturn:
+    | {
+        record: LogisticsReturnDetail;
+        orderId: string;
+        deliveryId: string;
+        logistics: string;
+      }
+    | undefined;
+  if (process.env.E2E_AP08_RETURNS === "1") {
+    const sale = await body<SalesRecord>(
+      await page.request.get(`${api}/records/invoice/${invoice.id}`),
+    );
+    const allocation = sale.invoiceAllocations?.[0];
+    if (!allocation?.deliveryId)
+      throw new Error("Missing original invoice delivery");
+    const logistics = sales.replace(/\/sales$/u, "/logistics");
+    const shipment = await bookFixtureShipment(
+      page,
+      finance,
+      allocation.deliveryId,
+      allocation.orderLineId,
+      5,
+    );
+    const source = { logistics, finance, shipment, article };
+    const requested = await makeReturn(page, source, 1);
+    expect(requested).toMatchObject({
+      originShipmentId: shipment.id,
+      state: "requested",
+      lines: [
+        {
+          lineId: allocation.orderLineId,
+          requestedQuantity: 1,
+          receivedQuantity: 0,
+        },
+      ],
+    });
+    const receipt = await recordReceipt(page, source, requested.id);
+    expect(receipt).toMatchObject({
+      returnCaseId: requested.id,
+      lines: [{ lineId: allocation.orderLineId, quantity: 1 }],
+    });
+    const returned = await body<LogisticsReturnDetail>(
+      await page.request.get(`${finance}/returns/${requested.id}`),
+    );
+    expect(returned).toMatchObject({
+      state: "received",
+      lines: [{ requestedQuantity: 1, receivedQuantity: 1 }],
+    });
+    await expect(
+      page
+        .getByTestId("logistics-return-detail")
+        .getByRole("heading", { name: requested.reference, exact: true }),
+    ).toBeVisible();
+    await page.screenshot({
+      path: testInfo.outputPath("case-e-return-received-1440.png"),
+      animations: "disabled",
+    });
+    expect(
+      await body<SalesInvoiceCorrectionContext>(await page.request.get(path)),
+    ).toMatchObject({ originalInvoiceId: invoice.id, corrections: [] });
+    originalReturn = {
+      record: returned,
+      orderId: allocation.orderId,
+      deliveryId: allocation.deliveryId,
+      logistics,
+    };
+  }
   await page.goto(invoiceUrl);
   const record = page.getByTestId("sales-invoice-detail");
+  await revealDocumentActions(record);
   await record
     .getByRole("button", { name: "Correct invoice", exact: true })
     .click();
@@ -70,7 +150,11 @@ test("corrects a partially paid invoice, preserves the payment and shows its usa
   await dialog
     .getByLabel("Correction type", { exact: true })
     .selectOption("quantity");
-  await dialog.getByLabel("Correction date", { exact: true }).fill(date);
+  const correctionDate =
+    originalReturn?.record.receivedAt?.slice(0, 10) ?? date;
+  await dialog
+    .getByLabel("Correction date", { exact: true })
+    .fill(correctionDate);
   await dialog
     .getByLabel(/^Reason/u)
     .fill("Synthetic AP08.25 quantity correction");
@@ -128,6 +212,7 @@ test("corrects a partially paid invoice, preserves the payment and shows its usa
   expect(correction).toEqual(retained);
   expect(correction).toMatchObject({
     originalInvoiceId: invoice.id,
+    issueDate: correctionDate,
     kind: "quantity",
     taxTreatment: "original_tax",
     appliedAmountMicros: "190000000",
@@ -148,6 +233,10 @@ test("corrects a partially paid invoice, preserves the payment and shows its usa
       .toBeLessThanOrEqual(width + 1);
   }
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({
+    path: testInfo.outputPath("case-e-correction-balance-1440.png"),
+    animations: "disabled",
+  });
   expect(await archivedDigest(page, pdf)).toBe(originalDigest);
   const original = await body<Settlement>(
     await page.request.get(`${finance}/invoices/${invoiceId}`),
@@ -186,6 +275,54 @@ test("corrects a partially paid invoice, preserves the payment and shows its usa
     }),
   ).toHaveCount(0);
 
+  if (originalReturn) {
+    const { record: returned, orderId, deliveryId, logistics } = originalReturn;
+    const flow = await body<SalesDocumentFlow>(
+      await page.request.get(`${api}/orders/${orderId}/document-flow`),
+    );
+    expect(flow.edges.map(({ from, to }) => [from, to])).toEqual(
+      expect.arrayContaining([
+        [`delivery:${deliveryId}`, `invoice:${invoice.id}`],
+        [`invoice:${invoice.id}`, `correction:${correction.id}`],
+        [`invoice:${invoice.id}`, `payment:${paymentId}`],
+      ]),
+    );
+    await page.goto(`${sales}/record?kind=order&id=${orderId}`);
+    const tree = page.getByRole("navigation", { name: "Layout sections" });
+    await tree.getByRole("button", { name: "Documents", exact: true }).click();
+    const returnLink = page.getByRole("link", {
+      name: `Return ${returned.reference}`,
+      exact: true,
+    });
+    await expect(returnLink).toHaveAttribute(
+      "href",
+      returnPath(logistics, returned.id),
+    );
+    await tree
+      .getByRole("button", { name: "Document flow", exact: true })
+      .click();
+    await page
+      .locator(`[data-node-kind="correction"][data-node-id="${correction.id}"]`)
+      .click();
+    const open = page.getByTestId("sales-document-flow-open");
+    await expect(open).toBeVisible();
+    await page.screenshot({
+      path: testInfo.outputPath("case-e-order-document-flow-1440.png"),
+      animations: "disabled",
+    });
+    await open.click();
+    await expect(
+      page
+        .getByTestId("sales-invoice-correction-detail")
+        .getByRole("heading", { name: correction.number, exact: true }),
+    ).toBeFocused();
+    expect(
+      await body<LogisticsReturnDetail>(
+        await page.request.get(`${finance}/returns/${returned.id}`),
+      ),
+    ).toEqual(returned);
+  }
+
   const { editor } = JSON.parse(readFileSync(SEED, "utf8")) as {
     editor: { id: string; email: string; password: string };
   };
@@ -209,7 +346,11 @@ test("corrects a partially paid invoice, preserves the payment and shows its usa
       denied.getByRole("heading", { name: invoice.number, exact: true }),
     ).toBeVisible();
     await expect(
-      denied.getByRole("button", { name: "Correct invoice", exact: true }),
+      denied.getByRole("button", {
+        name: "Correct invoice",
+        exact: true,
+        includeHidden: true,
+      }),
     ).toHaveCount(0);
     await expect(denied.getByTestId("sales-invoice-corrections")).toHaveCount(
       0,

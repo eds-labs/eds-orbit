@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08-UX.09",
+  "module": "sales",
+  "flags": [
+    "ORBIT_STUDIO_SALES_WORKSPACES",
+    "ORBIT_STUDIO_PROFILES",
+    "ORBIT_STUDIO_CUSTOMERS",
+    "ORBIT_STUDIO_RETURNS"
+  ],
+  "views": [
+    {
+      "viewKey": "sales.backlog.list",
+      "tableId": "sales.backlog",
+      "protectedColumns": ["order", "article"],
+      "primaryStandardColumns": [
+        "order",
+        "article",
+        "need",
+        "available",
+        "action"
+      ],
+      "compatibility": "The existing fields, filters, sorts, permissions and schema version are retained. The position of Next action changes in the default order. Stored column order round-trips."
+    },
+    { "viewKey": "sales.order.list", "tableId": "sales.orders" },
+    { "viewKey": "sales.order.quick", "workspace": "quick" },
+    { "viewKey": "sales.order.detail", "workspace": "full" },
+    { "viewKey": "sales.invoice.quick", "workspace": "quick" },
+    { "viewKey": "sales.invoice.detail", "workspace": "full" },
+    { "viewKey": "sales.customer.quick", "workspace": "quick" },
+    { "viewKey": "sales.customer.detail", "workspace": "full" }
+  ],
+  "bindings": [
+    {
+      "id": "backlogAction",
+      "status": "native",
+      "reason": "The existing row action and Quick action link to the exact authorized purchasing position. Allocation uses a current native review, explicit booking and the saved quantity checks."
+    },
+    {
+      "id": "invoiceFinanceCategory",
+      "status": "protected",
+      "reason": "The native Finance handoff distinguishes duplicate descriptions by the source invoice positions. Owner permission, confirmation and amount calculation stay in the native operation."
+    },
+    {
+      "id": "customerSalesHistory",
+      "status": "read-only",
+      "reason": "The same registered history projection retains its type, date, navigation and permission-scoped Finance details. Desktop column sizing gives payments and actions space to remain readable."
+    },
+    {
+      "id": "profileAndDraftGuard",
+      "status": "protected",
+      "reason": "Studio publication and profile selection continue to use existing scoped preferences. The standard fallback retains the native business actions and the unsaved draft guard."
+    },
+    {
+      "id": "salesClarificationTool",
+      "status": "read-only",
+      "reason": "The tool uses the scoped cockpit reader and projects the established MCP and Assistant result fields. Native web context adds no tool fields or grants."
+    }
+  ],
+  "evidence": [
+    "packages/studio/src/sales-backlog.test.ts",
+    "apps/api/tests/sales-mcp.integration.test.ts",
+    "apps/web/src/modules/sales/invoice-finance-handoff.test.tsx",
+    "apps/web/tests/ap08-backlog.spec.ts",
+    "apps/web/tests/ap08-ux-09-case-a.spec.ts",
+    "apps/web/tests/ap08-customer-sales.spec.ts",
+    "apps/web/tests/ap08-core-acceptance.spec.ts",
+    "apps/web/tests/ap08-order-preferences.spec.ts",
+    "apps/web/tests/ap08-studio-layout-guard.spec.ts"
+  ]
+}

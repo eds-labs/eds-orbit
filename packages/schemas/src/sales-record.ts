@@ -1,3 +1,4 @@
+import { salesOrderListItem } from "./sales-order-list.ts";
 import { z } from "zod";
 import { salesDiscountApprovalView } from "./sales-discount-approval.ts";
 import { salesOrderProcessProfile } from "./sales-process-profiles.ts";
@@ -100,6 +101,10 @@ export const salesRepresentativeReference = z.discriminatedUnion("status", [
 export type SalesRepresentativeReference = z.output<typeof salesRepresentativeReference>;
 
 export const salesRecordView = z.object({
+  netValue: salesOrderListItem.shape.orderValue.unwrap().optional(),
+  availability: salesOrderListItem.shape.availability.optional(),
+  shippingStatus: salesOrderListItem.shape.shippingStatus.optional(),
+  stockReviewRequired: z.literal(true).optional(),
   ...salesRecordParams.shape,
   reference: z.string(),
   customerName: z.string().optional(),

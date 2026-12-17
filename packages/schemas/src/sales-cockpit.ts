@@ -40,6 +40,10 @@ export const salesCockpitTask = z.object({
   priority: z.enum(salesCockpitPriorities),
   reference: z.string(),
   subject: z.string().nullable(),
+  customerName: z
+    .string()
+    .optional()
+    .describe("Frozen Sales customer name for a positional stock task."),
   owner: z.object({
     team: z.enum(salesCockpitTeams),
     person: z.string().nullable(),
@@ -47,8 +51,9 @@ export const salesCockpitTask = z.object({
   dueOn: z.iso.date().nullable(),
   action: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("allocate"), id: uuid, lineId: uuid }),
+    z.object({ kind: z.literal("order"), id: uuid, lineId: uuid.optional() }),
     z.object({
-      kind: z.enum(["offer", "order", "finance_invoice", "invoice_draft"]),
+      kind: z.enum(["offer", "finance_invoice", "invoice_draft"]),
       id: uuid,
     }),
   ]),

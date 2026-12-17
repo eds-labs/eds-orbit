@@ -37,6 +37,12 @@ export type ErpTarget = {
     | "maker"
     | "partner"
     | "contact"
+    | "cockpit"
+    | "offer"
+    | "delivery"
+    | "invoice"
+    | "backlog"
+    | "operations"
     | "sales"
     | "purchase"
     | "stock"
@@ -67,6 +73,22 @@ function target(entry: Omit<ErpTarget, "kind" | "pinnable">): ErpTarget {
 
 export const erpTargets: readonly ErpTarget[] = [
   target({
+    id: "sales-cockpit",
+    area: "sales",
+    routeKey: "sales",
+    icon: "cockpit",
+    label: { en: "Cockpit", de: "Cockpit" },
+    requirements: read("sales"),
+  }),
+  target({
+    id: "sales-offers",
+    area: "sales",
+    routeKey: "sales-offers",
+    icon: "offer",
+    label: { en: "Offers", de: "Angebote" },
+    requirements: read("sales"),
+  }),
+  target({
     id: "sales-orders",
     area: "sales",
     routeKey: "sales-orders",
@@ -75,19 +97,35 @@ export const erpTargets: readonly ErpTarget[] = [
     requirements: read("sales"),
   }),
   target({
-    id: "sales-offers",
+    id: "sales-deliveries",
     area: "sales",
-    routeKey: "sales-offers",
-    icon: "sales",
-    label: { en: "Offers", de: "Angebote" },
+    routeKey: "sales-deliveries",
+    icon: "delivery",
+    label: { en: "Delivery notes", de: "Lieferscheine" },
+    requirements: read("sales"),
+  }),
+  target({
+    id: "sales-invoices",
+    area: "sales",
+    routeKey: "sales-invoices",
+    icon: "invoice",
+    label: { en: "Invoices", de: "Rechnungen" },
+    requirements: read("sales"),
+  }),
+  target({
+    id: "sales-backlog",
+    area: "sales",
+    routeKey: "sales-backlog",
+    icon: "backlog",
+    label: { en: "Backlog & clarification", de: "Rückstände & Klärung" },
     requirements: read("sales"),
   }),
   target({
     id: "sales-operations",
     area: "sales",
     routeKey: "sales",
-    icon: "sales",
-    label: { en: "Offers & orders", de: "Angebote & Aufträge" },
+    icon: "operations",
+    label: { en: "Sales operations", de: "Belegbearbeitung" },
     requirements: read("sales"),
   }),
   target({

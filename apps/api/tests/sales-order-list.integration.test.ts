@@ -62,6 +62,22 @@ async function seedOrders(
         externalKey: orderNumber,
         revision: 1,
         snapshot: {
+          ...(orderNumber.endsWith("-121") && {
+            currency: "USD",
+            promisedDeliveryOn: "2099-12-30",
+          }),
+          ...(orderNumber.endsWith("-122") && {
+            currency: "CHF",
+            promisedDeliveryOn: "2099-12-31",
+          }),
+          ...(orderNumber.endsWith("-123") && {
+            currency: "EUR",
+            promisedDeliveryOn: "2000-01-01",
+          }),
+          ...(orderNumber.endsWith("-006") && {
+            currency: "EUR",
+            promisedDeliveryOn: "2026-02-31",
+          }),
           recipient: {
             name: orderNumber.endsWith("-001")
               ? { malformedName: privateText }
@@ -95,12 +111,29 @@ async function seedOrders(
         : null;
     const closedUnbilled = ids[119];
     const openUnbilled = ids[122];
+    const stock = article
+      ? await tx.financeStockItem.create({
+          data: {
+            ...tenant,
+            id: randomUUID(),
+            articleId: article.id,
+            sku: article.sku,
+            variant: article.name,
+            unit: "piece",
+            location: "North",
+            onHand: 6,
+            reserved: 2,
+          },
+        })
+      : null;
     await tx.financeSaleLine.createMany({
       data: ids.map(({ id, lineId }, index) => ({
         ...tenant,
         id: lineId,
         orderId: id,
         position: 0,
+        ...(index >= 120 && stock && { itemId: stock.id }),
+        reserved: index === 122 ? 2 : 0,
         description:
           index === count - 1 ? "Unique A_7% bracket \\ motif" : "Brake part",
         quantity: 3,
@@ -117,11 +150,53 @@ async function seedOrders(
       })),
     });
     if (count < 6) return { partner, ids };
+    // Two positions compete for the same item. Three pieces + two two-piece
+    // cartons require seven pieces, even though each line alone fits in four.
+    if (ids[120] && stock)
+      await tx.financeSaleLine.createMany({
+        data: [
+          {
+            ...tenant,
+            orderId: ids[120].id,
+            id: randomUUID(),
+            position: 1,
+            quantity: 2,
+            itemId: stock.id,
+            description: "Two cartons",
+            unitNet: "1.25",
+            taxBasisPoints: 1900,
+            unitSnapshot: {
+              unitCode: "carton",
+              baseUnitCode: "piece",
+              numerator: "2",
+              denominator: "1",
+              baseQuantity: 4,
+            },
+          },
+          {
+            ...tenant,
+            orderId: ids[120].id,
+            id: randomUUID(),
+            position: 2,
+            quantity: "2.5",
+            description: "Consulting hours",
+            unitNet: "2.01",
+            taxBasisPoints: 1900,
+            unitSnapshot: {
+              unitCode: "hour",
+              baseUnitCode: "hour",
+              numerator: "1",
+              denominator: "1",
+              baseQuantity: null,
+            },
+          },
+        ],
+      });
 
     // These records both have native deliveries with no issued Sales invoice.
     for (const order of [closedUnbilled, openUnbilled]) {
       if (!order) continue;
-      await tx.financeDelivery.create({
+      const delivery = await tx.financeDelivery.create({
         data: {
           ...tenant,
           id: randomUUID(),
@@ -132,6 +207,47 @@ async function seedOrders(
           lines: [{ lineId: order.lineId, quantity: 1 }],
         },
       });
+      if (order === openUnbilled) {
+        const shipment = {
+          ...tenant,
+          companyId: company.id,
+          deliveryId: delivery.id,
+          carrier: "synthetic",
+          service: "test",
+          requestHash: privateText,
+          parcel: { name: privateText },
+          lines: [{ lineId: order.lineId, quantity: 1 }],
+        };
+        const origin = await tx.financeShipment.create({
+          data: {
+            ...shipment,
+            id: randomUUID(),
+            status: "in_transit",
+            externalKey: "out",
+            providerReference: "private-out",
+          },
+        });
+        await tx.financeShipment.createMany({
+          data: [
+            {
+              ...shipment,
+              id: randomUUID(),
+              originShipmentId: origin.id,
+              status: "delivered",
+              externalKey: "return",
+              providerReference: "private-return",
+            },
+            {
+              ...shipment,
+              id: randomUUID(),
+              lines: [{ lineId: ids[1]!.lineId, quantity: 1 }],
+              status: "delivered",
+              externalKey: "unrelated",
+              providerReference: "private-other",
+            },
+          ],
+        });
+      }
     }
 
     // Sales and Finance states are seeded independently, including unposted issues.
@@ -258,6 +374,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         ORBIT_MODULES: "true",
         ORBIT_MODULE_ROLES: "true",
         ORBIT_SALES: "true",
+        ORBIT_INVENTORY: "true",
+        ORBIT_LOGISTICS: "true",
         ORBIT_CRM: "false",
         ORBIT_FINANCE: "true",
         ORBIT_ENTITLEMENT_MODE: "licensed",
@@ -268,6 +386,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       setEntitlementsResolver(() => ({
         ...defaultEntitlements(),
         modulesAllowed: new Set([
+          "inventory",
+          "logistics",
           ...(salesEntitled ? ["sales"] : []),
           ...(financeEntitled ? ["finance"] : []),
         ]),
@@ -307,7 +427,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       });
       workspaceId = workspace.id;
       workspaces.push(workspaceId);
-      for (const moduleId of ["sales", "finance"])
+      for (const moduleId of ["sales", "finance", "inventory", "logistics"])
         await authDb.organizationModule.upsert({
           where: { workspaceId_moduleId: { workspaceId, moduleId } },
           create: {
@@ -334,13 +454,16 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         });
         await scoped(workspaceId, id, (tx) =>
           tx.projectModule.createMany({
-            data: ["sales", "finance"].map((moduleId) => ({
-              workspaceId,
-              projectId: id,
-              moduleId,
-              moduleVersion: "1.0.0",
-              enabled: moduleId !== "sales" || sales,
-            })),
+            data: ["sales", "finance", "inventory", "logistics"].map(
+              (moduleId) => ({
+                workspaceId,
+                projectId: id,
+                moduleId,
+                moduleVersion: "1.0.0",
+                enabled:
+                  moduleId === "finance" || (moduleId === "sales" && sales),
+              }),
+            ),
           }),
         );
         return id;
@@ -357,6 +480,17 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           role: "none",
         },
       });
+      for (const moduleId of ["inventory", "logistics"]) {
+        await authDb.projectMemberModuleRole.create({
+          data: {
+            workspaceId,
+            projectId: project,
+            userId: users.get("salesOnly")!.id,
+            moduleId,
+            role: "none",
+          },
+        });
+      }
       const outsider = await authDb.workspace.create({
         data: {
           name: "Outside AP08 organization",
@@ -380,6 +514,26 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       });
       vi.unstubAllEnvs();
     });
+
+    async function order(index: number, actor: Person = "owner") {
+      const { id } = primary.ids[index]!;
+      const result = await app.inject({
+        method: "GET",
+        url: `/api/projects/${project}/finance/sales/records/order/${id}`,
+        headers: {
+          origin: process.env.APP_ORIGIN!,
+          cookie: users.get(actor)!.cookie,
+        },
+      });
+      expect(result.statusCode, result.body).toBe(200);
+      expect(result.headers["cache-control"]).toBe("private, no-store");
+      expect(result.body).not.toContain(privateText);
+      expect(result.body).not.toContain("FINANCE-PRIVATE");
+      const raw = result.json();
+      const record = salesRecordView.parse(raw);
+      expect(raw.relatedDocuments).toEqual(record.relatedDocuments);
+      return record;
+    }
 
     it("counts and sorts the complete filtered set with stable order across pages", async () => {
       const first = await read("pageSize=100&sort=orderNumber&direction=asc");
@@ -470,6 +624,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
 
     it("counts independent native group memberships across the full scoped search and then pages the intersection", async () => {
       const expected = {
+        clarification: 1,
+        missing_stock: null,
+        deliverable: null,
         awaiting_delivery: 90,
         partially_delivered: 3,
         awaiting_invoice: 3,
@@ -503,6 +660,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       );
       expect(closed.items.map(({ id }) => id)).toEqual([primary.ids[119]!.id]);
       expect(closed.groupCounts).toEqual({
+        clarification: 0,
+        missing_stock: null,
+        deliverable: null,
         awaiting_delivery: 0,
         partially_delivered: 1,
         awaiting_invoice: 1,
@@ -539,6 +699,156 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             awaiting_invoice: 0,
           },
         });
+      }
+    });
+
+    it("projects effective net value per currency, line progress and scoped work groups before paging", async () => {
+      const sorted = await read("sort=deliveryDate&direction=asc&pageSize=2");
+      expect(sorted.items.map((row) => row.orderNumber)).toEqual([
+        "primary-123",
+        "primary-121",
+      ]);
+      expect(sorted.items[0]).toMatchObject({
+        source: "offer",
+        deliveryDate: "2000-01-01",
+        clarification: "delivery_overdue",
+        orderValue: { amount: "3.75", currency: "EUR", basis: "net" },
+        fulfillment: { completeLines: 0, totalLines: 1, partialLines: 1 },
+        shippingStatus: "unavailable",
+        availability: "unavailable",
+      });
+      expect(sorted.items[1]).toMatchObject({
+        orderValue: { amount: "11.27", currency: "USD", basis: "net" },
+        fulfillment: { completeLines: 0, totalLines: 3, partialLines: 0 },
+      });
+      expect((await read("q=primary-006")).items[0]).toMatchObject({
+        orderValue: { amount: "2.50", currency: "EUR", basis: "net" },
+        deliveryDate: null,
+        fulfillment: { completeLines: 1, totalLines: 1, partialLines: 0 },
+      });
+      expect((await read("q=primary-001")).items[0]).toMatchObject({
+        orderValue: null,
+        deliveryDate: null,
+      });
+      expect((await read("workGroup=missing_stock")).total).toBe(0);
+      expect(sorted.groupCounts).toMatchObject({
+        clarification: 1,
+        missing_stock: null,
+        deliverable: null,
+      });
+      const extras = ["inventory", "logistics"];
+      await scoped(workspaceId, project, (tx) =>
+        tx.projectModule.updateMany({
+          where: { projectId: project, moduleId: { in: extras } },
+          data: { enabled: true },
+        }),
+      );
+      try {
+        expect((await read("q=primary-001")).items[0]).toMatchObject({
+          availability: "unavailable",
+          clarification: "unavailable",
+        });
+        expect(await order(120)).toMatchObject({ availability: "missing_stock" });
+        expect(await order(121)).toMatchObject({
+          availability: "available",
+          netValue: { amount: "3.75", currency: "CHF", basis: "net" },
+        });
+        expect(await order(122)).toMatchObject({
+          availability: "reserved",
+          shippingStatus: "in_transit",
+        });
+        expect((await order(122, "salesOnly")).shippingStatus).toBeUndefined();
+        const restricted = await order(120, "salesOnly");
+        expect(restricted.availability).toBe("unavailable");
+        expect(restricted.stockReviewRequired).toBeUndefined();
+        const missing = await read("workGroup=missing_stock&pageSize=1");
+        expect(missing).toMatchObject({
+          total: 1,
+          groupCounts: { missing_stock: 1, deliverable: 2, clarification: 2 },
+          items: [
+            {
+              orderNumber: "primary-121",
+              availability: "missing_stock",
+              clarification: "missing_stock",
+            },
+          ],
+        });
+        const covered = await read(
+          "workGroup=deliverable&sort=deliveryDate&direction=asc&pageSize=1",
+        );
+        expect(covered).toMatchObject({
+          total: 2,
+          items: [
+            {
+              orderNumber: "primary-123",
+              availability: "reserved",
+              shippingStatus: "in_transit",
+            },
+          ],
+        });
+        const next = await read(
+          "workGroup=deliverable&sort=deliveryDate&direction=asc&pageSize=1&page=2",
+        );
+        expect(next.items[0]).toMatchObject({
+          orderNumber: "primary-122",
+          availability: "available",
+          orderValue: { amount: "3.75", currency: "CHF", basis: "net" },
+        });
+        expect(
+          await read("workGroup=clarification&q=primary-121"),
+        ).toMatchObject({
+          total: 1,
+          groupCounts: { deliverable: 0, missing_stock: 1, clarification: 1 },
+        });
+        expect(await read("workGroup=deliverable", "salesOnly")).toMatchObject({
+          total: 0,
+          groupCounts: {
+            missing_stock: null,
+            deliverable: null,
+            clarification: 1,
+          },
+        });
+        expect(
+          (await read("q=primary-123", "salesOnly")).items[0],
+        ).toMatchObject({
+          availability: "unavailable",
+          shippingStatus: "unavailable",
+        });
+        await scoped(workspaceId, project, async (tx) => {
+          const item = await tx.financeStockItem.findFirstOrThrow({
+            where: { projectId: project },
+          });
+          await tx.inventoryCountryRuleRevision.create({
+            data: {
+              workspaceId,
+              projectId: project,
+              id: randomUUID(),
+              articleId: item.articleId,
+              ruleId: randomUUID(),
+              revision: 1,
+              mode: "deny",
+              countries: ["DE"],
+              actions: ["dispatch"],
+              reason: privateText,
+              recordedBy: users.get("owner")!.id,
+            },
+          });
+        });
+        expect(await read("workGroup=deliverable")).toMatchObject({
+          total: 0,
+          groupCounts: { clarification: 3 },
+        });
+        expect((await read("q=primary-122")).items[0]).toMatchObject({
+          availability: "available",
+          clarification: "review_required",
+        });
+      } finally {
+        await scoped(workspaceId, project, (tx) =>
+          tx.projectModule.updateMany({
+            where: { projectId: project, moduleId: { in: extras } },
+            data: { enabled: false },
+          }),
+        );
       }
     });
 
@@ -620,26 +930,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
     });
 
     it("projects frozen order fields and all native document references with scoped Finance states", async () => {
-      async function order(index: number, actor: Person = "owner") {
-        const { id } = primary.ids[index]!;
-        const result = await app.inject({
-          method: "GET",
-          url: `/api/projects/${project}/finance/sales/records/order/${id}`,
-          headers: {
-            origin: process.env.APP_ORIGIN!,
-            cookie: users.get(actor)!.cookie,
-          },
-        });
-        expect(result.statusCode, result.body).toBe(200);
-        expect(result.headers["cache-control"]).toBe("private, no-store");
-        expect(result.body).not.toContain(privateText);
-        expect(result.body).not.toContain("FINANCE-PRIVATE");
-        const raw = result.json();
-        const record = salesRecordView.parse(raw);
-        expect(raw.relatedDocuments).toEqual(record.relatedDocuments);
-        return record;
-      }
       const owner = await order(5);
+      expect(owner.netValue).toEqual({ amount: "2.50", currency: "EUR", basis: "net" });
+      expect(owner.availability).toBe("not_applicable");
+      expect((await order(122)).shippingStatus).toBeUndefined();
+      expect((await order(120)).availability).toBe("unavailable");
       expect(owner).toMatchObject({
         customerName: "primary snapshot customer",
         source: { kind: "offer", id: primary.ids[5]!.offerId },

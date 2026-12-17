@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08-UX.07",
+  "module": "sales",
+  "flags": ["ORBIT_STUDIO_SALES_WORKSPACES", "ORBIT_STUDIO_PROFILES"],
+  "views": [
+    {
+      "viewKey": "sales.cockpit.list",
+      "tableId": "sales.cockpit",
+      "columns": ["priority", "reference", "kind", "cause", "owner", "due", "action"],
+      "protectedColumns": ["reference", "action"],
+      "filters": ["q", "kind", "team"],
+      "sorts": ["priority", "due", "reference"],
+      "standard": {
+        "priority": "ascending",
+        "additionalRegisteredColumn": "kind",
+        "additionalFilters": ["kind", "team"],
+        "pagination": "server"
+      }
+    },
+    { "viewKey": "sales.backlog.list", "tableId": "sales.backlog" }
+  ],
+  "bindings": [
+    {
+      "id": "taskCounts",
+      "status": "native",
+      "reason": "The scoped API counts the same work after search and team filtering. The active task type selects the table slice before pagination. A loading response masks stale numbers and retains focus."
+    },
+    {
+      "id": "reference",
+      "status": "read-only",
+      "reason": "The existing reference column shows the authorized document and the frozen customer. The cause retains the corresponding article and quantity for a stock task."
+    },
+    {
+      "id": "action",
+      "status": "protected",
+      "reason": "Sales opens the exact source position for a shortage. The owning order and Purchasing views apply the current target rights. Allocation remains a native review and confirmation."
+    },
+    {
+      "id": "dashboardWidgets",
+      "status": "dependency",
+      "reason": "The existing Sales target has a scoped task table contract. The registry has no Sales task widget with a corresponding action and source contract."
+    }
+  ],
+  "compatibility": "The independent table IDs, saved columns, filters, sorts, permissions and Studio profile resolver apply to the existing publications. Additional controls remain configurable through the current table settings.",
+  "evidence": [
+    "packages/studio/src/sales-cockpit.test.ts",
+    "apps/api/tests/sales-cockpit.integration.test.ts",
+    "apps/web/tests/ap08-cockpit.spec.ts",
+    "apps/web/tests/ap08-backlog.spec.ts"
+  ]
+}

@@ -20,6 +20,7 @@ import {
   salesInvoiceDetailStudioView,
   salesInvoiceQuickStudioView,
 } from "../../../packages/studio/src/sales-invoices";
+import { revealDocumentActions } from "./ap08-header-helpers";
 import { body, fixture, mutate, responseFor } from "./ap08-invoice-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
@@ -237,6 +238,7 @@ async function bookCorrection(
   const invoiceUrl = invoiceRecordHref(invoice.id);
   await page.goto(invoiceUrl);
   const detail = page.getByTestId("sales-invoice-detail");
+  await revealDocumentActions(detail);
   await detail
     .getByRole("button", { name: "Correct invoice", exact: true })
     .click();
@@ -316,6 +318,7 @@ test("issues the synthetic XRechnung invoice and correction through the native w
   });
 
   async function exportInDialog(kind: "invoice" | "correction", id: string) {
+    if (kind === "invoice") await revealDocumentActions(page);
     await page.getByTestId(`sales-xrechnung-open-${kind}`).click();
     const modal = page.getByRole("dialog");
     const path = `${base}/${kind}/${id}`;
@@ -498,6 +501,7 @@ test("resolves XRechnung status in both Studio views through publication, profil
     await expect(
       detail.getByTestId("sales-xrechnung-studio-status"),
     ).toHaveCount(visible ? 1 : 0);
+    await revealDocumentActions(detail);
     await detail.getByTestId("sales-xrechnung-open-invoice").click();
     await expect(
       page.getByRole("dialog").getByTestId("sales-xrechnung-document-status"),
@@ -520,6 +524,7 @@ test("resolves XRechnung status in both Studio views through publication, profil
     await expect(
       quick.getByTestId("sales-xrechnung-studio-status"),
     ).toHaveCount(visible ? 1 : 0);
+    await revealDocumentActions(quick);
     await quick.getByTestId("sales-xrechnung-open-invoice").click();
     await expect(
       page.getByRole("dialog").getByTestId("sales-xrechnung-document-status"),

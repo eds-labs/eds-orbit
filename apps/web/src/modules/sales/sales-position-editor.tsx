@@ -5,9 +5,10 @@ import { useWorkspace } from "@/components/workspace-context";
 import { accessReaches, moduleUsable } from "@/platform/shell/routes";
 import { useShell } from "@/platform/shell/shell-context";
 import type { SalesArticleCreation } from "@/platform/shell/types";
-import { Copy, Plus, Trash2 } from "lucide-react";
+import { Copy, Ellipsis, Plus, Search, Trash2 } from "lucide-react";
 import {
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -28,6 +29,19 @@ const firstCell = (row: HTMLElement) =>
   row.querySelector<HTMLElement>("[data-position-primary]:not(:disabled)") ??
   row.querySelector<HTMLElement>(cellSelector);
 
+export type SalesPositionRowControls = {
+  details: (content: ReactNode) => ReactNode;
+};
+
+function showDetails(control: HTMLElement) {
+  const panel = control.closest<HTMLDetailsElement>(
+    "details[data-position-details]",
+  );
+  if (!panel || panel.open) return false;
+  panel.open = true;
+  return true;
+}
+
 export function SalesPositionEditor<Row>({
   rows,
   rowId,
@@ -36,6 +50,9 @@ export function SalesPositionEditor<Row>({
   onDuplicate,
   onRemove,
   renderRow,
+  lineAmounts,
+  totals,
+  invalidId,
   L,
   disabled,
 }: {
@@ -45,17 +62,32 @@ export function SalesPositionEditor<Row>({
   onAdd: () => string;
   onDuplicate: (row: Row) => string;
   onRemove: (row: Row) => void;
-  renderRow: (row: Row, index: number) => ReactNode;
+  renderRow: (
+    row: Row,
+    index: number,
+    controls: SalesPositionRowControls,
+  ) => ReactNode;
+  lineAmounts: readonly (string | undefined)[];
+  totals: ReactNode;
+  invalidId?: string;
   L: Localize;
   disabled?: boolean;
 }) {
   const region = useRef<HTMLFieldSetElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
+  const firstInvalid = useRef<HTMLElement | null>(null);
   const full = rows.length >= limit;
   const findRow = (id: string) =>
     region.current?.querySelector<HTMLElement>(
       `[data-position-row="${CSS.escape(id)}"]`,
     );
+
+  useLayoutEffect(() => {
+    const invalid = invalidId
+      ? region.current?.querySelector<HTMLElement>(`#${CSS.escape(invalidId)}`)
+      : null;
+    if (invalid) showDetails(invalid);
+  }, [invalidId]);
 
   function focusRow(id: string) {
     requestAnimationFrame(() => {
@@ -76,6 +108,7 @@ export function SalesPositionEditor<Row>({
       );
       if (!search) return;
       event.preventDefault();
+      showDetails(search);
       search.focus();
       return;
     }
@@ -97,6 +130,7 @@ export function SalesPositionEditor<Row>({
             `[data-position-cell="${CSS.escape(cell)}"]:not(:disabled)`,
           )
         : null;
+      if (sameCell) showDetails(sameCell);
       (sameCell ?? firstCell(target))?.focus();
       return;
     }
@@ -110,7 +144,13 @@ export function SalesPositionEditor<Row>({
       !(event.target instanceof HTMLInputElement)
     )
       return;
-    const cells = Array.from(row.querySelectorAll<HTMLElement>(cellSelector));
+    const cells = Array.from(
+      row.querySelectorAll<HTMLElement>(cellSelector),
+    ).filter(
+      (control) =>
+        !control.closest("details:not([open])") &&
+        control.getClientRects().length > 0,
+    );
     const following = cells[cells.indexOf(event.target) + 1];
     const nextRow = rows[index + 1];
     const target = nextRow && findRow(rowId(nextRow));
@@ -123,70 +163,134 @@ export function SalesPositionEditor<Row>({
       ref={region}
       disabled={disabled}
       onKeyDown={onKeyDown}
+      onInvalidCapture={(event) => {
+        if (!(event.target instanceof HTMLElement)) return;
+        const control = event.target;
+        const opened = showDetails(control);
+        if (firstInvalid.current) return;
+        firstInvalid.current = control;
+        requestAnimationFrame(() => {
+          firstInvalid.current = null;
+          // Some browsers do not move focus when invalidation opens a disclosure.
+          if (
+            opened &&
+            control.isConnected &&
+            document.activeElement !== control
+          )
+            control.focus();
+        });
+      }}
       className={styles.editor}
       data-testid="sales-position-editor"
     >
       <legend>{L("Positionen", "Line items")}</legend>
-      <ol className={styles.rows}>
-        {rows.map((row, index) => {
-          const id = rowId(row);
-          const ordinal = index + 1;
-          return (
-            <li className={styles.row} data-position-row={id} key={id}>
-              <fieldset className={styles.line}>
-                <legend>{L(`Position ${ordinal}`, `Line ${ordinal}`)}</legend>
-                {renderRow(row, index)}
-                <div className={styles.rowActions}>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={full}
-                    aria-label={L(
-                      `Position ${ordinal} duplizieren`,
-                      `Duplicate line ${ordinal}`,
-                    )}
-                    onClick={() => focusRow(onDuplicate(row))}
-                  >
-                    <Copy size={16} aria-hidden="true" />
-                    {L("Duplizieren", "Duplicate")}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={rows.length <= 1}
-                    aria-label={L(
-                      `Position ${ordinal} entfernen`,
-                      `Remove line ${ordinal}`,
-                    )}
-                    onClick={() => {
-                      const adjacent = rows[index + 1] ?? rows[index - 1];
-                      onRemove(row);
-                      if (adjacent) focusRow(rowId(adjacent));
-                    }}
-                  >
-                    <Trash2 size={16} aria-hidden="true" />
-                    {L("Entfernen", "Remove")}
-                  </Button>
-                </div>
-              </fieldset>
-            </li>
-          );
-        })}
-      </ol>
-      <div>
-        <Button
-          ref={addButton}
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={full}
-          onClick={() => focusRow(onAdd())}
-        >
-          <Plus size={16} aria-hidden="true" />
-          {L("Position hinzufügen", "Add line")}
-        </Button>
+      <div className={styles.scroll}>
+        <div className={styles.sticky}>
+          <div className={styles.toolbar}>
+            <Button
+              ref={addButton}
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={full}
+              onClick={() => focusRow(onAdd())}
+            >
+              <Plus size={16} aria-hidden="true" />
+              {L("Position hinzufügen", "Add line")}
+            </Button>
+            {totals}
+          </div>
+          <div
+            className={styles.columns}
+            data-position-columns
+            aria-hidden="true"
+          >
+            <span>{L("Pos.", "No.")}</span>
+            <span>{L("Artikel", "Item")}</span>
+            <span>{L("Bezeichnung", "Description")}</span>
+            <span>{L("Menge", "Quantity")}</span>
+            <span>{L("Einheit", "Unit")}</span>
+            <span>{L("Einzelpreis netto", "Net unit price")}</span>
+            <span>{L("Rabatt (%)", "Discount (%)")}</span>
+            <span>{L("Summe netto", "Net amount")}</span>
+          </div>
+        </div>
+        <ol className={styles.rows}>
+          {rows.map((row, index) => {
+            const id = rowId(row);
+            const ordinal = index + 1;
+            return (
+              <li className={styles.row} data-position-row={id} key={id}>
+                <fieldset className={styles.line}>
+                  <legend>{L(`Position ${ordinal}`, `Line ${ordinal}`)}</legend>
+                  <span className={styles.ordinal} aria-hidden="true">
+                    {ordinal}
+                  </span>
+                  {renderRow(row, index, {
+                    details: (content) => (
+                      <details className={styles.details} data-position-details>
+                        <summary
+                          data-position-details-toggle
+                          aria-label={L(
+                            `Details zu Position ${ordinal}`,
+                            `Line ${ordinal} details`,
+                          )}
+                        >
+                          <Ellipsis size={16} aria-hidden="true" />
+                          <span>{L("Details", "Details")}</span>
+                        </summary>
+                        <div className={styles.detailsBody}>
+                          {content}
+                          <div className={styles.rowActions}>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={full}
+                              aria-label={L(
+                                `Position ${ordinal} duplizieren`,
+                                `Duplicate line ${ordinal}`,
+                              )}
+                              onClick={() => focusRow(onDuplicate(row))}
+                            >
+                              <Copy size={16} aria-hidden="true" />
+                              {L("Duplizieren", "Duplicate")}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={rows.length <= 1}
+                              aria-label={L(
+                                `Position ${ordinal} entfernen`,
+                                `Remove line ${ordinal}`,
+                              )}
+                              onClick={() => {
+                                const adjacent =
+                                  rows[index + 1] ?? rows[index - 1];
+                                onRemove(row);
+                                if (adjacent) focusRow(rowId(adjacent));
+                              }}
+                            >
+                              <Trash2 size={16} aria-hidden="true" />
+                              {L("Entfernen", "Remove")}
+                            </Button>
+                          </div>
+                        </div>
+                      </details>
+                    ),
+                  })}
+                  <div className={styles.amount}>
+                    <span>{L("Summe netto", "Net amount")}</span>
+                    <strong data-position-net>
+                      {lineAmounts[index] ?? "—"}
+                    </strong>
+                  </div>
+                </fieldset>
+              </li>
+            );
+          })}
+        </ol>
       </div>
     </fieldset>
   );
@@ -206,6 +310,7 @@ export function SalesPositionTerms({
   unitRequired = true,
   required = true,
   decimals,
+  part = "all",
 }: {
   value: SalesPositionTermsValue;
   onChange: (changes: Partial<SalesPositionTermsValue>) => void;
@@ -218,6 +323,7 @@ export function SalesPositionTerms({
   unitRequired?: boolean;
   required?: boolean;
   decimals?: number;
+  part?: "all" | "main" | "tax";
 }) {
   const feedbackId = useId();
   const [touched, setTouched] = useState<Partial<Record<Term, boolean>>>({});
@@ -253,57 +359,66 @@ export function SalesPositionTerms({
     },
   ];
   return (
-    <div className={styles.fields}>
-      {fields.map(({ key, label, ...input }) => {
-        if (key === "unit" && unitControl)
+    <div className={styles.fields} data-position-terms={part}>
+      {fields
+        .filter(
+          ({ key }) =>
+            part === "all" || (key === "taxRate") === (part === "tax"),
+        )
+        .map(({ key, label, ...input }) => {
+          if (key === "unit" && unitControl)
+            return (
+              <div
+                key={key}
+                className={styles.field}
+                data-position-column={key}
+              >
+                {unitControl}
+              </div>
+            );
+          const text = value[key];
+          if (text === undefined) return null;
+          const id = fieldId?.(key);
+          const invalid = Boolean(id && id === invalidId);
+          const mandatory =
+            required && key !== "discount" && (key !== "unit" || unitRequired);
+          const feedback =
+            invalid || touched[key]
+              ? positionTermError(key, text, mandatory, decimals, L)
+              : undefined;
+          const messageId = `${feedbackId}-${key}`;
           return (
-            <div key={key} className={styles.field}>
-              {unitControl}
+            <div className={styles.field} key={key} data-position-column={key}>
+              <label className={styles.field}>
+                {label}
+                <Input
+                  {...input}
+                  id={id}
+                  data-position-cell={key}
+                  value={text}
+                  readOnly={key === "unit" && unitReadOnly}
+                  disabled={disabled}
+                  required={mandatory}
+                  maxLength={
+                    key === "unit" ? 32 : key === "unitNet" ? 80 : undefined
+                  }
+                  aria-invalid={invalid || Boolean(feedback) || undefined}
+                  aria-describedby={feedback ? messageId : undefined}
+                  onBlur={() => touch(key)}
+                  onInvalid={() => touch(key)}
+                  onChange={(event) =>
+                    onChange({ [key]: event.currentTarget.value })
+                  }
+                />
+              </label>
+              {feedback && (
+                <span id={messageId} className={styles.feedback}>
+                  {feedback}
+                </span>
+              )}
             </div>
           );
-        const text = value[key];
-        if (text === undefined) return null;
-        const id = fieldId?.(key);
-        const invalid = Boolean(id && id === invalidId);
-        const mandatory =
-          required && key !== "discount" && (key !== "unit" || unitRequired);
-        const feedback =
-          invalid || touched[key]
-            ? positionTermError(key, text, mandatory, decimals, L)
-            : undefined;
-        const messageId = `${feedbackId}-${key}`;
-        return (
-          <div className={styles.field} key={key}>
-            <label className={styles.field}>
-              {label}
-              <Input
-                {...input}
-                id={id}
-                data-position-cell={key}
-                value={text}
-                readOnly={key === "unit" && unitReadOnly}
-                disabled={disabled}
-                required={mandatory}
-                maxLength={
-                  key === "unit" ? 32 : key === "unitNet" ? 80 : undefined
-                }
-                aria-invalid={invalid || Boolean(feedback) || undefined}
-                aria-describedby={feedback ? messageId : undefined}
-                onBlur={() => touch(key)}
-                onInvalid={() => touch(key)}
-                onChange={(event) =>
-                  onChange({ [key]: event.currentTarget.value })
-                }
-              />
-            </label>
-            {feedback && (
-              <span id={messageId} className={styles.feedback}>
-                {feedback}
-              </span>
-            )}
-          </div>
-        );
-      })}
+        })}
     </div>
   );
 }
@@ -367,6 +482,7 @@ export function SalesPositionArticlePicker({
   disabled,
   onCreated,
   locations,
+  compact,
 }: {
   choices: readonly Choice[];
   value: string;
@@ -376,6 +492,7 @@ export function SalesPositionArticlePicker({
   disabled?: boolean;
   onCreated?: (article: SalesArticleCreation) => void;
   locations?: readonly string[];
+  compact?: boolean;
 }) {
   const { project, locale } = useWorkspace();
   const { modules, salesArticleCreation: ArticleCreate } = useShell();
@@ -401,38 +518,51 @@ export function SalesPositionArticlePicker({
     ),
   );
   const current = choices.find((choice) => choice.value === value);
-  return (
-    <div className={styles.fields}>
-      {(choices.length > 0 || canCreate || onCreated) && (
-        <label className={styles.field}>
-          {L("Artikel suchen", "Search items")}
-          <Input
-            type="search"
-            maxLength={160}
-            value={query}
-            disabled={disabled}
-            data-position-cell="article-search"
-            data-position-search=""
-            aria-keyshortcuts="F2"
-            onChange={(event) => setQuery(event.currentTarget.value)}
-            onKeyDown={(event) => {
-              if (event.key !== "Enter" || event.nativeEvent.isComposing)
-                return;
-              event.preventDefault();
-              if (normalized && filtered.length === 1) {
-                onChange(filtered[0]!.value);
-                setQuery("");
-              }
-              picker.current?.focus();
-            }}
-          />
-          {normalized && !filtered.length && (
-            <span className="field-hint" role="status">
-              {L("Keine passenden Artikel.", "No matching items.")}
-            </span>
-          )}
-        </label>
+  const search = (choices.length > 0 || canCreate || onCreated) && (
+    <label className={styles.field}>
+      {L("Artikel suchen", "Search items")}
+      <Input
+        type="search"
+        maxLength={160}
+        value={query}
+        disabled={disabled}
+        data-position-cell="article-search"
+        data-position-search=""
+        aria-keyshortcuts="F2"
+        onChange={(event) => setQuery(event.currentTarget.value)}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+          event.preventDefault();
+          if (normalized && filtered.length === 1) {
+            onChange(filtered[0]!.value);
+            setQuery("");
+          }
+          picker.current?.focus();
+        }}
+      />
+      {normalized && !filtered.length && (
+        <span className="field-hint" role="status">
+          {L("Keine passenden Artikel.", "No matching items.")}
+        </span>
       )}
+    </label>
+  );
+  const create = canCreate && (
+    <div>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        disabled={disabled}
+        onClick={() => setCreating(true)}
+        data-testid="sales-create-item"
+      >
+        {L("Artikel anlegen", "Create item")}
+      </Button>
+    </div>
+  );
+  return (
+    <div className={styles.picker}>
       <label className={styles.field}>
         {L("Artikel oder Leistung", "Item or service")}
         <select
@@ -461,19 +591,22 @@ export function SalesPositionArticlePicker({
           ))}
         </select>
       </label>
-      {canCreate && (
-        <div>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={disabled}
-            onClick={() => setCreating(true)}
-            data-testid="sales-create-item"
-          >
-            {L("Artikel anlegen", "Create item")}
-          </Button>
-        </div>
+      {compact ? (
+        <details className={styles.search} data-position-details>
+          <summary aria-label={L("Artikelsuche (F2)", "Find item (F2)")}>
+            <Search size={16} aria-hidden="true" />
+            <span>{L("Artikelsuche (F2)", "Find item (F2)")}</span>
+          </summary>
+          <div className={styles.fields}>
+            {search}
+            {create}
+          </div>
+        </details>
+      ) : (
+        <>
+          {search}
+          {create}
+        </>
       )}
       {creating &&
         ArticleCreate &&
@@ -547,6 +680,22 @@ export function SalesPositionText({
         onChange={(event) => onChange(event.currentTarget.value)}
       />
     </label>
+  );
+}
+
+export function SalesPositionStockLocation({
+  location,
+  L,
+}: {
+  location?: string;
+  L: Localize;
+}) {
+  if (!location) return null;
+  return (
+    <dl className={styles.priceSource}>
+      <dt>{L("Lagerstandort", "Stock location")}</dt>
+      <dd>{location}</dd>
+    </dl>
   );
 }
 

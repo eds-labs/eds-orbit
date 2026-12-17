@@ -83,8 +83,11 @@ test("pages real orders, finds a service beyond the first 100 and returns to sel
   const reference = secondOrders.items[0].orderNumber as string;
   expect(firstPage).not.toContain(reference);
   expect(reference).toBe("AP08-ORDER-026");
+  await expect(
+    table(page).getByRole("checkbox", { name: "Select order AP08-ORDER-027" }),
+  ).toHaveCount(0);
   const mark = table(page).getByRole("checkbox", {
-    name: "Select order AP08-ORDER-027",
+    name: "Select order AP08-ORDER-028",
     exact: true,
   });
   await mark.check();

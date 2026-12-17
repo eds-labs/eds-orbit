@@ -1,5 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import type { BomView } from "../../../packages/schemas/src/inventory-bundles.ts";
+import { revealDocumentActions } from "./ap08-header-helpers";
+import { openPositionDetails, positionLine } from "./ap08-position-helpers";
 import { test, expect, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -132,7 +134,7 @@ test("sells, picks, delivers and partially cancels a whole trade set", async ({
     },
   );
 
-  await page.goto(path + "/sales");
+  await page.goto(path + "/sales?erpView=sales-operations");
   await page.getByText("Create offer", { exact: true }).click();
   const form = page.getByRole("form", { name: "offer", exact: true });
   await form
@@ -148,6 +150,7 @@ test("sells, picks, delivers and partially cancels a whole trade set", async ({
     .selectOption({
       label: bundleSku + " · " + bundleName + " (Bundle)",
     });
+  await openPositionDetails(positionLine(form));
   await form
     .getByRole("combobox", { name: "Bundle location", exact: true })
     .selectOption(location);
@@ -165,7 +168,7 @@ test("sells, picks, delivers and partially cancels a whole trade set", async ({
     }),
   });
   await expect(
-    quote.getByText("3 × " + bundleName, { exact: true }),
+    quote.getByRole("listitem").filter({ hasText: "3 piece × " + bundleName }),
   ).toBeVisible();
   await expect(quote.getByText(partName, { exact: true })).toHaveCount(0);
   await quote
@@ -230,13 +233,13 @@ test("sells, picks, delivers and partially cancels a whole trade set", async ({
   });
   await sources.click();
   await expect(sources.locator("..")).toContainText(partName);
-  await page.goto(path + "/sales");
+  await page.goto(path + "/sales?erpView=sales-operations");
   await order.getByText("Change bundle reservation", { exact: true }).click();
   await order.getByLabel("Sets to reserve", { exact: true }).fill("3");
   await order
     .getByRole("button", { name: "Save reservation", exact: true })
     .click();
-  await expect(order.getByText(/Reserved 3$/)).toBeVisible();
+  await expect(order.getByText(/Reserved 3 piece$/)).toBeVisible();
 
   await page.goto(path + "/logistics");
   const picking = page
@@ -247,20 +250,45 @@ test("sells, picks, delivers and partially cancels a whole trade set", async ({
     page.getByText(partSku + " · " + partName + " · 6 piece", { exact: true }),
   ).toBeVisible();
 
-  await page.goto(path + "/sales");
+  await page.goto(path + "/sales?erpView=sales-operations");
   await order.getByLabel("Quantity", { exact: true }).fill("1");
   await order.getByRole("button", { name: "Record", exact: true }).click();
   await expect(order.getByText(/Delivered: 1/)).toBeVisible();
-  await order.getByText("Change bundle reservation", { exact: true }).click();
-  await order.getByLabel("Sets to cancel", { exact: true }).fill("1");
-  await order
-    .getByLabel("Confirm cancellation and release.", { exact: true })
-    .check();
-  await order
-    .getByRole("button", { name: "Cancel set quantity", exact: true })
+  await page
+    .locator("section")
+    .filter({ has: order })
+    .getByRole("link", { name: "Amend or cancel order", exact: true })
     .click();
+  await revealDocumentActions(page, "Partial cancellation");
+  await page
+    .getByRole("button", { name: "Partial cancellation", exact: true })
+    .click();
+  const cancel = page.getByRole("dialog", {
+    name: "Partial cancellation",
+    exact: true,
+  });
+  await cancel
+    .getByLabel("Change reason", { exact: true })
+    .fill("Customer needs one fewer set");
+  const line = cancel.getByRole("combobox", { name: "Line item", exact: true });
+  await line.selectOption({ index: 1 });
+  await expect(line.locator("option:checked")).toContainText(bundleName);
+  await cancel.getByLabel("Quantity to cancel", { exact: true }).fill("1");
+  await cancel
+    .getByRole("button", { name: "Preview revision", exact: true })
+    .click();
+  const preview = cancel.getByTestId("sales-order-revision-preview");
+  await expect(preview.getByText("Reservation released")).toBeVisible();
+  await preview
+    .getByRole("button", { name: "Approve revision", exact: true })
+    .click();
+  await expect(cancel).toHaveCount(0);
+  await page.goBack();
   await expect(
-    order.getByText(/Ordered: 3.*Delivered: 1.*Outstanding: 1.*Reserved 1/),
+    order.getByText(
+      "Ordered: 3 piece · Delivered: 1 piece · Outstanding: 1 piece · Reserved 1 piece · Canceled 1 piece",
+      { exact: true },
+    ),
   ).toBeVisible();
 
   for (const width of [390, 320]) {

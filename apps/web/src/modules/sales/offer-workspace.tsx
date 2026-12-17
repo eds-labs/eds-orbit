@@ -13,7 +13,6 @@ import {
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { useResource } from "@/lib/api";
-import { ErpPageStar } from "@/platform/erp/workspace";
 import { accessReaches, moduleUsable } from "@/platform/shell/routes";
 import { useShell } from "@/platform/shell/shell-context";
 import { StudioProfilePicker } from "@/platform/studio/profile-runtime";
@@ -28,7 +27,7 @@ import {
 } from "@/platform/studio/table-runtime";
 import { AppLink } from "@/platform/ui/app-link";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
-import { MasterDetailWorkspace } from "@/platform/ui/master-detail-workspace";
+import { SalesQuickWorkspace } from "./quick-workspace";
 import { requestRecordNavigation } from "@/platform/ui/record-transition";
 import {
   ConfigurableTable,
@@ -660,7 +659,6 @@ function OfferWorklist({
               </AppLink>
             </Button>
           )}
-          <ErpPageStar />
         </PageHead>
         <SalesWorkTabs
           activeKey={editId ? `offer:edit:${editId}` : undefined}
@@ -717,7 +715,9 @@ function OfferWorklist({
             )}
           </Alert>
         )}
-        <MasterDetailWorkspace
+        <SalesQuickWorkspace
+          kind="offer"
+          selection={active}
           scope={{
             userId: identity.user.id,
             workspaceId: project.workspaceId,
@@ -728,7 +728,6 @@ function OfferWorklist({
           master={table}
           masterRef={masterRef}
           masterLabel={L("Angebotsliste", "Offer list")}
-          detailLabel={L("Angebots-Schnellansicht", "Offer quick view")}
           detailActive={Boolean(selectedId)}
           detail={
             selectedId && (

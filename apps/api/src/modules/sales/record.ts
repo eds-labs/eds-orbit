@@ -41,6 +41,7 @@ import { readSalesDiscountApprovalForSource } from "./discount-approvals.ts";
 import { readSalesOrderAdvance } from "./order-advances.ts";
 import { readSalesOrderProcess } from "./process-profiles.ts";
 import { readIssuedInvoiceAdvance } from "./invoice-advances.ts";
+import { orderNet, readOrderStock, readOrderTransport } from "./order-list-operations.ts";
 import { offerSnapshot, orderOutstanding } from "./service.ts";
 import {
   canRecordServiceLine,
@@ -441,6 +442,7 @@ export async function readSalesRecord(
           ...(processProfile && { processProfile }),
           ...(discountApproval && { discountApproval }),
           customerName,
+          netValue: orderNet({ currency, draft: draft.data, effectiveLines: null }) ?? undefined,
           draftAddress: address,
           promisedDeliveryOn: draft.data.promisedDeliveryOn ?? undefined,
           currency,
@@ -513,6 +515,17 @@ export async function readSalesRecord(
       ).map(({ id }) => id));
       const replacements = await orderReplacementReferences(tx, s, id);
       const deliveryFollowup = await readSalesDeliveryFollowup(tx, s, id, order.version);
+      const lineIds = positions.map((line) => line.id);
+      const relatedDocuments = await orderDocuments(tx, s, id, lineIds);
+      const deliveryIds = relatedDocuments.flatMap((doc) => doc.kind === "delivery" ? [doc.id] : []);
+      const pendingGoods = positions.filter((line) =>
+        !proofOnly.has(line.id) && compareSalesQuantities(orderOutstanding(line), 0) > 0,
+      );
+      const warehouse = order.status === "open" && !order.directFulfillment &&
+        !order.immediateSale && pendingGoods.length > 0;
+      const stock = warehouse && pendingGoods.every((line) => line.itemId || line.setVersionId)
+        ? await readOrderStock(tx, s, id)
+        : undefined;
       const serviceOnly = !order.directFulfillment &&
         positions.length > 0 &&
         positions.every(({ id }) => proofOnly.has(id));
@@ -534,6 +547,15 @@ export async function readSalesRecord(
             revision: source.offer.revision,
           },
         }),
+        netValue: orderNet({
+          currency: currency ?? null,
+          draft: null,
+          effectiveLines: positions.map(({ unitNet, quantity, canceled }) => ({
+            unitNet, quantity: quantity.minus(canceled).toFixed(),
+          })),
+        }) ?? undefined,
+        availability: warehouse ? stock?.availability ?? "unavailable" : "not_applicable",
+        ...(stock?.review && { stockReviewRequired: true as const }),
         orderVersion: order.version,
         ...(processProfile && { processProfile }),
         ...(discountApproval && { discountApproval }),
@@ -567,7 +589,8 @@ export async function readSalesRecord(
             ? directAddress.safeParse(source.snapshot).data?.address
             : directAddress.parse(source.snapshot).address,
         deliveryDetails: source.deliveryDetails ?? undefined,
-        relatedDocuments: await orderDocuments(tx, s, id, positions.map((line) => line.id)),
+        relatedDocuments,
+        shippingStatus: await readOrderTransport(tx, s, deliveryIds, lineIds),
         lines: positions.map(
           ({
             position,
@@ -670,7 +693,8 @@ export async function readSalesRecord(
         byOrder.get(order.id) ?? null,
       );
       const shipping = document.documentAddresses?.shipping;
-      const lines = deliveryLines.parse(delivery.lines).flatMap((line) => {
+      const bookedLines = deliveryLines.parse(delivery.lines);
+      const lines = bookedLines.flatMap((line) => {
         const orderId = deliveryPositionOrderId(
           line,
           delivery,
@@ -687,6 +711,7 @@ export async function readSalesRecord(
         select: {
           id: true,
           orderId: true,
+          unitNet: true,
           position: true,
           description: true,
           articleName: true,
@@ -705,6 +730,21 @@ export async function readSalesRecord(
           ? [{ line, position, context }]
           : [];
       });
+      // Like the invoice draft, price only booked quantities against their own sold lines.
+      const netValue = deliveredPositions.length === bookedLines.length &&
+        positions.length === bookedLines.length &&
+        deliveredPositions.every(({ line, context }) =>
+          context.document.currency === document.currency &&
+          (line.orderRevision == null || line.orderRevision === context.reference.revision),
+        )
+        ? orderNet({
+            currency: document.currency ?? null,
+            draft: null,
+            effectiveLines: deliveredPositions.map(({ line, position }) => ({
+              unitNet: position.unitNet, quantity: String(line.quantity),
+            })),
+          })
+        : null;
       // Preserve the booked destination, falling back to the pinned release for legacy deliveries.
       const deliveryDestination =
         delivery.destination === null
@@ -718,6 +758,7 @@ export async function readSalesRecord(
         kind,
         id,
         reference: delivery.externalKey,
+        netValue: netValue ?? undefined,
         customerName: document.recipient?.name,
         createdAt: delivery.createdAt.toISOString(),
         documentDate: delivery.deliveredOn.toISOString().slice(0, 10),

@@ -4,6 +4,7 @@ import type { SalesOrderAdvanceView } from "../../../packages/schemas/src/sales-
 import type { SalesRecord } from "../../../packages/schemas/src/sales-record";
 import type { StudioLayout } from "../../../packages/studio/src/layout";
 import { salesOrderStudioComponentIds } from "../../../packages/studio/src/sales-order-record";
+import { revealDocumentActions } from "./ap08-header-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -146,6 +147,7 @@ async function requestAdvance(
   order: ReturnType<Page["getByTestId"]>,
   name = "Request advance",
 ) {
+  await revealDocumentActions(order, name);
   await order.getByRole("button", { name, exact: true }).click();
   const dialog = page.getByRole("dialog", { name, exact: true });
   await dialog.getByLabel("Amount (EUR)", { exact: true }).fill("357.00");
@@ -153,6 +155,7 @@ async function requestAdvance(
     .getByRole("button", { name: "Save request", exact: true })
     .click();
   await expect(dialog).toHaveCount(0);
+  await revealDocumentActions(order, modalName);
   await expect(order.getByRole("button", { name: modalName })).toBeVisible();
 }
 
@@ -223,7 +226,13 @@ test("requests and assigns the native F06 advance, then reverses it and protects
     request: { required: "357.00", currency: "EUR" },
     effective: "0.00",
   });
-  await quick.getByRole("button", { name: modalName, exact: true }).click();
+  await expect(quick.getByTestId("sales-document-blocker")).toContainText(
+    "Prepayment outstanding",
+  );
+  await quick
+    .getByTestId("sales-document-primary")
+    .getByRole("button", { name: modalName, exact: true })
+    .click();
   const dialog = page.getByRole("dialog", { name: modalName, exact: true });
   const first = `F06-first-${randomUUID()}`;
   const second = `F06-second-${randomUUID()}`;
@@ -266,6 +275,7 @@ test("requests and assigns the native F06 advance, then reverses it and protects
       .getByTestId(reference)
       .screenshot({ path: testInfo.outputPath("mobile-f06-advance.png") });
   }
+  await revealDocumentActions(page, modalName);
   await page
     .getByTestId("sales-order-detail")
     .getByRole("button", { name: modalName, exact: true })
@@ -306,7 +316,9 @@ test("requests and assigns the native F06 advance, then reverses it and protects
     });
     const panel = await openAdvanceDetail(page, sales, id);
     await expect(panel).toContainText("Advance payment status unavailable");
-    await expect(page.getByRole("button", { name: modalName })).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: modalName, includeHidden: true }),
+    ).toHaveCount(0);
   } finally {
     await request(page, "PUT", financeModule, { enabled: true });
   }
@@ -329,7 +341,11 @@ test("requests and assigns the native F06 advance, then reverses it and protects
     await expect(panel).toContainText("Requested advance");
     await expect(panel).not.toContainText("Unapplied advance balance");
     await expect(
-      member.getByRole("button", { name: modalName, exact: true }),
+      member.getByRole("button", {
+        name: modalName,
+        exact: true,
+        includeHidden: true,
+      }),
     ).toHaveCount(0);
     expect((await member.request.get(pdfPath)).status()).toBe(404);
   } finally {
@@ -382,6 +398,7 @@ test("moves an existing advance receipt to a newly reviewed order revision", asy
   });
 
   detail = await openDetail(page, sales, id);
+  await revealDocumentActions(detail, modalName);
   await detail.getByRole("button", { name: modalName, exact: true }).click();
   await expect(receipt).toContainText("Assigned");
   await expect(
@@ -507,6 +524,7 @@ test("uses a native disclosure for earlier publications and resolves profile and
   await expect(quickFallback.getByTestId(reference)).toContainText(
     "No advance requested",
   );
+  await revealDocumentActions(quick, "Request advance");
   await expect(
     quick.getByRole("button", { name: "Request advance", exact: true }),
   ).toBeVisible();

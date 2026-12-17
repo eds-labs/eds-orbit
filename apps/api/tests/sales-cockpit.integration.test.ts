@@ -145,6 +145,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("AP08.31 Sales cockpit", () => {
   });
 
   it("shows distinct tasks on the same order and follows actual stock arrival and allocation", async () => {
+    const customerName = `Cockpit stock customer ${randomUUID()}`;
     const { order, article } = await fixture.run(async (tx, s) => {
       const inputs = await Promise.all(
         ["Ready", "Later"].map((variant) =>
@@ -162,6 +163,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("AP08.31 Sales cockpit", () => {
         externalKey: randomUUID(),
         snapshot: {
           ...base.snapshot,
+          recipient: { ...base.snapshot.recipient, name: customerName },
           lines: inputs.map(({ id }, index) => ({
             ...base.snapshot.lines[0]!,
             itemId: id,
@@ -180,6 +182,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("AP08.31 Sales cockpit", () => {
     expect(await cockpit(query)).toMatchObject({
       total: 2,
       counts: { order_clarification: 2, delivery_available: 0 },
+      items: expect.arrayContaining(
+        order.lines.map(({ id: lineId }) =>
+          expect.objectContaining({
+            customerName,
+            action: { kind: "order", id: order.id, lineId },
+          }),
+        ),
+      ),
     });
     await fixture.run((tx, s) =>
       moveStock(tx, s, article, {
@@ -201,6 +211,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("AP08.31 Sales cockpit", () => {
       items: [
         {
           cause: "stock_available",
+          customerName,
           quantity: { value: 3, unit: "piece" },
           action: { kind: "allocate", id: order.id, lineId },
         },
@@ -214,6 +225,28 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("AP08.31 Sales cockpit", () => {
         page: 2,
       }),
     ).toMatchObject({ items: [], total: 1, counts: first.counts, page: 2 });
+    const customerQuery = { q: customerName.toLowerCase() };
+    expect(
+      await cockpit({ ...customerQuery, team: "warehouse", pageSize: 1 }),
+    ).toMatchObject({
+      total: 1,
+      counts: { delivery_available: 1, order_clarification: 0 },
+      items: first.items,
+    });
+    expect(
+      await cockpit({
+        ...customerQuery,
+        team: "sales",
+        kind: "delivery_available",
+      }),
+    ).toMatchObject({
+      total: 0,
+      counts: { delivery_available: 0, order_clarification: 1 },
+      items: [],
+    });
+    expect(
+      await cockpit(customerQuery, "owner", fixture.otherProjectId),
+    ).toMatchObject({ items: [], total: 0 });
     const lines = [{ orderId: order.id, lineId }];
     const { approvalHash } = await fixture.run((tx, s) =>
       previewBacklogAllocation(tx, s, { lines }),
@@ -229,7 +262,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("AP08.31 Sales cockpit", () => {
       total: 1,
       counts: { delivery_available: 0, order_clarification: 1 },
       items: [
-        { cause: "stock_shortage", action: { kind: "order", id: order.id } },
+        {
+          cause: "stock_shortage",
+          customerName,
+          action: { kind: "order", id: order.id, lineId: order.lines[1]!.id },
+        },
       ],
     });
   });
@@ -344,6 +381,18 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("AP08.31 Sales cockpit", () => {
         }),
       ]),
     });
+    for (const [team, cause] of [
+      ["sales", "delivery_unbilled"],
+      ["finance", "receivable_partially_paid"],
+    ]) {
+      expect(
+        await cockpit({ team, kind: "billing_open", pageSize: 1 }, "editor"),
+      ).toMatchObject({
+        total: 1,
+        counts: { billing_open: 1 },
+        items: [{ cause, owner: { team } }],
+      });
+    }
     const deny = {
       projectId: fixture.projectId,
       userId: fixture.people.editor!.id,

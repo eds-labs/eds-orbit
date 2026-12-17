@@ -7,6 +7,8 @@ import {
 } from "../../../packages/studio/src/sales-offer-editor";
 import { salesOfferListTable } from "../../../packages/studio/src/sales-offer-list";
 import { walkStudioNodes } from "../../../packages/studio/src/layout";
+import { revealDocumentActions } from "./ap08-header-helpers";
+import { openPositionDetails, positionLine } from "./ap08-position-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -106,6 +108,7 @@ test("revises an offer from Quick and full, accepts only the current release and
   await draft.getByLabel("Quantity", { exact: true }).fill("1.5");
   await draft.getByLabel("Unit", { exact: true }).fill("hour");
   await draft.getByLabel("Net unit price", { exact: true }).fill("100.00");
+  await openPositionDetails(positionLine(draft));
   await draft.getByLabel("Tax rate (%)", { exact: true }).fill("19");
   await expect(draft.getByTestId("sales-total-net")).toHaveText("150.00 EUR");
   const firstWrite = postResponse(page, base);
@@ -117,7 +120,11 @@ test("revises an offer from Quick and full, accepts only the current release and
     full(page).getByText("Draft", { exact: true }).first(),
   ).toBeVisible();
   await expect(
-    full(page).getByRole("button", { name: "Record acceptance", exact: true }),
+    full(page).getByRole("button", {
+      name: "Record acceptance",
+      exact: true,
+      includeHidden: true,
+    }),
   ).toHaveCount(0);
   await action(
     page,
@@ -134,9 +141,40 @@ test("revises an offer from Quick and full, accepts only the current release and
     .getByRole("button", { name: saved.externalKey, exact: true })
     .click();
   await expect(quick(page)).toBeVisible();
+  await revealDocumentActions(quick(page));
   await quick(page)
     .getByRole("button", { name: "Create revision", exact: true })
     .click();
+  const quickEditor = form(page);
+  const description = quickEditor.getByLabel("Service / description", {
+    exact: true,
+  });
+  await description.fill("Discard this quick revision");
+  await quickEditor
+    .getByRole("combobox", { name: "Payment conditions", exact: true })
+    .selectOption("custom");
+  await quickEditor
+    .getByRole("button", { name: "Save draft", exact: true })
+    .click();
+  const invalidPayment = quickEditor.getByRole("alert").filter({
+    hasText: "Select at least one payment condition.",
+  });
+  await expect(invalidPayment).toBeInViewport();
+  await expect(page.locator(":focus").getByRole("alert")).toHaveText(
+    "Select at least one payment condition.",
+  );
+  const original = await page.request.get(
+    `${api}/finance/sales/records/offer/${saved.id}`,
+  );
+  expect(original.status(), await original.text()).toBe(200);
+  expect(await original.json()).toMatchObject({
+    lines: [{ description: "Synthetic first revision" }],
+  });
+  await quickEditor
+    .getByRole("button", { name: "Discard changes", exact: true })
+    .click();
+  await expect(description).toHaveValue("Synthetic first revision");
+  await expect(invalidPayment).toHaveCount(0);
   await form(page)
     .getByLabel("Service / description", { exact: true })
     .fill("Synthetic shared revision");
@@ -150,6 +188,12 @@ test("revises an offer from Quick and full, accepts only the current release and
     form(page).getByLabel("Valid through", { exact: true }),
   ).toHaveValue(validThrough);
   await form(page).getByLabel("Net unit price", { exact: true }).fill("120.00");
+  await expect(
+    form(page).getByText("Loading customer addresses…", { exact: true }),
+  ).toBeHidden();
+  await expect(form(page).getByTestId("sales-total-net")).toHaveText(
+    "180.00 EUR",
+  );
   const revisedWrite = postResponse(page, base);
   await form(page)
     .getByRole("button", { name: /Save.*revision|Save draft/u })
@@ -183,7 +227,11 @@ test("revises an offer from Quick and full, accepts only the current release and
     full(page).getByText("Superseded", { exact: true }).first(),
   ).toBeVisible();
   await expect(
-    full(page).getByRole("button", { name: "Record acceptance", exact: true }),
+    full(page).getByRole("button", {
+      name: "Record acceptance",
+      exact: true,
+      includeHidden: true,
+    }),
   ).toHaveCount(0);
 
   await page.goto(`${detail}&id=${second.id}`);
@@ -236,6 +284,20 @@ test("revises an offer from Quick and full, accepts only the current release and
     .getByRole("link", { name: "Open order", exact: true })
     .click();
   await expect(page.getByTestId("sales-order-detail")).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Layout sections", exact: true })
+    .getByRole("button", { name: "Document flow", exact: true })
+    .click();
+  const offerSource = page
+    .getByTestId("sales-order-document-flow")
+    .getByRole("link", { name: /^Open document · Offer /u });
+  await expect(offerSource).toHaveAttribute(
+    "href",
+    `${detail}&id=${second.id}`,
+  );
+  await offerSource.press("Enter");
+  await expect(full(page)).toBeVisible();
+  expect(new URL(page.url()).searchParams.get("id")).toBe(second.id);
 });
 
 test("applies and restores a Quick publication with native lifecycle controls at each width", async ({
@@ -418,6 +480,7 @@ test("applies and restores a Quick publication with native lifecycle controls at
     await quick(page)
       .getByRole("link", { name: "Open offer", exact: true })
       .click();
+    await revealDocumentActions(full(page));
     await full(page)
       .getByRole("link", { name: "Edit draft", exact: true })
       .click();

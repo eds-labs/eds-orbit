@@ -31,6 +31,7 @@ import {
 } from "@/platform/ui/partner-sales-navigation";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
 import { EarlyPaymentDiscountFields } from "@/platform/ui/early-payment-discount";
+import { formatExactMoney } from "@/platform/ui/money";
 import { RecordWorkspace } from "@/platform/ui/record-workspace";
 import {
   SalesInvoiceSettlementPanel,
@@ -40,6 +41,7 @@ import type {
   SalesInvoiceCorrection,
   SalesInvoiceCorrectionContext,
 } from "../../../../../packages/schemas/src/sales-invoice-correction";
+import type { SalesInvoiceIssueReceipt } from "../../../../../packages/schemas/src/sales-invoice-issue";
 import {
   salesRecordParams,
   type SalesRecord,
@@ -54,6 +56,8 @@ import {
   salesInvoiceQuickStudioView,
 } from "../../../../../packages/studio/src/sales-invoices";
 import { useFinanceAccess } from "./access";
+import { invoiceHeaderAmount, invoiceHeaderPlan } from "./billing-header";
+import { DocumentHeader } from "./document-header";
 import { financePath, salesOrdersResume } from "./api";
 import {
   SalesDocumentDispatchStatus,
@@ -81,9 +85,10 @@ import {
 } from "./invoice-xrechnung";
 import { SalesQuantityBasis } from "./sales-position-unit";
 import { displaySalesQuantity } from "./sales-position-values";
-import { SalesWorkTabs } from "./work-tabs";
+import { SalesWorkTabs, useSalesWork } from "./work-tabs";
 
 export const resumeInvoices = "resumeInvoices";
+export const invoiceIssueHandoff = "invoice-issue-receipt";
 
 export function invoiceRecordHref(base: string, id: string, resume = false) {
   return `${base}?${new URLSearchParams({
@@ -210,6 +215,7 @@ export function InvoiceRecord({
   beforeOpenFull?: () => void;
 }) {
   const { project, locale } = useWorkspace();
+  const work = useSalesWork();
   const path = allowed
     ? `${financePath(project.id)}/sales/records/invoice/${id}`
     : null;
@@ -252,10 +258,20 @@ export function InvoiceRecord({
       </div>
     );
   }
+  const receipt = work.read<SalesInvoiceIssueReceipt | null>(
+    invoiceIssueHandoff,
+    "latest",
+    null,
+  );
   return (
     <InvoiceLayout
       key={path}
       record={resource.data}
+      issueReceipt={
+        receipt?.id === id && receipt.number === resource.data.reference
+          ? receipt
+          : null
+      }
       quick={quick}
       returnTo={returnTo}
       deliveryListHref={deliveryListHref}
@@ -276,6 +292,7 @@ export function InvoiceRecord({
 
 function InvoiceLayout({
   record,
+  issueReceipt,
   quick,
   returnTo,
   deliveryListHref,
@@ -287,6 +304,7 @@ function InvoiceLayout({
   onCorrectionBooked,
 }: {
   record: SalesRecord;
+  issueReceipt: SalesInvoiceIssueReceipt | null;
   quick: boolean;
   returnTo?: string;
   deliveryListHref?: string;
@@ -364,12 +382,18 @@ function InvoiceLayout({
     locale,
     standard,
   );
+  const hasAllocations = Boolean(
+    record.invoiceAllocations?.length ||
+    (record.invoiceDeliverySources?.length ?? 0) > 1,
+  );
   const access: StudioAccess = {
     view,
     mode: "view",
     canRead: (field) => field.readPermission === "sales.read",
     canReadComponent: (component) => {
       switch (component.id) {
+        case salesInvoiceComponentIds.allocations:
+          return !quick || hasAllocations;
         case salesInvoiceComponentIds.advanceApplication:
           return Boolean(record.advanceApplication);
         case salesInvoiceComponentIds.xrechnungStatus:
@@ -599,6 +623,22 @@ function InvoiceLayout({
     );
   }
 
+  const plan = invoiceHeaderPlan(record, accountingStatus, financeRead);
+  const pdf = record.pdfAvailable && (
+    <Button
+      asChild
+      size="sm"
+      variant={plan.primary === "pdf" ? undefined : "outline"}
+      className="min-h-11 sm:min-h-9"
+    >
+      <a
+        href={`/api${financePath(project.id)}/sales/invoices/${record.id}/pdf`}
+      >
+        {L("Rechnung als PDF", "Invoice PDF")}
+      </a>
+    </Button>
+  );
+
   const content = (
     <div
       className="work-stack min-w-0"
@@ -613,7 +653,9 @@ function InvoiceLayout({
             variant="outline"
             className="min-h-11 sm:min-h-9"
           >
-            <InvoiceBackLink href={orderHref ?? deliveryListHref ?? invoicesHref}>
+            <InvoiceBackLink
+              href={orderHref ?? deliveryListHref ?? invoicesHref}
+            >
               {orderHref
                 ? L("Zurück zum Auftrag", "Back to order")
                 : deliveryListHref
@@ -624,117 +666,222 @@ function InvoiceLayout({
         </PageHead>
       )}
       {!quick && <SalesWorkTabs />}
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <h2
-          tabIndex={-1}
-          ref={heading}
-          className="min-w-0 font-semibold [overflow-wrap:anywhere]"
-        >
-          {record.reference}
-        </h2>
-        <Badge tone="success">{documentStatus}</Badge>
-        {accountingLabel && (
-          <span role="status">
+      <DocumentHeader
+        kind="invoice"
+        quick={quick}
+        headingRef={heading}
+        reference={record.reference}
+        customer={record.customerName}
+        badges={
+          <>
+            <Badge tone="success">{documentStatus}</Badge>
+            {accountingLabel && (
+              <span role="status">
+                <Badge
+                  tone={accountingStatus === "pending" ? "warning" : "neutral"}
+                >
+                  {accountingLabel}
+                </Badge>
+              </span>
+            )}
             <Badge
-              tone={accountingStatus === "pending" ? "warning" : "neutral"}
+              tone={
+                sourceState === "verified"
+                  ? "success"
+                  : sourceState === "legacy_unverified"
+                    ? "warning"
+                    : "neutral"
+              }
             >
-              {accountingLabel}
+              {invoiceSourceLabel(sourceState, locale)}
             </Badge>
-          </span>
-        )}
-        <Badge
-          tone={
-            sourceState === "verified"
-              ? "success"
-              : sourceState === "legacy_unverified"
-                ? "warning"
-                : "neutral"
-          }
-        >
-          {invoiceSourceLabel(sourceState, locale)}
-        </Badge>
-        {quick && (
-          <Button
-            asChild
-            variant="outline"
-            size="sm"
-            className="min-h-11 sm:min-h-9"
-          >
-            <AppLink
-              href={invoiceRecordHref(recordHref, record.id, true)}
-              onNavigate={beforeOpenFull}
-            >
-              {L("Rechnung öffnen", "Open invoice")}
-            </AppLink>
-          </Button>
-        )}
-        {record.pdfAvailable && (
-          <Button
-            asChild
-            variant="outline"
-            size="sm"
-            className="min-h-11 sm:min-h-9"
-          >
-            <a
-              href={`/api${financePath(project.id)}/sales/invoices/${record.id}/pdf`}
-            >
-              {L("Rechnung als PDF", "Invoice PDF")}
-            </a>
-          </Button>
-        )}
-        <SalesDocumentOutputActions
-          key={record.id}
-          output={output}
-          write={write}
-        />
-        {xrechnung.path && xrechnung.view && (
-          <SalesXRechnungAction
-            key={`xrechnung:${xrechnung.view.invoice.documentId}`}
-            path={xrechnung.path}
-            profile={xrechnung.view.profile}
-            artifact={xrechnung.view.invoice}
-            reference={record.reference}
-            write={write}
-            onExported={xrechnung.onExported}
-            refresh={xrechnung.refresh}
-          />
-        )}
-        {accountingStatus === "pending" &&
-          record.financeHandoffAvailable &&
-          record.invoiceFinanceCategoryNeeds && (
+            {plan.settlement && (
+              <Badge
+                tone={plan.settlement.status === "paid" ? "success" : "neutral"}
+              >
+                {
+                  {
+                    unpaid: L("Unbezahlt", "Unpaid"),
+                    partially_paid: L(
+                      "Teilweise ausgeglichen",
+                      "Partly settled",
+                    ),
+                    paid: L("Bezahlt", "Paid"),
+                    corrected: L("Korrigiert", "Corrected"),
+                  }[plan.settlement.status]
+                }
+              </Badge>
+            )}
+          </>
+        }
+        facts={[
+          {
+            label: L("Rechnungsdatum", "Invoice date"),
+            value: values[salesInvoiceFieldIds.issuedOn] ?? "—",
+          },
+          ...(record.dueDate
+            ? [
+                {
+                  label: L("Fällig am", "Due date"),
+                  value: <InvoiceDate value={record.dueDate} locale={locale} />,
+                },
+              ]
+            : []),
+          {
+            label: L("Gesamt (brutto)", "Gross total"),
+            value:
+              invoiceHeaderAmount(record.total, record.currency, locale) ??
+              L("Nicht verfügbar", "Unavailable"),
+          },
+          ...(plan.settlement && plan.settlement.openAmountMicros !== null
+            ? [
+                {
+                  label: L("Offener Betrag", "Open amount"),
+                  value: formatExactMoney(
+                    plan.settlement.openAmountMicros,
+                    plan.settlement.currency,
+                    locale,
+                  ),
+                },
+              ]
+            : []),
+        ]}
+        primary={
+          plan.categories ? (
             <InvoiceFinanceHandoff
               base={financePath(project.id)}
               invoiceId={record.id}
               reference={record.reference}
-              categoryNeeds={record.invoiceFinanceCategoryNeeds}
+              categoryNeeds={plan.categories}
+              invoiceLines={record.lines}
               locale={locale}
               onPosted={() => {
                 setHandoffCompleted(true);
                 refresh();
               }}
             />
-          )}
-        {correctionPath && correctionContext && (
-          <InvoiceCorrectionAction
-            context={correctionContext}
-            path={correctionPath}
-            reference={record.reference}
-            onBooked={onCorrectionBooked}
-          />
-        )}
-        <ErpStudioLayoutTools
-          projectId={project.id}
-          locale={locale}
-          viewKey={view.key}
-          returnTo={
-            returnTo ?? (params.size ? `${pathname}?${params}` : pathname)
-          }
-          active={studio.active}
-        />
-        {!quick && studio.active && (
-          <StudioProfilePicker projectId={project.id} locale={locale} />
-        )}
-      </div>
+          ) : plan.paymentId ? (
+            <Button asChild size="sm">
+              <AppLink
+                href={`${hrefOf("finance.invoices")}?${new URLSearchParams({ invoice: plan.paymentId })}`}
+                onNavigate={beforeOpenFull}
+              >
+                {L("Zahlung in Finance erfassen", "Record payment in Finance")}
+              </AppLink>
+            </Button>
+          ) : (
+            pdf
+          )
+        }
+        blocker={
+          sourceState === "legacy_unverified"
+            ? L(
+                "Die historischen Rechnungspositionen lassen sich nicht eindeutig einer Quelle zuordnen. Prüfe den Originalbeleg.",
+                "The historical invoice lines could not be matched reliably to a source. Check the original document.",
+              )
+            : accountingStatus === "pending" && !plan.categories
+              ? L(
+                  "Die Übergabe ist hier nicht verfügbar. Lass die Rechnung und die Buchungsrechte in Finance prüfen.",
+                  "Handoff is unavailable here. Ask Finance to check the invoice and posting permissions.",
+                )
+              : null
+        }
+        openRecord={
+          quick && (
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="min-h-11 sm:min-h-9"
+            >
+              <AppLink
+                href={invoiceRecordHref(recordHref, record.id, true)}
+                onNavigate={beforeOpenFull}
+              >
+                {L("Rechnung öffnen", "Open invoice")}
+              </AppLink>
+            </Button>
+          )
+        }
+        links={<>{plan.primary !== "pdf" && pdf}</>}
+        groups={[
+          {
+            id: "output",
+            content: output.path && (
+              <>
+                <SalesDocumentOutputActions
+                  key={record.id}
+                  output={output}
+                  write={write}
+                />
+                {xrechnung.path && xrechnung.view && (
+                  <SalesXRechnungAction
+                    key={`xrechnung:${xrechnung.view.invoice.documentId}`}
+                    path={xrechnung.path}
+                    profile={xrechnung.view.profile}
+                    artifact={xrechnung.view.invoice}
+                    reference={record.reference}
+                    write={write}
+                    onExported={xrechnung.onExported}
+                    refresh={xrechnung.refresh}
+                  />
+                )}
+              </>
+            ),
+          },
+          {
+            id: "more",
+            content: correctionPath && correctionContext && (
+              <InvoiceCorrectionAction
+                context={correctionContext}
+                path={correctionPath}
+                reference={record.reference}
+                onBooked={onCorrectionBooked}
+              />
+            ),
+          },
+        ]}
+        studio={
+          <>
+            <ErpStudioLayoutTools
+              projectId={project.id}
+              locale={locale}
+              viewKey={view.key}
+              returnTo={
+                returnTo ?? (params.size ? `${pathname}?${params}` : pathname)
+              }
+              active={studio.active}
+            />
+            {!quick && studio.active && (
+              <StudioProfilePicker projectId={project.id} locale={locale} />
+            )}
+          </>
+        }
+      />
+      {!quick && issueReceipt && (
+        <div data-testid="sales-invoice-issue-receipt">
+          <Alert kind="success">
+            <div className="work-inline">
+              <strong>{L("Rechnung ausgestellt", "Invoice issued")}</strong>
+              <AppLink
+                className="text-link [overflow-wrap:anywhere]"
+                href={invoiceRecordHref(recordHref, issueReceipt.id)}
+                aria-label={L(
+                  `Rechnung ${issueReceipt.number} öffnen`,
+                  `Open invoice ${issueReceipt.number}`,
+                )}
+              >
+                {issueReceipt.number}
+              </AppLink>
+              <InvoiceDate
+                value={issueReceipt.issuedAt}
+                locale={locale}
+                timeZone={project.timezone}
+              />
+            </div>
+          </Alert>
+        </div>
+      )}
       {bookedCorrection &&
         correctionContext?.corrections.some(
           ({ id }) => id === bookedCorrection.id,
@@ -746,14 +893,6 @@ function InvoiceLayout({
             )}
           </Alert>
         )}
-      {sourceState === "legacy_unverified" && (
-        <Alert kind="warning">
-          {L(
-            "Die historischen Rechnungspositionen lassen sich nicht eindeutig einer Quelle zuordnen.",
-            "The historical invoice lines could not be matched reliably to a source.",
-          )}
-        </Alert>
-      )}
       {studio.loading && !studio.active ? (
         <Loading label={L("Layout wird geladen …", "Loading layout…")} />
       ) : (
@@ -840,7 +979,7 @@ function InvoiceLayout({
           {refundsPanel &&
             !hasPlacement(salesInvoiceComponentIds.refunds) &&
             refundsPanel}
-          {hideAllocations && (
+          {hideAllocations && (!quick || hasAllocations) && (
             <details className="work-stack min-w-0">
               <summary className="min-h-11 cursor-pointer py-2">
                 {L("Zuordnungen", "Source allocations")}

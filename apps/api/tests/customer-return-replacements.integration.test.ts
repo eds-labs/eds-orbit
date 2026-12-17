@@ -446,6 +446,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         fulfillment: null,
       });
       expect(approval.replacementOrderId).not.toBe(original.order.id);
+      expect(
+        await okay(
+          call("GET", `/sales/orders?q=${approval.replacementOrderId}`),
+        ),
+      ).toMatchObject({
+        items: [{ id: approval.replacementOrderId, source: "replacement" }],
+      });
       expect(await okay(call("POST", path, winningInput))).toEqual(approval);
       await denied(
         call("POST", path, { ...input, requestId: randomUUID() }),

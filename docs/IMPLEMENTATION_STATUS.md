@@ -26,6 +26,99 @@ real-role isolation, restart, bounded load and backup/restore acceptance passed.
 Stale refresh deadlines warn without stopping capture; explicit synchronized suspension
 blocks it. AP02–AP04 follow. Nothing is deployed, live-enabled or switched from Matomo.
 
+## AP08-UX.09 integrated Sales UX acceptance (2026-12-17, local)
+
+The six Sales scenarios link the native records from quote and order to
+delivery, billing, settlement and returns, with separate module and role
+checks. The review brought Backlog's next action into the default viewport,
+distinguished duplicate Finance category controls, made customer payment
+rows readable and corrected the strict Sales clarification projection. The local record links the results to the
+original AP08 references and the remaining AP06 and shipping dependencies.
+
+See the [integrated local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.09.md)
+and [Studio coverage](erp/requirements/orbit-erp-ap08-ux/studio-ap08-ux.09-coverage.json).
+
+## AP08-UX.08 Sales standard layouts and work profiles (2026-12-17, local)
+
+The standard Sales tables bring offer status, delivery type and invoice status
+into view near the document identity. Sales, Warehouse and Shipping, and
+Accounting starters include the existing work tables available to the project
+and actor. The project profile picker is available from the full order.
+The list owns profile selection during Quick editing and uses the existing
+draft guard. Published layouts and personal preferences keep their saved scope.
+
+See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.08.md)
+and [Studio coverage](erp/requirements/orbit-erp-ap08-ux/studio-ap08-ux.08-coverage.json).
+
+## AP08-UX.07 Sales cockpit worklist (2026-12-17, local)
+
+A compact count strip filters the existing Sales worklist. Open tasks show
+the document, available customer, reason, responsibility, due date and next
+action. Cockpit and backlog shortages can open the exact position in the
+owning order. The scoped count and list follow the real source state and
+the current project and permissions.
+
+See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.07.md)
+and [Studio coverage](erp/requirements/orbit-erp-ap08-ux/studio-ap08-ux.07-coverage.json).
+
+## AP08-UX.06 Sales follow-up documents (2026-12-17, local)
+
+Sales delivery and invoice assistants start from eligible source quantities.
+Compact reviews leave the underlying positions available by disclosure.
+Existing confirmation and retry controls lead to the verified delivery
+note or invoice. The order document flow and source list link to the
+actual related Sales and authorized Finance records.
+
+See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.06.md)
+and [Studio coverage](erp/requirements/orbit-erp-ap08-ux/studio-ap08-ux.06-coverage.json).
+
+## AP08-UX.05 Sales quick workspaces (2026-12-17, local)
+
+Sales offers, orders, delivery notes and invoices share a resizable quick pane
+with the selected document, authorized actions and a full-record link. Native
+and Studio layouts keep the existing versioned editors. Order quick views show
+related deliveries and authorized transport data when available. The customer
+workspace restores row focus and scroll on return from the full record.
+
+See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.05.md)
+and [Studio coverage](erp/requirements/orbit-erp-ap08-ux/studio-ap08-ux.05-coverage.json).
+
+## AP08-UX.04 Sales position editor (2026-12-16, local)
+
+Offer and direct order drafts share a compact desktop matrix and a
+stacked form for narrow workspaces. The matrix keeps adding positions
+and totals accessible while scrolling. Per-line details retain the
+native fields, actions and validation. The editor uses the existing
+server amounts and Studio components. Browser acceptance covered
+drafts with 1, 20 and 50 positions.
+See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.04.md)
+and [Studio coverage](erp/requirements/orbit-erp-ap08-ux/studio-ap08-ux.04-coverage.json).
+
+## AP08-UX.03 Sales document headers (2026-12-16, local)
+
+Offers, orders, deliveries and invoices share a compact header in Quick
+and detail. It shows the amount basis, independent states, blockers and
+the next authorized action. Native assistants retain confirmations and
+recovery. Five optional Studio fields preserve existing publications.
+See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.03.md)
+and [Studio coverage](erp/requirements/orbit-erp-ap08-ux/studio-ap08-ux.03-coverage.json).
+
+## AP08-UX.02 Operational order list (2026-12-16, local)
+
+Sales orders show net values, delivery dates, stock coverage, line progress
+and clarification reasons. Work groups count matching orders before paging.
+Recorded shipments and source are optional Studio columns. Stock coverage
+alone never authorizes dispatch.
+See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.02.md)
+and [Studio coverage](erp/requirements/orbit-erp-ap08-ux/studio-ap08-ux.02-coverage.json).
+
+## AP08-UX.01 Sales navigation (2026-12-16, local)
+
+Sales opens the cockpit. One ERP context tree links to the document lists,
+backlog, native operations and authorized Logistics workspaces. The original
+Sales operations favorite and offer draft URLs still open the native editor.
+See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.01.md).
+
 ## Orbit Studio 04 table designer (2026-12-09, local)
 
 Studio table registries and project publications cover the Inventory article

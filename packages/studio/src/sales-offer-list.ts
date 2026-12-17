@@ -27,6 +27,15 @@ export const salesOfferListColumns = [
   "updatedAt",
 ] as const;
 
+const columnOrder = [
+  "reference",
+  "customerName",
+  "status",
+  "validThrough",
+  "revision",
+  "updatedAt",
+] as const;
+
 const columnDetails = {
   reference: [
     text("Angebot", "Offer"),
@@ -40,63 +49,60 @@ const columnDetails = {
     identity,
     "text",
     "Nordlicht Technik GmbH",
-    214,
+    196,
   ],
-  revision: [text("Fassung", "Revision"), identity, "integer", 2, 96],
-  status: [text("Status", "Status"), lifecycle, "status", "Released", 132],
+  revision: [text("Fassung", "Revision"), identity, "integer", 2, 88],
+  status: [text("Status", "Status"), lifecycle, "status", "Released", 128],
   validThrough: [
     text("Gültig bis", "Valid through"),
     lifecycle,
     "date",
     "2026-12-30",
-    136,
+    118,
   ],
   updatedAt: [
     text("Letzte Änderung", "Last updated"),
     lifecycle,
     "date",
     "2026-12-12",
-    152,
+    128,
   ],
 } satisfies Record<
   (typeof salesOfferListColumns)[number],
   [StudioText, StudioText, StudioTableRenderer, string | number, number]
 >;
 
-const columns: StudioTableColumn[] = salesOfferListColumns.map(
-  (id, defaultPosition) => {
-    const [label, category, renderer, sample, defaultWidth] = columnDetails[id];
-    return {
-      id,
-      tableId,
-      label,
-      description: label,
-      category,
-      dataType: renderer,
-      renderer,
-      sample,
-      defaultWidth,
-      minWidth: 80,
-      maxWidth: 600,
-      defaultPosition,
-      defaultVisible: true,
-      protected: id === "reference",
-      sortable: salesOfferSorts.some((value) => value === id),
-      filterable:
-        id === "reference" || id === "customerName" || id === "status",
-      fixable: true,
-      exportable: false,
-      formats:
-        renderer === "date"
-          ? ["default", "short", "long"]
-          : renderer === "status" || renderer === "integer"
-            ? ["default"]
-            : ["default", "truncate", "wrap"],
-      introducedIn: 1,
-      status: "active",
-    };
-  },
-);
+const columns: StudioTableColumn[] = salesOfferListColumns.map((id) => {
+  const [label, category, renderer, sample, defaultWidth] = columnDetails[id];
+  return {
+    id,
+    tableId,
+    label,
+    description: label,
+    category,
+    dataType: renderer,
+    renderer,
+    sample,
+    defaultWidth,
+    minWidth: 80,
+    maxWidth: 600,
+    defaultPosition: columnOrder.indexOf(id),
+    defaultVisible: true,
+    protected: id === "reference",
+    sortable: salesOfferSorts.some((value) => value === id),
+    filterable: id === "reference" || id === "customerName" || id === "status",
+    fixable: true,
+    exportable: false,
+    formats:
+      renderer === "date"
+        ? ["default", "short", "long"]
+        : renderer === "status" || renderer === "integer"
+          ? ["default"]
+          : ["default", "truncate", "wrap"],
+    introducedIn: 1,
+    status: "active",
+  };
+});
 
 const filters: readonly StudioTableFilter[] = [
   {
@@ -151,11 +157,13 @@ export const salesOfferListTable = {
   standardLayout: {
     tableId,
     schemaVersion: 1,
-    columns: columns.map(({ id, defaultVisible, defaultWidth }) => ({
-      id,
-      visible: defaultVisible,
-      width: defaultWidth,
-    })),
+    columns: columns
+      .toSorted((left, right) => left.defaultPosition - right.defaultPosition)
+      .map(({ id, defaultVisible, defaultWidth }) => ({
+        id,
+        visible: defaultVisible,
+        width: defaultWidth,
+      })),
     sorting: [{ id: "updatedAt", direction: "desc" }],
     filters: filters.map(({ id, standardVisible }) => ({
       id,

@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
+import { openPositionDetails, positionLine } from "./ap08-position-helpers";
 import { expect, test } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -68,7 +69,7 @@ test("edits delivery defaults and shows the chosen delivery details in the Sales
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   await expect(page.getByText(dispatch, { exact: true })).toBeVisible();
 
-  await page.goto(`${project}/sales`);
+  await page.goto(`${project}/sales?erpView=sales-operations`);
   await page.getByText("Create offer", { exact: true }).click();
   const form = page.getByRole("form", { name: "offer", exact: true });
   await form
@@ -90,6 +91,7 @@ test("edits delivery defaults and shows the chosen delivery details in the Sales
   await form
     .getByLabel("Service / description", { exact: true })
     .fill("Synthetic Sales service");
+  await openPositionDetails(positionLine(form));
   await form.getByLabel("Tax rate (%)", { exact: true }).fill("0");
   const save = page.waitForResponse(
     (response) =>

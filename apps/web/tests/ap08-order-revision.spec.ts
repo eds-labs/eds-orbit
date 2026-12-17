@@ -10,6 +10,7 @@ import {
   salesOrderDetailStandardLayout,
   salesOrderDetailStudioView,
 } from "../../../packages/studio/src/sales-order-record";
+import { revealDocumentActions } from "./ap08-header-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -172,6 +173,7 @@ test("previews and approves partial cancellation and amendment while keeping boo
     .getByRole("button", { name: order.externalKey, exact: true })
     .click();
   const quick = page.getByTestId("sales-order-quick");
+  await revealDocumentActions(quick);
   await quick
     .getByRole("button", { name: "Partial cancellation", exact: true })
     .click();
@@ -231,6 +233,7 @@ test("previews and approves partial cancellation and amendment while keeping boo
   ).toBeVisible();
   await expect(history(page).getByText("Reservation released")).toBeVisible();
 
+  await revealDocumentActions(details(page));
   await details(page)
     .getByRole("button", { name: "Amend order", exact: true })
     .click();
@@ -368,6 +371,7 @@ test("keeps revision history and native approval reachable across Studio publica
   try {
     await page.goto(url);
     await fallback();
+    await revealDocumentActions(details(page));
     for (const width of [320, 390, 760, 761, 2560]) {
       await page.setViewportSize({ width, height: 960 });
       await expect(

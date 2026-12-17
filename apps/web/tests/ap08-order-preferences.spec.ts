@@ -120,12 +120,12 @@ test("saves personal columns, sort and a named filter against the full Orders qu
   await page.setViewportSize({ width: 1536, height: 900 });
   await signIn(page);
   await page.goto(orders);
-  await expect(column(page, "Release source")).toBeVisible();
+  await expect(column(page, "Availability")).toBeVisible();
 
   await page.getByRole("button", { name: "Customize columns" }).click();
   const columns = page.getByRole("dialog", { name: "Customize columns" });
   await columns
-    .getByRole("checkbox", { name: "Release source", exact: true })
+    .getByRole("checkbox", { name: "Availability", exact: true })
     .uncheck();
   await columns
     .getByRole("spinbutton", { name: "Customer · Width", exact: true })
@@ -136,7 +136,7 @@ test("saves personal columns, sort and a named filter against the full Orders qu
   await columns
     .getByRole("button", { name: "Save personal changes", exact: true })
     .click();
-  await expect(column(page, "Release source")).toHaveCount(0);
+  await expect(column(page, "Availability")).toHaveCount(0);
   await expect(table(page).getByRole("columnheader").nth(1)).toHaveText(
     /Customer/,
   );
@@ -207,7 +207,7 @@ test("saves personal columns, sort and a named filter against the full Orders qu
     width: 338,
   });
   expect(saved?.layout.columns).toContainEqual(
-    expect.objectContaining({ id: "releaseStatus", visible: false }),
+    expect.objectContaining({ id: "availability", visible: false }),
   );
 
   await page.reload();
@@ -217,7 +217,7 @@ test("saves personal columns, sort and a named filter against the full Orders qu
     groups.getByRole("button", { name: /^Partially delivered/ }),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(sort).toHaveAttribute("aria-sort", "ascending");
-  await expect(column(page, "Release source")).toHaveCount(0);
+  await expect(column(page, "Availability")).toHaveCount(0);
   await orderButton(page, "AP08-ORDER-125").press("Enter");
   await page.getByRole("link", { name: "Open order", exact: true }).click();
   await page.getByRole("link", { name: "Back to orders", exact: true }).click();
@@ -235,7 +235,7 @@ test("saves personal columns, sort and a named filter against the full Orders qu
   await expect(
     table(page).getByRole("button", { name: /^AP08-ORDER-/ }),
   ).toHaveCount(25);
-  await expect(column(page, "Release source")).toBeVisible();
+  await expect(column(page, "Availability")).toBeVisible();
   state = await preferences(page, projectId);
   expect(
     state.preferences.views
@@ -257,7 +257,7 @@ test("saves personal columns, sort and a named filter against the full Orders qu
     "aria-sort",
     "descending",
   );
-  await expect(column(page, "Release source")).toBeVisible();
+  await expect(column(page, "Availability")).toBeVisible();
   expect((await preferences(page, projectId)).preferences.quick).toBeNull();
   await clearPreferences(page, projectId);
 });
@@ -345,26 +345,44 @@ test("renders selectable project profiles from all three Orders starters and res
   await page.setViewportSize({ width: 1536, height: 960 });
   await signIn(page);
   const profiles = `${api}/studio/profiles`;
+  await write(page, `${api}/modules/inventory`, "PUT", { enabled: true });
   const starts = [
     {
       key: "sales",
       name: "Orders · Sales",
       columnName: "Release source",
       section: "Overview",
+      additionalViews: ["sales.offer.list", "sales.cockpit.list"],
+      related: { list: "offers", table: "sales.offers" },
     },
     {
       key: "warehouse",
       name: "Orders · Warehouse and shipping",
       columnName: "Delivery",
       section: "Line items",
+      additionalViews: ["sales.backlog.list", "sales.delivery.list"],
+      related: { list: "deliveries", table: "sales.delivery-notes" },
     },
     {
       key: "accounting",
       name: "Orders · Accounting",
       columnName: "Invoice",
       section: "Documents",
+      additionalViews: ["sales.invoice.list", "sales.delivery.list"],
+      related: { list: "invoices", table: "sales.invoices" },
     },
   ] as const;
+  const orderPath = `${api}/finance/sales/records/order/${orderRecord.id}`;
+  const orderBefore = await read(page, orderPath);
+  const businessWrites: string[] = [];
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (
+      request.method() !== "GET" &&
+      pathname.startsWith(`${api}/finance/sales/`)
+    )
+      businessWrites.push(pathname);
+  });
   const records = [];
   for (const reference of starts) {
     await page.goto(`${root}/studio/profiles`);
@@ -398,7 +416,14 @@ test("renders selectable project profiles from all three Orders starters and res
     });
     expect(
       saved.draft.document.views.map(({ viewKey }) => viewKey).sort(),
-    ).toEqual(["sales.order.detail", "sales.order.list", "sales.order.quick"]);
+    ).toEqual(
+      [
+        "sales.order.detail",
+        "sales.order.list",
+        "sales.order.quick",
+        ...reference.additionalViews,
+      ].sort(),
+    );
     await page
       .getByRole("checkbox", {
         name: "Offer for personal profile selection",
@@ -469,15 +494,35 @@ test("renders selectable project profiles from all three Orders starters and res
       .getByRole("link", { name: "Back to orders", exact: true })
       .click();
     await expect(orderButton(page, orderRecord.number)).toBeFocused();
+
+    await page.goto(`${root}/sales/${reference.related.list}`);
+    await expect(
+      page.getByTestId(`sales-${reference.related.list}-table`),
+    ).toBeVisible();
+    expect(
+      await read(
+        page,
+        `${api}/studio/tables/${reference.related.table}/active`,
+      ),
+    ).toMatchObject({ profile: { level: "choice", profileId: reference.id } });
+    await page.screenshot({
+      path: testInfo.outputPath(
+        `${reference.key}-profile-${reference.related.list}.png`,
+      ),
+      animations: "disabled",
+    });
+    await page.goto(orders);
   }
   await selectProfile("");
-  await expect(column(page, "Release source")).toBeVisible();
+  await expect(column(page, "Availability")).toBeVisible();
   expect(
     await read(page, `${api}/studio/tables/sales.orders/active`),
   ).toMatchObject({
     source: "standard",
     profile: { level: "standard" },
   });
+  expect(await read(page, orderPath)).toEqual(orderBefore);
+  expect(businessWrites).toEqual([]);
   for (const { id } of records) {
     const { revision } = await read<{ revision: number }>(
       page,
@@ -503,6 +548,12 @@ test("keeps overlapping native work groups usable on narrow screens", async ({
     });
     await group.selectOption("partially_delivered");
     await expect(orderButton(page, "AP08-ORDER-125")).toBeVisible();
+    const scrollport = table(page).locator(".table-wrap");
+    await expect
+      .poll(() =>
+        scrollport.evaluate((node) => node.scrollWidth - node.clientWidth),
+      )
+      .toBe(0);
     await group.selectOption("awaiting_invoice");
     await expect(orderButton(page, "AP08-ORDER-125")).toBeVisible();
     await expect

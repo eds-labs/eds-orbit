@@ -33,7 +33,6 @@ import {
   ConfigurableTable,
   RecordTabs,
   RecordWorkspace,
-  ResizableRecordPane,
   type TableColumn,
   type TableView,
 } from "@/platform/ui/record-workspace";
@@ -149,6 +148,15 @@ export function CustomerWorkspace() {
 }
 
 type CustomerRecordSection = CustomerSection | "contacts" | "documents";
+type CustomerListScroll = { x: number; y: number; paneTop: number };
+
+function customerListScroll(pane: HTMLDivElement | null): CustomerListScroll {
+  return {
+    x: window.scrollX,
+    y: window.scrollY,
+    paneTop: pane?.scrollTop ?? 0,
+  };
+}
 
 // Native document drilldowns can remount the customer workspace. Keep only the
 // last list visit in this tab, and restore it only for the same selected customer.
@@ -161,6 +169,7 @@ let customerListVisit:
       query: string;
       page: number;
       layoutDefaultsKey: string;
+      scroll: CustomerListScroll;
     }
   | undefined;
 
@@ -223,8 +232,8 @@ function ScopedCustomers() {
   );
   const [snapshot, setSnapshot] = useState<Customer | null>(null);
   const [draft, setDraft] = useState<CustomerDraft | null>(null);
-  const [section, setSection] = useState<CustomerRecordSection>(
-    () => (returningSales ? "documents" : "general"),
+  const [section, setSection] = useState<CustomerRecordSection>(() =>
+    returningSales ? "documents" : "general",
   );
   const [group, setGroup] = useState(listReturn?.group ?? "");
   const [active, setActive] = useState(listReturn?.active ?? "");
@@ -252,7 +261,11 @@ function ScopedCustomers() {
   const lock = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const tableRegion = useRef<HTMLDivElement>(null);
-  const returnFocus = useRef(false);
+  const masterRegion = useRef<HTMLDivElement>(null);
+  const listRestore = useRef<{
+    scroll?: CustomerListScroll;
+    focusRow: boolean;
+  } | null>(listReturn ? { scroll: listReturn.scroll, focusRow: false } : null);
   const needsErrorFocus = useRef<false | true | string>(false);
   const recordContent = useRef<HTMLDivElement>(null);
   const errorFocus = useRef<HTMLDivElement>(null);
@@ -314,29 +327,6 @@ function ScopedCustomers() {
     defaultsPending,
   ]);
 
-  useEffect(() => {
-    if (!listScope || !studioTable.ready || defaultsPending) return;
-    customerListVisit = {
-      scope: listScope,
-      group,
-      active,
-      search,
-      query,
-      page,
-      layoutDefaultsKey: lastQueryKey,
-    };
-  }, [
-    listScope,
-    studioTable.ready,
-    defaultsPending,
-    group,
-    active,
-    search,
-    query,
-    page,
-    lastQueryKey,
-  ]);
-
   const queryParams = new URLSearchParams({
     q: query,
     sort: sort.id,
@@ -352,6 +342,8 @@ function ScopedCustomers() {
       : `${base}/customers?${queryParams}`;
   const customers = useResource<Page<Customer>>(listPath);
   const list = listPath && customers.path === listPath ? customers.data : null;
+  const listError = customers.errorPath === listPath ? customers.error : null;
+  const listLoading = !listError && (customers.loading || !list);
   const detailPath = activeId ? `${base}/customers/${activeId}` : null;
   const detail = useResource<Customer>(detailPath);
   const currentDetail = detail.path === detailPath ? detail.data : null;
@@ -433,16 +425,65 @@ function ScopedCustomers() {
 
   useEffect(() => {
     if (full) heading.current?.focus();
-    else if (returnFocus.current) {
-      returnFocus.current = false;
-      const opener = selectedId
-        ? tableRegion.current?.querySelector<HTMLButtonElement>(
-            `[data-record-row-id="${selectedId}"]`,
-          )
-        : null;
-      (opener ?? heading.current)?.focus();
+  }, [full, fullId]);
+
+  useEffect(() => {
+    if (full || listLoading) return;
+    const pane = masterRegion.current;
+    const restore = listRestore.current;
+    const frame = requestAnimationFrame(() => {
+      if (listRestore.current !== restore) return;
+      listRestore.current = null;
+      if (restore?.scroll) {
+        const { x, y, paneTop } = restore.scroll;
+        window.scrollTo(x, y);
+        pane?.scrollTo(0, paneTop);
+      }
+      if (restore?.focusRow) {
+        const opener = selectedId
+          ? tableRegion.current?.querySelector<HTMLButtonElement>(
+              `[data-record-row-id="${CSS.escape(selectedId)}"]`,
+            )
+          : null;
+        if (opener) opener.focus({ preventScroll: Boolean(restore.scroll) });
+        else heading.current?.focus();
+      }
+      rememberList();
+    });
+
+    function rememberList() {
+      if (!listScope || listRestore.current) return;
+      customerListVisit = {
+        scope: listScope,
+        group,
+        active,
+        search,
+        query,
+        page,
+        layoutDefaultsKey: lastQueryKey,
+        scroll: customerListScroll(pane),
+      };
     }
-  }, [full, fullId, selectedId]);
+
+    window.addEventListener("scroll", rememberList, { passive: true });
+    pane?.addEventListener("scroll", rememberList, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", rememberList);
+      pane?.removeEventListener("scroll", rememberList);
+    };
+  }, [
+    full,
+    listLoading,
+    selectedId,
+    listScope,
+    group,
+    active,
+    search,
+    query,
+    page,
+    lastQueryKey,
+  ]);
 
   useEffect(() => {
     const target = needsErrorFocus.current;
@@ -777,7 +818,10 @@ function ScopedCustomers() {
         {!studio.layout && section === "general" && PartnerOverview && (
           <PartnerOverview partnerId={selected.partnerId} />
         )}
-        {!studio.layout && section === "contacts" && canOpenPartner && PartnerOverview ? (
+        {!studio.layout &&
+        section === "contacts" &&
+        canOpenPartner &&
+        PartnerOverview ? (
           <PartnerOverview
             partnerId={selected.partnerId}
             sections={["contacts"]}
@@ -884,8 +928,6 @@ function ScopedCustomers() {
 
   const changeSection = (next: CustomerRecordSection) => setSection(next);
   const sectionName = L("Kundenabschnitte", "Customer sections");
-  const listError = customers.errorPath === listPath ? customers.error : null;
-  const listLoading = !listError && (customers.loading || !list);
   const hasFilters = Boolean(group || active || query);
   const feedback = (
     <>
@@ -1153,7 +1195,11 @@ function ScopedCustomers() {
             onSelect={selectCustomer}
             loading={listLoading}
             locale={locale}
-            scrollKey={listPath ?? undefined}
+            scrollKey={
+              listPath
+                ? `${identity.user.id}:${project.workspaceId}:${listPath}`
+                : undefined
+            }
             empty={
               listLoading ? (
                 <Loading />
@@ -1243,7 +1289,14 @@ function ScopedCustomers() {
         type="button"
         variant="outline"
         disabled={!selected}
-        onClick={() => activeId && customerUrl("customer", activeId)}
+        onClick={() => {
+          if (!activeId) return;
+          listRestore.current = {
+            scroll: customerListScroll(masterRegion.current),
+            focusRow: true,
+          };
+          customerUrl("customer", activeId);
+        }}
       >
         {L("Vollansicht", "Full record")}
       </Button>
@@ -1266,7 +1319,7 @@ function ScopedCustomers() {
         )}
       </p>
     );
-  const studioWorkspace = (
+  const listWorkspace = (
     <MasterDetailWorkspace
       scope={{
         userId: identity.user.id,
@@ -1281,12 +1334,14 @@ function ScopedCustomers() {
           {selectedOutsidePage}
         </>
       }
-      masterLabel={title}
+      masterLabel={L("Kundenliste", "Customer list")}
+      masterRef={masterRegion}
       detail={
         activeId ? (
           <div className="space-y-3 p-3">
-            {!groupEditor && feedback}
-            {studio.layout || !selected || studio.loading ? (
+            {studioEnabled && !groupEditor && feedback}
+            {studio.layout ||
+            (studioEnabled && (!selected || studio.loading)) ? (
               detailContent
             ) : (
               <RecordTabs
@@ -1307,6 +1362,7 @@ function ScopedCustomers() {
       detailActive={Boolean(activeId)}
       detailTitle={activeId ? quickTitle : undefined}
       detailAttention={studioIssue ?? (error || null)}
+      resizeOnMobile
     />
   );
 
@@ -1319,7 +1375,7 @@ function ScopedCustomers() {
               type="button"
               variant="outline"
               onClick={() => {
-                returnFocus.current = true;
+                listRestore.current ??= { focusRow: true };
                 setSelectedId(fullId);
                 customerUrl("customer", null);
               }}
@@ -1328,7 +1384,8 @@ function ScopedCustomers() {
             </Button>
             {studio.layout
               ? studio.rail
-              : selected && !studio.loading && (
+              : selected &&
+                !studio.loading && (
                   <>
                     <div className="grid gap-1 max-[760px]:hidden">
                       {tabs.map((tab) => (
@@ -1538,32 +1595,8 @@ function ScopedCustomers() {
               </Button>
             </Alert>
           )}
-          {studioEnabled ? (
-            studioWorkspace
-          ) : (
-            <>
-              {listBody}
-              {!groupEditor && feedback}
-              {selectedOutsidePage}
-              {activeId ? (
-                <ResizableRecordPane
-                  title={quickTitle}
-                  label={L("Höhe der Detailansicht", "Resize record details")}
-                >
-                  <RecordTabs
-                    tabs={tabs}
-                    active={section}
-                    onChange={changeSection}
-                    label={sectionName}
-                  >
-                    {detailContent}
-                  </RecordTabs>
-                </ResizableRecordPane>
-              ) : (
-                noSelection
-              )}
-            </>
-          )}
+          {!studioEnabled && !groupEditor && feedback}
+          {listWorkspace}
         </>
       )}
       {transition.dialog}

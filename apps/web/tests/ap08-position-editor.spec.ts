@@ -5,6 +5,8 @@ import {
   salesOfferDraftStandardLayout,
   salesOfferTotalsId,
 } from "../../../packages/studio/src/sales-offer-editor";
+import { revealDocumentActions } from "./ap08-header-helpers";
+import { openPositionDetails, positionLine } from "./ap08-position-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -47,7 +49,7 @@ async function totals(page: Page, expected: Record<string, string>) {
 
 async function openOffer(page: Page) {
   const { root } = fixture();
-  await page.goto(root);
+  await page.goto(`${root}?erpView=sales-operations`);
   await page.getByText("Create offer", { exact: true }).press("Enter");
   return page.getByRole("form", { name: "offer", exact: true });
 }
@@ -73,7 +75,7 @@ test("records a telephone order using the keyboard and saves exact totals and va
     exact: true,
   });
   await expect(customer.locator(`[value="${customerId}"]`)).toBeAttached();
-  await customer.press("a");
+  await customer.pressSequentially("AP08 Position");
   await expect(customer).toHaveValue(customerId);
   for (const [label, value] of [
     ["Street", "Keyboard Plaza"],
@@ -90,14 +92,28 @@ test("records a telephone order using the keyboard and saves exact totals and va
   const first = rows(page).nth(0);
   const description = first.getByLabel("Description", { exact: true });
   const search = first.getByRole("searchbox", { name: "Search items" });
-  await expect(search).toBeVisible();
   await description.press("F2");
+  await expect(search).toBeVisible();
   await expect(search).toBeFocused();
-  await page.keyboard.type("Blue grid");
-  await page.keyboard.press("Enter");
+  await search.pressSequentially("Blue grid");
+  await expect(search).toHaveValue("Blue grid");
+  // The searchable editor mounts before the project catalog has loaded.
+  await expect(
+    first.getByRole("option", { name: /Blue grid kit/ }),
+  ).toBeAttached();
+  await search.press("Enter");
   await expect(
     first.getByRole("combobox", { name: "Item or service" }),
   ).toHaveValue(`stock:${itemId}`);
+  const picker = first.getByRole("combobox", { name: "Item or service" });
+  const alternate = picker.getByRole("option", { name: /Red grid kit/ });
+  await expect(alternate).toBeAttached();
+  const alternateId = await alternate.getAttribute("value");
+  expect(alternateId).not.toBe(`stock:${itemId}`);
+  await picker.selectOption(alternateId!);
+  await expect(picker.locator("option:checked")).toContainText("Red grid kit");
+  await picker.selectOption(`stock:${itemId}`);
+  await expect(picker.locator("option:checked")).toContainText("Blue grid kit");
   await expect(first.getByLabel("Unit", { exact: true })).toHaveValue("piece");
   const quantity = first.getByLabel("Quantity", { exact: true });
   const price = first.getByLabel("Net unit price", { exact: true });
@@ -114,6 +130,11 @@ test("records a telephone order using the keyboard and saves exact totals and va
   await price.press("Enter");
   await expect(discount).toBeFocused();
   await page.keyboard.type("12.5");
+  await openPositionDetails(positionLine(editor));
+  await expect(
+    first.getByText("Stock location", { exact: true }),
+  ).toBeVisible();
+  await expect(first.getByText("AP08 Berlin", { exact: true })).toBeVisible();
   await tax.press("ControlOrMeta+a");
   await page.keyboard.type("19");
   await editor.getByRole("button", { name: "Duplicate line 1" }).press("Enter");
@@ -202,6 +223,7 @@ test("records a telephone order using the keyboard and saves exact totals and va
     tax: "11.96",
     gross: "74.96",
   });
+  await revealDocumentActions(page);
   await page
     .getByRole("link", { name: "Edit draft", exact: true })
     .press("Enter");
@@ -272,6 +294,7 @@ test("uses the same position terms in an offer and its next revision", async ({
   await line.getByLabel("Quantity", { exact: true }).fill("3");
   await line.getByLabel("Net unit price", { exact: true }).fill("12.00");
   await line.getByLabel("Discount (%)", { exact: true }).fill("12.5");
+  await openPositionDetails(line);
   await line.getByLabel("Tax rate (%)", { exact: true }).fill("19");
   await totals(page, {
     discount: "4.50",
@@ -473,3 +496,252 @@ test("places the native offer grid using a published Studio layout and restores 
     expect(archived.status()).toBe(200);
   }
 });
+
+for (const scenario of [
+  {
+    count: 20,
+    initial: {
+      discount: "60.00",
+      net: "540.00",
+      tax: "102.60",
+      gross: "642.60",
+    },
+    changed: {
+      discount: "62.00",
+      net: "558.00",
+      tax: "106.02",
+      gross: "664.02",
+    },
+  },
+  {
+    count: 50,
+    initial: {
+      discount: "150.00",
+      net: "1350.00",
+      tax: "256.50",
+      gross: "1606.50",
+    },
+    changed: {
+      discount: "152.00",
+      net: "1368.00",
+      tax: "259.92",
+      gross: "1627.92",
+    },
+  },
+]) {
+  const { count, initial, changed } = scenario;
+  test(`edits and reopens ${count} persisted positions with exact totals`, async ({
+    page,
+  }, testInfo) => {
+    const { root, base, customerId } = fixture();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signIn(page);
+    const origin = new URL(page.url()).origin;
+    const endpoint = `${base}/order-drafts`;
+    const lines = Array.from({ length: count }, (_, index) => ({
+      id: randomUUID(),
+      description: `Synthetic on-site service ${index + 1}`,
+      quantity: "1.5",
+      unit: "hour",
+      unitNet: "20.00",
+      discountBasisPoints: 1000,
+      taxBasisPoints: 1900,
+    }));
+    const response = await page.request.post(endpoint, {
+      headers: { origin },
+      data: {
+        id: randomUUID(),
+        customerId,
+        currency: "EUR",
+        address: {
+          street: "Synthetic matrix lane",
+          postalCode: "10115",
+          city: "Berlin",
+          countryCode: "DE",
+        },
+        lines,
+      },
+    });
+    expect(response.status(), await response.text()).toBe(200);
+    const saved = (await response.json()) as SalesOrderDraftView;
+    expect(saved.amounts.totals).toEqual(initial);
+
+    const editor = page.getByTestId("sales-order-draft");
+    const matrix = editor.getByTestId("sales-position-editor");
+    const open = async () => {
+      await page.goto(`${root}/record?kind=order&mode=edit&id=${saved.id}`);
+      await page
+        .getByRole("navigation", { name: "Layout sections" })
+        .getByRole("button", { name: "Line items", exact: true })
+        .click();
+      await expect(rows(page)).toHaveCount(count);
+    };
+    await open();
+    const columns = matrix.locator("[data-position-columns]");
+    await expect(columns).toBeVisible();
+    await totals(page, initial);
+    const last = positionLine(editor, count);
+    const add = matrix.getByRole("button", { name: "Add line", exact: true });
+    const quantity = last.getByLabel("Quantity", { exact: true });
+    const unit = last.getByLabel("Unit", { exact: true });
+    const tax = last.getByLabel("Tax rate (%)", { exact: true });
+    const options = last.locator("[data-position-details-toggle]");
+    // The full-size editor keeps the action and totals available at the last row.
+    await quantity.scrollIntoViewIfNeeded();
+    await expect(add).toBeInViewport();
+    const toolbarTotals = matrix.locator("[data-position-summary]");
+    await expect(toolbarTotals).toBeInViewport();
+    await expect(toolbarTotals).toContainText(`${initial.gross} EUR`);
+    await expect(tax).toBeHidden();
+    await expect(last.locator("[data-position-net]")).toContainText("27.00");
+    await quantity.press("Tab");
+    await expect(unit).toBeFocused();
+    await quantity.fill("2.5");
+    await totals(page, changed);
+    await expect(last.locator("[data-position-net]")).toContainText("45.00");
+
+    if (count === 50) {
+      await openPositionDetails(last);
+      await tax.fill("101");
+      await options.click();
+      await expect(tax).toBeHidden();
+      await editor
+        .getByRole("button", { name: "Save draft", exact: true })
+        .click();
+      await expect(tax).toBeVisible();
+      await expect(tax).toBeFocused();
+      await expect(tax).toHaveValue("101");
+      await expect(quantity).toHaveValue("2.5");
+      await page.screenshot({
+        path: testInfo.outputPath("direct-order-invalid-tax.png"),
+        animations: "disabled",
+      });
+      const unchanged = await page.request.get(`${endpoint}/${saved.id}`);
+      expect(unchanged.status()).toBe(200);
+      expect(await unchanged.json()).toMatchObject({ version: 1, lines });
+      await tax.fill("19");
+      await options.click();
+    }
+
+    await add.press("Enter");
+    await expect(rows(page)).toHaveCount(count + 1);
+    const extra = positionLine(editor, count + 1);
+    await expect(
+      extra.getByLabel("Description", { exact: true }),
+    ).toBeFocused();
+    await openPositionDetails(extra);
+    await extra
+      .getByRole("button", { name: `Remove line ${count + 1}` })
+      .click();
+    await expect(rows(page)).toHaveCount(count);
+    await expect(last.getByLabel("Description", { exact: true })).toBeFocused();
+
+    await totals(page, changed);
+    const patch = responseTo(page, `${endpoint}/${saved.id}`, "PATCH");
+    await editor
+      .getByRole("button", { name: "Save draft", exact: true })
+      .click();
+    const result = await patch;
+    expect(result.status(), await result.text()).toBe(200);
+    const persisted = (await result.json()) as SalesOrderDraftView;
+    const expectedLines = lines.map((line, index) =>
+      index === count - 1 ? { ...line, quantity: "2.5" } : line,
+    );
+    expect(persisted).toMatchObject({
+      version: 2,
+      amounts: { totals: changed },
+      lines: expectedLines,
+    });
+
+    await open();
+    await expect(quantity).toHaveValue("2.5");
+    await totals(page, changed);
+    const reread = await page.request.get(`${endpoint}/${saved.id}`);
+    expect(reread.status()).toBe(200);
+    expect(await reread.json()).toEqual(persisted);
+
+    if (count === 50) {
+      await page.screenshot({
+        path: testInfo.outputPath("direct-order-50-full-editor.png"),
+        animations: "disabled",
+      });
+      await page.goto(`${root}/orders`);
+      const search = page.getByRole("searchbox", { name: "Search orders" });
+      await search.fill(saved.reference);
+      await search.press("Enter");
+      const row = page.getByTestId("sales-orders-table").getByRole("button", {
+        name: saved.reference,
+        exact: true,
+      });
+      await row.press("Enter");
+      await expect(row).toHaveAttribute("aria-current", "true");
+      const quick = page.getByRole("region", {
+        name: "Order quick view",
+        exact: true,
+      });
+      await expect(quick.getByTestId("sales-document-header")).toContainText(
+        saved.reference,
+      );
+      await quick.getByRole("tab", { name: "Line items", exact: true }).click();
+      await expect(
+        quick.getByText("Synthetic on-site service 50", { exact: true }),
+      ).toBeVisible();
+      await page.screenshot({
+        path: testInfo.outputPath("direct-order-50-quick.png"),
+        animations: "disabled",
+      });
+      await quick
+        .getByRole("link", { name: "Open order", exact: true })
+        .click();
+      await expect(
+        page.getByTestId("sales-document-header").getByRole("heading", {
+          name: saved.reference,
+          exact: true,
+        }),
+      ).toBeFocused();
+      await page
+        .getByRole("navigation", { name: "Layout sections" })
+        .getByRole("button", { name: "Line items", exact: true })
+        .press("Enter");
+      const lastLine = page.getByRole("row").filter({
+        hasText: "Synthetic on-site service 50",
+      });
+      await expect(
+        lastLine.getByRole("cell", { name: "2.5 hour", exact: true }),
+      ).toBeVisible();
+      await page
+        .getByRole("link", { name: "Back to orders", exact: true })
+        .press("Enter");
+      await expect(row).toBeFocused();
+      await expect(search).toHaveValue(saved.reference);
+      await expect(quick).toContainText(saved.reference);
+      const afterNavigation = await page.request.get(`${endpoint}/${saved.id}`);
+      expect(afterNavigation.status()).toBe(200);
+      expect(await afterNavigation.json()).toEqual(persisted);
+
+      await open();
+    }
+
+    for (const width of count === 50 ? [2560, 760, 390, 320] : [1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      if (width > 760) await expect(columns).toBeVisible();
+      else await expect(columns).toBeHidden();
+      await quantity.scrollIntoViewIfNeeded();
+      await expect(quantity).toBeInViewport();
+      if (width <= 760) await add.scrollIntoViewIfNeeded();
+      await expect(add).toBeInViewport();
+      await openPositionDetails(last);
+      await expect(tax).toHaveValue("19");
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+        .toBeLessThanOrEqual(width);
+      if (width === 390 || width === 1440) {
+        await page.screenshot({
+          path: testInfo.outputPath(`positions-${count}-${width}.png`),
+          animations: "disabled",
+        });
+      }
+      await options.click();
+    }
+  });
+}

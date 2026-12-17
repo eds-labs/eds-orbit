@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { salesBacklogQuery } from "../../schemas/src/sales-backlog.ts";
-import { salesBacklogTable } from "./sales-backlog.ts";
+import { salesBacklogColumns, salesBacklogTable } from "./sales-backlog.ts";
 import {
   studioTableDefinitions,
   studioTableRegistry,
@@ -34,6 +34,30 @@ describe("Sales backlog table", () => {
         ),
       }).ok,
     ).toBe(false);
+  });
+
+  it("shows the next action with demand and keeps a previous publication intact", () => {
+    const standard = salesBacklogTable.standardLayout;
+    const visible = standard.columns.filter(({ visible }) => visible);
+    expect(visible.slice(0, 5).map(({ id }) => id)).toEqual([
+      "order",
+      "article",
+      "need",
+      "available",
+      "action",
+    ]);
+    const previous = {
+      ...standard,
+      columns: salesBacklogColumns.map((id) => {
+        const column = standard.columns.find((entry) => entry.id === id);
+        if (!column) throw new Error(`Missing backlog column ${id}`);
+        return column;
+      }),
+    };
+    expect(validateStudioTableLayout(salesBacklogTable, previous)).toEqual({
+      ok: true,
+      layout: previous,
+    });
   });
 
   it("translates published grouping and filtering to the server query", () => {

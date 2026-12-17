@@ -417078,7 +417078,10 @@
               "enum": [
                 "awaiting_delivery",
                 "partially_delivered",
-                "awaiting_invoice"
+                "awaiting_invoice",
+                "clarification",
+                "missing_stock",
+                "deliverable"
               ]
             },
             "in": "query",
@@ -417093,7 +417096,8 @@
                 "orderNumber",
                 "customerName",
                 "createdAt",
-                "orderStatus"
+                "orderStatus",
+                "deliveryDate"
               ]
             },
             "in": "query",
@@ -417194,6 +417198,138 @@
                               "draft"
                             ]
                           },
+                          "orderValue": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "amount": {
+                                    "type": "string",
+                                    "pattern": "^[0-9]+(?:\\.[0-9]{1,6})?$"
+                                  },
+                                  "currency": {
+                                    "type": "string",
+                                    "enum": [
+                                      "EUR",
+                                      "USD",
+                                      "GBP",
+                                      "CHF",
+                                      "USDC"
+                                    ]
+                                  },
+                                  "basis": {
+                                    "type": "string",
+                                    "enum": [
+                                      "net"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "amount",
+                                  "currency",
+                                  "basis"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "deliveryDate": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "offer",
+                              "direct_sale",
+                              "order_draft",
+                              "replacement",
+                              "unavailable"
+                            ]
+                          },
+                          "availability": {
+                            "type": "string",
+                            "enum": [
+                              "reserved",
+                              "available",
+                              "missing_stock",
+                              "not_applicable",
+                              "unavailable"
+                            ]
+                          },
+                          "fulfillment": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "completeLines": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "totalLines": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "partialLines": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "completeLines",
+                                  "totalLines",
+                                  "partialLines"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "clarification": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "missing_stock",
+                                  "release_missing",
+                                  "delivery_overdue",
+                                  "review_required",
+                                  "unavailable"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "shippingStatus": {
+                            "type": "string",
+                            "enum": [
+                              "pending",
+                              "label_created",
+                              "in_transit",
+                              "out_for_delivery",
+                              "delivered",
+                              "mixed",
+                              "unavailable"
+                            ]
+                          },
                           "releaseStatus": {
                             "type": "string",
                             "enum": [
@@ -417238,6 +417374,13 @@
                           "customerName",
                           "createdAt",
                           "orderStatus",
+                          "orderValue",
+                          "deliveryDate",
+                          "source",
+                          "availability",
+                          "fulfillment",
+                          "clarification",
+                          "shippingStatus",
                           "releaseStatus",
                           "deliveryStatus",
                           "invoiceStatus",
@@ -417310,12 +417453,44 @@
                           "type": "integer",
                           "minimum": 0,
                           "maximum": 9007199254740991
+                        },
+                        "clarification": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "missing_stock": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "deliverable": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
                         "awaiting_delivery",
                         "partially_delivered",
-                        "awaiting_invoice"
+                        "awaiting_invoice",
+                        "clarification",
+                        "missing_stock",
+                        "deliverable"
                       ],
                       "additionalProperties": false
                     }
@@ -417381,6 +417556,138 @@
                               "draft"
                             ]
                           },
+                          "orderValue": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "amount": {
+                                    "type": "string",
+                                    "pattern": "^[0-9]+(?:\\.[0-9]{1,6})?$"
+                                  },
+                                  "currency": {
+                                    "type": "string",
+                                    "enum": [
+                                      "EUR",
+                                      "USD",
+                                      "GBP",
+                                      "CHF",
+                                      "USDC"
+                                    ]
+                                  },
+                                  "basis": {
+                                    "type": "string",
+                                    "enum": [
+                                      "net"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "amount",
+                                  "currency",
+                                  "basis"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "deliveryDate": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "offer",
+                              "direct_sale",
+                              "order_draft",
+                              "replacement",
+                              "unavailable"
+                            ]
+                          },
+                          "availability": {
+                            "type": "string",
+                            "enum": [
+                              "reserved",
+                              "available",
+                              "missing_stock",
+                              "not_applicable",
+                              "unavailable"
+                            ]
+                          },
+                          "fulfillment": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "completeLines": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "totalLines": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "partialLines": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "completeLines",
+                                  "totalLines",
+                                  "partialLines"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "clarification": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "missing_stock",
+                                  "release_missing",
+                                  "delivery_overdue",
+                                  "review_required",
+                                  "unavailable"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "shippingStatus": {
+                            "type": "string",
+                            "enum": [
+                              "pending",
+                              "label_created",
+                              "in_transit",
+                              "out_for_delivery",
+                              "delivered",
+                              "mixed",
+                              "unavailable"
+                            ]
+                          },
                           "releaseStatus": {
                             "type": "string",
                             "enum": [
@@ -417425,6 +417732,13 @@
                           "customerName",
                           "createdAt",
                           "orderStatus",
+                          "orderValue",
+                          "deliveryDate",
+                          "source",
+                          "availability",
+                          "fulfillment",
+                          "clarification",
+                          "shippingStatus",
                           "releaseStatus",
                           "deliveryStatus",
                           "invoiceStatus",
@@ -417497,12 +417811,44 @@
                           "type": "integer",
                           "minimum": 0,
                           "maximum": 9007199254740991
+                        },
+                        "clarification": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "missing_stock": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "deliverable": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
                         "awaiting_delivery",
                         "partially_delivered",
-                        "awaiting_invoice"
+                        "awaiting_invoice",
+                        "clarification",
+                        "missing_stock",
+                        "deliverable"
                       ],
                       "additionalProperties": false
                     }
@@ -422998,6 +423344,65 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "netValue": {
+                      "type": "object",
+                      "properties": {
+                        "amount": {
+                          "type": "string",
+                          "pattern": "^[0-9]+(?:\\.[0-9]{1,6})?$"
+                        },
+                        "currency": {
+                          "type": "string",
+                          "enum": [
+                            "EUR",
+                            "USD",
+                            "GBP",
+                            "CHF",
+                            "USDC"
+                          ]
+                        },
+                        "basis": {
+                          "type": "string",
+                          "enum": [
+                            "net"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "amount",
+                        "currency",
+                        "basis"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "availability": {
+                      "type": "string",
+                      "enum": [
+                        "reserved",
+                        "available",
+                        "missing_stock",
+                        "not_applicable",
+                        "unavailable"
+                      ]
+                    },
+                    "shippingStatus": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "label_created",
+                        "in_transit",
+                        "out_for_delivery",
+                        "delivered",
+                        "mixed",
+                        "unavailable"
+                      ]
+                    },
+                    "stockReviewRequired": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
                     "id": {
                       "type": "string",
                       "format": "uuid",
@@ -425500,6 +425905,65 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "netValue": {
+                      "type": "object",
+                      "properties": {
+                        "amount": {
+                          "type": "string",
+                          "pattern": "^[0-9]+(?:\\.[0-9]{1,6})?$"
+                        },
+                        "currency": {
+                          "type": "string",
+                          "enum": [
+                            "EUR",
+                            "USD",
+                            "GBP",
+                            "CHF",
+                            "USDC"
+                          ]
+                        },
+                        "basis": {
+                          "type": "string",
+                          "enum": [
+                            "net"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "amount",
+                        "currency",
+                        "basis"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "availability": {
+                      "type": "string",
+                      "enum": [
+                        "reserved",
+                        "available",
+                        "missing_stock",
+                        "not_applicable",
+                        "unavailable"
+                      ]
+                    },
+                    "shippingStatus": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "label_created",
+                        "in_transit",
+                        "out_for_delivery",
+                        "delivered",
+                        "mixed",
+                        "unavailable"
+                      ]
+                    },
+                    "stockReviewRequired": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
                     "id": {
                       "type": "string",
                       "format": "uuid",
@@ -457221,6 +457685,10 @@
                               "string"
                             ]
                           },
+                          "customerName": {
+                            "description": "Frozen Sales customer name for a positional stock task.",
+                            "type": "string"
+                          },
                           "owner": {
                             "type": "object",
                             "properties": {
@@ -457292,8 +457760,33 @@
                                   "kind": {
                                     "type": "string",
                                     "enum": [
+                                      "order"
+                                    ]
+                                  },
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "lineId": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "id"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
                                       "offer",
-                                      "order",
                                       "finance_invoice",
                                       "invoice_draft"
                                     ]
@@ -457460,6 +457953,10 @@
                               "string"
                             ]
                           },
+                          "customerName": {
+                            "description": "Frozen Sales customer name for a positional stock task.",
+                            "type": "string"
+                          },
                           "owner": {
                             "type": "object",
                             "properties": {
@@ -457531,8 +458028,33 @@
                                   "kind": {
                                     "type": "string",
                                     "enum": [
+                                      "order"
+                                    ]
+                                  },
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "lineId": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "id"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
                                       "offer",
-                                      "order",
                                       "finance_invoice",
                                       "invoice_draft"
                                     ]

@@ -142,3 +142,8 @@ with the UX-006 record workspace and UX-015 permission boundaries.
 [AP08 v2.0 Sales and order processing](orbit-erp-ap08/START-TASK.md) tracks
 implementation separately by task. Its [execution baseline and crosswalk](orbit-erp-ap08/EXECUTION-BASELINE.md)
 map existing catalog references, new Sales requirements and external gates.
+
+[AP08-UX](orbit-erp-ap08-ux/AP08-UX.md) tracks the Sales workspace follow-up in
+a [separate status log](orbit-erp-ap08-ux/STATUS.json). Its navigation evidence
+covers the Sales slice of SAL-001, UX-006 and UX-015. AP08 v2 keeps its own
+completion history and Commerce dependencies.

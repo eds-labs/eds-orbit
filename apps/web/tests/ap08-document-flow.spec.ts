@@ -198,6 +198,7 @@ async function correctionWithPayment(
 
 test("draws the two booked portions, supports a keyboard source list, and opens an exact delivery", async ({
   page,
+  browserName,
 }, info) => {
   await signIn(page);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -266,9 +267,24 @@ test("draws the two booked portions, supports a keyboard source list, and opens 
   expect(canvas.width).toBeGreaterThan(300);
   expect(canvas.width).toBe(canvas.expectedWidth);
   expect(canvas.height).toBe(canvas.expectedHeight);
-  await node(page, "delivery", deliveries[0]!.id).press("Enter");
-  await expect(inspector(page)).toContainText(deliveries[0]!.externalKey);
+  const delivery = deliveries[0]!;
+  const deliveryNode = node(page, "delivery", delivery.id);
+  await deliveryNode.press("Enter");
+  await expect(inspector(page)).toContainText(delivery.externalKey);
   await expect(inspector(page)).toContainText(article);
+  const deliveryLink = graph
+    .getByRole("region", { name: "Document flow", exact: true })
+    .getByRole("link", {
+      name: `Open document · Delivery note ${delivery.externalKey}`,
+      exact: true,
+    });
+  await expect(deliveryLink).toHaveAttribute(
+    "href",
+    new RegExp(`kind=delivery&id=${delivery.id}`, "u"),
+  );
+  // WebKit's default macOS tab behavior includes links with Option-Tab.
+  await deliveryNode.press(browserName === "webkit" ? "Alt+Tab" : "Tab");
+  await expect(deliveryLink).toBeFocused();
   const position = page.getByTestId("sales-document-flow-position");
   await position.selectOption(lineId);
   await expect
@@ -288,6 +304,14 @@ test("draws the two booked portions, supports a keyboard source list, and opens 
   expect(requests.length).toBeLessThanOrEqual(3);
   await node(page, "invoice", invoice.id).press("Enter");
   await expect(inspector(page)).toContainText(invoice.number);
+  const invoiceLink = sources.locator(":scope > ul").getByRole("link", {
+    name: `Open document · Invoice ${invoice.number}`,
+    exact: true,
+  });
+  await invoiceLink.press("Enter");
+  await expect(page.getByTestId("sales-invoice-detail")).toContainText(
+    invoice.number,
+  );
 
   await page.goto(`${sales}/record?kind=order&id=${order.id}`);
   await section(page, "Document flow").click();

@@ -172,6 +172,7 @@ type Choice = {
   baseUnitCode?: string;
   units?: SalesPositionUnitOption[];
   locations?: string[];
+  stockLocation?: string;
 };
 export type EditorContext = {
   base: string;
@@ -257,6 +258,7 @@ export function catalogChoices(
       value: `stock:${row.id}`,
       label: `${row.sku} · ${row.variant} · ${row.location}`,
       unit: row.unit,
+      stockLocation: row.location,
       baseUnitCode: row.baseUnitCode,
       units: row.units,
     })),

@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
+import { openPositionDetails, positionLine } from "./ap08-position-helpers";
 import { expect, test } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -122,7 +123,7 @@ test("edits customer currency and payment defaults and freezes them in the Sales
     page.getByRole("definition").filter({ hasText: "Synthetic AP02 owner" }),
   ).toBeVisible();
 
-  await page.goto(`${project}/sales`);
+  await page.goto(`${project}/sales?erpView=sales-operations`);
   await page.getByText("Create offer", { exact: true }).click();
   const form = page.getByRole("form", { name: "offer", exact: true });
   await form
@@ -144,6 +145,7 @@ test("edits customer currency and payment defaults and freezes them in the Sales
     .fill("Synthetic Sales service");
   await form.getByLabel("Quantity", { exact: true }).fill("1");
   await form.getByLabel("Net unit price", { exact: true }).fill("100.00");
+  await openPositionDetails(positionLine(form));
   await form.getByLabel("Tax rate (%)", { exact: true }).fill("0");
   const save = page.waitForResponse(
     (response) =>

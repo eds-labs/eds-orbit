@@ -22,6 +22,7 @@ import {
   salesOrderDetailStudioView,
   salesOrderQuickStudioView,
 } from "../../../packages/studio/src/sales-order-record";
+import { revealDocumentActions } from "./ap08-header-helpers";
 import {
   body,
   createDeliveries,
@@ -276,6 +277,7 @@ test("approves one no-charge replacement, shows its shortage and books it throug
       },
     ),
   );
+  await revealDocumentActions(replacement, "Prepare delivery");
   await replacement
     .getByRole("button", { name: "Prepare delivery", exact: true })
     .click();

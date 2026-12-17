@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
+import type { SalesRecord } from "../../../packages/schemas/src/sales-record";
+import { body, createDelivery, fixture, mutate } from "./ap08-invoice-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -65,7 +67,7 @@ test("shares persisted order data in the quick pane and full record, then restor
     exact: true,
   });
   const marked = table.getByRole("checkbox", {
-    name: "Select order AP08-ORDER-027",
+    name: "Select order AP08-ORDER-028",
   });
   await marked.check();
   await orderButton.press("Enter");
@@ -77,6 +79,8 @@ test("shares persisted order data in the quick pane and full record, then restor
   await expect(lineItems.getByRole("row").last()).toContainText(
     "Synthetic consulting service",
   );
+  await expect(orderButton).toBeInViewport();
+  await expect(quick).toBeInViewport();
   const quickLine = await lineItems.getByRole("row").last().innerText();
 
   const documentsTab = quick.getByRole("tab", {
@@ -110,6 +114,32 @@ test("shares persisted order data in the quick pane and full record, then restor
     /^Invoice AP08-SYNTHETIC-INVOICE/,
   );
   const quickDocs = await documents.getByRole("link").allTextContents();
+
+  const deliveryTab = quick.getByRole("tab", {
+    name: "Delivery / shipping",
+    exact: true,
+  });
+  await documentsTab.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(deliveryTab).toBeFocused();
+  await deliveryTab.press("Enter");
+  await assertDocument(
+    page,
+    quick.getByRole("table", { name: "Delivery notes" }),
+    "delivery",
+    orderRecord.deliveryId,
+    /^Delivery note AP08-SYNTHETIC-DELIVERY/,
+  );
+  expect(
+    await body<SalesRecord>(
+      await page.request.get(
+        `${api}/finance/sales/records/order/${orderRecord.id}`,
+      ),
+    ),
+  ).not.toHaveProperty("shippingStatus");
+  await expect(
+    quick.getByRole("tabpanel").getByText("Transport", { exact: true }),
+  ).toHaveCount(0);
 
   await quick.getByRole("tab", { name: "Payments", exact: true }).click();
   await expect(
@@ -159,9 +189,10 @@ test("shares persisted order data in the quick pane and full record, then restor
   const scrollport = table.locator(".table-wrap").first();
   const scrollBefore = await scrollport.evaluate((element) => {
     element.scrollTop = 94;
-    return element.scrollTop;
+    element.scrollLeft = 76;
+    return [element.scrollTop, element.scrollLeft];
   });
-  expect(scrollBefore).toBeGreaterThan(0);
+  expect(scrollBefore).toEqual([94, 76]);
   await pane.getByRole("link", { name: "Open order", exact: true }).click();
   await expect
     .poll(() => new URL(page.url()).searchParams.get("id"))
@@ -198,8 +229,10 @@ test("shares persisted order data in the quick pane and full record, then restor
   await expect(orderButton).toBeFocused();
   await expect(marked).toBeChecked();
   await expect
-    .poll(() => scrollport.evaluate((element) => element.scrollTop))
-    .toBe(scrollBefore);
+    .poll(() =>
+      scrollport.evaluate((element) => [element.scrollTop, element.scrollLeft]),
+    )
+    .toEqual(scrollBefore);
   await expect(
     quick.getByRole("heading", { name: orderRecord.number, exact: true }),
   ).toBeVisible();
@@ -212,6 +245,9 @@ test("shares persisted order data in the quick pane and full record, then restor
   ).toBeVisible();
   await expect(
     quick.getByRole("tab", { name: "Payments", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    quick.getByRole("tab", { name: "Delivery / shipping", exact: true }),
   ).toHaveCount(0);
 
   const active = await page.request.get(
@@ -270,12 +306,30 @@ for (const width of [320, 390]) {
       .getByRole("button", { name: "Collapse quick details" })
       .press("Enter");
     await expect(quick).toBeHidden();
+    const collapsedLink = pane.getByRole("link", {
+      name: "Open order",
+      exact: true,
+    });
+    await expect(collapsedLink).toBeVisible();
+    expect((await collapsedLink.boundingBox())?.height).toBeGreaterThanOrEqual(
+      44,
+    );
     await pane
       .getByRole("button", { name: "Expand quick details" })
       .press("Enter");
     await expect(
       quick.getByRole("table", { name: "Related documents" }),
     ).toBeVisible();
+    await quick
+      .getByRole("tab", { name: "Delivery / shipping", exact: true })
+      .click();
+    await assertDocument(
+      page,
+      quick.getByRole("table", { name: "Delivery notes", exact: true }),
+      "delivery",
+      orderRecord.deliveryId,
+      /^Delivery note AP08-SYNTHETIC-DELIVERY/,
+    );
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
       .toBe(width);
@@ -458,6 +512,10 @@ test("publishes each order layout independently and renders the selected profile
   );
   if (!positions) throw new Error("Missing published quick tab");
   positions.title = "Profile order positions";
+  // A saved layout from before AP08-UX.05 has no delivery / shipping tab.
+  active.layout.nodes[0]!.children = active.layout.nodes[0]!.children.filter(
+    ({ id }) => id !== "deliveryShipping",
+  );
   const profile = await post<{ id: string; revision: number }>(profilesPath, {
     document: {
       schemaVersion: 1,
@@ -483,6 +541,9 @@ test("publishes each order layout independently and renders the selected profile
   await expect(
     quick.getByRole("tab", { name: "Profile order positions" }),
   ).toBeVisible();
+  await expect(
+    quick.getByRole("tab", { name: "Delivery / shipping", exact: true }),
+  ).toHaveCount(0);
   await page.screenshot({
     path: testInfo.outputPath("studio-order-profile.png"),
     animations: "disabled",
@@ -504,10 +565,130 @@ test("publishes each order layout independently and renders the selected profile
   await expect(
     quick.getByRole("tab", { name: "Line items", exact: true }),
   ).toBeVisible();
+  await expect(
+    quick.getByRole("tab", { name: "Delivery / shipping", exact: true }),
+  ).toBeVisible();
   await page.goto(recordURL(orderRecord.id));
   await expect(
     rail.getByRole("button", { name: "Line items", exact: true }),
   ).toBeVisible();
   expect(await get(orderPath)).toEqual(original);
   expect(writes).toEqual([]);
+});
+
+test("shows booked deliveries and real transport only to authorized Quick viewers", async ({
+  page,
+  browser,
+}, testInfo) => {
+  test.skip(
+    mode !== "studio" || process.env.E2E_AP08_RETURNS !== "1",
+    "needs the local Logistics pilot fixture",
+  );
+  test.setTimeout(150_000);
+  await signIn(page);
+  const { api, sales } = fixture();
+  const finance = api.replace(/\/sales$/u, "");
+  const { order, delivery, lineId } = await createDelivery(page);
+  const path = `${api}/records/order/${order.id}`;
+  const transportStatus = (viewer: Page) =>
+    viewer.getByTestId("sales-order-quick").getByRole("tabpanel").locator("dl");
+  async function openDeliveryTab(viewer: Page) {
+    await viewer.goto(`${sales}/orders`);
+    const search = viewer.getByRole("searchbox", { name: "Search orders" });
+    await search.fill(order.externalKey);
+    await search.press("Enter");
+    await viewer
+      .getByRole("button", { name: order.externalKey, exact: true })
+      .click();
+    const quickPane = viewer.getByTestId("sales-order-quick");
+    await quickPane
+      .getByRole("tab", { name: "Delivery / shipping", exact: true })
+      .click();
+    await assertDocument(
+      viewer,
+      quickPane.getByRole("table", { name: "Delivery notes", exact: true }),
+      "delivery",
+      delivery.id,
+      /^Delivery note/,
+    );
+  }
+  expect(
+    await body<SalesRecord>(await page.request.get(path)),
+  ).not.toHaveProperty("shippingStatus");
+  await openDeliveryTab(page);
+  await expect(transportStatus(page)).toHaveCount(0);
+
+  const location = {
+    street: "1 Test Lane",
+    postalCode: "10115",
+    city: "Berlin",
+    country: "DE",
+  };
+  const shipment = await body<{ id: string }>(
+    await mutate(page, finance + "/shipping", {
+      externalKey: "AP08 Quick parcel " + randomUUID(),
+      deliveryId: delivery.id,
+      carrier: "fixture-carrier",
+      service: "Synthetic parcel",
+      parcel: {
+        sender: { ...location, name: "Synthetic dispatch" },
+        recipient: { ...location, name: "AP08 Position Customer" },
+        weightGrams: 500,
+        lengthMm: 180,
+        widthMm: 120,
+        heightMm: 80,
+      },
+      lines: [{ lineId, quantity: 6 }],
+    }),
+  );
+  await body(await mutate(page, `${finance}/shipping/${shipment.id}/book`, {}));
+  await body(
+    await mutate(page, `${finance}/shipping/${shipment.id}/tracking`, {}),
+  );
+  expect(await body<SalesRecord>(await page.request.get(path))).toHaveProperty(
+    "shippingStatus",
+    "delivered",
+  );
+  await openDeliveryTab(page);
+  await expect(transportStatus(page)).toHaveText(/Transport\s*Delivered/);
+  await page
+    .getByRole("region", { name: "Order quick view", exact: true })
+    .screenshot({
+      path: testInfo.outputPath("authorized-transport.png"),
+      animations: "disabled",
+    });
+
+  const { editor } = JSON.parse(readFileSync(SEED, "utf8")) as {
+    editor: { id: string; email: string; password: string };
+  };
+  const member = `${finance.replace(/\/finance$/u, "")}/members/${editor.id}`;
+  const setLogisticsRole = async (role: "none" | null) => {
+    await body(
+      await mutate(
+        page,
+        member,
+        {
+          role: "editor",
+          moduleRoles: { logistics: role },
+        },
+        "PUT",
+      ),
+    );
+  };
+  const context = await browser.newContext({
+    baseURL: new URL(page.url()).origin,
+  });
+  try {
+    await setLogisticsRole("none");
+    const seller = await context.newPage();
+    await signIn(seller, editor);
+    expect(
+      await body<SalesRecord>(await seller.request.get(path)),
+    ).not.toHaveProperty("shippingStatus");
+    await openDeliveryTab(seller);
+    await expect(transportStatus(seller)).toHaveCount(0);
+  } finally {
+    await context.close();
+    await setLogisticsRole(null);
+  }
 });

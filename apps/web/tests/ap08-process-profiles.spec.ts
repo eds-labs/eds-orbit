@@ -9,7 +9,9 @@ import type {
 import type { SalesRecord } from "../../../packages/schemas/src/sales-record";
 import type { StudioLayout } from "../../../packages/studio/src/layout";
 import { salesOrderStudioComponentIds } from "../../../packages/studio/src/sales-order-record";
+import { revealDocumentActions } from "./ap08-header-helpers";
 import { body, mutate, responseFor } from "./ap08-invoice-helpers";
+import { openPositionDetails, positionLine } from "./ap08-position-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -170,6 +172,7 @@ test("versions native Sales settings and explicitly reviews a draft process chan
   const detail = await openDetail(page, original.id);
   await selectDetailSection(page);
   await expect(detail.getByTestId(status)).toContainText("B2B");
+  await revealDocumentActions(detail);
   await detail
     .getByRole("button", { name: "Change process profile", exact: true })
     .click();
@@ -200,6 +203,7 @@ test("versions native Sales settings and explicitly reviews a draft process chan
     "Selected for this order",
   );
 
+  await revealDocumentActions(detail, "Release order");
   await detail
     .getByRole("button", { name: "Release order", exact: true })
     .click();
@@ -271,17 +275,19 @@ test("versions native Sales settings and explicitly reviews a draft process chan
     await selectDetailSection(page);
     await expect(full.getByTestId(status)).toContainText("Pilot prepayment");
     await expect(
-      full.getByRole("button", { name: "Change process profile", exact: true }),
+      full.getByRole("button", {
+        name: "Change process profile",
+        exact: true,
+        includeHidden: true,
+      }),
     ).toHaveCount(0);
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
       .toBeLessThanOrEqual(width + 1);
     if (mode === "studio" && width === 390)
-      await full
-        .getByTestId(status)
-        .screenshot({
-          path: testInfo.outputPath("f06-sales-process-mobile.png"),
-        });
+      await full.getByTestId(status).screenshot({
+        path: testInfo.outputPath("f06-sales-process-mobile.png"),
+      });
   }
 
   await body(
@@ -378,6 +384,7 @@ test("selects a native service profile on a new order without Inventory", async 
     await draft.getByLabel(label!, { exact: true }).fill(value!);
   }
   await selectDetailSection(page, "Line items");
+  await openPositionDetails(positionLine(draft));
   for (const [label, value] of [
     ["Description", "Synthetic consulting"],
     ["Quantity", "2"],

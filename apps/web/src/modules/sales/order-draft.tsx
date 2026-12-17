@@ -25,6 +25,7 @@ import {
 } from "@/platform/studio/layout-navigation";
 import { StudioLayoutRuntime } from "@/platform/studio/layout-runtime";
 import { StudioProfilePicker } from "@/platform/studio/profile-runtime";
+import { MasterDetailControls } from "@/platform/ui/master-detail-workspace";
 import { useRecordTransition } from "@/platform/ui/record-transition";
 import { RecordWorkspace } from "@/platform/ui/record-workspace";
 import type { OfferContext } from "../../../../../packages/schemas/src/sales-offer-context";
@@ -933,7 +934,14 @@ function OrderDraftEditor({
               />
               <OrderDraftLines
                 decimals={currencyDecimals[values.currency]}
-                quoteLines={calculation.quote?.lines}
+                quote={calculation.quote}
+                totals={
+                  <SalesPositionTotals
+                    calculation={calculation}
+                    locale={locale}
+                    compact
+                  />
+                }
                 locale={locale}
                 lines={values.lines}
                 catalog={catalog}
@@ -994,6 +1002,7 @@ function OrderDraftEditor({
         </h2>
         <Badge>{L("Entwurf", "Draft")}</Badge>
         {directSale && <Badge>{L("Direktverkauf", "Direct sale")}</Badge>}
+        {quick && saved?.customerName && <span>{saved.customerName}</span>}
         <Button
           type="submit"
           disabled={saving || conflict || Boolean(saved && !dirty)}
@@ -1048,9 +1057,10 @@ function OrderDraftEditor({
           returnTo={query ? `${pathname}?${query}` : pathname}
           active={studio.active}
         />
-        {features?.studioSalesWorkspaces === true && (
+        {!quick && studio.active && (
           <StudioProfilePicker projectId={project.id} locale={locale} />
         )}
+        {quick && <MasterDetailControls />}
       </div>
       {!saved && processChoices.length > 0 && (
         <OrderProcessSelection

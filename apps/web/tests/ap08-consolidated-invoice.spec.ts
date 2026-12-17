@@ -146,6 +146,15 @@ test("groups compatible deliveries, explains separation and issues a traceable i
   await expect(
     groups.getByText(other!.externalKey, { exact: true }),
   ).toBeVisible();
+  const previewResult = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      deliveries.some(
+        ({ id }) =>
+          new URL(response.url()).pathname ===
+          `${api}/deliveries/${id}/invoice-draft-preview`,
+      ),
+  );
   await groups
     .getByRole("link", {
       name: `Create draft for group ${position + 1}`,
@@ -168,13 +177,8 @@ test("groups compatible deliveries, explains separation and issues a traceable i
 
   const anchor = new URL(page.url()).searchParams.get("delivery");
   expect(deliveries.some(({ id }) => id === anchor)).toBe(true);
-  await quantity(page, article, first!.id).fill("6");
-  const previewResult = responseFor(
-    page,
-    `${api}/deliveries/${anchor}/invoice-draft-preview`,
-    "POST",
-  );
-  await quantity(page, article, second!.id).fill("4");
+  await expect(quantity(page, article, first!.id)).toHaveValue("6");
+  await expect(quantity(page, article, second!.id)).toHaveValue("4");
   const prepared = await body<SalesInvoiceDraftPreview>(await previewResult);
   expect(prepared.lines).toEqual(
     expect.arrayContaining([
@@ -187,6 +191,14 @@ test("groups compatible deliveries, explains separation and issues a traceable i
     tax: "57.00",
     gross: "357.00",
   });
+  await quantity(page, article, second!.id).fill("");
+  await expect(
+    editor(page).getByRole("button", { name: "Save draft", exact: true }),
+  ).toBeDisabled();
+  await editor(page)
+    .getByRole("button", { name: "Discard changes", exact: true })
+    .click();
+  await expect(quantity(page, article, second!.id)).toHaveValue("4");
   const saveResult = responseFor(page, `${api}/invoice-drafts`, "POST");
   await editor(page)
     .getByRole("button", { name: "Save draft", exact: true })
@@ -230,6 +242,17 @@ test("groups compatible deliveries, explains separation and issues a traceable i
   expect(reviewed.deliverySources?.map(({ deliveryId }) => deliveryId)).toEqual(
     expect.arrayContaining(deliveries.map(({ id }) => id)),
   );
+  const reviewSources = approval.getByRole("list", {
+    name: "Source deliveries",
+    exact: true,
+  });
+  await expect(reviewSources).toBeHidden();
+  await approval
+    .getByText("Review invoice positions (2)", { exact: true })
+    .click();
+  for (const delivery of deliveries)
+    await expect(reviewSources).toContainText(delivery.externalKey);
+
   const issueResult = responseFor(
     page,
     `${api}/invoice-drafts/${draft.id}/issue`,

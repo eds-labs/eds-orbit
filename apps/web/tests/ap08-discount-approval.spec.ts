@@ -8,6 +8,7 @@ import type { SalesOrderDraftView } from "../../../packages/schemas/src/sales-or
 import type { SalesOrderReleasePreview } from "../../../packages/schemas/src/sales-order-release";
 import type { SalesRecord } from "../../../packages/schemas/src/sales-record";
 import type { StudioLayout } from "../../../packages/studio/src/layout";
+import { revealDocumentActions } from "./ap08-header-helpers";
 import { body, mutate, responseFor } from "./ap08-invoice-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
@@ -105,6 +106,7 @@ async function openOrder(page: Page, id: string) {
 
 async function openRelease(page: Page, id: string) {
   const order = await openOrder(page, id);
+  await revealDocumentActions(order, releaseName);
   await order.getByRole("button", { name: releaseName, exact: true }).click();
   const dialog = page.getByRole("dialog", { name: releaseName, exact: true });
   await expect(dialog.getByTestId("sales-order-release-preview")).toBeVisible();
@@ -222,6 +224,15 @@ test("requests and decides a native discount approval, invalidates a reviewed pr
     const { draft, line } = await seedDraft(member);
     const savedOrder = `${api}/order-drafts/${draft.id}`;
     const nativeOrder = `${api}/orders/${draft.id}`;
+    const locked = await openOrder(member, draft.id);
+    await expect(
+      locked
+        .getByTestId("sales-document-primary")
+        .getByRole("button", { name: "Request discount approval" }),
+    ).toBeVisible();
+    await expect(locked.getByTestId("sales-document-blocker")).toContainText(
+      "discount",
+    );
     let release = await openRelease(member, draft.id);
     await expect(release.getByTestId(status)).toContainText(
       "Approval required",
@@ -455,6 +466,7 @@ test("previews the approval on accepted-offer conversion and a dated direct sale
 
   const { draft } = await seedDraft(page, true);
   const direct = await openOrder(page, draft.id);
+  await revealDocumentActions(direct, "Book direct sale");
   await direct
     .getByRole("button", { name: "Book direct sale", exact: true })
     .click();
@@ -541,6 +553,7 @@ test("keeps discount approval status visible in older quick and detail layouts a
     await expect(fallback.getByTestId(status)).toContainText(
       "Decision pending",
     );
+    await revealDocumentActions(view, "Review approval request", "link");
     await expect(
       view.getByRole("link", { name: "Review approval request", exact: true }),
     ).toBeVisible();

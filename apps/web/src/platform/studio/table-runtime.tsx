@@ -560,18 +560,23 @@ export function StudioTableTools({
   model,
   returnTo,
   locale,
+  compact = false,
   workingLayout,
   guardViewChange,
 }: {
   model: StudioTableModel;
   returnTo: string;
   locale: Locale;
+  compact?: boolean;
   workingLayout?: StudioTableLayout;
   guardViewChange?: (action: () => void) => void;
 }) {
   const [dialog, setDialog] = useState<"columns" | "views" | null>(null);
   if (!model.layout || !model.definition || !model.ready) return null;
   const de = locale === "de";
+  const columnsLabel = de ? "Spalten anpassen" : "Customize columns";
+  const viewsLabel = de ? "Gespeicherte Ansichten" : "Saved views";
+  const editLabel = de ? "Tabellenlayout bearbeiten" : "Edit table layout";
   return (
     <div className={styles.tools}>
       <StudioProfileSource profile={model.profile} locale={locale} />
@@ -586,10 +591,11 @@ export function StudioTableTools({
               type="button"
               variant="outline"
               size="sm"
+              aria-label={compact ? columnsLabel : undefined}
               onClick={() => setDialog("columns")}
             >
               <Columns3 aria-hidden="true" />
-              {de ? "Spalten anpassen" : "Customize columns"}
+              {compact ? (de ? "Spalten" : "Columns") : columnsLabel}
             </Button>
           )}
           {model.profile?.policy.tableViews !== false && (
@@ -597,10 +603,11 @@ export function StudioTableTools({
               type="button"
               variant="outline"
               size="sm"
+              aria-label={compact ? viewsLabel : undefined}
               onClick={() => setDialog("views")}
             >
               <ListFilter aria-hidden="true" />
-              {de ? "Gespeicherte Ansichten" : "Saved views"}
+              {compact ? (de ? "Ansichten" : "Views") : viewsLabel}
             </Button>
           )}
         </>
@@ -608,11 +615,12 @@ export function StudioTableTools({
       {model.canEdit && (
         <Button asChild size="sm" variant="outline">
           <Link
+            aria-label={compact ? editLabel : undefined}
             prefetch={false}
             href={studioTableHref(model.projectId, model.tableId, returnTo)}
           >
             <LayoutTemplate aria-hidden="true" />
-            {de ? "Tabellenlayout bearbeiten" : "Edit table layout"}
+            {compact ? "Layout" : editLabel}
           </Link>
         </Button>
       )}

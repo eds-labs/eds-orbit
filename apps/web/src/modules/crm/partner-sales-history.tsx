@@ -572,21 +572,33 @@ function SalesHistory({
                     <th scope="col" role="columnheader">
                       {copy.reference}
                     </th>
-                    <th scope="col" role="columnheader">
+                    <th scope="col" role="columnheader" className={styles.kind}>
                       {copy.kind}
                     </th>
-                    <th scope="col" role="columnheader">
+                    <th scope="col" role="columnheader" className={styles.date}>
                       {copy.date}
                     </th>
-                    <th scope="col" role="columnheader">
+                    <th
+                      scope="col"
+                      role="columnheader"
+                      className={styles.status}
+                    >
                       {copy.status}
                     </th>
                     {showPayments && (
-                      <th scope="col" role="columnheader">
+                      <th
+                        scope="col"
+                        role="columnheader"
+                        className={styles.payment}
+                      >
                         {copy.payment}
                       </th>
                     )}
-                    <th scope="col" role="columnheader">
+                    <th
+                      scope="col"
+                      role="columnheader"
+                      className={styles.action}
+                    >
                       {copy.action}
                     </th>
                   </tr>

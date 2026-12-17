@@ -209,6 +209,15 @@ test("groups incompatible addresses, books one delivery and retains its exact so
       .first(),
   ).toBeVisible();
 
+  const quantities = flow(page).getByText("Edit quantities by order", {
+    exact: true,
+  });
+  const editors = flow(page).getByTestId("sales-consolidation-source");
+  await expect(editors.first()).toBeHidden();
+  await quantities.press("Enter");
+  await expect(editors.first().getByRole("textbox").first()).toHaveValue(
+    /^[45]$/u,
+  );
   for (const [order, quantity] of [
     [a, "2"],
     [b, "3"],
@@ -242,6 +251,17 @@ test("groups incompatible addresses, books one delivery and retains its exact so
       }),
     ]),
   );
+  const review = flow(page).getByTestId("sales-consolidation-preview");
+  const reviewedOrders = review.getByTestId(
+    "sales-consolidation-reviewed-order",
+  );
+  await expect(reviewedOrders.first()).toBeHidden();
+  const details = review.getByText("Review delivery positions by order", {
+    exact: true,
+  });
+  await details.press("Enter");
+  await expect(reviewedOrders).toHaveCount(2);
+  await expect(reviewedOrders.first()).toBeVisible();
   for (const order of [a, b, c])
     expect(await stockOnHand(page, order.stockId)).toBe(order.ordered);
 

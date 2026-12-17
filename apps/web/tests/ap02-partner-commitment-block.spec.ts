@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
+import { openPositionDetails, positionLine } from "./ap08-position-helpers";
 import { expect, test } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -51,7 +52,7 @@ test("keeps an offer draft editable when the CRM partner blocks new sales", asyn
   await setBlock(true);
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto(`/p/${projectId}/sales`);
+    await page.goto(`/p/${projectId}/sales?erpView=sales-operations`);
     await page.getByText("Create offer", { exact: true }).click();
     const form = page.getByRole("form", { name: "offer", exact: true });
     await form
@@ -66,6 +67,7 @@ test("keeps an offer draft editable when the CRM partner blocks new sales", asyn
       exact: true,
     });
     await description.fill("Synthetic partner block evidence");
+    await openPositionDetails(positionLine(form));
     await form.getByLabel("Tax rate (%)", { exact: true }).fill("0");
 
     const save = form.getByRole("button", { name: "Save offer", exact: true });

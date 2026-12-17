@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08-UX.05",
+  "module": "sales",
+  "flags": ["ORBIT_STUDIO_SALES_WORKSPACES", "ORBIT_STUDIO_PROFILES", "ORBIT_STUDIO_CUSTOMERS"],
+  "runtime": { "read": "sales.read", "write": "sales.write", "preview": "synthetic" },
+  "views": [
+    {
+      "viewKey": "sales.order.quick",
+      "modes": ["view", "edit"],
+      "controls": [
+        {
+          "id": "sales.order.delivery-shipping",
+          "status": "read-only",
+          "reason": "Optional standard placement reads related delivery notes and observed transport from the authorized order record. The tab is reachable only if at least one source is present. Older layouts retain their own placements."
+        },
+        {
+          "id": "sales.order.payments",
+          "status": "dependency",
+          "reason": "Payments require the existing Finance read gate and payment projections in the record response."
+        },
+        {
+          "id": "orderCommunication",
+          "status": "dependency",
+          "reason": "There is no order-scoped communications read contract. Customer correspondence is not projected into an order."
+        }
+      ]
+    },
+    { "viewKey": "sales.offer.quick", "modes": ["view", "edit"] },
+    { "viewKey": "sales.delivery.quick", "modes": ["view"] },
+    {
+      "viewKey": "sales.invoice.quick",
+      "modes": ["view", "edit"],
+      "controls": [
+        {
+          "id": "sales.invoice.allocations",
+          "status": "read-only",
+          "reason": "The issued Quick runtime shows source allocations only when the record has verified allocations or a visible consolidated source list. The legacy layout placement and full record fallback are preserved."
+        }
+      ]
+    },
+    { "viewKey": "sales.customer.quick", "modes": ["view", "edit"] }
+  ],
+  "exceptions": [
+    {
+      "id": "paneControls",
+      "status": "native",
+      "reason": "The existing device preference key still scopes the separator, collapse and pane height to the member, workspace, project and Quick view."
+    },
+    {
+      "id": "recordHeaderActions",
+      "status": "protected",
+      "reason": "Active reference, customer, primary action, save, discard and the full-record link are native controls. Business actions retain their owning checks and write adapters."
+    },
+    {
+      "id": "selectionAndDrafts",
+      "status": "native",
+      "reason": "List context, active row, bulk selection, document draft and work-tab identity use their existing contracts. Tab and pane presentation never writes document data."
+    }
+  ],
+  "evidence": [
+    "packages/studio/src/sales-order-record.test.ts",
+    "apps/web/tests/ap08-quick-workspaces.spec.ts",
+    "apps/web/tests/ap08-order-record.spec.ts",
+    "apps/web/tests/ap08-customer-sales.spec.ts"
+  ]
+}

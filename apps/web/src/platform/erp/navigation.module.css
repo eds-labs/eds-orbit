@@ -128,3 +128,25 @@
   gap: var(--page-gutter);
   min-inline-size: 0;
 }
+
+.section {
+  padding: 6px;
+  font-size: 0.875rem;
+}
+
+.section:not(:first-child) {
+  border-block-start: 1px solid var(--border);
+}
+
+.filters:not(:empty) {
+  border-inline-start: 1px solid var(--border);
+  margin: 0 0 6px 12px;
+  padding-inline-start: 4px;
+}
+
+@media (min-width: 1021px) {
+  .documents .row > button {
+    inline-size: 32px;
+    block-size: 32px;
+  }
+}

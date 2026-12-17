@@ -10,6 +10,7 @@ import {
   salesOrderDetailStandardLayout,
   salesOrderDetailStudioView,
 } from "../../../packages/studio/src/sales-order-record";
+import { revealDocumentActions } from "./ap08-header-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -165,6 +166,7 @@ test("changes a target reservation in Quick, reconciles a lost response and refr
     projection(page).getByText("Consumed by deliveries", { exact: true }),
   ).toBeVisible();
 
+  await revealDocumentActions(quick, "Manage reservations");
   await quick
     .getByRole("button", { name: "Manage reservations", exact: true })
     .click();
@@ -227,6 +229,7 @@ test("changes a target reservation in Quick, reconciles a lost response and refr
   await expect(
     detail(page).getByText("Booking result unresolved", { exact: true }),
   ).toBeVisible();
+  await revealDocumentActions(detail(page), "Manage reservations");
   await detail(page)
     .getByRole("button", { name: "Manage reservations", exact: true })
     .click();
@@ -250,6 +253,7 @@ test("changes a target reservation in Quick, reconciles a lost response and refr
   await expect(
     projection(page).getByText("Currently reserved", { exact: true }),
   ).toBeVisible();
+  await revealDocumentActions(detail(page), "Manage reservations");
   await detail(page)
     .getByRole("button", { name: "Manage reservations", exact: true })
     .click();
@@ -436,6 +440,7 @@ test("keeps the authorized stock projection and protected editor reachable after
   try {
     await page.goto(url);
     await fallback();
+    await revealDocumentActions(detail(page), "Manage reservations");
     for (const width of [320, 390, 760, 761, 2560]) {
       await page.setViewportSize({ width, height: 960 });
       await expect(

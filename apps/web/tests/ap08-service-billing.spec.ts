@@ -44,6 +44,19 @@ test.skip(
   "needs the isolated service billing fixture",
 );
 
+test.beforeEach(async ({ page }) => {
+  await signIn(page);
+  const projectApi = fixture().api.replace(/\/finance\/sales$/u, "");
+  await body(
+    await mutate(
+      page,
+      projectApi + "/modules/inventory",
+      { enabled: false },
+      "PUT",
+    ),
+  );
+});
+
 async function serviceOrder(page: Page) {
   const { api, customerId } = fixture();
   const description = "Project consulting " + randomUUID().slice(0, 8);
@@ -157,8 +170,7 @@ async function verifyResponsive(
 
 test("records and invoices 1.5 hours through the native Sales flow without Inventory or delivery", async ({
   page,
-}) => {
-  await signIn(page);
+}, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { api, sales, issuerId } = fixture();
   const { order, path, description, lineId } = await serviceOrder(page);
@@ -180,8 +192,14 @@ test("records and invoices 1.5 hours through the native Sales flow without Inven
   await expect(
     orderRecord.getByRole("button", {
       name: /delivery assistant|reserve stock|create delivery|deliver order|book delivery/i,
+      includeHidden: true,
     }),
   ).toHaveCount(0);
+  await expect(
+    orderRecord
+      .getByTestId("sales-document-primary")
+      .getByRole("button", { name: "Record service", exact: true }),
+  ).toBeVisible();
   await orderRecord
     .getByRole("button", { name: "Record service", exact: true })
     .click();
@@ -199,6 +217,32 @@ test("records and invoices 1.5 hours through the native Sales flow without Inven
     .selectOption(lineId);
   await modal.getByLabel("Performed quantity", { exact: true }).fill("1.5");
   await modal.getByLabel("Performed on", { exact: true }).fill(performedOn);
+
+  // Send a quantity above the real balance once. The native refresh must
+  // preserve the open modal, entered data and the server rejection.
+  const proofPath = path + "/service-proofs";
+  await page.route(
+    (url) => url.pathname === proofPath,
+    (route) =>
+      route.continue({
+        postData: JSON.stringify({
+          ...route.request().postDataJSON(),
+          quantity: 2,
+        }),
+      }),
+    { times: 1 },
+  );
+  const rejected = responseFor(page, proofPath, "POST");
+  const refreshed = responseFor(page, proofPath, "GET");
+  await modal
+    .getByRole("button", { name: "Confirm service recording", exact: true })
+    .click();
+  expect((await rejected).status()).toBe(409);
+  expect((await refreshed).status()).toBe(200);
+  await expect(modal.getByRole("alert")).toContainText("could not be recorded");
+  await expect(
+    modal.getByLabel("Performed quantity", { exact: true }),
+  ).toHaveValue("1.5");
 
   const first: { proof?: SalesServiceProof; input?: unknown } = {};
   await page.route(
@@ -247,6 +291,15 @@ test("records and invoices 1.5 hours through the native Sales flow without Inven
   });
   await expect(start).toBeVisible();
   await verifyResponsive(page, proofs);
+  const preview = responseFor(
+    page,
+    `${api}/service-proofs/${proof.id}/invoice-draft-preview`,
+    "POST",
+  );
+  await page.screenshot({
+    path: testInfo.outputPath("case-d-service-proof-1440.png"),
+    animations: "disabled",
+  });
   await start.click();
 
   const editor = page.getByTestId("sales-invoice-draft");
@@ -257,14 +310,12 @@ test("records and invoices 1.5 hours through the native Sales flow without Inven
   await expect(
     editor.getByRole("columnheader", { name: "Performed", exact: true }),
   ).toBeVisible();
-  const preview = responseFor(
-    page,
-    `${api}/service-proofs/${proof.id}/invoice-draft-preview`,
-    "POST",
-  );
-  await editor
-    .getByLabel(`Invoice quantity for ${description}`, { exact: true })
-    .fill("1.5");
+  await expect(
+    editor.getByLabel(`Invoice quantity for ${description}`, { exact: true }),
+  ).toHaveValue("1.5");
+  await expect(
+    editor.getByTestId("sales-invoice-draft-totals").getByText("107.10 EUR"),
+  ).toBeVisible();
   expect(await body<SalesInvoiceDraftPreview>(await preview)).toMatchObject({
     context: { serviceProof: { id: proof.id, orderId: order.id } },
     lines: [{ lineId, quantity: "1.5", remaining: 0 }],
@@ -297,6 +348,9 @@ test("records and invoices 1.5 hours through the native Sales flow without Inven
     serviceProof: { id: proof.id, performedOn },
     totals: { gross: "107.10" },
   });
+  await expect(
+    approval.getByTestId("sales-invoice-issue-preview"),
+  ).toContainText(proof.reference);
   const issuance = responseFor(page, issuePath + "/issue", "POST");
   await approval
     .getByRole("button", { name: "Confirm issue", exact: true })
@@ -330,6 +384,21 @@ test("records and invoices 1.5 hours through the native Sales flow without Inven
       },
     ],
   });
+  await page.screenshot({
+    path: testInfo.outputPath("case-d-invoice-source-1440.png"),
+    animations: "disabled",
+  });
+  await page.setViewportSize({ width: 390, height: 900 });
+  const billedService = detail.getByTestId("sales-invoice-service-proofs");
+  await billedService.evaluate((section) =>
+    section.scrollIntoView({ block: "center", behavior: "instant" }),
+  );
+  await expect(billedService).toBeInViewport();
+  await page.screenshot({
+    path: testInfo.outputPath("case-d-invoice-source-390.png"),
+    animations: "disabled",
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
   const pdf = await page.request.get(`${api}/invoices/${receipt.id}/pdf`);
   expect(pdf.status()).toBe(200);
   expect(
@@ -471,7 +540,6 @@ test("preserves order Quick and detail proof projections through publication, pr
   page,
 }) => {
   test.skip(mode !== "studio");
-  await signIn(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   const { sales } = fixture();
   const { order, proof } = await sourceProof(page);
@@ -523,7 +591,6 @@ test("resolves issued service allocations and shared draft source through Studio
   page,
 }) => {
   test.skip(mode !== "studio");
-  await signIn(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   const { sales } = fixture();
   const { proof } = await sourceProof(page);
@@ -533,17 +600,29 @@ test("resolves issued service allocations and shared draft source through Studio
     page,
     await saveDraft(page, issuedSource.proof),
   );
+  let sourceColumnConfigured = false;
   const select = async (term: string, reference: string) => {
     await page.goto(`${sales}/invoices`);
     await page.getByRole("searchbox", { name: "Search invoices" }).fill(term);
     await page.getByRole("button", { name: "Search", exact: true }).click();
     const invoices = page.getByTestId("sales-invoices-table");
-    await expect(
-      invoices.getByRole("columnheader", {
-        name: "Service proofs",
-        exact: true,
-      }),
-    ).toBeVisible();
+    const proofColumn = invoices.getByRole("columnheader", {
+      name: "Service proofs",
+      exact: true,
+    });
+    if (!sourceColumnConfigured) {
+      await expect(proofColumn).toHaveCount(0);
+      await page.getByRole("button", { name: "Customize columns" }).click();
+      const columns = page.getByRole("dialog", { name: "Customize columns" });
+      await columns
+        .getByRole("checkbox", { name: "Service proofs", exact: true })
+        .check();
+      await columns
+        .getByRole("button", { name: "Save personal changes", exact: true })
+        .click();
+      sourceColumnConfigured = true;
+    }
+    await expect(proofColumn).toBeVisible();
     await invoices
       .getByRole("button", { name: reference, exact: true })
       .click();

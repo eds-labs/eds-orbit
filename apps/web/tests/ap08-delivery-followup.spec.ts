@@ -4,6 +4,7 @@ import type { SalesDeliveryBooking } from "../../../packages/schemas/src/sales-d
 import type { SalesOrderDraftView } from "../../../packages/schemas/src/sales-order-draft";
 import type { SalesRecord } from "../../../packages/schemas/src/sales-record";
 import type { StudioLayout } from "../../../packages/studio/src/layout";
+import { revealDocumentActions } from "./ap08-header-helpers";
 import { body, mutate, responseFor } from "./ap08-invoice-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
@@ -189,6 +190,7 @@ test("prepares a durable draft with the real worker and books only after a fresh
       });
   }
   const detail = page.getByTestId("sales-order-detail");
+  await revealDocumentActions(detail);
   await expect(
     detail.getByRole("button", { name: "Prepare delivery", exact: true }),
   ).toBeVisible();
@@ -241,7 +243,11 @@ test("prepares a durable draft with the real worker and books only after a fresh
     "Delivery draft no longer current",
   );
   await expect(
-    detail.getByRole("button", { name: openDraft, exact: true }),
+    detail.getByRole("button", {
+      name: openDraft,
+      exact: true,
+      includeHidden: true,
+    }),
   ).toHaveCount(0);
   expect(
     (
@@ -280,7 +286,11 @@ test("lets only the initiating actor retry a failed preparation with current mod
       "Preparation failed",
     );
     await expect(
-      memberOrder.getByRole("button", { name: retryName, exact: true }),
+      memberOrder.getByRole("button", {
+        name: retryName,
+        exact: true,
+        includeHidden: true,
+      }),
     ).toHaveCount(0);
     expect(
       (await mutate(member, retryPath, { expectedAttempt: 1 })).status(),
@@ -295,6 +305,7 @@ test("lets only the initiating actor retry a failed preparation with current mod
   );
   await order.stockIn(3);
   const response = responseFor(page, retryPath, "POST");
+  await revealDocumentActions(detail, retryName);
   await detail.getByRole("button", { name: retryName, exact: true }).click();
   const retried = await response;
   expect(retried.request().postDataJSON()).toEqual({ expectedAttempt: 1 });
@@ -324,10 +335,18 @@ test("lets only the initiating actor retry a failed preparation with current mod
   try {
     const disabled = await openOrder(page, order.id);
     await expect(
-      disabled.getByRole("button", { name: openDraft, exact: true }),
+      disabled.getByRole("button", {
+        name: openDraft,
+        exact: true,
+        includeHidden: true,
+      }),
     ).toHaveCount(0);
     await expect(
-      disabled.getByRole("button", { name: retryName, exact: true }),
+      disabled.getByRole("button", {
+        name: retryName,
+        exact: true,
+        includeHidden: true,
+      }),
     ).toHaveCount(0);
     expect(
       (await orderRecord(page, order.id)).deliveryFollowup?.draft,
@@ -343,6 +362,7 @@ test("lets only the initiating actor retry a failed preparation with current mod
     );
   }
   const restored = await openOrder(page, order.id);
+  await revealDocumentActions(restored, openDraft);
   await expect(
     restored.getByRole("button", { name: openDraft, exact: true }),
   ).toBeVisible();
@@ -412,6 +432,7 @@ test("shows the same native preparation in older publications, a profile and res
     const fallback = view.getByTestId("sales-order-process-status-fallback");
     await fallback.locator(":scope > summary").click();
     await expect(fallback.getByTestId(status)).toContainText(prepared);
+    await revealDocumentActions(view, openDraft);
     await expect(
       view.getByRole("button", { name: openDraft, exact: true }),
     ).toBeVisible();

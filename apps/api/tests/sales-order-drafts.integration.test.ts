@@ -290,13 +290,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       const partnerId = stored.row.draftPartnerId!;
       const list = await request(
         "GET",
-        `/finance/sales/orders?orderStatus=draft&customerId=${partnerId}&q=${encodeURIComponent(input.lines[0]!.description)}`,
+        `/finance/sales/orders?orderStatus=draft&workGroup=clarification&customerId=${partnerId}&q=${encodeURIComponent(input.lines[0]!.description)}`,
       );
       expect(list.statusCode, list.body).toBe(200);
       expect(list.json()).toMatchObject({
         total: 1,
         counts: { all: 1, open: 0, closed: 0, draft: 1 },
         groupCounts: {
+          clarification: 1,
           awaiting_delivery: 0,
           partially_delivered: 0,
           awaiting_invoice: 0,
@@ -307,6 +308,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             customerName: created.customerName,
             orderStatus: "draft",
             releaseStatus: "not_released",
+            source: "order_draft",
+            clarification: "release_missing",
+            orderValue: { amount: "90.00", currency: "EUR", basis: "net" },
+            availability: "unavailable",
+            fulfillment: null,
           },
         ],
       });

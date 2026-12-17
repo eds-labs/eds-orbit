@@ -542,7 +542,19 @@ describe.skipIf(!enabled)("AP08.41 Sales reads through the MCP gateway", () => {
       id: orderId,
       orderNumber: "AP08.41-001",
     });
-    expect(page.items[0]).not.toHaveProperty("paymentStatus");
+    for (const field of [
+      "paymentStatus",
+      "availability",
+      "shippingStatus",
+      "orderValue",
+      "clarification",
+      "source",
+      "fulfillment",
+      "deliveryDate",
+    ])
+      expect(page.items[0]).not.toHaveProperty(field);
+    expect(page.groupCounts).not.toHaveProperty("missing_stock");
+    assertDenied(await call("sales_orders_list", { workGroup: "deliverable" }));
     expect(native.items[0].customerName).toBe(longCustomerName);
     expect(page.items).toHaveLength(25);
     for (const { customerName } of page.items) {
@@ -620,9 +632,19 @@ describe.skipIf(!enabled)("AP08.41 Sales reads through the MCP gateway", () => {
       nativeCockpit.items.map(({ id, cause, action }: Json) => ({
         id,
         cause,
-        action,
+        action: { kind: action.kind, id: action.id },
       })),
     );
+    expect(
+      nativeCockpit.items.find(({ cause }: Json) => cause === "stock_shortage"),
+    ).toMatchObject({
+      customerName: expect.any(String),
+      action: { id: shortageOrderId, lineId: expect.any(String) },
+    });
+    for (const item of clarification.items) {
+      expect(item).not.toHaveProperty("customerName");
+      expect(item.action).not.toHaveProperty("lineId");
+    }
     expect(clarification.items).toEqual(
       expect.arrayContaining([
         expect.objectContaining({

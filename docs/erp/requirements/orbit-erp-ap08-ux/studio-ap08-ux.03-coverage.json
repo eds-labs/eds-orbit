@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08-UX.03",
+  "module": "sales",
+  "layoutVersion": 2,
+  "flags": ["ORBIT_STUDIO_SALES_WORKSPACES", "ORBIT_STUDIO_PROFILES"],
+  "runtime": { "read": "sales.read", "write": "sales.write", "preview": "synthetic" },
+  "views": [
+    { "viewKey": "sales.offer.quick", "layoutType": "tabs", "modes": ["view", "edit"] },
+    { "viewKey": "sales.offer.detail", "layoutType": "tree", "modes": ["create", "edit", "view"] },
+    { "viewKey": "sales.order.quick", "layoutType": "tabs", "modes": ["view", "edit"] },
+    { "viewKey": "sales.order.detail", "layoutType": "tree", "modes": ["view", "create", "edit"] },
+    { "viewKey": "sales.delivery.quick", "layoutType": "tabs", "modes": ["view"] },
+    { "viewKey": "sales.delivery.detail", "layoutType": "tree", "modes": ["view"] },
+    { "viewKey": "sales.invoice.quick", "layoutType": "tabs", "modes": ["view", "edit", "create"] },
+    { "viewKey": "sales.invoice.detail", "layoutType": "tree", "modes": ["view", "edit", "create"] }
+  ],
+  "documents": {
+    "offer": {
+      "source": "GET /api/projects/:projectId/finance/sales/offers/:id",
+      "readOnly": ["sales.offer.reference", "sales.offer.customerName", "sales.offer.revision", "sales.offer.createdAt", "sales.offer.status", "sales.offer.currency"],
+      "editableInDraft": ["sales.offer.validThrough"],
+      "native": ["sales.offer.overview", "sales.offer.positions", "sales.offer.summary-totals", "sales.offer.revisions", "sales.offer.dispatch-status"],
+      "draftComponents": ["sales.offer.line-editor", "sales.offer.totals"],
+      "protected": ["revise", "release", "accept", "reject", "order", "output"],
+      "reason": "A revision, validity date, linked order and write access determine which transitions can open. Creating an order retains the approval preview."
+    },
+    "order": {
+      "source": "GET /api/projects/:projectId/finance/sales/records/order/:id",
+      "readOnly": ["sales.order.orderNumber", "sales.order.customerName", "sales.order.createdAt", "sales.order.orderStatus", "sales.order.netValue", "sales.order.availability", "sales.order.shippingStatus", "sales.order.releaseStatus", "sales.order.releaseRevision", "sales.order.releasedAt", "sales.order.representativeReference"],
+      "editableInDraft": ["sales.order.promisedDeliveryOn", "sales.order.currency", "sales.order.customerId"],
+      "native": ["sales.order.overview", "sales.order.positions", "sales.order.service-proofs", "sales.order.milestone-billing", "sales.order.documents", "sales.order.document-flow", "sales.order.document-flow-sources", "sales.order.replacements", "sales.order.revision-history", "sales.order.reservations", "sales.order.fulfillment-references", "sales.order.advance", "sales.order.process-status", "sales.order.payments"],
+      "draftComponents": ["sales.order.draft-address", "sales.order.line-editor", "sales.order.totals"],
+      "protected": ["edit", "release", "confirmation", "amend", "cancel", "discountApproval", "advance", "processProfile", "serviceRecording", "milestoneBilling", "immediateSale", "reserve", "deliveryFollowup", "deliver", "procurement", "directFulfillment"],
+      "reason": "The current revision, approvals and authorized fulfillment context determine the next step. The native assistants own previews, confirmations and recovery."
+    },
+    "delivery": {
+      "source": "GET /api/projects/:projectId/finance/sales/records/delivery/:id",
+      "readOnly": ["sales.delivery.reference", "sales.delivery.orderReference", "sales.delivery.deliveredOn", "sales.delivery.kind", "sales.delivery.orderRevision", "sales.delivery.customerName", "sales.delivery.createdAt", "sales.delivery.netValue"],
+      "editableInDraft": [],
+      "native": ["sales.delivery.overview", "sales.delivery.sources", "sales.delivery.dispatch-status"],
+      "draftComponents": [],
+      "protected": ["createInvoiceDraft", "output"],
+      "reason": "Booked lines remain immutable. The authorized invoice context determines whether an invoice draft can start. Delivery alone establishes no transport handoff."
+    },
+    "invoice": {
+      "source": "GET /api/projects/:projectId/finance/sales/records/invoice/:id",
+      "readOnly": ["sales.invoice.issuedOn", "sales.invoice.customerName", "sales.invoice.total", "sales.invoice.documentStatus", "sales.invoice.accountingStatus"],
+      "editableInDraft": [],
+      "native": ["sales.invoice.overview", "sales.invoice.positions", "sales.invoice.allocations", "sales.invoice.advance-application", "sales.invoice.settlement", "sales.invoice.corrections", "sales.invoice.refunds", "sales.invoice.dispatch-status", "sales.invoice.xrechnung-status", "sales.invoice.draft-sources", "sales.invoice.milestone-billing"],
+      "draftComponents": ["sales.invoice.draft-positions"],
+      "protected": ["issue", "financeHandoff", "payment", "correct", "refund", "output", "exportXRechnung"],
+      "reason": "The draft owner validates positions. Issued documents retain their historic evidence, verified sources, accounting and output gates."
+    }
+  },
+  "fields": [
+    { "id": "sales.offer.createdAt", "status": "read-only", "introducedIn": 3, "source": "Offer creation timestamp displayed in the project time zone." },
+    { "id": "sales.order.netValue", "status": "read-only", "introducedIn": 5, "source": "Authorized Sales net value in the document currency after cancellations." },
+    { "id": "sales.order.availability", "status": "dependency", "introducedIn": 5, "source": "Read-only Sales status from the AP08-UX.02 stock projection. The optional stockReviewRequired reason flags a review within that status. Missing Inventory access yields unavailable. No stock quantities or dispatch approval." },
+    { "id": "sales.order.shippingStatus", "status": "dependency", "introducedIn": 5, "source": "Existing Logistics shipment status after the Logistics read check, matched by recorded delivery and order line. Omitted without a visible shipment." },
+    { "id": "sales.delivery.netValue", "status": "read-only", "introducedIn": 2, "source": "Booked quantities at frozen net prices in the document currency when available." }
+  ],
+  "dependencies": [
+    { "id": "sales.order.representativeReference", "permission": "representatives.read" },
+    { "id": "sales.order.reservations", "permission": "inventory.read", "license": "module:inventory" },
+    { "id": "sales.order.payments", "permission": "finance.read", "license": "module:finance" },
+    { "id": "sales.invoice.settlement", "permission": "finance.read", "license": "module:finance" },
+    { "id": "sales.invoice.corrections", "permission": "finance.read", "license": "module:finance" },
+    { "id": "sales.invoice.refunds", "permission": "finance.read", "license": "module:finance" }
+  ],
+  "exceptions": [
+    { "id": "documentHeader", "status": "native", "reason": "The record owner retains identity, navigation, authorized summary, status, blockers and focus outside the configurable body. Optional placements reuse the authorized values." },
+    { "id": "offerTotal", "status": "read-only", "reason": "The gross value and currency come from the same authorized revision as sales.offer.summary-totals." },
+    { "id": "invoiceSettlement", "status": "dependency", "reason": "The due date uses sales.invoice.overview under sales.read. Payment state and outstanding balance require finance.read and the authorized sales.invoice.settlement projection of the posted invoice." },
+    { "id": "invoiceDraft", "status": "native", "reason": "The draft owner supplies the last saved timestamp and the provisional gross amount also available through sales.invoice.total." },
+    { "id": "primaryAction", "status": "protected", "reason": "The primary action and grouped operations are native. The protected names above describe operations and are never Studio component IDs." },
+    { "id": "draft", "status": "protected", "reason": "Only existing registered editor placements share draft state. Save, discard, conflict handling and transitions stay with the native form." },
+    { "id": "studioTools", "status": "dependency", "reason": "The existing Studio resolver controls layout and profile tools. A missing designer entitlement never grants or removes Sales permissions." }
+  ],
+  "compatibility": "Old publications and personal variants may omit the new optional fields. Only standard record layouts and derived order starters receive the new placements. Localized standards remain valid without a publication, and edit modes keep their native draft fallback.",
+  "tests": [
+    "packages/studio/src/sales-document-header.test.ts",
+    "packages/studio/src/profile.test.ts",
+    "apps/api/tests/orbit-studio.integration.test.ts",
+    "apps/api/tests/orbit-studio-profiles.integration.test.ts",
+    "apps/web/src/modules/sales/offer-header.test.tsx",
+    "apps/web/src/modules/sales/billing-header.test.tsx",
+    "apps/web/tests/ap08-offer-lifecycle.spec.ts",
+    "apps/web/tests/ap08-order-record.spec.ts",
+    "apps/web/tests/ap08-delivery-assistant.spec.ts",
+    "apps/web/tests/ap08-invoice-draft.spec.ts"
+  ]
+}

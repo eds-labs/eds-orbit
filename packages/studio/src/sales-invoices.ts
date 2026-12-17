@@ -53,21 +53,21 @@ export const salesInvoiceColumns = [
 export type SalesInvoiceColumn = (typeof salesInvoiceColumns)[number];
 
 const metadata = {
-  reference: [text("Rechnung", "Invoice"), "reference", "INV-2026-001042", 170],
-  issuedOn: [text("Ausgestellt am", "Issued on"), "date", "2026-12-03", 132],
+  reference: [text("Rechnung", "Invoice"), "reference", "INV-2026-001042", 160],
+  issuedOn: [text("Ausgestellt am", "Issued on"), "date", "2026-12-03", 112],
   customerName: [
     text("Kunde", "Customer"),
     "text",
     "Nordlicht Technik GmbH",
-    210,
+    185,
   ],
-  total: [text("Gesamtbetrag", "Total"), "currency", "1190.00 EUR", 145],
-  sourceStatus: [text("Herkunft", "Source status"), "status", "Checked", 160],
+  total: [text("Gesamtbetrag", "Total"), "currency", "1190.00 EUR", 118],
+  sourceStatus: [text("Herkunft", "Source status"), "status", "Checked", 125],
   documentStatus: [
     text("Belegstatus", "Document status"),
     "status",
     "Draft",
-    140,
+    114,
   ],
   orderReferences: [
     text("Quellaufträge", "Source orders"),
@@ -92,41 +92,54 @@ const metadata = {
   [StudioText, StudioTableRenderer, string, number]
 >;
 
-const columns: StudioTableColumn[] = salesInvoiceColumns.map(
-  (id, defaultPosition) => {
-    const [label, renderer, sample, defaultWidth] = metadata[id];
-    return {
-      id,
-      tableId: salesInvoiceListTableId,
-      category,
-      label,
-      description: label,
-      renderer,
-      dataType: renderer,
-      sample,
-      defaultWidth,
-      minWidth: 80,
-      maxWidth: 600,
-      defaultPosition,
-      defaultVisible: id !== "deliveryReferences",
-      protected: id === "reference",
-      sortable: salesInvoiceListSorts.some((sort) => sort === id),
-      filterable:
-        id !== "issuedOn" && id !== "total" && id !== "serviceProofReferences",
-      fixable: true,
-      exportable: false,
-      formats:
-        renderer === "date"
-          ? ["default", "short", "long"]
-          : renderer === "reference"
-            ? ["default", "truncate", "wrap"]
-            : ["default"],
-      introducedIn:
-        id === "serviceProofReferences" ? 3 : id === "documentStatus" ? 2 : 1,
-      status: "active",
-    };
-  },
-);
+const standardVisibleColumns: readonly SalesInvoiceColumn[] = [
+  "reference",
+  "customerName",
+  "documentStatus",
+  "issuedOn",
+  "total",
+  "sourceStatus",
+];
+const columnOrder = [
+  ...standardVisibleColumns,
+  "orderReferences",
+  "deliveryReferences",
+  "serviceProofReferences",
+];
+
+const columns: StudioTableColumn[] = salesInvoiceColumns.map((id) => {
+  const [label, renderer, sample, defaultWidth] = metadata[id];
+  return {
+    id,
+    tableId: salesInvoiceListTableId,
+    category,
+    label,
+    description: label,
+    renderer,
+    dataType: renderer,
+    sample,
+    defaultWidth,
+    minWidth: 80,
+    maxWidth: 600,
+    defaultPosition: columnOrder.indexOf(id),
+    defaultVisible: standardVisibleColumns.includes(id),
+    protected: id === "reference",
+    sortable: salesInvoiceListSorts.some((sort) => sort === id),
+    filterable:
+      id !== "issuedOn" && id !== "total" && id !== "serviceProofReferences",
+    fixable: true,
+    exportable: false,
+    formats:
+      renderer === "date"
+        ? ["default", "short", "long"]
+        : renderer === "reference"
+          ? ["default", "truncate", "wrap"]
+          : ["default"],
+    introducedIn:
+      id === "serviceProofReferences" ? 3 : id === "documentStatus" ? 2 : 1,
+    status: "active",
+  };
+});
 
 const filters: readonly StudioTableFilter[] = [
   {
@@ -191,12 +204,14 @@ export const salesInvoiceListTable = {
   standardLayout: {
     tableId: salesInvoiceListTableId,
     schemaVersion: 1,
-    columns: columns.map(({ id, defaultVisible, defaultWidth }) => ({
-      id,
-      visible: defaultVisible,
-      width: defaultWidth,
-      ...(id === "serviceProofReferences" ? { format: "wrap" } : {}),
-    })),
+    columns: columns
+      .toSorted((left, right) => left.defaultPosition - right.defaultPosition)
+      .map(({ id, defaultVisible, defaultWidth }) => ({
+        id,
+        visible: defaultVisible,
+        width: defaultWidth,
+        ...(id === "serviceProofReferences" ? { format: "wrap" } : {}),
+      })),
     sorting: [{ id: "issuedOn", direction: "desc" }],
     filters: filters.map(({ id, standardVisible }) => ({
       id,
@@ -596,6 +611,12 @@ export function salesInvoiceDetailStandardLayout(
           id: section,
           kind: "navItem",
           title: sections[section][locale],
+          icon:
+            section === "overview"
+              ? "overview"
+              : section === "positions"
+                ? "details"
+                : "documents",
           span: 12,
           isDefault: section === (draft ? "positions" : "overview"),
           children: sectionContent(section, draft),

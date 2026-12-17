@@ -21,6 +21,9 @@ export const salesOrderStudioFieldIds = {
   promisedDeliveryOn: "sales.order.promisedDeliveryOn",
   orderStatus: "sales.order.orderStatus",
   currency: "sales.order.currency",
+  netValue: "sales.order.netValue",
+  availability: "sales.order.availability",
+  shippingStatus: "sales.order.shippingStatus",
   releaseStatus: "sales.order.releaseStatus",
   releaseRevision: "sales.order.releaseRevision",
   releasedAt: "sales.order.releasedAt",
@@ -33,6 +36,7 @@ export const salesOrderStudioComponentIds = {
   serviceProofs: "sales.order.service-proofs",
   milestoneBilling: "sales.order.milestone-billing",
   documents: "sales.order.documents",
+  deliveryShipping: "sales.order.delivery-shipping",
   documentFlow: "sales.order.document-flow",
   documentFlowSources: "sales.order.document-flow-sources",
   replacements: "sales.order.replacements",
@@ -75,12 +79,24 @@ const fieldMetadata = {
   ],
   orderStatus: [text("Auftragsstatus", "Order status"), "open"],
   currency: [text("Währung", "Currency"), "EUR"],
+  netValue: [text("Auftragswert netto", "Net order value"), "1,260.00 EUR"],
+  availability: [text("Verfügbarkeit", "Availability"), "Missing stock"],
+  shippingStatus: [text("Transport", "Transport"), "In transit"],
   releaseStatus: [text("Freigabestand", "Release status"), "Released"],
   releaseRevision: [text("Freigaberevision", "Release revision"), "2"],
   releasedAt: [text("Freigegeben am", "Released on"), "2026-12-03"],
 } as const;
 
 type Field = keyof typeof fieldMetadata;
+const fieldVersions: Partial<Record<Field, number>> = {
+  releaseStatus: 2,
+  releaseRevision: 2,
+  releasedAt: 2,
+  promisedDeliveryOn: 3,
+  netValue: 5,
+  availability: 5,
+  shippingStatus: 5,
+};
 const fields: readonly StudioField[] = (
   Object.keys(fieldMetadata) as Field[]
 ).map((binding) => {
@@ -102,12 +118,7 @@ const fields: readonly StudioField[] = (
     modes,
     readPermission: salesRead,
     writePermission: null,
-    introducedIn:
-      binding === "promisedDeliveryOn"
-        ? 3
-        : ["releaseStatus", "releaseRevision", "releasedAt"].includes(binding)
-          ? 2
-          : 1,
+    introducedIn: fieldVersions[binding] ?? 1,
     status: "active",
   };
 });
@@ -237,6 +248,17 @@ const sectionMetadata = {
     permission: salesRead,
     dataNeeds: ["sales.order.documents"],
   },
+  deliveryShipping: {
+    label: text("Lieferung / Versand", "Delivery / shipping"),
+    icon: "documents",
+    description: text(
+      "Gebuchte Lieferscheine und ein verfügbarer Transportstatus des Auftrags.",
+      "Booked delivery notes and the order's transport status when available.",
+    ),
+    category: "table",
+    permission: salesRead,
+    dataNeeds: ["sales.order.documents", "sales.order.shippingStatus"],
+  },
   documentFlow: {
     label: text("Belegfluss", "Document flow"),
     icon: "documents",
@@ -364,7 +386,7 @@ const components: readonly StudioComplexComponent[] = (
     ...metadata,
     id: salesOrderStudioComponentIds[key],
     entities: ["order"],
-    views,
+    views: key === "deliveryShipping" ? [salesOrderQuickStudioViewKey] : views,
     modes,
     minSpan: 8,
     defaultSpan: 12,
@@ -393,8 +415,8 @@ const draftComponents: readonly StudioComplexComponent[] = (
       id: salesOrderDraftLineEditorId,
       label: text("Auftragspositionen bearbeiten", "Edit order lines"),
       description: text(
-        "Verkaufsmenge, erlaubte Verkaufseinheit und Preis je Einheit bearbeiten. Faktor und buchbare Basismenge stammen aus der nativen Servervorschau.",
-        "Edit the sales quantity, eligible sales unit and price per unit. The native server preview supplies the factor and bookable base quantity.",
+        "Auftragspositionen in der Matrix oder im schmalen Formular bearbeiten. Zeilendetails enthalten Steuer, Standort und Umrechnung. Die Servervorschau liefert die Summen.",
+        "Edit order positions in the matrix or stacked form, including sales quantity and unit. Line details contain tax, location and unit conversion. The server preview supplies the totals.",
       ),
       category: "table",
       state: "shared",
@@ -443,7 +465,10 @@ function sectionRule(section: Section) {
   return section === "payments" ? { rule: paymentAvailable } : {};
 }
 
-function sectionContent(section: Section): StudioNode[] {
+function sectionContent(
+  section: Section,
+  includeReadSections = false,
+): StudioNode[] {
   const component: StudioNode = {
     id: `panel-${section}`,
     kind: "registered",
@@ -454,7 +479,14 @@ function sectionContent(section: Section): StudioNode[] {
   if (section !== "overview") return [component];
   return [
     ...fields
-      .filter(({ binding }) => binding !== "orderNumber")
+      .filter(
+        ({ binding }) =>
+          binding !== "orderNumber" &&
+          (includeReadSections ||
+            (binding !== "netValue" &&
+              binding !== "availability" &&
+              binding !== "shippingStatus")),
+      )
       .map(({ binding, id }): StudioNode => ({
         id: `field-${binding}`,
         kind: "field",
@@ -468,6 +500,7 @@ function sectionContent(section: Section): StudioNode[] {
 const quickSections: readonly Section[] = [
   "positions",
   "documents",
+  "deliveryShipping",
   "overview",
   "payments",
 ];
@@ -595,6 +628,9 @@ function orderQuickLayout(
   defaultSection: Section,
   includeReadSections = false,
 ): StudioLayout {
+  const sections = includeReadSections
+    ? quickSections
+    : quickSections.filter((section) => section !== "deliveryShipping");
   return {
     schemaVersion: 2,
     layoutType: "tabs",
@@ -603,7 +639,7 @@ function orderQuickLayout(
         id: "quick-order-tabs",
         kind: "tabs",
         span: 12,
-        children: orderSections(quickSections, includeReadSections).map(
+        children: orderSections(sections, includeReadSections).map(
           (section) => ({
             id: section,
             kind: "tab",
@@ -673,7 +709,7 @@ function orderSectionContent(
   section: Section,
   includeReadSections: boolean,
 ): StudioNode[] {
-  const content = sectionContent(section);
+  const content = sectionContent(section, includeReadSections);
   if (section === "documents" && includeReadSections)
     content.push(...sectionContent("replacements"));
   if (section === "positions") {
@@ -808,7 +844,12 @@ export const salesOrderDetailStudioView = {
   label: text("Auftrag – Auftragsakte", "Order – Full record"),
   modes: detailModes,
   fields: detailFields,
-  complexComponents: [...components, ...draftComponents],
+  complexComponents: [
+    ...components.filter(({ views }) =>
+      views.includes(salesOrderDetailStudioViewKey),
+    ),
+    ...draftComponents,
+  ],
   previewContexts: [
     ...common.previewContexts,
     {

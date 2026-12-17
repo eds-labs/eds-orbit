@@ -39,7 +39,13 @@ const variants = [
     standard: salesOrderQuickStandardLayout,
     layoutType: "tabs",
     sectionKind: "tab",
-    sections: ["positions", "documents", "overview", "payments"],
+    sections: [
+      "positions",
+      "documents",
+      "deliveryShipping",
+      "overview",
+      "payments",
+    ],
     modes: ["view", "edit"],
   },
   {
@@ -92,6 +98,57 @@ describe("AP08.02 Sales order Studio registry", () => {
       }
     },
   );
+
+  it("adds a read-only delivery tab without altering saved quick layouts or the draft", () => {
+    const componentId = salesOrderStudioComponentIds.deliveryShipping;
+    const view = salesOrderQuickStudioView;
+    expect(
+      view.complexComponents.find(({ id }) => id === componentId),
+    ).toMatchObject({
+      views: [view.key],
+      modes: ["view"],
+      permission: "sales.read",
+      preview: "synthetic",
+      state: "none",
+      dataNeeds: ["sales.order.documents", "sales.order.shippingStatus"],
+    });
+    expect(salesOrderDetailStudioView.complexComponents).not.toContainEqual(
+      expect.objectContaining({ id: componentId }),
+    );
+
+    for (const locale of ["de", "en"] as const) {
+      const current = salesOrderQuickStandardLayout(locale);
+      const legacy = structuredClone(current);
+      const tabs = legacy.nodes[0];
+      if (tabs?.kind !== "tabs") throw new Error("Missing order quick tabs");
+      expect(
+        tabs.children.find(({ id }) => id === "deliveryShipping"),
+      ).toMatchObject({
+        title: locale === "de" ? "Lieferung / Versand" : "Delivery / shipping",
+        children: [
+          {
+            children: [{ kind: "registered", componentId }],
+          },
+        ],
+      });
+      tabs.children = tabs.children.filter(
+        ({ id }) => id !== "deliveryShipping",
+      );
+      expect(validateStudioLayout(view, legacy, "publish").ok).toBe(true);
+      expect(migrateStudioLayout(view, legacy)).toMatchObject({
+        ok: true,
+        layout: legacy,
+      });
+      expect(
+        [
+          ...walkStudioNodes(salesOrderQuickDraftStandardLayout(locale).nodes),
+        ].some(
+          ({ node }) =>
+            node.kind === "registered" && node.componentId === componentId,
+        ),
+      ).toBe(false);
+    }
+  });
 
   it.each(variants)(
     "rejects undeclared fields and components in $view.key",
@@ -247,7 +304,7 @@ describe("AP08.02 Sales order Studio registry", () => {
         viewKey: view.key,
         layoutType,
         modes: ["view"],
-        sections,
+        sections: sections.filter((section) => section !== "deliveryShipping"),
         defaultSection: "positions",
       })),
     );
@@ -259,8 +316,10 @@ describe("AP08.02 Sales order Studio registry", () => {
     const quickReadFields = quick.view.fields.filter(({ modes }) =>
       modes.includes("view"),
     );
-    const quickReadComponents = quick.view.complexComponents.filter(
-      ({ modes }) => modes.includes("view"),
+    const sharedReadComponents = quick.view.complexComponents.filter(
+      ({ modes, views }) =>
+        modes.includes("view") &&
+        views.includes(salesOrderDetailStudioView.key),
     );
     expect(
       detail.view.fields
@@ -271,7 +330,7 @@ describe("AP08.02 Sales order Studio registry", () => {
       detail.view.complexComponents.filter(({ modes }) =>
         modes.includes("view"),
       ),
-    ).toEqual(quickReadComponents);
+    ).toEqual(sharedReadComponents);
     // AP08.09 separately records the optional release fields introduced in
     // version 2. Keep the original coverage catalog tied to version 1 fields.
     const originalReadFields = quickReadFields.filter(
@@ -280,7 +339,7 @@ describe("AP08.02 Sales order Studio registry", () => {
     expect(coverage.fields.map(({ id }: { id: string }) => id)).toEqual(
       originalReadFields.map(({ id }) => id),
     );
-    const originalReadComponents = quickReadComponents.filter(
+    const originalReadComponents = sharedReadComponents.filter(
       ({ id }) =>
         id !== salesOrderStudioComponentIds.revisionHistory &&
         id !== salesOrderStudioComponentIds.reservations &&

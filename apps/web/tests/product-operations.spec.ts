@@ -126,7 +126,7 @@ test("rechecks the actual destination in Sales and a new recall in Logistics", a
     {},
   );
 
-  await page.goto(path + "/sales");
+  await page.goto(path + "/sales?erpView=sales-operations");
   const orderSection = page.locator("section").filter({
     has: page.getByRole("heading", {
       name: "Order · " + customerName,
@@ -181,7 +181,7 @@ test("rechecks the actual destination in Sales and a new recall in Logistics", a
   await line.getByRole("button", { name: "Record", exact: true }).click();
   await expect(
     orderSection.getByText(
-      "Ordered: 2 · Delivered: 0 · Outstanding: 2 · Reserved 2",
+      "Ordered: 2 piece · Delivered: 0 piece · Outstanding: 2 piece · Reserved 2 piece",
       { exact: true },
     ),
   ).toBeVisible();

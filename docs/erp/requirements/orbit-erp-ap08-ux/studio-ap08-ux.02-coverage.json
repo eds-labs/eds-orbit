@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08-UX.02",
+  "module": "sales",
+  "viewKey": "sales.order.list",
+  "tableId": "sales.orders",
+  "layoutVersion": 1,
+  "source": "GET /api/projects/:projectId/finance/sales/orders",
+  "permission": "sales.read",
+  "flags": ["ORBIT_STUDIO_SALES_WORKSPACES", "ORBIT_STUDIO_PROFILES"],
+  "compatibility": "Schema 1. Optional columns are available in the designer library. Older publications and personal configurations retain their own placements, widths, sorting and filters. The delivered standard applies on reset or fallback.",
+  "columns": [
+    { "id": "orderNumber", "status": "protected", "source": "Sales order reference and native opener" },
+    { "id": "customerName", "status": "read-only", "source": "Draft, release or source offer recipient" },
+    { "id": "deliveryDate", "status": "read-only", "source": "Sales delivery terms when available" },
+    { "id": "orderValue", "status": "read-only", "source": "Net Sales value of non-canceled quantities in the original currency, including fulfillment. No conversion or cross-currency sort." },
+    { "id": "availability", "status": "dependency", "source": "Authorized free Inventory stock and existing reservations for this order, unavailable without access. No allocation or dispatch approval." },
+    { "id": "fulfillment", "status": "read-only", "source": "Sales line completion and partial progress, no aggregation of unlike units" },
+    { "id": "clarification", "status": "read-only", "source": "Sales classification with only authorized reasons" },
+    { "id": "orderStatus", "status": "read-only", "source": "Sales order lifecycle" },
+    { "id": "createdAt", "status": "read-only", "source": "Sales order creation time" },
+    { "id": "deliveryStatus", "status": "read-only", "source": "Sales delivery references and line state" },
+    { "id": "invoiceStatus", "status": "read-only", "source": "Sales invoice coverage" },
+    { "id": "paymentStatus", "status": "dependency", "source": "Finance settlement projection", "permission": "finance.read", "license": "module:finance" },
+    { "id": "source", "status": "read-only", "source": "Known Sales document origin, no Commerce inference" },
+    { "id": "shippingStatus", "status": "dependency", "source": "Status of recorded outbound shipments only, including partial shipments. Authorized Logistics transport projection, unavailable without a linked outbound shipment or access" },
+    { "id": "releaseStatus", "status": "read-only", "source": "Order release or accepted source offer" }
+  ],
+  "hiddenByDefault": ["source", "shippingStatus", "releaseStatus"],
+  "filters": [
+    { "id": "q", "queryKey": "q", "status": "native" },
+    {
+      "id": "workGroup",
+      "queryKey": "workGroup",
+      "status": "native",
+      "values": ["awaiting_delivery", "partially_delivered", "awaiting_invoice", "clarification", "missing_stock", "deliverable"],
+      "scope": "Overlapping Sales facets before pagination. Stock-dependent counts are unavailable without Inventory access."
+    },
+    { "id": "orderStatus", "queryKey": "orderStatus", "status": "native" }
+  ],
+  "sorts": [
+    { "id": "orderNumber", "queryKey": "orderNumber" },
+    { "id": "customerName", "queryKey": "customerName" },
+    { "id": "createdAt", "queryKey": "createdAt" },
+    { "id": "orderStatus", "queryKey": "orderStatus" },
+    { "id": "deliveryDate", "queryKey": "deliveryDate" }
+  ],
+  "profiles": {
+    "sales": ["orderNumber", "customerName", "releaseStatus", "deliveryDate", "orderValue", "clarification", "availability", "fulfillment", "source", "orderStatus", "createdAt"],
+    "warehouse": ["orderNumber", "deliveryStatus", "deliveryDate", "availability", "fulfillment", "clarification", "shippingStatus", "orderStatus", "customerName", "createdAt"],
+    "accounting": ["orderNumber", "invoiceStatus", "paymentStatus", "orderValue", "customerName", "createdAt"]
+  },
+  "exceptions": [
+    { "id": "selection", "status": "native", "reason": "The workspace owns active record identity, current page selection, scroll and return focus." },
+    { "id": "countsAndPagination", "status": "native", "reason": "The server applies the authorized Sales query, counts and sorting before pagination." },
+    { "id": "customerId", "status": "dependency", "reason": "Authorized customer context stays in the native route and query." },
+    { "id": "actions", "status": "protected", "reason": "Selection, document actions, previews and bookings remain native. No configurable mutation or export." },
+    { "id": "recordLayouts", "status": "native", "reason": "The independent sales.order.quick and sales.order.detail layouts keep their current IDs, permissions and drafts." }
+  ],
+  "tests": [
+    "packages/studio/src/sales-order-list.test.ts",
+    "packages/studio/src/profile.test.ts",
+    "apps/api/tests/orbit-studio-tables.integration.test.ts",
+    "apps/api/tests/orbit-studio-profiles.integration.test.ts",
+    "apps/web/tests/ap08-order-list.spec.ts",
+    "apps/web/tests/ap08-order-operations.spec.ts",
+    "apps/web/tests/ap08-order-preferences.spec.ts"
+  ]
+}

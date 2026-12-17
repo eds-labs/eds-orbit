@@ -16,6 +16,7 @@ import {
   salesOrderReferenceKeys,
   salesOrderReferenceOptions,
   salesOrderReferenceProfile,
+  type SalesOrderReferenceProfile,
 } from "../../../../../packages/studio/src/profile-references.ts";
 import type { StudioTableDefinition } from "../../../../../packages/studio/src/table.ts";
 import { workspaceOwnerFor } from "../administration/authz.ts";
@@ -66,7 +67,11 @@ type ProfileRegistry = {
   orderReferenceDefinition(
     tx: DbTx,
     scope: Scope,
-  ): Promise<StudioTableDefinition | null>;
+    reference?: SalesOrderReferenceProfile,
+  ): Promise<{
+    order: StudioTableDefinition;
+    related: readonly StudioTableDefinition[];
+  } | null>;
   validateProfileView: ValidateProfileView;
 };
 
@@ -242,14 +247,19 @@ export function registerStudioProfileAdminRoutes(
             input.document,
             validateProfileView,
           );
-        const definition = await orderReferenceDefinition(tx, scope);
-        if (!definition)
+        const definitions = await orderReferenceDefinition(
+          tx,
+          scope,
+          input.reference,
+        );
+        if (!definitions)
           throw new DomainError("STUDIO_PROFILE_VIEW_UNAVAILABLE", 400);
         const document = salesOrderReferenceProfile(
           input.reference,
           input.locale,
-          definition,
+          definitions.order,
           input.name,
+          definitions.related,
         );
         return createStudioProfile(tx, scope, document, validateProfileView);
       }),

@@ -13,7 +13,6 @@ import {
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { api, ApiError, onApiEvent, useResource } from "@/lib/api";
-import { ErpPageStar } from "@/platform/erp/workspace";
 import { accessReaches, moduleUsable } from "@/platform/shell/routes";
 import { useShell } from "@/platform/shell/shell-context";
 import { StudioProfilePicker } from "@/platform/studio/profile-runtime";
@@ -61,7 +60,7 @@ import {
   type StudioTableLayout,
   type StudioTableFilterState,
 } from "../../../../../packages/studio/src/table";
-import { financePath, salesBacklogResume } from "./api";
+import { financePath, orderProcurementHref, salesBacklogResume } from "./api";
 import {
   displaySalesQuantity,
   hasSalesQuantity,
@@ -131,6 +130,8 @@ function ownerLabel(row: SalesBacklogRow, L: Localize) {
 }
 
 function actionLabel(row: SalesBacklogRow, L: Localize) {
+  if (row.cause === "stock_shortage")
+    return L("Beschaffung prüfen", "Review purchasing");
   return row.action === "allocate"
     ? L("Bestand zuteilen", "Allocate stock")
     : L("Bedarf prüfen", "Review demand");
@@ -405,14 +406,22 @@ function BacklogWorklist({
     window.history.replaceState(null, "", url);
   }
 
-  function orderLink(row: SalesBacklogRow, procurement = false) {
+  function orderLink(row: SalesBacklogRow) {
     const query = new URLSearchParams({
       kind: "order",
       id: row.orderId,
       [salesBacklogResume]: "1",
-      ...(procurement && { procurementLine: row.lineId }),
     });
     return `${hrefOf("sales-record")}?${query}`;
+  }
+
+  function procurementLink(row: SalesBacklogRow) {
+    return orderProcurementHref(
+      hrefOf("sales-record"),
+      row.orderId,
+      row.lineId,
+      true,
+    );
   }
 
   const visible = studioVisibleColumns(layout);
@@ -481,7 +490,23 @@ function BacklogWorklist({
               case "owner":
                 return ownerLabel(row, L);
               case "action":
-                return actionLabel(row, L);
+                return row.cause === "stock_shortage" ? (
+                  <AppLink
+                    href={procurementLink(row)}
+                    prefetch={false}
+                    onClick={(event) => event.stopPropagation()}
+                    onNavigate={() => rememberOpen(row)}
+                    aria-label={L(
+                      `Beschaffung prüfen für ${row.orderReference} · ${row.article}`,
+                      `Review purchasing for ${row.orderReference} · ${row.article}`,
+                    )}
+                    className="text-link"
+                  >
+                    {actionLabel(row, L)}
+                  </AppLink>
+                ) : (
+                  actionLabel(row, L)
+                );
               default:
                 return quantityText(row[id], row.unit, locale);
             }
@@ -726,14 +751,7 @@ function BacklogWorklist({
       }
     >
       <div className="support-page min-w-0">
-        <PageHead title={title} description="">
-          <Button asChild size="sm" variant="outline">
-            <AppLink href={hrefOf("sales-orders")}>
-              {L("Aufträge", "Orders")}
-            </AppLink>
-          </Button>
-          <ErpPageStar />
-        </PageHead>
+        <PageHead title={title} description="" />
         <SalesWorkTabs showNewOrder={false} fallbackHref={returnTo} />
         <StudioNativeFilters
           filters={studio ? layout.filters : undefined}
@@ -874,10 +892,11 @@ function BacklogWorklist({
                   {selected.cause === "stock_shortage" && (
                     <Button asChild variant="outline" size="sm">
                       <AppLink
-                        href={orderLink(selected, true)}
+                        href={procurementLink(selected)}
+                        prefetch={false}
                         onNavigate={() => rememberOpen(selected)}
                       >
-                        {L("Beschaffung prüfen", "Review purchasing")}
+                        {actionLabel(selected, L)}
                       </AppLink>
                     </Button>
                   )}

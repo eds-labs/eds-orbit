@@ -1,4 +1,5 @@
 import { test as base, type Request, type Route } from "@playwright/test";
+import { auditAp08Ux } from "./ap08-ux-audit";
 import { readPacer } from "./read-pacing";
 
 export * from "@playwright/test";
@@ -17,8 +18,7 @@ export * from "@playwright/test";
 // starts a new worker, so the rate and the burst stay well below the limit.
 const pacer = readPacer();
 
-const isRead = (request: Request) =>
-  ["GET", "HEAD"].includes(request.method());
+const isRead = (request: Request) => ["GET", "HEAD"].includes(request.method());
 
 async function paceRead(route: Route) {
   if (isRead(route.request())) {
@@ -37,9 +37,19 @@ function refundAbortedRead(request: Request) {
 }
 
 export const test = base.extend({
-  context: async ({ context }, use) => {
+  context: async ({ context }, use, info) => {
     await context.route((url) => url.pathname.startsWith("/api/"), paceRead);
     context.on("requestfailed", refundAbortedRead);
-    await use(context);
+    const audit =
+      process.env.E2E_AP08_UX_AUDIT === "1" &&
+      process.env.E2E_AP08_MODE &&
+      info.file.includes("/ap08-")
+        ? await auditAp08Ux(context, info)
+        : undefined;
+    try {
+      await use(context);
+    } finally {
+      await audit?.();
+    }
   },
 });

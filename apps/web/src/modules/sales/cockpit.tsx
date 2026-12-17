@@ -1,6 +1,14 @@
 "use client";
 
-import { RefreshCw, Search } from "lucide-react";
+import {
+  BadgePercent,
+  ClipboardList,
+  FileText,
+  PackageCheck,
+  ReceiptText,
+  RefreshCw,
+  Search,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
   useEffect,
@@ -59,7 +67,7 @@ import {
   type StudioTableLayout,
   type StudioTableFilterState,
 } from "../../../../../packages/studio/src/table";
-import { financePath } from "./api";
+import { financePath, orderProcurementHref } from "./api";
 import { SalesBacklogAllocationDialog } from "./backlog-workspace";
 import { newInvoiceDraftHref } from "./invoice-record";
 import { offerRecordHref } from "./offer-links";
@@ -82,6 +90,13 @@ type Visit = {
 
 const visits = new Map<string, Visit>();
 const pageSizes = [10, 25, 50, 100];
+const taskIcons = {
+  offer_follow_up: FileText,
+  order_clarification: ClipboardList,
+  discount_approval: BadgePercent,
+  delivery_available: PackageCheck,
+  billing_open: ReceiptText,
+};
 const kindValue = (value: unknown) =>
   salesCockpitKinds.find((kind) => kind === value);
 const teamValue = (value: unknown) =>
@@ -369,6 +384,21 @@ function CockpitWorklist({
     : 1;
   const outOfRange = Boolean(result && query.page > lastPage);
   const loading = !error && (!result || outOfRange);
+  const [lastFacetKinds, setLastFacetKinds] = useState<{
+    counts: CockpitResult["counts"];
+    kinds: readonly SalesCockpitTask["kind"][];
+  }>();
+  if (result && result.counts !== lastFacetKinds?.counts) {
+    setLastFacetKinds({
+      counts: result.counts,
+      kinds: salesCockpitKinds.filter(
+        (kind) => result.counts[kind] !== undefined,
+      ),
+    });
+  }
+  // Keep the focused filter attached during its request. Counts only come
+  // from the response for the current authorized query.
+  const facetKinds = error ? [] : (lastFacetKinds?.kinds ?? []);
 
   useEffect(() => {
     function refreshVisible() {
@@ -455,6 +485,8 @@ function CockpitWorklist({
     const salesHref = hrefOf("sales-record");
     if (kind === "offer") return offerRecordHref(salesHref, { id });
     if (kind === "invoice_draft") return newInvoiceDraftHref(salesHref, id);
+    if (row.action.kind === "order" && row.action.lineId)
+      return orderProcurementHref(salesHref, id, row.action.lineId);
     const params = new URLSearchParams({ kind: "order", id });
     if (row.cause === "draft_needs_release") params.set("mode", "draft");
     if (row.cause === "discount_approval_pending")
@@ -478,6 +510,7 @@ function CockpitWorklist({
           size="sm"
           variant="outline"
           type="button"
+          className={styles.rowAction}
           onClick={(event) => {
             event.stopPropagation();
             setAllocation({
@@ -491,14 +524,16 @@ function CockpitWorklist({
       );
     }
     return (
-      <Button asChild size="sm" variant="outline">
+      <Button asChild size="sm" variant="outline" className={styles.rowAction}>
         <AppLink
           href={recordHref(row)}
           prefetch={false}
           onClick={(event) => event.stopPropagation()}
           onNavigate={() => remember(row)}
         >
-          {actionLabel(kind === "allocate" ? "order" : kind, L)}
+          {row.action.kind === "order" && row.action.lineId
+            ? L("Fehlbestand prüfen", "Review shortage")
+            : actionLabel(kind === "allocate" ? "order" : kind, L)}
         </AppLink>
       </Button>
     );
@@ -552,9 +587,9 @@ function CockpitWorklist({
                   <strong className="[overflow-wrap:anywhere]">
                     {row.reference}
                   </strong>
-                  {row.subject && (
-                    <span className="muted block text-sm [overflow-wrap:anywhere]">
-                      {row.subject}
+                  {(row.customerName ?? row.subject) && (
+                    <span className={styles.recordSubject}>
+                      {row.customerName ?? row.subject}
                     </span>
                   )}
                 </span>
@@ -565,15 +600,21 @@ function CockpitWorklist({
             case "cause":
               value = (
                 <>
-                  {causeLabel(row.cause, L)}
-                  {quantity && (
-                    <span className="muted block text-sm">
+                  <span>{causeLabel(row.cause, L)}</span>
+                  {((row.customerName && row.subject) || quantity) && (
+                    <span className={styles.rowDetail}>
                       {[
-                        displaySalesQuantity(quantity.value, locale),
-                        quantity.unit,
+                        row.customerName && row.subject,
+                        quantity &&
+                          [
+                            displaySalesQuantity(quantity.value, locale),
+                            quantity.unit,
+                          ]
+                            .filter(Boolean)
+                            .join(" "),
                       ]
                         .filter(Boolean)
-                        .join(" ")}
+                        .join(" · ")}
                     </span>
                   )}
                 </>
@@ -582,9 +623,11 @@ function CockpitWorklist({
             case "owner":
               value = (
                 <>
-                  {owner.person ?? L("Nicht zugewiesen", "Unassigned")}
-                  <span className="muted block text-sm">
-                    {teamLabel(owner.team, L)}
+                  {owner.person ?? teamLabel(owner.team, L)}
+                  <span className={styles.rowDetail}>
+                    {owner.person
+                      ? teamLabel(owner.team, L)
+                      : L("Nicht zugewiesen", "Unassigned")}
                   </span>
                 </>
               );
@@ -631,24 +674,23 @@ function CockpitWorklist({
       tabIndex={-1}
       aria-label={title}
       data-testid="sales-cockpit"
-      className={cn("panel work-stack", styles.cockpit)}
+      className={styles.cockpit}
     >
-      <h2 className={styles.heading}>{title}</h2>
-      {counts && Object.keys(counts).length > 0 && (
+      {facetKinds.length > 0 && (
         <div
           className={styles.metrics}
           role="group"
           aria-label={L("Aufgaben nach Typ", "Tasks by type")}
+          aria-busy={loading || undefined}
         >
-          {salesCockpitKinds.flatMap((kind) => {
-            const count = counts[kind];
-            return count === undefined ? (
-              []
-            ) : (
+          {facetKinds.map((kind) => {
+            const count = counts?.[kind];
+            const Icon = taskIcons[kind];
+            return (
               <Button
                 key={kind}
                 type="button"
-                variant="outline"
+                variant="ghost"
                 className={styles.metric}
                 data-testid={`sales-cockpit-count-${kind}`}
                 aria-pressed={query.kind === kind}
@@ -657,211 +699,233 @@ function CockpitWorklist({
                   changeQuery({ kind: query.kind === kind ? undefined : kind })
                 }
               >
-                <span>{kindLabel(kind, L)}</span>
-                <span className={styles.metricValue}>
-                  {number.format(count)}
+                <span className={styles.metricFigure}>
+                  <Icon size={16} aria-hidden="true" />
+                  <span className={styles.metricValue}>
+                    {count === undefined ? "—" : number.format(count)}
+                  </span>
                 </span>
+                <span className={styles.metricLabel}>{kindLabel(kind, L)}</span>
               </Button>
             );
           })}
         </div>
       )}
-      <div className={styles.filters}>
-        <StudioNativeFilters
-          filters={studio ? layout.filters : undefined}
-          locale={locale}
-          groupClassName={styles.filters}
-        >
-          <form key="q" onSubmit={submitSearch} className={styles.search}>
-            <label className="field">
-              <span className="field-label">
-                {L("Aufgaben suchen", "Search tasks")}
-              </span>
-              <Input
-                type="search"
-                value={searchText}
-                maxLength={160}
-                disabled={!canFilter}
-                onChange={(event) => setSearchText(event.currentTarget.value)}
-              />
-            </label>
-            <Button
-              type="submit"
-              variant="outline"
-              size="sm"
-              disabled={!canFilter}
-            >
-              <Search size={16} aria-hidden="true" />
-              {L("Suchen", "Search")}
-            </Button>
-          </form>
-          <label key="kind" className="field">
-            <span className="field-label">{L("Aufgabentyp", "Task type")}</span>
-            <select
-              className="input"
-              value={query.kind ?? ""}
-              disabled={!canFilter}
-              onChange={(event) =>
-                changeQuery({ kind: kindValue(event.currentTarget.value) })
-              }
-            >
-              <option value="">
-                {L("Alle Aufgabentypen", "All task types")}
-              </option>
-              {salesCockpitKinds.map((kind) => (
-                <option key={kind} value={kind}>
-                  {kindLabel(kind, L)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label key="team" className="field">
-            <span className="field-label">
-              {L("Zuständiges Team", "Responsible team")}
+      <div className={cn("panel", styles.worklist)}>
+        <header className={styles.worklistHeader}>
+          <div className={styles.worklistTitle}>
+            <h2 className={styles.heading}>{L("Aufgaben", "Tasks")}</h2>
+            <span className={styles.taskCount} role="status">
+              {result &&
+                !loading &&
+                (result.total === 1
+                  ? L("1 offene Aufgabe", "1 open task")
+                  : `${number.format(result.total)} ${L("offene Aufgaben", "open tasks")}`)}
             </span>
-            <select
-              className="input"
-              value={query.team ?? ""}
-              disabled={!canFilter}
-              onChange={(event) =>
-                changeQuery({ team: teamValue(event.currentTarget.value) })
-              }
-            >
-              <option value="">{L("Alle Teams", "All teams")}</option>
-              {salesCockpitTeams.map((team) => (
-                <option key={team} value={team}>
-                  {teamLabel(team, L)}
+          </div>
+          <Button
+            size="sm"
+            type="button"
+            variant="outline"
+            className={styles.refresh}
+            aria-label={L("Aufgaben aktualisieren", "Refresh tasks")}
+            title={L("Aufgaben aktualisieren", "Refresh tasks")}
+            onClick={resource.refresh}
+            disabled={loading}
+          >
+            <RefreshCw size={16} aria-hidden="true" />
+            <span>{L("Aktualisieren", "Refresh tasks")}</span>
+          </Button>
+        </header>
+        <div className={styles.filters}>
+          <StudioNativeFilters
+            filters={layout.filters}
+            locale={locale}
+            groupClassName={styles.filters}
+          >
+            <form key="q" onSubmit={submitSearch} className={styles.search}>
+              <label className="field">
+                <span className="field-label">
+                  {L("Aufgaben suchen", "Search tasks")}
+                </span>
+                <Input
+                  type="search"
+                  value={searchText}
+                  maxLength={160}
+                  disabled={!canFilter}
+                  onChange={(event) => setSearchText(event.currentTarget.value)}
+                />
+              </label>
+              <Button
+                type="submit"
+                variant="outline"
+                size="sm"
+                disabled={!canFilter}
+              >
+                <Search size={16} aria-hidden="true" />
+                {L("Suchen", "Search")}
+              </Button>
+            </form>
+            <label key="kind" className="field">
+              <span className="field-label">
+                {L("Aufgabentyp", "Task type")}
+              </span>
+              <select
+                className="input"
+                value={query.kind ?? ""}
+                disabled={!canFilter}
+                onChange={(event) =>
+                  changeQuery({ kind: kindValue(event.currentTarget.value) })
+                }
+              >
+                <option value="">
+                  {L("Alle Aufgabentypen", "All task types")}
                 </option>
-              ))}
-            </select>
-          </label>
-        </StudioNativeFilters>
-      </div>
-      <div className={tableStyles.actions}>
-        <Button
-          size="sm"
-          type="button"
-          variant="outline"
-          onClick={resource.refresh}
-          disabled={loading}
-        >
-          <RefreshCw size={16} aria-hidden="true" />
-          {L("Aufgaben aktualisieren", "Refresh tasks")}
-        </Button>
-        {studio && (
+                {salesCockpitKinds.map((kind) => (
+                  <option key={kind} value={kind}>
+                    {kindLabel(kind, L)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label key="team" className="field">
+              <span className="field-label">
+                {L("Zuständiges Team", "Responsible team")}
+              </span>
+              <select
+                className="input"
+                value={query.team ?? ""}
+                disabled={!canFilter}
+                onChange={(event) =>
+                  changeQuery({ team: teamValue(event.currentTarget.value) })
+                }
+              >
+                <option value="">{L("Alle Teams", "All teams")}</option>
+                {salesCockpitTeams.map((team) => (
+                  <option key={team} value={team}>
+                    {teamLabel(team, L)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </StudioNativeFilters>
+          {studio && (
+            <details className={styles.layoutSettings}>
+              <summary>{L("Tabellenansicht", "Table settings")}</summary>
+              <div className={styles.layoutTools}>
+                <StudioTableTools
+                  model={studio}
+                  locale={locale}
+                  returnTo={hrefOf("sales")}
+                  workingLayout={workingLayout}
+                  compact
+                />
+                <StudioProfilePicker projectId={project.id} locale={locale} />
+              </div>
+            </details>
+          )}
+        </div>
+        {error ? (
+          <ResourceError error={error} retry={resource.refresh} />
+        ) : (
           <>
-            <StudioTableTools
-              model={studio}
-              locale={locale}
-              returnTo={hrefOf("sales")}
-              workingLayout={workingLayout}
-            />
-            <StudioProfilePicker projectId={project.id} locale={locale} />
+            <div className={tableStyles.table}>
+              <ConfigurableTable
+                label={tableLabel}
+                rows={loading ? [] : (result?.items ?? [])}
+                columns={columns}
+                view={view}
+                defaults={view}
+                rowId={({ id }) => id}
+                rowLabel={(row) =>
+                  `${L("Vorgang öffnen", "Open record")} ${row.reference} · ${kindLabel(row.kind, L)}`
+                }
+                selectedId={null}
+                onSelect={selectRecord}
+                onViewChange={changeSort}
+                locale={locale}
+                loading={loading}
+                presentation={{
+                  id: studio ? salesCockpitTable.id : undefined,
+                  className: cn(studioTableClassName(layout), styles.table),
+                  stackOnMobile: true,
+                  sortColumns: sortable,
+                  columnStyle: (id) => studioColumnStyle(visible, id),
+                  pin: (id) => byId.get(id)?.pin,
+                  format: (id) => byId.get(id)?.format,
+                  align: (id) => {
+                    const value = byId.get(id)?.align;
+                    return value === "left"
+                      ? "start"
+                      : value === "right"
+                        ? "end"
+                        : value;
+                  },
+                }}
+                empty={
+                  loading ? (
+                    <Loading
+                      label={L("Aufgaben werden geladen …", "Loading tasks…")}
+                    />
+                  ) : (
+                    <Empty
+                      title={L("Keine Aufgaben gefunden", "No tasks found")}
+                    />
+                  )
+                }
+              />
+            </div>
+            {result && !loading && (
+              <div className={tableStyles.pager}>
+                <label className={tableStyles.pageSize}>
+                  {L("Zeilen pro Seite", "Rows per page")}
+                  <select
+                    className="input"
+                    value={query.pageSize}
+                    onChange={(event) =>
+                      changeQuery({
+                        pageSize: Number(event.currentTarget.value),
+                      })
+                    }
+                  >
+                    {pageSizes.map((size) => (
+                      <option key={size}>{size}</option>
+                    ))}
+                  </select>
+                </label>
+                {lastPage > 1 && (
+                  <nav
+                    aria-label={L("Aufgabenseiten", "Task pages")}
+                    className={tableStyles.pageButtons}
+                  >
+                    <Button
+                      size="sm"
+                      type="button"
+                      variant="outline"
+                      disabled={result.page === 1}
+                      onClick={() => changeQuery({ page: result.page - 1 })}
+                    >
+                      {L("Vorherige Seite", "Previous page")}
+                    </Button>
+                    <span>
+                      {result.page} / {lastPage}
+                    </span>
+                    <Button
+                      size="sm"
+                      type="button"
+                      variant="outline"
+                      disabled={result.page >= lastPage}
+                      onClick={() => changeQuery({ page: result.page + 1 })}
+                    >
+                      {L("Nächste Seite", "Next page")}
+                    </Button>
+                  </nav>
+                )}
+              </div>
+            )}
           </>
         )}
       </div>
-      {error ? (
-        <ResourceError error={error} retry={resource.refresh} />
-      ) : (
-        <>
-          <div className={tableStyles.table}>
-            <ConfigurableTable
-              label={tableLabel}
-              rows={loading ? [] : (result?.items ?? [])}
-              columns={columns}
-              view={view}
-              defaults={view}
-              rowId={({ id }) => id}
-              rowLabel={(row) =>
-                `${L("Vorgang öffnen", "Open record")} ${row.reference} · ${kindLabel(row.kind, L)}`
-              }
-              selectedId={null}
-              onSelect={selectRecord}
-              onViewChange={changeSort}
-              locale={locale}
-              loading={loading}
-              presentation={{
-                id: studio ? salesCockpitTable.id : undefined,
-                className: cn(studioTableClassName(layout), styles.table),
-                stackOnMobile: true,
-                sortColumns: sortable,
-                columnStyle: (id) => studioColumnStyle(visible, id),
-                pin: (id) => byId.get(id)?.pin,
-                format: (id) => byId.get(id)?.format,
-                align: (id) => {
-                  const value = byId.get(id)?.align;
-                  return value === "left"
-                    ? "start"
-                    : value === "right"
-                      ? "end"
-                      : value;
-                },
-              }}
-              empty={
-                loading ? (
-                  <Loading
-                    label={L("Aufgaben werden geladen …", "Loading tasks…")}
-                  />
-                ) : (
-                  <Empty
-                    title={L("Keine Aufgaben gefunden", "No tasks found")}
-                  />
-                )
-              }
-            />
-          </div>
-          {result && !loading && (
-            <div className={tableStyles.pager}>
-              <span role="status">
-                {number.format(result.total)}{" "}
-                {L("offene Aufgaben", "open tasks")}
-              </span>
-              <label className={tableStyles.pageSize}>
-                {L("Zeilen pro Seite", "Rows per page")}
-                <select
-                  className="input"
-                  value={query.pageSize}
-                  onChange={(event) =>
-                    changeQuery({ pageSize: Number(event.currentTarget.value) })
-                  }
-                >
-                  {pageSizes.map((size) => (
-                    <option key={size}>{size}</option>
-                  ))}
-                </select>
-              </label>
-              {lastPage > 1 && (
-                <nav
-                  aria-label={L("Aufgabenseiten", "Task pages")}
-                  className={tableStyles.pageButtons}
-                >
-                  <Button
-                    size="sm"
-                    type="button"
-                    variant="outline"
-                    disabled={result.page === 1}
-                    onClick={() => changeQuery({ page: result.page - 1 })}
-                  >
-                    {L("Vorherige Seite", "Previous page")}
-                  </Button>
-                  <span>
-                    {result.page} / {lastPage}
-                  </span>
-                  <Button
-                    size="sm"
-                    type="button"
-                    variant="outline"
-                    disabled={result.page >= lastPage}
-                    onClick={() => changeQuery({ page: result.page + 1 })}
-                  >
-                    {L("Nächste Seite", "Next page")}
-                  </Button>
-                </nav>
-              )}
-            </div>
-          )}
-        </>
-      )}
       {allocation && canAllocate && (
         <SalesBacklogAllocationDialog
           base={allocationBase}

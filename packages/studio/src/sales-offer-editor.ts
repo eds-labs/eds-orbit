@@ -24,6 +24,7 @@ export const salesOfferStudioFieldIds = {
   reference: "sales.offer.reference",
   customerName: "sales.offer.customerName",
   revision: "sales.offer.revision",
+  createdAt: "sales.offer.createdAt",
   status: "sales.offer.status",
   validThrough: "sales.offer.validThrough",
   currency: "sales.offer.currency",
@@ -49,6 +50,7 @@ const fieldMetadata = {
   reference: [text("Angebot", "Offer"), "AG-2026-1042"],
   customerName: [text("Kunde", "Customer"), "Nordlicht Technik GmbH"],
   revision: [text("Fassung", "Revision"), "2"],
+  createdAt: [text("Angebotsdatum", "Offer date"), "2026-12-03"],
   status: [text("Status", "Status"), "Released"],
   validThrough: [text("Gültig bis", "Valid through"), "2026-12-30"],
   currency: [text("Währung", "Currency"), "EUR"],
@@ -77,7 +79,7 @@ const fields: readonly StudioField[] = (
     modes: editable ? detailModes : viewModes,
     readPermission: salesRead,
     writePermission: editable ? salesWrite : null,
-    introducedIn: 2,
+    introducedIn: binding === "createdAt" ? 3 : 2,
     status: "active",
   };
 });
@@ -98,8 +100,8 @@ const existingComponents = [
     id: salesOfferLineEditorId,
     label: text("Angebotspositionen", "Offer line items"),
     description: text(
-      "Bearbeitet Verkaufsmenge, erlaubte Verkaufseinheit und Preis je Einheit. Der Server liefert Faktor und buchbare Basismenge.",
-      "Edits sales quantity, eligible sales unit and price per unit. The server supplies the factor and bookable base quantity.",
+      "Angebotspositionen in der Matrix oder im schmalen Formular bearbeiten. Zeilendetails enthalten Texte, Steuer und weitere Konditionen. Die Servervorschau liefert die Summen.",
+      "Edit offer positions in the matrix or stacked form, including sales quantity and unit. Line details contain document text, tax and other terms. The server preview supplies the totals.",
     ),
     category: "table",
     state: "shared",
@@ -246,11 +248,13 @@ function readNode(
   };
 }
 
-function sectionContent(section: Section): StudioNode[] {
+function sectionContent(section: Section, draft = false): StudioNode[] {
   switch (section) {
     case "overview":
       return [
-        ...fields.map(fieldNode),
+        ...fields
+          .filter(({ binding }) => !draft || binding !== "createdAt")
+          .map(fieldNode),
         readNode("overview"),
         readNode("totals"),
         salesDispatchStatusNode(
@@ -264,10 +268,8 @@ function sectionContent(section: Section): StudioNode[] {
   }
 }
 
-function quickLayout(
-  locale: "de" | "en",
-  defaultSection: Section,
-): StudioLayout {
+function quickLayout(locale: "de" | "en", draft: boolean): StudioLayout {
+  const defaultSection = draft ? "positions" : "overview";
   return {
     schemaVersion: 2,
     layoutType: "tabs",
@@ -287,7 +289,7 @@ function quickLayout(
               id: section + "-content",
               kind: "tabContent",
               span: 12,
-              children: sectionContent(section),
+              children: sectionContent(section, draft),
             },
           ],
         })),
@@ -297,10 +299,10 @@ function quickLayout(
 }
 
 export const salesOfferQuickStandardLayout = (locale: "de" | "en") =>
-  quickLayout(locale, "overview");
+  quickLayout(locale, false);
 
 export const salesOfferQuickDraftStandardLayout = (locale: "de" | "en") =>
-  quickLayout(locale, "positions");
+  quickLayout(locale, true);
 
 export function salesOfferRecordStandardLayout(
   locale: "de" | "en",

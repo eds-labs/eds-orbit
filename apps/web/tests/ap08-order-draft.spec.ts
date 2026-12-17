@@ -6,6 +6,8 @@ import {
   salesOrderDraftStandardLayout,
   salesOrderDraftStudioFieldIds,
 } from "../../../packages/studio/src/sales-order-record";
+import { revealDocumentActions } from "./ap08-header-helpers";
+import { openPositionDetails, positionLine } from "./ap08-position-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -74,6 +76,7 @@ async function fillLine(page: Page, description: string) {
   await form.getByLabel("Quantity", { exact: true }).fill("3");
   await form.getByLabel("Unit", { exact: true }).fill("h");
   await form.getByLabel("Net unit price", { exact: true }).fill("92.50");
+  await openPositionDetails(positionLine(form));
   await form.getByLabel("Tax rate (%)", { exact: true }).fill("8.1");
 }
 
@@ -229,6 +232,7 @@ test("creates, closes and reopens a direct order draft and keeps concurrent edit
     quick.getByRole("tab", { name: "Documents", exact: true }),
   ).toHaveCount(0);
   await page.getByRole("link", { name: "Open order", exact: true }).click();
+  await revealDocumentActions(detail);
   await detail.getByRole("link", { name: "Edit draft", exact: true }).click();
 
   const form = editor(page);
@@ -246,6 +250,7 @@ test("creates, closes and reopens a direct order draft and keeps concurrent edit
   await expect(form.getByLabel("Net unit price", { exact: true })).toHaveValue(
     "92.50",
   );
+  await openPositionDetails(positionLine(form));
   await expect(form.getByLabel("Tax rate (%)", { exact: true })).toHaveValue(
     "8.1",
   );
@@ -364,6 +369,19 @@ test("rejects a revoked editor's write and preserves the old offered-order recor
       editor(user).getByLabel("Description", { exact: true }),
     ).toHaveValue("Keep this local edit");
     expect(await read(page, `${drafts}/${initial.id}`)).toEqual(initial);
+
+    // Reopen with fresh permissions without discarding the editor's local work.
+    const viewer = await other.newPage();
+    for (const path of [
+      fixture().list,
+      `${root}/record?kind=order&id=${initial.id}`,
+    ]) {
+      await viewer.goto(path);
+      await expect(viewer.getByText("No access", { exact: true })).toBeVisible();
+      await expect(viewer.getByTestId("sales-document-header")).toHaveCount(0);
+      await expect(viewer.getByTestId("sales-orders-table")).toHaveCount(0);
+      await expect(viewer.getByText(initial.reference)).toHaveCount(0);
+    }
   } finally {
     await other.close();
     await write(page, member, "PUT", {
@@ -380,7 +398,11 @@ test("rejects a revoked editor's write and preserves the old offered-order recor
     detail.getByRole("heading", { name: orderRecord.number, exact: true }),
   ).toBeVisible();
   await expect(
-    detail.getByRole("link", { name: "Edit draft", exact: true }),
+    detail.getByRole("link", {
+      name: "Edit draft",
+      exact: true,
+      includeHidden: true,
+    }),
   ).toHaveCount(0);
   await rail(page)
     .getByRole("button", { name: "Overview", exact: true })

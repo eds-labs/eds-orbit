@@ -23,6 +23,7 @@ import {
   salesOrderQuickStandardLayout,
   salesOrderQuickStudioView,
 } from "../../../packages/studio/src/sales-order-record";
+import { revealDocumentActions } from "./ap08-header-helpers";
 import { body, fixture, mutate, responseFor } from "./ap08-invoice-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
@@ -199,6 +200,7 @@ test("approves a Work milestone and issues exactly the accepted service through 
 
   await page.goto(`${sales}/record?kind=order&id=${source.order.id}`);
   const orderRecord = page.getByTestId("sales-order-detail");
+  await revealDocumentActions(orderRecord);
   await orderRecord
     .getByRole("button", { name: "Link billing milestone", exact: true })
     .click();
@@ -231,6 +233,7 @@ test("approves a Work milestone and issues exactly the accepted service through 
       orderRecord.getByRole("link", { name: "Edit layout", exact: true }),
     ).toHaveCount(0);
   }
+  await revealDocumentActions(orderRecord);
   await orderRecord.getByTestId("sales-milestone-new-invoice").click();
   const editor = page.getByTestId("sales-invoice-draft");
   await expect(editor).toBeVisible();

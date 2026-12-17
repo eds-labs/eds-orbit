@@ -1,3 +1,4 @@
+import { z } from "zod";
 import {
   erpAreas,
   erpDashboard,
@@ -30,12 +31,44 @@ export function erpTargetHref(
   return `${hrefOf(target.routeKey)}?${params}`;
 }
 
+export function salesOperationsRequested(params: Pick<URLSearchParams, "get">) {
+  return (
+    params.get("erpView") === "sales-operations" ||
+    ["offerDraft", "offerRevision", "customer"].some(
+      (key) => z.uuid().safeParse(params.get(key)).success,
+    )
+  );
+}
+
+export function isSalesWorkspace(target: ErpTarget) {
+  return (
+    target.area === "sales" &&
+    target.requirements.some(({ moduleId }) => moduleId === "sales")
+  );
+}
+
 /** Ordinary URLs remain valid. Specific supported query values take precedence. */
 export function activeErpTarget(
   route: Route | null,
   params: Pick<URLSearchParams, "get">,
 ) {
   if (!route) return undefined;
+  if (route.key === "sales") {
+    const id = salesOperationsRequested(params)
+      ? "sales-operations"
+      : "sales-cockpit";
+    return erpTargets.find((target) => target.id === id);
+  }
+  if (route.key === "sales-record") {
+    const list = new Map([
+      ["offer", "sales-offers"],
+      ["order", "sales-orders"],
+      ["confirmation", "sales-orders"],
+      ["delivery", "sales-deliveries"],
+      ["invoice", "sales-invoices"],
+    ]).get(params.get("kind") ?? "");
+    return erpTargets.find((target) => target.id === list);
+  }
   const direct = erpTargets.filter(({ routeKey }) => routeKey === route.key);
   const candidates = direct.length
     ? direct

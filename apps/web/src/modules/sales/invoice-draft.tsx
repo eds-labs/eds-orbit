@@ -53,8 +53,11 @@ import {
   salesInvoiceQuickStudioView,
 } from "../../../../../packages/studio/src/sales-invoices";
 import { useFinanceAccess } from "./access";
+import { invoiceHeaderAmount } from "./billing-header";
+import { DocumentHeader } from "./document-header";
 import { financePath, salesOrdersResume } from "./api";
 import { resumeDeliveries } from "./delivery-record";
+import { FollowupMetrics } from "./followup-review";
 import {
   InvoiceAdvanceApplication,
   InvoiceAdvanceApplicationFallback,
@@ -65,6 +68,7 @@ import {
   storeInvoiceIssueAttempt,
 } from "./invoice-issue";
 import {
+  invoiceIssueHandoff,
   invoiceRecordHref,
   resumeInvoices,
   serviceProofOrderHref,
@@ -317,8 +321,10 @@ function InvoiceDraftEditor({
     ? `invoice-draft:${initial.id}`
     : `invoice-draft:new:${sourceKey}`;
   const [saved, setSaved] = useWorkDraft(workKey, "saved", initial);
-  const [values, setValues] = useWorkDraft(workKey, "quantities", () =>
-    inputs(initial),
+  const [quantityEdits, setValues] = useWorkDraft<QuantityInputs | null>(
+    workKey,
+    "quantities",
+    null,
   );
   const [requestId, setRequestId] = useWorkDraft<string | undefined>(
     workKey,
@@ -412,13 +418,25 @@ function InvoiceDraftEditor({
   const groupUnavailable = Boolean(
     groups && (!compatible || groups.unavailable.length),
   );
-  const baseline = inputs(saved);
-  const dirty = Object.keys({ ...values, ...baseline }).some(
-    (key) => (values[key] ?? "") !== (baseline[key] ?? ""),
-  );
+  const sourceLines = fallbackContext?.lines ?? [];
+  const baseline = saved
+    ? inputs(saved)
+    : canWrite && !groupUnavailable && fallbackContext?.sourceStatus === "ready"
+      ? Object.fromEntries(
+          sourceLines
+            .filter(({ available }) => compareSalesQuantities(available, 0) > 0)
+            .map((line) => [sourcePositionKey(line), String(line.available)]),
+        )
+      : {};
+  const values = quantityEdits ?? baseline;
+  const dirty =
+    quantityEdits !== null &&
+    Object.keys({ ...values, ...baseline }).some(
+      (key) => (values[key] ?? "") !== (baseline[key] ?? ""),
+    );
 
   const sourceRows = new Map(
-    fallbackContext?.lines.map((line) => [sourcePositionKey(line), line]),
+    sourceLines.map((line) => [sourcePositionKey(line), line]),
   );
   const invalid = new Map<string, string>();
   const selections: SalesInvoiceDraftProposal["lines"] = [];
@@ -443,7 +461,10 @@ function InvoiceDraftEditor({
           "The quantity exceeds the available remainder.",
         ),
       );
-    } else if (grouped && !source?.deliveryId) {
+    } else if (
+      fallbackContext &&
+      (!source || (grouped && !source.deliveryId))
+    ) {
       invalid.set(
         key,
         L(
@@ -493,6 +514,7 @@ function InvoiceDraftEditor({
   const previewBody = payload && canWrite ? JSON.stringify(payload) : null;
   const previewKey = previewBody ? `${previewRevision}:${previewBody}` : null;
   const result = preview?.key === previewKey ? preview : undefined;
+  const previewPending = Boolean(previewKey && !result);
   const previewPath = `${sourcePath}/invoice-draft-preview`;
 
   useEffect(() => {
@@ -561,7 +583,7 @@ function InvoiceDraftEditor({
   }
 
   function discardLocal() {
-    setValues(baseline);
+    setValues(null);
     setNotice("");
     if (!conflict) setError("");
   }
@@ -569,6 +591,7 @@ function InvoiceDraftEditor({
   async function save(): Promise<SalesInvoiceDraft | null> {
     if (
       !payload ||
+      !result?.data ||
       !canWrite ||
       conflict ||
       issueOpen ||
@@ -640,7 +663,12 @@ function InvoiceDraftEditor({
               "Prüfe die abrechenbaren Mengen.",
               "Check the billable quantities.",
             )
-          : undefined,
+          : !result?.data
+            ? L(
+                "Warte auf eine gültige Vorschau oder aktualisiere die Quelle.",
+                "Wait for a valid preview or refresh the source.",
+              )
+            : undefined,
   });
 
   async function submit() {
@@ -698,6 +726,12 @@ function InvoiceDraftEditor({
   function openIssued(receipt: SalesInvoiceIssueReceipt) {
     if (!saved || receipt.draftId !== saved.id) return;
     setIssueOpen(false);
+    work.write<SalesInvoiceIssueReceipt | null>(
+      invoiceIssueHandoff,
+      "latest",
+      receipt,
+      null,
+    );
     work.close(workKey);
     accept({ ...saved, status: "issued", issuedInvoiceId: receipt.id });
     onSaved?.();
@@ -915,7 +949,10 @@ function InvoiceDraftEditor({
             saving={busy}
             refreshSource={refreshSource}
             onChange={(key, value) => {
-              setValues((current) => ({ ...current, [key]: value }));
+              setValues((current) => ({
+                ...(current ?? baseline),
+                [key]: value,
+              }));
               if (!conflict) setError("");
               setNotice("");
             }}
@@ -923,6 +960,44 @@ function InvoiceDraftEditor({
         );
       }}
     />
+  );
+
+  const saveDisabled =
+    !payload ||
+    !result?.data ||
+    saving ||
+    conflict ||
+    contextResource.loading ||
+    Boolean(saved && !dirty);
+  const saveAction = canWrite && (
+    <Button
+      type="submit"
+      size="sm"
+      variant={saveDisabled ? "outline" : undefined}
+      disabled={saveDisabled}
+    >
+      <Save size={16} aria-hidden="true" />
+      {L("Entwurf speichern", "Save draft")}
+    </Button>
+  );
+  // A retry replays the original request, even if it already consumed the balance.
+  const issueReady =
+    !busy &&
+    (Boolean(attempt) ||
+      (!dirty && !conflict && Boolean(payload) && !contextResource.loading));
+  const issueAction = saved?.status === "draft" && write && (
+    <Button
+      type="button"
+      size="sm"
+      variant={issueReady ? undefined : "outline"}
+      disabled={!issueReady}
+      onClick={() => setIssueOpen(true)}
+    >
+      <FileCheck2 size={16} aria-hidden="true" />
+      {attempt
+        ? L("Ausgabe fortsetzen", "Resume issuance")
+        : L("Rechnung ausstellen", "Issue invoice")}
+    </Button>
   );
 
   const editor = (
@@ -957,50 +1032,130 @@ function InvoiceDraftEditor({
           fallbackHref={fallbackHref}
         />
       )}
-      <div className="work-inline min-w-0">
-        <h2
-          tabIndex={-1}
-          ref={heading}
-          className="min-w-0 font-semibold [overflow-wrap:anywhere]"
-        >
-          {title}
-        </h2>
-        <Badge>
-          {issued
-            ? L("Ausgestellt", "Issued")
-            : closed
-              ? L("Verworfen", "Discarded")
-              : L("Entwurf", "Draft")}
-        </Badge>
-        {!closed && canWrite && (
-          <>
-            <Button
-              type="submit"
-              disabled={
-                !payload ||
-                saving ||
-                conflict ||
-                contextResource.loading ||
-                Boolean(saved && !dirty)
-              }
-            >
-              <Save size={16} aria-hidden="true" />
-              {L("Entwurf speichern", "Save draft")}
+      <DocumentHeader
+        kind="invoice"
+        quick={quick}
+        headingRef={heading}
+        reference={title}
+        customer={customer}
+        badges={
+          <Badge>
+            {issued
+              ? L("Ausgestellt", "Issued")
+              : closed
+                ? L("Verworfen", "Discarded")
+                : L("Entwurf", "Draft")}
+          </Badge>
+        }
+        facts={[
+          ...(saved
+            ? [
+                {
+                  label: L("Zuletzt gespeichert", "Last saved"),
+                  value: (
+                    <time dateTime={saved.updatedAt}>
+                      {new Intl.DateTimeFormat(locale, {
+                        dateStyle: "medium",
+                        timeZone: project.timezone,
+                      }).format(new Date(saved.updatedAt))}
+                    </time>
+                  ),
+                },
+              ]
+            : []),
+          {
+            label: result?.data
+              ? L("Vorschau brutto", "Gross preview")
+              : L("Gesamt (brutto)", "Gross total"),
+            value: invoiceHeaderAmount(previewTotals?.gross, currency, locale),
+          },
+        ]}
+        primary={
+          issuedHref ? (
+            <Button asChild size="sm">
+              <AppLink
+                href={issuedHref}
+                onNavigate={() => {
+                  if (quick) beforeOpenFull?.();
+                }}
+              >
+                <ExternalLink size={16} aria-hidden="true" />
+                {L("Ausgestellte Rechnung öffnen", "Open issued invoice")}
+              </AppLink>
             </Button>
-            {dirty && (
+          ) : saveAction && !saveDisabled ? (
+            saveAction
+          ) : issueReady ? (
+            issueAction
+          ) : null
+        }
+        blocker={
+          !closed && !write
+            ? L(
+                "Nur Lesezugriff. Für die Rechnungsausgabe ist eine Schreibberechtigung erforderlich.",
+                "Read-only access. Issuing an invoice requires write access.",
+              )
+            : !closed &&
+                !attempt &&
+                context?.sourceStatus === "historical_source_uncertain"
+              ? L(
+                  "Die historischen Mengen sind unklar. Prüfe die ursprünglichen Belege.",
+                  "Historical quantities are uncertain. Check the original documents.",
+                )
+              : saved?.status === "draft" && canWrite && dirty
+                ? L(
+                    "Speichere oder verwirf deine Änderungen vor der Rechnungsausgabe.",
+                    "Save or discard your changes before issuing the invoice.",
+                  )
+                : canWrite &&
+                    !payload &&
+                    !contextResource.loading &&
+                    fallbackContext &&
+                    !groupUnavailable
+                  ? L(
+                      "Prüfe die verfügbaren Mengen und gib die Rechnungsmenge ein.",
+                      "Check the available quantities and enter the quantity to invoice.",
+                    )
+                  : null
+        }
+        openRecord={
+          quick &&
+          !closed &&
+          persistedHref && (
+            <Button asChild size="sm" variant="outline" aria-disabled={busy}>
+              <AppLink
+                href={persistedHref}
+                onNavigate={(event) => {
+                  if (busy) event.preventDefault();
+                  else beforeOpenFull?.();
+                }}
+              >
+                <ExternalLink size={16} aria-hidden="true" />
+                {L("Vollansicht bearbeiten", "Open full editor")}
+              </AppLink>
+            </Button>
+          )
+        }
+        links={
+          <>
+            {saveDisabled && saveAction}
+            {!issueReady && issueAction}
+            {canWrite && dirty && (
               <Button
                 type="button"
                 variant="outline"
+                size="sm"
                 disabled={saving}
                 onClick={discardLocal}
               >
                 {L("Änderungen verwerfen", "Discard changes")}
               </Button>
             )}
-            {saved && (
+            {canWrite && saved && (
               <Button
                 type="button"
                 variant="outline"
+                size="sm"
                 disabled={saving || conflict}
                 onClick={() => setConfirmDiscard(true)}
               >
@@ -1008,75 +1163,22 @@ function InvoiceDraftEditor({
               </Button>
             )}
           </>
-        )}
-        {saved?.status === "draft" && write && (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={
-              busy ||
-              (!attempt &&
-                (dirty ||
-                  conflict ||
-                  ((grouped ||
-                    Boolean(serviceProofId) ||
-                    Boolean(immediateSaleId)) &&
-                    (!payload || contextResource.loading))))
-            }
-            onClick={() => setIssueOpen(true)}
-          >
-            <FileCheck2 size={16} aria-hidden="true" />
-            {attempt
-              ? L("Ausgabe fortsetzen", "Resume issuance")
-              : L("Rechnung ausstellen", "Issue invoice")}
-          </Button>
-        )}
-        {issuedHref && (
-          <Button asChild size="sm" variant="outline">
-            <AppLink
-              href={issuedHref}
-              onNavigate={() => {
-                if (quick) beforeOpenFull?.();
-              }}
-            >
-              <ExternalLink size={16} aria-hidden="true" />
-              {L("Ausgestellte Rechnung öffnen", "Open issued invoice")}
-            </AppLink>
-          </Button>
-        )}
-        {quick && !closed && persistedHref && (
-          <Button asChild size="sm" variant="outline" aria-disabled={busy}>
-            <AppLink
-              href={persistedHref}
-              onNavigate={(event) => {
-                if (busy) event.preventDefault();
-                else beforeOpenFull?.();
-              }}
-            >
-              <ExternalLink size={16} aria-hidden="true" />
-              {L("Vollansicht bearbeiten", "Open full editor")}
-            </AppLink>
-          </Button>
-        )}
-        <ErpStudioLayoutTools
-          projectId={project.id}
-          locale={locale}
-          viewKey={view.key}
-          returnTo={activeHref}
-          active={studio.active}
-        />
-        {studio.active && (
-          <StudioProfilePicker projectId={project.id} locale={locale} />
-        )}
-      </div>
-      {saved?.status === "draft" && canWrite && dirty && (
-        <p className="muted text-sm">
-          {L(
-            "Speichere oder verwirf deine Änderungen vor der Rechnungsausgabe.",
-            "Save or discard your changes before issuing the invoice.",
-          )}
-        </p>
-      )}
+        }
+        studio={
+          <>
+            <ErpStudioLayoutTools
+              projectId={project.id}
+              locale={locale}
+              viewKey={view.key}
+              returnTo={activeHref}
+              active={studio.active}
+            />
+            {!quick && studio.active && (
+              <StudioProfilePicker projectId={project.id} locale={locale} />
+            )}
+          </>
+        }
+      />
       {(error || conflict) && (
         <div ref={summary} tabIndex={-1}>
           {error && <Alert kind="error">{error}</Alert>}
@@ -1139,6 +1241,43 @@ function InvoiceDraftEditor({
           )}
         </Alert>
       )}
+      {previewTotals && (
+        <section
+          data-testid="sales-invoice-draft-totals"
+          aria-label={
+            result?.data
+              ? L("Vorschausummen", "Preview totals")
+              : L("Gespeicherte Beträge", "Saved amounts")
+          }
+          aria-live="polite"
+        >
+          <FollowupMetrics
+            items={[
+              {
+                label: L("Positionen", "Positions"),
+                value: result?.data?.lines.length ?? saved?.lines.length,
+              },
+              {
+                label: L("Netto", "Net"),
+                value: money(previewTotals.net, currency, locale),
+              },
+              {
+                label: L("Steuer", "Tax"),
+                value: money(previewTotals.tax, currency, locale),
+              },
+              {
+                label: L("Brutto", "Gross"),
+                value: money(previewTotals.gross, currency, locale),
+              },
+            ]}
+          />
+        </section>
+      )}
+      {previewPending && (
+        <p role="status">
+          {L("Vorschau wird berechnet …", "Calculating preview…")}
+        </p>
+      )}
       {(grouped || serviceProofId || immediateSaleId) &&
         fallbackSources &&
         sources}
@@ -1156,36 +1295,6 @@ function InvoiceDraftEditor({
           locale={locale}
           preview
         />
-      )}
-      {previewTotals && (
-        <dl
-          data-testid="sales-invoice-draft-totals"
-          className="record-detail min-w-0"
-          aria-label={
-            result?.data
-              ? L("Vorschausummen", "Preview totals")
-              : L("Gespeicherte Beträge", "Saved amounts")
-          }
-          aria-live="polite"
-        >
-          <div>
-            <dt>{L("Netto", "Net")}</dt>
-            <dd>{money(previewTotals.net, currency, locale)}</dd>
-          </div>
-          <div>
-            <dt>{L("Steuer", "Tax")}</dt>
-            <dd>{money(previewTotals.tax, currency, locale)}</dd>
-          </div>
-          <div>
-            <dt>{L("Brutto", "Gross")}</dt>
-            <dd>{money(previewTotals.gross, currency, locale)}</dd>
-          </div>
-        </dl>
-      )}
-      {previewKey && !result && (
-        <p role="status">
-          {L("Vorschau wird berechnet …", "Calculating preview…")}
-        </p>
       )}
       {confirmDiscard && (
         <Modal

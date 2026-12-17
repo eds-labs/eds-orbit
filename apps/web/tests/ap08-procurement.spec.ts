@@ -11,6 +11,7 @@ import {
   salesOrderDetailStudioView,
   salesOrderQuickStudioView,
 } from "../../../packages/studio/src/sales-order-record";
+import { revealDocumentActions } from "./ap08-header-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -158,6 +159,7 @@ test("hands an exact backlog line to the native purchase draft and reads the rea
   await expect(
     view.locator(`[data-procurement-line="${lineId}"]`),
   ).toHaveAttribute("aria-current", "true");
+  await revealDocumentActions(page, "Prepare purchase order");
   await page
     .getByRole("button", { name: "Prepare purchase order", exact: true })
     .click();
@@ -243,7 +245,11 @@ test("hands an exact backlog line to the native purchase draft and reads the rea
   await expect(linked).toBeVisible();
   await expect(view).toContainText("Partially received");
   await expect(
-    page.getByRole("button", { name: "Request dropshipping", exact: true }),
+    page.getByRole("button", {
+      name: "Request dropshipping",
+      exact: true,
+      includeHidden: true,
+    }),
   ).toHaveCount(0);
   await linked.click();
   await expect(page).toHaveURL(new RegExp(`order=${issued.id}`));

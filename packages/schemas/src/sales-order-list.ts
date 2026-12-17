@@ -1,16 +1,21 @@
 import { z } from "zod";
+import { salesCurrencies } from "./sales-line.ts";
 
 export const salesOrderStatuses = ["open", "closed", "draft"] as const;
 export const salesOrderWorkGroups = [
   "awaiting_delivery",
   "partially_delivered",
   "awaiting_invoice",
+  "clarification",
+  "missing_stock",
+  "deliverable",
 ] as const;
 export const salesOrderSorts = [
   "orderNumber",
   "customerName",
   "createdAt",
   "orderStatus",
+  "deliveryDate",
 ] as const;
 
 export const salesOrderListQuery = z.strictObject({
@@ -38,6 +43,53 @@ export const salesOrderListItem = z.object({
   customerName: z.string().nullable(),
   createdAt: z.iso.datetime(),
   orderStatus: z.enum(salesOrderStatuses),
+  orderValue: z
+    .object({
+      amount: z.string().regex(/^[0-9]+(?:\.[0-9]{1,6})?$/),
+      currency: salesCurrencies,
+      basis: z.literal("net"),
+    })
+    .nullable(),
+  deliveryDate: z.iso.date().nullable(),
+  source: z.enum([
+    "offer",
+    "direct_sale",
+    "order_draft",
+    "replacement",
+    "unavailable",
+  ]),
+  availability: z.enum([
+    "reserved",
+    "available",
+    "missing_stock",
+    "not_applicable",
+    "unavailable",
+  ]),
+  fulfillment: z
+    .object({
+      completeLines: count,
+      totalLines: count,
+      partialLines: count,
+    })
+    .nullable(),
+  clarification: z
+    .enum([
+      "missing_stock",
+      "release_missing",
+      "delivery_overdue",
+      "review_required",
+      "unavailable",
+    ])
+    .nullable(),
+  shippingStatus: z.enum([
+    "pending",
+    "label_created",
+    "in_transit",
+    "out_for_delivery",
+    "delivered",
+    "mixed",
+    "unavailable",
+  ]),
   releaseStatus: z.enum([
     "offer_accepted",
     "released",
@@ -67,6 +119,9 @@ export const salesOrderListView = z.object({
     awaiting_delivery: count,
     partially_delivered: count,
     awaiting_invoice: count,
+    clarification: count,
+    missing_stock: count.nullable(),
+    deliverable: count.nullable(),
   }),
 });
 

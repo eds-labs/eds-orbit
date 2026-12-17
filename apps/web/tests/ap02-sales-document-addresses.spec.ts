@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
+import { openPositionDetails, positionLine } from "./ap08-position-helpers";
 import { expect, test } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -88,7 +89,7 @@ test("selects customer addresses and reads their frozen values on the Sales offe
   });
 
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`${project}/sales`);
+  await page.goto(`${project}/sales?erpView=sales-operations`);
   await page.getByText("Create offer", { exact: true }).click();
   const form = page.getByRole("form", { name: "offer", exact: true });
   await form
@@ -117,6 +118,7 @@ test("selects customer addresses and reads their frozen values on the Sales offe
   await form
     .getByLabel("Service / description", { exact: true })
     .fill("Synthetic Sales addresses");
+  await openPositionDetails(positionLine(form));
   await form.getByLabel("Tax rate (%)", { exact: true }).fill("0");
   const save = page.waitForResponse(
     (response) =>

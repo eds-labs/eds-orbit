@@ -169378,8 +169378,8 @@ export interface operations {
                 q?: string;
                 customerId?: string;
                 orderStatus?: "open" | "closed" | "draft";
-                workGroup?: "awaiting_delivery" | "partially_delivered" | "awaiting_invoice";
-                sort?: "orderNumber" | "customerName" | "createdAt" | "orderStatus";
+                workGroup?: "awaiting_delivery" | "partially_delivered" | "awaiting_invoice" | "clarification" | "missing_stock" | "deliverable";
+                sort?: "orderNumber" | "customerName" | "createdAt" | "orderStatus" | "deliveryDate";
                 direction?: "asc" | "desc";
                 page?: number;
                 pageSize?: number;
@@ -169411,6 +169411,26 @@ export interface operations {
                             createdAt: string;
                             /** @enum {string} */
                             orderStatus: "open" | "closed" | "draft";
+                            orderValue: {
+                                amount: string;
+                                /** @enum {string} */
+                                currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                                /** @enum {string} */
+                                basis: "net";
+                            } | null;
+                            deliveryDate: string | null;
+                            /** @enum {string} */
+                            source: "offer" | "direct_sale" | "order_draft" | "replacement" | "unavailable";
+                            /** @enum {string} */
+                            availability: "reserved" | "available" | "missing_stock" | "not_applicable" | "unavailable";
+                            fulfillment: {
+                                completeLines: number;
+                                totalLines: number;
+                                partialLines: number;
+                            } | null;
+                            clarification: ("missing_stock" | "release_missing" | "delivery_overdue" | "review_required" | "unavailable") | null;
+                            /** @enum {string} */
+                            shippingStatus: "pending" | "label_created" | "in_transit" | "out_for_delivery" | "delivered" | "mixed" | "unavailable";
                             /** @enum {string} */
                             releaseStatus: "offer_accepted" | "released" | "unavailable" | "not_released";
                             /** @enum {string} */
@@ -169433,6 +169453,9 @@ export interface operations {
                             awaiting_delivery: number;
                             partially_delivered: number;
                             awaiting_invoice: number;
+                            clarification: number;
+                            missing_stock: number | null;
+                            deliverable: number | null;
                         };
                     };
                 };
@@ -169456,6 +169479,26 @@ export interface operations {
                             createdAt: string;
                             /** @enum {string} */
                             orderStatus: "open" | "closed" | "draft";
+                            orderValue: {
+                                amount: string;
+                                /** @enum {string} */
+                                currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                                /** @enum {string} */
+                                basis: "net";
+                            } | null;
+                            deliveryDate: string | null;
+                            /** @enum {string} */
+                            source: "offer" | "direct_sale" | "order_draft" | "replacement" | "unavailable";
+                            /** @enum {string} */
+                            availability: "reserved" | "available" | "missing_stock" | "not_applicable" | "unavailable";
+                            fulfillment: {
+                                completeLines: number;
+                                totalLines: number;
+                                partialLines: number;
+                            } | null;
+                            clarification: ("missing_stock" | "release_missing" | "delivery_overdue" | "review_required" | "unavailable") | null;
+                            /** @enum {string} */
+                            shippingStatus: "pending" | "label_created" | "in_transit" | "out_for_delivery" | "delivered" | "mixed" | "unavailable";
                             /** @enum {string} */
                             releaseStatus: "offer_accepted" | "released" | "unavailable" | "not_released";
                             /** @enum {string} */
@@ -169478,6 +169521,9 @@ export interface operations {
                             awaiting_delivery: number;
                             partially_delivered: number;
                             awaiting_invoice: number;
+                            clarification: number;
+                            missing_stock: number | null;
+                            deliverable: number | null;
                         };
                     };
                 };
@@ -170909,6 +170955,19 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        netValue?: {
+                            amount: string;
+                            /** @enum {string} */
+                            currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                            /** @enum {string} */
+                            basis: "net";
+                        };
+                        /** @enum {string} */
+                        availability?: "reserved" | "available" | "missing_stock" | "not_applicable" | "unavailable";
+                        /** @enum {string} */
+                        shippingStatus?: "pending" | "label_created" | "in_transit" | "out_for_delivery" | "delivered" | "mixed" | "unavailable";
+                        /** @enum {boolean} */
+                        stockReviewRequired?: true;
                         /** Format: uuid */
                         id: string;
                         /** @enum {string} */
@@ -171431,6 +171490,19 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        netValue?: {
+                            amount: string;
+                            /** @enum {string} */
+                            currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                            /** @enum {string} */
+                            basis: "net";
+                        };
+                        /** @enum {string} */
+                        availability?: "reserved" | "available" | "missing_stock" | "not_applicable" | "unavailable";
+                        /** @enum {string} */
+                        shippingStatus?: "pending" | "label_created" | "in_transit" | "out_for_delivery" | "delivered" | "mixed" | "unavailable";
+                        /** @enum {boolean} */
+                        stockReviewRequired?: true;
                         /** Format: uuid */
                         id: string;
                         /** @enum {string} */
@@ -180369,6 +180441,8 @@ export interface operations {
                             priority: "urgent" | "high" | "normal";
                             reference: string;
                             subject: null | string;
+                            /** @description Frozen Sales customer name for a positional stock task. */
+                            customerName?: string;
                             owner: {
                                 /** @enum {string} */
                                 team: "sales" | "warehouse" | "finance";
@@ -180384,7 +180458,14 @@ export interface operations {
                                 lineId: string;
                             } | {
                                 /** @enum {string} */
-                                kind: "offer" | "order" | "finance_invoice" | "invoice_draft";
+                                kind: "order";
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                lineId?: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "offer" | "finance_invoice" | "invoice_draft";
                                 /** Format: uuid */
                                 id: string;
                             };
@@ -180420,6 +180501,8 @@ export interface operations {
                             priority: "urgent" | "high" | "normal";
                             reference: string;
                             subject: null | string;
+                            /** @description Frozen Sales customer name for a positional stock task. */
+                            customerName?: string;
                             owner: {
                                 /** @enum {string} */
                                 team: "sales" | "warehouse" | "finance";
@@ -180435,7 +180518,14 @@ export interface operations {
                                 lineId: string;
                             } | {
                                 /** @enum {string} */
-                                kind: "offer" | "order" | "finance_invoice" | "invoice_draft";
+                                kind: "order";
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                lineId?: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "offer" | "finance_invoice" | "invoice_draft";
                                 /** Format: uuid */
                                 id: string;
                             };

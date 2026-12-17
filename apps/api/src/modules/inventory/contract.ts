@@ -55,3 +55,4 @@ export {
   postCustomerReturnInspectionReceipt,
   postCustomerReturnStockDisposition,
 } from "./customer-returns.ts";
+export { salesStockIndicators } from "./sales-stock-indicators.ts";

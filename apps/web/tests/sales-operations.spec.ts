@@ -1,4 +1,5 @@
 import { readFileSync, existsSync } from "node:fs";
+import { openPositionDetails, positionLine } from "./ap08-position-helpers";
 import { test, expect } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 test.skip(
@@ -93,6 +94,10 @@ test("accepts five, delivers and invoices three, repeats Finance handoff and exe
   await expect(
     page.getByRole("heading", { name: "Sales", exact: true }),
   ).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Sales navigation" })
+    .getByRole("link", { name: "Sales operations", exact: true })
+    .click();
   await page.getByText("Create offer", { exact: true }).click();
   const offer = page.getByRole("form", { name: "offer", exact: true });
   await offer
@@ -105,6 +110,7 @@ test("accepts five, delivers and invoices three, repeats Finance handoff and exe
   await offer
     .getByRole("combobox", { name: "Item or service", exact: true })
     .selectOption({ label: `${sku} · ${description} · Synthetic warehouse` });
+  await openPositionDetails(positionLine(offer));
   const documentLanguage = offer.getByRole("combobox", {
     name: "Document language",
     exact: true,
@@ -124,6 +130,7 @@ test("accepts five, delivers and invoices three, repeats Finance handoff and exe
   await documentLanguage.selectOption("en");
   await expect(documentName).toHaveValue(description);
   await documentLanguage.selectOption("fr");
+  await expect(documentName).toHaveValue(frenchName);
   await expect(documentDescription).toHaveValue(override);
   await offer.getByLabel("Quantity", { exact: true }).fill("5");
   await offer.getByLabel("Tax rate (%)", { exact: true }).fill("19");
@@ -133,6 +140,7 @@ test("accepts five, delivers and invoices three, repeats Finance handoff and exe
     name: "Edit offer draft",
     exact: true,
   });
+  await openPositionDetails(positionLine(revision));
   const revisedText =
     "Vente de cinq unités — Texte final approuvé par le client.";
   const revisionField = revision.getByRole("textbox", {
@@ -141,12 +149,18 @@ test("accepts five, delivers and invoices three, repeats Finance handoff and exe
   });
   await expect(revisionField).toHaveValue(override);
   await revisionField.fill(revisedText);
+  await expect(
+    revision.getByRole("combobox", {
+      name: "Customer billing address",
+      exact: true,
+    }),
+  ).toHaveValue("previous");
   await revision
     .getByRole("button", { name: "Save new offer revision", exact: true })
     .click();
-  await expect(
-    page.getByText("Superseded · fr", { exact: true }),
-  ).toBeVisible();
+  const previous = page.getByRole("article").filter({ hasText: override });
+  await expect(previous.getByText("Superseded", { exact: true })).toBeVisible();
+  await expect(previous.getByText("fr", { exact: true })).toBeVisible();
   await page
     .getByRole("article")
     .filter({ hasText: revisedText })
@@ -174,9 +188,12 @@ test("accepts five, delivers and invoices three, repeats Finance handoff and exe
   await order.getByRole("button", { name: "Record", exact: true }).click();
   await expect(
     page
-      .getByText("Ordered: 5 · Delivered: 0 · Outstanding: 5 · Reserved 5", {
-        exact: true,
-      })
+      .getByText(
+        "Ordered: 5 piece · Delivered: 0 piece · Outstanding: 5 piece · Reserved 5 piece",
+        {
+          exact: true,
+        },
+      )
       .last(),
   ).toBeVisible();
   await order
@@ -186,9 +203,12 @@ test("accepts five, delivers and invoices three, repeats Finance handoff and exe
   await order.getByRole("button", { name: "Record", exact: true }).click();
   await expect(
     page
-      .getByText("Ordered: 5 · Delivered: 3 · Outstanding: 2 · Reserved 2", {
-        exact: true,
-      })
+      .getByText(
+        "Ordered: 5 piece · Delivered: 3 piece · Outstanding: 2 piece · Reserved 2 piece",
+        {
+          exact: true,
+        },
+      )
       .last(),
   ).toBeVisible();
   const issue = page.getByRole("form", { name: "issue", exact: true }).last();
@@ -202,7 +222,7 @@ test("accepts five, delivers and invoices three, repeats Finance handoff and exe
   const response = await issued;
   expect(response.status()).toBe(200);
   const first = await response.json();
-  expect(first.finance.totalMicros).toBe("357000000");
+  expect(first.accountingStatus).toBe("pending");
   expect(first.snapshot).toMatchObject({
     contentLanguage: "fr",
     lines: [{ articleName: frenchName, salesDescription: revisedText }],
@@ -213,6 +233,40 @@ test("accepts five, delivers and invoices three, repeats Finance handoff and exe
   });
   expect(repeat.status()).toBe(200);
   expect((await repeat.json()).id).toBe(first.id);
+  // Issuance and accounting are separate native actions.
+  await page
+    .getByRole("link", { name: "Open invoice " + first.number, exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Hand off to Finance", exact: true })
+    .click();
+  const handoff = page.getByRole("dialog", {
+    name: "Hand off to Finance",
+    exact: true,
+  });
+  await handoff
+    .getByRole("combobox", { name: /^Income category for / })
+    .selectOption(fixture.categoryId);
+  const posting = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/invoices/" + first.id + "/accounting") &&
+      r.request().method() === "POST",
+  );
+  await handoff
+    .getByRole("button", { name: "Confirm Finance handoff", exact: true })
+    .click();
+  const posted = await posting;
+  expect(posted.status()).toBe(200);
+  const invoice = await posted.json();
+  expect(invoice.accountingStatus).toBe("posted");
+  expect(invoice.finance.totalMicros).toBe("357000000");
+  const repost = await page.request.post(posted.url(), {
+    data: posted.request().postDataJSON(),
+    headers,
+  });
+  expect(repost.status()).toBe(200);
+  expect((await repost.json()).invoiceId).toBe(invoice.invoiceId);
+  await page.goBack();
   const sales = await (
     await page.request.get(`/api/projects/${projectId}/finance/sales`)
   ).json();

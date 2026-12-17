@@ -12,9 +12,7 @@ import { salesQuantityValue } from "../../../../../packages/schemas/src/sales-li
 import {
   salesOrderListItem,
   salesOrderListView,
-  salesOrderSorts,
   salesOrderStatuses,
-  salesOrderWorkGroups,
 } from "../../../../../packages/schemas/src/sales-order-list.ts";
 import { SALES_READ_SCOPE } from "../../platform/mcp/scopes.ts";
 import { readOperation } from "../../platform/tasks/operation-tools.ts";
@@ -76,18 +74,39 @@ const orderListInput = z.strictObject({
   q: query,
   customerId: id.optional(),
   orderStatus: z.enum(salesOrderStatuses).optional(),
-  workGroup: z.enum(salesOrderWorkGroups).optional(),
-  sort: z.enum(salesOrderSorts).optional(),
+  workGroup: z
+    .enum(["awaiting_delivery", "partially_delivered", "awaiting_invoice"])
+    .optional(),
+  sort: z
+    .enum(["orderNumber", "customerName", "createdAt", "orderStatus"])
+    .optional(),
   direction,
   page,
   pageSize: size(orderPageSize),
 });
 const orderListRow = salesOrderListItem
-  .omit({ paymentStatus: true })
+  .pick({
+    serviceOnly: true,
+    immediateSale: true,
+    id: true,
+    createdAt: true,
+    orderStatus: true,
+    releaseStatus: true,
+    deliveryStatus: true,
+    invoiceStatus: true,
+  })
   .extend({ orderNumber: reference, customerName: label })
   .strict();
+// Keep the established MCP and Assistant surface independent of web-only
+// stock, transport, amount and clarification projections.
+const orderGroups = salesOrderListView.shape.groupCounts.pick({
+  awaiting_delivery: true,
+  partially_delivered: true,
+  awaiting_invoice: true,
+});
 const orderListOutput = salesOrderListView
   .extend({
+    groupCounts: orderGroups,
     items: z.array(orderListRow).max(orderPageSize),
     pageSize: z.int().positive().max(orderPageSize),
   })
@@ -117,20 +136,26 @@ const orderList = {
         tx,
         scope,
         { ...args, pageSize: args.pageSize ?? 20 },
-        { includePaymentStates: false },
+        { webProjection: false },
       );
       return {
         ...result,
-        items: result.items.map(
-          ({ paymentStatus: _paymentStatus, ...row }) => ({
-            ...row,
-            orderNumber: excerpt(row.orderNumber, referenceLength),
-            customerName:
-              row.customerName === null
-                ? null
-                : excerpt(row.customerName, labelLength),
-          }),
-        ),
+        groupCounts: orderGroups.parse(result.groupCounts),
+        items: result.items.map((row) => ({
+          id: row.id,
+          ...(row.serviceOnly && { serviceOnly: true }),
+          ...(row.immediateSale && { immediateSale: true as const }),
+          createdAt: row.createdAt,
+          orderStatus: row.orderStatus,
+          releaseStatus: row.releaseStatus,
+          deliveryStatus: row.deliveryStatus,
+          invoiceStatus: row.invoiceStatus,
+          orderNumber: excerpt(row.orderNumber, referenceLength),
+          customerName:
+            row.customerName === null
+              ? null
+              : excerpt(row.customerName, labelLength),
+        })),
       };
     },
   }),
@@ -384,20 +409,25 @@ const clarificationList = {
       return {
         ...result,
         items: result.items.map((row) => ({
-          ...row,
+          id: row.id,
+          kind: row.kind,
+          cause: row.cause,
+          priority: row.priority,
           reference: excerpt(row.reference, referenceLength),
           subject:
             row.subject === null ? null : excerpt(row.subject, labelLength),
           owner: {
-            ...row.owner,
+            team: row.owner.team,
             person:
               row.owner.person === null
                 ? null
                 : excerpt(row.owner.person, labelLength),
           },
+          dueOn: row.dueOn,
+          action: { kind: row.action.kind, id: row.action.id },
           ...(row.quantity && {
             quantity: {
-              ...row.quantity,
+              value: row.quantity.value,
               unit:
                 row.quantity.unit === null
                   ? null

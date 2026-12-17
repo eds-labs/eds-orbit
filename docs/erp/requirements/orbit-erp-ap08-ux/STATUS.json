@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "package": "orbit-erp-ap08-ux",
+  "baseline_sha": "b1bf1fe28a84e0dad4959a1dbc17744670ea2475",
+  "current_task": null,
+  "next_task": null,
+  "tasks": [
+    {
+      "id": "AP08-UX.01",
+      "status": "DONE",
+      "start_head": "b1bf1fe28a84e0dad4959a1dbc17744670ea2475",
+      "implementation_commit": "f459ae116615c9af0a30514e7e7d970423df8a1d",
+      "evidence_file": "evidence/AP08-UX.01.md",
+      "completed_at": "2026-12-16T13:50:45+01:00",
+      "delivery": "local",
+      "blocker": null
+    },
+    {
+      "id": "AP08-UX.02",
+      "status": "DONE",
+      "start_head": "ceba5b78479e79e1268f9213c913f42497c23fc2",
+      "implementation_commit": "a834b48b563705aa2dbebce6163c2308b6e129d3",
+      "evidence_file": "evidence/AP08-UX.02.md",
+      "completed_at": "2026-12-16T15:55:45+01:00",
+      "delivery": "local",
+      "blocker": null
+    },
+    {
+      "id": "AP08-UX.03",
+      "status": "DONE",
+      "start_head": "eb4cffaf419ac082e03afecc60bbee137e62cab6",
+      "implementation_commit": "7e2a94187cdb7fe6966aca2634d03cd1fedb613b",
+      "evidence_file": "evidence/AP08-UX.03.md",
+      "completed_at": "2026-12-16T18:51:33+01:00",
+      "delivery": "local",
+      "blocker": null
+    },
+    {
+      "id": "AP08-UX.04",
+      "status": "DONE",
+      "start_head": "f4556aab2c36ad22be18fc9bd1dc800c4a6e43bb",
+      "evidence_file": "evidence/AP08-UX.04.md",
+      "blocker": null,
+      "implementation_commit": "9c86563f94540b3eac5f2cd233e5dd2321a18706",
+      "completed_at": "2026-12-16T20:30:40+01:00",
+      "delivery": "local"
+    },
+    {
+      "id": "AP08-UX.05",
+      "status": "DONE",
+      "start_head": "b0acc717d93870bfa04d812ac0fee0726b722b23",
+      "evidence_file": "evidence/AP08-UX.05.md",
+      "blocker": null,
+      "implementation_commit": "4cb781bf0920dbdc0c9c01abd3912e37f4234d0b",
+      "completed_at": "2026-12-17T08:36:13+01:00",
+      "delivery": "local"
+    },
+    {
+      "id": "AP08-UX.06",
+      "status": "DONE",
+      "start_head": "9090e1f60c7cc1fd35887f6d30e610b38b280723",
+      "evidence_file": "evidence/AP08-UX.06.md",
+      "blocker": null,
+      "implementation_commit": "fe6ae6fd159ee92a47beb34a4589f5d5eaed1995",
+      "completed_at": "2026-12-17T12:05:35+01:00",
+      "delivery": "local"
+    },
+    {
+      "id": "AP08-UX.07",
+      "status": "DONE",
+      "start_head": "18fda6b1c6c0658c603b7b46fc15990aa0ad10f0",
+      "evidence_file": "evidence/AP08-UX.07.md",
+      "blocker": null,
+      "implementation_commit": "722ce80a625c732a84254bd7abfdd4e33f68cac5",
+      "completed_at": "2026-12-17T12:50:52+01:00",
+      "delivery": "local"
+    },
+    {
+      "id": "AP08-UX.08",
+      "status": "DONE",
+      "start_head": "272a3b05e92f7853f96503ccc5cf4f0ceb10b7d4",
+      "evidence_file": "evidence/AP08-UX.08.md",
+      "blocker": null,
+      "implementation_commit": "294d4cff8c96f895a09289dc8fcacaae0535c95a",
+      "completed_at": "2026-12-17T13:33:34+01:00",
+      "delivery": "local"
+    },
+    {
+      "id": "AP08-UX.09",
+      "status": "DONE",
+      "start_head": "2e453527df27d7a1aea517e7aff013e212716590",
+      "evidence_file": "evidence/AP08-UX.09.md",
+      "blocker": null,
+      "implementation_commit": "658377c9efbb78acc0fa62bbe770ee9cf963fa02",
+      "completed_at": "2026-12-17T14:06:18+01:00",
+      "delivery": "local"
+    }
+  ]
+}

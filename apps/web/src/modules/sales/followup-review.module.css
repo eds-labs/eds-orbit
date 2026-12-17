@@ -1,0 +1,134 @@
+.review {
+  display: grid;
+  min-inline-size: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.summary {
+  display: grid;
+  gap: var(--space-2, 8px);
+  min-inline-size: 0;
+  padding: var(--space-3, 12px);
+}
+
+.details {
+  min-inline-size: 0;
+  border-block-start: 1px solid var(--border);
+}
+
+.details > summary {
+  min-block-size: 44px;
+  padding: 12px var(--space-3, 12px);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.details > summary:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+
+.content {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--space-3, 12px);
+  padding: 0 var(--space-3, 12px) var(--space-3, 12px);
+}
+
+.metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 20px;
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.metrics > div {
+  min-inline-size: 0;
+}
+
+.metrics dt {
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+}
+
+.metrics dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.positions th,
+.positions td {
+  padding: 8px;
+}
+
+.positions th[scope="row"] {
+  white-space: normal;
+}
+
+.positions td {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.cellLabel {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .positions,
+  .positions tbody {
+    display: block;
+  }
+
+  .positions thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .positions tbody > tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+    padding: 10px 0;
+    border-block-end: 1px solid var(--border);
+  }
+
+  .positions tbody > tr:last-child {
+    border-block-end: 0;
+  }
+
+  .positions th[scope="row"] {
+    grid-column: 1 / -1;
+    color: var(--foreground);
+    font-size: 0.875rem;
+  }
+
+  .positions th[scope="row"],
+  .positions td {
+    min-inline-size: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .positions td {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .cellLabel {
+    display: block;
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+  }
+}
