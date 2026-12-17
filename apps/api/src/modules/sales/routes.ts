@@ -111,11 +111,28 @@ import {
   readOrderProcurementOptions,
 } from "./procurement.ts";
 import { offerPhaseConfirmation } from "./offer-lifecycle.ts";
-import { offerContextView } from "../../../../../packages/schemas/src/sales-offer-context.ts";
+import {
+  offerContextView,
+  salesContextQuery,
+} from "../../../../../packages/schemas/src/sales-offer-context.ts";
+import {
+  salesArticleReferenceQuery,
+  salesArticleReferenceView,
+  salesArticleSearchQuery,
+  salesArticleSearchView,
+  salesCustomerSearchQuery,
+  salesCustomerSearchView,
+  salesOverviewQuery,
+} from "../../../../../packages/schemas/src/sales-draft-search.ts";
+import {
+  saleArticleReferences,
+  searchSaleArticles,
+} from "../inventory/contract.ts";
 import {
   offerCustomerDirectory,
   offerCustomerPartnerId,
   offerCustomerQuery,
+  searchOfferCustomers,
 } from "./offer-customer.ts";
 import { offerRelationSuggestionsView } from "../../../../../packages/schemas/src/inventory-relations.ts";
 import {
@@ -308,10 +325,27 @@ import {
   salesOfferDetailView,
 } from "./offer-workspace.ts";
 export const routes: RoutesContribution = ({ app, auth }) => {
+  const salesContract = (contract: z.ZodType, io: "input" | "output") => {
+    const { $schema: _document, ...schema } = z.toJSONSchema(contract, {
+      target: "draft-7",
+      io,
+    });
+    return schema;
+  };
   const b = "/api/projects/:projectId/finance";
   const id = (p: { id?: string }) => z.uuid().parse(p.id);
-  app.get(b + "/sales", (req) =>
-    inFinance(auth, req, FINANCE_READ, sales.salesOverview),
+  app.get(
+    b + "/sales",
+    {
+      schema: { querystring: salesContract(salesOverviewQuery, "input") },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req) => inFinance(auth, req, FINANCE_READ, (tx, s) => {
+      const { includeCatalog } = salesOverviewQuery.parse(req.query);
+      return includeCatalog === "true"
+        ? sales.salesOverview(tx, s)
+        : sales.salesOverviewDocuments(tx, s);
+    }),
   );
   const { $schema: _ordersQueryDraft, ...ordersQuery } = z.toJSONSchema(
     salesOrderListQuery,
@@ -607,6 +641,81 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     },
   );
 
+  app.get(
+    b + "/sales/line-catalog/search",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        querystring: salesContract(salesArticleSearchQuery, "input"),
+        response: { 200: salesContract(salesArticleSearchView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s) => {
+        const query = salesArticleSearchQuery.parse(req.query);
+        return sales.readSalesInventory(
+          tx,
+          s,
+          () => searchSaleArticles(tx, s, query),
+          {
+            items: [],
+            page: query.page,
+            hasMore: false,
+          },
+        );
+      });
+    },
+  );
+  app.get(
+    b + "/sales/line-catalog/references",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        querystring: salesContract(salesArticleReferenceQuery, "input"),
+        response: { 200: salesContract(salesArticleReferenceView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s) => {
+        const query = salesArticleReferenceQuery.parse(req.query);
+        return sales.readSalesInventory(
+          tx,
+          s,
+          () => saleArticleReferences(tx, s, query),
+          {
+            items: [],
+            stockArticles: [],
+            nonstockArticles: [],
+            setArticles: [],
+            page: query.page,
+            hasMore: false,
+          },
+        );
+      });
+    },
+  );
+  app.get(
+    b + "/sales/customer-search",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        querystring: salesContract(salesCustomerSearchQuery, "input"),
+        response: { 200: salesContract(salesCustomerSearchView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s) =>
+        searchOfferCustomers(tx, s, salesCustomerSearchQuery.parse(req.query)),
+      );
+    },
+  );
+
   const { $schema: _lineTotalsInput, ...lineTotalsInput } = z.toJSONSchema(
     salesLineTotalsInput,
     { target: "draft-7", io: "input" },
@@ -744,13 +853,6 @@ export const routes: RoutesContribution = ({ app, auth }) => {
   );
 
   const revisionPath = b + "/sales/orders/:id/revisions";
-  const salesContract = (contract: z.ZodType, io: "input" | "output") => {
-    const { $schema: _document, ...schema } = z.toJSONSchema(contract, {
-      target: "draft-7",
-      io,
-    });
-    return schema;
-  };
   const processSettingsPath = b + "/sales/process-profiles";
   app.get(processSettingsPath, {
     config: { openApiResponse: "declared" },
@@ -1823,19 +1925,30 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     b + "/sales/context",
     {
       config: { openApiResponse: "declared" },
-      schema: { response: { 200: contextView } },
+      schema: {
+        querystring: salesContract(salesContextQuery, "input"),
+        response: { 200: contextView },
+      },
+      validatorCompiler: () => (value) => ({ value }),
     },
     (req, reply) => {
       reply.header("Cache-Control", "private, no-store");
-      return inFinance(auth, req, FINANCE_READ, async (tx, s) => ({
-        companies: await companyDirectory(tx, s),
-        customers: await offerCustomerDirectory(tx, s),
-        categories: await accountingReferenceOptions(tx, s),
-        settings: {
-          currencies: Object.keys(CURRENCY_DECIMALS),
-          currencyDecimals: CURRENCY_DECIMALS,
-        },
-      }));
+      return inFinance(auth, req, FINANCE_READ, async (tx, s) => {
+        const { includeDirectory } = salesContextQuery.parse(req.query);
+        return {
+          companies:
+            includeDirectory === "true" ? await companyDirectory(tx, s) : [],
+          customers:
+            includeDirectory === "true"
+              ? await offerCustomerDirectory(tx, s)
+              : [],
+          categories: await accountingReferenceOptions(tx, s),
+          settings: {
+            currencies: Object.keys(CURRENCY_DECIMALS),
+            currencyDecimals: CURRENCY_DECIMALS,
+          },
+        };
+      });
     },
   );
 };

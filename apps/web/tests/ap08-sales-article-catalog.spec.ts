@@ -1,3 +1,4 @@
+import { chooseSalesCustomer } from "./ap08-search-helpers";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import type { BomView } from "../../../packages/schemas/src/inventory-bundles";
@@ -149,37 +150,39 @@ test("saves and reopens master article references in orders and offers regardles
   });
 
   const expected = [
-    { article: unassigned, type: "article" },
-    { article: empty, type: "article" },
-    { article: available, type: "article" },
-    { article: service, type: "article" },
-    { article: set, type: "bundle" },
+    { article: unassigned, type: "article", code: "UNASSIGNED" },
+    { article: empty, type: "article", code: "ZERO" },
+    { article: available, type: "article", code: "AVAILABLE" },
+    { article: service, type: "article", code: "SERVICE" },
+    { article: set, type: "bundle", code: "SET" },
   ];
   async function fillLines(editor: Locator, isOffer: boolean) {
-    for (const [index, { article, type }] of expected.entries()) {
+    for (const [index, { article, type, code }] of expected.entries()) {
       if (index > 0)
         await editor
           .getByRole("button", { name: "Add line", exact: true })
           .click();
       const line = positionLine(editor, index + 1);
+      if (index > 0) {
+        const description = isOffer ? "Service / description" : "Description";
+        await expect(
+          line.getByLabel(description, { exact: true }),
+        ).toBeFocused();
+      }
       const picker = itemPicker(editor, index + 1);
       const value = `${type}:${article.id}`;
+      const sku = `UX10-${code}-${suffix}`;
+      if (index === 0) await picker.press("F2");
+      await picker.fill(sku);
+      const option = page.locator(`[role="option"][data-choice-id="${value}"]`);
+      await expect(option).toBeVisible();
       if (index === 0) {
-        await picker.press("F2");
-        const search = line.getByRole("searchbox", {
-          name: "Search items",
-          exact: true,
-        });
-        await search.fill(`UX10-UNASSIGNED-${suffix}`);
-        await expect(picker.locator(`[value="${value}"]`)).toHaveCount(1);
-        await search.press("Enter");
+        await picker.press("ArrowDown");
+        await picker.press("Enter");
       } else {
-        await picker.selectOption(value);
+        await option.click();
       }
-      await expect(picker).toHaveValue(value);
-      await expect(
-        picker.locator(`[value="article:${blocked.id}"]`),
-      ).toHaveCount(0);
+      await expect(picker).toHaveValue(new RegExp(sku));
       if (isOffer) {
         await expect(
           line.getByLabel("Item name on document", { exact: true }),
@@ -198,9 +201,10 @@ test("saves and reopens master article references in orders and offers regardles
   await page.goto(`${root}/orders`);
   await page.getByRole("link", { name: "New order", exact: true }).click();
   const order = page.getByTestId("sales-order-draft");
-  await order
-    .getByRole("combobox", { name: "Customer", exact: true })
-    .selectOption(customerId);
+  await chooseSalesCustomer(
+    order.getByRole("combobox", { name: "Customer", exact: true }),
+    customerId,
+  );
   for (const [label, value] of Object.entries({
     Street: "Synthetic acceptance street",
     "Postal code": "10115",
@@ -210,6 +214,14 @@ test("saves and reopens master article references in orders and offers regardles
     await order.getByLabel(label, { exact: true }).fill(value);
   }
   await orderLines(page);
+  const blockedPicker = itemPicker(order, 1);
+  await blockedPicker.fill(`UX10-BLOCKED-${suffix}`);
+  await expect(
+    order.getByText("No matching items.", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.locator(`[role="option"][data-choice-id="article:${blocked.id}"]`),
+  ).toHaveCount(0);
   await fillLines(order, false);
   if (process.env.E2E_AP08_CATALOG_SCREENSHOTS === "1") {
     await itemPicker(order, 1).press("F2");
@@ -234,9 +246,9 @@ test("saves and reopens master article references in orders and offers regardles
   ).toBe(true);
   await page.goto(`${root}/record?kind=order&mode=edit&id=${saved.id}`);
   await orderLines(page);
-  for (const [index, { article, type }] of expected.entries()) {
+  for (const [index, { code }] of expected.entries()) {
     await expect(itemPicker(order, index + 1)).toHaveValue(
-      `${type}:${article.id}`,
+      new RegExp(`UX10-${code}-${suffix}`),
     );
   }
 
@@ -244,9 +256,10 @@ test("saves and reopens master article references in orders and offers regardles
   await page.getByText("Create offer", { exact: true }).press("Enter");
   const offer = page.getByRole("form", { name: "offer", exact: true });
   const recipient = `AP08 Stock Catalog ${suffix}`;
-  await offer
-    .getByRole("combobox", { name: "Customer", exact: true })
-    .selectOption(`customer:${customerId}`);
+  await chooseSalesCustomer(
+    offer.getByRole("combobox", { name: "Customer", exact: true }),
+    `customer:${customerId}`,
+  );
   await offer.getByLabel("Recipient name", { exact: true }).fill(recipient);
   await offer
     .getByLabel("Billing address", { exact: true })
@@ -279,9 +292,9 @@ test("saves and reopens master article references in orders and offers regardles
     name: "Edit offer draft",
     exact: true,
   });
-  for (const [index, { article, type }] of expected.entries()) {
+  for (const [index, { code }] of expected.entries()) {
     await expect(itemPicker(revision, index + 1)).toHaveValue(
-      `${type}:${article.id}`,
+      new RegExp(`UX10-${code}-${suffix}`),
     );
   }
   if (process.env.E2E_AP08_CATALOG_SCREENSHOTS === "1") {
@@ -306,25 +319,22 @@ for (const kind of ["order", "offer"] as const) {
     const { promise: waitForFailure, resolve: failCatalog } =
       Promise.withResolvers<void>();
     let retrying = false;
-    await page.route(`**${base}/line-catalog`, async (route) => {
-      if (!retrying) {
-        await waitForFailure;
-        await route.fulfill({
-          status: 500,
-          json: { error: { code: "REQUEST_FAILED" } },
-        });
-        return;
-      }
-      await route.fulfill({
-        json: {
-          availability: "ready",
-          items: [],
-          stockArticles: [],
-          nonstockArticles: [],
-          setArticles: [],
-        },
-      });
-    });
+    await page.route(
+      (url) =>
+        url.pathname === `${base}/line-catalog/search` &&
+        url.searchParams.get("q") === "missing",
+      async (route) => {
+        if (!retrying) {
+          await waitForFailure;
+          await route.fulfill({
+            status: 500,
+            json: { error: { code: "REQUEST_FAILED" } },
+          });
+          return;
+        }
+        await route.fallback();
+      },
+    );
     await signIn(page);
     let editor: Locator;
     if (kind === "order") {
@@ -338,27 +348,20 @@ for (const kind of ["order", "offer"] as const) {
       editor = page.getByRole("form", { name: "offer", exact: true });
     }
     const picker = itemPicker(editor, 1);
-    const loading = editor.getByText("Loading item catalog…", { exact: true });
-    const noMatches = editor.getByText("No matching items.", { exact: true });
-    await expect(loading).toBeVisible();
+    const line = positionLine(editor);
+    const loading = line.getByText("Searching…", { exact: true });
+    const noMatches = line.getByText("No matching items.", { exact: true });
     await picker.press("F2");
-    const search = editor.getByRole("searchbox", {
-      name: "Search items",
-      exact: true,
-    });
-    await search.fill("missing");
+    await picker.fill("missing");
+    await expect(loading).toBeVisible();
     await expect(noMatches).toHaveCount(0);
     failCatalog();
-    await expect(editor.getByRole("alert")).toContainText(
-      "Could not load the item catalog.",
-    );
+    await expect(
+      line.getByText("Could not load search results.", { exact: true }),
+    ).toBeVisible();
     await expect(noMatches).toHaveCount(0);
     retrying = true;
-    await editor.getByRole("button", { name: "Retry", exact: true }).click();
+    await line.getByRole("button", { name: "Retry", exact: true }).click();
     await expect(noMatches).toBeVisible();
-    await search.fill("");
-    await expect(
-      editor.getByText("No saleable items are available."),
-    ).toBeVisible();
   });
 }

@@ -104,6 +104,36 @@ const scopeOf = ({ workspaceId, projectId }: Scope) => ({
   workspaceId,
   projectId,
 });
+export async function salesUnitsByArticle(
+  tx: DbTx,
+  scope: Scope,
+  articleIds: readonly string[],
+) {
+  if (!articleIds.length) return new Map<string, []>();
+  const unitRows = await tx.inventoryArticleUnit.findMany({
+    where: {
+      ...scopeOf(scope),
+      articleId: { in: [...articleIds] },
+      roles: { has: "sale" },
+    },
+    orderBy: { unitCode: "asc" },
+    select: {
+      articleId: true,
+      unitCode: true,
+      roles: true,
+      numerator: true,
+      denominator: true,
+    },
+  });
+  const unitsByArticle = new Map<string, typeof unitRows>();
+  for (const row of unitRows) {
+    const rows = unitsByArticle.get(row.articleId) ?? [];
+    rows.push(row);
+    unitsByArticle.set(row.articleId, rows);
+  }
+  return unitsByArticle;
+}
+
 const invalid = (code = "INVENTORY_UNIT_INVALID", status = 400): never => {
   throw new DomainError(code, status);
 };

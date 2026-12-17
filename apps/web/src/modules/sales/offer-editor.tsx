@@ -20,10 +20,7 @@ import { ActionForm, formText as t } from "@/platform/ui/action-form";
 import { languageName } from "@/platform/project-settings/catalog";
 import type { Localize, SuggestedSelection } from "./offer-suggestions";
 import { OfferPosition } from "./offer-line-editor";
-import {
-  SalesPositionEditor,
-  useSalesLineCatalog,
-} from "./sales-position-editor";
+import { SalesPositionEditor } from "./sales-position-editor";
 import {
   SalesPositionQuantityError,
   SalesPositionTotals,
@@ -58,14 +55,16 @@ import {
   type DeliveryFieldDraft,
 } from "./delivery-details";
 import { DocumentAddressPicker } from "./document-address-fields";
-import { ContextualCustomerCreate } from "./contextual-customer-create";
+import {
+  SalesCustomerPicker,
+  useSalesCustomerLookup,
+  type SalesCustomerChoice,
+} from "./sales-customer-picker";
 import { useSalesWork, useWorkDraft } from "./work-tabs";
 import {
-  catalogChoices,
   manual,
   MAX_OFFER_LINES,
   operationKey,
-  offerCustomerChoices,
   offerPositionTerms,
   positionQuoteReference,
   restoreLine,
@@ -137,18 +136,18 @@ function OfferEditorForm({
   discard,
 }: OfferEditorProps & { workKey: string; discard: () => void }) {
   const { locale, project } = useWorkspace();
-  const catalog = useSalesLineCatalog(readOnly ? null : base);
   const work = useSalesWork();
   const { features } = useShell();
   const pathname = usePathname();
   const search = useSearchParams().toString();
   const owner = useRef<HTMLDivElement>(null);
-  const customerControl = useRef<HTMLSelectElement>(null);
+  const customerControl = useRef<HTMLInputElement>(null);
   const registered = useRef(false);
   const continueAfterSave = useRef<{
     resolve: (saved: boolean) => void;
     purpose?: "in-place";
   } | null>(null);
+  const [customerMissing, setCustomerMissing] = useState(false);
   const [dirty, setDirty] = useWorkDraft(workKey, "dirty", false);
   const [saving, setSaving] = useWorkDraft(workKey, "saving", false);
   const [conflicted, setConflicted] = useWorkDraft(
@@ -272,34 +271,23 @@ function OfferEditorForm({
     offer?.validThrough?.slice(0, 10) ?? "",
   );
 
-  const [recentCustomers, setRecentCustomers] = useWorkDraft<
-    OfferContext["customers"]
-  >(workKey, "recentCustomers", []);
-  const availableCustomers = context && {
-    ...context,
-    customers: [
-      ...context.customers,
-      ...recentCustomers.filter(
-        (customer) =>
-          !context.customers.some(
-            (known) => known.customerId === customer.customerId,
-          ),
-      ),
-    ],
-  };
-  const choices = offerCustomerChoices(availableCustomers);
-  const nameCount = new Map<string, number>();
-  for (const { name } of choices)
-    nameCount.set(name, (nameCount.get(name) ?? 0) + 1);
-  const [pickedCustomer, setPickedCustomer] = useWorkDraft(
-    workKey,
-    "customer",
-    initialCustomerId ? `customer:${initialCustomerId}` : "",
+  const [pickedCustomer, setPickedCustomer] = useWorkDraft<
+    SalesCustomerChoice | null | undefined
+  >(workKey, "customerSelection", undefined);
+  const initialCustomer = useSalesCustomerLookup(
+    !offer && pickedCustomer === undefined ? base : null,
+    initialCustomerId,
   );
-  const chosen = pickedCustomer
-    ? choices.find(({ key }) => key === pickedCustomer)
-    : choices[0];
-  const reference = offer ? { companyId: offer.companyId } : chosen?.reference;
+  const chosen =
+    pickedCustomer === undefined ? initialCustomer.customer : pickedCustomer;
+  const reference: { companyId: string } | { customerId: string } | undefined =
+    offer
+      ? { companyId: offer.companyId }
+      : chosen?.customerId
+        ? { customerId: chosen.customerId }
+        : chosen?.companyId
+          ? { companyId: chosen.companyId }
+          : undefined;
   const referenceQuery = reference
     ? new URLSearchParams(reference).toString()
     : "";
@@ -414,19 +402,6 @@ function OfferEditorForm({
     "paymentTerm",
     start?.paymentConditions?.term?.id ?? "",
   );
-  const articleChoices = catalogChoices(catalog.catalog, L);
-  for (const { suggestion } of lines) {
-    if (
-      suggestion &&
-      !articleChoices.some(({ value }) => value === suggestion.source)
-    ) {
-      articleChoices.push({
-        value: suggestion.source,
-        label: suggestion.label,
-        unit: suggestion.unit,
-      });
-    }
-  }
   const ctx = {
     base,
     language,
@@ -434,12 +409,7 @@ function OfferEditorForm({
     decimals: context?.settings.currencyDecimals[currency],
     locale,
     L,
-    choices: articleChoices,
-    locations: [
-      ...new Set(catalog.catalog?.items.map(({ location }) => location)),
-    ],
-    refreshCatalog: catalog.refresh,
-    catalogReady: catalog.status === "ready",
+    articleSearch: !stale,
     categories:
       context?.categories.filter(({ kind }) => kind === "income") ?? [],
   };
@@ -459,10 +429,7 @@ function OfferEditorForm({
         ...terms,
         ...positionQuoteReference({
           ...line,
-          unit:
-            line.unit ||
-            line.suggestion?.unit ||
-            articleChoices.find(({ value }) => value === line.source)?.unit,
+          unit: line.unit || line.suggestion?.unit,
         }),
       }
     );
@@ -540,8 +507,11 @@ function OfferEditorForm({
         });
         let committed = false;
         try {
-          if (!reference)
+          if (!reference) {
+            setCustomerMissing(true);
+            requestAnimationFrame(() => customerControl.current?.focus());
             throw new Error(L("Wähle einen Kunden.", "Choose a customer."));
+          }
           if (customerArchived)
             throw new Error(
               L(
@@ -763,49 +733,22 @@ function OfferEditorForm({
           </div>
         )}
         {!offer && (
-          <div className="flex min-w-0 flex-wrap items-end gap-2">
-            <label className="grid flex-1 min-w-0 gap-1">
-              {L("Kunde", "Customer")}
-              <select
-                className="input"
-                required
-                ref={customerControl}
-                value={chosen?.key ?? ""}
-                onChange={(event) =>
-                  setPickedCustomer(event.currentTarget.value)
-                }
-              >
-                {!chosen && (
-                  <option value="">
-                    {choices.length
-                      ? L("Kunde auswählen", "Choose customer")
-                      : L("Keine Kunden verfügbar", "No customers available")}
-                  </option>
-                )}
-                {choices.map(({ key, name, number }) => (
-                  <option value={key} key={key}>
-                    {(nameCount.get(name) ?? 0) > 1
-                      ? `${name} · ${number ?? L("Kundenakte", "Client record")}`
-                      : name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <ContextualCustomerCreate
-              selectionRef={customerControl}
-              disabled={saving}
-              onSelected={(customer) => {
-                setRecentCustomers((current) => [
-                  ...current.filter(
-                    ({ customerId }) => customerId !== customer.customerId,
-                  ),
-                  customer,
-                ]);
-                setPickedCustomer(`customer:${customer.customerId}`);
-                setDirty(true);
-              }}
-            />
-          </div>
+          <SalesCustomerPicker
+            base={base}
+            id="sales-offer-customer"
+            inputRef={customerControl}
+            label={L("Kunde", "Customer")}
+            selected={chosen ?? undefined}
+            includeCompanies
+            disabled={saving}
+            invalid={customerMissing && !chosen}
+            onSelect={(customer) => {
+              setCustomerMissing(false);
+              setPickedCustomer(customer);
+              setDirty(true);
+            }}
+            L={L}
+          />
         )}
         {customerArchived && (
           <Alert kind="warning">
@@ -1109,8 +1052,7 @@ function OfferEditorForm({
                   rowId={(line) => line.id}
                   limit={MAX_OFFER_LINES}
                   L={L}
-                  catalog={catalog}
-                  disabled={saving}
+                  disabled={saving || stale}
                   onAdd={() => {
                     const next = manual(crypto.randomUUID());
                     setLines((current) => [...current, next]);
@@ -1155,7 +1097,7 @@ function OfferEditorForm({
                       unitSnapshot={
                         calculation.quote?.lines[index]?.unitSnapshot
                       }
-                      disabled={saving}
+                      disabled={saving || stale}
                       ctx={ctx}
                       edit={(next) =>
                         setLines((current) =>

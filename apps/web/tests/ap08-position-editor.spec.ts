@@ -1,3 +1,4 @@
+import { chooseSalesCustomer } from "./ap08-search-helpers";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import type { SalesOrderDraftView } from "../../../packages/schemas/src/sales-order-draft";
@@ -74,9 +75,13 @@ test("records a telephone order using the keyboard and saves exact totals and va
     name: "Customer",
     exact: true,
   });
-  await expect(customer.locator(`[value="${customerId}"]`)).toBeAttached();
   await customer.pressSequentially("AP08 Position");
-  await expect(customer).toHaveValue(customerId);
+  await expect(
+    page.locator(`[role="option"][data-choice-id="customer:${customerId}"]`),
+  ).toBeVisible();
+  await customer.press("ArrowDown");
+  await customer.press("Enter");
+  await expect(customer).toHaveValue(/AP08 Position Customer/);
   for (const [label, value] of [
     ["Street", "Keyboard Plaza"],
     ["Postal code", "10115"],
@@ -91,29 +96,32 @@ test("records a telephone order using the keyboard and saves exact totals and va
     .press("Enter");
   const first = rows(page).nth(0);
   const description = first.getByLabel("Description", { exact: true });
-  const search = first.getByRole("searchbox", { name: "Search items" });
+  const search = first.getByRole("combobox", { name: "Item or service" });
   await description.press("F2");
-  await expect(search).toBeVisible();
   await expect(search).toBeFocused();
-  await search.pressSequentially("Blue grid");
-  await expect(search).toHaveValue("Blue grid");
-  // The searchable editor mounts before the project catalog has loaded.
+  await search.pressSequentially("AP08-GRID");
   await expect(
-    first.getByRole("option", { name: /Blue grid kit/ }),
-  ).toBeAttached();
+    page.getByRole("option", { name: /AP08-GRID · Synthetic grid kit/ }),
+  ).toBeVisible();
+  await search.press("ArrowDown");
   await search.press("Enter");
-  await expect(
-    first.getByRole("combobox", { name: "Item or service" }),
-  ).toHaveValue(`stock:${itemId}`);
-  const picker = first.getByRole("combobox", { name: "Item or service" });
-  const alternate = picker.getByRole("option", { name: /Red grid kit/ });
-  await expect(alternate).toBeAttached();
-  const alternateId = await alternate.getAttribute("value");
-  expect(alternateId).not.toBe(`stock:${itemId}`);
-  await picker.selectOption(alternateId!);
-  await expect(picker.locator("option:checked")).toContainText("Red grid kit");
-  await picker.selectOption(`stock:${itemId}`);
-  await expect(picker.locator("option:checked")).toContainText("Blue grid kit");
+  await expect(search).toHaveValue(/AP08-GRID · Synthetic grid kit/);
+  await openPositionDetails(first);
+  await first
+    .getByRole("button", { name: "Choose stock position", exact: true })
+    .click();
+  const positions = first.getByRole("combobox", {
+    name: "Stock position",
+    exact: true,
+  });
+  const hamburg = positions.getByRole("option", {
+    name: /AP08 Hamburg · Available: 0/,
+  });
+  await expect(hamburg).toHaveCount(1);
+  await positions.selectOption((await hamburg.getAttribute("value"))!);
+  await expect(search).toHaveValue(/Red grid kit/);
+  await positions.selectOption(`stock:${itemId}`);
+  await expect(search).toHaveValue(/Blue grid kit/);
   await expect(first.getByLabel("Unit", { exact: true })).toHaveValue("piece");
   const quantity = first.getByLabel("Quantity", { exact: true });
   const price = first.getByLabel("Net unit price", { exact: true });
@@ -270,7 +278,7 @@ test("records a telephone order using the keyboard and saves exact totals and va
 test("uses the same position terms in an offer and its next revision", async ({
   page,
 }) => {
-  const { base } = fixture();
+  const { base, customerId } = fixture();
   await signIn(page);
   const form = await openOffer(page);
   if (mode !== "studio") {
@@ -279,9 +287,10 @@ test("uses the same position terms in an offer and its next revision", async ({
     ).toHaveCount(0);
   }
   const recipient = `Synthetic Offer ${randomUUID().slice(0, 8)}`;
-  await form
-    .getByRole("combobox", { name: "Customer", exact: true })
-    .selectOption({ label: "AP08 Position Customer" });
+  await chooseSalesCustomer(
+    form.getByRole("combobox", { name: "Customer", exact: true }),
+    customerId,
+  );
   await form.getByLabel("Recipient name", { exact: true }).fill(recipient);
   await form
     .getByLabel("Billing address", { exact: true })

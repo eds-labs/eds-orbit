@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08-UX.11",
+  "module": "sales",
+  "flags": ["ORBIT_STUDIO_SALES_WORKSPACES", "ORBIT_STUDIO_PROFILES"],
+  "runtime": { "read": "sales.read", "write": "sales.write", "preview": "synthetic" },
+  "views": [
+    {
+      "viewKey": "sales.order.detail",
+      "modes": ["create", "edit"],
+      "fields": ["sales.order.customerId"],
+      "components": ["sales.order.line-editor"]
+    },
+    {
+      "viewKey": "sales.order.quick",
+      "modes": ["edit"],
+      "fields": ["sales.order.customerId"],
+      "components": ["sales.order.line-editor"]
+    },
+    {
+      "viewKey": "sales.offer.detail",
+      "modes": ["create", "edit"],
+      "components": ["sales.offer.line-editor"]
+    },
+    {
+      "viewKey": "sales.offer.quick",
+      "modes": ["edit"],
+      "components": ["sales.offer.line-editor"]
+    }
+  ],
+  "exceptions": [
+    {
+      "id": "offerRecipientSelection",
+      "status": "native",
+      "reason": "The create form owns the recipient and its contextual creation action outside configurable sections. Existing offers retain the revision's recipient reference."
+    },
+    {
+      "id": "articleSearchAndLocation",
+      "status": "native",
+      "reason": "Both registered line editors own article lookup, optional physical location and manual lines within the commercial draft. Studio neither stores the query nor grants access to the master data."
+    },
+    {
+      "id": "documentActions",
+      "status": "native",
+      "reason": "The document editor retains validation, save, cancel and lifecycle actions."
+    }
+  ],
+  "layoutVersions": "Existing published layouts, field and component IDs and the profile resolver retain their contracts.",
+  "evidence": [
+    "packages/studio/src/sales-document-editor.test.ts",
+    "apps/web/tests/ap08-ux11-search.spec.ts",
+    "apps/web/tests/ap08-studio-layout-guard.spec.ts"
+  ]
+}

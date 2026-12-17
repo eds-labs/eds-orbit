@@ -1,3 +1,4 @@
+import { chooseSalesCustomer } from "./ap08-search-helpers";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { expect, test, type Page } from "./fixtures";
@@ -75,7 +76,7 @@ test("resumes the native offer header and positions after switching to an order 
   const price = line.getByLabel("Net unit price", { exact: true });
   const row = form.locator("[data-position-row]").first();
 
-  await customer.selectOption(`customer:${customerId}`);
+  await chooseSalesCustomer(customer, `customer:${customerId}`);
   await currency.selectOption("CHF");
   await deliveryTerms.selectOption("custom");
   await termsText.fill("Deliver to the rear entrance");
@@ -94,7 +95,7 @@ test("resumes the native offer header and positions after switching to an order 
     .press("Enter");
 
   await expect(page).toHaveURL(offerUrl);
-  await expect(customer).toHaveValue(`customer:${customerId}`);
+  await expect(customer).toHaveValue(/AP08 Position Customer/);
   await expect(currency).toHaveValue("CHF");
   await expect(deliveryTerms).toHaveValue("custom");
   await expect(termsText).toHaveValue("Deliver to the rear entrance");

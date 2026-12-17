@@ -2391,13 +2391,15 @@ export async function issuedView(tx: DbTx, s: Scope, id: string) {
         : "pending",
   };
 }
-export async function offerLineCatalog(tx: DbTx, s: Scope) {
+export async function readSalesInventory<T>(
+  tx: DbTx,
+  s: Scope,
+  read: () => Promise<T>,
+  empty: T,
+) {
   await requireModule(tx, s);
   try {
-    return {
-      availability: "ready" as const,
-      ...(await salesOfferCatalog(tx, s)),
-    };
+    return { ...(await read()), availability: "ready" as const };
   } catch (error) {
     if (
       !(error instanceof DomainError) ||
@@ -2406,21 +2408,31 @@ export async function offerLineCatalog(tx: DbTx, s: Scope) {
     )
       throw error;
     return {
+      ...empty,
       availability:
         error.status === 403 || error.code === "MODULE_NOT_AVAILABLE"
           ? ("forbidden" as const)
           : ("unavailable" as const),
-      items: [],
-      stockArticles: [],
-      nonstockArticles: [],
-      setArticles: [],
     };
   }
 }
 
+export function offerLineCatalog(tx: DbTx, s: Scope) {
+  return readSalesInventory(tx, s, () => salesOfferCatalog(tx, s), {
+    items: [],
+    stockArticles: [],
+    nonstockArticles: [],
+    setArticles: [],
+  });
+}
+
 export async function salesOverview(tx: DbTx, s: Scope) {
-  const where = offerScope(s);
   const catalog = await offerLineCatalog(tx, s);
+  return { ...catalog, ...(await salesOverviewDocuments(tx, s)) };
+}
+
+export async function salesOverviewDocuments(tx: DbTx, s: Scope) {
+  const where = offerScope(s);
   const offers = await tx.financeSaleOffer.findMany({
     where,
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
@@ -2442,7 +2454,6 @@ export async function salesOverview(tx: DbTx, s: Scope) {
   );
   const asOf = new Date();
   return {
-    ...catalog,
     contentLanguages: await offerContentLanguages(tx, s),
     offers: offers.map((offer) => {
       const current = revisions.get(offer.externalKey) === offer.revision;

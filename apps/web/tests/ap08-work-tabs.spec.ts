@@ -1,3 +1,4 @@
+import { chooseSalesCustomer } from "./ap08-search-helpers";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import type { SalesOrderDraftView } from "../../../packages/schemas/src/sales-order-draft";
@@ -50,9 +51,10 @@ async function newOrder(page: Page) {
 }
 
 async function fillOrder(page: Page, description: string, street: string) {
-  await draft(page)
-    .getByRole("combobox", { name: "Customer", exact: true })
-    .selectOption(fixture().customerId);
+  await chooseSalesCustomer(
+    draft(page).getByRole("combobox", { name: "Customer", exact: true }),
+    fixture().customerId,
+  );
   for (const [label, value] of [
     ["Street", street],
     ["Postal code", "10115"],
@@ -268,7 +270,7 @@ test("adopts the returned customer and item in the originating draft and keeps i
     name: "Customer",
     exact: true,
   });
-  await customer.selectOption(customerId);
+  await chooseSalesCustomer(customer, customerId);
   await scope
     .getByLabel("Street", { exact: true })
     .fill("Keep this billing input");
@@ -281,12 +283,13 @@ test("adopts the returned customer and item in the originating draft and keeps i
     .getByRole("button", { name: "Cancel", exact: true })
     .click();
   await expect(customer).toBeFocused();
-  await expect(customer).toHaveValue(customerId);
+  await expect(customer).toHaveValue(/AP08 Position Customer/);
 
   await scope.getByTestId("sales-create-customer").click();
+  const contactName = `AP08 Contact ${randomUUID().slice(0, 8)}`;
   await customerDialog
     .getByRole("textbox", { name: "Name", exact: true })
-    .fill(`AP08 Contact ${randomUUID().slice(0, 8)}`);
+    .fill(contactName);
   const createdCustomer = responseTo(
     page,
     `${api}/sales/customers/contextual`,
@@ -297,9 +300,8 @@ test("adopts the returned customer and item in the originating draft and keeps i
     .click();
   const cr = await createdCustomer;
   expect(cr.ok()).toBe(true);
-  const contact = (await cr.json()) as { id: string };
   await expect(customerDialog).toHaveCount(0);
-  await expect(customer).toHaveValue(contact.id);
+  await expect(customer).toHaveValue(new RegExp(contactName));
   await expect(customer).toBeFocused();
   await expect(scope.getByLabel("Street", { exact: true })).toHaveValue(
     "Keep this billing input",
@@ -312,7 +314,7 @@ test("adopts the returned customer and item in the originating draft and keeps i
   await expect(row.getByLabel("Description", { exact: true })).toBeFocused();
   await row.getByLabel("Quantity", { exact: true }).fill("4");
   await expect(row.getByLabel("Quantity", { exact: true })).toHaveValue("4");
-  await row.getByRole("combobox", { name: "Item or service" }).press("F2");
+  await openPositionDetails(row);
   await row.getByTestId("sales-create-item").click();
   const itemDialog = page.getByRole("dialog", {
     name: "Create item",
@@ -331,10 +333,9 @@ test("adopts the returned customer and item in the originating draft and keeps i
     .click();
   const ir = await savedItem;
   expect(ir.ok()).toBe(true);
-  const item = (await ir.json()) as { id: string };
   const picker = row.getByRole("combobox", { name: "Item or service" });
   await expect(itemDialog).toHaveCount(0);
-  await expect(picker).toHaveValue(`article:${item.id}`);
+  await expect(picker).toHaveValue(new RegExp(itemNumber));
   await expect(picker).toBeFocused();
   await expect(row.getByLabel("Quantity", { exact: true })).toHaveValue("4");
   await expect(
@@ -360,7 +361,7 @@ test("adopts the returned customer and item in the originating draft and keeps i
     "Duplicate kit",
   );
   await itemDialog.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(picker).toHaveValue(`article:${item.id}`);
+  await expect(picker).toHaveValue(new RegExp(itemNumber));
   await expect(picker).toBeFocused();
 });
 
@@ -383,21 +384,21 @@ test("keeps Sales selection usable when CRM and Inventory creation are denied", 
     await signIn(seller, editor);
     await newOrder(seller);
     const order = draft(seller);
-    await order
-      .getByRole("combobox", { name: "Customer", exact: true })
-      .selectOption(customerId);
+    await chooseSalesCustomer(
+      order.getByRole("combobox", { name: "Customer", exact: true }),
+      customerId,
+    );
     await expect(order.getByTestId("sales-create-customer")).toHaveCount(0);
     await lineItems(seller);
     await order.getByRole("combobox", { name: "Item or service" }).press("F2");
     await expect(order.getByTestId("sales-create-item")).toHaveCount(0);
     await order
-      .getByRole("searchbox", { name: "Search items", exact: true })
+      .getByRole("combobox", { name: "Item or service", exact: true })
       .fill("Unavailable");
     await expect(
-      order.getByText(
-        "You do not have permission to access the item catalog.",
-        { exact: true },
-      ),
+      order.getByText("You do not have permission to use this search.", {
+        exact: true,
+      }),
     ).toBeVisible();
     await expect(
       order.getByText("No matching items.", { exact: true }),

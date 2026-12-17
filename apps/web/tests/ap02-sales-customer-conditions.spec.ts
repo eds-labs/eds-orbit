@@ -1,3 +1,4 @@
+import { chooseSalesCustomerByName } from "./ap08-search-helpers";
 import { existsSync, readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { openPositionDetails, positionLine } from "./ap08-position-helpers";
@@ -126,9 +127,10 @@ test("edits customer currency and payment defaults and freezes them in the Sales
   await page.goto(`${project}/sales?erpView=sales-operations`);
   await page.getByText("Create offer", { exact: true }).click();
   const form = page.getByRole("form", { name: "offer", exact: true });
-  await form
-    .getByRole("combobox", { name: "Customer", exact: true })
-    .selectOption({ label: customerName });
+  await chooseSalesCustomerByName(
+    form.getByRole("combobox", { name: "Customer", exact: true }),
+    customerName,
+  );
   await expect(
     form.getByRole("option", { name: "CHF · Customer default" }),
   ).toHaveCount(1);

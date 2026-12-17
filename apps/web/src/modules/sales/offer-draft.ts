@@ -72,50 +72,6 @@ export type Offer = {
 
 export type { OfferContext } from "../../../../../packages/schemas/src/sales-offer-context";
 
-type CustomerChoice = {
-  key: string;
-  name: string;
-  number: string | null;
-  reference: { customerId: string } | { companyId: string };
-};
-
-function nativeCustomerChoice(
-  customer: OfferContext["customers"][number],
-): CustomerChoice {
-  return {
-    key: `customer:${customer.customerId}`,
-    name: customer.name,
-    number: customer.formattedNumber ?? String(customer.number),
-    reference: { customerId: customer.customerId },
-  };
-}
-
-export function offerCustomerChoices(
-  context: OfferContext | null,
-): CustomerChoice[] {
-  const companies = context?.companies ?? [];
-  const customers = context?.customers ?? [];
-  const linkedCustomers = new Map(
-    customers.map((customer) => [customer.companyId, customer]),
-  );
-  return [
-    ...companies.map((company) => {
-      const customer = linkedCustomers.get(company.id);
-      return customer
-        ? nativeCustomerChoice(customer)
-        : {
-            key: `company:${company.id}`,
-            name: company.name,
-            number: null,
-            reference: { companyId: company.id },
-          };
-    }),
-    ...customers
-      .filter(({ companyId }) => !companyId)
-      .map(nativeCustomerChoice),
-  ];
-}
-
 type CatalogArticle = SalesLineCatalogView["stockArticles"][number];
 
 export type OfferCatalog = SalesLineCatalogView & {
@@ -164,9 +120,11 @@ export type DraftLine = {
   suggestion?: SuggestedSelection;
   operation?: string;
 };
-type Choice = {
+export type Choice = {
   value: string;
   label: string;
+  name?: string;
+  stockArticle?: boolean;
   unit?: string;
   baseUnitCode?: string;
   units?: SalesPositionUnitOption[];
@@ -179,10 +137,7 @@ export type EditorContext = {
   language: string;
   L: Localize;
   locale: import("@/lib/i18n").Locale;
-  choices: Choice[];
-  locations?: readonly string[];
-  refreshCatalog: () => void;
-  catalogReady: boolean;
+  articleSearch: boolean;
   categories: OfferContext["categories"];
   currency: string;
   decimals: number | undefined;
@@ -267,13 +222,19 @@ export function catalogChoices(
   }: CatalogArticle) => ({
     value: `article:${id}`,
     label: `${sku} · ${name}`,
+    name,
     unit,
     baseUnitCode,
     units,
     articleId: id,
   });
   return [
-    ...(directSale ? [] : catalog.stockArticles.map(articleChoice)),
+    ...(directSale
+      ? []
+      : catalog.stockArticles.map((row) => ({
+          ...articleChoice(row),
+          stockArticle: true,
+        }))),
     ...catalog.nonstockArticles.map((row) => {
       const choice = articleChoice(row);
       return {
@@ -294,6 +255,8 @@ export function catalogChoices(
       label: `${row.sku} · ${row.variant} · ${row.location}`,
       unit: row.unit,
       stockLocation: row.location,
+      stockArticle: true,
+      name: row.variant,
       articleId: row.articleId,
       baseUnitCode: row.baseUnitCode,
       units: row.units,
@@ -356,7 +319,7 @@ export function positionQuoteReference(line: {
 export function snapshotLine(
   form: FormData,
   line: DraftLine,
-  { L, decimals, choices, language }: EditorContext,
+  { L, decimals, language }: EditorContext,
 ) {
   const reference = offerReference(line.source);
   const articleName = t(form, `${line.key}-name`);
@@ -379,8 +342,7 @@ export function snapshotLine(
       ),
     );
   }
-  const unit =
-    line.unit.trim() || line.suggestion?.unit || getChoice(line, choices)?.unit;
+  const unit = line.unit.trim() || line.suggestion?.unit;
   const salesDescription =
     t(form, `${line.key}-null-description`) === "1"
       ? null

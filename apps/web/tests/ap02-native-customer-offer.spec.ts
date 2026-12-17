@@ -75,10 +75,7 @@ test("creates a native customer and immediately uses their defaults in an offer"
   await page.getByRole("link", { name: "Create offer", exact: true }).click();
   const form = page.getByRole("form", { name: "offer", exact: true });
   const choice = form.getByRole("combobox", { name: "Customer", exact: true });
-  await expect(
-    choice.locator("option").filter({ hasText: customerName }),
-  ).toHaveCount(1);
-  await expect(choice).toHaveValue(`customer:${customer.id}`);
+  await expect(choice).toHaveValue(new RegExp(customerName));
   await expect(
     form.getByRole("option", { name: "B2C · Customer default" }),
   ).toHaveCount(1);

@@ -1,3 +1,7 @@
+import {
+  chooseSalesCustomer,
+  chooseSalesStockPosition,
+} from "./ap08-search-helpers";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import type {
@@ -78,9 +82,10 @@ test("A1–A3 F01: direct order, 6 + 4 delivered and 4 + 2 + 4 invoiced through 
   await page.goto(`${sales}/orders`);
   await page.getByRole("link", { name: "New order", exact: true }).click();
   const editor = page.getByTestId("sales-order-draft");
-  await editor
-    .getByRole("combobox", { name: "Customer", exact: true })
-    .selectOption(customerId);
+  await chooseSalesCustomer(
+    editor.getByRole("combobox", { name: "Customer", exact: true }),
+    customerId,
+  );
   for (const [label, value] of Object.entries({
     Street: "45 Acceptance Lane",
     "Postal code": "10115",
@@ -93,9 +98,7 @@ test("A1–A3 F01: direct order, 6 + 4 delivered and 4 + 2 + 4 invoiced through 
     .getByRole("navigation", { name: "Layout sections" })
     .getByRole("button", { name: "Line items", exact: true })
     .click();
-  await editor
-    .getByRole("combobox", { name: "Item or service", exact: true })
-    .selectOption(`stock:${stock.id}`);
+  await chooseSalesStockPosition(positionLine(editor), stock.id);
   await editor.getByLabel("Quantity", { exact: true }).fill("10");
   await editor.getByLabel("Net unit price", { exact: true }).fill("100.00");
   await openPositionDetails(positionLine(editor));

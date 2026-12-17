@@ -100,8 +100,8 @@ const existingComponents = [
     id: salesOfferLineEditorId,
     label: text("Angebotspositionen", "Offer line items"),
     description: text(
-      "Angebotspositionen in der Matrix oder im schmalen Formular bearbeiten. Zeilendetails enthalten Texte, Steuer und weitere Konditionen. Die Servervorschau liefert die Summen.",
-      "Edit offer positions in the matrix or stacked form, including sales quantity and unit. Line details contain document text, tax and other terms. The server preview supplies the totals.",
+      "Artikel in Angebotspositionen direkt suchen. Lagerposition, Belegtexte und Konditionen sind in den Zeilendetails erreichbar. Die Servervorschau liefert die Summen.",
+      "Search for articles and edit sales quantity and unit directly in offer lines. Stock position, document text and terms are available in line details. The server preview supplies the totals.",
     ),
     category: "table",
     state: "shared",

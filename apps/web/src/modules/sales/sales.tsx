@@ -123,7 +123,7 @@ type Order = {
     number: string;
   }>;
 };
-type Sales = OfferCatalog & {
+type Sales = Pick<OfferCatalog, "contentLanguages"> & {
   drafts: Array<{
     id: string;
     period: string;
@@ -497,8 +497,10 @@ function SalesOperations() {
     window.history.replaceState(null, "", url);
   }, [write, initialCustomerId, offerDraftId, offerRevisionId]);
   const base = financePath(project.id) + "/sales";
-  const context = useResource<OfferContext>(base + "/context");
-  const data = useResource<Sales>(base);
+  const context = useResource<OfferContext>(
+    base + "/context?includeDirectory=false",
+  );
+  const data = useResource<Sales>(base + "?includeCatalog=false");
   const [selectedInvoice, setSelectedInvoice] = useState<string | null>(null);
   const act = async (path: string, body: unknown = {}, method = "POST") => {
     try {
@@ -585,7 +587,10 @@ function SalesOperations() {
               <ResourceError error={context.error} retry={context.refresh} />
             ) : !context.data ? (
               <Loading
-                label={L("Kunden werden geladen …", "Loading customers…")}
+                label={L(
+                  "Angebotsdaten werden geladen …",
+                  "Loading offer settings…",
+                )}
               />
             ) : (
               <OfferEditor

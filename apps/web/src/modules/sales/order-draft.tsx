@@ -94,7 +94,11 @@ import {
   parsePositionQuantity,
   parsePositionTerms,
 } from "./sales-position-values";
-import { ContextualCustomerCreate } from "./contextual-customer-create";
+import {
+  SalesCustomerPicker,
+  useSalesCustomerLookup,
+  type SalesCustomerChoice,
+} from "./sales-customer-picker";
 import { useSalesWork, useWorkDraft } from "./work-tabs";
 import styles from "./order-draft.module.css";
 
@@ -301,24 +305,49 @@ export function OrderDraftRoute({
   const { hrefOf } = useShell();
   const L: Localize = (de, en) => (locale === "de" ? de : en);
   const base = `${financePath(project.id)}/sales`;
-  const contextPath = canWrite ? `${base}/context` : null;
+  const contextPath = canWrite
+    ? `${base}/context?includeDirectory=false`
+    : null;
   const recordPath =
     canWrite && id ? `${base}/order-drafts/${encodeURIComponent(id)}` : null;
   const context = useResource<OfferContext>(contextPath);
   const record = useResource<SalesOrderDraftView>(recordPath);
-  const catalog = useSalesLineCatalog(canWrite ? base : null);
+  const catalog = useSalesLineCatalog(
+    canWrite && (directSale || record.data?.immediateSale === true)
+      ? base
+      : null,
+  );
+  const initialCustomer = useSalesCustomerLookup(
+    canWrite && !id ? base : null,
+    initialCustomerId,
+  );
   const [initial, setInitial] = useState<{
     context: OfferContext;
     record: SalesOrderDraftView | null;
+    customer?: SalesCustomerChoice;
   } | null>(null);
   const error =
     (recordPath && record.errorPath === recordPath ? record.error : null) ??
-    (contextPath && context.errorPath === contextPath ? context.error : null);
+    (contextPath && context.errorPath === contextPath ? context.error : null) ??
+    (initialCustomer.error && initialCustomer.error.status >= 500
+      ? initialCustomer.error
+      : null);
   const loadedContext = context.path === contextPath ? context.data : null;
   const loadedRecord = record.path === recordPath ? record.data : null;
 
-  if (canWrite && !initial && loadedContext && (!id || loadedRecord)) {
-    setInitial({ context: loadedContext, record: loadedRecord });
+  if (
+    canWrite &&
+    !initial &&
+    !error &&
+    !initialCustomer.loading &&
+    loadedContext &&
+    (!id || loadedRecord)
+  ) {
+    setInitial({
+      context: loadedContext,
+      record: loadedRecord,
+      customer: initialCustomer.customer,
+    });
   }
   if (initial) {
     return (
@@ -333,16 +362,7 @@ export function OrderDraftRoute({
         base={base}
         canWrite={canWrite}
         initialRecord={initial.record}
-        initialCustomerId={
-          !id &&
-          initial.context.customers.some(
-            ({ customerId }) => customerId === initialCustomerId,
-          )
-            ? initialCustomerId
-            : undefined
-        }
-        customers={loadedContext?.customers ?? initial.context.customers}
-        refreshCustomers={context.refresh}
+        initialCustomer={initial.customer}
         currencyDecimals={initial.context.settings.currencyDecimals}
         catalog={catalog}
         resume={resume}
@@ -403,6 +423,7 @@ export function OrderDraftRoute({
           onClick={() => {
             context.refresh();
             record.refresh();
+            initialCustomer.refresh();
           }}
         >
           {L("Erneut versuchen", "Try again")}
@@ -424,13 +445,11 @@ function OrderDraftEditor({
   base,
   canWrite,
   initialRecord,
-  initialCustomerId,
-  customers,
+  initialCustomer,
   currencyDecimals,
   catalog,
   resume,
   quick,
-  refreshCustomers,
 }: {
   workKey: string;
   workId?: string;
@@ -438,13 +457,11 @@ function OrderDraftEditor({
   base: string;
   canWrite: boolean;
   initialRecord: SalesOrderDraftView | null;
-  initialCustomerId?: string;
-  customers: OfferContext["customers"];
+  initialCustomer?: SalesCustomerChoice;
   currencyDecimals: OfferContext["settings"]["currencyDecimals"];
   catalog: SalesLineCatalogResource;
   resume: boolean;
   quick: boolean;
-  refreshCustomers: () => void;
 }) {
   const { project, locale } = useWorkspace();
   const { hrefOf, features } = useShell();
@@ -460,9 +477,9 @@ function OrderDraftEditor({
   const [saved, setSaved] = useWorkDraft(workKey, "saved", initialRecord);
   const [baseline, setBaseline] = useWorkDraft(workKey, "baseline", () => {
     const header = formValues(initialRecord);
-    return initialRecord || !initialCustomerId
+    return initialRecord || !initialCustomer?.customerId
       ? header
-      : { ...header, customerId: initialCustomerId };
+      : { ...header, customerId: initialCustomer.customerId };
   });
   const [values, setValues] = useWorkDraft(workKey, "values", baseline);
   const [processKind, setProcessKind] = useWorkDraft<SalesProcessKind | "">(
@@ -484,21 +501,20 @@ function OrderDraftEditor({
     "issue",
     undefined,
   );
-  const [addedCustomers, setAddedCustomers] = useWorkDraft<
-    OfferContext["customers"]
-  >(workKey, "addedCustomers", []);
-  const customerChoices = [
-    ...customers,
-    ...addedCustomers.filter(
-      (option) =>
-        !customers.some(
-          (customer) => customer.customerId === option.customerId,
-        ),
-    ),
-  ];
+  const [selectedCustomer, setSelectedCustomer] =
+    useWorkDraft<SalesCustomerChoice | null>(
+      workKey,
+      "customerSelection",
+      initialCustomer ?? null,
+    );
+  const customerChoice =
+    values.customerId && selectedCustomer?.customerId === values.customerId
+      ? selectedCustomer
+      : saved?.customerId === values.customerId
+        ? { name: saved.customerName, formattedNumber: null, number: null }
+        : undefined;
   const [notice, setNotice] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
-  const customerSelect = useRef<HTMLSelectElement>(null);
   const summary = useRef<HTMLDivElement>(null);
   const [createId] = useWorkDraft(
     workKey,
@@ -833,60 +849,20 @@ function OrderDraftEditor({
             : currencyId;
         if (fieldId === customerId)
           return (
-            <div className="work-stack min-w-0">
-              <label className={styles.field} htmlFor={customerId}>
-                {label}
-                <select
-                  className="input"
-                  id={customerId}
-                  ref={customerSelect}
-                  required
-                  disabled={saving || !editable}
-                  value={values.customerId}
-                  aria-invalid={issue?.controlId === customerId || undefined}
-                  onChange={(event) =>
-                    change({ customerId: event.currentTarget.value })
-                  }
-                >
-                  <option value="">
-                    {L("Kunden wählen", "Choose customer")}
-                  </option>
-                  {customerChoices.map(
-                    ({ customerId, name, formattedNumber, number }) => (
-                      <option key={customerId} value={customerId}>
-                        {name} · {formattedNumber ?? number}
-                      </option>
-                    ),
-                  )}
-                  {saved &&
-                    !customerChoices.some(
-                      ({ customerId }) => customerId === saved.customerId,
-                    ) && (
-                      <option value={saved.customerId}>
-                        {saved.customerName}
-                      </option>
-                    )}
-                </select>
-                {node.helpText && (
-                  <small className="field-hint">{node.helpText}</small>
-                )}
-              </label>
-              <ContextualCustomerCreate
-                selectionRef={customerSelect}
-                disabled={saving || !editable}
-                onSelected={(customer) => {
-                  setAddedCustomers((previous) =>
-                    previous.some(
-                      (option) => option.customerId === customer.customerId,
-                    )
-                      ? previous
-                      : [...previous, customer],
-                  );
-                  change({ customerId: customer.customerId });
-                  refreshCustomers();
-                }}
-              />
-            </div>
+            <SalesCustomerPicker
+              base={editable ? base : null}
+              id={customerId}
+              label={label}
+              selected={customerChoice}
+              help={node.helpText}
+              disabled={saving || !editable}
+              invalid={issue?.controlId === customerId}
+              onSelect={(customer) => {
+                setSelectedCustomer(customer);
+                change({ customerId: customer?.customerId ?? "" });
+              }}
+              L={L}
+            />
           );
         return (
           <label className={styles.field} htmlFor={currencyId}>
@@ -934,6 +910,7 @@ function OrderDraftEditor({
                 locale={locale}
               />
               <OrderDraftLines
+                base={base}
                 decimals={currencyDecimals[values.currency]}
                 quote={calculation.quote}
                 totals={

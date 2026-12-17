@@ -316,6 +316,14 @@
     .search[open] > div {
       padding-block-start: 0.375rem;
     }
+    .line .picker > div > label {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
     .line [data-position-description] > label,
     .line .picker > label,
     .line [data-position-terms="main"] [data-position-column] > label,

@@ -1,3 +1,7 @@
+import {
+  chooseSalesCustomer,
+  chooseSalesStockPosition,
+} from "./ap08-search-helpers";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import type { SalesOrderConfirmation } from "../../../packages/schemas/src/sales-order-confirmation";
@@ -76,9 +80,10 @@ test("releases a saved order, issues its immutable PDF, and reserves it only on 
   await page.goto(`${root}/orders`);
   await page.getByRole("link", { name: "New order", exact: true }).click();
   const draft = page.getByTestId("sales-order-draft");
-  await draft
-    .getByRole("combobox", { name: "Customer", exact: true })
-    .selectOption(customerId);
+  await chooseSalesCustomer(
+    draft.getByRole("combobox", { name: "Customer", exact: true }),
+    customerId,
+  );
   for (const [label, value] of [
     ["Street", "12 Approval Avenue"],
     ["Postal code", "10115"],
@@ -91,9 +96,7 @@ test("releases a saved order, issues its immutable PDF, and reserves it only on 
     .getByRole("navigation", { name: "Layout sections" })
     .getByRole("button", { name: "Line items", exact: true })
     .click();
-  await draft
-    .getByRole("combobox", { name: "Item or service", exact: true })
-    .selectOption(`stock:${cartonItemId}`);
+  await chooseSalesStockPosition(positionLine(draft), cartonItemId);
   await draft
     .getByRole("combobox", { name: "Sales unit", exact: true })
     .selectOption("carton");

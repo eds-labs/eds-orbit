@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, Loading } from "@/components/ui/primitives";
 import { ResourceError } from "@/platform/ui/collection";
 import { useResource } from "@/lib/api";
@@ -13,14 +13,14 @@ import {
 } from "./offer-suggestions";
 import {
   emptyTerms,
-  getChoice,
+  type Choice,
   validTerms,
   type DraftLine,
   type EditorContext,
   type Text,
 } from "./offer-draft";
 import {
-  SalesPositionArticlePicker,
+  SalesArticleCreateAction,
   SalesPositionPriceSource,
   SalesPositionStockLocation,
   SalesPositionTerms,
@@ -34,7 +34,14 @@ import {
   type SalesQuantitySnapshot,
 } from "./sales-position-unit";
 import type { SalesPositionTermsValue } from "./sales-position-values";
+import {
+  SalesArticlePicker,
+  SalesBundleLocationPicker,
+  SalesStockPositionPicker,
+  useSalesArticleReference,
+} from "./sales-article-picker";
 import styles from "./offer-editor.module.css";
+import positionStyles from "./sales-position-editor.module.css";
 
 function useLineText(line: DraftLine, { base, language }: EditorContext) {
   const reference = offerReference(line.source);
@@ -82,13 +89,22 @@ function LineFields({
   unitSnapshot?: SalesQuantitySnapshot;
   disabled?: boolean;
 }) {
-  const { L, language, categories, choices } = ctx;
-  const choice = getChoice(line, choices);
+  const { base, L, language, categories } = ctx;
+  const articleInput = useRef<HTMLInputElement>(null);
+  const [pickedArticle, setPickedArticle] = useState<Choice>();
+  const { choice: resolved, hasMore: moreBundleLocations } =
+    useSalesArticleReference(
+      ctx.articleSearch && !proposed ? base : null,
+      line.source,
+      L,
+    );
+  const choice =
+    resolved ??
+    (pickedArticle?.value === line.source ? pickedArticle : undefined);
   const label =
     choice?.label ??
     line.suggestion?.label ??
-    line.texts[language]?.articleName ??
-    line.source;
+    (text.articleName || line.description);
   const unit = line.unit || line.suggestion?.unit || choice?.unit;
   const baseUnitCode = choice?.baseUnitCode ?? unit;
   const selectUnit = hasSalesUnitChoices(
@@ -96,12 +112,6 @@ function LineFields({
     baseUnitCode,
     line.unitCode,
   );
-  const locations = [
-    ...new Set([
-      ...(choice?.locations ?? []),
-      ...(line.location ? [line.location] : []),
-    ]),
-  ];
   const editText = (values: Text) =>
     onChange({
       ...line,
@@ -201,40 +211,120 @@ function LineFields({
       )}
     </>
   );
+  const selectArticle = (selected?: Choice) => {
+    const source = selected?.value ?? "";
+    if ((choice?.value ?? line.source) === source) return;
+    setPickedArticle(selected);
+    if (selected && choice?.articleId === selected.articleId) {
+      onChange({
+        ...line,
+        source,
+        location: "",
+        operation: undefined,
+        suggestion: undefined,
+      });
+      return;
+    }
+    onChange({
+      ...line,
+      ...(line.source || !line.key.startsWith("line-") || line.description
+        ? emptyTerms
+        : {}),
+      source,
+      unit: selected?.unit ?? "",
+      unitCode: undefined,
+      location: "",
+      texts: {},
+      description: "",
+      suggestion: selected?.unit
+        ? { source, label: selected.label, unit: selected.unit, location: "" }
+        : undefined,
+      operation: undefined,
+    });
+  };
   const additional = (
     <>
-      {locations.length > 0 &&
-        (proposed ? (
-          <p>
-            {L("Lager für Handelsset", "Bundle location")} · {line.location}
-          </p>
-        ) : (
-          <label>
-            {L("Lager für Handelsset", "Bundle location")}
-            <select
-              className="input"
+      {!proposed && (
+        <>
+          <div className="flex flex-wrap gap-2">
+            <SalesArticleCreateAction
+              selectionRef={articleInput}
               disabled={disabled}
-              value={line.location}
-              data-position-cell="bundle-location"
-              onChange={(event) =>
+              L={L}
+              onCreated={({ articleId, sku, name, unit }) => {
+                const source = `article:${articleId}`;
                 onChange({
                   ...line,
-                  location: event.currentTarget.value,
+                  source,
+                  unit,
+                  unitCode: undefined,
+                  location: "",
+                  description: "",
+                  texts: {
+                    [language]: {
+                      articleName: name,
+                      ...(!line.source &&
+                        line.description && {
+                          salesDescription: line.description,
+                        }),
+                    },
+                  },
+                  suggestion: {
+                    source,
+                    label: `${sku} · ${name}`,
+                    unit,
+                    location: "",
+                  },
                   operation: undefined,
-                })
-              }
-            >
-              <option value="">
-                {L("Lager später zuordnen", "Assign location later")}
-              </option>
-              {locations.map((value) => (
-                <option key={value} value={value}>
-                  {value}
-                </option>
-              ))}
-            </select>
-          </label>
-        ))}
+                });
+              }}
+            />
+            {line.source && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={disabled}
+                onClick={() => selectArticle()}
+              >
+                {L("Freiposition verwenden", "Use a manual line")}
+              </Button>
+            )}
+          </div>
+          {choice?.stockArticle && choice.articleId && (
+            <SalesStockPositionPicker
+              key={choice.articleId}
+              {...{ base, choice, disabled, L }}
+              onSelect={selectArticle}
+            />
+          )}
+        </>
+      )}
+      {proposed && line.location && (
+        <p>
+          {L("Lager für Handelsset", "Bundle location")} · {line.location}
+        </p>
+      )}
+      {!proposed && choice?.locations && (
+        <SalesBundleLocationPicker
+          key={choice.value}
+          base={base}
+          choice={choice}
+          value={line.location}
+          firstPageHasMore={moreBundleLocations}
+          label={L("Lager für Handelsset", "Bundle location")}
+          onChange={(location) =>
+            onChange({ ...line, location, operation: undefined })
+          }
+          disabled={disabled}
+          L={L}
+        />
+      )}
+      {!proposed && !choice?.locations && line.location && (
+        <p>
+          {L("Gespeicherter Standort", "Saved location")} · {line.location}
+        </p>
+      )}
       {controls && <SalesPositionTerms {...terms} part="tax" />}
       <SalesPositionStockLocation location={choice?.stockLocation} L={L} />
       <SalesQuantityBasis snapshot={unitSnapshot} locale={ctx.locale} />
@@ -285,59 +375,17 @@ function LineFields({
   const picker = proposed ? (
     <strong>{label}</strong>
   ) : (
-    <SalesPositionArticlePicker
-      compact={Boolean(controls)}
-      disabled={disabled}
-      choices={choices}
-      catalogReady={ctx.catalogReady}
-      value={choice?.value ?? line.source}
-      currentLabel={label}
-      L={L}
-      locations={ctx.locations}
-      onCreated={({ articleId, sku, name, unit }) => {
-        const source = `article:${articleId}`;
-        onChange({
-          ...line,
-          source,
-          unit,
-          unitCode: undefined,
-          location: "",
-          description: "",
-          texts: {
-            [language]: {
-              articleName: name,
-              ...(!line.source &&
-                line.description && {
-                  salesDescription: line.description,
-                }),
-            },
-          },
-          suggestion: {
-            source,
-            label: `${sku} · ${name}`,
-            unit,
-            location: "",
-          },
-          operation: undefined,
-        });
-        ctx.refreshCatalog();
-      }}
-      onChange={(source) =>
-        onChange({
-          ...line,
-          ...(line.source || !line.key.startsWith("line-") || line.description
-            ? emptyTerms
-            : {}),
-          source,
-          unitCode: undefined,
-          location: "",
-          texts: {},
-          description: "",
-          suggestion: undefined,
-          operation: undefined,
-        })
-      }
-    />
+    <div className={positionStyles.picker}>
+      <SalesArticlePicker
+        base={ctx.articleSearch ? base : null}
+        choice={choice}
+        currentLabel={line.source ? label : undefined}
+        onSelect={selectArticle}
+        disabled={disabled}
+        inputRef={articleInput}
+        L={L}
+      />
+    </div>
   );
   if (!controls)
     return (
@@ -393,16 +441,11 @@ function Replacement({
   confirm: (line: DraftLine) => void;
   cancel: () => void;
 }) {
-  const { L, choices, language } = ctx;
+  const { L, language } = ctx;
   const text = useLineText(candidate, ctx);
   const unit =
-    candidate.unitCode ||
-    candidate.suggestion?.unit ||
-    getChoice(candidate, choices)?.unit;
-  const oldUnit =
-    current.unitCode ||
-    current.suggestion?.unit ||
-    getChoice(current, choices)?.unit;
+    candidate.unitCode || candidate.unit || candidate.suggestion?.unit;
+  const oldUnit = current.unitCode || current.unit || current.suggestion?.unit;
   const comparison = useRef<HTMLElement>(null);
   useEffect(() => {
     comparison.current?.focus();
@@ -420,7 +463,7 @@ function Replacement({
           <dt>{L("Artikel", "Item")}</dt>
           <dd>
             {displayed.articleName ||
-              getChoice(current, choices)?.label ||
+              current.suggestion?.label ||
               current.description ||
               "—"}
           </dd>

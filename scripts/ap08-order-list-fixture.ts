@@ -705,6 +705,13 @@ if (operation === "seed") {
         invoiceId: issued.id,
       };
     });
+    const search = process.env.E2E_AP08_SEARCH === "1"
+      ? await (await import("./ap08-search-fixture.ts")).seedAp08Search(
+          positionTenant,
+          { workspaceId: workspace.id, projectId: sibling.id },
+          user.id,
+        )
+      : undefined;
     mkdirSync(directory, { recursive: true, mode: 0o700 });
     writeFileSync(
       fixtureFile,
@@ -717,6 +724,7 @@ if (operation === "seed") {
         draftCustomer,
         positionProjectId: positionProject.id,
         positions,
+        search,
         procurement: procurementSeed,
         editor: { id: editor.id, email: editorEmail, password: editorPassword },
         orderRecord,

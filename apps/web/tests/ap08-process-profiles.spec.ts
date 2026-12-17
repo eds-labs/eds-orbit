@@ -1,3 +1,4 @@
+import { chooseSalesCustomer } from "./ap08-search-helpers";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import type { SalesOrderDraftView } from "../../../packages/schemas/src/sales-order-draft";
@@ -372,9 +373,10 @@ test("selects a native service profile on a new order without Inventory", async 
   const process = draft.getByRole("combobox", { name: title, exact: true });
   await process.selectOption("service");
   await expect(process.locator("option[value=prepayment]")).toHaveCount(0);
-  await draft
-    .getByRole("combobox", { name: "Customer", exact: true })
-    .selectOption(draftCustomer.id);
+  await chooseSalesCustomer(
+    draft.getByRole("combobox", { name: "Customer", exact: true }),
+    draftCustomer.id,
+  );
   for (const [label, value] of [
     ["Street", "12 Service Avenue"],
     ["Postal code", "10115"],

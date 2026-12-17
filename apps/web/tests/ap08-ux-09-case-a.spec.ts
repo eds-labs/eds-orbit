@@ -1,3 +1,7 @@
+import {
+  chooseSalesCustomer,
+  chooseSalesStockPosition,
+} from "./ap08-search-helpers";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import type {
@@ -85,9 +89,10 @@ test("A: sells from an accepted offer, delivers 6 plus 4, invoices once and rece
       const form = page.getByRole("form", {
         name: /^(offer|Edit offer draft)$/u,
       });
-      await form
-        .getByRole("combobox", { name: "Customer", exact: true })
-        .selectOption(`customer:${customerId}`);
+      await chooseSalesCustomer(
+        form.getByRole("combobox", { name: "Customer", exact: true }),
+        `customer:${customerId}`,
+      );
       await form
         .getByLabel("Recipient name", { exact: true })
         .fill("Synthetic AP08 UX Sales");
@@ -96,9 +101,7 @@ test("A: sells from an accepted offer, delivers 6 plus 4, invoices once and rece
         .fill("9 Acceptance Lane, 10115 Berlin");
       await form.getByLabel("Country code", { exact: true }).fill("DE");
       await form.getByLabel("Valid through", { exact: true }).fill(dueDay);
-      await form
-        .getByRole("combobox", { name: "Item or service", exact: true })
-        .selectOption(`stock:${stock.id}`);
+      await chooseSalesStockPosition(positionLine(form), stock.id);
       await form.getByLabel("Quantity", { exact: true }).fill("10");
       await form.getByLabel("Net unit price", { exact: true }).fill("100.00");
       await openPositionDetails(positionLine(form));

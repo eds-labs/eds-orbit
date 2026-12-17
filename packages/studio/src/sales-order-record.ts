@@ -150,6 +150,10 @@ const draftCustomerField = {
   entity: "order",
   binding: "customerId",
   label: text("Kunde", "Customer"),
+  description: text(
+    "Aktive Kunden nach Kundennummer, Name oder Ort suchen und auswählen.",
+    "Find and select active customers by customer number, name or city.",
+  ),
   category: general,
   sample: "Nordlicht Technik GmbH",
   dataType: "reference",
@@ -415,8 +419,8 @@ const draftComponents: readonly StudioComplexComponent[] = (
       id: salesOrderDraftLineEditorId,
       label: text("Auftragspositionen bearbeiten", "Edit order lines"),
       description: text(
-        "Auftragspositionen in der Matrix oder im schmalen Formular bearbeiten. Zeilendetails enthalten Steuer, Standort und Umrechnung. Die Servervorschau liefert die Summen.",
-        "Edit order positions in the matrix or stacked form, including sales quantity and unit. Line details contain tax, location and unit conversion. The server preview supplies the totals.",
+        "Artikel in Auftragspositionen direkt suchen. Lagerposition, Steuer und Umrechnung sind in den Zeilendetails erreichbar. Die Servervorschau liefert die Summen.",
+        "Search for articles and edit sales quantity and unit directly in order lines. Stock position, tax and conversion are available in line details. The server preview supplies the totals.",
       ),
       category: "table",
       state: "shared",

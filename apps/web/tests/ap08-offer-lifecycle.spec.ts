@@ -1,3 +1,4 @@
+import { chooseSalesCustomer } from "./ap08-search-helpers";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import {
@@ -83,9 +84,10 @@ test("revises an offer from Quick and full, accepts only the current release and
   await page.goto(offers);
   await page.getByRole("link", { name: "New offer", exact: true }).click();
   const draft = form(page);
-  await draft
-    .getByRole("combobox", { name: "Customer", exact: true })
-    .selectOption(`customer:${customerId}`);
+  await chooseSalesCustomer(
+    draft.getByRole("combobox", { name: "Customer", exact: true }),
+    `customer:${customerId}`,
+  );
   const recipient = `Synthetic AP08 Offer ${randomUUID().slice(0, 7)}`;
   await draft.getByLabel("Recipient name", { exact: true }).fill(recipient);
   await draft

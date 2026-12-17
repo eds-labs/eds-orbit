@@ -40,6 +40,6 @@ export async function offerCompanyForPartner(
 
 /** Only an identity link, used to remove duplicate Sales directory choices. */
 export function offerCompanyLinkProjection(s: Scope) {
-  return Prisma.sql`SELECT id, "counterpartyId" FROM "CrmCompany"
+  return Prisma.sql`SELECT id, name, "counterpartyId" FROM "CrmCompany"
     WHERE "workspaceId" = ${s.workspaceId}::uuid AND "projectId" = ${s.projectId}::uuid`;
 }

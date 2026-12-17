@@ -10,6 +10,8 @@
 
 **Fortsetzungsauftrag:** „Arbeite den nächsten offenen Teil-AP aus AP08-UX vollständig ab. Beachte den Status und die bisherigen Nachweise. Danach stoppen.“
 
+The [AP08-UX.11–.16 continuation](AP08-UX.11-16.md) extends the package after AP08-UX.10. Its tasks are tracked in the same [status file](STATUS.json).
+
 ## Ausgangslage und Abgrenzung
 
 AP08 v2 hat laut Status am 16.12.2026 45 DONE- und zwei BLOCKED-Tasks. AP08.38 und AP08.39 warten auf AP06 Commerce. Beides bleibt unverändert. AP08-UX ist eine eigenständige Nacharbeit, keine Wiederöffnung der 45 erledigten Tasks.

@@ -1,3 +1,7 @@
+import {
+  chooseSalesCustomer,
+  expectSalesCustomer,
+} from "./ap08-search-helpers";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import type { SalesOrderDraftView } from "../../../packages/schemas/src/sales-order-draft";
@@ -55,9 +59,10 @@ async function newDraft(page: Page) {
 
 async function fillHeader(page: Page) {
   const form = editor(page);
-  await form
-    .getByRole("combobox", { name: "Customer", exact: true })
-    .selectOption(fixture().draftCustomer.id);
+  await chooseSalesCustomer(
+    form.getByRole("combobox", { name: "Customer", exact: true }),
+    fixture().draftCustomer.id,
+  );
   await form
     .getByRole("combobox", { name: "Currency", exact: true })
     .selectOption("CHF");
@@ -236,9 +241,10 @@ test("creates, closes and reopens a direct order draft and keeps concurrent edit
   await detail.getByRole("link", { name: "Edit draft", exact: true }).click();
 
   const form = editor(page);
-  await expect(
+  await expectSalesCustomer(
     form.getByRole("combobox", { name: "Customer", exact: true }),
-  ).toHaveValue(draftCustomer.id);
+    draftCustomer.id,
+  );
   await expect(form.getByLabel("Street", { exact: true })).toHaveValue(
     created.address.street,
   );
@@ -377,7 +383,9 @@ test("rejects a revoked editor's write and preserves the old offered-order recor
       `${root}/record?kind=order&id=${initial.id}`,
     ]) {
       await viewer.goto(path);
-      await expect(viewer.getByText("No access", { exact: true })).toBeVisible();
+      await expect(
+        viewer.getByText("No access", { exact: true }),
+      ).toBeVisible();
       await expect(viewer.getByTestId("sales-document-header")).toHaveCount(0);
       await expect(viewer.getByTestId("sales-orders-table")).toHaveCount(0);
       await expect(viewer.getByText(initial.reference)).toHaveCount(0);

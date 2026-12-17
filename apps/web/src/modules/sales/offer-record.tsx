@@ -970,7 +970,9 @@ export function OfferDocument({
   const detail = useResource<OfferDetail>(path);
   const offer = detail.path === path && !detail.loading ? detail.data : null;
   const draftOpen = Boolean(editing && write);
-  const contextPath = draftOpen ? `${base}/context` : null;
+  const contextPath = draftOpen
+    ? `${base}/context?includeDirectory=false`
+    : null;
   const context = useResource<OfferContext>(contextPath);
   const result = useRef<string>(null);
   const lastRevision = useRef(revision);

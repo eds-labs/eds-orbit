@@ -13,6 +13,7 @@ import {
   useState,
   type KeyboardEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 import {
   Alert,
@@ -142,7 +143,7 @@ export function SalesPositionEditor<Row>({
   lineAmounts: readonly (string | undefined)[];
   totals: ReactNode;
   invalidId?: string;
-  catalog: SalesLineCatalogResource;
+  catalog?: SalesLineCatalogResource;
   L: Localize;
   disabled?: boolean;
 }) {
@@ -163,7 +164,13 @@ export function SalesPositionEditor<Row>({
   }, [invalidId]);
 
   function focusRow(id: string) {
+    const active = document.activeElement;
     requestAnimationFrame(() => {
+      if (
+        document.activeElement !== active &&
+        document.activeElement !== document.body
+      )
+        return;
       const row = findRow(id);
       if (row) firstCell(row)?.focus();
     });
@@ -183,6 +190,7 @@ export function SalesPositionEditor<Row>({
       event.preventDefault();
       showDetails(search);
       search.focus();
+      if (search.getAttribute("role") === "combobox") search.click();
       return;
     }
     const index = rows.findIndex(
@@ -257,7 +265,7 @@ export function SalesPositionEditor<Row>({
       data-testid="sales-position-editor"
     >
       <legend>{L("Positionen", "Line items")}</legend>
-      <CatalogStatus resource={catalog} L={L} />
+      {catalog && <CatalogStatus resource={catalog} L={L} />}
       <div className={styles.scroll}>
         <div className={styles.sticky}>
           <div className={styles.toolbar}>
@@ -549,7 +557,7 @@ type Choice = {
   searchText?: string;
 };
 
-export function SalesPositionArticlePicker({
+export function LegacySalesPositionArticlePicker({
   choices,
   catalogReady,
   value,
@@ -572,23 +580,8 @@ export function SalesPositionArticlePicker({
   locations?: readonly string[];
   compact?: boolean;
 }) {
-  const { project, locale } = useWorkspace();
-  const { modules, salesArticleCreation: ArticleCreate } = useShell();
-  const inventory = modules.find(({ id }) => id === "inventory");
-  const canCreate = Boolean(
-    onCreated &&
-    ArticleCreate &&
-    inventory &&
-    moduleUsable(inventory) &&
-    accessReaches(inventory.access, "editor"),
-  );
-  const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState("");
   const picker = useRef<HTMLSelectElement>(null);
-  function closeCreation() {
-    setCreating(false);
-    requestAnimationFrame(() => picker.current?.focus());
-  }
   const normalized = query.trim().toLocaleLowerCase();
   const filtered = choices.filter(({ label, searchText }) =>
     [label, searchText].some((text) =>
@@ -648,19 +641,17 @@ export function SalesPositionArticlePicker({
       )}
     </div>
   );
-  const create = canCreate && (
-    <div>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        disabled={disabled}
-        onClick={() => setCreating(true)}
-        data-testid="sales-create-item"
-      >
-        {L("Artikel anlegen", "Create item")}
-      </Button>
-    </div>
+  const create = onCreated && (
+    <SalesArticleCreateAction
+      selectionRef={picker}
+      disabled={disabled}
+      locations={locations}
+      onCreated={(article) => {
+        onCreated(article);
+        setQuery("");
+      }}
+      L={L}
+    />
   );
   return (
     <div className={styles.picker}>
@@ -718,8 +709,52 @@ export function SalesPositionArticlePicker({
           {create}
         </>
       )}
+    </div>
+  );
+}
+
+export function SalesArticleCreateAction({
+  onCreated,
+  selectionRef,
+  disabled,
+  locations,
+  L,
+}: {
+  onCreated: (article: SalesArticleCreation) => void;
+  selectionRef: RefObject<HTMLElement | null>;
+  disabled?: boolean;
+  locations?: readonly string[];
+  L: Localize;
+}) {
+  const { project, locale } = useWorkspace();
+  const { modules, salesArticleCreation: ArticleCreate } = useShell();
+  const inventory = modules.find(({ id }) => id === "inventory");
+  const [creating, setCreating] = useState(false);
+  if (
+    !ArticleCreate ||
+    !inventory ||
+    !moduleUsable(inventory) ||
+    !accessReaches(inventory.access, "editor")
+  )
+    return null;
+
+  function close() {
+    setCreating(false);
+    requestAnimationFrame(() => selectionRef.current?.focus());
+  }
+  return (
+    <div>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        disabled={disabled}
+        onClick={() => setCreating(true)}
+        data-testid="sales-create-item"
+      >
+        {L("Artikel anlegen", "Create item")}
+      </Button>
       {creating &&
-        ArticleCreate &&
         createPortal(
           <div
             onSubmit={(event) => event.stopPropagation()}
@@ -729,11 +764,10 @@ export function SalesPositionArticlePicker({
               projectId={project.id}
               locale={locale}
               locations={locations}
-              onClose={closeCreation}
+              onClose={close}
               onCreated={(article) => {
-                onCreated?.(article);
-                setQuery("");
-                closeCreation();
+                onCreated(article);
+                close();
               }}
             />
           </div>,

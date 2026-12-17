@@ -1,3 +1,4 @@
+import { chooseSalesCustomer } from "./ap08-search-helpers";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import type { SalesImmediateSale } from "../../../packages/schemas/src/sales-immediate-sale";
@@ -52,9 +53,10 @@ test("books a direct sale from the native order editor and recovers a lost booki
     .getByRole("link", { name: "New direct sale", exact: true })
     .click();
   const editor = orderDraft(page);
-  await editor
-    .getByRole("combobox", { name: "Customer", exact: true })
-    .selectOption(customerId);
+  await chooseSalesCustomer(
+    editor.getByRole("combobox", { name: "Customer", exact: true }),
+    customerId,
+  );
   await editor
     .getByRole("combobox", { name: "Currency", exact: true })
     .selectOption("EUR");

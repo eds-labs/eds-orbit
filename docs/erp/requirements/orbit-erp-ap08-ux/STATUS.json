@@ -2,8 +2,8 @@
   "schema_version": 1,
   "package": "orbit-erp-ap08-ux",
   "baseline_sha": "b1bf1fe28a84e0dad4959a1dbc17744670ea2475",
-  "current_task": null,
-  "next_task": null,
+  "current_task": "AP08-UX.11",
+  "next_task": "AP08-UX.12",
   "tasks": [
     {
       "id": "AP08-UX.01",
@@ -103,6 +103,66 @@
       "evidence_file": "evidence/AP08-UX.10.md",
       "completed_at": "2026-12-17T16:14:13+01:00",
       "delivery": "local",
+      "blocker": null
+    },
+    {
+      "id": "AP08-UX.11",
+      "status": "IN_PROGRESS",
+      "start_head": "f15bce27b93f661aa364f8b04a616cedca58d89b",
+      "implementation_commit": null,
+      "evidence_file": "evidence/AP08-UX.11.md",
+      "completed_at": null,
+      "delivery": null,
+      "blocker": null
+    },
+    {
+      "id": "AP08-UX.12",
+      "status": "TODO",
+      "start_head": null,
+      "implementation_commit": null,
+      "evidence_file": "evidence/AP08-UX.12.md",
+      "completed_at": null,
+      "delivery": null,
+      "blocker": null
+    },
+    {
+      "id": "AP08-UX.13",
+      "status": "TODO",
+      "start_head": null,
+      "implementation_commit": null,
+      "evidence_file": "evidence/AP08-UX.13.md",
+      "completed_at": null,
+      "delivery": null,
+      "blocker": null
+    },
+    {
+      "id": "AP08-UX.14",
+      "status": "TODO",
+      "start_head": null,
+      "implementation_commit": null,
+      "evidence_file": "evidence/AP08-UX.14.md",
+      "completed_at": null,
+      "delivery": null,
+      "blocker": null
+    },
+    {
+      "id": "AP08-UX.15",
+      "status": "TODO",
+      "start_head": null,
+      "implementation_commit": null,
+      "evidence_file": "evidence/AP08-UX.15.md",
+      "completed_at": null,
+      "delivery": null,
+      "blocker": null
+    },
+    {
+      "id": "AP08-UX.16",
+      "status": "TODO",
+      "start_head": null,
+      "implementation_commit": null,
+      "evidence_file": "evidence/AP08-UX.16.md",
+      "completed_at": null,
+      "delivery": null,
       "blocker": null
     }
   ]
