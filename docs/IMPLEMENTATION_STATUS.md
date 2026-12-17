@@ -26,6 +26,17 @@ real-role isolation, restart, bounded load and backup/restore acceptance passed.
 Stale refresh deadlines warn without stopping capture; explicit synchronized suspension
 blocks it. AP02–AP04 follow. Nothing is deployed, live-enabled or switched from Matomo.
 
+## AP08-UX.14 fast order entry and keyboard editing (local)
+
+Full and Quick Sales order drafts support direct article intake and an explicit
+insert action for staged selections. Quantity receives focus after insertion,
+and the row controls support keyboard correction. The order uses native
+availability, AP03 prices and server-calculated row and document amounts.
+Ctrl/Cmd+S uses the native draft save and validation from within the active
+order form. The existing Studio line-editor placement provides the same flow in
+compatible publications and the standard layout. See the [local acceptance
+record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.14.md).
+
 ## AP08-UX.13 order defaults, pricing and commercial snapshots (local)
 
 Sales order drafts carry authorized addresses, currency, payments and dispatch

@@ -1,5 +1,12 @@
 # Requirements traceability
 
+## AP08-UX.14 fast order entry and keyboard editing (local)
+
+| Requirement | Implementation and verification |
+| --- | --- |
+| UX-007 and SAL-002 | Direct lookup, explicit bulk insertion, keyboard-led row entry and correction, native units, available stock and server-calculated amounts. Verified with 10 sequential article selections and 20- and 50-line orders. |
+| UX-006 and UX-015 | Full and Quick drafts share the registered line editor. Native authorization, validation and versioned saving apply to Ctrl/Cmd+S. See the [local evidence](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.14.md) and [Studio coverage](erp/requirements/orbit-erp-ap08-ux/studio-ap08-ux.14-coverage.json). |
+
 ## AP08-UX.13 order defaults, pricing and commercial snapshots (local)
 
 | Requirement | Implementation and verification |
