@@ -26,6 +26,15 @@ real-role isolation, restart, bounded load and backup/restore acceptance passed.
 Stale refresh deadlines warn without stopping capture; explicit synchronized suspension
 blocks it. AP02–AP04 follow. Nothing is deployed, live-enabled or switched from Matomo.
 
+## AP08-UX.13 order defaults and commercial snapshots (local, blocked)
+
+Sales order drafts carry authorized billing and delivery defaults, currencies,
+payment and dispatch terms into the native editable record and release snapshot.
+Studio uses the stable address block and an optional order terms block. The
+available manual price path uses existing exact Sales amounts. Automatic
+customer and quantity-tier prices require the missing native AP03 Sales resolver.
+See the [local evidence and dependency](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.13.md).
+
 ## AP08-UX.12 integrated order workspace (local)
 
 The order list opens a position-first Quick view or resolves the full

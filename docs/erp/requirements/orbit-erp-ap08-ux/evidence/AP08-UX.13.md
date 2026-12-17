@@ -2,9 +2,10 @@
 
 | Local checkpoint | Value |
 | --- | --- |
-| Status | Local verification in progress |
+| Status | BLOCKED on AP03. Available scope verified locally 2026-12-17T20:10:51+01:00. |
 | Branch | `codex/orbit-ap08-ux13` |
 | Start | `f7722685972fdfdd16ff32e68bef1986cc5ac8da`, locally accepted AP08-UX.12 |
+| Implementation | `5b6dd4e72947e433b671fe834e759b9a082b3df9` |
 | Environment | Isolated loopback PostgreSQL and Redis, synthetic Sales records |
 | Requirements in scope | KUN-020–022, KUN-036–039, SAL-002, SAL-003 and UX-015 |
 | Open price requirements | PRE-011, PRE-012 and the Sales part of PRE-023 |
@@ -91,7 +92,9 @@ a missing price focuses the required manual input.
 Three optimized WebKit checks passed for manual pricing, refresh of a saved
 snapshot and the published Studio layout. Two optimized Chromium predecessor
 checks passed for saving and restoring the originating list and for a live
-conflict with 50 positions. The local browser fixture uses
+conflict with 50 positions. One optimized Chromium check with the Studio
+workspace flag off and one without the Designer entitlement passed. This gives
+13 functional checks across the available scope. The local browser fixture uses
 `E2E_AP08_TERMS=1`, the AP08 fixture API at port 4321 and web at port 4320.
 `E2E_AP08_TERMS_VISUAL=before` or `after` selects the comparison phase.
 
