@@ -6,6 +6,7 @@ import type {
   bomDraft,
   bomUsageView,
   BomView,
+  SetComposition,
   SetSnapshot,
 } from "../../../../../packages/schemas/src/inventory-bundles.ts";
 import { audit, DomainError } from "../../shared.ts";
@@ -436,12 +437,11 @@ async function requireCompatibleSetTaxClass(
     fail("SALE_BUNDLE_TAX_CLASS_UNSUPPORTED");
 }
 
-export async function resolveSetForOffer(
+export async function resolveSetComposition(
   tx: DbTx,
   scope: Scope,
   articleId: string,
-  location: string,
-): Promise<SetSnapshot> {
+): Promise<SetComposition> {
   const article = await bundleArticle(tx, scope, articleId);
   const blocked = articleOperations(article).sale;
   if (blocked) fail(blocked);
@@ -458,21 +458,13 @@ export async function resolveSetForOffer(
     components.map((row) => row.articleId),
   );
   await requireCompatibleSetTaxClass(tx, scope, article, articles);
-  const items = new Map(
-    (await stockAt(tx, scope, version.id, location)).map((row) => [
-      row.articleId,
-      row.itemId,
-    ]),
-  );
   return {
     articleId,
     versionId: version.id,
     version: version.version,
-    location,
     components: components.map((row) => {
       const component = operationalComponent(articles.get(row.articleId));
-      const itemId = items.get(row.articleId);
-      if (!itemId || effectiveBaseUnit(component) !== row.baseUnitCode)
+      if (effectiveBaseUnit(component) !== row.baseUnitCode)
         fail("SALE_BUNDLE_COMPONENT_POSITION_REQUIRED");
       const {
         id: _id,
@@ -481,26 +473,75 @@ export async function resolveSetForOffer(
         note: _note,
         ...fields
       } = componentView(row, component);
-      return { ...fields, itemId };
+      return fields;
     }),
   };
 }
 
-export async function validateSetOfferSnapshot(
+async function setPositionIds(
   tx: DbTx,
   scope: Scope,
-  snapshot: SetSnapshot,
+  versionId: string,
+  location: string,
+) {
+  const rows = await tx.$queryRaw<
+    Pick<StockEvaluation, "articleId" | "itemId">[]
+  >`
+    SELECT "articleId", "itemId" FROM inventory_set_stock(
+      ${scope.workspaceId}::uuid, ${scope.projectId}::uuid, ${versionId}::uuid, ${location}
+    )
+  `;
+  return new Map(rows.map(({ articleId, itemId }) => [articleId, itemId]));
+}
+
+async function pinSetPositions(
+  tx: DbTx,
+  scope: Scope,
+  composition: SetComposition,
+  location: string,
+): Promise<SetSnapshot> {
+  const items = await setPositionIds(
+    tx,
+    scope,
+    composition.versionId,
+    location,
+  );
+  return {
+    ...composition,
+    location,
+    components: composition.components.map((component) => {
+      const itemId = items.get(component.articleId);
+      if (!itemId) fail("SALE_BUNDLE_COMPONENT_POSITION_REQUIRED");
+      return { ...component, itemId };
+    }),
+  };
+}
+
+export async function resolveSetForOffer(
+  tx: DbTx,
+  scope: Scope,
+  articleId: string,
+  location: string,
+): Promise<SetSnapshot> {
+  const composition = await resolveSetComposition(tx, scope, articleId);
+  return pinSetPositions(tx, scope, composition, location);
+}
+
+export async function validateSetComposition(
+  tx: DbTx,
+  scope: Scope,
+  composition: SetComposition,
   requireClassAgreement = false,
 ) {
-  const article = await bundleArticle(tx, scope, snapshot.articleId);
+  const article = await bundleArticle(tx, scope, composition.articleId);
   const blocked = articleOperations(article).sale;
   if (blocked) fail(blocked);
   const version = await tx.inventorySetVersion.findFirst({
     where: {
       ...whereScope(scope),
-      id: snapshot.versionId,
-      articleId: snapshot.articleId,
-      version: snapshot.version,
+      id: composition.versionId,
+      articleId: composition.articleId,
+      version: composition.version,
       activatedAt: { not: null },
     },
   });
@@ -513,16 +554,12 @@ export async function validateSetOfferSnapshot(
   );
   if (requireClassAgreement)
     await requireCompatibleSetTaxClass(tx, scope, article, articles);
-  const balances = new Map(
-    (await stockAt(tx, scope, version.id, snapshot.location)).map((row) => [
-      row.articleId,
-      row.itemId,
-    ]),
+  const saved = new Map(
+    composition.components.map((row) => [row.articleId, row]),
   );
-  const saved = new Map(snapshot.components.map((row) => [row.articleId, row]));
   if (
     saved.size !== components.length ||
-    snapshot.components.length !== components.length
+    composition.components.length !== components.length
   )
     fail("INVENTORY_BOM_VERSION_INVALID");
   for (const component of components) {
@@ -532,11 +569,57 @@ export async function validateSetOfferSnapshot(
       !line ||
       line.quantityPerSet !== component.quantityPerSet ||
       line.baseUnitCode !== component.baseUnitCode ||
-      effectiveBaseUnit(current) !== component.baseUnitCode ||
-      balances.get(component.articleId) !== line.itemId
+      effectiveBaseUnit(current) !== component.baseUnitCode
     )
       fail("INVENTORY_BOM_VERSION_INVALID");
   }
+}
+
+export async function validateSetOfferSnapshot(
+  tx: DbTx,
+  scope: Scope,
+  snapshot: SetSnapshot,
+  requireClassAgreement = false,
+) {
+  await validateSetComposition(tx, scope, snapshot, requireClassAgreement);
+  const items = await setPositionIds(
+    tx,
+    scope,
+    snapshot.versionId,
+    snapshot.location,
+  );
+  if (
+    snapshot.components.some(
+      ({ articleId, itemId }) => items.get(articleId) !== itemId,
+    )
+  )
+    fail("INVENTORY_BOM_VERSION_INVALID");
+}
+
+export async function allocateSetComposition(
+  tx: DbTx,
+  scope: Scope,
+  composition: SetComposition,
+  location?: string,
+): Promise<SetSnapshot> {
+  await validateSetComposition(tx, scope, composition, true);
+  if (location) return pinSetPositions(tx, scope, composition, location);
+
+  const candidates = await tx.$queryRaw<{ location: string }[]>`
+    SELECT DISTINCT position.location
+     FROM "FinanceStockItem" position
+     WHERE position."workspaceId" = ${scope.workspaceId}::uuid
+       AND position."projectId" = ${scope.projectId}::uuid
+       AND position."articleId" = ${composition.components[0]!.articleId}::uuid
+       AND NOT EXISTS (
+         SELECT FROM inventory_set_stock(
+           ${scope.workspaceId}::uuid, ${scope.projectId}::uuid, ${composition.versionId}::uuid, position.location
+         ) stock WHERE stock."itemId" IS NULL
+       )
+     LIMIT 2
+  `;
+  if (candidates.length !== 1) fail("SET_LOCATION_REQUIRED");
+  return pinSetPositions(tx, scope, composition, candidates[0]!.location);
 }
 
 /** Internal connector projection. The stock position's version changes on each quantity posting. */
@@ -625,11 +708,13 @@ export async function availableSetLocations(
       SELECT DISTINCT location FROM "FinanceStockItem"
        WHERE "workspaceId" = ${scope.workspaceId}::uuid AND "projectId" = ${scope.projectId}::uuid
     )
-    SELECT v."articleId", array_agg(l.location ORDER BY l.location) AS locations
-      FROM latest v CROSS JOIN locations l
+    SELECT v."articleId", ARRAY(
+      SELECT l.location FROM locations l
+       WHERE NOT EXISTS (SELECT FROM inventory_set_stock(${scope.workspaceId}::uuid,${scope.projectId}::uuid,v.id,l.location) stock WHERE stock."itemId" IS NULL)
+       ORDER BY l.location
+    ) AS locations
+      FROM latest v
      WHERE (v."validUntil" IS NULL OR v."validUntil" >= ${today}::date)
-       AND NOT EXISTS (SELECT FROM inventory_set_stock(${scope.workspaceId}::uuid,${scope.projectId}::uuid,v.id,l.location) stock WHERE stock."itemId" IS NULL)
-     GROUP BY v."articleId"
   `;
   return new Map(
     rows.map(({ articleId, locations }) => [articleId, locations]),

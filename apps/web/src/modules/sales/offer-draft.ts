@@ -11,6 +11,7 @@ import type { selectedPaymentConditions } from "../../../../../packages/schemas/
 import type { SalesDeliveryDetails } from "../../../../../packages/schemas/src/sales-delivery-details";
 import type { SalesDocumentAddresses } from "../../../../../packages/schemas/src/sales-document-addresses";
 import type { OfferContext } from "../../../../../packages/schemas/src/sales-offer-context";
+import type { SalesLineCatalogView } from "../../../../../packages/schemas/src/sales-line";
 import type { SalesOfferStatus } from "../../../../../packages/schemas/src/sales-offer-list";
 import type { z } from "zod";
 import {
@@ -115,34 +116,32 @@ export function offerCustomerChoices(
   ];
 }
 
-export type OfferCatalog = {
-  items: Array<{
-    id: string;
-    sku: string;
-    variant: string;
-    location: string;
-    unit?: string;
-    baseUnitCode?: string;
-    units?: SalesPositionUnitOption[];
-  }>;
-  nonstockArticles?: Array<{
-    id: string;
-    sku: string;
-    name: string;
-    unit?: string;
-    baseUnitCode?: string;
-    units?: SalesPositionUnitOption[];
-  }>;
-  setArticles?: Array<{
-    id: string;
-    sku: string;
-    name: string;
-    locations: string[];
-    unit?: string;
-    baseUnitCode?: string;
-    units?: SalesPositionUnitOption[];
-  }>;
+type CatalogArticle = SalesLineCatalogView["stockArticles"][number];
+
+export type OfferCatalog = SalesLineCatalogView & {
   contentLanguages: { defaultLanguage: string; languages: string[] };
+};
+
+export const saleStockReferenceErrors: Record<
+  string,
+  readonly [string, string]
+> = {
+  SALE_STOCK_POSITION_REQUIRED: [
+    "Für den bestandsgeführten Artikel fehlt eine Lagerposition. Lege sie im Artikelstamm an und versuche es erneut.",
+    "The stock-tracked item needs a stock position. Add one in the item master and try again.",
+  ],
+  SALE_STOCK_POSITION_AMBIGUOUS: [
+    "Für den Artikel gibt es mehrere Lagerpositionen. Wähle die passende Position im Beleg.",
+    "This item has multiple stock positions. Choose the correct position on the document.",
+  ],
+  SALE_ARTICLE_STOCK_MODE_CHANGED: [
+    "Die Bestandsführung des Artikels hat sich geändert. Wähle den Artikel erneut oder ersetze die Position.",
+    "This item's stock tracking has changed. Select the item again or replace the line.",
+  ],
+  SET_LOCATION_REQUIRED: [
+    "Wähle einen Lagerort für das Handelsset.",
+    "Choose a stock location for the bundle.",
+  ],
 };
 
 export type Text = { articleName?: string; salesDescription?: string | null };
@@ -173,6 +172,7 @@ type Choice = {
   units?: SalesPositionUnitOption[];
   locations?: string[];
   stockLocation?: string;
+  articleId?: string;
 };
 export type EditorContext = {
   base: string;
@@ -181,6 +181,8 @@ export type EditorContext = {
   locale: import("@/lib/i18n").Locale;
   choices: Choice[];
   locations?: readonly string[];
+  refreshCatalog: () => void;
+  catalogReady: boolean;
   categories: OfferContext["categories"];
   currency: string;
   decimals: number | undefined;
@@ -250,42 +252,63 @@ export function restoreLine(
 }
 
 export function catalogChoices(
-  catalog: Pick<OfferCatalog, "items" | "nonstockArticles" | "setArticles">,
+  catalog: SalesLineCatalogView | null,
   L: Localize,
+  directSale = false,
 ): Choice[] {
+  if (!catalog || catalog.availability !== "ready") return [];
+  const articleChoice = ({
+    id,
+    sku,
+    name,
+    unit,
+    baseUnitCode,
+    units,
+  }: CatalogArticle) => ({
+    value: `article:${id}`,
+    label: `${sku} · ${name}`,
+    unit,
+    baseUnitCode,
+    units,
+    articleId: id,
+  });
   return [
+    ...(directSale ? [] : catalog.stockArticles.map(articleChoice)),
+    ...catalog.nonstockArticles.map((row) => {
+      const choice = articleChoice(row);
+      return {
+        ...choice,
+        label: `${choice.label} (${L("ohne Bestandsführung", "nonstock")})`,
+      };
+    }),
+    ...catalog.setArticles
+      .filter(({ locations }) => !directSale || locations.length > 0)
+      .map((row) => ({
+        ...articleChoice(row),
+        value: `bundle:${row.id}`,
+        label: `${row.sku} · ${row.name} (${L("Handelsset", "Bundle")})`,
+        locations: row.locations,
+      })),
     ...catalog.items.map((row) => ({
       value: `stock:${row.id}`,
       label: `${row.sku} · ${row.variant} · ${row.location}`,
       unit: row.unit,
       stockLocation: row.location,
-      baseUnitCode: row.baseUnitCode,
-      units: row.units,
-    })),
-    ...(catalog.setArticles ?? []).map((row) => ({
-      value: `bundle:${row.id}`,
-      label: `${row.sku} · ${row.name} (${L("Handelsset", "Bundle")})`,
-      unit: row.unit,
-      baseUnitCode: row.baseUnitCode,
-      units: row.units,
-      locations: row.locations,
-    })),
-    ...(catalog.nonstockArticles ?? []).map((row) => ({
-      value: `article:${row.id}`,
-      label: `${row.sku} · ${row.name} (${L("ohne Bestand", "nonstock")})`,
-      unit: row.unit,
+      articleId: row.articleId,
       baseUnitCode: row.baseUnitCode,
       units: row.units,
     })),
   ];
 }
 
-export function getChoice(line: DraftLine, choices: Choice[]) {
-  return choices.find(({ value }) => value === line.source);
-}
-
-export function isBundle(line: DraftLine) {
-  return line.source.startsWith("bundle:");
+export function getChoice(line: Pick<DraftLine, "source">, choices: Choice[]) {
+  return (
+    choices.find(({ value }) => value === line.source) ??
+    choices.find(
+      ({ value, articleId }) =>
+        value.startsWith("bundle:") && line.source === `article:${articleId}`,
+    )
+  );
 }
 
 export function offerPositionTerms(
@@ -320,7 +343,8 @@ export function positionQuoteReference(line: {
   return {
     id: line.id,
     ...(reference ?? {}),
-    ...(line.source.startsWith("bundle:") &&
+    ...(reference &&
+      "articleId" in reference &&
       line.location && {
         setLocation: line.location,
       }),
@@ -339,14 +363,6 @@ export function snapshotLine(
   if (reference && !articleName.trim()) {
     throw new Error(
       L("Lade zuerst die Artikeltexte.", "Load the item texts first."),
-    );
-  }
-  if (isBundle(line) && !line.location) {
-    throw new Error(
-      L(
-        "Wähle einen Lagerort für das Handelsset.",
-        "Choose a stock location for the bundle.",
-      ),
     );
   }
   if (!reference && !line.description.trim()) {
@@ -379,7 +395,11 @@ export function snapshotLine(
   return {
     id: line.id,
     ...(reference ?? {}),
-    ...(isBundle(line) ? { setLocation: line.location } : {}),
+    ...(reference &&
+      "articleId" in reference &&
+      line.location && {
+        setLocation: line.location,
+      }),
     ...terms,
     ...(unit && { unit }),
     ...(line.unitCode && { unitCode: line.unitCode }),

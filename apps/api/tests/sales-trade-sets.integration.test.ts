@@ -12,15 +12,18 @@ import {
 import type { Scope } from "../../../packages/schemas/src/index.ts";
 import { emptyCompanyProfile } from "../../../packages/schemas/src/project-company-data.ts";
 import { recallImpact } from "../../../packages/schemas/src/inventory-regulatory.ts";
+import { setComposition } from "../../../packages/schemas/src/inventory-bundles.ts";
 import { emptyTechnicalData } from "../../../packages/schemas/src/inventory-regulatory-technical.ts";
 import { saveCompanyData } from "../src/platform/management/company-data.ts";
 import {
   activateNewArticle,
   addTaxClass,
+  articleImpact,
 } from "../src/modules/inventory/article-master.ts";
 import {
   createArticle,
   createPosition,
+  patchArticle,
 } from "../src/modules/inventory/articles.ts";
 import {
   activateBom,
@@ -41,7 +44,10 @@ import {
   traceProductRecall,
   readProductRecall,
 } from "../src/modules/inventory/regulatory-rules.ts";
-import { changeOrderDestination } from "../src/modules/sales/service.ts";
+import {
+  changeOrderDestination,
+  offerLineCatalog,
+} from "../src/modules/sales/service.ts";
 import {
   approveOrderRevision,
   cancelOrderWithHistory,
@@ -55,6 +61,7 @@ import {
 } from "../src/modules/sales/order-drafts.ts";
 import { salesOrderDraftSnapshot } from "../../../packages/schemas/src/sales-order-draft.ts";
 import * as sales from "../src/modules/sales/contract.ts";
+import { productRecallTrace } from "../src/modules/sales/regulatory-recall-trace.ts";
 import * as shipping from "../src/modules/logistics/contract.ts";
 import { recordReturnDisposition } from "../src/modules/logistics/return-inspection.ts";
 import { readReturnDetail } from "../src/modules/logistics/returns.ts";
@@ -1819,14 +1826,180 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(await balances([part.itemId])).toEqual([[5, 1]]);
     });
 
-    it("requires a shared location, an eligible matching tax class and authorized physical stock", async () => {
+    it("pins a commercial set without a location and requires scoped component positions when creating the order", async () => {
+      const arranged = await fixture.run(async (tx, scope) => {
+        const a = await component(tx, scope, 1, 1);
+        const b = await component(tx, scope, 1, 1, "Other set warehouse");
+        const articleId = await bundle(tx, scope, [a, b]);
+        const originalVersion = (await readBom(tx, scope, articleId))
+          .activeVersionId;
+
+        expect((await offerLineCatalog(tx, scope)).setArticles).toContainEqual(
+          expect.objectContaining({ id: articleId, locations: [] }),
+        );
+        const offer = await sales.createOffer(
+          tx,
+          scope,
+          offerInput({ articleId }),
+        );
+        expect(offer.snapshot).not.toHaveProperty("lines.0.setComposition");
+        expect(offer).not.toHaveProperty("setSnapshots");
+        const { setSnapshots } = await tx.financeSaleOffer.findUniqueOrThrow({
+          where: { id: offer.id },
+          select: { setSnapshots: true },
+        });
+        expect(
+          setComposition.parse(
+            Array.isArray(setSnapshots) ? setSnapshots[0] : null,
+          ),
+        ).toMatchObject({
+          articleId,
+          versionId: originalVersion,
+          components: [
+            { articleId: a.articleId, quantityPerSet: 1 },
+            { articleId: b.articleId, quantityPerSet: 1 },
+          ],
+        });
+        await sales.acceptOffer(tx, scope, offer.id);
+        expect(await articleImpact(tx, scope, b.articleId)).toMatchObject({
+          documentReferences: 1,
+          pendingAcceptedOffers: 1,
+        });
+        expect(
+          await productRecallTrace(tx, scope, [b.articleId]),
+        ).toMatchObject({
+          items: [
+            {
+              id: offer.id,
+              kind: "offer",
+              state: "accepted",
+              affected: [
+                {
+                  articleId: b.articleId,
+                  source: "set_component",
+                  quantity: "1",
+                },
+              ],
+            },
+          ],
+        });
+        return { a, b, articleId, offerId: offer.id, originalVersion };
+      });
+
+      await expect(
+        fixture.run((tx, scope) =>
+          sales.createOrder(tx, scope, arranged.offerId),
+        ),
+      ).rejects.toThrow("SET_LOCATION_REQUIRED");
+
+      const { released, originalPosition, newPosition } = await fixture.run(
+        async (tx, scope) => {
+          const { a, b, articleId, offerId, originalVersion } = arranged;
+          const located = await createPosition(tx, scope, b.articleId, {
+            location: warehouse,
+          });
+          const position = located.positions.find(
+            ({ location }) => location === warehouse,
+          )!;
+          const revised = await publishBom(tx, scope, articleId, [
+            a,
+            { ...b, quantity: 2 },
+          ]);
+          expect(revised.activeVersionId).not.toBe(originalVersion);
+
+          const released = await sales.createOrder(tx, scope, offerId);
+          expect(released.lines[0]).toMatchObject({
+            articleId,
+            itemId: null,
+            setVersionId: originalVersion,
+            setSnapshot: {
+              location: warehouse,
+              components: [
+                { itemId: a.itemId, quantityPerSet: 1 },
+                { itemId: position.id, quantityPerSet: 1 },
+              ],
+            },
+            reserved: 0,
+          });
+          return {
+            released,
+            originalPosition: a.itemId,
+            newPosition: position.id,
+          };
+        },
+      );
+      await expect(book(released)).rejects.toThrow("STOCK_UNAVAILABLE");
+      expect(await balances([originalPosition, newPosition])).toEqual([
+        [1, 0],
+        [0, 0],
+      ]);
+      await fixture.run((tx, scope) => receipt(tx, scope, newPosition, 1));
+      await expect(book(released)).resolves.toMatchObject({
+        lines: [expect.objectContaining({ reserved: 1 })],
+      });
+    });
+
+    it("traces an unallocated stock article using the frozen base quantity", async () => {
+      await fixture.run(async (tx, scope) => {
+        const article = await createArticle(tx, scope, {
+          sku: randomUUID(),
+          name: "Synthetic carton article without a stock position",
+          baseUnitCode: "piece",
+          activate: true,
+          master: { taxClassId },
+        });
+        const edited = await patchArticle(tx, scope, article.id, {
+          version: article.version,
+          units: [
+            {
+              unitCode: "carton",
+              roles: ["sale", "packaging"],
+              numerator: "6",
+              denominator: "1",
+            },
+          ],
+        });
+        const input = offerInput({ articleId: article.id }, 2);
+        const offer = await sales.createOffer(tx, scope, {
+          ...input,
+          snapshot: {
+            ...input.snapshot,
+            lines: [{ ...input.snapshot.lines[0]!, unitCode: "carton" }],
+          },
+        });
+        await patchArticle(tx, scope, article.id, {
+          version: edited.version,
+          units: [
+            {
+              unitCode: "carton",
+              roles: ["sale", "packaging"],
+              numerator: "10",
+              denominator: "1",
+            },
+          ],
+        });
+
+        expect(await productRecallTrace(tx, scope, [article.id])).toMatchObject(
+          {
+            items: [
+              {
+                id: offer.id,
+                kind: "offer",
+                affected: [
+                  { articleId: article.id, source: "article", quantity: "12" },
+                ],
+              },
+            ],
+          },
+        );
+      });
+    });
+
+    it("requires a shared location, an eligible matching tax class and authorized physical stock for explicit location selection", async () => {
       await fixture.run(async (tx, scope) => {
         const a = await component(tx, scope, 1, 1);
         const b = await component(tx, scope, 1, 1, "Other set warehouse");
         const articleId = await bundle(tx, scope, [a, b]);
-        await expect(
-          sales.createOffer(tx, scope, offerInput({ articleId })),
-        ).rejects.toThrow("SET_LOCATION_REQUIRED");
         await expect(
           sales.createOffer(
             tx,

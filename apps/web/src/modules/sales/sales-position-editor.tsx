@@ -14,7 +14,16 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { Badge, Button, Input, Textarea } from "@/components/ui/primitives";
+import {
+  Alert,
+  Badge,
+  Button,
+  Input,
+  Loading,
+  Textarea,
+} from "@/components/ui/primitives";
+import { useResource } from "@/lib/api";
+import type { SalesLineCatalogView } from "../../../../../packages/schemas/src/sales-line";
 import type { Localize } from "./offer-suggestions";
 import {
   parsePositionBasisPoints,
@@ -42,6 +51,68 @@ function showDetails(control: HTMLElement) {
   return true;
 }
 
+export function useSalesLineCatalog(base: string | null) {
+  const path = base ? `${base}/line-catalog` : null;
+  const resource = useResource<SalesLineCatalogView>(path);
+  const catalog =
+    path && resource.path === path && !resource.loading ? resource.data : null;
+  const error = path && resource.errorPath === path ? resource.error : null;
+  const status =
+    catalog?.availability ??
+    (!path
+      ? "inactive"
+      : error
+        ? [401, 403].includes(error.status)
+          ? "forbidden"
+          : "error"
+        : "loading");
+  return { catalog, status, refresh: resource.refresh };
+}
+
+export type SalesLineCatalogResource = ReturnType<typeof useSalesLineCatalog>;
+
+function CatalogStatus({
+  resource: { status, refresh },
+  L,
+}: {
+  resource: SalesLineCatalogResource;
+  L: Localize;
+}) {
+  if (status === "loading")
+    return (
+      <Loading
+        label={L("Artikelkatalog wird geladen …", "Loading item catalog…")}
+      />
+    );
+  if (status === "error")
+    return (
+      <Alert kind="error">
+        {L(
+          "Der Artikelkatalog konnte nicht geladen werden.",
+          "Could not load the item catalog.",
+        )}{" "}
+        <Button type="button" size="sm" variant="outline" onClick={refresh}>
+          {L("Erneut versuchen", "Retry")}
+        </Button>
+      </Alert>
+    );
+  if (status === "forbidden" || status === "unavailable")
+    return (
+      <Alert kind="warning">
+        {status === "forbidden"
+          ? L(
+              "Du hast keine Berechtigung für den Artikelkatalog.",
+              "You do not have permission to access the item catalog.",
+            )
+          : L(
+              "Der Artikelkatalog ist in diesem Projekt nicht verfügbar.",
+              "The item catalog is unavailable in this project.",
+            )}
+      </Alert>
+    );
+  return null;
+}
+
 export function SalesPositionEditor<Row>({
   rows,
   rowId,
@@ -53,6 +124,7 @@ export function SalesPositionEditor<Row>({
   lineAmounts,
   totals,
   invalidId,
+  catalog,
   L,
   disabled,
 }: {
@@ -70,6 +142,7 @@ export function SalesPositionEditor<Row>({
   lineAmounts: readonly (string | undefined)[];
   totals: ReactNode;
   invalidId?: string;
+  catalog: SalesLineCatalogResource;
   L: Localize;
   disabled?: boolean;
 }) {
@@ -184,6 +257,7 @@ export function SalesPositionEditor<Row>({
       data-testid="sales-position-editor"
     >
       <legend>{L("Positionen", "Line items")}</legend>
+      <CatalogStatus resource={catalog} L={L} />
       <div className={styles.scroll}>
         <div className={styles.sticky}>
           <div className={styles.toolbar}>
@@ -468,6 +542,8 @@ function positionTermError(
 type Choice = {
   value: string;
   label: string;
+  stockLocation?: string;
+  articleId?: string;
   unit?: string;
   locations?: readonly string[];
   searchText?: string;
@@ -475,6 +551,7 @@ type Choice = {
 
 export function SalesPositionArticlePicker({
   choices,
+  catalogReady,
   value,
   onChange,
   L,
@@ -485,6 +562,7 @@ export function SalesPositionArticlePicker({
   compact,
 }: {
   choices: readonly Choice[];
+  catalogReady: boolean;
   value: string;
   onChange: (value: string) => void;
   L: Localize;
@@ -518,34 +596,57 @@ export function SalesPositionArticlePicker({
     ),
   );
   const current = choices.find((choice) => choice.value === value);
-  const search = (choices.length > 0 || canCreate || onCreated) && (
-    <label className={styles.field}>
-      {L("Artikel suchen", "Search items")}
-      <Input
-        type="search"
-        maxLength={160}
-        value={query}
-        disabled={disabled}
-        data-position-cell="article-search"
-        data-position-search=""
-        aria-keyshortcuts="F2"
-        onChange={(event) => setQuery(event.currentTarget.value)}
-        onKeyDown={(event) => {
-          if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
-          event.preventDefault();
-          if (normalized && filtered.length === 1) {
-            onChange(filtered[0]!.value);
-            setQuery("");
-          }
-          picker.current?.focus();
-        }}
-      />
-      {normalized && !filtered.length && (
-        <span className="field-hint" role="status">
-          {L("Keine passenden Artikel.", "No matching items.")}
+  const articles = filtered.filter(({ stockLocation }) => !stockLocation);
+  const positions = filtered.filter(({ stockLocation }) => stockLocation);
+  const uniqueArticle = articles.length === 1 ? articles[0] : undefined;
+  const keyboardMatch =
+    filtered.length === 1
+      ? filtered[0]
+      : positions.length === 1 &&
+          uniqueArticle?.articleId &&
+          filtered.every(
+            ({ articleId }) => articleId === uniqueArticle.articleId,
+          )
+        ? uniqueArticle
+        : undefined;
+  const feedbackId = useId();
+  const noMatches = catalogReady && filtered.length === 0;
+  const search = (
+    <div className={styles.field}>
+      <label className={styles.field}>
+        {L("Artikel suchen", "Search items")}
+        <Input
+          type="search"
+          maxLength={160}
+          value={query}
+          disabled={disabled}
+          data-position-cell="article-search"
+          data-position-search=""
+          aria-keyshortcuts="F2"
+          aria-describedby={noMatches ? feedbackId : undefined}
+          onChange={(event) => setQuery(event.currentTarget.value)}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            if (catalogReady && normalized && keyboardMatch) {
+              onChange(keyboardMatch.value);
+              setQuery("");
+            }
+            picker.current?.focus();
+          }}
+        />
+      </label>
+      {noMatches && (
+        <span id={feedbackId} className="field-hint" role="status">
+          {normalized
+            ? L("Keine passenden Artikel.", "No matching items.")
+            : L(
+                "Keine verkaufsfähigen Artikel verfügbar.",
+                "No saleable items are available.",
+              )}
         </span>
       )}
-    </label>
+    </div>
   );
   const create = canCreate && (
     <div>
@@ -584,11 +685,20 @@ export function SalesPositionArticlePicker({
               {current?.label ?? currentLabel ?? value}
             </option>
           )}
-          {filtered.map((choice) => (
+          {articles.map((choice) => (
             <option key={choice.value} value={choice.value}>
               {choice.label}
             </option>
           ))}
+          {positions.length > 0 && (
+            <optgroup label={L("Lagerpositionen", "Stock positions")}>
+              {positions.map((choice) => (
+                <option key={choice.value} value={choice.value}>
+                  {choice.label}
+                </option>
+              ))}
+            </optgroup>
+          )}
         </select>
       </label>
       {compact ? (

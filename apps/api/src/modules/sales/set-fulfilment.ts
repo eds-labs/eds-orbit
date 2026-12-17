@@ -35,17 +35,34 @@ export function storedSalesUnitSnapshot(
     : salesQuantitySnapshot.parse(line.unitSnapshot);
 }
 
+function wholeSets(quantity: Quantity) {
+  const whole = wholeSalesQuantity(quantity);
+  if (whole === null) throw new DomainError("SET_STOCK_QUANTITY_EXCEEDED", 409);
+  return whole;
+}
+
+export function setComponentQuantities<T extends { quantityPerSet: number }>(
+  components: T[],
+  quantity: Quantity,
+) {
+  const whole = wholeSets(quantity);
+  return components.map((component) => {
+    const required = component.quantityPerSet * whole;
+    if (
+      !Number.isSafeInteger(required) ||
+      Math.abs(required) > MAX_STOCK_QUANTITY
+    )
+      throw new DomainError("SET_STOCK_QUANTITY_EXCEEDED", 409);
+    return { component, quantity: required };
+  });
+}
+
 /** Logistics receives the base-unit count for stock and the whole set count for bundles. */
 export function shipmentLineQuantity(
   line: PhysicalLine,
   quantity: Quantity,
 ): number {
-  if (line.setSnapshot) {
-    const whole = wholeSalesQuantity(quantity);
-    if (whole === null)
-      throw new DomainError("SET_STOCK_QUANTITY_EXCEEDED", 409);
-    return whole;
-  }
+  if (line.setSnapshot) return wholeSets(quantity);
   const factor = storedSalesUnitSnapshot(line);
   const base = salesQuantityToBaseUnits(
     quantity,
@@ -71,18 +88,12 @@ export function fulfilmentPositions(line: PhysicalLine, quantity: Quantity) {
         ]
       : [];
   }
-  const whole = shipmentLineQuantity(line, quantity);
-  return snapshot.components
-    .map(({ itemId, quantityPerSet }) => {
-      const required = quantityPerSet * whole;
-      if (
-        !Number.isSafeInteger(required) ||
-        Math.abs(required) > MAX_STOCK_QUANTITY
-      ) {
-        throw new DomainError("SET_STOCK_QUANTITY_EXCEEDED", 409);
-      }
-      return { itemId, quantity: required, key: `${line.id}:${itemId}` };
-    })
+  return setComponentQuantities(snapshot.components, quantity)
+    .map(({ component: { itemId }, quantity: required }) => ({
+      itemId,
+      quantity: required,
+      key: `${line.id}:${itemId}`,
+    }))
     .sort((a, b) => a.itemId.localeCompare(b.itemId));
 }
 

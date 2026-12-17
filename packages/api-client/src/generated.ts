@@ -173198,9 +173198,13 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
+                        availability: "ready" | "forbidden" | "unavailable";
                         items: {
                             /** Format: uuid */
                             id: string;
+                            /** Format: uuid */
+                            articleId: string;
                             sku: string;
                             variant: string;
                             unit: string;
@@ -173212,6 +173216,20 @@ export interface operations {
                                 denominator: string;
                             }[];
                             location: string;
+                        }[];
+                        stockArticles: {
+                            /** Format: uuid */
+                            id: string;
+                            sku: string;
+                            name: string;
+                            unit: string;
+                            baseUnitCode?: string;
+                            units?: {
+                                unitCode: string;
+                                baseUnitCode: string;
+                                numerator: string;
+                                denominator: string;
+                            }[];
                         }[];
                         nonstockArticles: {
                             /** Format: uuid */
@@ -173252,9 +173270,13 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
+                        availability: "ready" | "forbidden" | "unavailable";
                         items: {
                             /** Format: uuid */
                             id: string;
+                            /** Format: uuid */
+                            articleId: string;
                             sku: string;
                             variant: string;
                             unit: string;
@@ -173266,6 +173288,20 @@ export interface operations {
                                 denominator: string;
                             }[];
                             location: string;
+                        }[];
+                        stockArticles: {
+                            /** Format: uuid */
+                            id: string;
+                            sku: string;
+                            name: string;
+                            unit: string;
+                            baseUnitCode?: string;
+                            units?: {
+                                unitCode: string;
+                                baseUnitCode: string;
+                                numerator: string;
+                                denominator: string;
+                            }[];
                         }[];
                         nonstockArticles: {
                             /** Format: uuid */

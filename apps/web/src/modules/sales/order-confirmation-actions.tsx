@@ -23,6 +23,7 @@ import {
 import { orderConfirmationHref } from "./order-confirmation-history";
 import { OrderProcessStatus } from "./order-process-profile";
 import { useSalesWork } from "./work-tabs";
+import { saleStockReferenceErrors } from "./offer-draft";
 
 type Action = "release" | "confirm";
 type DestinationKind = "" | "delivery" | "pickup" | "service";
@@ -78,7 +79,8 @@ const labels = {
   ],
 } as const;
 
-const knownErrors: Record<string, (typeof labels)[keyof typeof labels]> = {
+const knownErrors: Record<string, readonly [string, string]> = {
+  ...saleStockReferenceErrors,
   FORBIDDEN: labels.unavailable,
   MODULE_DISABLED: labels.unavailable,
   SALES_ORDER_DRAFT_CONFLICT: labels.draftChanged,

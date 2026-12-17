@@ -442,7 +442,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       const catalog = await request("GET", "/finance/sales/line-catalog");
       expect(catalog.statusCode, catalog.body).toBe(200);
       expect(catalog.json()).toEqual({
+        availability: "unavailable",
         items: [],
+        stockArticles: [],
         nonstockArticles: [],
         setArticles: [],
       });

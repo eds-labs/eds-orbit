@@ -49,7 +49,7 @@ import {
   type OfferCatalog,
   type OfferContext,
 } from "./offer-editor";
-import type { Destination } from "./offer-draft";
+import { saleStockReferenceErrors, type Destination } from "./offer-draft";
 
 import {
   compareSalesQuantities,
@@ -141,6 +141,7 @@ function isPhysicalLine(line: Order["lines"][number]) {
 }
 const today = () => new Date().toISOString().slice(0, 10);
 const salePolicyErrors = new Map<string, readonly [string, string]>([
+  ...Object.entries(saleStockReferenceErrors),
   [
     "ORDER_DIRECT_FULFILLMENT",
     [
@@ -184,24 +185,10 @@ const salePolicyErrors = new Map<string, readonly [string, string]>([
     ],
   ],
   [
-    "SALE_STOCK_POSITION_REQUIRED",
-    [
-      "Wähle eine Lagerposition für den bestandsgeführten Artikel.",
-      "Choose a stock position for the stock-tracked article.",
-    ],
-  ],
-  [
     "ARTICLE_STOCK_DISABLED",
     [
       "Der Artikel ist nicht bestandsführend.",
       "This article is not stock-tracked.",
-    ],
-  ],
-  [
-    "SET_LOCATION_REQUIRED",
-    [
-      "Wähle einen Lagerort für das Handelsset.",
-      "Choose a stock location for the bundle.",
     ],
   ],
   [
@@ -604,7 +591,7 @@ function SalesOperations() {
               <OfferEditor
                 key={offerDraftId}
                 base={base}
-                sales={s}
+                contentLanguages={s.contentLanguages}
                 context={context.data}
                 initialCustomerId={initialCustomerId}
                 workId={offerDraftId}
@@ -693,7 +680,7 @@ function SalesOperations() {
                 <OfferRevisionPanel
                   offer={o}
                   base={base}
-                  sales={s}
+                  contentLanguages={s.contentLanguages}
                   context={context.data}
                   workId={o.id}
                   workHref={offerHref("edit", o.id)}

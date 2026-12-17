@@ -121,6 +121,7 @@ function documentLines(
       ? priorById.get(line.id)
       : original.lines[line.position];
     const keepPrice = Boolean(previous && next.unitNet === line.unitNet);
+    const commercialArticleId = previous?.itemId ? null : previous?.articleId;
     const frozenUnit = next.unitSnapshot;
     const unitSnapshot =
       frozenUnit && frozenUnit.baseQuantity !== null
@@ -132,8 +133,8 @@ function documentLines(
         document: {
           ...previous,
           id: line.sourceDraftLineId ?? line.sourceOfferLineId ?? previous?.id,
-          itemId: line.itemId,
-          articleId: line.articleId,
+          itemId: commercialArticleId ? null : line.itemId,
+          articleId: commercialArticleId ?? line.articleId,
           categoryId: line.categoryId,
           description: line.description,
           articleName: line.articleName ?? previous?.articleName,

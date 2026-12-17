@@ -41,10 +41,15 @@ const componentIdentity = z.strictObject({
   baseUnitCode: unitCode,
   quantityPerSet: whole.positive(),
 });
-export const setSnapshot = z.strictObject({
+export const setComposition = z.strictObject({
   articleId: uuid,
   versionId: uuid,
   version: revision,
+  components: z.array(componentIdentity).min(1).max(100),
+});
+export type SetComposition = z.infer<typeof setComposition>;
+
+export const setSnapshot = setComposition.extend({
   location,
   components: z
     .array(componentIdentity.extend({ itemId: uuid }))
@@ -52,6 +57,7 @@ export const setSnapshot = z.strictObject({
     .max(100),
 });
 export type SetSnapshot = z.infer<typeof setSnapshot>;
+export const offerSetSnapshot = z.union([setSnapshot, setComposition]);
 
 export const bomView = z.strictObject({
   definitionId: uuid.nullable(),

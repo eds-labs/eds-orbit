@@ -65,7 +65,6 @@ import {
   OrderDraftLines,
   type DraftAddressFields,
   type DraftLineFields,
-  type OrderPositionCatalog,
 } from "./order-draft-fields";
 import type { Localize } from "./offer-suggestions";
 import {
@@ -75,7 +74,14 @@ import {
   orderProcessChoices,
   useSalesProcessProfiles,
 } from "./order-process-profile";
-import { positionQuoteReference } from "./offer-draft";
+import {
+  positionQuoteReference,
+  saleStockReferenceErrors,
+} from "./offer-draft";
+import {
+  useSalesLineCatalog,
+  type SalesLineCatalogResource,
+} from "./sales-position-editor";
 import { salesLineTotalsInput } from "../../../../../packages/schemas/src/sales-line";
 import {
   SalesPositionQuantityError,
@@ -108,7 +114,6 @@ type Issue = {
 };
 
 const draftFieldInputId = (key: string) => `sales-order-draft-${key}`;
-const emptyCatalog: OrderPositionCatalog = { items: [] };
 
 function formValues(saved: SalesOrderDraftView | null): DraftState {
   return {
@@ -160,7 +165,7 @@ function draftInput(
         ...((kind === "article" || kind === "bundle") && {
           articleId: sourceId,
         }),
-        ...(kind === "bundle" &&
+        ...((kind === "bundle" || kind === "article") &&
           line.location && { setLocation: line.location }),
         ...(line.articleName !== undefined && {
           articleName: line.articleName,
@@ -301,10 +306,7 @@ export function OrderDraftRoute({
     canWrite && id ? `${base}/order-drafts/${encodeURIComponent(id)}` : null;
   const context = useResource<OfferContext>(contextPath);
   const record = useResource<SalesOrderDraftView>(recordPath);
-  const catalogPath = canWrite ? `${base}/line-catalog` : null;
-  const catalog = useResource<OrderPositionCatalog>(catalogPath);
-  const lineCatalog =
-    catalog.path === catalogPath && !catalog.error ? catalog.data : null;
+  const catalog = useSalesLineCatalog(canWrite ? base : null);
   const [initial, setInitial] = useState<{
     context: OfferContext;
     record: SalesOrderDraftView | null;
@@ -341,9 +343,8 @@ export function OrderDraftRoute({
         }
         customers={loadedContext?.customers ?? initial.context.customers}
         refreshCustomers={context.refresh}
-        refreshCatalog={catalog.refresh}
         currencyDecimals={initial.context.settings.currencyDecimals}
-        catalog={lineCatalog ?? emptyCatalog}
+        catalog={catalog}
         resume={resume}
         quick={quick}
       />
@@ -430,7 +431,6 @@ function OrderDraftEditor({
   resume,
   quick,
   refreshCustomers,
-  refreshCatalog,
 }: {
   workKey: string;
   workId?: string;
@@ -441,11 +441,10 @@ function OrderDraftEditor({
   initialCustomerId?: string;
   customers: OfferContext["customers"];
   currencyDecimals: OfferContext["settings"]["currencyDecimals"];
-  catalog: OrderPositionCatalog;
+  catalog: SalesLineCatalogResource;
   resume: boolean;
   quick: boolean;
   refreshCustomers: () => void;
-  refreshCatalog: () => void;
 }) {
   const { project, locale } = useWorkspace();
   const { hrefOf, features } = useShell();
@@ -630,11 +629,13 @@ function OrderDraftEditor({
       setNotice(L("Entwurf gespeichert.", "Draft saved."));
       return response;
     } catch (error) {
-      const quantityError =
-        error instanceof ApiError && salesUnitError(error.code, locale);
-      if (quantityError) {
+      const lineError =
+        error instanceof ApiError &&
+        (salesUnitError(error.code, locale) ||
+          saleStockReferenceErrors[error.code]?.[locale === "de" ? 0 : 1]);
+      if (lineError) {
         showIssue({
-          message: quantityError,
+          message: lineError,
           componentId: salesOrderDraftLineEditorId,
         });
       } else if (
@@ -948,7 +949,7 @@ function OrderDraftEditor({
                 invalidId={issue?.controlId}
                 disabled={saving}
                 L={L}
-                onCatalogChanged={refreshCatalog}
+                directSale={directSale}
                 onChange={(lines) => change({ lines })}
               />
             </div>

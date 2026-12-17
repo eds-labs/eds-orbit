@@ -431153,12 +431153,25 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "availability": {
+                      "type": "string",
+                      "enum": [
+                        "ready",
+                        "forbidden",
+                        "unavailable"
+                      ]
+                    },
                     "items": {
                       "type": "array",
                       "items": {
                         "type": "object",
                         "properties": {
                           "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "articleId": {
                             "type": "string",
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -431219,10 +431232,81 @@
                         },
                         "required": [
                           "id",
+                          "articleId",
                           "sku",
                           "variant",
                           "unit",
                           "location"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "stockArticles": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "sku": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "unit": {
+                            "type": "string"
+                          },
+                          "baseUnitCode": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 160,
+                            "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                          },
+                          "units": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "unitCode": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 160,
+                                  "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                },
+                                "baseUnitCode": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 160,
+                                  "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                },
+                                "numerator": {
+                                  "type": "string",
+                                  "pattern": "^[1-9][0-9]{0,17}$"
+                                },
+                                "denominator": {
+                                  "type": "string",
+                                  "pattern": "^[1-9][0-9]{0,17}$"
+                                }
+                              },
+                              "required": [
+                                "unitCode",
+                                "baseUnitCode",
+                                "numerator",
+                                "denominator"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "sku",
+                          "name",
+                          "unit"
                         ],
                         "additionalProperties": false
                       }
@@ -431376,7 +431460,9 @@
                     }
                   },
                   "required": [
+                    "availability",
                     "items",
+                    "stockArticles",
                     "nonstockArticles",
                     "setArticles"
                   ],
@@ -431392,12 +431478,25 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "availability": {
+                      "type": "string",
+                      "enum": [
+                        "ready",
+                        "forbidden",
+                        "unavailable"
+                      ]
+                    },
                     "items": {
                       "type": "array",
                       "items": {
                         "type": "object",
                         "properties": {
                           "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "articleId": {
                             "type": "string",
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -431458,10 +431557,81 @@
                         },
                         "required": [
                           "id",
+                          "articleId",
                           "sku",
                           "variant",
                           "unit",
                           "location"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "stockArticles": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "sku": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "unit": {
+                            "type": "string"
+                          },
+                          "baseUnitCode": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 160,
+                            "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                          },
+                          "units": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "unitCode": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 160,
+                                  "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                },
+                                "baseUnitCode": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 160,
+                                  "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                },
+                                "numerator": {
+                                  "type": "string",
+                                  "pattern": "^[1-9][0-9]{0,17}$"
+                                },
+                                "denominator": {
+                                  "type": "string",
+                                  "pattern": "^[1-9][0-9]{0,17}$"
+                                }
+                              },
+                              "required": [
+                                "unitCode",
+                                "baseUnitCode",
+                                "numerator",
+                                "denominator"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "sku",
+                          "name",
+                          "unit"
                         ],
                         "additionalProperties": false
                       }
@@ -431615,7 +431785,9 @@
                     }
                   },
                   "required": [
+                    "availability",
                     "items",
+                    "stockArticles",
                     "nonstockArticles",
                     "setArticles"
                   ],

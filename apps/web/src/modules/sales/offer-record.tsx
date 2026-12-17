@@ -61,12 +61,8 @@ import { DocumentHeader } from "./document-header";
 import { mayRevise, offerHeaderPlan } from "./offer-header";
 import { DeliveryDetailsReadout } from "./delivery-details";
 import { DocumentAddressDetails } from "./document-address-fields";
-import {
-  OfferEditor,
-  type Offer,
-  type OfferCatalog,
-  type OfferContext,
-} from "./offer-editor";
+import { saleStockReferenceErrors } from "./offer-draft";
+import { OfferEditor, type Offer, type OfferContext } from "./offer-editor";
 import { offerQuickHref, offerRecordHref, resumeOffers } from "./offer-links";
 import type { Localize } from "./offer-suggestions";
 import { SalesQuantityBasis } from "./sales-position-unit";
@@ -160,6 +156,7 @@ const transitions = {
 type Transition = keyof typeof transitions;
 
 const actionErrors: Record<string, readonly [string, string]> = {
+  ...saleStockReferenceErrors,
   OFFER_SUPERSEDED: [
     "Eine neuere Angebotsfassung hat diese Fassung ersetzt.",
     "A newer offer revision has replaced this one.",
@@ -241,6 +238,8 @@ export function OfferActions({
   );
   const lock = useRef(false);
   const L: Localize = (de, en) => (locale === "de" ? de : en);
+  const stockPreviewError =
+    saleStockReferenceErrors[discountReview.errorCode ?? ""];
 
   async function submit() {
     if (
@@ -367,6 +366,7 @@ export function OfferActions({
           {action === "order" && (
             <DiscountApprovalPreview
               review={discountReview}
+              errorMessage={stockPreviewError && L(...stockPreviewError)}
               disabled={pending}
             />
           )}
@@ -970,8 +970,6 @@ export function OfferDocument({
   const detail = useResource<OfferDetail>(path);
   const offer = detail.path === path && !detail.loading ? detail.data : null;
   const draftOpen = Boolean(editing && write);
-  const catalogPath = draftOpen ? `${base}/line-catalog` : null;
-  const catalog = useResource<OfferCatalog>(catalogPath);
   const contextPath = draftOpen ? `${base}/context` : null;
   const context = useResource<OfferContext>(contextPath);
   const result = useRef<string>(null);
@@ -1006,16 +1004,9 @@ export function OfferDocument({
       source && offerQuickHref(hrefOf("sales-offers"), source.id, true);
     const editionLink =
       presentation === "quick" ? fullEditorHref : quickEditorHref;
-    if (catalog.error && catalog.errorPath === catalogPath)
-      return <ResourceError error={catalog.error} retry={catalog.refresh} />;
     if (context.error && context.errorPath === contextPath)
       return <ResourceError error={context.error} retry={context.refresh} />;
-    if (
-      !catalog.data ||
-      catalog.path !== catalogPath ||
-      !context.data ||
-      context.path !== contextPath
-    )
+    if (!context.data || context.path !== contextPath)
       return (
         <Loading
           label={L("Angebotseditor wird geladen …", "Loading offer editor…")}
@@ -1039,12 +1030,9 @@ export function OfferDocument({
         <OfferEditor
           key={workId}
           base={base}
-          sales={{
-            ...catalog.data,
-            contentLanguages: {
-              defaultLanguage: project.language,
-              languages: project.contentLanguages ?? [project.language],
-            },
+          contentLanguages={{
+            defaultLanguage: project.language,
+            languages: project.contentLanguages ?? [project.language],
           }}
           context={context.data}
           offer={source}

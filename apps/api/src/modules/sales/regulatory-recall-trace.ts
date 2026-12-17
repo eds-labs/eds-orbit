@@ -5,7 +5,10 @@ import {
   type RecallImpactItem,
   matchRecordedLine,
 } from "../../../../../packages/schemas/src/inventory-recall-trace.ts";
-import { setSnapshot } from "../../../../../packages/schemas/src/inventory-bundles.ts";
+import {
+  offerSetSnapshot,
+  setSnapshot,
+} from "../../../../../packages/schemas/src/inventory-bundles.ts";
 import { actorScope } from "../../platform/tenancy/member-scope.ts";
 import { authorize } from "../../platform/tenancy/permissions.ts";
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
@@ -114,31 +117,45 @@ export async function productRecallTrace(
     const sets = Array.isArray(row.setSnapshots) ? row.setSnapshots : [];
     const affected = offer.data.lines.flatMap((line, index) => {
       const articleId =
-        line.articleId ??
-        (line.itemId ? (positionMap.get(line.itemId) ?? null) : null);
+        line.articleId?.toLowerCase() ??
+        (line.itemId
+          ? (positionMap.get(line.itemId.toLowerCase()) ?? null)
+          : null);
       const storedSet = sets[index];
+      const set =
+        storedSet == null ? null : offerSetSnapshot.safeParse(storedSet);
+      const matchingSet =
+        set?.success && !line.itemId && set.data.articleId === articleId
+          ? set.data
+          : null;
       if (
         (!line.articleId && !line.itemId) ||
-        (storedSet != null && !setSnapshot.safeParse(storedSet).success)
+        (storedSet != null && !matchingSet)
       )
         unresolved++;
+      const physicalStock =
+        line.itemId ||
+        (storedSet == null &&
+          line.articleId &&
+          line.unitSnapshot?.baseQuantity != null);
       return matchRecordedLine(
         selected,
         articleId,
         row.id,
-        line.itemId
+        physicalStock
           ? shipmentLineQuantity(
               {
                 id: line.id ?? row.id,
                 itemId: line.itemId ?? null,
-                setSnapshot: storedSet ?? null,
+                setSnapshot: null,
                 unitSnapshot: line.unitSnapshot,
               },
               line.quantity,
             )
           : line.quantity,
-        storedSet,
+        matchingSet,
         index + 1,
+        "offer",
       );
     });
     if (affected.length)

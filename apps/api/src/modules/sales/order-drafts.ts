@@ -25,12 +25,17 @@ import { audit, DomainError, hash } from "../../shared.ts";
 import { requireCommercialPartner } from "../crm/contract.ts";
 import { formatMicros, parseAmount } from "../finance/contract.ts";
 import {
+  allocateSetComposition,
   assertOfferReferences,
+  resolveSetComposition,
   offerArticleTextDefaults,
   resolveSetForOffer,
   resolveSalesUnitSnapshot,
 } from "../inventory/contract.ts";
-import { fulfilmentPositions } from "./set-fulfilment.ts";
+import {
+  fulfilmentPositions,
+  setComponentQuantities,
+} from "./set-fulfilment.ts";
 import { requireModule } from "./gate.ts";
 import { projectDraftDiscountDemand } from "./discount-approval-sources.ts";
 import {
@@ -77,6 +82,7 @@ type StoredLine = SalesOrderDraftSnapshot["lines"][number];
 function visibleLine({
   effectiveUnitNet: _effective,
   setSnapshot: _set,
+  setComposition: _composition,
   ...line
 }: StoredLine) {
   return line;
@@ -223,11 +229,21 @@ async function draftLines(
       line.quantity === prior?.quantity &&
       line.unit === prior?.unit;
     let set = prior?.setSnapshot;
+    let composition = prior?.setComposition;
     if (reference) {
       if (types[index] === "bundle") {
-        if (!line.articleId || !line.setLocation)
-          throw new DomainError("SET_LOCATION_REQUIRED", 409);
-        set = await resolveSetForOffer(tx, s, line.articleId, line.setLocation);
+        const articleId = line.articleId!;
+        const old = byId.get(line.id);
+        const pinned =
+          old?.articleId === articleId ? old.setComposition : undefined;
+        if (line.setLocation) {
+          set = pinned
+            ? await allocateSetComposition(tx, s, pinned, line.setLocation)
+            : await resolveSetForOffer(tx, s, articleId, line.setLocation);
+        } else {
+          composition =
+            pinned ?? (await resolveSetComposition(tx, s, articleId));
+        }
       } else if (line.setLocation) {
         throw new DomainError("SET_LOCATION_UNEXPECTED", 409);
       }
@@ -238,6 +254,8 @@ async function draftLines(
         line.quantity,
       );
     }
+    if (composition)
+      setComponentQuantities(composition.components, line.quantity);
     const discountBasisPoints =
       line.discountBasisPoints ?? prior?.discountBasisPoints;
     const { effectiveUnit } = salesLineAmounts(currency, {
@@ -276,6 +294,7 @@ async function draftLines(
         effectiveUnitNet: formatMicros(effectiveUnit, currency),
       }),
       ...(set && { setSnapshot: set }),
+      ...(composition && { setComposition: composition }),
     });
   }
   return stored;

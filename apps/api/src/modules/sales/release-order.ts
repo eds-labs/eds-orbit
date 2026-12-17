@@ -24,7 +24,9 @@ import {
   requireCommercialPartner,
 } from "../crm/contract.ts";
 import {
+  allocateSetComposition,
   assertOfferReferences,
+  resolveSalesStockPosition,
   assertProductOperation,
   assessProductOperation,
   requireProductOperationAllowed,
@@ -138,30 +140,50 @@ async function prepareOrderRelease(
   );
   const articleTypes = await assertOfferReferences(tx, s, references, "accept");
   let nextReference = 0;
-  for (const line of draft.lines) {
+  const quantityLines = [];
+  for (const [position, line] of draft.lines.entries()) {
     const type =
       line.itemId || line.articleId ? articleTypes[nextReference++] : undefined;
-    const set = line.setSnapshot;
+    let set = line.setSnapshot;
+    const composition = line.setComposition;
     if (type === "bundle") {
-      if (
-        !set ||
-        line.itemId ||
-        set.articleId !== line.articleId ||
-        set.location !== line.setLocation
-      )
-        throw new DomainError("SET_OFFER_SNAPSHOT_INVALID", 409);
-      await validateSetOfferSnapshot(tx, s, set, true);
-    } else if (set) {
+      if (set) {
+        if (
+          composition ||
+          line.itemId ||
+          set.articleId !== line.articleId ||
+          set.location !== line.setLocation
+        )
+          throw new DomainError("SET_OFFER_SNAPSHOT_INVALID", 409);
+        await validateSetOfferSnapshot(tx, s, set, true);
+      } else {
+        if (
+          !composition ||
+          composition.articleId !== line.articleId ||
+          line.setLocation
+        )
+          throw new DomainError("SET_OFFER_SNAPSHOT_INVALID", 409);
+        set = await allocateSetComposition(tx, s, composition);
+      }
+    } else if (set || composition) {
       throw new DomainError("SET_OFFER_SNAPSHOT_INVALID", 409);
     }
-  }
-  const quantityLines = draft.lines.map((line, position) => {
+    const itemId =
+      line.itemId ??
+      (line.articleId && !set
+        ? await resolveSalesStockPosition(
+            tx,
+            s,
+            line.articleId,
+            line.unitSnapshot && line.unitSnapshot.baseQuantity !== null,
+          )
+        : null);
     const row = {
       ...scope,
       orderId: order.id,
       sourceDraftLineId: line.id,
-      itemId: line.itemId ?? null,
-      articleId: line.articleId ?? null,
+      itemId,
+      articleId: itemId ? null : (line.articleId ?? null),
       position,
       quantity: line.quantity,
       taxBasisPoints: line.taxBasisPoints,
@@ -170,12 +192,15 @@ async function prepareOrderRelease(
       articleName: line.articleName ?? null,
       salesDescription: line.salesDescription ?? null,
       unitSnapshot: line.unitSnapshot ?? legacyDraftUnit(line),
-      setVersionId: line.setSnapshot?.versionId ?? null,
-      setSnapshot: line.setSnapshot ?? null,
+      setVersionId: set?.versionId ?? null,
+      setSnapshot: set ?? null,
     };
     fulfilmentPositions({ ...row, id: line.id }, line.quantity);
-    return row;
-  });
+    quantityLines.push(row);
+  }
+  const assignedStock = quantityLines.flatMap(({ itemId, position }) =>
+    itemId && !draft.lines[position]!.itemId ? [{ position, itemId }] : [],
+  );
 
   const physical = quantityLines.some(
     ({ itemId, setVersionId }) => itemId || setVersionId,
@@ -197,7 +222,7 @@ async function prepareOrderRelease(
       businessType: profile.defaultBusinessType ?? "B2B",
       currency: draft.currency,
       destination,
-      lines: draft.lines,
+      lines: quantityLines,
     });
   const paymentConditions =
     profile.defaultPaymentMethodId || profile.defaultPaymentTermId
@@ -217,12 +242,15 @@ async function prepareOrderRelease(
     }),
     country: draft.address.countryCode,
   };
-  const lines = draft.lines.map((line, position) => ({
-    ...line,
-    articleName: line.articleName ?? undefined,
-    effectiveUnitNet: amounts.lines[position]!.effectiveUnitNet,
-    unitSnapshot: quantityLines[position]!.unitSnapshot,
-  }));
+  const lines = quantityLines.map(({ unitSnapshot }, position) => {
+    const line = draft.lines[position]!;
+    return {
+      ...line,
+      articleName: line.articleName ?? undefined,
+      effectiveUnitNet: amounts.lines[position]!.effectiveUnitNet,
+      unitSnapshot,
+    };
+  });
   try {
     assertPdfLineText(recipient.name, recipient.address);
     const publicTerms = [
@@ -280,8 +308,16 @@ async function prepareOrderRelease(
     ...(processProfile && { processProfile }),
     snapshot,
     setSnapshots: quantityLines.map((line) => line.setSnapshot),
+    ...(assignedStock.length && { assignedStock }),
   });
-  return { snapshot, approvalHash, quantityLines, amounts, processProfile };
+  return {
+    snapshot,
+    approvalHash,
+    quantityLines,
+    amounts,
+    processProfile,
+    assignedStock,
+  };
 }
 
 type DraftDiscountSource = Extract<
@@ -320,7 +356,7 @@ function releaseDiscountBinding(
   prepared: Awaited<ReturnType<typeof prepareOrderRelease>>,
   lane: ReleaseLane,
 ) {
-  const { snapshot, quantityLines, processProfile } = prepared;
+  const { snapshot, quantityLines, processProfile, assignedStock } = prepared;
   const source: DraftDiscountSource = lane.immediateSale
     ? {
         kind: "immediate_sale",
@@ -341,6 +377,7 @@ function releaseDiscountBinding(
     material: {
       snapshot,
       setSnapshots: quantityLines.map((line) => line.setSnapshot),
+      ...(assignedStock.length && { assignedStock }),
       ...(processProfile && { processProfile: frozenProfile }),
     },
     lines: snapshot.lines,

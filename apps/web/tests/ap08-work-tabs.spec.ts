@@ -331,10 +331,10 @@ test("adopts the returned customer and item in the originating draft and keeps i
     .click();
   const ir = await savedItem;
   expect(ir.ok()).toBe(true);
-  const item = (await ir.json()) as { positions: [{ id: string }] };
+  const item = (await ir.json()) as { id: string };
   const picker = row.getByRole("combobox", { name: "Item or service" });
   await expect(itemDialog).toHaveCount(0);
-  await expect(picker).toHaveValue(`stock:${item.positions[0].id}`);
+  await expect(picker).toHaveValue(`article:${item.id}`);
   await expect(picker).toBeFocused();
   await expect(row.getByLabel("Quantity", { exact: true })).toHaveValue("4");
   await expect(
@@ -360,7 +360,7 @@ test("adopts the returned customer and item in the originating draft and keeps i
     "Duplicate kit",
   );
   await itemDialog.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(picker).toHaveValue(`stock:${item.positions[0].id}`);
+  await expect(picker).toHaveValue(`article:${item.id}`);
   await expect(picker).toBeFocused();
 });
 
@@ -394,8 +394,14 @@ test("keeps Sales selection usable when CRM and Inventory creation are denied", 
       .getByRole("searchbox", { name: "Search items", exact: true })
       .fill("Unavailable");
     await expect(
-      order.getByText("No matching items.", { exact: true }),
+      order.getByText(
+        "You do not have permission to access the item catalog.",
+        { exact: true },
+      ),
     ).toBeVisible();
+    await expect(
+      order.getByText("No matching items.", { exact: true }),
+    ).toHaveCount(0);
     await order
       .getByLabel("Description", { exact: true })
       .fill("Available manual service");

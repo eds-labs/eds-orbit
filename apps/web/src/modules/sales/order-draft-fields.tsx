@@ -12,7 +12,7 @@ import {
 } from "./sales-position-unit";
 import { Input } from "@/components/ui/primitives";
 import type { SalesOrderDraftInput } from "../../../../../packages/schemas/src/sales-order-draft";
-import { catalogChoices, type OfferCatalog } from "./offer-draft";
+import { catalogChoices, getChoice } from "./offer-draft";
 import type { Localize } from "./offer-suggestions";
 import {
   SalesPositionArticlePicker,
@@ -20,14 +20,10 @@ import {
   SalesPositionPriceSource,
   SalesPositionStockLocation,
   SalesPositionTerms,
+  type SalesLineCatalogResource,
   SalesPositionText,
 } from "./sales-position-editor";
 import styles from "./order-draft.module.css";
-
-export type OrderPositionCatalog = Pick<
-  OfferCatalog,
-  "items" | "nonstockArticles" | "setArticles"
->;
 
 export const draftAddressFields = [
   ["street", "Straße", "Street", "address-line1", true],
@@ -156,25 +152,27 @@ export function OrderDraftLines({
   totals,
   locale,
   onChange,
-  onCatalogChanged,
+  directSale,
   invalidId,
   disabled,
   L,
 }: {
   lines: DraftLineFields[];
-  catalog: OrderPositionCatalog;
+  catalog: SalesLineCatalogResource;
   decimals: number;
   quote?: SalesLineTotalsView | null;
   totals: ReactNode;
   locale: Locale;
   onChange: (lines: DraftLineFields[]) => void;
-  onCatalogChanged: () => void;
+  directSale: boolean;
   invalidId?: string;
   disabled: boolean;
   L: Localize;
 }) {
-  const choices = catalogChoices(catalog, L);
-  const locations = [...new Set(catalog.items.map(({ location }) => location))];
+  const choices = catalogChoices(catalog.catalog, L, directSale);
+  const locations = [
+    ...new Set(catalog.catalog?.items.map(({ location }) => location)),
+  ];
   const replace = (id: string, patch: Partial<DraftLineFields>) =>
     onChange(
       lines.map((line) => (line.id === id ? { ...line, ...patch } : line)),
@@ -204,6 +202,7 @@ export function OrderDraftLines({
       }
       disabled={disabled}
       L={L}
+      catalog={catalog}
       totals={totals}
       lineAmounts={
         quote?.lines.map(({ net }) => `${net} ${quote.currency}`) ?? []
@@ -211,7 +210,7 @@ export function OrderDraftLines({
       invalidId={invalidId}
       renderRow={(line, index, { details }) => {
         const fieldId = (key: PropertyKey) => draftLineInputId(index, key);
-        const choice = choices.find(({ value }) => value === line.source);
+        const choice = getChoice(line, choices);
         const baseUnitCode = choice?.baseUnitCode ?? line.unit;
         const selectUnit = hasSalesUnitChoices(
           choice?.units,
@@ -247,14 +246,16 @@ export function OrderDraftLines({
               <SalesPositionArticlePicker
                 compact
                 choices={choices}
-                value={line.source}
+                catalogReady={catalog.status === "ready"}
+                value={choice?.value ?? line.source}
                 currentLabel={line.articleName ?? line.description}
                 locations={locations}
                 onCreated={(article) => {
                   replace(line.id, {
-                    source: article.itemId
-                      ? `stock:${article.itemId}`
-                      : `article:${article.articleId}`,
+                    source:
+                      directSale && article.itemId
+                        ? `stock:${article.itemId}`
+                        : `article:${article.articleId}`,
                     location: "",
                     unit: article.unit,
                     unitCode: undefined,
@@ -263,12 +264,12 @@ export function OrderDraftLines({
                     salesDescription: undefined,
                     localizedTexts: undefined,
                   });
-                  onCatalogChanged();
+                  catalog.refresh();
                 }}
                 disabled={disabled}
                 L={L}
                 onChange={(source) => {
-                  if (line.source === source) return;
+                  if ((choice?.value ?? line.source) === source) return;
                   const selected = choices.find(
                     ({ value }) => value === source,
                   );
@@ -279,7 +280,7 @@ export function OrderDraftLines({
                   replace(line.id, {
                     source,
                     location:
-                      selected?.locations?.length === 1
+                      directSale && selected?.locations?.length === 1
                         ? selected.locations[0]!
                         : "",
                     unit: selected?.unit ?? (source ? "" : line.unit),
@@ -332,13 +333,14 @@ export function OrderDraftLines({
             />
             {details(
               <>
-                {choice?.locations && (
+                {((choice?.locations?.length ?? 0) > 0 || line.location) && (
                   <label>
                     {L("Standort", "Location")}
                     <select
                       className="input"
                       id={fieldId("setLocation")}
                       value={line.location}
+                      required={directSale}
                       disabled={disabled}
                       aria-invalid={
                         invalidId === fieldId("setLocation") || undefined
@@ -350,9 +352,16 @@ export function OrderDraftLines({
                       }
                     >
                       <option value="">
-                        {L("Standort auswählen", "Choose a location")}
+                        {directSale
+                          ? L("Standort auswählen", "Choose a location")
+                          : L("Lager später zuordnen", "Assign location later")}
                       </option>
-                      {choice.locations.map((location) => (
+                      {[
+                        ...new Set([
+                          ...(choice?.locations ?? []),
+                          ...(line.location ? [line.location] : []),
+                        ]),
+                      ].map((location) => (
                         <option key={location}>{location}</option>
                       ))}
                     </select>

@@ -2329,18 +2329,18 @@ describe.skipIf(!enabled)(
         tx.financeStockItem.findUniqueOrThrow({ where: { id: itemId } }),
       );
       const snapshot = sales.offerSnapshot.parse(request.snapshot);
-      await expect(
-        run((tx, s) =>
-          sales.createOffer(tx, s, {
-            ...request,
-            externalKey: randomUUID(),
-            snapshot: {
-              ...snapshot,
-              lines: [{ ...snapshot.lines[0]!, itemId: null, articleId }],
-            },
-          }),
-        ),
-      ).rejects.toMatchObject({ code: "SALE_STOCK_POSITION_REQUIRED" });
+      const masterOffer = await run((tx, s) =>
+        sales.createOffer(tx, s, {
+          ...request,
+          externalKey: randomUUID(),
+          snapshot: {
+            ...snapshot,
+            lines: [{ ...snapshot.lines[0]!, itemId: null, articleId }],
+          },
+        }),
+      );
+      expect(sales.offerSnapshot.parse(masterOffer.snapshot).lines[0])
+        .toMatchObject({ itemId: null, articleId });
       await run(async (tx) => {
         const { articleId } = await tx.financeStockItem.findUniqueOrThrow({
           where: { id: itemId },

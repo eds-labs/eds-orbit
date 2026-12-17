@@ -232,6 +232,7 @@ export function useDiscountApprovalPreview(
     key: string;
     approval: SalesDiscountApproval | null;
     error: boolean;
+    errorCode?: string;
   }>();
   useEffect(() => {
     if (body === null) return;
@@ -242,9 +243,14 @@ export function useDiscountApprovalPreview(
         if (!controller.signal.aborted)
           setResponse({ key, approval, error: false });
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (!controller.signal.aborted)
-          setResponse({ key, approval: null, error: true });
+          setResponse({
+            key,
+            approval: null,
+            error: true,
+            ...(error instanceof ApiError && { errorCode: error.code }),
+          });
       });
     return () => controller.abort();
   }, [body, key, path]);
@@ -259,6 +265,7 @@ export function useDiscountApprovalPreview(
     ),
     loading: body !== null && !current,
     error: current?.error === true,
+    errorCode: current?.errorCode,
     refresh: () => setRevision((value) => value + 1),
     setApproval: (approval: SalesDiscountApproval) =>
       setResponse({ key, approval, error: false }),
@@ -267,9 +274,11 @@ export function useDiscountApprovalPreview(
 
 export function DiscountApprovalPreview({
   review,
+  errorMessage,
   disabled,
 }: {
   review: ReturnType<typeof useDiscountApprovalPreview>;
+  errorMessage?: string;
   disabled?: boolean;
 }) {
   const { locale } = useWorkspace();
@@ -278,7 +287,7 @@ export function DiscountApprovalPreview({
   if (review.error)
     return (
       <Alert kind="error">
-        <p>{labels.loadFailed}</p>
+        <p>{errorMessage ?? labels.loadFailed}</p>
         <Button
           type="button"
           size="sm"

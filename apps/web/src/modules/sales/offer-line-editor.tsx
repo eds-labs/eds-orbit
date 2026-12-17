@@ -14,7 +14,6 @@ import {
 import {
   emptyTerms,
   getChoice,
-  isBundle,
   validTerms,
   type DraftLine,
   type EditorContext,
@@ -97,7 +96,12 @@ function LineFields({
     baseUnitCode,
     line.unitCode,
   );
-  const locations = choice?.locations ?? (line.location ? [line.location] : []);
+  const locations = [
+    ...new Set([
+      ...(choice?.locations ?? []),
+      ...(line.location ? [line.location] : []),
+    ]),
+  ];
   const editText = (values: Text) =>
     onChange({
       ...line,
@@ -199,7 +203,7 @@ function LineFields({
   );
   const additional = (
     <>
-      {isBundle(line) &&
+      {locations.length > 0 &&
         (proposed ? (
           <p>
             {L("Lager für Handelsset", "Bundle location")} · {line.location}
@@ -209,7 +213,7 @@ function LineFields({
             {L("Lager für Handelsset", "Bundle location")}
             <select
               className="input"
-              required
+              disabled={disabled}
               value={line.location}
               data-position-cell="bundle-location"
               onChange={(event) =>
@@ -220,7 +224,9 @@ function LineFields({
                 })
               }
             >
-              <option value="">{L("Lager wählen", "Choose a location")}</option>
+              <option value="">
+                {L("Lager später zuordnen", "Assign location later")}
+              </option>
               {locations.map((value) => (
                 <option key={value} value={value}>
                   {value}
@@ -281,13 +287,15 @@ function LineFields({
   ) : (
     <SalesPositionArticlePicker
       compact={Boolean(controls)}
+      disabled={disabled}
       choices={choices}
-      value={line.source}
+      catalogReady={ctx.catalogReady}
+      value={choice?.value ?? line.source}
       currentLabel={label}
       L={L}
       locations={ctx.locations}
-      onCreated={({ articleId, itemId, sku, name, unit, location }) => {
-        const source = itemId ? `stock:${itemId}` : `article:${articleId}`;
+      onCreated={({ articleId, sku, name, unit }) => {
+        const source = `article:${articleId}`;
         onChange({
           ...line,
           source,
@@ -306,12 +314,13 @@ function LineFields({
           },
           suggestion: {
             source,
-            label: [sku, name, location].filter(Boolean).join(" · "),
+            label: `${sku} · ${name}`,
             unit,
-            location: location ?? "",
+            location: "",
           },
           operation: undefined,
         });
+        ctx.refreshCatalog();
       }}
       onChange={(source) =>
         onChange({

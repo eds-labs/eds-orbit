@@ -29,6 +29,10 @@ import {
 } from "./offer-customer.ts";
 import {
   salesOfferCatalog,
+  allocateSetComposition,
+  resolveSalesStockPosition,
+  resolveSetComposition,
+  validateSetComposition,
   offerArticleTextDefaults,
   offerContentLanguages,
   offerRelationSuggestions,
@@ -42,7 +46,6 @@ import {
   assessProductOperation,
   requireProductOperationAllowed,
 } from "../inventory/contract.ts";
-import { active as inventoryActive } from "../inventory/contract.ts";
 import {
   ids,
   json,
@@ -65,7 +68,10 @@ import {
 } from "./delivery-sources.ts";
 import { salesDeliverySelection } from "../../../../../packages/schemas/src/sales-delivery-details.ts";
 import { salesReservationTarget } from "../../../../../packages/schemas/src/sales-order-reservation.ts";
-import { offerDeliveryDetails, pinOfferDeliveryDetails } from "./delivery-details.ts";
+import {
+  offerDeliveryDetails,
+  pinOfferDeliveryDetails,
+} from "./delivery-details.ts";
 import type { SalesDiscountSource } from "../../../../../packages/schemas/src/sales-discount-approval.ts";
 import { bindSalesDiscountSource } from "./discount-approval-sources.ts";
 import { requireSalesDiscountApproval } from "./discount-approvals.ts";
@@ -74,7 +80,8 @@ import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { contentLimits } from "../../../../../packages/schemas/src/inventory-content.ts";
 import {
   bomQuery,
-  setSnapshot,
+  offerSetSnapshot,
+  type SetComposition,
   type SetSnapshot,
 } from "../../../../../packages/schemas/src/inventory-bundles.ts";
 import { languageCode } from "../../../../../packages/schemas/src/project-settings.ts";
@@ -141,13 +148,15 @@ import {
   fulfilmentPositions,
   physicalLine,
   shipmentLineQuantity,
+  setComponentQuantities,
   storedSalesUnitSnapshot,
 } from "./set-fulfilment.ts";
 
 const text = z.string().trim().min(1).max(500);
 const key = z.string().trim().min(1).max(160);
 const wholeQty = z.int().positive().max(1_000_000);
-const offerSetSnapshots = z.array(setSnapshot.nullable()).min(1).max(100);
+type OfferSet = SetSnapshot | SetComposition;
+const offerSetSnapshots = z.array(offerSetSnapshot.nullable()).min(1).max(100);
 const omittedOfferFields = privateOfferFields;
 
 function readOfferSets(setSnapshots: unknown, lineCount: number) {
@@ -569,17 +578,17 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
           previousSnapshot!.lines.length,
         )
       : null;
-  const pinnedSets = new Map<string, SetSnapshot>();
+  const pinnedSets = new Map<string, OfferSet>();
   for (const set of previousSets ?? []) {
     if (!set) continue;
-    const source = `${set.articleId}:${set.location}`;
+    const source = `${set.articleId}:${"location" in set ? set.location : ""}`;
     const pinned = pinnedSets.get(source);
     if (pinned && pinned.versionId !== set.versionId) {
       fail("SET_OFFER_SNAPSHOT_INVALID");
     }
     pinnedSets.set(source, set);
   }
-  const sets: Array<SetSnapshot | null> = [];
+  const sets: Array<OfferSet | null> = [];
   const previousLines = new Map(
     previousSnapshot?.lines.flatMap((line) =>
       line.id ? [[line.id.toLowerCase(), line] as const] : [],
@@ -609,28 +618,40 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
     const articleType = lineReference(line)
       ? articleTypes[setReferenceIndex++]
       : null;
+    const prior = priorLine(line);
     if (articleType === "bundle") {
-      const location = line.setLocation ?? fail("SET_LOCATION_REQUIRED");
+      const location = line.setLocation;
       const articleId = line.articleId!.toLowerCase();
-      const pinned = pinnedSets.get(`${articleId}:${location}`);
-      let set: SetSnapshot;
-      if (pinned) {
-        await validateSetOfferSnapshot(tx, s, pinned, true);
-        set = pinned;
+      const unallocated = pinnedSets.get(`${articleId}:`);
+      const composition =
+        unallocated && !("location" in unallocated) ? unallocated : undefined;
+      if (location) {
+        const pinned = pinnedSets.get(`${articleId}:${location}`);
+        let set: SetSnapshot;
+        if (pinned && "location" in pinned) {
+          await validateSetOfferSnapshot(tx, s, pinned, true);
+          set = pinned;
+        } else {
+          set = composition
+            ? await allocateSetComposition(tx, s, composition, location)
+            : await resolveSetForOffer(tx, s, articleId, location);
+        }
+        fulfilmentPositions(
+          { id: articleId, itemId: null, setSnapshot: set },
+          line.quantity,
+        );
+        sets.push(set);
       } else {
-        set = await resolveSetForOffer(tx, s, articleId, location);
+        const selected =
+          composition ?? (await resolveSetComposition(tx, s, articleId));
+        if (composition) await validateSetComposition(tx, s, composition, true);
+        setComponentQuantities(selected.components, line.quantity);
+        sets.push(selected);
       }
-      // Reject a commercial obligation the physical stock model cannot represent.
-      fulfilmentPositions(
-        { id: articleId, itemId: null, setSnapshot: set },
-        line.quantity,
-      );
-      sets.push(set);
     } else {
       if (line.setLocation) fail("SET_LOCATION_UNEXPECTED");
       sets.push(null);
     }
-    const prior = priorLine(line);
     // Older offer clients could omit unit selection entirely. Preserve their
     // established base-unit semantics and the frozen ratio of revised lines.
     const unitSnapshot =
@@ -839,13 +860,16 @@ async function assertOfferSourceEligibility(
       : null;
     const set = sets?.[position];
     if (articleType === "bundle") {
-      if (
-        !set ||
-        set.articleId !== line.articleId?.toLowerCase() ||
-        set.location !== line.setLocation
-      )
+      if (!set || set.articleId !== line.articleId?.toLowerCase())
         throw new DomainError("SET_OFFER_SNAPSHOT_INVALID", 409);
-      await validateSetOfferSnapshot(tx, s, set);
+      if ("location" in set) {
+        if (set.location !== line.setLocation)
+          fail("SET_OFFER_SNAPSHOT_INVALID");
+        await validateSetOfferSnapshot(tx, s, set);
+      } else {
+        if (line.setLocation) fail("SET_OFFER_SNAPSHOT_INVALID");
+        await validateSetComposition(tx, s, set);
+      }
     } else if (set) {
       fail("SET_OFFER_SNAPSHOT_INVALID");
     }
@@ -957,16 +981,24 @@ async function offeredRegulatoryOperation(
   action: "accept" | "order",
   offerId: string,
   lines: z.infer<typeof offerSnapshot>["lines"],
-  sets: Array<SetSnapshot | null> | null,
+  sets: Array<OfferSet | null> | null,
   destination?: z.infer<typeof saleDestination>,
 ) {
   const items = await regulatoryItems(
     tx,
     s,
-    lines.map((line, position) => ({
-      quantity: line.quantity,
-      line: { ...line, id: offerId, setSnapshot: sets?.[position] ?? null },
-    })),
+    lines.map((line, position) => {
+      const set = sets?.[position];
+      return {
+        quantity: line.quantity,
+        line: {
+          ...line,
+          id: offerId,
+          setSnapshot: set && "location" in set ? set : null,
+          setComposition: set && !("location" in set) ? set : undefined,
+        },
+      };
+    }),
   );
   if (!items.length) return;
   return {
@@ -1002,11 +1034,35 @@ async function prepareAcceptedOfferOrder(
 ) {
   await assertCurrentOffer(tx, s, offer);
   const snapshot = offerSnapshot.parse(offer.snapshot);
-  const sets = readOfferSets(offer.setSnapshots, snapshot.lines.length);
-  const processLines = snapshot.lines.map((line, index) => ({
-    ...line,
-    setSnapshot: sets?.[index],
-  }));
+  const originalSets = readOfferSets(offer.setSnapshots, snapshot.lines.length);
+  const processLines = [];
+  for (const [position, line] of snapshot.lines.entries()) {
+    const originalSet = originalSets?.[position];
+    const set =
+      originalSet && !("location" in originalSet)
+        ? await allocateSetComposition(tx, s, originalSet)
+        : (originalSet ?? null);
+    const itemId =
+      line.itemId ??
+      (line.articleId && !set
+        ? await resolveSalesStockPosition(
+            tx,
+            s,
+            line.articleId,
+            line.unitSnapshot && line.unitSnapshot.baseQuantity !== null,
+          )
+        : null);
+    processLines.push({
+      ...line,
+      itemId,
+      articleId: itemId ? null : line.articleId,
+      setSnapshot: set,
+    });
+  }
+  const sets = processLines.map(({ setSnapshot }) => setSnapshot);
+  const assignedStock = processLines.flatMap(({ itemId }, position) =>
+    itemId && !snapshot.lines[position]!.itemId ? [{ position, itemId }] : [],
+  );
   const process = await resolveSalesProcessProfile(tx, s, {
     explicitKind: processProfileKind,
     ...(snapshot.destination?.kind === "service" && {
@@ -1015,14 +1071,18 @@ async function prepareAcceptedOfferOrder(
   });
   if (process.kind === "direct_sale")
     throw new DomainError("SALES_IMMEDIATE_SALE_REQUIRED", 409);
+  const newlyAllocated =
+    assignedStock.length > 0 ||
+    originalSets?.some((set) => set && !("location" in set));
   const destination =
     snapshot.destination ??
     (process.kind === "service"
-      ? {
-          kind: "service" as const,
-          country: snapshot.recipient.country,
-        }
-      : undefined);
+      ? { kind: "service" as const, country: snapshot.recipient.country }
+      : newlyAllocated
+        ? { kind: "delivery" as const, country: snapshot.recipient.country }
+        : undefined);
+  if (newlyAllocated && destination?.kind === "service")
+    fail("ORDER_PHYSICAL_DESTINATION_REQUIRED");
   await assertOrderProcessContent(tx, s, process.kind, {
     ...snapshot,
     destination,
@@ -1038,7 +1098,7 @@ async function prepareAcceptedOfferOrder(
     s,
     "order",
     offer.id,
-    snapshot.lines,
+    processLines,
     sets,
     destination,
   );
@@ -1064,7 +1124,8 @@ async function prepareAcceptedOfferOrder(
       lines: snapshot.lines,
       material: {
         snapshot,
-        sets,
+        sets: sets.some(Boolean) ? sets : originalSets,
+        ...(assignedStock.length && { assignedStock }),
         destination,
         process,
         counterpartyId,
@@ -1080,7 +1141,7 @@ async function prepareAcceptedOfferOrder(
     },
   );
   return {
-    snapshot,
+    processLines,
     sets,
     process,
     destination,
@@ -1132,7 +1193,7 @@ export async function createOrder(
     return { ...order, offerId: offer.id };
   }
   const {
-    snapshot,
+    processLines,
     sets,
     process,
     destination,
@@ -1156,7 +1217,7 @@ export async function createOrder(
     },
   });
   await tx.financeSaleLine.createMany({
-    data: snapshot.lines.map(
+    data: processLines.map(
       (
         {
           id: sourceOfferLineId,
@@ -1164,6 +1225,7 @@ export async function createOrder(
           unitCode: _sourceUnitCode,
           unitSnapshot,
           setLocation: _setLocation,
+          setSnapshot: set,
           priceSource: _priceSource,
           localizedTexts: _localizedTexts,
           discountBasisPoints: _discount,
@@ -1172,7 +1234,6 @@ export async function createOrder(
         },
         position,
       ) => {
-        const set = sets?.[position];
         return {
           ...ids(s),
           ...line,
@@ -2332,20 +2393,29 @@ export async function issuedView(tx: DbTx, s: Scope, id: string) {
 }
 export async function offerLineCatalog(tx: DbTx, s: Scope) {
   await requireModule(tx, s);
-  let catalog: Awaited<ReturnType<typeof salesOfferCatalog>> = {
-    items: [],
-    nonstockArticles: [],
-    setArticles: [],
-  };
-  if (await inventoryActive(tx, s)) {
-    try {
-      catalog = await salesOfferCatalog(tx, s);
-    } catch (error) {
-      if (!(error instanceof DomainError) || ![403, 404].includes(error.status))
-        throw error;
-    }
+  try {
+    return {
+      availability: "ready" as const,
+      ...(await salesOfferCatalog(tx, s)),
+    };
+  } catch (error) {
+    if (
+      !(error instanceof DomainError) ||
+      (![403, 404].includes(error.status) &&
+        error.code !== "MODULE_DEPENDENCY_DISABLED")
+    )
+      throw error;
+    return {
+      availability:
+        error.status === 403 || error.code === "MODULE_NOT_AVAILABLE"
+          ? ("forbidden" as const)
+          : ("unavailable" as const),
+      items: [],
+      stockArticles: [],
+      nonstockArticles: [],
+      setArticles: [],
+    };
   }
-  return catalog;
 }
 
 export async function salesOverview(tx: DbTx, s: Scope) {

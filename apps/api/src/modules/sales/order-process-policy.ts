@@ -1,9 +1,10 @@
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import type { SalesOrderDraftSnapshot } from "../../../../../packages/schemas/src/sales-order-draft.ts";
-import type {
-  SalesCurrency,
-  SalesLineMoneyInput,
+import {
+  salesQuantitySnapshot,
+  type SalesCurrency,
+  type SalesLineMoneyInput,
 } from "../../../../../packages/schemas/src/sales-line.ts";
 import {
   SALES_PROCESS_PREPAYMENT_REQUIRED,
@@ -71,8 +72,15 @@ export async function assertOrderProcessContent(
       destination?.country !== "DE" ||
       destination.kind === "service" ||
       lines.some(
-        ({ itemId, setSnapshot, taxBasisPoints }) =>
-          (!itemId && !setSnapshot) || taxBasisPoints !== 1900,
+        ({ itemId, articleId, setSnapshot, unitSnapshot, taxBasisPoints }) =>
+          taxBasisPoints !== 1900 ||
+          (!itemId &&
+            !setSnapshot &&
+            !(
+              articleId &&
+              salesQuantitySnapshot.safeParse(unitSnapshot).data
+                ?.baseQuantity != null
+            )),
       )
     )
       throw new DomainError("SALES_PROCESS_PREPAYMENT_ORDER_INELIGIBLE", 409);

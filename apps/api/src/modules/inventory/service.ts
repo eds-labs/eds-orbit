@@ -339,10 +339,33 @@ async function checkOfferReference(
   if (blocked) fail(blocked);
   if ("itemId" in reference) {
     if (!canTrackStock(article)) fail("ARTICLE_STOCK_DISABLED");
-  } else if (canTrackStock(article)) {
-    fail("SALE_STOCK_POSITION_REQUIRED");
   }
   return { article, legacyUnit: position?.unit ?? article.unit };
+}
+
+/** Bind a master reference only when a physical order is materialized. */
+export async function resolveSalesStockPosition(
+  tx: DbTx,
+  s: Scope,
+  articleId: string,
+  expectedTracked?: boolean,
+) {
+  await requireModule(tx, s);
+  const article = await policyArticle(tx, s, articleId.toLowerCase());
+  const tracked = canTrackStock(article);
+  if (expectedTracked !== undefined && expectedTracked !== tracked)
+    fail("SALE_ARTICLE_STOCK_MODE_CHANGED");
+  if (!tracked) return null;
+  const blocked = articleOperations(article).sale;
+  if (blocked) fail(blocked);
+  const positions = await tx.financeStockItem.findMany({
+    where: { ...scopeWhere(s), articleId: article.id },
+    select: { id: true },
+    take: 2,
+  });
+  if (!positions.length) fail("SALE_STOCK_POSITION_REQUIRED");
+  if (positions.length !== 1) fail("SALE_STOCK_POSITION_AMBIGUOUS");
+  return positions[0]!.id;
 }
 
 export async function offerUnitSource(
@@ -407,7 +430,18 @@ export async function offerCatalog(tx: DbTx, s: Scope) {
     orderBy: [{ sku: "asc" }, { location: "asc" }, { id: "asc" }],
   });
   return {
-    items: stock.flatMap(({ articleId, ...row }) => {
+    stockArticles: [...tracked.values()].map((article) => {
+      const { id, sku, name, unit } = article;
+      return {
+        id,
+        sku,
+        name,
+        unit,
+        ...salesUnitOptions(article, unitsByArticle.get(id) ?? []),
+      };
+    }),
+    items: stock.flatMap((row) => {
+      const { articleId } = row;
       const article = tracked.get(articleId);
       return article
         ? [
@@ -440,7 +474,7 @@ export async function offerCatalog(tx: DbTx, s: Scope) {
     setArticles: sets.flatMap((article) => {
       const { id, sku, name, unit } = article;
       const locations = setLocations.get(id);
-      return locations?.length
+      return locations
         ? [{ id, sku, name, unit, locations, ...salesUnitOptions(article, []) }]
         : [];
     }),

@@ -7,6 +7,7 @@ import {
 } from "../../../../../packages/module-contracts/src/sales-quantities.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { DomainError } from "../../shared.ts";
+import { canTrackStock } from "./article-policy.ts";
 import { offerUnitSource } from "./service.ts";
 import { articleUnits, salesUnitOptions } from "./units.ts";
 
@@ -94,5 +95,5 @@ export async function resolveSalesUnitSnapshot(
   )
     return unitMismatch();
 
-  return snapshot(quantity, selected, Boolean(itemId || isSet));
+  return snapshot(quantity, selected, canTrackStock(article) || isSet);
 }

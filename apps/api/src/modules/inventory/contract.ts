@@ -10,6 +10,7 @@ export {
   reservationReceiptKeys,
   applyStockDelta,
   assertOfferReferences,
+  resolveSalesStockPosition,
   offerCatalog,
   offerCatalog as salesOfferCatalog,
 } from "./service.ts";
@@ -22,12 +23,19 @@ export {
 } from "./purpose-content.ts";
 export {
   bundleUsage,
+  allocateSetComposition,
+  resolveSetComposition,
+  validateSetComposition,
   resolveSetForOffer,
   setAvailabilityContract,
   validateSetOfferSnapshot,
 } from "./bundles.ts";
 export { offerRelationSuggestions } from "./offer-relations.ts";
-export { assertProductOperation, assessProductOperation, requireProductOperationAllowed } from "./regulatory-operations.ts";
+export {
+  assertProductOperation,
+  assessProductOperation,
+  requireProductOperationAllowed,
+} from "./regulatory-operations.ts";
 export {
   purchasingArticleReferences,
   purchasingArticleSearch,

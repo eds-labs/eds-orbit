@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { setSnapshot } from "./inventory-bundles.ts";
+import { offerSetSnapshot, setSnapshot } from "./inventory-bundles.ts";
 import {
   wholeSalesQuantity,
   type SalesQuantity,
@@ -19,6 +19,7 @@ export function matchRecordedLine(
   quantity: SalesQuantity,
   storedSet: unknown,
   position?: number,
+  source: "offer" | "warehouse" = "warehouse",
 ): Affected[] {
   const match: Affected[] = [];
   if (articleId && articleIds.has(articleId))
@@ -29,7 +30,10 @@ export function matchRecordedLine(
       source: "article",
       quantity: String(quantity),
     });
-  const result = setSnapshot.safeParse(storedSet);
+  if (storedSet == null) return match;
+  const result = (
+    source === "offer" ? offerSetSnapshot : setSnapshot
+  ).safeParse(storedSet);
   const whole = wholeSalesQuantity(quantity);
   if (result.success && whole !== null) {
     for (const component of result.data.components) {

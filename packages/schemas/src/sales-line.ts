@@ -97,10 +97,20 @@ const salesUnitChoices = {
   baseUnitCode: salesLineUnitCode.optional(),
   units: z.array(salesUnitFactor).optional(),
 };
+const salesCatalogArticle = z.object({
+  id: z.uuid(),
+  sku: z.string(),
+  name: z.string(),
+  unit: z.string(),
+  ...salesUnitChoices,
+});
+
 export const salesLineCatalogView = z.object({
+  availability: z.enum(["ready", "forbidden", "unavailable"]),
   items: z.array(
     z.object({
       id: z.uuid(),
+      articleId: z.uuid(),
       sku: z.string(),
       variant: z.string(),
       unit: z.string(),
@@ -108,15 +118,8 @@ export const salesLineCatalogView = z.object({
       location: z.string(),
     }),
   ),
-  nonstockArticles: z.array(
-    z.object({
-      id: z.uuid(),
-      sku: z.string(),
-      name: z.string(),
-      unit: z.string(),
-      ...salesUnitChoices,
-    }),
-  ),
+  stockArticles: z.array(salesCatalogArticle),
+  nonstockArticles: z.array(salesCatalogArticle),
   setArticles: z.array(
     z.object({
       id: z.uuid(),

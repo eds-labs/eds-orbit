@@ -20,7 +20,10 @@ import { ActionForm, formText as t } from "@/platform/ui/action-form";
 import { languageName } from "@/platform/project-settings/catalog";
 import type { Localize, SuggestedSelection } from "./offer-suggestions";
 import { OfferPosition } from "./offer-line-editor";
-import { SalesPositionEditor } from "./sales-position-editor";
+import {
+  SalesPositionEditor,
+  useSalesLineCatalog,
+} from "./sales-position-editor";
 import {
   SalesPositionQuantityError,
   SalesPositionTotals,
@@ -82,7 +85,7 @@ export type {
 
 type OfferEditorProps = {
   base: string;
-  sales: OfferCatalog;
+  contentLanguages: OfferCatalog["contentLanguages"];
   context: OfferContext | null;
   offer?: Offer;
   initialCustomerId?: string;
@@ -119,7 +122,7 @@ export function OfferEditor(props: OfferEditorProps) {
 
 function OfferEditorForm({
   base,
-  sales,
+  contentLanguages,
   context,
   offer,
   initialCustomerId,
@@ -134,6 +137,7 @@ function OfferEditorForm({
   discard,
 }: OfferEditorProps & { workKey: string; discard: () => void }) {
   const { locale, project } = useWorkspace();
+  const catalog = useSalesLineCatalog(readOnly ? null : base);
   const work = useSalesWork();
   const { features } = useShell();
   const pathname = usePathname();
@@ -162,9 +166,7 @@ function OfferEditorForm({
       )
     : undefined;
   const defaultLanguage =
-    offer?.snapshot.contentLanguage ??
-    sales.contentLanguages?.defaultLanguage ??
-    "";
+    offer?.snapshot.contentLanguage ?? contentLanguages?.defaultLanguage ?? "";
   const [language, setLanguage] = useWorkDraft(
     workKey,
     "language",
@@ -412,7 +414,7 @@ function OfferEditorForm({
     "paymentTerm",
     start?.paymentConditions?.term?.id ?? "",
   );
-  const articleChoices = catalogChoices(sales, L);
+  const articleChoices = catalogChoices(catalog.catalog, L);
   for (const { suggestion } of lines) {
     if (
       suggestion &&
@@ -433,7 +435,11 @@ function OfferEditorForm({
     locale,
     L,
     choices: articleChoices,
-    locations: [...new Set(sales.items.map(({ location }) => location))],
+    locations: [
+      ...new Set(catalog.catalog?.items.map(({ location }) => location)),
+    ],
+    refreshCatalog: catalog.refresh,
+    catalogReady: catalog.status === "ready",
     categories:
       context?.categories.filter(({ kind }) => kind === "income") ?? [],
   };
@@ -926,7 +932,7 @@ function OfferEditorForm({
             />
           ))}
         </fieldset>
-        {sales.contentLanguages && (
+        {contentLanguages && (
           <label>
             {L("Belegsprache", "Document language")}
             <select
@@ -934,7 +940,7 @@ function OfferEditorForm({
               value={language}
               onChange={(event) => setLanguage(event.currentTarget.value)}
             >
-              {sales.contentLanguages.languages.map((value) => (
+              {contentLanguages.languages.map((value) => (
                 <option key={value} value={value}>
                   {languageName(value, locale)}
                 </option>
@@ -1103,6 +1109,7 @@ function OfferEditorForm({
                   rowId={(line) => line.id}
                   limit={MAX_OFFER_LINES}
                   L={L}
+                  catalog={catalog}
                   disabled={saving}
                   onAdd={() => {
                     const next = manual(crypto.randomUUID());

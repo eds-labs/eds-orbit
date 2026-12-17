@@ -1,8 +1,11 @@
 import { z } from "zod";
 import { salesDiscountApprovalView } from "./sales-discount-approval.ts";
-import { salesOrderProcessProfile, salesProcessKind } from "./sales-process-profiles.ts";
+import {
+  salesOrderProcessProfile,
+  salesProcessKind,
+} from "./sales-process-profiles.ts";
 import { isErpCountryCode } from "../../module-contracts/src/countries.ts";
-import { bomQuery, setSnapshot } from "./inventory-bundles.ts";
+import { bomQuery, setComposition, setSnapshot } from "./inventory-bundles.ts";
 import {
   salesCurrencies,
   salesLineArticleName,
@@ -73,6 +76,7 @@ const projectedLine = lineFields
 const storedLine = lineFields
   .extend({
     setSnapshot: setSnapshot.optional(),
+    setComposition: setComposition.optional(),
     effectiveUnitNet: z.string().optional(),
     unitSnapshot: salesQuantitySnapshot.optional(),
   })

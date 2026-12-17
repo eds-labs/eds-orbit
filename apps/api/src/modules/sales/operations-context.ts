@@ -3,7 +3,10 @@ import { z } from "zod";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { salesDeliveryDestination } from "../../../../../packages/schemas/src/sales-delivery-assistant.ts";
-import type { SetSnapshot } from "../../../../../packages/schemas/src/inventory-bundles.ts";
+import {
+  setComposition,
+  type SetComposition,
+} from "../../../../../packages/schemas/src/inventory-bundles.ts";
 import { DomainError } from "../../shared.ts";
 import { salesDocumentAddresses } from "../../../../../packages/schemas/src/sales-document-addresses.ts";
 import { languageCode } from "../../../../../packages/schemas/src/project-settings.ts";
@@ -11,7 +14,7 @@ import { salesDeliveryDetails } from "../../../../../packages/schemas/src/sales-
 import { offerDeliveryDetails } from "./delivery-details.ts";
 import { selectedPaymentConditions } from "../../../../../packages/schemas/src/payment-conditions.ts";
 import {
-  fulfilmentPositions,
+  setComponentQuantities,
   shipmentLineQuantity,
   storedSalesUnitSnapshot,
   storedSetSnapshot,
@@ -219,6 +222,7 @@ type RegulatoryLine = {
   itemId?: string | null;
   setVersionId?: string | null;
   setSnapshot: unknown;
+  setComposition?: unknown;
   unitSnapshot?: unknown;
 };
 
@@ -229,14 +233,19 @@ type RegulatoryItem = {
   setVersionId?: string;
 };
 
-function frozenSet(line: RegulatoryLine): SetSnapshot | null {
+function frozenSet(line: RegulatoryLine): SetComposition | null {
   const snapshot = storedSetSnapshot({ ...line, itemId: line.itemId ?? null });
+  const set =
+    snapshot ??
+    (line.setComposition == null
+      ? null
+      : setComposition.parse(line.setComposition));
   if (
-    (line.setVersionId && snapshot?.versionId !== line.setVersionId) ||
-    (snapshot && line.articleId?.toLowerCase() !== snapshot.articleId)
+    (line.setVersionId && set?.versionId !== line.setVersionId) ||
+    (set && line.articleId?.toLowerCase() !== set.articleId)
   )
     throw new DomainError("SET_OFFER_SNAPSHOT_INVALID", 409);
-  return snapshot;
+  return set;
 }
 
 /** Preserve every genuine selected quantity and both levels of a committed set. */
@@ -289,12 +298,18 @@ export async function regulatoryItems(
     if (!articleId) return [];
     const article = articlesById.get(articleId);
     const storedUnit = storedSalesUnitSnapshot(line);
-    const unit = stockItem
-      ? (storedUnit?.baseUnitCode ?? stockItem.unit)
+    const trackedMaster =
+      !set && Boolean(line.articleId) && storedUnit?.baseQuantity != null;
+    const physicalStock = Boolean(stockItem) || trackedMaster;
+    const unit = physicalStock
+      ? (storedUnit?.baseUnitCode ?? stockItem?.unit)
       : (storedUnit?.unitCode ?? article?.baseUnitCode ?? article?.unit);
     const regulatoryQuantity =
-      stockItem && stockQuantityUnit === "commercial"
-        ? shipmentLineQuantity({ ...line, itemId: stockItem.id }, quantity)
+      physicalStock && stockQuantityUnit === "commercial"
+        ? shipmentLineQuantity(
+            { ...line, itemId: stockItem?.id ?? null },
+            quantity,
+          )
         : quantity;
     const parent: RegulatoryItem = {
       articleId,
@@ -303,20 +318,16 @@ export async function regulatoryItems(
       ...(set ? { setVersionId: set.versionId } : {}),
     };
     if (!set) return [parent];
-    // Reuse the stock fulfilment arithmetic and maximum representable quantity.
-    const committed = new Map(
-      fulfilmentPositions({ ...line, itemId: null }, quantity).map(
-        (position) => [position.itemId, position.quantity],
-      ),
-    );
     return [
       parent,
-      ...set.components.map((component) => ({
-        articleId: component.articleId,
-        quantity: String(committed.get(component.itemId)!),
-        unit: component.baseUnitCode,
-        setVersionId: set.versionId,
-      })),
+      ...setComponentQuantities(set.components, quantity).map(
+        ({ component, quantity: required }) => ({
+          articleId: component.articleId,
+          quantity: String(required),
+          unit: component.baseUnitCode,
+          setVersionId: set.versionId,
+        }),
+      ),
     ];
   });
 }
