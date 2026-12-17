@@ -1,5 +1,13 @@
 # Requirements traceability
 
+## AP08-UX.11 article and customer search (local)
+
+| Requirement | Implementation and verification |
+| --- | --- |
+| Bounded native article and customer lookup | Inventory identity search, Sales customer search and contextual CRM creation. Real PostgreSQL verification in `sales-article-selection.integration.test.ts` and `access-matrix.integration.test.ts`. |
+| Keyboard selection and persisted draft identities | Shared Sales search, optional stock-position lookup and native draft saves. Verified in `ap08-ux11-search.spec.ts`, with the existing position, offer and work-tab regressions. |
+| Studio and access compatibility | The existing Sales customer field and line editor IDs retain standard, published, profile and native resolution. See the [Studio coverage](erp/requirements/orbit-erp-ap08-ux/studio-ap08-ux.11-coverage.json). |
+
 ## Orbit Studio 04 table designer (local, 2026-12-09)
 
 | Requirement | Implementation / verification |

@@ -26,6 +26,14 @@ real-role isolation, restart, bounded load and backup/restore acceptance passed.
 Stale refresh deadlines warn without stopping capture; explicit synchronized suspension
 blocks it. AP02–AP04 follow. Nothing is deployed, live-enabled or switched from Matomo.
 
+## AP08-UX.11 article and customer search (local)
+
+Order and offer drafts use paginated native master-data searches, with
+keyboard selection and independent stock-position assignment. Customer
+selection can return from contextual CRM creation into the same draft.
+Studio uses the existing draft field, line editors and layout resolver.
+See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.11.md).
+
 ## AP08-UX.10 article selection in offers and order drafts (local)
 
 The shared Sales line catalogue includes available-for-sale article masters

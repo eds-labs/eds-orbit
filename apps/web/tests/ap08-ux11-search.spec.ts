@@ -364,7 +364,10 @@ test.describe("live search and draft persistence", () => {
         await pick(page, article, query, entry.sku, index === 0);
         await expect(article).toHaveValue(new RegExp(entry.sku));
         await line.getByLabel("Quantity", { exact: true }).fill("1");
-        await line.getByLabel("Net unit price", { exact: true }).fill("10.00");
+        const price = line.getByLabel("Net unit price", { exact: true });
+        await price.press("ControlOrMeta+a");
+        await price.pressSequentially("10.00");
+        await expect(price).toHaveValue("10.00");
         if (isOffer) {
           await expect(
             line.getByLabel("Item name on document", { exact: true }),
