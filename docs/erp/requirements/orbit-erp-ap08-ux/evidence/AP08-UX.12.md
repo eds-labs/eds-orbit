@@ -2,9 +2,10 @@
 
 | Local checkpoint | Value |
 | --- | --- |
-| Status | Local verification in progress |
+| Status | DONE, locally accepted 2026-12-17T19:49:11+01:00 |
 | Branch | `codex/orbit-ap08-ux12` |
 | Start | `94d0169fded1ab10794c8fc8f13d6f6153c84446`, locally accepted AP08-UX.11 |
+| Implementation | `984623b9550c2013d7bcd982c1b5b905b30edd41` |
 | Environment | Isolated loopback PostgreSQL and Redis, synthetic Sales records, optimized Next.js application |
 | Requirements | UX-001, UX-002, UX-003, UX-005, UX-006, UX-015 and UX-022 within the affected Sales views |
 | Continuation | [AP08-UX.11–.16](../AP08-UX.11-16.md) |
@@ -101,7 +102,8 @@ persisted EUR 30.00 net, EUR 5.70 tax and EUR 35.70 gross above the positions.
 | Chromium without the Designer entitlement | 2 |
 | Chromium for native release, confirmation and direct sale | 6 |
 | Chromium for process profiles and service release | 3 |
-| Total functional checks | 23 |
+| Chromium for keyboard entry and persisted 20- and 50-line drafts | 3 |
+| Total functional checks | 26 |
 
 The order workspace cases cover new and existing drafts, full opening from
 the list, restoration of two separate list visits, the four locked record

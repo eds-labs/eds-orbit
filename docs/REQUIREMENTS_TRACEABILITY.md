@@ -1,5 +1,14 @@
 # Requirements traceability
 
+## AP08-UX.12 integrated order workspace (local)
+
+| Requirement | Implementation and verification |
+| --- | --- |
+| UX-001, UX-002 and UX-003 | Existing table configuration and sorted, filtered list context are preserved when closing the full order workspace. Covered by the AP08-UX.12 browser suite. |
+| UX-005 and UX-006 | Position-first Quick view and integrated draft and locked order workspaces. Compact responsive layouts keep the large draft grid independently scrollable. See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.12.md). |
+| UX-015 and UX-022 | Sales authorization, scoped locked records and module-gated native sections. Existing draft conflict handling, release and booking are covered by browser and PostgreSQL Sales regressions. |
+| Studio compatibility | Stable Sales order component IDs, compatible publications and fallback to the integrated standard. See the [Studio coverage](erp/requirements/orbit-erp-ap08-ux/studio-ap08-ux.12-coverage.json). |
+
 ## AP08-UX.11 article and customer search (local)
 
 | Requirement | Implementation and verification |

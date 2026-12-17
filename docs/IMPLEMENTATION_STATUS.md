@@ -26,6 +26,15 @@ real-role isolation, restart, bounded load and backup/restore acceptance passed.
 Stale refresh deadlines warn without stopping capture; explicit synchronized suspension
 blocks it. AP02–AP04 follow. Nothing is deployed, live-enabled or switched from Matomo.
 
+## AP08-UX.12 integrated order workspace (local)
+
+The order list opens a position-first Quick view or resolves the full
+workspace from the current order state. Editable drafts open directly with
+customer, address, terms, positions and live totals. Save and close restores
+the originating list visit. Released orders display stored values alongside
+their eligible native actions. Studio uses the existing record layout resolver
+and an integrated standard form. See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.12.md).
+
 ## AP08-UX.11 article and customer search (local)
 
 Order and offer drafts use paginated native master-data searches, with
