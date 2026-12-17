@@ -1,5 +1,13 @@
 # Requirements traceability
 
+## AP08-UX.15 shared offer and order editing (local)
+
+| Requirement | Implementation and verification |
+| --- | --- |
+| UX-006, UX-007 and SAL-002 | Direct list opening for current writable offer drafts. Full and Quick share intake, keyboard editing and the guarded native save. Verified with the real Offers list, persisted revisions and the existing draft recovery flow. |
+| UX-015, KUN-056 and ARC-006 | Authorized editing and explicit revision, release and acceptance preserve immutable offer versions. Studio uses compatible publications or the native standard with protected lifecycle actions. See the [Studio coverage](erp/requirements/orbit-erp-ap08-ux/studio-ap08-ux.15-coverage.json). |
+| KUN-057, SAL-003 and SAL-014 | The accepted-offer conversion copies frozen commercial values, source line IDs and the accepted offer link. See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.15.md). |
+
 ## AP08-UX.14 fast order entry and keyboard editing (local)
 
 | Requirement | Implementation and verification |

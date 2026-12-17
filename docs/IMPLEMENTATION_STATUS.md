@@ -26,6 +26,17 @@ real-role isolation, restart, bounded load and backup/restore acceptance passed.
 Stale refresh deadlines warn without stopping capture; explicit synchronized suspension
 blocks it. AP02–AP04 follow. Nothing is deployed, live-enabled or switched from Matomo.
 
+## AP08-UX.15 shared offer and order editing (local)
+
+The Offers list opens the current writable draft directly. The shared Sales
+position editor supplies direct intake, explicit multiple selection and keyboard
+editing in full and Quick offer drafts. The standard form keeps existing
+offer conditions, validity and totals. Save preserves the immutable offer
+revision model and opens the saved draft revision. Review exposes the
+protected native lifecycle operations. The existing accepted-offer conversion
+uses the stored conditions and preserves document and line references. See
+the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.15.md).
+
 ## AP08-UX.14 fast order entry and keyboard editing (local)
 
 Full and Quick Sales order drafts support direct article intake and an explicit
