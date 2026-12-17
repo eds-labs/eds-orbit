@@ -2,7 +2,7 @@
 
 import { Plus, Search } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { z } from "zod";
 import {
   Alert,
@@ -69,6 +69,7 @@ type Visit = {
   query: Query;
   sort: Sort;
   id: string | null;
+  focusReference: boolean;
   scroll: { windowTop: number; masterTop: number };
 };
 
@@ -268,6 +269,11 @@ function OfferWorklist({
   const references = new Map<string, number>();
   for (const { reference } of rows)
     references.set(reference, (references.get(reference) ?? 0) + 1);
+  function offerLabel(row: SalesOfferListItem) {
+    return (references.get(row.reference) ?? 0) > 1
+      ? L(`${row.reference}, Fassung ${row.revision}`, `${row.reference}, revision ${row.revision}`)
+      : row.reference;
+  }
   const active = rows.find(({ id }) => id === selectedId);
   const lastRevision = useRef(revision);
   useEffect(() => {
@@ -314,7 +320,12 @@ function OfferWorklist({
             `button[data-record-row-id="${CSS.escape(selectedId)}"]`,
           )
         : null;
-      if (row) row.focus({ preventScroll: true });
+      const reference =
+        selectedId === restorable.current?.id &&
+        restorable.current?.focusReference &&
+        row?.parentElement?.querySelector<HTMLAnchorElement>("[data-offer-reference-link]");
+      if (reference) reference.focus({ preventScroll: true });
+      else if (row) row.focus({ preventScroll: true });
       else if (!selectedId) newButton.current?.focus({ preventScroll: true });
       else {
         setMissing(true);
@@ -361,7 +372,7 @@ function OfferWorklist({
     });
   }
 
-  function rememberOpen() {
+  function rememberOpen(id = selectedId, focusReference = false) {
     if (!visits.has(scope) && visits.size >= 24) {
       const oldest = visits.keys().next().value;
       if (oldest) visits.delete(oldest);
@@ -370,7 +381,8 @@ function OfferWorklist({
       layoutKey,
       query,
       sort,
-      id: selectedId,
+      id,
+      focusReference,
       scroll: {
         windowTop: window.scrollY,
         masterTop: masterRef.current?.scrollTop ?? 0,
@@ -379,6 +391,17 @@ function OfferWorklist({
     const url = new URL(window.location.href);
     url.searchParams.set(resumeOffers, "1");
     window.history.replaceState(null, "", url);
+  }
+
+  function fullOfferHref(id: string) {
+    return offerRecordHref(hrefOf("sales-record"), { id, mode: "open", resume: true });
+  }
+
+  function openFullOffer(id: string, focusReference = false) {
+    requestRecordNavigation(() => {
+      rememberOpen(id, focusReference);
+      router.push(fullOfferHref(id));
+    });
   }
 
   const metadata = (studio?.definition ?? salesOfferListTable).columns;
@@ -423,6 +446,27 @@ function OfferWorklist({
           id,
           label: label[locale],
           primary: id === "reference",
+          ...(id === "reference" && {
+            renderPrimary: (row: SalesOfferListItem, value: ReactNode, select: ReactNode) => (
+              <div className={styles.orderNumberActions}>
+                <AppLink
+                  href={fullOfferHref(row.id)}
+                  prefetch={false}
+                  className={styles.orderNumberLink}
+                  data-offer-reference-link=""
+                  aria-label={offerLabel(row)}
+                  onClick={(event) => event.stopPropagation()}
+                  onNavigate={(event) => {
+                    event.preventDefault();
+                    openFullOffer(row.id, true);
+                  }}
+                >
+                  {value}
+                </AppLink>
+                {select}
+              </div>
+            ),
+          }),
           render: (row: SalesOfferListItem) => {
             if (id === "status")
               return <OfferStatus state={row.status} locale={locale} />;
@@ -511,6 +555,7 @@ function OfferWorklist({
             view={view}
             defaults={view}
             presentation={{
+              stackOnMobile: true,
               id: studio ? salesOfferListTable.id : undefined,
               className: studioTableClassName(layout),
               sortColumns: canSort
@@ -532,16 +577,10 @@ function OfferWorklist({
             }}
             onViewChange={changeSort}
             rowId={(row) => row.id}
-            rowLabel={(row) =>
-              (references.get(row.reference) ?? 0) > 1
-                ? L(
-                    `${row.reference}, Fassung ${row.revision}`,
-                    `${row.reference}, revision ${row.revision}`,
-                  )
-                : row.reference
-            }
+            rowLabel={offerLabel}
             selectedId={active?.id ?? null}
             onSelect={(row) => select(row.id)}
+            onOpenRow={(row) => openFullOffer(row.id)}
             loading={loading}
             locale={locale}
             scrollKey={`${scope}:${path}`}
@@ -739,13 +778,13 @@ function OfferWorklist({
                 editing={editId === selectedId}
                 resume
                 changed={resource.refresh}
-                beforeOpenFull={rememberOpen}
+                beforeOpenFull={() => rememberOpen()}
                 onEdit={() => setEditId(selectedId)}
                 onHistorical={select}
                 onCancel={() => setEditId(null)}
-                onSaved={(id) => {
+                onSaved={(id, close) => {
                   setSelectedId(id);
-                  setEditId(null);
+                  setEditId(close ? null : id);
                   resource.refresh();
                 }}
               />

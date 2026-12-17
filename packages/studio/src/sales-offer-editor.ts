@@ -100,8 +100,8 @@ const existingComponents = [
     id: salesOfferLineEditorId,
     label: text("Angebotspositionen", "Offer line items"),
     description: text(
-      "Artikel in Angebotspositionen direkt suchen. Lagerposition, Belegtexte und Konditionen sind in den Zeilendetails erreichbar. Die Servervorschau liefert die Summen.",
-      "Search for articles and edit sales quantity and unit directly in offer lines. Stock position, document text and terms are available in line details. The server preview supplies the totals.",
+      "Artikel direkt suchen und einzeln oder gesammelt einfügen. Verkaufsmenge, Einheit, Preis und Rabatt per Tastatur bearbeiten. Lagerposition und Angebotstexte stehen in den Zeilendetails. Die Servervorschau liefert Netto, Steuer und Summen.",
+      "Search for items and insert one or several at a time. Edit sales quantity, unit, price and discount by keyboard. Line details show stock position and offer text. The server preview supplies net amounts, tax and totals.",
     ),
     category: "table",
     state: "shared",

@@ -1,3 +1,4 @@
+import { revealDraftBillingAddress } from "./ap08-order-workspace-helpers";
 import { chooseSalesCustomer } from "./ap08-search-helpers";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
@@ -86,6 +87,7 @@ test("resumes the native offer header and positions after switching to an order 
   expect(originalRowId).toMatch(/^[a-f0-9-]{36}$/u);
 
   await switchToNewOrder(page);
+  await revealDraftBillingAddress(page.getByTestId("sales-order-draft"));
   await page
     .getByTestId("sales-order-draft")
     .getByLabel("Street", { exact: true })
@@ -123,6 +125,8 @@ test("recovers unsaved input when a newer offer revision already exists", async 
   const { root, base, customerId } = fixture();
   const reference = `AP08-RECOVERY-${randomUUID().slice(0, 8)}`;
   const lineId = randomUUID();
+  const originalText = `Original recovery line ${reference}`;
+  const revisedText = `New server revision line ${reference}`;
   const createRevision = (revision: number, description: string) =>
     page.request.post(`${base}/offers`, {
       headers: { origin: new URL(page.url()).origin },
@@ -153,13 +157,13 @@ test("recovers unsaved input when a newer offer revision already exists", async 
     });
 
   await signIn(page);
-  const original = await createRevision(1, "Original recovery line");
+  const original = await createRevision(1, originalText);
   expect(original.status(), await original.text()).toBe(200);
   const { id } = (await original.json()) as { id: string };
   await page.goto(`${root}?erpView=sales-operations`);
   await page
     .locator("article")
-    .filter({ hasText: "Original recovery line" })
+    .filter({ hasText: originalText })
     .getByText("Edit offer draft", { exact: true })
     .click();
   await expect(page).toHaveURL(new RegExp(`offerRevision=${id}`, "u"));
@@ -171,7 +175,7 @@ test("recovers unsaved input when a newer offer revision already exists", async 
   await description.fill("Unsaved offer line kept for review");
   await switchToNewOrder(page);
 
-  const revised = await createRevision(2, "New server revision line");
+  const revised = await createRevision(2, revisedText);
   expect(revised.status(), await revised.text()).toBe(200);
   await tabs(page)
     .getByRole("button", { name: `${reference}, unsaved`, exact: true })
@@ -187,9 +191,7 @@ test("recovers unsaved input when a newer offer revision already exists", async 
       exact: false,
     }),
   ).toBeVisible();
-  const latest = page
-    .locator("article")
-    .filter({ hasText: "New server revision line" });
+  const latest = page.locator("article").filter({ hasText: revisedText });
   await expect(
     latest.getByText("Edit offer draft", { exact: true }),
   ).toBeVisible();

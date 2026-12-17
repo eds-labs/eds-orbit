@@ -22,6 +22,12 @@ import type { Localize, SuggestedSelection } from "./offer-suggestions";
 import { OfferPosition } from "./offer-line-editor";
 import { SalesPositionEditor } from "./sales-position-editor";
 import {
+  handleSalesDraftSaveShortcut,
+  salesDraftSaveKeys,
+  useSalesDraftIntake,
+} from "./sales-draft-interactions";
+import styles from "./offer-editor.module.css";
+import {
   SalesPositionQuantityError,
   SalesPositionTotals,
   salesUnitError,
@@ -62,6 +68,8 @@ import {
 } from "./sales-customer-picker";
 import { useSalesWork, useWorkDraft } from "./work-tabs";
 import {
+  createOfferArticleLine,
+  isNewOfferPlaceholder,
   manual,
   MAX_OFFER_LINES,
   operationKey,
@@ -97,8 +105,9 @@ type OfferEditorProps = {
     legacySurface?: boolean;
     preserveDraftOnHref?: string;
     openRecord?: React.ReactNode;
+    reviewRecord?: React.ReactNode;
   };
-  onComplete: () => void;
+  onComplete: (close?: boolean) => void;
   save: (body: unknown) => Promise<void>;
 };
 
@@ -142,6 +151,7 @@ function OfferEditorForm({
   const search = useSearchParams().toString();
   const owner = useRef<HTMLDivElement>(null);
   const customerControl = useRef<HTMLInputElement>(null);
+  const deliveryDisclosure = useRef<HTMLDetailsElement>(null);
   const registered = useRef(false);
   const continueAfterSave = useRef<{
     resolve: (saved: boolean) => void;
@@ -199,6 +209,8 @@ function OfferEditorForm({
 
   const workTitle = offer?.externalKey ?? L("Neues Angebot", "New offer");
   const isDirty = dirty || Boolean(replacement);
+  const modern = Boolean(managed && !managed.legacySurface);
+  const cleanDraft = modern && offer?.status === "draft" && !isDirty;
   useEffect(() => {
     if (registered.current && !work.tabs().some((tab) => tab.key === workKey))
       return;
@@ -442,6 +454,64 @@ function OfferEditorForm({
     }).data ?? null;
   const calculation = useSalesPositionQuote(base, monetaryInput);
 
+  const intake = useSalesDraftIntake({
+    base: ctx.articleSearch ? base : null,
+    rows: lines,
+    limit: MAX_OFFER_LINES,
+    initialPlaceholder:
+      !offer &&
+      lines.length === 1 &&
+      Boolean(lines[0] && isNewOfferPlaceholder(lines[0])),
+    disabled: saving || Boolean(stale),
+    createLine: createOfferArticleLine,
+    changeLines: (updated) => setLines(() => updated),
+    quote: calculation.quote,
+    L,
+  });
+
+  function leaveEditor() {
+    transition.run(() => {
+      work.close(workKey);
+      if (onCancel) onCancel();
+      else onComplete(true);
+    });
+  }
+
+  const manualDestination = !addressLoading && shippingAddress === "manual" && (
+    <DestinationFields L={L} value={destination} onChange={setDestination} />
+  );
+
+  const deliveryOptions = (
+    <fieldset key={offer?.id ?? referenceQuery} className={styles.deliveryFields}>
+      <legend className="sr-only">
+        {L("Lieferdetails", "Delivery details")}
+      </legend>
+      {deliveryFields.map(([name, de, en]) => (
+        <DeliverySelectionField
+          key={name}
+          name={name}
+          label={L(de, en)}
+          inherited={inheritedDeliveryDetails?.[name]}
+          previous={Boolean(offer)}
+          value={
+            deliveryEdits[addressScope]?.[name] ?? {
+              mode: "inherit",
+              text: "",
+            }
+          }
+          onChange={(value) =>
+            editDelivery((current) => ({
+              ...current,
+              [addressScope]: { ...current[addressScope], [name]: value },
+            }))
+          }
+          L={L}
+        />
+      ))}
+      {modern && manualDestination}
+    </fieldset>
+  );
+
   const form = (
     <ActionForm
       title={
@@ -455,40 +525,78 @@ function OfferEditorForm({
             : L("Angebot speichern", "Save offer")
       }
       fields={[]}
+      submitDisabled={cleanDraft || studio.loading || saving}
+      submitKeyShortcuts={staleReason ? undefined : salesDraftSaveKeys}
       renderSubmit={
-        quick && !staleReason
-          ? (submit) => (
-              <DocumentHeader
-                kind="offer"
-                quick
-                reference={workTitle}
-                customer={
-                  recipientFields?.name ??
-                  offer?.snapshot.recipient.name ??
-                  chosen?.name
-                }
-                facts={[]}
-                primary={submit}
-                openRecord={managed?.openRecord}
-                links={
-                  isDirty &&
-                  !staleReason && (
+        staleReason
+          ? undefined
+          : (submit) => (
+              <>
+                {quick ? (
+                  <DocumentHeader
+                    kind="offer"
+                    quick
+                    reference={workTitle}
+                    customer={offer?.snapshot.recipient.name}
+                    facts={[]}
+                    badges={offer && L(`Fassung ${offer.revision}`, `Revision ${offer.revision}`)}
+                    openRecord={managed?.openRecord}
+                  />
+                ) : modern && (
+                  <div className={styles.draftIdentity}>
+                    <h2 className="font-semibold">{workTitle}</h2>
+                    {offer && (
+                      <span>{L(`Fassung ${offer.revision}`, `Revision ${offer.revision}`)}</span>
+                    )}
+                    {offer?.snapshot.recipient.name && (
+                      <span>{offer.snapshot.recipient.name}</span>
+                    )}
+                    {managed?.openRecord}
+                  </div>
+                )}
+                <div
+                  className={styles.draftActions}
+                  data-compact={modern && !quick ? "true" : undefined}
+                >
+                  {submit}
+                  {modern && (
                     <Button
-                      type="button"
-                      size="sm"
+                      type={cleanDraft ? "button" : "submit"}
+                      value="close"
                       variant="outline"
-                      disabled={saving}
-                      onClick={discard}
+                      disabled={saving || studio.loading}
+                      onClick={cleanDraft ? leaveEditor : undefined}
                     >
-                      {L("Änderungen verwerfen", "Discard changes")}
+                      {L("Speichern & schließen", "Save & close")}
                     </Button>
-                  )
-                }
-              />
+                  )}
+                  {onCancel && (
+                    <Button type="button" variant="ghost" disabled={saving} onClick={leaveEditor}>
+                      {L("Abbrechen", "Cancel")}
+                    </Button>
+                  )}
+                </div>
+                {(isDirty || managed?.reviewRecord) && (
+                  <div className={styles.secondaryActions}>
+                    {isDirty ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={saving}
+                        onClick={discard}
+                      >
+                        {L("Änderungen verwerfen", "Discard changes")}
+                      </Button>
+                    ) : managed?.reviewRecord}
+                  </div>
+                )}
+              </>
             )
-          : undefined
       }
-      onSubmit={async (form) => {
+      onSubmit={async (form, _requestKey, _requestedAt, submitter) => {
+        if (cleanDraft) return;
+        const close = submitter instanceof HTMLButtonElement && submitter.value === "close";
         if (staleReason) throw new Error(staleReason);
         if (studio.loading) {
           continueAfterSave.current?.resolve(false);
@@ -702,7 +810,7 @@ function OfferEditorForm({
               !continuation ||
               continuation.purpose === "in-place"
             )
-              onComplete();
+              onComplete(modern ? close : undefined);
           } else {
             setSaving(false);
             work.remember({
@@ -717,9 +825,9 @@ function OfferEditorForm({
         }
       }}
     >
-      <fieldset className="grid min-w-0 gap-3 border-0 p-0" disabled={saving}>
+      <fieldset className={styles.documentFields} disabled={saving}>
         {studio.active && (
-          <div className="flex flex-wrap gap-2 min-w-0">
+          <div className={styles.layoutTools}>
             <ErpStudioLayoutTools
               projectId={project.id}
               locale={locale}
@@ -845,36 +953,19 @@ function OfferEditorForm({
             />
           </>
         )}
-        <fieldset
-          key={offer?.id ?? referenceQuery}
-          className="grid min-w-0 gap-3"
-        >
-          <legend className="sr-only">
-            {L("Lieferdetails", "Delivery details")}
-          </legend>
-          {deliveryFields.map(([name, de, en]) => (
-            <DeliverySelectionField
-              key={name}
-              name={name}
-              label={L(de, en)}
-              inherited={inheritedDeliveryDetails?.[name]}
-              previous={Boolean(offer)}
-              value={
-                deliveryEdits[addressScope]?.[name] ?? {
-                  mode: "inherit",
-                  text: "",
-                }
-              }
-              onChange={(value) =>
-                editDelivery((current) => ({
-                  ...current,
-                  [addressScope]: { ...current[addressScope], [name]: value },
-                }))
-              }
-              L={L}
-            />
-          ))}
-        </fieldset>
+        {modern ? (
+          <details
+            key={offer?.id ?? referenceQuery}
+            className={styles.deliveryDisclosure}
+            ref={deliveryDisclosure}
+            onInvalidCapture={(event) => {
+              event.currentTarget.open = true;
+            }}
+          >
+            <summary>{L("Lieferdetails", "Delivery details")}</summary>
+            {deliveryOptions}
+          </details>
+        ) : deliveryOptions}
         {contentLanguages && (
           <label>
             {L("Belegsprache", "Document language")}
@@ -975,16 +1066,14 @@ function OfferEditorForm({
               directory={directory}
               previous={Boolean(start?.documentAddresses?.shipping)}
               selection={shippingAddress}
-              onChange={(selection) => selectAddress("shipping", selection)}
+              onChange={(selection) => {
+                selectAddress("shipping", selection);
+                if (selection === "manual" && deliveryDisclosure.current)
+                  deliveryDisclosure.current.open = true;
+              }}
               L={L}
             />
-            {shippingAddress === "manual" && (
-              <DestinationFields
-                L={L}
-                value={destination}
-                onChange={setDestination}
-              />
-            )}
+            {!modern && manualDestination}
           </>
         )}
       </fieldset>
@@ -1053,6 +1142,7 @@ function OfferEditorForm({
                   limit={MAX_OFFER_LINES}
                   L={L}
                   disabled={saving || stale}
+                  fastEntry={intake.fastEntry}
                   onAdd={() => {
                     const next = manual(crypto.randomUUID());
                     setLines((current) => [...current, next]);
@@ -1098,6 +1188,7 @@ function OfferEditorForm({
                         calculation.quote?.lines[index]?.unitSnapshot
                       }
                       disabled={saving || stale}
+                      intakeChoice={intake.picked.get(line.source)}
                       ctx={ctx}
                       edit={(next) =>
                         setLines((current) =>
@@ -1157,17 +1248,24 @@ function OfferEditorForm({
   return (
     <div
       ref={owner}
+      data-offer-layout={quick ? "quick" : "detail"}
+      data-sales-draft-layout={quick ? "quick" : "detail"}
+      onKeyDown={(event) => {
+        if (stale) return;
+        const form = owner.current?.querySelector("form") ?? null;
+        const submitter = form?.querySelector<HTMLButtonElement>(
+          "button[aria-keyshortcuts]",
+        );
+        handleSalesDraftSaveShortcut(event, form, submitter ?? null);
+      }}
       onChange={(event) => {
         if (
           event.target instanceof HTMLElement &&
+          event.currentTarget.contains(event.target) &&
           !event.target.closest("dialog") &&
-          !(
-            event.target instanceof HTMLInputElement &&
-            event.target.type === "search"
-          )
-        ) {
+          !event.target.matches("input[type=search], input[aria-autocomplete=list]")
+        )
           setDirty(true);
-        }
       }}
     >
       {staleReason && (
@@ -1208,22 +1306,6 @@ function OfferEditorForm({
         </fieldset>
       ) : (
         form
-      )}
-      {onCancel && !staleReason && (
-        <Button
-          className="mt-2"
-          type="button"
-          variant="ghost"
-          disabled={saving}
-          onClick={() =>
-            transition.run(() => {
-              work.close(workKey);
-              onCancel();
-            })
-          }
-        >
-          {L("Abbrechen", "Cancel")}
-        </Button>
       )}
       {transition.dialog}
     </div>

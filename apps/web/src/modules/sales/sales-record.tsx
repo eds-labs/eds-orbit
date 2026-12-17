@@ -150,6 +150,7 @@ export function SalesRecordView() {
         id={selected.success ? selected.data.id : undefined}
         workId={workId}
         editing={createOffer || mode === "edit"}
+        openDraft={mode === "open"}
         resume={search.get(resumeOffers) === "1"}
         customerSalesReturn={customerSalesReturn}
         allowed={Boolean(allowed && (!createOffer || write))}
@@ -262,7 +263,7 @@ export function SalesRecordView() {
     allowed && write && mode !== "review" && !search.has("procurementLine"),
   );
   return (
-    <div className={`support-page ${styles.orderPage}`}>
+    <div className={`support-page ${styles.salesDocumentPage}`}>
       <PageHead
         title={
           createOrder

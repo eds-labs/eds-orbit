@@ -203,19 +203,19 @@
 }
 
 @media (min-width: 761px) {
-  .orderPage:has(.integrated) {
+  .salesDocumentPage:has(.integrated, [data-offer-layout="detail"]) {
     row-gap: var(--gap-2, 0.625rem);
   }
 
-  .orderPage:has(.integrated) > :global(.page-head) {
+  .salesDocumentPage:has(.integrated, [data-offer-layout="detail"]) > :global(.page-head) {
     margin-block-end: 0;
   }
 
-  .orderPage:has(.integrated) > :global(.page-head) h1 {
+  .salesDocumentPage:has(.integrated, [data-offer-layout="detail"]) > :global(.page-head) h1 {
     font-size: 1.5rem;
   }
 
-  .orderPage:has(.integrated) > nav:first-of-type {
+  .salesDocumentPage:has(.integrated, [data-offer-layout="detail"]) > nav:first-of-type {
     margin-block-end: 0;
   }
 

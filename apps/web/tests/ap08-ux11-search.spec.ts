@@ -341,7 +341,7 @@ test.describe("live search and draft persistence", () => {
         if (index > 0)
           await editor
             .getByRole("button", {
-              name: isOffer ? "Add line" : "Add manual line",
+              name: "Add manual line",
               exact: true,
             })
             .click();

@@ -20,6 +20,7 @@ import {
   type Text,
 } from "./offer-draft";
 import {
+  focusSalesPositionQuantity,
   SalesArticleCreateAction,
   SalesPositionPriceSource,
   SalesPositionStockLocation,
@@ -33,7 +34,10 @@ import {
   SalesQuantityBasis,
   type SalesQuantitySnapshot,
 } from "./sales-position-unit";
-import type { SalesPositionTermsValue } from "./sales-position-values";
+import {
+  positionPriceStatus,
+  type SalesPositionTermsValue,
+} from "./sales-position-values";
 import {
   SalesArticlePicker,
   SalesBundleLocationPicker,
@@ -78,6 +82,7 @@ function LineFields({
   extra,
   unitSnapshot,
   disabled,
+  intakeChoice,
 }: {
   line: DraftLine;
   text: DisplayText;
@@ -88,11 +93,12 @@ function LineFields({
   extra?: ReactNode;
   unitSnapshot?: SalesQuantitySnapshot;
   disabled?: boolean;
+  intakeChoice?: Choice;
 }) {
   const { base, L, language, categories } = ctx;
   const articleInput = useRef<HTMLInputElement>(null);
   const [pickedArticle, setPickedArticle] = useState<Choice>();
-  const { choice: resolved, hasMore: moreBundleLocations } =
+  const { choice: resolved, hasMore: moreBundleLocations, stock } =
     useSalesArticleReference(
       ctx.articleSearch && !proposed ? base : null,
       line.source,
@@ -100,7 +106,7 @@ function LineFields({
     );
   const choice =
     resolved ??
-    (pickedArticle?.value === line.source ? pickedArticle : undefined);
+    (pickedArticle?.value === line.source ? pickedArticle : intakeChoice);
   const label =
     choice?.label ??
     line.suggestion?.label ??
@@ -147,6 +153,15 @@ function LineFields({
     decimals: ctx.decimals,
     unitRequired: false,
     required: !proposed,
+    priceStatus:
+      controls && ctx.decimals !== undefined
+        ? positionPriceStatus(
+            line.unitNet,
+            line.priceSource,
+            Boolean(line.source),
+            ctx.decimals,
+          )
+        : undefined,
   };
   const unitControl = !proposed && selectUnit && (
     <SalesPositionUnitPicker
@@ -328,11 +343,13 @@ function LineFields({
       {controls && <SalesPositionTerms {...terms} part="tax" />}
       <SalesPositionStockLocation location={choice?.stockLocation} L={L} />
       <SalesQuantityBasis snapshot={unitSnapshot} locale={ctx.locale} />
-      <SalesPositionPriceSource
-        value={line.unitNet}
-        source={line.priceSource}
-        L={L}
-      />
+      {!controls && (
+        <SalesPositionPriceSource
+          value={line.unitNet}
+          source={line.priceSource}
+          L={L}
+        />
+      )}
       <div className={styles.fields}>
         <label>
           {L("Erlöskategorie", "Revenue category")}
@@ -380,11 +397,19 @@ function LineFields({
         base={ctx.articleSearch ? base : null}
         choice={choice}
         currentLabel={line.source ? label : undefined}
-        onSelect={selectArticle}
+        onSelect={(selected) => {
+          selectArticle(selected);
+          focusSalesPositionQuantity(articleInput.current, line.id);
+        }}
         disabled={disabled}
         inputRef={articleInput}
         L={L}
       />
+      {stock && (
+        <span data-position-availability>
+          {L("Verfügbar", "Available")}: {stock.quantity} {stock.unit}
+        </span>
+      )}
     </div>
   );
   if (!controls)
@@ -531,6 +556,7 @@ export function OfferPosition({
   controls,
   unitSnapshot,
   disabled,
+  intakeChoice,
   ctx,
   edit,
   replacement,
@@ -547,6 +573,7 @@ export function OfferPosition({
   edit: (line: DraftLine) => void;
   unitSnapshot?: SalesQuantitySnapshot;
   disabled?: boolean;
+  intakeChoice?: Choice;
   replacement?: DraftLine;
   replacementOpen: boolean;
   maxLines: boolean;
@@ -572,6 +599,7 @@ export function OfferPosition({
         text={text}
         unitSnapshot={unitSnapshot}
         disabled={disabled}
+        intakeChoice={intakeChoice}
         ctx={ctx}
         onChange={(next) => {
           if (next.source !== line.source && replacement)

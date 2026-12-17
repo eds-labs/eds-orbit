@@ -158,7 +158,7 @@ test("saves and reopens master article references in orders and offers regardles
       if (index > 0)
         await editor
           .getByRole("button", {
-            name: isOffer ? "Add line" : "Add manual line",
+            name: "Add manual line",
             exact: true,
           })
           .click();

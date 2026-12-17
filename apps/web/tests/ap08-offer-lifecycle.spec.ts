@@ -98,9 +98,14 @@ test("revises an offer from Quick and full, accepts only the current release and
     .toISOString()
     .slice(0, 10);
   await draft.getByLabel("Valid through", { exact: true }).fill(validThrough);
-  await draft
-    .getByRole("combobox", { name: "Delivery terms", exact: true })
-    .selectOption("custom");
+  const delivery = draft.getByRole("combobox", {
+    name: "Delivery terms",
+    exact: true,
+  });
+  if (!(await delivery.isVisible())) {
+    await draft.locator("summary").filter({ hasText: "Delivery details" }).click();
+  }
+  await delivery.selectOption("custom");
   await draft
     .getByLabel("Delivery terms text", { exact: true })
     .fill("Agreed local handover");
@@ -118,6 +123,7 @@ test("revises an offer from Quick and full, accepts only the current release and
   const first = await firstWrite;
   expect(first.status(), await first.text()).toBe(200);
   const saved = (await first.json()) as OfferIdentity;
+  await page.getByRole("link", { name: "Review offer", exact: true }).click();
   await expect(
     full(page).getByText("Draft", { exact: true }).first(),
   ).toBeVisible();
@@ -140,6 +146,7 @@ test("revises an offer from Quick and full, accepts only the current release and
 
   await page.getByRole("link", { name: "Back to offers", exact: true }).click();
   await page
+    .getByTestId("sales-offers-table")
     .getByRole("button", { name: saved.externalKey, exact: true })
     .click();
   await expect(quick(page)).toBeVisible();
@@ -272,8 +279,10 @@ test("revises an offer from Quick and full, accepts only the current release and
     lines: [
       {
         sourceOfferLineId: saved.snapshot.lines[0]!.id,
+        description: "Synthetic shared revision",
         unitNet: "120.00",
         quantity: "1.5",
+        unitSnapshot: { unitCode: "hour", baseQuantity: null },
       },
     ],
   });
@@ -316,7 +325,7 @@ test("applies and restores a Quick publication with native lifecycle controls at
     data: {
       lifecycle: "draft",
       customerId,
-      externalKey: "AP08-SYNTHETIC-STUDIO-OFFER",
+      externalKey: `AP08-SYNTHETIC-STUDIO-OFFER-${randomUUID().slice(0, 7)}`,
       revision: 1,
       snapshot: {
         businessType: "B2B",
@@ -482,10 +491,7 @@ test("applies and restores a Quick publication with native lifecycle controls at
     await quick(page)
       .getByRole("link", { name: "Open offer", exact: true })
       .click();
-    await revealDocumentActions(full(page));
-    await full(page)
-      .getByRole("link", { name: "Edit draft", exact: true })
-      .click();
+    await expect(form(page)).toBeVisible();
     await form(page)
       .getByLabel("Service / description", { exact: true })
       .fill("Save before switching layout profile");
@@ -514,7 +520,7 @@ test("applies and restores a Quick publication with native lifecycle controls at
       .poll(() => new URL(page.url()).searchParams.get("id"))
       .toBe(next.id);
     await expect(
-      full(page).getByText("Revision 2", { exact: true }).first(),
+      form(page).getByText("Revision 2", { exact: true }),
     ).toBeVisible();
   } finally {
     const archived = await page.request.post(

@@ -4,7 +4,7 @@ export function offerRecordHref(
   href: string,
   options: {
     id?: string;
-    mode?: "create" | "edit";
+    mode?: "create" | "edit" | "open";
     workId?: string;
     resume?: boolean;
   },

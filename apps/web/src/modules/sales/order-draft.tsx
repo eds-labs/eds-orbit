@@ -129,6 +129,10 @@ import {
   orderDraftPriceKey,
   useOrderDraftPrices,
 } from "./order-draft-price";
+import {
+  handleSalesDraftSaveShortcut,
+  salesDraftSaveKeys,
+} from "./sales-draft-interactions";
 import styles from "./order-draft.module.css";
 
 type DraftState = DraftCustomerValues & {
@@ -1246,6 +1250,7 @@ function OrderDraftEditor({
     <form
       className={integrated ? styles.integrated : "work-stack min-w-0"}
       data-testid="sales-order-draft"
+      data-sales-draft-layout={quick ? "quick" : "detail"}
       data-order-layout={
         integrated ? "integrated" : quick ? "quick" : "published"
       }
@@ -1256,21 +1261,8 @@ function OrderDraftEditor({
           : L("Auftragsentwurf", "Order draft")
       }
       onKeyDown={(event) => {
-        if (
-          directSale ||
-          event.defaultPrevented ||
-          event.nativeEvent.isComposing ||
-          !(event.ctrlKey || event.metaKey) ||
-          event.altKey ||
-          event.shiftKey ||
-          event.key.toLowerCase() !== "s" ||
-          !(event.target instanceof Element) ||
-          !event.currentTarget.contains(event.target)
-        )
-          return;
-        event.preventDefault();
-        if (!event.repeat && saveButton.current && !saveButton.current.disabled)
-          event.currentTarget.requestSubmit(saveButton.current);
+        if (!directSale)
+          handleSalesDraftSaveShortcut(event, event.currentTarget, saveButton.current);
       }}
       onSubmit={(event) => {
         event.preventDefault();
@@ -1305,7 +1297,7 @@ function OrderDraftEditor({
             <Button
               ref={saveButton}
               type="submit"
-              aria-keyshortcuts={directSale ? undefined : "Control+S Meta+S"}
+              aria-keyshortcuts={directSale ? undefined : salesDraftSaveKeys}
               disabled={saving || defaultsLoading || prices.pending || conflict || Boolean(saved && !dirty)}
             >
               <Save size={16} aria-hidden="true" />

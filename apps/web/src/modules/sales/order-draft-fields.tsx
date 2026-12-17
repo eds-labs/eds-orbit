@@ -29,7 +29,7 @@ import {
   type SalesLineCatalogResource,
   SalesPositionText,
 } from "./sales-position-editor";
-import { SalesPositionIntake } from "./sales-position-intake";
+import { useSalesDraftIntake } from "./sales-draft-interactions";
 import {
   SalesArticlePicker,
   SalesBundleLocationPicker,
@@ -253,11 +253,23 @@ export function OrderDraftLines({
   disabled: boolean;
   L: Localize;
 }) {
-  const search = useRef<HTMLInputElement>(null);
-  const [intakeChoices, setIntakeChoices] = useState(() => new Map<string, Choice>());
-  const placeholder =
-    lines.length === 1 && lines[0] !== undefined && isEmptyDraftLine(lines[0]);
-  const remaining = orderLineLimit - lines.length + Number(placeholder);
+  const intake = useSalesDraftIntake({
+    base: directSale ? null : base,
+    rows: lines,
+    limit: orderLineLimit,
+    initialPlaceholder: lines.length === 1 && Boolean(lines[0] && isEmptyDraftLine(lines[0])),
+    disabled,
+    createLine: (choice) => ({
+      ...draftLineFields(),
+      source: choice.value,
+      description: choice.name ?? choice.label,
+      unit: choice.unit ?? "",
+      articleName: choice.name,
+    }),
+    changeLines: onChange,
+    quote,
+    L,
+  });
   const choices = catalogChoices(catalog.catalog, L, directSale);
   const locations = [
     ...new Set(catalog.catalog?.items.map(({ location }) => location)),
@@ -266,59 +278,12 @@ export function OrderDraftLines({
     onChange(
       lines.map((line) => (line.id === id ? { ...line, ...patch } : line)),
     );
-  function insertArticles(selected: readonly Choice[]) {
-    if (disabled || selected.length > remaining) return;
-    const added = selected.map((choice) => ({
-      ...draftLineFields(),
-      source: choice.value,
-      description: choice.name ?? choice.label,
-      unit: choice.unit ?? "",
-      articleName: choice.name,
-    }));
-    const [first] = added;
-    if (!first) return;
-    const updated = placeholder ? added : [...lines, ...added];
-    setIntakeChoices((previous) => {
-      const current = new Map(selected.map((choice) => [choice.value, choice]));
-      for (const { source } of lines) {
-        const choice = previous.get(source);
-        if (choice && !current.has(source)) current.set(source, choice);
-      }
-      return current;
-    });
-    onChange(updated);
-    focusSalesPositionQuantity(search.current, first.id);
-  }
   return (
     <SalesPositionEditor
       rows={lines}
       rowId={(line) => line.id}
       limit={orderLineLimit}
-      fastEntry={
-        directSale
-          ? undefined
-          : {
-              searchRef: search,
-              toolbar: (
-                <SalesPositionIntake
-                  base={base}
-                  remaining={remaining}
-                  disabled={disabled}
-                  onInsert={insertArticles}
-                  inputRef={search}
-                  L={L}
-                />
-              ),
-              secondaryAmount: (_line, index) => {
-                const amount = quote?.lines[index]?.tax;
-                return amount === undefined ? null : (
-                  <span>
-                    {L("Steuer", "Tax")}: {amount} {quote?.currency}
-                  </span>
-                );
-              },
-            }
-      }
+      fastEntry={directSale ? undefined : intake.fastEntry}
       onAdd={() => {
         const line = draftLineFields();
         onChange([...lines, line]);
@@ -374,7 +339,7 @@ export function OrderDraftLines({
             replace,
           }}
           catalog={catalog}
-          intakeChoice={intakeChoices.get(line.source)}
+          intakeChoice={intake.picked.get(line.source)}
         />
       )}
     />

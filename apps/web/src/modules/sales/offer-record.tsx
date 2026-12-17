@@ -58,7 +58,7 @@ import {
   useSalesDocumentOutput,
 } from "./document-output";
 import { DocumentHeader } from "./document-header";
-import { mayRevise, offerHeaderPlan } from "./offer-header";
+import { mayOpenOfferDraft, mayRevise, offerHeaderPlan } from "./offer-header";
 import { DeliveryDetailsReadout } from "./delivery-details";
 import { DocumentAddressDetails } from "./document-address-fields";
 import { saleStockReferenceErrors } from "./offer-draft";
@@ -67,7 +67,8 @@ import { offerQuickHref, offerRecordHref, resumeOffers } from "./offer-links";
 import type { Localize } from "./offer-suggestions";
 import { SalesQuantityBasis } from "./sales-position-unit";
 import { displaySalesQuantity } from "./sales-position-values";
-import { SalesWorkTabs } from "./work-tabs";
+import { SalesWorkTabs, useSalesWork } from "./work-tabs";
+import draftStyles from "./order-draft.module.css";
 
 type OfferDetail = SalesOfferDetailMeta & { snapshot: Offer["snapshot"] };
 type Presentation = "quick" | "detail";
@@ -658,7 +659,7 @@ function OfferReadView({
   const L: Localize = (de, en) => (locale === "de" ? de : en);
   const recordHref = hrefOf("sales-record");
   const resumed = !full || params.get(resumeOffers) === "1";
-  const href = (id: string, mode?: "edit") =>
+  const href = (id: string, mode?: "edit" | "open") =>
     offerRecordHref(recordHref, { id, mode, resume: resumed });
   const editable = write && mayRevise(offer);
   const editLabel =
@@ -881,7 +882,7 @@ function OfferReadView({
         openRecord={
           !full && (
             <Button asChild size="sm" variant="outline">
-              <AppLink href={href(offer.id)} onNavigate={beforeOpenFull}>
+              <AppLink href={href(offer.id, "open")} onNavigate={beforeOpenFull}>
                 {L("Angebot öffnen", "Open offer")}
               </AppLink>
             </Button>
@@ -942,6 +943,7 @@ export function OfferDocument({
   workId,
   presentation,
   editing,
+  openDraft,
   resume,
   changed,
   onSaved,
@@ -954,9 +956,10 @@ export function OfferDocument({
   workId?: string;
   presentation: Presentation;
   editing?: boolean;
+  openDraft?: boolean;
   resume?: boolean;
   changed?: () => void;
-  onSaved?: (id: string) => void;
+  onSaved?: (id: string, close: boolean) => void;
   onCancel?: () => void;
   onEdit?: () => void;
   onHistorical?: (id: string) => void;
@@ -965,11 +968,22 @@ export function OfferDocument({
   const { project, locale, revision } = useWorkspace();
   const { hrefOf } = useShell();
   const { write } = useFinanceAccess();
+  const work = useSalesWork();
   const base = `${financePath(project.id)}/sales`;
   const path = id ? `${base}/offers/${id}` : null;
   const detail = useResource<OfferDetail>(path);
   const offer = detail.path === path && !detail.loading ? detail.data : null;
-  const draftOpen = Boolean(editing && write);
+  const entryRequested = Boolean(editing || openDraft);
+  const canEditRevision = editing
+    ? Boolean(write && (offer ? mayRevise(offer) : !id))
+    : Boolean(offer && openDraft && mayOpenOfferDraft(offer, write));
+  const recoveredDraft =
+    entryRequested &&
+    write &&
+    offer &&
+    workId &&
+    work.tabs().some((tab) => tab.key === `offer:edit:${workId}` && tab.dirty);
+  const draftOpen = Boolean(canEditRevision || recoveredDraft);
   const contextPath = draftOpen
     ? `${base}/context?includeDirectory=false`
     : null;
@@ -995,9 +1009,8 @@ export function OfferDocument({
 
   if (draftOpen && workId) {
     const source = offer ?? undefined;
-    const canEditRevision = !source || mayRevise(source);
     const fullEditorHref = offerRecordHref(hrefOf("sales-record"), {
-      mode: source ? "edit" : "create",
+      mode: !source ? "create" : source.status === "draft" ? "open" : "edit",
       id: source?.id,
       ...(source ? {} : { workId }),
       resume,
@@ -1026,9 +1039,34 @@ export function OfferDocument({
         </AppLink>
       </Button>
     );
+    const reviewLabel = L("Angebot prüfen", "Review offer");
+    const closeWork = () => work.close(`offer:edit:${workId}`);
+    const reviewLink = source?.status === "draft" && (
+      presentation === "quick" && onCancel ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            closeWork();
+            onCancel();
+          }}
+        >
+          {reviewLabel}
+        </Button>
+      ) : (
+        <Button asChild size="sm" variant="outline">
+          <AppLink
+            href={offerRecordHref(hrefOf("sales-record"), { id: source.id, resume })}
+            onNavigate={closeWork}
+          >
+            {reviewLabel}
+          </AppLink>
+        </Button>
+      )
+    );
     return (
       <div className="work-stack min-w-0" data-testid="sales-offer-editor">
-        {presentation !== "quick" && editorLink && <div>{editorLink}</div>}
         <OfferEditor
           key={workId}
           base={base}
@@ -1044,14 +1082,15 @@ export function OfferDocument({
           managed={{
             presentation,
             preserveDraftOnHref: editionLink || undefined,
-            openRecord: presentation === "quick" ? editorLink : undefined,
+            openRecord: editorLink,
+            reviewRecord: reviewLink,
           }}
           save={async (body) => {
             const saved = await post<{ id: string }>(`${base}/offers`, body);
             result.current = saved.id;
           }}
-          onComplete={() => {
-            if (result.current) onSaved?.(result.current);
+          onComplete={(close = false) => {
+            if (result.current) onSaved?.(result.current, close);
             else onCancel?.();
           }}
           onCancel={onCancel}
@@ -1086,6 +1125,7 @@ export function SalesOfferDetailRoute({
   id,
   workId,
   editing,
+  openDraft,
   resume,
   customerSalesReturn,
   allowed,
@@ -1093,6 +1133,7 @@ export function SalesOfferDetailRoute({
   id?: string;
   workId?: string;
   editing?: boolean;
+  openDraft?: boolean;
   resume?: boolean;
   customerSalesReturn?: string;
   allowed: boolean;
@@ -1111,8 +1152,17 @@ export function SalesOfferDetailRoute({
     : offersHref;
   const record = (id: string) =>
     offerRecordHref(hrefOf("sales-record"), { id, resume });
+  function exitAfterSave(saved: string, close: boolean) {
+    if (close) {
+      router.replace(resume ? offerQuickHref(offersHref, saved) : record(saved));
+      return;
+    }
+    router.replace(
+      offerRecordHref(hrefOf("sales-record"), { id: saved, mode: "open", resume }),
+    );
+  }
   return (
-    <div className="support-page">
+    <div className={`support-page ${draftStyles.salesDocumentPage}`}>
       <PageHead
         title={id ? L("Angebot", "Offer") : L("Neues Angebot", "New offer")}
         description=""
@@ -1128,7 +1178,7 @@ export function SalesOfferDetailRoute({
         <>
           <SalesWorkTabs
             activeKey={
-              editing ? `offer:${id ? "edit" : "new"}:${editorId}` : undefined
+              editing || openDraft ? `offer:${id ? "edit" : "new"}:${editorId}` : undefined
             }
             fallbackHref={back}
           />
@@ -1138,9 +1188,10 @@ export function SalesOfferDetailRoute({
             workId={editorId}
             presentation="detail"
             editing={editing}
+            openDraft={openDraft}
             resume={resume}
-            onSaved={(saved) => router.replace(record(saved))}
-            onCancel={() => router.replace(id ? record(id) : back)}
+            onSaved={exitAfterSave}
+            onCancel={() => router.replace(id && !resume ? record(id) : back)}
           />
         </>
       ) : (

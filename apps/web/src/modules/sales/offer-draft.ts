@@ -165,6 +165,32 @@ export const manual = (key: string): DraftLine => ({
   ...emptyTerms,
 });
 
+export function createOfferArticleLine(choice: Choice): DraftLine {
+  return {
+    ...manual(crypto.randomUUID()),
+    source: choice.value,
+    quantity: "1",
+    unit: choice.unit ?? "",
+  };
+}
+
+export function isNewOfferPlaceholder(line: DraftLine) {
+  return (
+    line.key === "line-0" &&
+    !line.source &&
+    !line.description &&
+    !line.location &&
+    !line.categoryId &&
+    !line.unit &&
+    !line.unitCode &&
+    line.quantity === "1" &&
+    line.unitNet === "100.00" &&
+    !line.tax &&
+    !line.discount &&
+    !line.discountChanged
+  );
+}
+
 export function restoreLine(
   line: StoredLine,
   index: number,
