@@ -1,5 +1,16 @@
 # Implementation status
 
+## AP08-UX.05 Sales quick workspaces (2026-12-17, local)
+
+Sales offers, orders, delivery notes and invoices share a resizable quick pane
+with the selected document, authorized actions and a full-record link. Native
+and Studio layouts keep the existing versioned editors. Order quick views show
+related deliveries and authorized transport data when available. The customer
+workspace restores row focus and scroll on return from the full record.
+
+See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.05.md)
+and [Studio coverage](erp/requirements/orbit-erp-ap08-ux/studio-ap08-ux.05-coverage.json).
+
 ## AP08-UX.04 Sales position editor (2026-12-16, local)
 
 Offer and direct order drafts share a compact desktop matrix and a
