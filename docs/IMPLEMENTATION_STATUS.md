@@ -26,6 +26,14 @@ real-role isolation, restart, bounded load and backup/restore acceptance passed.
 Stale refresh deadlines warn without stopping capture; explicit synchronized suspension
 blocks it. AP02–AP04 follow. Nothing is deployed, live-enabled or switched from Matomo.
 
+## AP08-UX.10 article selection in offers and order drafts (local)
+
+The shared Sales line catalogue includes available-for-sale article masters
+regardless of physical stock balances. Commercial drafts retain their native
+article and unit references. Warehouse position allocation is performed when
+a draft is released or an accepted offer is converted. See the
+[local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.10.md).
+
 ## AP08-UX.09 integrated Sales UX acceptance (2026-12-17, local)
 
 The six Sales scenarios link the native records from quote and order to

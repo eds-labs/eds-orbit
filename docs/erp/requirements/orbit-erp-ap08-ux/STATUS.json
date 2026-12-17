@@ -94,6 +94,16 @@
       "implementation_commit": "658377c9efbb78acc0fa62bbe770ee9cf963fa02",
       "completed_at": "2026-12-17T14:06:18+01:00",
       "delivery": "local"
+    },
+    {
+      "id": "AP08-UX.10",
+      "status": "DONE",
+      "start_head": "24a435e3b79b5837a29cfeac84d63d62a3e226be",
+      "implementation_commit": "f4cd62c6384a2ae5401aa9589e3ddcf5e822af38",
+      "evidence_file": "evidence/AP08-UX.10.md",
+      "completed_at": "2026-12-17T16:14:13+01:00",
+      "delivery": "local",
+      "blocker": null
     }
   ]
 }

@@ -63,6 +63,7 @@ Alle folgenden Pfade sind relativ zum Repo-Root:
 | AP08-UX.07 | Verkaufscockpit | .06 |
 | AP08-UX.08 | Studio-Standardlayouts und Arbeitsprofile | .07 |
 | AP08-UX.09 | Integrierte UX-Abnahme | .08 |
+| AP08-UX.10 | Article selection independent of stock positions | .09 |
 
 ---
 
@@ -185,11 +186,23 @@ Alle folgenden Pfade sind relativ zum Repo-Root:
 
 ---
 
+## AP08-UX.10 — Article selection in offers and order drafts
+
+A shared catalogue must support sellable article masters regardless of stock
+availability. Draft and offer references persist independently of warehouse
+positions. The existing operational checks govern reservation, delivery and
+direct sale. Acceptance covers the article matrix, historical references,
+project scope and the distinct catalogue states.
+
+See the [local acceptance record](evidence/AP08-UX.10.md).
+
+---
+
 ## Status- und Abschlussprotokoll
 
 Codex legt beim ersten Durchlauf im Repo ein **separates** Statusprotokoll an, empfohlen unter `docs/erp/requirements/orbit-erp-ap08-ux/STATUS.json`. Evidence je Task unter `evidence/AP08-UX.XX.md` desselben Verzeichnisses. Die AP08-v2-Statusdatei nicht überschreiben. Diese Markdown-Datei kann als `AP08-UX.md` dort abgelegt werden. Status-IDs beginnen mit `AP08-UX`.
 
-Alle neun Tasks starten als `TODO`. Zulässige Übergänge: `TODO → IN_PROGRESS → DONE` oder `BLOCKED`. Bei einem begonnenen Durchlauf diesen zuerst fortsetzen; Blocker nicht durch einen stillen Wechsel umgehen. Abhängigkeiten erst nach DONE. Ohne notwendige Freigabe keine Produktionsaktion.
+Tasks start in `TODO`. Zulässige Übergänge: `TODO → IN_PROGRESS → DONE` oder `BLOCKED`. Bei einem begonnenen Durchlauf diesen zuerst fortsetzen; Blocker nicht durch einen stillen Wechsel umgehen. Abhängigkeiten erst nach DONE. Ohne notwendige Freigabe keine Produktionsaktion.
 
 **Abschlussnachweis (pro Task):**
 
