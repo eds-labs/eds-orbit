@@ -120,6 +120,15 @@ import {
   type SalesCustomerChoice,
 } from "./sales-customer-picker";
 import { useSalesWork, useWorkDraft } from "./work-tabs";
+import { useFinanceAccess } from "./access";
+import {
+  applyOrderPrice,
+  automaticOrderPrice,
+  hasManualOrderPrice,
+  needsOrderPrice,
+  orderDraftPriceKey,
+  useOrderDraftPrices,
+} from "./order-draft-price";
 import styles from "./order-draft.module.css";
 
 type DraftState = DraftCustomerValues & {
@@ -138,11 +147,15 @@ type Issue = {
 const draftFieldInputId = (key: string) => `sales-order-draft-${key}`;
 
 function formValues(saved: SalesOrderDraftView | null): DraftState {
+  const header = { customerId: saved?.customerId ?? "", currency: saved?.currency ?? "EUR" } as const;
   return {
-    customerId: saved?.customerId ?? "",
+    customerId: header.customerId,
     ...draftCustomerValues(saved?.address, saved?.currency, saved?.terms),
     promisedDeliveryOn: saved?.promisedDeliveryOn ?? "",
-    lines: saved ? saved.lines.map(draftLineFields) : [draftLineFields()],
+    lines: saved ? saved.lines.map((value) => {
+      const line = draftLineFields(value);
+      return line.appliedPrice ? { ...line, priceKey: orderDraftPriceKey(header, line) } : line;
+    }) : [draftLineFields()],
   };
 }
 
@@ -165,6 +178,8 @@ function draftInput(
     ...(Object.keys(terms).length && { terms }),
     lines: lines.map((line) => {
       const [kind, sourceId] = line.source.split(":");
+      const selection = line.selectedPrice?.key === orderDraftPriceKey(values, line)
+        ? line.selectedPrice : undefined;
       return {
         id: line.id,
         description: line.description,
@@ -177,6 +192,11 @@ function draftInput(
           discountBasisPoints: parsePositionBasisPoints(line.discount),
         }),
         ...(line.priceSource && { priceSource: line.priceSource }),
+        ...(selection && { pricing: {
+          fingerprint: selection.quote.fingerprint,
+          source: selection.quote.source,
+          ...(selection.overrideReason && { overrideReason: selection.overrideReason }),
+        } }),
         ...(kind === "stock" && { itemId: sourceId }),
         ...((kind === "article" || kind === "bundle") && {
           articleId: sourceId,
@@ -596,6 +616,25 @@ function OrderDraftEditor({
       lines: terms,
     }).data ?? null;
   const calculation = useSalesPositionQuote(base, totalsInput);
+  const { owner: canOverridePrice } = useFinanceAccess();
+  const pricingHeader = { customerId: values.customerId, currency: values.currency };
+  const prices = useOrderDraftPrices({
+    base,
+    header: pricingHeader,
+    lines: values.lines,
+    enabled: canWrite && !saving && !conflict && !defaultsLoading,
+    apply: (resolved) => {
+      setValues((current) => ({
+        ...current,
+        lines: current.lines.map((line) => {
+          const selection = resolved.get(line.id);
+          return selection && orderDraftPriceKey(current, line) === selection.key && needsOrderPrice(current, line)
+            ? applyOrderPrice(line, selection)
+            : line;
+        }),
+      }));
+    },
+  });
 
   useEffect(() => {
     heading.current?.focus();
@@ -606,7 +645,7 @@ function OrderDraftEditor({
     const customer = values.customerId;
     setValues((current) => current.customerId === customer
       ? applyDraftCustomerDefaults(current, proposed, heldCustomerFields,
-          current.lines.some((line) => Boolean(line.unitNet.trim())), applyCurrentDefaults)
+          current.lines.some(hasManualOrderPrice), applyCurrentDefaults)
       : current);
     if (!saved && !applyCurrentDefaults && baseline.customerId === customer) {
       setBaseline((current) => applyDraftCustomerDefaults(current, proposed, [], false, false));
@@ -676,7 +715,7 @@ function OrderDraftEditor({
     setDefaultsAppliedFor("");
     setValues((current) => applyDraftCustomerDefaults(
       { ...current, customerId }, { terms: {} }, heldCustomerFields,
-      current.lines.some((line) => Boolean(line.unitNet.trim())), false,
+      current.lines.some(hasManualOrderPrice), false,
     ));
     if (!conflict) setIssue(undefined);
     setNotice("");
@@ -709,7 +748,7 @@ function OrderDraftEditor({
   }
 
   async function save(): Promise<SalesOrderDraftView | null> {
-    if (!canWrite || work.read(workKey, "saving", false) || conflict || defaultsLoading)
+    if (!canWrite || work.read(workKey, "saving", false) || conflict || defaultsLoading || prices.pending)
       return null;
     const result = draftInput(
       createId,
@@ -719,6 +758,18 @@ function OrderDraftEditor({
     );
     if (!result.success) {
       showIssue(draftValidationIssue(result.error.issues[0]?.path ?? [], L));
+      return null;
+    }
+    const changedPrice = values.lines.findIndex((line) =>
+      automaticOrderPrice(line) && line.priceKey !== orderDraftPriceKey(values, line),
+    );
+    if (changedPrice !== -1) {
+      showIssue({
+        message: L(`Prüfe den Preis für Position ${changedPrice + 1} erneut.`,
+          `Review the price on line ${changedPrice + 1} again.`),
+        componentId: salesOrderDraftLineEditorId,
+        controlId: draftLineInputId(changedPrice, "unitNet"),
+      });
       return null;
     }
     const input = result.data;
@@ -778,6 +829,15 @@ function OrderDraftEditor({
             "The order draft changed in the meantime. Your edits are still here.",
           ),
         });
+      } else if (error instanceof ApiError && error.code.startsWith("ORDER_PRICE_")) {
+        const message = error.code === "ORDER_PRICE_OVERRIDE_FORBIDDEN"
+          ? L("Eine manuelle Abweichung vom Verkaufspreis braucht die Freigabe eines Verkaufsverantwortlichen.",
+              "A Sales owner must approve a manual override of the managed price.")
+          : error.code === "ORDER_PRICE_OVERRIDE_REASON_REQUIRED"
+            ? L("Gib einen Grund für die Preisabweichung ein.", "Enter a reason for the price override.")
+            : L("Prüfe den aktuellen Verkaufspreis in den Positionsdetails und übernimm ihn erneut.",
+                "Review and apply the current Sales price in the line details.");
+        showIssue({ message, componentId: salesOrderDraftLineEditorId });
       } else if (
         error instanceof ApiError &&
         error.code === "PRICE_DISCOUNT_INVALID"
@@ -1093,6 +1153,9 @@ function OrderDraftEditor({
               />
               <OrderDraftLines
                 base={base}
+                pricingHeader={pricingHeader}
+                prices={prices}
+                canOverride={canOverridePrice}
                 decimals={currencyDecimals[values.currency]}
                 quote={calculation.quote}
                 totals={
@@ -1216,7 +1279,7 @@ function OrderDraftEditor({
         <div className={styles.draftTools}>
           <Button
             type="submit"
-            disabled={saving || defaultsLoading || conflict || Boolean(saved && !dirty)}
+            disabled={saving || defaultsLoading || prices.pending || conflict || Boolean(saved && !dirty)}
           >
             <Save size={16} aria-hidden="true" />
             {L("Entwurf speichern", "Save draft")}
@@ -1227,7 +1290,7 @@ function OrderDraftEditor({
                 type="submit"
                 value="close"
                 variant="outline"
-                disabled={saving || defaultsLoading || conflict}
+                disabled={saving || defaultsLoading || prices.pending || conflict}
               >
                 {L("Speichern & schließen", "Save & close")}
               </Button>

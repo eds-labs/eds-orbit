@@ -5852,6 +5852,7 @@ model SalesCustomerProfile {
   @@unique([projectId, legacyNumber])
   @@index([projectId, groupId, active])
   @@index([assignedEmployeeUserId])
+  @@unique([workspaceId, projectId, id], map: "SalesCustomerProfile_scope_key")
 }
 
 model SalesCustomerNumber {
@@ -7005,4 +7006,86 @@ model SalesDeliveryFollowup {
 
   @@unique([workspaceId, projectId, orderId], map: "sales_followup_order_key")
   @@unique([workspaceId, projectId, eventId], map: "sales_followup_event_key")
+}
+
+/// Stable Sales price list identity, unique default designation per project/currency in SQL.
+model SalesPriceList {
+  id          String  @db.Uuid
+  workspaceId String  @db.Uuid
+  projectId   String  @db.Uuid
+  code        String
+  currency    String
+  standard    Boolean
+
+  @@unique([workspaceId, projectId, id])
+  @@unique([workspaceId, projectId, id, currency])
+  @@unique([projectId, code])
+  @@id([projectId, id])
+}
+
+/// Append-only dated revision of a Sales price list.
+model SalesPriceListRevision {
+  id          String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  listId      String   @db.Uuid
+  version     Int
+  name        String
+  validFrom   DateTime @db.Date
+  validUntil  DateTime? @db.Date
+  archived    Boolean
+  requestId   String   @db.Uuid
+  requestHash String
+  recordedBy  String
+  recordedAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([projectId, listId, version])
+  @@unique([projectId, requestId])
+}
+
+/// Fixed scope and item/currency identity for a revisioned Sales price or condition.
+model SalesPriceRule {
+  id          String  @db.Uuid
+  workspaceId String  @db.Uuid
+  projectId   String  @db.Uuid
+  kind        String
+  scope       String
+  currency    String
+  articleId   String? @db.Uuid
+  unitCode    String?
+  customerId  String? @db.Uuid
+  groupId     String? @db.Uuid
+  listId      String? @db.Uuid
+
+  @@unique([workspaceId, projectId, id])
+  @@index([projectId, articleId, currency, scope], map: "sales_price_rule_article_idx")
+  @@index([projectId, customerId, currency, kind], map: "sales_price_rule_customer_idx")
+  @@index([projectId, groupId, currency, kind], map: "sales_price_rule_group_idx")
+  @@index([projectId, listId, articleId, kind], map: "sales_price_rule_list_idx")
+  @@id([projectId, id])
+}
+
+/// Append-only Sales price amount and policy evidence, with the Inventory unit ratio.
+model SalesPriceRuleRevision {
+  id           String   @id @db.Uuid
+  workspaceId  String   @db.Uuid
+  projectId    String   @db.Uuid
+  ruleId       String   @db.Uuid
+  version      Int
+  validFrom    DateTime @db.Date
+  validUntil   DateTime? @db.Date
+  archived     Boolean
+  priority     Int
+  amountMicros BigInt?
+  details      Json
+  baseUnit     String?
+  numerator    String?
+  denominator  String?
+  requestId    String   @db.Uuid
+  requestHash  String
+  recordedBy   String
+  recordedAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([projectId, ruleId, version])
+  @@unique([projectId, requestId])
 }

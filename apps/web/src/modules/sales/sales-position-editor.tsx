@@ -394,6 +394,7 @@ export function SalesPositionTerms({
   required = true,
   decimals,
   priceStatus,
+  priceSourceLabel,
   part = "all",
 }: {
   value: SalesPositionTermsValue;
@@ -408,16 +409,20 @@ export function SalesPositionTerms({
   required?: boolean;
   decimals?: number;
   priceStatus?: SalesPositionPriceStatus;
+  priceSourceLabel?: string;
   part?: "all" | "main" | "tax";
 }) {
   const feedbackId = useId();
-  const priceStatusLabel = priceStatus
+  const priceStatusLabel = priceSourceLabel ?? (priceStatus
     ? {
         missing: L("Preis manuell eingeben", "Enter price manually"),
         manual: L("Manueller Preis", "Manual price"),
         recorded: L("Gespeicherter Preis", "Recorded price"),
+        automatic: L("Preis aus Preisliste", "Price book price"),
+        checking: L("Preis wird ermittelt …", "Checking price…"),
+        review: L("Preis erneut prüfen", "Review price again"),
       }[priceStatus]
-    : undefined;
+    : undefined);
   const [touched, setTouched] = useState<Partial<Record<Term, boolean>>>({});
   const touch = (key: Term) =>
     setTouched((previous) =>

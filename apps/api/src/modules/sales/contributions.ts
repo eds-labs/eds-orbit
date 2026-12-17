@@ -8,6 +8,8 @@ import { productRecallTrace } from "./regulatory-recall-trace.ts";
 import { orderProductReference } from "./contract.ts";
 import { assertSalesMilestoneOrderReference } from "./service-proofs.ts";
 import { customerTerritoryRoutes } from "./customer-territories.ts";
+import { priceQuoteRoutes } from "./price-quote-routes.ts";
+import { pricingRoutes } from "./pricing-routes.ts";
 import { customerMasterRoutes } from "./customer-master-routes.ts";
 import { salesCustomerPartnerExtension } from "./customer-master.ts";
 import { documentOutputRoutes } from "./document-output-routes.ts";
@@ -57,6 +59,8 @@ export const salesContributions: ModuleContributions = {
     salesMilestoneBillingRoutes(context);
     customerMasterRoutes(context);
     customerTerritoryRoutes(context);
+    pricingRoutes(context);
+    priceQuoteRoutes(context);
   },
   businessPartnerExtension: {
     ...salesCustomerPartnerExtension,

@@ -51,6 +51,7 @@ import {
 import { salesLineAmounts, salesLineTotals } from "./line-amounts.ts";
 import { mergeSalesLineTexts } from "./line-texts.ts";
 import { readOrderDraftCustomer, resolveOrderDraftTerms } from "./order-draft-terms.ts";
+import { pinOrderDraftPrices, type DraftOrderPricingLine } from "./order-draft-prices.ts";
 
 const draftSelect = {
   id: true,
@@ -85,13 +86,15 @@ function visibleLine({
   effectiveUnitNet: _effective,
   setSnapshot: _set,
   setComposition: _composition,
+  priceEvidence,
   ...line
 }: StoredLine) {
-  return line;
+  return { ...line, ...(priceEvidence && { appliedPrice: priceEvidence.applied }) };
 }
 
 function editableLine({
   unitSnapshot: _snapshot,
+  appliedPrice: _price,
   ...line
 }: ReturnType<typeof visibleLine>) {
   return line;
@@ -185,6 +188,7 @@ async function draftLines(
   previous: StoredLine[] = [],
   echoedUnits?: ReadonlyMap<string, NonNullable<StoredLine["unitSnapshot"]>>,
   contentLanguage?: string,
+  pricing?: { partnerId: string; keepPrior: boolean },
 ): Promise<StoredLine[]> {
   const byId = new Map(previous.map((line) => [line.id, line]));
   const resolvedLines = lines.map((line) => {
@@ -203,8 +207,9 @@ async function draftLines(
     ? (await offerArticleTextDefaults(tx, s, references, configuredLanguage)).lines
     : [];
   let referenceIndex = 0;
-  const stored: StoredLine[] = [];
-  for (const { line, prior, reference } of resolvedLines) {
+  const stored: DraftOrderPricingLine[] = [];
+  for (const { line: selectedLine, prior, reference } of resolvedLines) {
+    const { pricing: selection, ...line } = selectedLine;
     const index = reference ? referenceIndex++ : -1;
     const source = defaults[index];
     const echo = echoedUnits?.get(line.id);
@@ -227,9 +232,10 @@ async function draftLines(
       s,
       line,
       { ...line, previousUnit: prior?.unit },
-      previousUnit,
+      selection ? undefined : previousUnit,
     );
     const preserveLegacy =
+      !selection &&
       legacy &&
       !changingUnit &&
       line.quantity === prior?.quantity &&
@@ -286,24 +292,30 @@ async function draftLines(
           : source?.description;
     const priceSource = line.priceSource ?? prior?.priceSource;
     stored.push({
-      ...line,
-      unit: line.unitCode ? unitSnapshot.unitCode : line.unit,
-      ...(line.unitCode === undefined &&
-        prior?.unitCode && { unitCode: prior.unitCode }),
-      ...(!preserveLegacy && { unitSnapshot }),
-      ...(discountBasisPoints !== undefined && { discountBasisPoints }),
-      ...(priceSource && { priceSource }),
-      ...(localizedTexts && { localizedTexts }),
-      ...(articleName !== undefined && { articleName }),
-      ...(salesDescription !== undefined && { salesDescription }),
-      ...(discountBasisPoints && {
-        effectiveUnitNet: formatMicros(effectiveUnit, currency),
-      }),
-      ...(set && { setSnapshot: set }),
-      ...(composition && { setComposition: composition }),
+      selection,
+      prior,
+      line: {
+        ...line,
+        unit: line.unitCode ? unitSnapshot.unitCode : line.unit,
+        ...(line.unitCode === undefined &&
+          prior?.unitCode && { unitCode: prior.unitCode }),
+        ...(!preserveLegacy && { unitSnapshot }),
+        ...(discountBasisPoints !== undefined && { discountBasisPoints }),
+        ...(priceSource && { priceSource }),
+        ...(localizedTexts && { localizedTexts }),
+        ...(articleName !== undefined && { articleName }),
+        ...(salesDescription !== undefined && { salesDescription }),
+        ...(discountBasisPoints && {
+          effectiveUnitNet: formatMicros(effectiveUnit, currency),
+        }),
+        ...(set && { setSnapshot: set }),
+        ...(composition && { setComposition: composition }),
+      },
     });
   }
-  return stored;
+  return pricing
+    ? pinOrderDraftPrices(tx, s, { ...pricing, currency }, stored)
+    : stored.map(({ line }) => line);
 }
 
 async function draftCustomer(tx: DbTx, s: Scope, id: string) {
@@ -334,7 +346,10 @@ async function prepareNewDraft(
 ) {
   const partner = await draftCustomer(tx, s, content.customerId);
   const terms = await resolveOrderDraftTerms(tx, s, requestedTerms);
-  const lines = await draftLines(tx, s, content, [], undefined, terms?.contentLanguage);
+  const lines = await draftLines(
+    tx, s, content, [], undefined, terms?.contentLanguage,
+    { partnerId: partner.id, keepPrior: false },
+  );
   const snapshot = {
     ...content,
     lines,
@@ -426,6 +441,7 @@ async function persistOrderDraft(
     ...(created.immediateSale && { immediateSale: true }),
     version: created.version,
   });
+  await auditPriceOverrides(tx, s, created.id, prepared.snapshot.lines);
   return draftView(tx, s, created);
 }
 
@@ -613,10 +629,12 @@ export async function patchOrderDraft(
   >();
   // Existing clients can echo a view line. Always derive its new factor and
   // physical quantity from the saved source and the actual editable input.
-  const editableChanges = changedLines?.map(({ unitSnapshot, ...line }) => {
-    if (unitSnapshot) echoedUnits.set(line.id.toLowerCase(), unitSnapshot);
-    return line;
-  });
+  const editableChanges = changedLines?.map(
+    ({ unitSnapshot, appliedPrice: _price, ...line }) => {
+      if (unitSnapshot) echoedUnits.set(line.id.toLowerCase(), unitSnapshot);
+      return line;
+    },
+  );
   const content = normalized({
     ...snapshot,
     ...changes,
@@ -625,13 +643,16 @@ export async function patchOrderDraft(
       snapshot.lines.map((line) => editableLine(visibleLine(line))),
   });
   const sameCustomer = content.customerId === snapshot.customerId;
-  const selected = sameCustomer
+  const selected = sameCustomer && row.draftPartnerId
     ? { id: row.draftPartnerId, name: snapshot.customerName }
     : await draftCustomer(tx, s, content.customerId);
   // A sparse patch replaces only selected draft values, even when the customer changes.
   // The client can clear or replace the old customer suggestions explicitly.
   const terms = await resolveOrderDraftTerms(tx, s, requestedTerms, snapshot.terms);
-  const lines = await draftLines(tx, s, content, snapshot.lines, echoedUnits, terms?.contentLanguage);
+  const lines = await draftLines(
+    tx, s, content, snapshot.lines, echoedUnits, terms?.contentLanguage,
+    { partnerId: selected.id, keepPrior: sameCustomer && content.currency === snapshot.currency },
+  );
   const next = {
     ...content,
     lines,
@@ -656,5 +677,25 @@ export async function patchOrderDraft(
   await audit(tx, s, "sales.order_draft.updated", id, {
     version: updated.version,
   });
+  await auditPriceOverrides(tx, s, id, lines, snapshot.lines);
   return draftView(tx, s, updated);
+}
+
+async function auditPriceOverrides(
+  tx: DbTx,
+  s: Scope,
+  orderId: string,
+  lines: readonly StoredLine[],
+  prior: readonly StoredLine[] = [],
+) {
+  const previous = new Map(prior.map((line) => [line.id, line.priceEvidence]));
+  const approved = lines.filter(
+    ({ id, priceEvidence }) => priceEvidence?.override &&
+      hash(priceEvidence) !== hash(previous.get(id) ?? null),
+  );
+  if (approved.length) {
+    await audit(tx, s, "sales.order_draft.price_override", orderId, {
+      lineIds: approved.map(({ id }) => id),
+    });
+  }
 }

@@ -15,7 +15,7 @@ import {
   SalesQuantityBasis,
 } from "./sales-position-unit";
 import { Button, Input } from "@/components/ui/primitives";
-import type { SalesOrderDraftInput } from "../../../../../packages/schemas/src/sales-order-draft";
+import type { SalesOrderDraftView } from "../../../../../packages/schemas/src/sales-order-draft";
 import { catalogChoices, getChoice, type Choice } from "./offer-draft";
 import type { Localize } from "./offer-suggestions";
 import {
@@ -35,6 +35,16 @@ import {
   useSalesArticleReference,
 } from "./sales-article-picker";
 import { draftAddressFields, type DraftAddressFields } from "./order-draft-customer";
+import { OrderDraftPriceControl, orderPriceSourceLabel } from "./order-draft-price-control";
+import {
+  applyOrderPrice,
+  automaticOrderPrice,
+  needsOrderPrice,
+  orderDraftPriceKey,
+  type DraftOrderPrice,
+  type DraftPriceSelection,
+  type useOrderDraftPrices,
+} from "./order-draft-price";
 import styles from "./order-draft.module.css";
 import positionStyles from "./sales-position-editor.module.css";
 
@@ -44,7 +54,7 @@ export function draftAddressInputId(field: PropertyKey, purpose: "billing" | "sh
     : `sales-order-draft-address-${String(field)}`;
 }
 
-type InputLine = SalesOrderDraftInput["lines"][number];
+type InputLine = SalesOrderDraftView["lines"][number];
 
 export type DraftLineFields = {
   id: string;
@@ -58,6 +68,9 @@ export type DraftLineFields = {
   taxRate: string;
   discount: string;
   priceSource?: "manual";
+  appliedPrice?: DraftOrderPrice;
+  selectedPrice?: DraftPriceSelection;
+  priceKey?: string;
   articleName?: string | null;
   salesDescription?: string | null;
   localizedTexts?: InputLine["localizedTexts"];
@@ -99,6 +112,7 @@ export function draftLineFields(line?: InputLine): DraftLineFields {
         ? ""
         : String(line.discountBasisPoints / 100),
     priceSource: line.priceSource,
+    appliedPrice: line.appliedPrice,
     articleName: line.articleName,
     salesDescription: line.salesDescription,
     localizedTexts: line.localizedTexts,
@@ -192,6 +206,9 @@ export function OrderDraftAddress({
 export function OrderDraftLines({
   lines,
   base,
+  pricingHeader,
+  prices,
+  canOverride,
   catalog,
   decimals,
   quote,
@@ -205,6 +222,9 @@ export function OrderDraftLines({
 }: {
   lines: DraftLineFields[];
   base: string;
+  pricingHeader: Parameters<typeof orderDraftPriceKey>[0];
+  prices: ReturnType<typeof useOrderDraftPrices>;
+  canOverride: boolean;
   catalog: SalesLineCatalogResource;
   decimals: number;
   quote?: SalesLineTotalsView | null;
@@ -239,7 +259,14 @@ export function OrderDraftLines({
         const index = lines.findIndex((entry) => entry.id === line.id) + 1;
         onChange([
           ...lines.slice(0, index),
-          { ...line, id },
+          {
+            ...line,
+            id,
+            selectedPrice: undefined,
+            priceKey: undefined,
+            appliedPrice: automaticOrderPrice(line) ? line.appliedPrice : undefined,
+            ...(automaticOrderPrice(line) && { unitNet: "" }),
+          },
           ...lines.slice(index),
         ]);
         return id;
@@ -262,6 +289,9 @@ export function OrderDraftLines({
             index,
             controls,
             base,
+            pricingHeader,
+            prices,
+            canOverride,
             choices,
             locations,
             directSale,
@@ -285,6 +315,9 @@ function OrderDraftLine({
   index,
   controls: { details },
   base,
+  pricingHeader,
+  prices,
+  canOverride,
   choices,
   locations,
   catalog,
@@ -301,6 +334,9 @@ function OrderDraftLine({
   index: number;
   controls: SalesPositionRowControls;
   base: string;
+  pricingHeader: Parameters<typeof orderDraftPriceKey>[0];
+  prices: ReturnType<typeof useOrderDraftPrices>;
+  canOverride: boolean;
   choices: Choice[];
   locations: string[];
   catalog: SalesLineCatalogResource;
@@ -353,6 +389,12 @@ function OrderDraftLine({
           : ((directSale
               ? selected?.label
               : (selected?.name ?? selected?.label)) ?? ""),
+      ...(!source && automaticOrderPrice(line) && {
+        unitNet: "",
+        appliedPrice: undefined,
+        selectedPrice: undefined,
+        priceKey: undefined,
+      }),
       ...(sameArticle
         ? {}
         : {
@@ -410,11 +452,25 @@ function OrderDraftLine({
     onChange: (change: Partial<SalesPositionTermsValue>) =>
       replace(line.id, {
         ...change,
-        ...(change.unitNet !== undefined && {
+        ...((change.unitNet !== undefined || change.discount !== undefined) && {
           priceSource: "manual" as const,
+          selectedPrice: undefined,
+          priceKey: undefined,
         }),
       }),
   };
+  const pricingKey = orderDraftPriceKey(pricingHeader, line);
+  const pricingResult = prices.result(line);
+  const currentPrice = automaticOrderPrice(line) && line.priceKey === pricingKey
+    ? line.selectedPrice?.quote ?? line.appliedPrice
+    : undefined;
+  const priceStatus = currentPrice?.source === "price_book"
+    ? "automatic"
+    : needsOrderPrice(pricingHeader, line) && !pricingResult && prices.pending
+      ? "checking"
+      : automaticOrderPrice(line) && line.priceKey !== pricingKey
+        ? "review"
+        : positionPriceStatus(line.unitNet, line.priceSource, Boolean(line.source), decimals);
   return (
     <>
       <div className="min-w-0" data-position-item>
@@ -465,12 +521,8 @@ function OrderDraftLine({
       <SalesPositionTerms
         part="main"
         {...terms}
-        priceStatus={positionPriceStatus(
-          line.unitNet,
-          line.priceSource,
-          Boolean(line.source),
-          decimals,
-        )}
+        priceStatus={priceStatus}
+        priceSourceLabel={currentPrice && orderPriceSourceLabel(currentPrice, L)}
         unitControl={
           selectUnit && (
             <SalesPositionUnitPicker
@@ -605,6 +657,18 @@ function OrderDraftLine({
             </div>
           )}
           <SalesPositionTerms {...terms} part="tax" />
+          {line.source && (
+            <OrderDraftPriceControl
+              base={base}
+              header={pricingHeader}
+              line={line}
+              disabled={disabled}
+              canOverride={canOverride}
+              automaticResult={pricingResult}
+              apply={(selection) => replace(line.id, applyOrderPrice(line, selection))}
+              L={L}
+            />
+          )}
           <SalesPositionStockLocation location={choice?.stockLocation} L={L} />
           <SalesQuantityBasis
             snapshot={quote?.lines[index]?.unitSnapshot}

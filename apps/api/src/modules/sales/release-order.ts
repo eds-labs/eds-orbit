@@ -10,6 +10,7 @@ import { formattedSalesDocumentAddress } from "../../../../../packages/schemas/s
 import {
   salesOrderDraftAddress,
   salesOrderDraftSnapshot,
+  orderPriceEvidence,
 } from "../../../../../packages/schemas/src/sales-order-draft.ts";
 import {
   salesOrderReleaseApprovalHash,
@@ -70,6 +71,10 @@ export const releasedOrderSnapshot = offerSnapshot.extend({
   destination: saleDestination,
   approvalHash: salesOrderReleaseApprovalHash.optional(),
   representative: frozenSalesRepresentativeReference.optional(),
+  priceProvenance: z.array(z.strictObject({
+    lineId: z.uuid(),
+    evidence: orderPriceEvidence,
+  })).max(100).optional(),
 });
 
 const orderReleaseSelect = {
@@ -282,8 +287,12 @@ async function prepareOrderRelease(
   }
   const contentLanguage = draft.terms?.contentLanguage ??
     (await offerContentLanguages(tx, s)).defaultLanguage;
+  const priceProvenance = draft.lines.flatMap(({ id, priceEvidence }) =>
+    priceEvidence ? [{ lineId: id, evidence: priceEvidence }] : [],
+  );
   const snapshot = releasedOrderSnapshot.parse({
     schemaVersion: 1,
+    ...(priceProvenance.length && { priceProvenance }),
     customerId: draft.customerId,
     partnerId: profile.partnerId,
     businessType: profile.defaultBusinessType ?? "B2B",

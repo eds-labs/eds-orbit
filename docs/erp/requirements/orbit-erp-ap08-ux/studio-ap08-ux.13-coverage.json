@@ -32,8 +32,8 @@
     },
     {
       "id": "authoritativeSalesPricing",
-      "status": "blocked",
-      "reason": "The AP03 Sales price authority for customer, group and quantity rules is unavailable. The native Sales editor requires explicit prices and calculates exact amounts."
+      "status": "native",
+      "reason": "The registered line editor uses the AP03 Sales resolver. Its editable commercial inputs show the applicable source and tier. Owner review, price override and validation remain protected native actions."
     },
     {
       "id": "shippingMethodAndCharges",
@@ -44,6 +44,8 @@
   "evidence": [
     "packages/studio/src/sales-order-record.test.ts",
     "apps/web/tests/ap08-ux13-order-terms.spec.ts",
+    "apps/web/tests/ap08-ux13-pricing.spec.ts",
+    "apps/api/tests/sales-order-pricing.integration.test.ts",
     "apps/api/tests/sales-order-drafts.integration.test.ts",
     "apps/api/tests/sales-order-release.integration.test.ts"
   ]

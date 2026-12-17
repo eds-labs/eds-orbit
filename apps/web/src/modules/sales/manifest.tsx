@@ -1,6 +1,7 @@
-import { Receipt, UsersRound } from "lucide-react";
+import { Receipt, Tags, UsersRound } from "lucide-react";
 import type { WebModule } from "@/platform/shell/types";
 import { SalesView } from "./sales";
+import { PricingWorkspace } from "./pricing-workspace";
 import { SalesRecordView } from "./sales-record";
 import { CustomerWorkspace } from "./customer-workspace";
 import { SalesOrdersView } from "./order-workspace";
@@ -80,6 +81,12 @@ export const salesWeb: WebModule = {
         order: 1,
         workspace: { id: "customers-suppliers", order: 10 },
       },
+    },
+    {
+      key: "sales-pricing",
+      path: "pricing",
+      component: PricingWorkspace,
+      nav: { label: { en: "Pricing", de: "Preise" }, icon: Tags, order: 2 },
     },
   ],
 };

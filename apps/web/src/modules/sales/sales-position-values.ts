@@ -62,7 +62,8 @@ export function validPositionPrice(
   }
 }
 
-export type SalesPositionPriceStatus = "missing" | "manual" | "recorded";
+export type SalesPositionPriceStatus =
+  "missing" | "manual" | "recorded" | "automatic" | "checking" | "review";
 
 export function positionPriceStatus(
   amount: string,
@@ -70,7 +71,6 @@ export function positionPriceStatus(
   linkedArticle: boolean,
   decimals: number,
 ): SalesPositionPriceStatus | undefined {
-  // Without an AP03 price resolver a linked item has no automatic price.
   if (!validPositionPrice(amount, decimals))
     return linkedArticle ? "missing" : undefined;
   return priceSource ?? "recorded";

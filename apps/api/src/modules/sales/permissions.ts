@@ -11,4 +11,27 @@ export const SETTINGS = {
   ...permission("sales.settings", "Configure Sales", ["owner"]),
   sensitive: true,
 };
-export const permissions = [READ, WRITE, SETTINGS];
+export const PRICING_READ = {
+  ...permission("sales.pricing.read", "Read Sales price books", ["owner", "editor"]),
+  sensitive: true,
+};
+export const PRICING_WRITE = {
+  ...permission("sales.pricing.write", "Prepare Sales price book changes", ["owner", "editor"]),
+  sensitive: true,
+};
+export const CONDITIONS_READ = {
+  ...permission("sales.conditions.read", "Read confidential Sales pricing conditions", ["owner"]),
+  sensitive: true,
+};
+export const CONDITIONS_WRITE = {
+  ...permission("sales.conditions.write", "Prepare confidential Sales pricing conditions", ["owner"]),
+  sensitive: true,
+};
+export const PRICING_APPROVE = {
+  ...permission("sales.pricing.approve", "Publish Sales prices and approve exact overrides", ["owner"]),
+  sensitive: true,
+};
+export const permissions = [
+  READ, WRITE, SETTINGS, PRICING_READ, PRICING_WRITE, CONDITIONS_READ,
+  CONDITIONS_WRITE, PRICING_APPROVE,
+];

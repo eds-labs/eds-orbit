@@ -193,6 +193,8 @@ import {
   salesOrderDraftParams,
   salesOrderDraftPatch,
   salesOrderDraftView,
+  orderDraftPricePreviewInput,
+  orderDraftPricePreviewView,
 } from "../../../../../packages/schemas/src/sales-order-draft.ts";
 import {
   createOrderDraft,
@@ -200,6 +202,7 @@ import {
   readOrderDraft,
 } from "./order-drafts.ts";
 import { getOrderDraftCustomerDefaults } from "./order-draft-terms.ts";
+import { previewOrderDraftPrices } from "./order-draft-prices.ts";
 import {
   salesLineCatalogView,
   salesLineTotalsInput,
@@ -742,6 +745,23 @@ export const routes: RoutesContribution = ({ app, auth }) => {
   );
 
   const draftPath = b + "/sales/order-drafts";
+  app.post(
+    draftPath + "/price-preview",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        body: salesContract(orderDraftPricePreviewInput, "input"),
+        response: { 200: salesContract(orderDraftPricePreviewView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s) =>
+        previewOrderDraftPrices(tx, s, req.body),
+      );
+    },
+  );
   const { $schema: _draftCreate, ...draftCreate } = z.toJSONSchema(
     salesOrderDraftInput,
     { target: "draft-7", io: "input" },

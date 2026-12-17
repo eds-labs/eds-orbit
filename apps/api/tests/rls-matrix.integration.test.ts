@@ -59,6 +59,10 @@ const STUDIO_TABLES = [
 ];
 
 const PROJECT_TABLES = [
+  "SalesPriceList",
+  "SalesPriceListRevision",
+  "SalesPriceRule",
+  "SalesPriceRuleRevision",
   "AgentRun",
   "AgentSpan",
   // Agent work orders (ADR 0021).
@@ -364,6 +368,10 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
   {
     // Append-only audit log.
     AuditEvent: [true, true, false, false],
+    SalesPriceList: [true, true, false, false],
+    SalesPriceListRevision: [true, true, false, false],
+    SalesPriceRule: [true, true, false, false],
+    SalesPriceRuleRevision: [true, true, false, false],
     FinanceDeliveryBatch: [true, true, false, false],
     ProjectCompanyData: [true, true, true, false],
     BusinessPartnerAddress: [true, true, false, true],
@@ -2341,6 +2349,24 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         releasedBy: s.userId,
       },
     });
+    const validFrom = new Date("2026-01-01T00:00:00.000Z");
+    const request = () => ({ requestId: randomUUID(), requestHash: "a".repeat(64) });
+    const salesList = await tx.salesPriceList.create({ data: {
+      ...row(), currency: "EUR", code: "RLS", standard: true,
+    } });
+    await tx.salesPriceListRevision.create({ data: {
+      ...row(), listId: salesList.id, version: 1, name: "Synthetic prices",
+      validFrom, archived: false, recordedBy: s.userId, ...request(),
+    } });
+    const salesRule = await tx.salesPriceRule.create({ data: {
+      ...row(), currency: "EUR", kind: "price", scope: "list",
+      articleId: article.id, unitCode: "piece", listId: salesList.id,
+    } });
+    await tx.salesPriceRuleRevision.create({ data: {
+      ...row(), ruleId: salesRule.id, version: 1, validFrom, priority: 0,
+      archived: false, amountMicros: 12_000_000n, details: {}, baseUnit: "piece",
+      numerator: "1", denominator: "1", recordedBy: s.userId, ...request(),
+    } });
     const company = await tx.crmCompany.create({ data: { ...row(), externalKey: "rls", name: "Test", counterpartyId: counterparty.id } });
     await tx.crmContact.create({data: { ...row(), name: "Test", email: "test@example.invalid", companyId: company.id }});
     const clientDoc = await tx.clientDocument.create({ data: { ...row(), companyId: company.id, title: "Test", createdBy: s.userId } });
@@ -2891,6 +2917,10 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         "name", "updatedAt", "validFrom", "validUntil", "version",
       ],
       SalesOfferDeliveryDetails: [],
+      SalesPriceList: [],
+      SalesPriceListRevision: [],
+      SalesPriceRule: [],
+      SalesPriceRuleRevision: [],
       SalesCustomerProfile: [
         "active", "assignedEmployeeUserId", "customerSince", "defaultBusinessType", "defaultCurrency", "defaultPaymentMethodId", "defaultPaymentTermId", "deliveryTerms", "dispatchInstructions",
         "groupId", "industry", "legacyNumber", "legalForm", "registryAuthority", "registryCountry", "registryNumber", "territoryId", "version", "website",
