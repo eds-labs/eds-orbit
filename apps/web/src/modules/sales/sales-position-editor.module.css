@@ -121,6 +121,19 @@
   scroll-padding-block-start: var(--position-header-height, 8rem);
 }
 
+@media (max-width: 390px) {
+  .fastEntry [data-position-terms="main"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 360px) {
+  .fastEntry .scroll {
+    /* Keep room for the line below the stacked intake and above shell navigation. */
+    max-block-size: min(max(65dvh, 100dvh - 10.5rem), 42rem);
+  }
+}
+
 :global([data-mode="split"])
   :global([data-sales-draft-layout="quick"])
   .fastEntry

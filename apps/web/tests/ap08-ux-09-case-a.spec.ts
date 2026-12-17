@@ -3,7 +3,7 @@ import {
   chooseSalesStockPosition,
 } from "./ap08-search-helpers";
 import { randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import type {
   SalesDeliveryBooking,
   SalesDeliveryPreview,
@@ -18,6 +18,7 @@ import type {
   SalesInvoiceIssuePreview,
   SalesInvoiceIssueReceipt,
 } from "../../../packages/schemas/src/sales-invoice-issue";
+import type { SalesOfferDetailMeta } from "../../../packages/schemas/src/sales-offer-list";
 import type { SalesRecord } from "../../../packages/schemas/src/sales-record";
 import { revealDocumentActions } from "./ap08-header-helpers";
 import { body, fixture, mutate, responseFor } from "./ap08-invoice-helpers";
@@ -106,6 +107,9 @@ test("A: sells from an accepted offer, delivers 6 plus 4, invoices once and rece
       await form.getByLabel("Net unit price", { exact: true }).fill("100.00");
       await openPositionDetails(positionLine(form));
       await form.getByLabel("Tax rate (%)", { exact: true }).fill("19");
+      await expect(
+        form.getByLabel("Item name on document", { exact: true }),
+      ).toHaveValue(article);
       const saved = responseFor(page, api + "/offers", "POST");
       await form
         .getByRole("button", { name: "Save draft", exact: true })
@@ -115,6 +119,20 @@ test("A: sells from an accepted offer, delivers 6 plus 4, invoices once and rece
         revision: number;
         snapshot: { lines: [{ id: string }] };
       }>(await saved);
+      const offerPath = `${api}/offers/${offer.id}`;
+      const readOffer = () =>
+        page.request.get(offerPath).then(body<SalesOfferDetailMeta>);
+      expect(await readOffer()).toMatchObject({
+        id: offer.id,
+        status: "draft",
+        orderId: null,
+        releasedAt: null,
+        acceptedAt: null,
+      });
+      await page
+        .getByRole("link", { name: "Review offer", exact: true })
+        .click();
+      await expect(fullOffer).toBeVisible();
       async function confirmAction<T>(label: string, suffix: string) {
         await revealDocumentActions(fullOffer, label);
         await fullOffer
@@ -132,7 +150,16 @@ test("A: sells from an accepted offer, delivers 6 plus 4, invoices once and rece
         return body<T>(await confirmation);
       }
       await confirmAction("Release offer", "release");
+      expect(await readOffer()).toMatchObject({
+        status: "released",
+        orderId: null,
+        acceptedAt: null,
+      });
       await confirmAction("Record acceptance", "accept");
+      expect(await readOffer()).toMatchObject({
+        status: "accepted",
+        orderId: null,
+      });
       const order = await confirmAction<{
         id: string;
         offerId: string;
@@ -144,6 +171,13 @@ test("A: sells from an accepted offer, delivers 6 plus 4, invoices once and rece
         status: "open",
         lines: [{ itemId: stock.id, quantity: 10, delivered: 0 }],
       });
+      expect(
+        await body(await mutate(page, offerPath + "/order", {})),
+      ).toMatchObject({
+        id: order.id,
+        offerId: offer.id,
+      });
+      expect(await readOffer()).toMatchObject({ orderId: order.id });
       const openOrder = fullOffer.getByRole("link", {
         name: "Open order",
         exact: true,
@@ -156,7 +190,10 @@ test("A: sells from an accepted offer, delivers 6 plus 4, invoices once and rece
       );
       expect(record).toMatchObject({
         source: { id: offer.id, revision: offer.revision },
-        lines: [{ sourceOfferLineId: offer.snapshot.lines[0].id }],
+        release: { source: "offer", revision: offer.revision },
+        lines: [
+          { sourceOfferLineId: offer.snapshot.lines[0].id, unitNet: "100.00" },
+        ],
       });
       return { ...offer, order };
     });
@@ -184,8 +221,18 @@ test("A: sells from an accepted offer, delivers 6 plus 4, invoices once and rece
     await assistant
       .getByRole("button", { name: "Book delivery", exact: true })
       .click();
-    const delivery = await body<SalesDeliveryBooking>(await booking);
+    const booked = await booking;
+    const delivery = await body<SalesDeliveryBooking>(booked);
     expect(delivery.lines).toEqual([{ lineId, quantity }]);
+    expect(
+      await body(
+        await mutate(
+          page,
+          assistantPath + "/book",
+          booked.request().postDataJSON(),
+        ),
+      ),
+    ).toEqual(delivery);
     await assistant
       .getByRole("link", { name: "Open delivery note", exact: true })
       .click();
@@ -211,6 +258,10 @@ test("A: sells from an accepted offer, delivers 6 plus 4, invoices once and rece
         status: "closed",
         lines: [{ delivered: 10, outstanding: 0, reserved: 0 }],
       });
+      const record = await body<SalesRecord>(
+        await page.request.get(`${api}/records/order/${order.id}`),
+      );
+      expect(record.shippingStatus).toBeUndefined();
       const { items } = await body<{
         items: { id: string; onHand: number; reserved: number }[];
       }>(await page.request.get(inventory));
@@ -474,5 +525,27 @@ test("A: sells from an accepted offer, delivers 6 plus 4, invoices once and rece
     await paymentNode.click();
     await expect(paymentNode).toHaveAttribute("aria-pressed", "true");
     await screenshot("A6-order-flow-through-payment");
+    writeFileSync(
+      testInfo.outputPath("offer-to-payment-evidence.json"),
+      JSON.stringify(
+        {
+          offerId: offer.id,
+          revision: offer.revision,
+          offerLineId: offer.snapshot.lines[0].id,
+          orderId: order.id,
+          lineId,
+          stockId: stock.id,
+          deliveries,
+          salesInvoiceId: invoice.id,
+          financeInvoiceId: invoiceId,
+          paymentId,
+          totals,
+          settlement: paid.settlement,
+          documentFlowEdges: flow.edges,
+        },
+        null,
+        2,
+      ) + "\n",
+    );
   });
 });

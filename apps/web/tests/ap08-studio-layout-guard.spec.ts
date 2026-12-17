@@ -2,11 +2,28 @@ import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import type { SalesOrderDraftView } from "../../../packages/schemas/src/sales-order-draft";
 import { body, fixture, mutate } from "./ap08-invoice-helpers";
-import { expect, test } from "./fixtures";
+import { revealDraftBillingAddress } from "./ap08-order-workspace-helpers";
+import { expect, test, type Locator } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
 const mode = process.env.E2E_AP08_MODE;
 test.skip(!mode || !existsSync(SEED), "needs the isolated AP08 Sales fixture");
+
+async function revealQuickBillingAddress(editor: Locator) {
+  const overview = editor.getByRole("tab", {
+    name: "Overview",
+    exact: true,
+  });
+  const billing = editor
+    .locator("summary")
+    .filter({ hasText: "Billing address" });
+  const street = editor.getByLabel("Street", { exact: true });
+  await expect(
+    overview.or(billing).or(street).filter({ visible: true }).first(),
+  ).toBeVisible();
+  if (await overview.isVisible()) await overview.click();
+  await revealDraftBillingAddress(editor);
+}
 
 test("uses one project profile picker and guards a Quick order draft before selection", async ({
   page,
@@ -62,6 +79,7 @@ test("uses one project profile picker and guards a Quick order draft before sele
     .getByRole("button", { name: "Edit draft in quick view", exact: true })
     .click();
   const editor = quick.getByTestId("sales-order-draft");
+  await revealQuickBillingAddress(editor);
   const street = editor.getByLabel("Street", { exact: true });
   await expect(street).toHaveValue("Original Profile Lane");
   if (mode !== "studio") {
@@ -159,6 +177,7 @@ test("uses one project profile picker and guards a Quick order draft before sele
     });
 
     await page.goto(`${sales}/orders?quickDraft=${draft.id}&resumeOrders=1`);
+    await revealQuickBillingAddress(editor);
     await expect(street).toHaveValue("Original Profile Lane");
   } finally {
     await mutate(page, selection, { profileId: null }, "PUT");

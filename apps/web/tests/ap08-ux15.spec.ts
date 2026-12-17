@@ -213,6 +213,9 @@ test("shares keyboard intake and reopens the current offer draft directly from t
 }) => {
   test.skip(Boolean(phase));
   const { customerId, list, offers, record } = fixture();
+  const addressLoading = editor(page).getByText("Loading customer addresses…", {
+    exact: true,
+  });
   await page.setViewportSize({ width: 1440, height: 900 });
   await signInOnce(page);
   await page.goto(list);
@@ -278,6 +281,7 @@ test("shares keyboard intake and reopens the current offer draft directly from t
       writes.push(path);
   });
   const lineId = await rows(page).first().getAttribute("data-position-row");
+  await expect(addressLoading).toBeHidden();
   const firstWrite = offerWrite(page);
   await page.keyboard.press("Control+s");
   const saved = await body<Offer>(await firstWrite);
@@ -324,6 +328,7 @@ test("shares keyboard intake and reopens the current offer draft directly from t
     editor(page).getByLabel("Valid through", { exact: true }),
   ).toHaveValue(validity);
   await quantity(page).fill("3");
+  await expect(addressLoading).toBeHidden();
   const secondWrite = offerWrite(page);
   await page.keyboard.press("Meta+s");
   const revised = await body<Offer>(await secondWrite);
