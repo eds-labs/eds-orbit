@@ -41,6 +41,53 @@
   display: none;
 }
 
+@media (min-width: 761px) {
+  .table {
+    table-layout: fixed;
+  }
+
+  .table th,
+  .table td {
+    padding-inline: 0.75rem;
+  }
+
+  .table th {
+    white-space: normal;
+  }
+
+  .table thead .kind {
+    width: 12%;
+  }
+
+  .table thead .date {
+    width: 14%;
+  }
+
+  .table thead .status {
+    width: 11%;
+    min-width: 0;
+  }
+
+  .table thead .payment {
+    width: 27%;
+  }
+
+  .table thead .action {
+    width: 19%;
+  }
+
+  .table .payment :global(.record-detail) > div {
+    grid-template-columns: minmax(0, 1fr) max-content;
+    gap: 0.5rem;
+  }
+
+  .table .actions > * {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
 @media (max-width: 760px) {
   .table,
   .table tbody {

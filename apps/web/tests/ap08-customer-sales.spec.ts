@@ -267,9 +267,45 @@ test("finds an order during a customer call and returns from the invoice to the 
   }
   const history = documents(page);
   const table = history.getByTestId("partner-sales-history-table");
-  await expect(
-    table.getByRole("rowheader", { name: invoice.number, exact: true }),
-  ).toHaveCount(1);
+  const invoiceRow = table.getByRole("row").filter({
+    has: page.getByRole("rowheader", { name: invoice.number, exact: true }),
+  });
+  const settlement = invoiceRow.getByTestId("sales-invoice-settlement");
+  const amounts = settlement.locator("dd");
+  await expect(amounts).toHaveText([/119[.,]00.+EUR/u, /79[.,]00.+EUR/u]);
+  const invoiceAction = invoiceRow.getByRole("link", {
+    name: `Open invoice ${invoice.number}`,
+    exact: true,
+  });
+  await expect(invoiceAction).toBeVisible();
+  const geometry = await invoiceRow.evaluate((row) => {
+    const tableViewport = row.closest(".table-wrap");
+    const action = row.querySelector("td:last-child a");
+    if (!tableViewport || !action) throw new Error("Missing invoice action");
+    const viewport = tableViewport.getBoundingClientRect();
+    const link = action.getBoundingClientRect();
+    return {
+      tableOverflow: tableViewport.scrollWidth - tableViewport.clientWidth,
+      actionFits: link.left >= viewport.left && link.right <= viewport.right,
+    };
+  });
+  expect(geometry.tableOverflow).toBeLessThanOrEqual(1);
+  expect(geometry.actionFits).toBe(true);
+  for (const amount of await amounts.all()) {
+    expect(
+      await amount.evaluate((element) => {
+        const text = document.createRange();
+        text.selectNodeContents(element);
+        return new Set(Array.from(text.getClientRects(), ({ top }) => top))
+          .size;
+      }),
+    ).toBe(1);
+  }
+  await invoiceRow.scrollIntoViewIfNeeded();
+  await page.screenshot({
+    path: testInfo.outputPath("customer-sales-invoice-desktop.png"),
+    animations: "disabled",
+  });
   await expect(totals(page).getByTestId("customer-order-volume")).toHaveText([
     /119[.,]00.+EUR/u,
     /17[.,]85.+USD/u,
@@ -477,6 +513,12 @@ test("enforces independent Sales, Finance and CRM rights in the customer record"
     ).toHaveCount(0);
     await expect(
       documents(seller).getByRole("option", { name: "Corrections" }),
+    ).toHaveCount(0);
+    await expect(
+      documents(seller).getByRole("columnheader", { name: "Payment status" }),
+    ).toHaveCount(0);
+    await expect(
+      documents(seller).getByTestId("sales-invoice-settlement"),
     ).toHaveCount(0);
     const metrics = await body<SalesPartnerMetrics>(
       await seller.request.get(`${api}/partners/${partnerId}/metrics`),

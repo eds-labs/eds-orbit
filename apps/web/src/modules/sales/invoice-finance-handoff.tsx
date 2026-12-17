@@ -30,6 +30,7 @@ export function InvoiceFinanceHandoff({
   invoiceId,
   reference,
   categoryNeeds,
+  invoiceLines,
   locale,
   onPosted,
 }: {
@@ -37,6 +38,10 @@ export function InvoiceFinanceHandoff({
   invoiceId: string;
   reference: string;
   categoryNeeds: NonNullable<SalesRecord["invoiceFinanceCategoryNeeds"]>;
+  invoiceLines: readonly Pick<
+    SalesRecord["lines"][number],
+    "id" | "position"
+  >[];
   locale: Locale;
   onPosted: () => void;
 }) {
@@ -74,6 +79,20 @@ export function InvoiceFinanceHandoff({
       categoryNeeds.every(({ id }) =>
         options.some((option) => option.id === selections[id]),
       ));
+
+  function categoryLabel(id: string, description: string, index: number) {
+    const label = L(
+      `Ertragskategorie für ${description}`,
+      `Income category for ${description}`,
+    );
+    const repeated = categoryNeeds.some(
+      (need) => need.id !== id && need.description === description,
+    );
+    if (!repeated) return label;
+    const position =
+      invoiceLines.find((line) => line.id === id)?.position ?? index + 1;
+    return L(`${label} (Position ${position})`, `${label} (line ${position})`);
+  }
 
   function refreshOptions() {
     categoryResource.refresh();
@@ -184,12 +203,9 @@ export function InvoiceFinanceHandoff({
                 )}
               </Alert>
             ) : (
-              categoryNeeds.map(({ id, description }) => (
+              categoryNeeds.map(({ id, description }, index) => (
                 <label key={id} className="min-w-0 [overflow-wrap:anywhere]">
-                  {L(
-                    `Ertragskategorie für ${description}`,
-                    `Income category for ${description}`,
-                  )}
+                  {categoryLabel(id, description, index)}
                   <select
                     className="input"
                     name={id}

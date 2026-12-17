@@ -44,6 +44,19 @@ test.skip(
   "needs the isolated service billing fixture",
 );
 
+test.beforeEach(async ({ page }) => {
+  await signIn(page);
+  const projectApi = fixture().api.replace(/\/finance\/sales$/u, "");
+  await body(
+    await mutate(
+      page,
+      projectApi + "/modules/inventory",
+      { enabled: false },
+      "PUT",
+    ),
+  );
+});
+
 async function serviceOrder(page: Page) {
   const { api, customerId } = fixture();
   const description = "Project consulting " + randomUUID().slice(0, 8);
@@ -157,8 +170,7 @@ async function verifyResponsive(
 
 test("records and invoices 1.5 hours through the native Sales flow without Inventory or delivery", async ({
   page,
-}) => {
-  await signIn(page);
+}, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { api, sales, issuerId } = fixture();
   const { order, path, description, lineId } = await serviceOrder(page);
@@ -284,6 +296,10 @@ test("records and invoices 1.5 hours through the native Sales flow without Inven
     `${api}/service-proofs/${proof.id}/invoice-draft-preview`,
     "POST",
   );
+  await page.screenshot({
+    path: testInfo.outputPath("case-d-service-proof-1440.png"),
+    animations: "disabled",
+  });
   await start.click();
 
   const editor = page.getByTestId("sales-invoice-draft");
@@ -368,6 +384,21 @@ test("records and invoices 1.5 hours through the native Sales flow without Inven
       },
     ],
   });
+  await page.screenshot({
+    path: testInfo.outputPath("case-d-invoice-source-1440.png"),
+    animations: "disabled",
+  });
+  await page.setViewportSize({ width: 390, height: 900 });
+  const billedService = detail.getByTestId("sales-invoice-service-proofs");
+  await billedService.evaluate((section) =>
+    section.scrollIntoView({ block: "center", behavior: "instant" }),
+  );
+  await expect(billedService).toBeInViewport();
+  await page.screenshot({
+    path: testInfo.outputPath("case-d-invoice-source-390.png"),
+    animations: "disabled",
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
   const pdf = await page.request.get(`${api}/invoices/${receipt.id}/pdf`);
   expect(pdf.status()).toBe(200);
   expect(
@@ -509,7 +540,6 @@ test("preserves order Quick and detail proof projections through publication, pr
   page,
 }) => {
   test.skip(mode !== "studio");
-  await signIn(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   const { sales } = fixture();
   const { order, proof } = await sourceProof(page);
@@ -561,7 +591,6 @@ test("resolves issued service allocations and shared draft source through Studio
   page,
 }) => {
   test.skip(mode !== "studio");
-  await signIn(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   const { sales } = fixture();
   const { proof } = await sourceProof(page);
@@ -571,17 +600,29 @@ test("resolves issued service allocations and shared draft source through Studio
     page,
     await saveDraft(page, issuedSource.proof),
   );
+  let sourceColumnConfigured = false;
   const select = async (term: string, reference: string) => {
     await page.goto(`${sales}/invoices`);
     await page.getByRole("searchbox", { name: "Search invoices" }).fill(term);
     await page.getByRole("button", { name: "Search", exact: true }).click();
     const invoices = page.getByTestId("sales-invoices-table");
-    await expect(
-      invoices.getByRole("columnheader", {
-        name: "Service proofs",
-        exact: true,
-      }),
-    ).toBeVisible();
+    const proofColumn = invoices.getByRole("columnheader", {
+      name: "Service proofs",
+      exact: true,
+    });
+    if (!sourceColumnConfigured) {
+      await expect(proofColumn).toHaveCount(0);
+      await page.getByRole("button", { name: "Customize columns" }).click();
+      const columns = page.getByRole("dialog", { name: "Customize columns" });
+      await columns
+        .getByRole("checkbox", { name: "Service proofs", exact: true })
+        .check();
+      await columns
+        .getByRole("button", { name: "Save personal changes", exact: true })
+        .click();
+      sourceColumnConfigured = true;
+    }
+    await expect(proofColumn).toBeVisible();
     await invoices
       .getByRole("button", { name: reference, exact: true })
       .click();

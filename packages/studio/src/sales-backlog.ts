@@ -39,6 +39,20 @@ export const salesBacklogColumns = [
 ] as const;
 export type SalesBacklogColumn = (typeof salesBacklogColumns)[number];
 
+const columnOrder = [
+  "order",
+  "article",
+  "need",
+  "open",
+  "reserved",
+  "available",
+  "action",
+  "promisedOn",
+  "priority",
+  "cause",
+  "owner",
+] as const satisfies readonly SalesBacklogColumn[];
+
 const metadata = {
   order: [text("Auftrag", "Order"), identity, "reference", "AU-2026-1042", 140],
   article: [
@@ -92,39 +106,37 @@ const metadata = {
   [StudioText, StudioText, StudioTableRenderer, string, number]
 >;
 
-const columns: StudioTableColumn[] = salesBacklogColumns.map(
-  (id, defaultPosition) => {
-    const [label, category, renderer, sample, defaultWidth] = metadata[id];
-    return {
-      id,
-      tableId: salesBacklogTableId,
-      category,
-      label,
-      description: label,
-      renderer,
-      dataType: renderer,
-      sample,
-      defaultWidth,
-      minWidth: 80,
-      maxWidth: 600,
-      defaultPosition,
-      defaultVisible: !["open", "reserved", "priority"].includes(id),
-      protected: id === "order" || id === "article",
-      sortable: salesBacklogSorts.some((sort) => sort === id),
-      filterable: id === "order" || id === "article" || id === "cause",
-      fixable: true,
-      exportable: false,
-      formats:
-        renderer === "date"
-          ? ["default", "short", "long"]
-          : renderer === "reference"
-            ? ["default", "truncate", "wrap"]
-            : ["default"],
-      introducedIn: 1,
-      status: "active",
-    };
-  },
-);
+const columns: StudioTableColumn[] = salesBacklogColumns.map((id) => {
+  const [label, category, renderer, sample, defaultWidth] = metadata[id];
+  return {
+    id,
+    tableId: salesBacklogTableId,
+    category,
+    label,
+    description: label,
+    renderer,
+    dataType: renderer,
+    sample,
+    defaultWidth,
+    minWidth: 80,
+    maxWidth: 600,
+    defaultPosition: columnOrder.indexOf(id),
+    defaultVisible: !["open", "reserved", "priority"].includes(id),
+    protected: id === "order" || id === "article",
+    sortable: salesBacklogSorts.some((sort) => sort === id),
+    filterable: id === "order" || id === "article" || id === "cause",
+    fixable: true,
+    exportable: false,
+    formats:
+      renderer === "date"
+        ? ["default", "short", "long"]
+        : renderer === "reference"
+          ? ["default", "truncate", "wrap"]
+          : ["default"],
+    introducedIn: 1,
+    status: "active",
+  };
+});
 
 const filters: readonly StudioTableFilter[] = [
   {
@@ -189,11 +201,13 @@ export const salesBacklogTable = {
   standardLayout: {
     tableId: salesBacklogTableId,
     schemaVersion: 1,
-    columns: columns.map(({ id, defaultVisible, defaultWidth }) => ({
-      id,
-      visible: defaultVisible,
-      width: defaultWidth,
-    })),
+    columns: columns
+      .toSorted((left, right) => left.defaultPosition - right.defaultPosition)
+      .map(({ id, defaultVisible, defaultWidth }) => ({
+        id,
+        visible: defaultVisible,
+        width: defaultWidth,
+      })),
     sorting: [{ id: "priority", direction: "asc" }],
     filters: filters.map(({ id, standardVisible }) => ({
       id,

@@ -409,20 +409,25 @@ const clarificationList = {
       return {
         ...result,
         items: result.items.map((row) => ({
-          ...row,
+          id: row.id,
+          kind: row.kind,
+          cause: row.cause,
+          priority: row.priority,
           reference: excerpt(row.reference, referenceLength),
           subject:
             row.subject === null ? null : excerpt(row.subject, labelLength),
           owner: {
-            ...row.owner,
+            team: row.owner.team,
             person:
               row.owner.person === null
                 ? null
                 : excerpt(row.owner.person, labelLength),
           },
+          dueOn: row.dueOn,
+          action: { kind: row.action.kind, id: row.action.id },
           ...(row.quantity && {
             quantity: {
-              ...row.quantity,
+              value: row.quantity.value,
               unit:
                 row.quantity.unit === null
                   ? null

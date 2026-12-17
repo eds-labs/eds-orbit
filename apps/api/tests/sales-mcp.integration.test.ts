@@ -632,9 +632,19 @@ describe.skipIf(!enabled)("AP08.41 Sales reads through the MCP gateway", () => {
       nativeCockpit.items.map(({ id, cause, action }: Json) => ({
         id,
         cause,
-        action,
+        action: { kind: action.kind, id: action.id },
       })),
     );
+    expect(
+      nativeCockpit.items.find(({ cause }: Json) => cause === "stock_shortage"),
+    ).toMatchObject({
+      customerName: expect.any(String),
+      action: { id: shortageOrderId, lineId: expect.any(String) },
+    });
+    for (const item of clarification.items) {
+      expect(item).not.toHaveProperty("customerName");
+      expect(item.action).not.toHaveProperty("lineId");
+    }
     expect(clarification.items).toEqual(
       expect.arrayContaining([
         expect.objectContaining({

@@ -612,6 +612,10 @@ for (const scenario of [
       await expect(tax).toBeFocused();
       await expect(tax).toHaveValue("101");
       await expect(quantity).toHaveValue("2.5");
+      await page.screenshot({
+        path: testInfo.outputPath("direct-order-invalid-tax.png"),
+        animations: "disabled",
+      });
       const unchanged = await page.request.get(`${endpoint}/${saved.id}`);
       expect(unchanged.status()).toBe(200);
       expect(await unchanged.json()).toMatchObject({ version: 1, lines });
@@ -655,6 +659,68 @@ for (const scenario of [
     const reread = await page.request.get(`${endpoint}/${saved.id}`);
     expect(reread.status()).toBe(200);
     expect(await reread.json()).toEqual(persisted);
+
+    if (count === 50) {
+      await page.screenshot({
+        path: testInfo.outputPath("direct-order-50-full-editor.png"),
+        animations: "disabled",
+      });
+      await page.goto(`${root}/orders`);
+      const search = page.getByRole("searchbox", { name: "Search orders" });
+      await search.fill(saved.reference);
+      await search.press("Enter");
+      const row = page.getByTestId("sales-orders-table").getByRole("button", {
+        name: saved.reference,
+        exact: true,
+      });
+      await row.press("Enter");
+      await expect(row).toHaveAttribute("aria-current", "true");
+      const quick = page.getByRole("region", {
+        name: "Order quick view",
+        exact: true,
+      });
+      await expect(quick.getByTestId("sales-document-header")).toContainText(
+        saved.reference,
+      );
+      await quick.getByRole("tab", { name: "Line items", exact: true }).click();
+      await expect(
+        quick.getByText("Synthetic on-site service 50", { exact: true }),
+      ).toBeVisible();
+      await page.screenshot({
+        path: testInfo.outputPath("direct-order-50-quick.png"),
+        animations: "disabled",
+      });
+      await quick
+        .getByRole("link", { name: "Open order", exact: true })
+        .click();
+      await expect(
+        page.getByTestId("sales-document-header").getByRole("heading", {
+          name: saved.reference,
+          exact: true,
+        }),
+      ).toBeFocused();
+      await page
+        .getByRole("navigation", { name: "Layout sections" })
+        .getByRole("button", { name: "Line items", exact: true })
+        .press("Enter");
+      const lastLine = page.getByRole("row").filter({
+        hasText: "Synthetic on-site service 50",
+      });
+      await expect(
+        lastLine.getByRole("cell", { name: "2.5 hour", exact: true }),
+      ).toBeVisible();
+      await page
+        .getByRole("link", { name: "Back to orders", exact: true })
+        .press("Enter");
+      await expect(row).toBeFocused();
+      await expect(search).toHaveValue(saved.reference);
+      await expect(quick).toContainText(saved.reference);
+      const afterNavigation = await page.request.get(`${endpoint}/${saved.id}`);
+      expect(afterNavigation.status()).toBe(200);
+      expect(await afterNavigation.json()).toEqual(persisted);
+
+      await open();
+    }
 
     for (const width of count === 50 ? [2560, 760, 390, 320] : [1440]) {
       await page.setViewportSize({ width, height: 900 });

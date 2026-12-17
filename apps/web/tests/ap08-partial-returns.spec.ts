@@ -5,7 +5,6 @@ import type {
   LogisticsReturnCreateInput,
   LogisticsReturnDetail,
   LogisticsReturnDisposition,
-  LogisticsReturnReceipt,
 } from "../../../packages/schemas/src/logistics-return";
 import type { SalesRecord } from "../../../packages/schemas/src/sales-record";
 import { walkStudioNodes } from "../../../packages/studio/src/layout";
@@ -22,6 +21,12 @@ import {
   mutate,
   responseFor,
 } from "./ap08-invoice-helpers";
+import {
+  bookFixtureShipment,
+  makeReturn,
+  recordReceipt,
+  returnPath,
+} from "./ap08-return-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -39,47 +44,13 @@ async function shippedOrder(page: Page) {
     page,
     [6],
   );
-  const externalKey = "Outbound-" + randomUUID().slice(0, 8);
-  const parcel = {
-    sender: {
-      name: "Synthetic dispatch",
-      street: "1 Test Lane",
-      postalCode: "10115",
-      city: "Berlin",
-      country: "DE",
-    },
-    recipient: {
-      name: "AP08 Position Customer",
-      street: "18 Draft Lane",
-      postalCode: "10115",
-      city: "Berlin",
-      country: "DE",
-    },
-    weightGrams: 500,
-    lengthMm: 180,
-    widthMm: 120,
-    heightMm: 80,
-  };
-  const shipment = await body<{ id: string; externalKey: string }>(
-    await mutate(page, finance + "/shipping", {
-      externalKey,
-      deliveryId: deliveries[0]!.id,
-      carrier: "fixture-carrier",
-      service: "Synthetic parcel",
-      parcel,
-      lines: [{ lineId, quantity: 6 }],
-    }),
+  const shipment = await bookFixtureShipment(
+    page,
+    finance,
+    deliveries[0]!.id,
+    lineId,
+    6,
   );
-  expect(
-    await body(
-      await mutate(page, `${finance}/shipping/${shipment.id}/book`, {}),
-    ),
-  ).toMatchObject({ bookingState: "booked" });
-  expect(
-    await body(
-      await mutate(page, `${finance}/shipping/${shipment.id}/tracking`, {}),
-    ),
-  ).toMatchObject({ status: "delivered" });
   return {
     api,
     finance,
@@ -94,88 +65,10 @@ async function shippedOrder(page: Page) {
   };
 }
 
-function returnPath(logistics: string, id: string) {
-  return `${logistics}?view=returns&return=${id}`;
-}
-
 function section(page: Page, name: string) {
   return page
     .getByRole("navigation", { name: "Layout sections", exact: true })
     .getByRole("button", { name, exact: true });
-}
-
-async function makeReturn(
-  page: Page,
-  source: Awaited<ReturnType<typeof shippedOrder>>,
-  quantity: number,
-) {
-  await page.goto(
-    `${source.logistics}?view=shipments&shipment=${source.shipment.id}`,
-  );
-  const shipment = page.getByRole("article").filter({
-    has: page.getByRole("heading", {
-      name: source.shipment.externalKey,
-      exact: true,
-    }),
-  });
-  await shipment
-    .getByRole("button", { name: "Create return", exact: true })
-    .click();
-  const creation = page.getByTestId("logistics-return-create");
-  await creation
-    .getByLabel("Return reason", { exact: true })
-    .fill("Synthetic package return");
-  await creation
-    .getByLabel("Customer message", { exact: true })
-    .fill("Return the selected units");
-  await creation
-    .getByLabel(`Return quantity: ${source.article}`, { exact: true })
-    .fill(String(quantity));
-  await creation
-    .getByLabel(`Line reason: ${source.article}`, { exact: true })
-    .fill("Synthetic line reason");
-  await creation
-    .getByLabel(`Requested handling: ${source.article}`, { exact: true })
-    .selectOption("replacement_requested");
-  const response = responseFor(page, source.finance + "/returns", "POST");
-  await creation
-    .getByRole("button", { name: "Save return", exact: true })
-    .click();
-  return await body<LogisticsReturnDetail>(await response);
-}
-
-async function recordReceipt(
-  page: Page,
-  source: Awaited<ReturnType<typeof shippedOrder>>,
-  id: string,
-  quantity = 1,
-) {
-  await page.goto(returnPath(source.logistics, id));
-  const detail = page.getByTestId("logistics-return-detail");
-  await detail
-    .getByRole("button", { name: "Record receipt", exact: true })
-    .click();
-  const dialog = page.getByRole("dialog").filter({
-    has: page.getByRole("heading", { name: "Record receipt", exact: true }),
-  });
-  await dialog
-    .getByLabel(`Receipt quantity: ${source.article}`, { exact: true })
-    .fill(String(quantity));
-  await dialog
-    .getByRole("checkbox", {
-      name: "The goods have physically arrived.",
-      exact: true,
-    })
-    .check();
-  const received = responseFor(
-    page,
-    `${source.finance}/returns/${id}/receipts`,
-    "POST",
-  );
-  await dialog
-    .getByRole("button", { name: "Confirm receipt", exact: true })
-    .click();
-  return await body<LogisticsReturnReceipt>(await received);
 }
 
 test("requests two partial returns, records physical arrival and opens the owner record from Sales", async ({

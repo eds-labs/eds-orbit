@@ -753,6 +753,7 @@ function InvoiceLayout({
               invoiceId={record.id}
               reference={record.reference}
               categoryNeeds={plan.categories}
+              invoiceLines={record.lines}
               locale={locale}
               onPosted={() => {
                 setHandoffCompleted(true);

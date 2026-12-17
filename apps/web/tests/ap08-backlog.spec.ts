@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, writeFileSync } from "node:fs";
 import type {
   SalesBacklogAllocation,
   SalesBacklogAllocationReceipt,
@@ -191,6 +191,54 @@ test("shares backlog demand between groups and allocates only stock actually rec
     "href",
     `${root}/record?kind=order&id=${second.id}&procurementLine=${line}&resumeBacklog=1`,
   );
+  const scrollport = table.locator(".table-wrap");
+  const tableViewport = await scrollport.evaluate((element) => {
+    const bounds = element.getBoundingClientRect();
+    const columns = [...element.querySelectorAll("th[scope=col]")].map(
+      (header) => {
+        const rect = header.getBoundingClientRect();
+        return {
+          label: header.textContent?.trim(),
+          width: Math.round(rect.width),
+          visible:
+            rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1,
+        };
+      },
+    );
+    return {
+      width: element.clientWidth,
+      contentWidth: element.scrollWidth,
+      scrollLeft: element.scrollLeft,
+      columns,
+    };
+  });
+  const metricPath = testInfo.outputPath(
+    "backlog-standard-table-viewport.json",
+  );
+  writeFileSync(metricPath, JSON.stringify(tableViewport, null, 2) + "\n");
+  await testInfo.attach("backlog-standard-table-viewport", {
+    path: metricPath,
+    contentType: "application/json",
+  });
+  expect(tableViewport.scrollLeft).toBe(0);
+  expect(
+    tableViewport.columns
+      .filter(({ visible }) => visible)
+      .map(({ label }) => label),
+  ).toEqual(
+    expect.arrayContaining([
+      "Order",
+      "Item / position",
+      "Unallocated",
+      "Available",
+      "Next action",
+    ]),
+  );
+  await expect(procurement).toBeInViewport();
+  await page.screenshot({
+    path: testInfo.outputPath("backlog-unallocated-demand.png"),
+    animations: "disabled",
+  });
   await procurement.press("Enter");
   await expect(page.getByTestId("sales-order-procurement")).toBeVisible();
   expect(new URL(page.url()).searchParams.get("procurementLine")).toBe(line);
@@ -217,6 +265,30 @@ test("shares backlog demand between groups and allocates only stock actually rec
       mode === "native" ? 404 : 200,
     );
   }
+
+  const selectedArticle = table.getByRole("button", {
+    name: `${second.externalKey} · ${backlogItem.article}`,
+    exact: true,
+  });
+  await expect(selectedArticle).toBeInViewport();
+  await selectedArticle.press("Enter");
+  await expect(selectedArticle).toHaveAttribute("aria-current", "true");
+  const quick = page.getByRole("region", { name: "Backlog position" });
+  await expect(quick).toContainText("Insufficient stock");
+  const quickProcurement = quick.getByRole("link", {
+    name: "Review purchasing",
+    exact: true,
+  });
+  await quickProcurement.scrollIntoViewIfNeeded();
+  await expect(quickProcurement).toBeInViewport();
+  await expect(quickProcurement).toHaveAttribute(
+    "href",
+    `${root}/record?kind=order&id=${second.id}&procurementLine=${line}&resumeBacklog=1`,
+  );
+  await page.screenshot({
+    path: testInfo.outputPath("backlog-quick-procurement.png"),
+    animations: "disabled",
+  });
 
   await intake();
   const refreshed = responseFor(page, backlog, "GET");
@@ -286,6 +358,24 @@ test("shares backlog demand between groups and allocates only stock actually rec
     .getByRole("button", { name: "Confirm allocation", exact: true })
     .click();
   expect((await stale).status()).toBe(409);
+  await expect(modal).toBeVisible();
+  await expect(
+    modal.getByText("Stock or demand changed. Review the allocation again.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  const unchanged = (await readBacklog("order")).items;
+  expect(unchanged).toHaveLength(2);
+  expect(unchanged).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ orderId: first.id, reserved: 1, need: 3 }),
+      expect.objectContaining({ orderId: second.id, reserved: 0, need: 4 }),
+    ]),
+  );
+  await page.screenshot({
+    path: testInfo.outputPath("backlog-stale-allocation.png"),
+    animations: "disabled",
+  });
   const reconsidered = responseFor(page, `${backlog}/allocation/preview`);
   await modal
     .getByRole("button", { name: "Recalculate allocation", exact: true })
@@ -314,6 +404,27 @@ test("shares backlog demand between groups and allocates only stock actually rec
     await page.request.get(`${first.path}/reservations`),
   );
   expect(reservedFirst.lines).toMatchObject([{ open: 4, bound: 4 }]);
+  const reservedSecond = await body<SalesOrderReservations>(
+    await page.request.get(`${second.path}/reservations`),
+  );
+  expect(reservedSecond.lines).toMatchObject([{ open: 4, bound: 1 }]);
+  await expect(
+    modal.getByText("Stock allocated.", { exact: true }),
+  ).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath("backlog-booked-allocation.png"),
+    animations: "disabled",
+  });
+  await modal.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(modal).toBeHidden();
+  await expect(
+    table
+      .getByRole("row")
+      .filter({ hasText: second.externalKey })
+      .filter({
+        has: page.getByRole("cell", { name: "3 piece", exact: true }),
+      }),
+  ).toBeVisible();
   const foreign = await body<SalesBacklogList>(
     await page.request.get(`${other}/finance/sales/backlog`, {
       params: { q: variant },
@@ -347,6 +458,12 @@ test("renders the backlog through a published layout and its project profile", a
   const date = layout.columns.find(({ id }) => id === "promisedOn");
   if (!date) throw new Error("Missing registered promised date column");
   date.visible = false;
+  const action = layout.columns.find(({ id }) => id === "action");
+  if (!action) throw new Error("Missing registered next action column");
+  layout.columns = [
+    ...layout.columns.filter(({ id }) => id !== "action"),
+    action,
+  ];
   const draft = await body<{ revision: number }>(
     await page.request.put(`${tablePath}/draft`, {
       headers: requestHeaders(page),
@@ -376,6 +493,9 @@ test("renders the backlog through a published layout and its project profile", a
     await expect(
       table.getByRole("columnheader", { name: "Promised on", exact: true }),
     ).toHaveCount(0);
+    await expect(table.getByRole("columnheader").last()).toHaveText(
+      "Next action",
+    );
     const profiles = `${api}/studio/profiles`;
     const created = await body<{ id: string; revision: number }>(
       await post(page, profiles, {
@@ -424,4 +544,7 @@ test("renders the backlog through a published layout and its project profile", a
   await expect(
     restored.getByRole("columnheader", { name: "Promised on", exact: true }),
   ).toBeVisible();
+  await expect(restored.getByRole("columnheader").nth(5)).toHaveText(
+    "Next action",
+  );
 });
