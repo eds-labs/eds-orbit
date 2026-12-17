@@ -47,6 +47,7 @@ const draftLine = z.strictObject({
 const nativeDraft = salesOrderDraftInput.omit({
   id: true,
   immediateSale: true,
+  terms: true,
 });
 const draftInput = nativeDraft.extend({
   customerId: uuid,

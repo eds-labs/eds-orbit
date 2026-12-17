@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { orderDraftDocumentAddresses } from "./order-draft-terms.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import { salesImmediateSaleReference } from "../../../../../packages/schemas/src/sales-immediate-sale.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
@@ -497,6 +498,10 @@ export async function readSalesRecord(
             : (orderNet({ currency, draft: draft.data, effectiveLines: null }) ?? undefined),
           ...(orderTotals && { orderTotals }),
           draftAddress: address,
+          documentAddresses: orderDraftDocumentAddresses(id, draft.data),
+          contentLanguage: draft.data.terms?.contentLanguage,
+          paymentConditions: draft.data.terms?.paymentConditions,
+          deliveryDetails: draft.data.terms?.deliveryDetails,
           promisedDeliveryOn: draft.data.promisedDeliveryOn ?? undefined,
           currency,
           lines: lines.map((line, index) => ({
@@ -641,6 +646,7 @@ export async function readSalesRecord(
         currency,
         earlyPaymentDiscount: paymentConditions?.term?.discount ?? undefined,
         documentAddresses,
+        contentLanguage: frozenOrder?.contentLanguage,
         draftAddress: source.offer
           ? undefined
           : order.noChargeReplacement

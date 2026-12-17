@@ -32,7 +32,7 @@ export function OrderRecordSummary({
 }) {
   const billing = record.documentAddresses?.billing;
   const shipping = record.documentAddresses?.shipping;
-  const draftAddress = record.draftAddress;
+  const draftAddress = billing ? undefined : record.draftAddress;
   const orderAddress = draftAddress && {
     ...draftAddress,
     houseNumber: draftAddress.houseNumber ?? null,
@@ -88,16 +88,22 @@ export function OrderRecordSummary({
           </details>
         </div>
       )}
-      {(paymentMethod || paymentTerm || hasDelivery) && (
+      {(paymentMethod || paymentTerm || record.contentLanguage || hasDelivery) && (
         <div className={styles.terms}>
-          {(paymentMethod || paymentTerm) && (
+          {(paymentMethod || paymentTerm || record.contentLanguage) && (
             <dl className={styles.values}>
-              <div>
-                <dt>{L("Zahlung", "Payment")}</dt>
-                <dd>
-                  {[paymentMethod, paymentTerm].filter(Boolean).join(" · ")}
-                </dd>
-              </div>
+              {(paymentMethod || paymentTerm) && (
+                <div>
+                  <dt>{L("Zahlung", "Payment")}</dt>
+                  <dd>{[paymentMethod, paymentTerm].filter(Boolean).join(" · ")}</dd>
+                </div>
+              )}
+              {record.contentLanguage && (
+                <div>
+                  <dt>{L("Belegsprache", "Document language")}</dt>
+                  <dd>{record.contentLanguage.toUpperCase()}</dd>
+                </div>
+              )}
             </dl>
           )}
           {hasDelivery && (

@@ -4,6 +4,8 @@ import { salesOrderProcessProfile } from "./sales-process-profiles.ts";
 import { isErpCountryCode } from "../../module-contracts/src/countries.ts";
 import { selectedPaymentConditions } from "./payment-conditions.ts";
 import { salesBusinessType } from "./sales-customer-conditions.ts";
+import { languageCode } from "./project-settings.ts";
+import { salesDocumentAddresses } from "./sales-document-addresses.ts";
 import { salesDeliveryDetails } from "./sales-delivery-details.ts";
 import { salesCurrencies, salesLineTotalsView } from "./sales-line.ts";
 
@@ -30,6 +32,8 @@ export const salesOrderReleasePreviewView = z.strictObject({
   approvalHash: salesOrderReleaseApprovalHash,
   businessType: salesBusinessType,
   currency: salesCurrencies,
+  contentLanguage: languageCode.optional(),
+  documentAddresses: salesDocumentAddresses.optional(),
   promisedDeliveryOn: z.iso.date().optional(),
   recipient: z.strictObject({
     name: z.string().min(1),

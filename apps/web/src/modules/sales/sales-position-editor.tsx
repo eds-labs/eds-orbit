@@ -30,6 +30,7 @@ import {
   parsePositionBasisPoints,
   parsePositionQuantity,
   validPositionPrice,
+  type SalesPositionPriceStatus,
   type SalesPositionTermsValue,
 } from "./sales-position-values";
 import styles from "./sales-position-editor.module.css";
@@ -392,6 +393,7 @@ export function SalesPositionTerms({
   unitRequired = true,
   required = true,
   decimals,
+  priceStatus,
   part = "all",
 }: {
   value: SalesPositionTermsValue;
@@ -405,9 +407,17 @@ export function SalesPositionTerms({
   unitRequired?: boolean;
   required?: boolean;
   decimals?: number;
+  priceStatus?: SalesPositionPriceStatus;
   part?: "all" | "main" | "tax";
 }) {
   const feedbackId = useId();
+  const priceStatusLabel = priceStatus
+    ? {
+        missing: L("Preis manuell eingeben", "Enter price manually"),
+        manual: L("Manueller Preis", "Manual price"),
+        recorded: L("Gespeicherter Preis", "Recorded price"),
+      }[priceStatus]
+    : undefined;
   const [touched, setTouched] = useState<Partial<Record<Term, boolean>>>({});
   const touch = (key: Term) =>
     setTouched((previous) =>
@@ -469,6 +479,13 @@ export function SalesPositionTerms({
               ? positionTermError(key, text, mandatory, decimals, L)
               : undefined;
           const messageId = `${feedbackId}-${key}`;
+          const priceStatusId =
+            key === "unitNet" && priceStatusLabel
+              ? `${messageId}-source`
+              : undefined;
+          const description = [priceStatusId, feedback && messageId]
+            .filter(Boolean)
+            .join(" ");
           return (
             <div className={styles.field} key={key} data-position-column={key}>
               <label className={styles.field}>
@@ -485,7 +502,7 @@ export function SalesPositionTerms({
                     key === "unit" ? 32 : key === "unitNet" ? 80 : undefined
                   }
                   aria-invalid={invalid || Boolean(feedback) || undefined}
-                  aria-describedby={feedback ? messageId : undefined}
+                  aria-describedby={description || undefined}
                   onBlur={() => touch(key)}
                   onInvalid={() => touch(key)}
                   onChange={(event) =>
@@ -493,6 +510,15 @@ export function SalesPositionTerms({
                   }
                 />
               </label>
+              {priceStatusId && (
+                <small
+                  id={priceStatusId}
+                  className={styles.priceHint}
+                  data-price-source={priceStatus}
+                >
+                  {priceStatusLabel}
+                </small>
+              )}
               {feedback && (
                 <span id={messageId} className={styles.feedback}>
                   {feedback}

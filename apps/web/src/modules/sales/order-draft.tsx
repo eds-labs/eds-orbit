@@ -34,6 +34,7 @@ import {
   salesOrderDraftInput,
   salesOrderDraftLine,
   salesOrderDraftView,
+  type SalesOrderDraftCustomerDefaults,
   type SalesOrderDraftInput,
   type SalesOrderDraftPatch,
   type SalesOrderDraftView,
@@ -45,12 +46,14 @@ import {
   salesOrderQuickDraftStandardLayout,
   salesOrderQuickStudioView,
   salesOrderDraftAddressEditorId,
+  salesOrderDraftCommercialTermsId,
   salesOrderDraftLineEditorId,
   salesOrderDraftTotalsId,
   salesOrderDraftStandardLayout,
   salesOrderDraftStudioFieldIds,
   salesOrderStudioFieldIds,
 } from "../../../../../packages/studio/src/sales-order-record";
+import { walkStudioNodes } from "../../../../../packages/studio/src/layout";
 import {
   financePath,
   orderDraftHref,
@@ -63,15 +66,26 @@ import {
   DiscountApprovalStatus,
 } from "./discount-approval";
 import {
-  draftAddressFields,
   draftAddressInputId,
   draftLineFields,
   draftLineInputId,
-  OrderDraftAddress,
   OrderDraftLines,
-  type DraftAddressFields,
   type DraftLineFields,
 } from "./order-draft-fields";
+import {
+  applyDraftCustomerDefaults,
+  draftCustomerValues,
+  patchDraftCustomerTerms,
+  serializeDraftAddress,
+  serializeDraftCustomerTerms,
+  type DraftCustomerField,
+  type DraftCustomerValues,
+} from "./order-draft-customer";
+import {
+  draftTermsInputId,
+  OrderDraftCommercialTerms,
+  OrderDraftCustomerAddresses,
+} from "./order-draft-commercial";
 import type { Localize } from "./offer-suggestions";
 import {
   OrderProcessActions,
@@ -108,10 +122,8 @@ import {
 import { useSalesWork, useWorkDraft } from "./work-tabs";
 import styles from "./order-draft.module.css";
 
-type DraftState = {
+type DraftState = DraftCustomerValues & {
   customerId: string;
-  address: DraftAddressFields;
-  currency: SalesOrderDraftInput["currency"];
   promisedDeliveryOn: string;
   lines: DraftLineFields[];
 };
@@ -128,11 +140,8 @@ const draftFieldInputId = (key: string) => `sales-order-draft-${key}`;
 function formValues(saved: SalesOrderDraftView | null): DraftState {
   return {
     customerId: saved?.customerId ?? "",
-    currency: saved?.currency ?? "EUR",
+    ...draftCustomerValues(saved?.address, saved?.currency, saved?.terms),
     promisedDeliveryOn: saved?.promisedDeliveryOn ?? "",
-    address: Object.fromEntries(
-      draftAddressFields.map(([key]) => [key, saved?.address[key] ?? ""]),
-    ) as DraftAddressFields,
     lines: saved ? saved.lines.map(draftLineFields) : [draftLineFields()],
   };
 }
@@ -143,20 +152,17 @@ function draftInput(
   directSale = false,
   processProfileKind?: SalesProcessKind | "",
 ) {
-  const { address, lines, promisedDeliveryOn, ...header } = values;
+  const { address, currency, customerId, lines, promisedDeliveryOn } = values;
+  const terms = serializeDraftCustomerTerms(values);
   return salesOrderDraftInput.safeParse({
     id,
     ...(directSale && { immediateSale: true }),
     ...(processProfileKind && { processProfileKind }),
-    ...header,
+    customerId,
+    currency,
     ...(promisedDeliveryOn && { promisedDeliveryOn }),
-    address: {
-      ...address,
-      houseNumber: address.houseNumber.trim() || undefined,
-      extra: address.extra.trim() || undefined,
-      region: address.region.trim() || undefined,
-      countryCode: address.countryCode.trim(),
-    },
+    address: serializeDraftAddress(address),
+    ...(Object.keys(terms).length && { terms }),
     lines: lines.map((line) => {
       const [kind, sourceId] = line.source.split(":");
       return {
@@ -198,6 +204,7 @@ function sameValues(left: unknown, right: unknown) {
 function changes(
   input: SalesOrderDraftInput,
   saved: SalesOrderDraftView,
+  values: DraftState,
 ): SalesOrderDraftPatch {
   // Compare only editable values, using the same normalized schema order
   // for both sides. Server-derived amounts and frozen catalog data stay out.
@@ -205,6 +212,14 @@ function changes(
   const previous = draftInput(input.id, formValues(baseline));
   if (!previous.success) throw previous.error;
   const before = previous.data;
+  const beforeCustomer = formValues(baseline);
+  const refreshPayment = (["paymentMethod", "paymentTerm"] as const).some((key) => {
+    const current = values[key];
+    const previous = beforeCustomer[key];
+    return current?.id === previous?.id && current?.version !== undefined &&
+      current.version !== previous?.version;
+  });
+  const terms = patchDraftCustomerTerms(input.terms, before.terms, refreshPayment);
   const previousLines = new Map(before.lines.map((line) => [line.id, line]));
   const lines = input.lines.map((line) =>
     line.discountBasisPoints === undefined &&
@@ -224,6 +239,7 @@ function changes(
     ...(!sameValues(input.address, before.address) && {
       address: input.address,
     }),
+    ...(Object.keys(terms).length && { terms }),
     ...(!sameValues(lines, before.lines) && { lines }),
   };
 }
@@ -265,10 +281,28 @@ function draftValidationIssue(path: PropertyKey[], L: Localize): Issue {
         controlId:
           typeof index === "string" ? draftAddressInputId(index) : undefined,
       };
+    case "terms":
+      if (index === "shippingAddress") {
+        return {
+          message: L("Prüfe die Lieferanschrift.", "Check the delivery address."),
+          componentId: salesOrderDraftAddressEditorId,
+          controlId: typeof lineField === "string" ? draftAddressInputId(lineField, "shipping") : undefined,
+        };
+      }
+      return {
+        message: L("Prüfe die Auftragskonditionen.", "Check the order terms."),
+        componentId: salesOrderDraftCommercialTermsId,
+        controlId: typeof (lineField ?? index) === "string" ? draftTermsInputId(String(lineField ?? index)) : undefined,
+      };
     case "lines":
       return {
         message:
-          typeof index === "number"
+          typeof index === "number" && lineField === "unitNet"
+            ? L(
+                `Gib für Position ${index + 1} einen positiven Nettostückpreis manuell ein.`,
+                `Enter a positive net unit price on line ${index + 1} manually.`,
+              )
+            : typeof index === "number"
             ? L(
                 `Prüfe die Angaben in Position ${index + 1}.`,
                 `Check the details on line ${index + 1}.`,
@@ -495,6 +529,20 @@ function OrderDraftEditor({
       : { ...header, customerId: initialCustomer.customerId };
   });
   const [values, setValues] = useWorkDraft(workKey, "values", baseline);
+  const customerHeaderFields = Object.keys(draftCustomerValues()) as DraftCustomerField[];
+  const [heldCustomerFields, setHeldCustomerFields] = useWorkDraft<DraftCustomerField[]>(
+    workKey, "heldCustomerFields", initialRecord ? customerHeaderFields : [],
+  );
+  const [defaultsAppliedFor, setDefaultsAppliedFor] = useWorkDraft(
+    workKey, "defaultsAppliedFor", initialRecord?.customerId ?? "",
+  );
+  const [applyCurrentDefaults, setApplyCurrentDefaults] = useState(false);
+  const defaultsPath = canWrite && values.customerId && (
+    values.customerId !== defaultsAppliedFor || applyCurrentDefaults
+  ) ? `${base}/order-drafts/customer-defaults/${values.customerId}` : null;
+  const defaults = useResource<SalesOrderDraftCustomerDefaults>(defaultsPath);
+  const defaultsError = Boolean(defaultsPath && defaults.errorPath === defaultsPath);
+  const defaultsLoading = Boolean(defaultsPath && !defaultsError);
   const [processKind, setProcessKind] = useWorkDraft<SalesProcessKind | "">(
     workKey,
     "processKind",
@@ -552,6 +600,23 @@ function OrderDraftEditor({
   useEffect(() => {
     heading.current?.focus();
   }, []);
+  useEffect(() => {
+    if (!defaultsPath || defaults.path !== defaultsPath || defaults.loading || !defaults.data) return;
+    const proposed = defaults.data;
+    const customer = values.customerId;
+    setValues((current) => current.customerId === customer
+      ? applyDraftCustomerDefaults(current, proposed, heldCustomerFields,
+          current.lines.some((line) => Boolean(line.unitNet.trim())), applyCurrentDefaults)
+      : current);
+    if (!saved && !applyCurrentDefaults && baseline.customerId === customer) {
+      setBaseline((current) => applyDraftCustomerDefaults(current, proposed, [], false, false));
+    }
+    if (applyCurrentDefaults) setNotice(L("Aktuelle Kundenvorgaben übernommen.", "Current customer defaults applied."));
+    setDefaultsAppliedFor(customer);
+    setApplyCurrentDefaults(false);
+  }, [defaultsPath, defaults.path, defaults.loading, defaults.data, values.customerId,
+    heldCustomerFields, applyCurrentDefaults, saved, baseline.customerId, locale,
+    setValues, setBaseline, setNotice, setDefaultsAppliedFor]);
   const tabTitle =
     saved?.reference ??
     (directSale
@@ -598,6 +663,30 @@ function OrderDraftEditor({
     setNotice("");
   }
 
+  function changeCustomerField<K extends DraftCustomerField>(key: K, value: DraftCustomerValues[K]) {
+    setHeldCustomerFields((current) => current.includes(key) ? current : [...current, key]);
+    change({ [key]: value });
+  }
+
+  function selectDraftCustomer(customer: SalesCustomerChoice | null) {
+    setSelectedCustomer(customer);
+    const customerId = customer?.customerId ?? "";
+    if (customerId === values.customerId) return;
+    setApplyCurrentDefaults(false);
+    setDefaultsAppliedFor("");
+    setValues((current) => applyDraftCustomerDefaults(
+      { ...current, customerId }, { terms: {} }, heldCustomerFields,
+      current.lines.some((line) => Boolean(line.unitNet.trim())), false,
+    ));
+    if (!conflict) setIssue(undefined);
+    setNotice("");
+  }
+
+  function requestCustomerDefaults() {
+    if (defaultsError) defaults.refresh();
+    setApplyCurrentDefaults(true);
+  }
+
   function showIssue(next: Issue) {
     setNotice("");
     setIssue(next);
@@ -612,12 +701,15 @@ function OrderDraftEditor({
     const next = formValues(record);
     setBaseline(next);
     setValues(next);
+    setHeldCustomerFields(customerHeaderFields);
+    setDefaultsAppliedFor(record.customerId);
+    setApplyCurrentDefaults(false);
     setConflict(false);
     setIssue(undefined);
   }
 
   async function save(): Promise<SalesOrderDraftView | null> {
-    if (!canWrite || work.read(workKey, "saving", false) || conflict)
+    if (!canWrite || work.read(workKey, "saving", false) || conflict || defaultsLoading)
       return null;
     const result = draftInput(
       createId,
@@ -652,7 +744,7 @@ function OrderDraftEditor({
     setNotice("");
     try {
       const endpoint = `${base}/order-drafts`;
-      const update = saved ? changes(input, saved) : null;
+      const update = saved ? changes(input, saved, values) : null;
       const response =
         saved && update
           ? Object.keys(update).length === 1
@@ -747,6 +839,9 @@ function OrderDraftEditor({
 
   function discard() {
     setValues(baseline);
+    setHeldCustomerFields(saved ? customerHeaderFields : []);
+    setDefaultsAppliedFor(baseline.customerId);
+    setApplyCurrentDefaults(false);
     setProcessKind("");
     if (!conflict) setIssue(undefined);
     setNotice("");
@@ -878,6 +973,24 @@ function OrderDraftEditor({
   const customerId = draftFieldInputId("customerId");
   const currencyId = draftFieldInputId("currency");
   const promisedId = draftFieldInputId("promisedDeliveryOn");
+  const customerTerms = (
+    <OrderDraftCommercialTerms
+      projectId={project.id}
+      languages={project.contentLanguages ?? [project.language]}
+      values={values}
+      disabled={saving}
+      invalidId={issue?.controlId}
+      customerSelected={Boolean(values.customerId)}
+      defaultsLoading={defaultsLoading}
+      defaultsError={defaultsError}
+      applyDefaults={requestCustomerDefaults}
+      change={changeCustomerField}
+      L={L}
+    />
+  );
+  const hasTermsPlacement = [...walkStudioNodes(layout.nodes)].some(({ node }) =>
+    node.kind === "registered" && node.componentId === salesOrderDraftCommercialTermsId,
+  );
   const runtime = (
     <StudioLayoutRuntime
       {...access}
@@ -920,10 +1033,7 @@ function OrderDraftEditor({
               help={node.helpText}
               disabled={saving || !editable}
               invalid={issue?.controlId === customerId}
-              onSelect={(customer) => {
-                setSelectedCustomer(customer);
-                change({ customerId: customer?.customerId ?? "" });
-              }}
+              onSelect={selectDraftCustomer}
               L={L}
             />
           );
@@ -941,7 +1051,7 @@ function OrderDraftEditor({
                 const parsed = salesOrderDraftCurrency.safeParse(
                   event.currentTarget.value,
                 );
-                if (parsed.success) change({ currency: parsed.data });
+                if (parsed.success) changeCustomerField("currency", parsed.data);
               }}
             >
               {salesOrderDraftCurrency.options.map((currency) => (
@@ -957,15 +1067,18 @@ function OrderDraftEditor({
       renderComponent={(_node, component) => {
         if (component.id === salesOrderDraftAddressEditorId)
           return (
-            <OrderDraftAddress
+            <OrderDraftCustomerAddresses
               address={values.address}
+              shipping={values.shippingAddress}
               compact={integrated}
               invalidId={issue?.controlId}
               disabled={saving}
               L={L}
-              onChange={(address) => change({ address })}
+              changeBilling={(address) => changeCustomerField("address", address)}
+              changeShipping={(address) => changeCustomerField("shippingAddress", address)}
             />
           );
+        if (component.id === salesOrderDraftCommercialTermsId) return customerTerms;
         if (component.id === salesOrderDraftLineEditorId)
           return (
             <div
@@ -1103,7 +1216,7 @@ function OrderDraftEditor({
         <div className={styles.draftTools}>
           <Button
             type="submit"
-            disabled={saving || conflict || Boolean(saved && !dirty)}
+            disabled={saving || defaultsLoading || conflict || Boolean(saved && !dirty)}
           >
             <Save size={16} aria-hidden="true" />
             {L("Entwurf speichern", "Save draft")}
@@ -1114,7 +1227,7 @@ function OrderDraftEditor({
                 type="submit"
                 value="close"
                 variant="outline"
-                disabled={saving || conflict}
+                disabled={saving || defaultsLoading || conflict}
               >
                 {L("Speichern & schließen", "Save & close")}
               </Button>
@@ -1241,6 +1354,7 @@ function OrderDraftEditor({
           {runtime}
         </RecordWorkspace>
       )}
+      {!hasTermsPlacement && customerTerms}
       {transition.dialog}
     </form>
   );

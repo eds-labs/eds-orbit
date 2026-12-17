@@ -31,6 +31,7 @@ const invoiceIssuance =
   xrechnung || process.env.E2E_AP08_INVOICE_ISSUANCE === "1";
 const returns = process.env.E2E_AP08_RETURNS === "1";
 const output = process.env.E2E_AP08_OUTPUT === "1";
+const termsAcceptance = process.env.E2E_AP08_TERMS === "1";
 const optionalModules = [
   ...(milestone ? ["work"] : []),
   ...(procurement ? ["purchasing"] : []),
@@ -128,7 +129,7 @@ if (operation === "seed") {
       where: { id: editor.id },
       data: { locale: "en" },
     });
-    const workspaceAcceptance = process.env.E2E_AP08_ORDER_WORKSPACE === "1";
+    const workspaceAcceptance = termsAcceptance || process.env.E2E_AP08_ORDER_WORKSPACE === "1";
     const viewerEmail = `ap08-viewer-${randomUUID()}@example.invalid`;
     const viewerPassword = randomBytes(24).toString("base64url");
     const viewer = workspaceAcceptance
@@ -266,7 +267,7 @@ if (operation === "seed") {
             "crm",
             "inventory",
             ...optionalModules,
-            ...(invoiceIssuance || advances ? ["finance"] : []),
+            ...(invoiceIssuance || advances || termsAcceptance ? ["finance"] : []),
           ].map((moduleId) => ({
             ...positionTenant,
             moduleId,
@@ -738,6 +739,9 @@ if (operation === "seed") {
         }),
       };
     });
+    const terms = termsAcceptance
+      ? await (await import("./ap08-ux13-fixture.ts")).seedAp08Ux13(positionTenant)
+      : undefined;
     const search = process.env.E2E_AP08_SEARCH === "1"
       ? await (await import("./ap08-search-fixture.ts")).seedAp08Search(
           positionTenant,
@@ -758,6 +762,7 @@ if (operation === "seed") {
         positionProjectId: positionProject.id,
         positions,
         search,
+        terms,
         procurement: procurementSeed,
         editor: { id: editor.id, email: editorEmail, password: editorPassword },
         orderRecord,

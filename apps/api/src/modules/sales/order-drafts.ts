@@ -13,6 +13,7 @@ import {
   salesOrderDraftSnapshot,
   type SalesOrderDraftInput,
   type SalesOrderDraftLine,
+  type SalesOrderDraftTermsInput,
   type SalesOrderDraftSnapshot,
   type SalesOrderDraftView,
 } from "../../../../../packages/schemas/src/sales-order-draft.ts";
@@ -22,13 +23,13 @@ import {
   salesProcessSource,
 } from "../../../../../packages/schemas/src/sales-process-profiles.ts";
 import { audit, DomainError, hash } from "../../shared.ts";
-import { requireCommercialPartner } from "../crm/contract.ts";
 import { formatMicros, parseAmount } from "../finance/contract.ts";
 import {
   allocateSetComposition,
   assertOfferReferences,
   resolveSetComposition,
   offerArticleTextDefaults,
+  offerContentLanguages,
   resolveSetForOffer,
   resolveSalesUnitSnapshot,
 } from "../inventory/contract.ts";
@@ -49,6 +50,7 @@ import {
 } from "./process-profiles.ts";
 import { salesLineAmounts, salesLineTotals } from "./line-amounts.ts";
 import { mergeSalesLineTexts } from "./line-texts.ts";
+import { readOrderDraftCustomer, resolveOrderDraftTerms } from "./order-draft-terms.ts";
 
 const draftSelect = {
   id: true,
@@ -66,7 +68,7 @@ type DraftRow = Prisma.FinanceSaleOrderGetPayload<{
 }>;
 type DraftContent = Omit<
   SalesOrderDraftInput,
-  "id" | "immediateSale" | "processProfileKind"
+  "id" | "immediateSale" | "processProfileKind" | "terms"
 >;
 type DraftProcessChoice = Pick<
   SalesOrderDraftInput,
@@ -182,6 +184,7 @@ async function draftLines(
   { currency, lines }: DraftContent,
   previous: StoredLine[] = [],
   echoedUnits?: ReadonlyMap<string, NonNullable<StoredLine["unitSnapshot"]>>,
+  contentLanguage?: string,
 ): Promise<StoredLine[]> {
   const byId = new Map(previous.map((line) => [line.id, line]));
   const resolvedLines = lines.map((line) => {
@@ -193,8 +196,11 @@ async function draftLines(
     reference ? [reference] : [],
   );
   const types = await assertOfferReferences(tx, s, references, "new");
+  const configuredLanguage = references.length && contentLanguage
+    ? (await offerContentLanguages(tx, s)).languages.find((language) => language === contentLanguage)
+    : undefined;
   const defaults = references.length
-    ? (await offerArticleTextDefaults(tx, s, references)).lines
+    ? (await offerArticleTextDefaults(tx, s, references, configuredLanguage)).lines
     : [];
   let referenceIndex = 0;
   const stored: StoredLine[] = [];
@@ -301,13 +307,7 @@ async function draftLines(
 }
 
 async function draftCustomer(tx: DbTx, s: Scope, id: string) {
-  const profile = await tx.salesCustomerProfile.findFirst({
-    where: { workspaceId: s.workspaceId, projectId: s.projectId, id },
-    select: { partnerId: true, active: true },
-  });
-  if (!profile) throw new DomainError("NOT_FOUND", 404);
-  if (!profile.active) throw new DomainError("CUSTOMER_PROFILE_ARCHIVED", 409);
-  return requireCommercialPartner(tx, s, profile.partnerId);
+  return (await readOrderDraftCustomer(tx, s, id)).partner;
 }
 
 function replay(tx: DbTx, s: Scope, row: DraftRow, requestHash: string) {
@@ -330,12 +330,15 @@ async function prepareNewDraft(
   s: Scope,
   content: DraftContent,
   choice: DraftProcessChoice,
+  requestedTerms?: SalesOrderDraftTermsInput,
 ) {
   const partner = await draftCustomer(tx, s, content.customerId);
-  const lines = await draftLines(tx, s, content);
+  const terms = await resolveOrderDraftTerms(tx, s, requestedTerms);
+  const lines = await draftLines(tx, s, content, [], undefined, terms?.contentLanguage);
   const snapshot = {
     ...content,
     lines,
+    ...(terms && { terms }),
     schemaVersion: 1,
     customerName: partner.name,
   } satisfies SalesOrderDraftSnapshot;
@@ -438,6 +441,7 @@ export async function createOrderDraft(
     id: draftRequestId,
     immediateSale,
     processProfileKind,
+    terms,
     ...input
   } = salesOrderDraftInput.parse(raw);
   const content = normalized(input);
@@ -445,6 +449,7 @@ export async function createOrderDraft(
     ...content,
     ...(immediateSale && { immediateSale }),
     ...(processProfileKind && { processProfileKind }),
+    ...(terms && { terms }),
   });
   const where = { ...draftScope(s), draftRequestId };
   const existing = await tx.financeSaleOrder.findFirst({
@@ -459,7 +464,7 @@ export async function createOrderDraft(
   const prepared = await prepareNewDraft(tx, s, content, {
     immediateSale,
     processProfileKind,
-  });
+  }, terms);
   if (
     expectedProposalHash &&
     draftProposalHash(s, prepared) !== expectedProposalHash
@@ -594,6 +599,7 @@ export async function patchOrderDraft(
   const {
     expectedVersion,
     lines: changedLines,
+    terms: requestedTerms,
     ...changes
   } = salesOrderDraftPatch.parse(raw);
   const row = await findDraft(tx, s, id);
@@ -618,14 +624,18 @@ export async function patchOrderDraft(
       editableChanges ??
       snapshot.lines.map((line) => editableLine(visibleLine(line))),
   });
-  const lines = await draftLines(tx, s, content, snapshot.lines, echoedUnits);
-  const selected =
-    content.customerId === snapshot.customerId
-      ? { id: row.draftPartnerId, name: snapshot.customerName }
-      : await draftCustomer(tx, s, content.customerId);
+  const sameCustomer = content.customerId === snapshot.customerId;
+  const selected = sameCustomer
+    ? { id: row.draftPartnerId, name: snapshot.customerName }
+    : await draftCustomer(tx, s, content.customerId);
+  // A sparse patch replaces only selected draft values, even when the customer changes.
+  // The client can clear or replace the old customer suggestions explicitly.
+  const terms = await resolveOrderDraftTerms(tx, s, requestedTerms, snapshot.terms);
+  const lines = await draftLines(tx, s, content, snapshot.lines, echoedUnits, terms?.contentLanguage);
   const next = {
     ...content,
     lines,
+    ...(terms && { terms }),
     schemaVersion: snapshot.schemaVersion,
     customerName: selected.name,
   };

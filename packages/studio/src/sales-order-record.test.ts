@@ -19,6 +19,7 @@ import {
   hasSalesOrderRevisionHistoryPlacement,
   hasSalesOrderServiceProofPlacement,
   salesOrderDraftAddressEditorId,
+  salesOrderDraftCommercialTermsId,
   salesOrderDraftLineEditorId,
   salesOrderDraftStandardLayout,
   salesOrderDraftStudioFieldIds,
@@ -430,6 +431,31 @@ describe("AP08.02 Sales order Studio registry", () => {
       id: salesOrderPaymentsAvailableId,
       type: "boolean",
     });
+  });
+});
+
+describe("AP08-UX.13 Sales order commercial terms", () => {
+  it.each([
+    [salesOrderDetailStudioView, salesOrderDraftStandardLayout, ["create", "edit"]],
+    [salesOrderQuickStudioView, salesOrderQuickDraftStandardLayout, ["edit"]],
+  ] as const)("registers optional native terms without invalidating existing layouts for $0.key", (view, standard, modes) => {
+    const terms = view.complexComponents.find(({ id }) => id === salesOrderDraftCommercialTermsId);
+    expect(terms).toMatchObject({
+      permission: "sales.write", modes, views: [view.key], preview: "synthetic", state: "shared",
+    });
+    const layout = standard("en");
+    expect(validateStudioLayout(view, layout, "publish").ok).toBe(true);
+    const placement = [...walkStudioNodes(layout.nodes)].find(({ node }) =>
+      node.kind === "registered" && node.componentId === salesOrderDraftCommercialTermsId,
+    );
+    expect(placement?.node.id).toBe("panel-draft-commercial-terms");
+    for (const { node } of walkStudioNodes(layout.nodes)) {
+      if ("children" in node)
+        node.children = node.children.filter(({ id }) => id !== placement?.node.id);
+    }
+    expect(validateStudioLayout(view, layout, "publish").ok).toBe(true);
+    expect(canUseSalesOrderDraftStudioLayout(layout, "edit")).toBe(true);
+    expect(terms?.modes).not.toContain("view");
   });
 });
 

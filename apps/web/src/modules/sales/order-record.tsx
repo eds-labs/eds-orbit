@@ -518,6 +518,7 @@ function OrderLayout({
     record.draftAddress ||
     record.documentAddresses?.billing ||
     record.documentAddresses?.shipping ||
+    record.contentLanguage ||
     deliveryFields.some(([key]) => record.deliveryDetails?.[key]) ||
     paymentMethod ||
     paymentTerm ||

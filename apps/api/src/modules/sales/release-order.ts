@@ -47,6 +47,7 @@ import { salesLineTotals } from "./line-amounts.ts";
 import { offerScope } from "./offer-lifecycle.ts";
 import { regulatoryItems, saleDestination } from "./operations-context.ts";
 import { legacyDraftUnit } from "./order-drafts.ts";
+import { orderDraftDocumentAddresses } from "./order-draft-terms.ts";
 import { createSalesOrderAdvanceRequest } from "./order-advances.ts";
 import { assertOrderProcessContent } from "./order-process-policy.ts";
 import {
@@ -205,11 +206,17 @@ async function prepareOrderRelease(
   const physical = quantityLines.some(
     ({ itemId, setVersionId }) => itemId || setVersionId,
   );
+  const destinationMode = destinationKind ??
+    (physical ? (order.immediateSale ? "pickup" : "delivery") : "service");
+  const addresses = orderDraftDocumentAddresses(order.id, draft);
+  const shipping = destinationMode === "delivery" ? addresses?.shipping : undefined;
+  const documentAddresses = addresses && {
+    billing: addresses.billing,
+    ...(shipping && { shipping }),
+  };
   const destination = saleDestination.parse({
-    kind:
-      destinationKind ??
-      (physical ? (order.immediateSale ? "pickup" : "delivery") : "service"),
-    country: draft.address.countryCode,
+    kind: destinationMode,
+    country: shipping?.countryCode ?? draft.address.countryCode,
   });
   if (physical && destination.kind === "service")
     throw new DomainError("ORDER_PHYSICAL_DESTINATION_REQUIRED", 409);
@@ -224,14 +231,17 @@ async function prepareOrderRelease(
       destination,
       lines: quantityLines,
     });
-  const paymentConditions =
-    profile.defaultPaymentMethodId || profile.defaultPaymentTermId
+  const paymentConditions = draft.terms
+    ? draft.terms.paymentConditions
+    : profile.defaultPaymentMethodId || profile.defaultPaymentTermId
       ? await selectOfferPaymentConditions(tx, s, {
           methodId: profile.defaultPaymentMethodId ?? undefined,
           termId: profile.defaultPaymentTermId ?? undefined,
         })
       : undefined;
-  const defaults = configuredDeliveryDefaults(profile);
+  const defaults = draft.terms
+    ? draft.terms.deliveryDetails
+    : configuredDeliveryDefaults(profile);
   const recipient = {
     name: draft.customerName,
     address: formattedSalesDocumentAddress({
@@ -253,6 +263,7 @@ async function prepareOrderRelease(
   });
   try {
     assertPdfLineText(recipient.name, recipient.address);
+    if (shipping) assertPdfLineText(formattedSalesDocumentAddress(shipping));
     const publicTerms = [
       paymentConditions?.method?.name,
       paymentConditions?.term?.name,
@@ -269,14 +280,16 @@ async function prepareOrderRelease(
   } catch {
     throw new DomainError("ORDER_TEXT_PDF_UNSUPPORTED", 422);
   }
-  const { defaultLanguage } = await offerContentLanguages(tx, s);
+  const contentLanguage = draft.terms?.contentLanguage ??
+    (await offerContentLanguages(tx, s)).defaultLanguage;
   const snapshot = releasedOrderSnapshot.parse({
     schemaVersion: 1,
     customerId: draft.customerId,
     partnerId: profile.partnerId,
     businessType: profile.defaultBusinessType ?? "B2B",
     currency: draft.currency,
-    contentLanguage: defaultLanguage,
+    contentLanguage,
+    ...(documentAddresses && { documentAddresses }),
     address: draft.address,
     ...(draft.promisedDeliveryOn && {
       promisedDeliveryOn: draft.promisedDeliveryOn,
@@ -471,6 +484,10 @@ export async function previewOrderRelease(
     ...(processProfile && { processProfile }),
     businessType: snapshot.businessType,
     currency: snapshot.currency,
+    ...(snapshot.documentAddresses && {
+      contentLanguage: snapshot.contentLanguage,
+      documentAddresses: snapshot.documentAddresses,
+    }),
     ...(snapshot.promisedDeliveryOn && {
       promisedDeliveryOn: snapshot.promisedDeliveryOn,
     }),

@@ -1,5 +1,6 @@
 import { salesOrderListItem } from "./sales-order-list.ts";
 import { z } from "zod";
+import { languageCode } from "./project-settings.ts";
 import { salesDiscountApprovalView } from "./sales-discount-approval.ts";
 import { salesOrderProcessProfile } from "./sales-process-profiles.ts";
 import { customerReplacement } from "./customer-return-replacement.ts";
@@ -148,6 +149,7 @@ export const salesRecordView = z.object({
   installments: z.array(issuedInstallment).min(2).max(12).optional(),
   documentAddresses: salesDocumentAddresses.optional(),
   draftAddress: salesOrderDraftAddress.optional(),
+  contentLanguage: languageCode.optional(),
   deliveryDetails: salesDeliveryDetails.optional(),
   currency: z.string().optional(),
   total: z.string().optional(),

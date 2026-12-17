@@ -188,6 +188,7 @@ import {
   salesOrderListView,
 } from "../../../../../packages/schemas/src/sales-order-list.ts";
 import {
+  salesOrderDraftCustomerDefaults,
   salesOrderDraftInput,
   salesOrderDraftParams,
   salesOrderDraftPatch,
@@ -198,6 +199,7 @@ import {
   patchOrderDraft,
   readOrderDraft,
 } from "./order-drafts.ts";
+import { getOrderDraftCustomerDefaults } from "./order-draft-terms.ts";
 import {
   salesLineCatalogView,
   salesLineTotalsInput,
@@ -757,6 +759,24 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     { target: "draft-7" },
   );
   const draftResponse = { 200: draftView };
+  const { $schema: _draftDefaults, ...draftDefaults } = z.toJSONSchema(
+    salesOrderDraftCustomerDefaults,
+    { target: "draft-7" },
+  );
+  app.get(
+    draftPath + "/customer-defaults/:id",
+    {
+      config: { openApiResponse: "declared" },
+      schema: { params: draftParams, response: { 200: draftDefaults } },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        getOrderDraftCustomerDefaults(tx, s, id(p)),
+      );
+    },
+  );
 
   app.post(
     draftPath,

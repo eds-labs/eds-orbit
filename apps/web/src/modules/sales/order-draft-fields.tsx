@@ -1,6 +1,9 @@
 "use client";
 
-import type { SalesPositionTermsValue } from "./sales-position-values";
+import {
+  positionPriceStatus,
+  type SalesPositionTermsValue,
+} from "./sales-position-values";
 import type { SalesLineTotalsView } from "../../../../../packages/schemas/src/sales-line";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
@@ -20,7 +23,6 @@ import {
   SalesArticleCreateAction,
   type SalesPositionRowControls,
   SalesPositionEditor,
-  SalesPositionPriceSource,
   SalesPositionStockLocation,
   SalesPositionTerms,
   type SalesLineCatalogResource,
@@ -32,24 +34,16 @@ import {
   SalesStockPositionPicker,
   useSalesArticleReference,
 } from "./sales-article-picker";
+import { draftAddressFields, type DraftAddressFields } from "./order-draft-customer";
 import styles from "./order-draft.module.css";
 import positionStyles from "./sales-position-editor.module.css";
 
-export const draftAddressFields = [
-  ["street", "Straße", "Street", "address-line1", true],
-  ["houseNumber", "Hausnummer", "House number", "off", false],
-  ["extra", "Adresszusatz", "Address line 2", "address-line2", false],
-  ["postalCode", "Postleitzahl", "Postal code", "postal-code", true],
-  ["city", "Ort", "City", "address-level2", true],
-  ["region", "Region", "Region", "address-level1", false],
-  ["countryCode", "Land (ISO-Code)", "Country code", "country", true],
-] as const;
+export function draftAddressInputId(field: PropertyKey, purpose: "billing" | "shipping" = "billing") {
+  return purpose === "shipping"
+    ? `sales-order-draft-shipping-${String(field)}`
+    : `sales-order-draft-address-${String(field)}`;
+}
 
-export const draftAddressInputId = (field: PropertyKey) =>
-  `sales-order-draft-address-${String(field)}`;
-
-type AddressKey = (typeof draftAddressFields)[number][0];
-export type DraftAddressFields = Record<AddressKey, string>;
 type InputLine = SalesOrderDraftInput["lines"][number];
 
 export type DraftLineFields = {
@@ -118,6 +112,7 @@ export function OrderDraftAddress({
   disabled,
   L,
   compact = false,
+  purpose = "billing",
 }: {
   address: DraftAddressFields;
   invalidId?: string;
@@ -125,16 +120,19 @@ export function OrderDraftAddress({
   disabled: boolean;
   L: Localize;
   compact?: boolean;
+  purpose?: "billing" | "shipping";
 }) {
   const disclosure = useRef<HTMLDetailsElement>(null);
-  const title = L("Rechnungsanschrift", "Billing address");
+  const title = purpose === "shipping"
+    ? L("Abweichende Lieferanschrift", "Separate delivery address")
+    : L("Rechnungsanschrift", "Billing address");
   useLayoutEffect(() => {
     if (
-      invalidId?.startsWith("sales-order-draft-address-") &&
+      invalidId?.startsWith(draftAddressInputId("", purpose)) &&
       disclosure.current
     )
       disclosure.current.open = true;
-  }, [invalidId]);
+  }, [invalidId, purpose]);
 
   const fields = (
     <fieldset
@@ -147,13 +145,13 @@ export function OrderDraftAddress({
         <label key={key}>
           {L(de, en)}
           <Input
-            id={draftAddressInputId(key)}
+            id={draftAddressInputId(key, purpose)}
             value={address[key]}
             required={required}
             maxLength={key === "countryCode" ? 2 : undefined}
-            autoComplete={autoComplete}
+            autoComplete={autoComplete === "off" ? "off" : `${purpose} ${autoComplete}`}
             autoCapitalize={key === "countryCode" ? "characters" : undefined}
-            aria-invalid={invalidId === draftAddressInputId(key) || undefined}
+            aria-invalid={invalidId === draftAddressInputId(key, purpose) || undefined}
             onChange={(event) =>
               onChange({
                 ...address,
@@ -467,6 +465,12 @@ function OrderDraftLine({
       <SalesPositionTerms
         part="main"
         {...terms}
+        priceStatus={positionPriceStatus(
+          line.unitNet,
+          line.priceSource,
+          Boolean(line.source),
+          decimals,
+        )}
         unitControl={
           selectUnit && (
             <SalesPositionUnitPicker
@@ -605,11 +609,6 @@ function OrderDraftLine({
           <SalesQuantityBasis
             snapshot={quote?.lines[index]?.unitSnapshot}
             locale={locale}
-          />
-          <SalesPositionPriceSource
-            source={line.priceSource}
-            value={line.unitNet}
-            L={L}
           />
         </>,
       )}

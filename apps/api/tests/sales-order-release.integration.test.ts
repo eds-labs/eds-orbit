@@ -2,9 +2,10 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { authDb } from "../../../packages/db/src/index.ts";
 import type { SalesOrderConfirmation } from "../../../packages/schemas/src/sales-order-confirmation.ts";
-import type {
-  SalesOrderDraftInput,
-  SalesOrderDraftView,
+import {
+  salesOrderDraftCustomerDefaults,
+  type SalesOrderDraftInput,
+  type SalesOrderDraftView,
 } from "../../../packages/schemas/src/sales-order-draft.ts";
 import {
   salesOrderReleasePreviewView,
@@ -136,7 +137,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       options: {
         actor?: (typeof actors)[number];
         projectId?: string;
-        method?: "GET" | "POST";
+        method?: "GET" | "POST" | "PATCH";
       } = {},
     ) {
       return app.inject({
@@ -220,6 +221,116 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       releaseVersion: number;
       lines: { id: string; sourceDraftLineId: string; reserved: number }[];
     };
+    it("adopts scoped customer terms and freezes them until an explicit draft change", async () => {
+      const billing = {
+        street: "Synthetic Billing Street", city: "Berlin", postalCode: "10115", countryCode: "DE",
+      };
+      const shipping = {
+        street: "Synthetic Shipping Avenue", city: "Vienna", postalCode: "1010", countryCode: "AT",
+      };
+      const [id, identityId, paymentId, billingId] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+      await fixture.run(async (tx, s) => {
+        const tenant = { workspaceId: s.workspaceId, projectId: s.projectId };
+        await tx.financeCounterparty.create({ data: {
+          ...tenant, id: identityId, name: "Synthetic order terms recipient", normalizedName: "synthetic order terms recipient",
+          roles: ["customer"],
+        } });
+        await tx.financePaymentCondition.create({ data: {
+          ...tenant, id: paymentId, kind: "term", code: "AP08UX13NET30", name: "Synthetic Net 30", dueDays: 30,
+        } });
+        await tx.salesCustomerProfile.create({ data: {
+          ...tenant, id, partnerId: identityId, number: 9213,
+          defaultCurrency: "EUR", defaultPaymentTermId: paymentId,
+          deliveryTerms: "Synthetic loading bay", dispatchInstructions: "Synthetic dispatch note",
+        } });
+        await tx.businessPartnerAddress.createMany({ data: [
+          { ...tenant, id: billingId, partnerId: identityId, audience: "crm", kind: "billing", isDefault: true, ...billing },
+          { ...tenant, id: randomUUID(), partnerId: identityId, audience: "crm", kind: "shipping", isDefault: true, ...shipping },
+          { ...tenant, id: randomUUID(), partnerId: identityId, audience: "inventory", kind: "shipping", isDefault: true, ...shipping, street: "Hidden Inventory address" },
+        ] });
+      });
+
+      const defaultsPath = `/order-drafts/customer-defaults/${id}`;
+      const response = await post(defaultsPath, undefined, { method: "GET" });
+      expect(response.statusCode, response.body).toBe(200);
+      expect(response.headers["cache-control"]).toBe("private, no-store");
+      const defaults = salesOrderDraftCustomerDefaults.parse(response.json());
+      expect(defaults).toMatchObject({
+        address: billing, currency: "EUR",
+        terms: {
+          shippingAddress: shipping, paymentConditions: { term: { id: paymentId, dueDays: 30 } },
+          deliveryDetails: { deliveryTerms: "Synthetic loading bay", dispatchInstructions: "Synthetic dispatch note" },
+        },
+      });
+      expect(defaults.terms.contentLanguage).toBeDefined();
+      expect((await post(defaultsPath, undefined, { method: "GET", actor: "viewer" })).statusCode).toBe(403);
+      expect((await post(defaultsPath, undefined, { method: "GET", actor: "outsider" })).statusCode).toBe(404);
+      await denied(post(`/order-drafts/customer-defaults/${randomUUID()}`, undefined, { method: "GET" }), "NOT_FOUND", 404);
+
+      const created = await okay<SalesOrderDraftView>(post("/order-drafts", {
+        ...draft(), customerId: id, address: defaults.address, currency: defaults.currency,
+        terms: {
+          contentLanguage: defaults.terms.contentLanguage, shippingAddress: defaults.terms.shippingAddress,
+          paymentTermId: paymentId, deliveryDetails: defaults.terms.deliveryDetails,
+        },
+      }));
+      const path = `/order-drafts/${created.id}`;
+      expect(created.terms).toEqual(defaults.terms);
+      await fixture.run(async (tx) => {
+        await tx.businessPartnerAddress.update({ where: { id: billingId }, data: { street: "Changed master billing" } });
+        await tx.financePaymentCondition.update({ where: { id: paymentId }, data: { dueDays: 45, version: 2 } });
+      });
+      const reopened = await okay<SalesOrderDraftView>(post(path, undefined, { method: "GET" }));
+      expect(reopened.address).toEqual(billing);
+      expect(reopened.terms).toEqual(defaults.terms);
+      const echo = await okay<SalesOrderDraftView>(post(path, {
+        expectedVersion: reopened.version, terms: { paymentTermId: paymentId },
+      }, { method: "PATCH" }));
+      expect(echo.version).toBe(reopened.version);
+      expect(echo.terms?.paymentConditions?.term?.dueDays).toBe(30);
+      await denied(post(path, {
+        expectedVersion: echo.version, terms: { paymentTermId: randomUUID() },
+      }, { method: "PATCH" }), "NOT_FOUND", 404);
+      const refreshed = await okay<SalesOrderDraftView>(post(path, {
+        expectedVersion: echo.version,
+        terms: { refreshPaymentConditions: true, deliveryDetails: { deliveryTerms: "Manual order instructions" } },
+      }, { method: "PATCH" }));
+      expect(refreshed.version).toBe(echo.version + 1);
+      expect(refreshed.terms).toMatchObject({
+        shippingAddress: shipping,
+        paymentConditions: { term: { dueDays: 45, version: 2 } },
+        deliveryDetails: { deliveryTerms: "Manual order instructions", dispatchInstructions: "Synthetic dispatch note" },
+      });
+      const pickup = await okay<SalesOrderReleasePreview>(post(
+        `/orders/${created.id}/release-preview?destinationKind=pickup`, undefined, { method: "GET" },
+      ));
+      expect(pickup).toMatchObject({
+        destination: { kind: "pickup", country: "DE" }, documentAddresses: { billing },
+      });
+      expect(pickup.documentAddresses).not.toHaveProperty("shipping");
+      const pinned = await preview(created.id);
+      expect(pinned).toMatchObject({
+        contentLanguage: defaults.terms.contentLanguage,
+        destination: { kind: "delivery", country: "AT" },
+        documentAddresses: { billing, shipping },
+        paymentConditions: { term: { dueDays: 45 } },
+        deliveryDetails: { deliveryTerms: "Manual order instructions" },
+      });
+      const released = await okay<Order>(post(`/orders/${created.id}/release`, approval(pinned)));
+      expect(released.status).toBe("open");
+      const record = await okay(post(`/records/order/${created.id}`, undefined, { method: "GET" }));
+      expect(record).toMatchObject({
+        documentAddresses: { billing, shipping },
+        paymentConditions: { term: { dueDays: 45 } },
+        deliveryDetails: { deliveryTerms: "Manual order instructions" },
+      });
+      const current = await okay(post(defaultsPath, undefined, { method: "GET" }));
+      expect(current).toMatchObject({
+        address: { street: "Changed master billing" },
+        terms: { deliveryDetails: { deliveryTerms: "Synthetic loading bay" } },
+      });
+    });
+
     it("binds representative changes to direct approval and freezes accepted offer orders on insert", async () => {
       vi.stubEnv("ORBIT_REPRESENTATIVES", "true");
       setEntitlementsResolver(() => {

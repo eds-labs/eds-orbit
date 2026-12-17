@@ -13,13 +13,15 @@ export function PaymentConditionChoice({
   label,
   value,
   change,
+  savedName,
   L,
 }: {
   projectId: string;
   kind: "method" | "term";
   label: string;
   value: string;
-  change?: (value: string) => void;
+  change?: (value: string, name?: string) => void;
+  savedName?: string;
   L: Localize;
 }) {
   const [query, setQuery] = useState("");
@@ -36,9 +38,9 @@ export function PaymentConditionChoice({
       : null;
   const items = payment?.items ?? [];
   const current = payment?.current?.id === value ? payment.current : null;
-  const currentLabel = current
+  const currentLabel = savedName ?? (current
     ? `${current.name} (${current.code})`
-    : L("Gespeicherte Auswahl", "Saved selection");
+    : L("Gespeicherte Auswahl", "Saved selection"));
   const unavailable = L("In Finance nicht verfügbar", "Unavailable in Finance");
   const noSelection = L("Keine", "None");
 
@@ -62,7 +64,10 @@ export function PaymentConditionChoice({
           className="input"
           value={value}
           name={`payment-${kind}`}
-          onChange={(event) => change(event.currentTarget.value)}
+          onChange={(event) => {
+            const id = event.currentTarget.value;
+            change(id, items.find((item) => item.id === id)?.name);
+          }}
         >
           <option value="">{noSelection}</option>
           {value && !items.some((item) => item.id === value) && (

@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08-UX.13",
+  "module": "sales",
+  "flags": ["ORBIT_STUDIO_SALES_WORKSPACES", "ORBIT_STUDIO_PROFILES"],
+  "runtime": { "read": "sales.read", "write": "sales.write", "preview": "synthetic" },
+  "views": [
+    {
+      "viewKey": "sales.order.detail",
+      "modes": ["create", "edit"],
+      "components": ["sales.order.draft-address", "sales.order.draft-commercial-terms", "sales.order.line-editor", "sales.order.totals"],
+      "standard": "Billing, delivery and the customer-defaults action sit alongside the existing currency, promised delivery, position editor and totals."
+    },
+    {
+      "viewKey": "sales.order.quick",
+      "modes": ["edit"],
+      "components": ["sales.order.draft-address", "sales.order.draft-commercial-terms", "sales.order.line-editor", "sales.order.totals"],
+      "standard": "The overview shares the editable addresses and terms with full editing. Positions stays the default tab."
+    },
+    {
+      "viewKey": "sales.order.detail",
+      "modes": ["view"],
+      "components": ["sales.order.workspace-summary", "sales.order.positions"],
+      "standard": "The existing summary uses frozen billing, delivery, payment and language data from the authorized sales record."
+    }
+  ],
+  "exceptions": [
+    {
+      "id": "savedPublicationWithoutTerms",
+      "status": "native",
+      "reason": "A compatible published layout without the optional terms block retains its revisions and placements. The owning editor supplies the terms block below the layout."
+    },
+    {
+      "id": "authoritativeSalesPricing",
+      "status": "blocked",
+      "reason": "The AP03 Sales price authority for customer, group and quantity rules is unavailable. The native Sales editor requires explicit prices and calculates exact amounts."
+    },
+    {
+      "id": "shippingMethodAndCharges",
+      "status": "dependency",
+      "reason": "The order consumes the native delivery address, terms and dispatch instructions. Shipping method and calculated charges depend on an owning AP04 contract."
+    }
+  ],
+  "evidence": [
+    "packages/studio/src/sales-order-record.test.ts",
+    "apps/web/tests/ap08-ux13-order-terms.spec.ts",
+    "apps/api/tests/sales-order-drafts.integration.test.ts",
+    "apps/api/tests/sales-order-release.integration.test.ts"
+  ]
+}

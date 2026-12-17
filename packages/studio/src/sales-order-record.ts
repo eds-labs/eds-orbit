@@ -55,6 +55,7 @@ export const salesOrderDraftStudioFieldIds = {
 } as const;
 
 export const salesOrderDraftAddressEditorId = "sales.order.draft-address";
+export const salesOrderDraftCommercialTermsId = "sales.order.draft-commercial-terms";
 export const salesOrderDraftLineEditorId = "sales.order.line-editor";
 export const salesOrderDraftTotalsId = "sales.order.totals";
 
@@ -423,13 +424,24 @@ const draftComponents: readonly StudioComplexComponent[] = (
   [
     {
       id: salesOrderDraftAddressEditorId,
-      label: text("Rechnungsanschrift", "Billing address"),
+      label: text("Rechnungs- und Lieferanschrift", "Billing and delivery addresses"),
       description: text(
-        "Adresse des Auftrags. Straße, Postleitzahl, Ort und Land sind Pflichtangaben.",
-        "Address for this order. Street, postal code, city and country are required.",
+        "Anschriften im Auftrag. Für eine separate Lieferanschrift sind Straße, Postleitzahl, Ort und Land erforderlich.",
+        "Addresses for this order. A separate delivery address requires street, postal code, city and country.",
       ),
       category: "information",
-      dataNeeds: ["sales.order.draft.address"],
+      dataNeeds: ["sales.order.draft.address", "sales.order.draft.terms.shippingAddress"],
+      state: "shared",
+    },
+    {
+      id: salesOrderDraftCommercialTermsId,
+      label: text("Auftragskonditionen", "Order terms"),
+      description: text(
+        "Belegsprache, Zahlungs- und Lieferbedingungen im Auftrag bearbeiten und aktuelle Kundenvorgaben übernehmen.",
+        "Edit document language, payment terms and delivery terms for the order, and apply current customer defaults.",
+      ),
+      category: "information",
+      dataNeeds: ["sales.order.draft.terms"],
       state: "shared",
     },
     {
@@ -769,6 +781,11 @@ function orderSectionContent(
       id: "panel-draft-address",
       componentId: salesOrderDraftAddressEditorId,
       span: 12,
+    }, {
+      kind: "registered",
+      id: "panel-draft-commercial-terms",
+      componentId: salesOrderDraftCommercialTermsId,
+      span: 12,
     });
   }
   return content;
@@ -830,6 +847,7 @@ export function salesOrderDraftStandardLayout(locale: "de" | "en"): StudioLayout
         children: [
           draftField("field-currency", salesOrderDraftStudioFieldIds.currency, 6),
           draftField("field-promisedDeliveryOn", salesOrderStudioFieldIds.promisedDeliveryOn, 6),
+          draftComponent("panel-draft-commercial-terms", salesOrderDraftCommercialTermsId),
         ],
       },
       draftComponent("panel-draft-lines", salesOrderDraftLineEditorId),

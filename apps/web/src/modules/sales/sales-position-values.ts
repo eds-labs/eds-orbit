@@ -62,6 +62,20 @@ export function validPositionPrice(
   }
 }
 
+export type SalesPositionPriceStatus = "missing" | "manual" | "recorded";
+
+export function positionPriceStatus(
+  amount: string,
+  priceSource: "manual" | undefined,
+  linkedArticle: boolean,
+  decimals: number,
+): SalesPositionPriceStatus | undefined {
+  // Without an AP03 price resolver a linked item has no automatic price.
+  if (!validPositionPrice(amount, decimals))
+    return linkedArticle ? "missing" : undefined;
+  return priceSource ?? "recorded";
+}
+
 export function parsePositionTerms(
   value: SalesPositionTermsValue,
   decimals: number | undefined,
