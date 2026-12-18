@@ -99,7 +99,7 @@ test("accepts five, delivers and invoices three, repeats Finance handoff and exe
     page.getByRole("heading", { name: "Sales", exact: true }),
   ).toBeVisible();
   await page
-    .getByRole("navigation", { name: "Sales navigation" })
+    .getByRole("navigation", { name: "ERP navigation" })
     .getByRole("link", { name: "Sales operations", exact: true })
     .click();
   await page.getByText("Create offer", { exact: true }).click();

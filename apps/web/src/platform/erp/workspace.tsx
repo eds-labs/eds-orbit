@@ -31,9 +31,11 @@ import {
   UsersRound,
   Wallet,
   Warehouse,
+  X,
 } from "lucide-react";
 import { Button, Alert, Loading } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
+import { cn } from "@/lib/utils";
 import { PageHead } from "../ui/collection";
 import { RecordNavigationSlot, RecordWorkspace } from "../ui/record-workspace";
 import {
@@ -115,11 +117,13 @@ export function ErpSection({
   route,
   enabled,
   availabilityRevision,
+  openNavigation,
   children,
 }: {
   route: Route | null;
   enabled: boolean;
   availabilityRevision: string;
+  openNavigation: () => void;
   children: ReactNode;
 }) {
   const { project, identity, locale } = useWorkspace();
@@ -139,7 +143,7 @@ export function ErpSection({
   useEffect(() => {
     if (intent.current === location) intent.current = null;
   }, [location, resetCount]);
-  const [openRequest, setOpenRequest] = useState(0);
+  const [filterHost, setFilterHost] = useState<HTMLDivElement | null>(null);
   const dashboard = route?.key === erpDashboard.routeKey;
   // A refresh against another module state must not leave the previous links active.
   const targets = useMemo(
@@ -163,9 +167,7 @@ export function ErpSection({
       availabilityRevision={availabilityRevision}
       activeTargetId={active?.id}
       navigationHref={hrefOf(erpDashboard.routeKey)}
-      openNavigation={
-        dashboard ? () => setOpenRequest((n) => n + 1) : undefined
-      }
+      openNavigation={dashboard ? openNavigation : undefined}
     >
       <ErpViewOpen.Provider
         value={(href, reopen) => {
@@ -174,7 +176,9 @@ export function ErpSection({
         }}
       >
         <ErpScreenContext.Provider
-          value={{ scope, active, resetCount, openRequest, explicitOpen }}
+          value={{
+            scope, active, resetCount, dashboard, explicitOpen, filterHost, setFilterHost,
+          }}
         >
           {children}
         </ErpScreenContext.Provider>
@@ -187,15 +191,82 @@ const ErpScreenContext = createContext<{
   scope: NavCollapseScope;
   active?: ErpTarget;
   resetCount: number;
-  openRequest: number;
+  dashboard: boolean;
   explicitOpen: boolean;
+  filterHost: HTMLDivElement | null;
+  setFilterHost: (host: HTMLDivElement | null) => void;
 } | null>(null);
 
 export function useErpExplicitOpen() {
   return useContext(ErpScreenContext)?.explicitOpen ?? false;
 }
 
-/** Only the list body remounts on a deliberate canonical reopen. The tree and preferences stay mounted. */
+export const erpNavigationId = "erp-navigation";
+export const erpDrawerMedia = "(max-width: 900px)";
+
+export function ErpNavigation({
+  open,
+  obscured,
+  onClose,
+}: {
+  open: boolean;
+  obscured: boolean;
+  onClose: () => void;
+}) {
+  const screen = useContext(ErpScreenContext);
+  const { locale } = useWorkspace();
+  const label = locale === "de" ? "ERP-Navigation" : "ERP navigation";
+  return (
+    <aside
+      id={erpNavigationId}
+      className="erp-sidebar"
+      role={open ? "dialog" : undefined}
+      aria-modal={open || undefined}
+      aria-label={open ? label : undefined}
+      data-open={open}
+      inert={obscured || undefined}
+      aria-hidden={obscured || undefined}
+      onClick={(event) => {
+        if (
+          open &&
+          !(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) &&
+          (event.target as Element).closest("a[href]")
+        ) {
+          onClose();
+        }
+      }}
+    >
+      <div className={styles.sidebarHeading}>
+        <Package size={18} aria-hidden="true" />
+        <strong>
+          {locale === "de" ? "ERP & Warenwirtschaft" : "ERP & inventory"}
+        </strong>
+        {open && (
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label={locale === "de" ? "ERP-Menü schließen" : "Close ERP menu"}
+            onClick={onClose}
+          >
+            <X />
+          </Button>
+        )}
+      </div>
+      <nav className={styles.tree} aria-label={label} tabIndex={-1}>
+        {screen && (
+          <ErpTree
+            scope={screen.scope}
+            active={screen.active}
+            dashboard={screen.dashboard}
+          />
+        )}
+        <div className={styles.filters} ref={screen?.setFilterHost} />
+      </nav>
+    </aside>
+  );
+}
+
+/** Only the list body remounts on a deliberate canonical reopen. The ERP tree stays in the shell. */
 export function ErpRouteWorkspace({
   route,
   children,
@@ -206,8 +277,8 @@ export function ErpRouteWorkspace({
   const screen = useContext(ErpScreenContext);
   const { locale } = useWorkspace();
   const params = useSearchParams();
-  // Sales lists share the rail with their native Studio filters. Full records
-  // keep their own section navigation, even when opened from a favorite.
+  // Sales list filters share the desktop sidebar when it can stay visible.
+  // Records keep their own context controls in the workspace.
   const active = screen?.active;
   const sales = active?.routeKey === route.key && isSalesWorkspace(active);
   const favorites = useErpFavorites();
@@ -225,7 +296,7 @@ export function ErpRouteWorkspace({
     wide &&
     favorites?.availableTargetIds.has(active.id) &&
     favorites.targets.has(active.id);
-  // Existing deep links open their own record context. Category links enter the same rail.
+  // Existing record and category links open their working context immediately.
   const localByDefault =
     route.key === "inventory-article" ||
     (route.key === "inventory" && params.get("view") === "categories") ||
@@ -242,96 +313,48 @@ export function ErpRouteWorkspace({
   const routeScope = `${route.key}:${localByDefault}:${canonicalView ?? ""}`;
   const [context, chooseContext] = useState<{ key: string; local: boolean }>();
   const [host, setHost] = useState<HTMLDivElement | null>(null);
-  const [mobile, setMobile] = useState(false);
-  const [lastRequest, setLastRequest] = useState(screen?.openRequest);
-  if (lastRequest !== screen?.openRequest) {
-    setLastRequest(screen?.openRequest);
-    chooseContext({ key: routeScope, local: false });
-    setMobile(true);
-  }
-  const treeRef = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (screen?.openRequest) treeRef.current?.focus();
-  }, [screen?.openRequest]);
   const local = context?.key === routeScope ? context.local : localByDefault;
   const L = (de: string, en: string) => (locale === "de" ? de : en);
-  const dashboard = route.key === erpDashboard.routeKey;
-  const treeId = useId();
-  const treeLabel = sales
-    ? L("Verkaufsnavigation", "Sales navigation")
-    : L("ERP-Navigation", "ERP navigation");
-  useEffect(() => {
-    if (sales) setMobile(false);
-  }, [sales, route.key, canonicalView]);
+  const contextId = useId();
   return (
-    <RecordWorkspace
-      className={styles.frame}
-      navigation={
-        <div className={styles.rail} data-local={!sales && local}>
-          <Button
-            hidden={sales}
-            className={styles.contextToggle}
-            variant="outline"
-            type="button"
-            onClick={() => {
-              chooseContext({ key: routeScope, local: !local });
-              if (local) setMobile(true);
-            }}
-          >
-            {local
-              ? L("Zur ERP-Navigation", "Back to ERP navigation")
-              : L("Arbeitskontext", "Workspace context")}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            className={styles.mobileToggle}
-            aria-expanded={mobile}
-            aria-controls={treeId}
-            onClick={() => setMobile(!mobile)}
-          >
-            <ChevronRight size={16} aria-hidden="true" />
-            {treeLabel}
-          </Button>
-          <nav
-            ref={treeRef}
-            tabIndex={-1}
-            id={treeId}
-            className={styles.tree}
-            data-mobile-collapsed={!mobile}
-            aria-label={treeLabel}
-          >
-            {screen && (
-              <ErpTree
-                scope={screen.scope}
-                active={screen.active}
-                dashboard={dashboard}
-                sales={sales}
-                filters={
-                  inlineFilters && (
-                    <div ref={setHost} className={styles.filters} />
-                  )
-                }
-              />
-            )}
-          </nav>
-          {!inlineFilters && (
+    <div className={styles.workContext}>
+      {!sales && (
+        <Button
+          className={styles.contextToggle}
+          variant="outline"
+          type="button"
+          aria-expanded={local}
+          aria-controls={contextId}
+          onClick={() => chooseContext({ key: routeScope, local: !local })}
+        >
+          {local
+            ? L("Arbeitskontext ausblenden", "Hide workspace context")
+            : L("Arbeitskontext", "Workspace context")}
+        </Button>
+      )}
+      <RecordWorkspace
+        className={cn(styles.frame, sales && styles.salesFrame)}
+        navigation={
+          !inlineFilters && (
             <div
+              id={contextId}
               className={styles.local}
               ref={setHost}
               hidden={!sales && !local}
             />
-          )}
-        </div>
-      }
-    >
-      <ErpFavoritesMutationError />
-      <RecordNavigationSlot.Provider value={{ host }}>
-        <div key={`${canonicalView ?? ""}:${screen?.resetCount ?? 0}`}>
-          {children}
-        </div>
-      </RecordNavigationSlot.Provider>
-    </RecordWorkspace>
+          )
+        }
+      >
+        <ErpFavoritesMutationError />
+        <RecordNavigationSlot.Provider
+          value={{ host: (inlineFilters ? screen?.filterHost : host) ?? null }}
+        >
+          <div key={`${canonicalView ?? ""}:${screen?.resetCount ?? 0}`}>
+            {children}
+          </div>
+        </RecordNavigationSlot.Provider>
+      </RecordWorkspace>
+    </div>
   );
 }
 
@@ -339,14 +362,10 @@ function ErpTree({
   scope,
   active,
   dashboard,
-  sales,
-  filters,
 }: {
   scope: NavCollapseScope;
   active?: ErpTarget;
   dashboard: boolean;
-  sales: boolean;
-  filters: ReactNode;
 }) {
   const { locale } = useWorkspace();
   const { hrefOf } = useShell();
@@ -409,12 +428,11 @@ function ErpTree({
             href={href}
             aria-current={active?.id === target.id ? "page" : undefined}
           >
-            <Icon size={15} aria-hidden="true" />
+            {descendants.length === 0 && <Icon size={15} aria-hidden="true" />}
             <span>{target.label[locale]}</span>
           </ErpViewLink>
           {target.pinnable && <ErpFavoriteStar targetId={target.id} />}
         </div>
-        {active?.id === target.id && filters}
         {descendants.length > 0 && (
           <ul
             className={styles.children}
@@ -427,31 +445,17 @@ function ErpTree({
       </li>
     );
   };
-  const logistics = sales
-    ? allowed.filter(
-        ({ id }) => id === "customer-returns" || id === "shipments",
-      )
-    : [];
   return (
     <ul className={styles.branch}>
-      {sales && (
-        <li className={styles.branch}>
-          <strong className={styles.section}>
-            {locale === "de" ? "Verkauf" : "Sales"}
-          </strong>
-          <ul className={styles.documents}>
-            {allowed.filter(isSalesWorkspace).map(renderTarget)}
-          </ul>
-          {logistics.length > 0 && (
-            <>
-              <strong className={styles.section}>
-                {locale === "de" ? "Logistik" : "Logistics"}
-              </strong>
-              <ul className={styles.branch}>{logistics.map(renderTarget)}</ul>
-            </>
-          )}
-        </li>
-      )}
+      <li className={styles.row}>
+        <Link
+          href={hrefOf(erpDashboard.routeKey)}
+          aria-current={dashboard ? "page" : undefined}
+        >
+          <LayoutDashboard size={16} aria-hidden="true" />
+          {erpAreas[0].label[locale]}
+        </Link>
+      </li>
       <li>
         {!favorites?.loadError && (
           <div className={styles.row}>
@@ -465,23 +469,11 @@ function ErpTree({
           id={`${idPrefix}-favorites`}
           hidden={!favorites?.loadError && !open.has("favorites")}
         >
-          <ErpFavoritesList markCurrent={!sales} />
+          <ErpFavoritesList markCurrent={false} />
         </div>
       </li>
       {erpAreas.map(({ id, label }) => {
-        if (id === "dashboard")
-          return (
-            <li key={id} className={styles.row}>
-              <Link
-                href={hrefOf(erpDashboard.routeKey)}
-                aria-current={dashboard ? "page" : undefined}
-              >
-                <LayoutDashboard size={16} aria-hidden="true" />
-                {label[locale]}
-              </Link>
-            </li>
-          );
-        if (sales) return null;
+        if (id === "dashboard") return null;
         const entries = allowed.filter(
           ({ area, parentId }) => area === id && !parentId,
         );

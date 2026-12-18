@@ -18,9 +18,10 @@ test("switches between registered partner views and preserves the CRM client boo
     name: "ERP navigation",
     exact: true,
   });
-  const workspaceEntry = page
-    .getByRole("navigation", { name: "Workspace", exact: true })
-    .getByRole("link", { name: "ERP dashboard", exact: true });
+  const workspaceEntry = workspaceLinks.getByRole("link", {
+    name: "Dashboard",
+    exact: true,
+  });
   const link = (name: string) =>
     workspaceLinks.getByRole("link", { name, exact: true });
   const partnerTitle = page.getByRole("heading", {
@@ -32,12 +33,8 @@ test("switches between registered partner views and preserves the CRM client boo
   await signIn(page);
   await page.goto(`${project}/crm/partners`);
   await expect(partnerTitle).toBeVisible();
-  await page
-    .getByRole("button", { name: "Back to ERP navigation", exact: true })
-    .click();
   await expect(workspaceEntry).toHaveCount(1);
   await expect(workspaceEntry).toHaveAttribute("href", `${project}/erp`);
-  await expect(workspaceEntry).toHaveAttribute("aria-current", "page");
   await expect(link("All business partners")).toHaveAttribute(
     "aria-current",
     "page",
@@ -51,22 +48,17 @@ test("switches between registered partner views and preserves the CRM client boo
     `${project}/crm?erpView=contacts-documents`,
   );
 
-  for (const width of [320, 390, 760, 761, 1280, 1440, 2560]) {
+  for (const width of [320, 390, 760, 761, 900, 901, 1280, 1440, 2560]) {
     await page.setViewportSize({ width, height: 900 });
-    if (width <= 1020) {
-      const chooser = page.getByRole("button", {
-        name: "ERP navigation",
-        exact: true,
-      });
-      await expect(chooser).toBeVisible();
-      await chooser.focus();
-      if ((await chooser.getAttribute("aria-expanded")) === "false")
-        await chooser.press("Enter");
-      await expect(chooser).toBeFocused();
-    } else {
+    const chooser = page.getByRole("button", { name: "ERP menu", exact: true });
+    if (width <= 900) {
+      await expect(workspaceLinks).toBeHidden();
+      await chooser.press("Enter");
       await expect(
-        page.getByRole("button", { name: "ERP navigation", exact: true }),
-      ).toBeHidden();
+        page.getByRole("dialog", { name: "ERP navigation", exact: true }),
+      ).toBeVisible();
+    } else {
+      await expect(chooser).toBeHidden();
     }
     await expect(link("Suppliers")).toBeVisible();
     await expect
@@ -79,6 +71,10 @@ test("switches between registered partner views and preserves the CRM client boo
     await page.screenshot({
       path: testInfo.outputPath(`partners-${width}.png`),
     });
+    if (width <= 900) {
+      await page.keyboard.press("Escape");
+      await expect(chooser).toBeFocused();
+    }
   }
 
   await link("Suppliers").click();
@@ -86,7 +82,6 @@ test("switches between registered partner views and preserves the CRM client boo
     page.getByRole("heading", { name: "Suppliers", exact: true }),
   ).toBeVisible();
   await expect(link("Suppliers")).toHaveAttribute("aria-current", "page");
-  await expect(workspaceEntry).toHaveAttribute("aria-current", "page");
   await link("Contacts & documents").click();
   const records = page.getByRole("heading", {
     name: "Contacts & documents",
@@ -127,23 +122,17 @@ test("shows only the authorized partner views with one contributing module", asy
     );
     expect(response.status(), await response.text()).toBe(200);
   };
-  const entry = page
-    .getByRole("navigation", { name: "Workspace", exact: true })
-    .getByRole("link", { name: "ERP dashboard", exact: true });
-
   const partners = page.getByRole("navigation", {
     name: "ERP navigation",
     exact: true,
   });
   const target = (name: string) =>
     partners.getByRole("link", { name, exact: true });
+  const entry = target("Dashboard");
   try {
     await activate("purchasing", false);
     await activate("crm", false);
     await page.goto(path + "/sales/customers");
-    await page
-      .getByRole("button", { name: "Back to ERP navigation", exact: true })
-      .click();
     await expect(entry).toHaveAttribute("href", path + "/erp");
     await expect(target("Customers")).toHaveAttribute("aria-current", "page");
     await expect(target("Suppliers")).toHaveCount(0);
@@ -157,9 +146,6 @@ test("shows only the authorized partner views with one contributing module", asy
     await activate("sales", false);
     await activate("purchasing", true);
     await page.goto(path + "/purchasing");
-    await page
-      .getByRole("button", { name: "Back to ERP navigation", exact: true })
-      .click();
     await expect(entry).toHaveAttribute("href", path + "/erp");
     await expect(target("Suppliers")).toHaveAttribute("aria-current", "page");
     await expect(target("Customers")).toHaveCount(0);
@@ -170,9 +156,6 @@ test("shows only the authorized partner views with one contributing module", asy
     await activate("purchasing", false);
     await activate("crm", true);
     await page.goto(path + "/crm/partners");
-    await page
-      .getByRole("button", { name: "Back to ERP navigation", exact: true })
-      .click();
     await expect(entry).toHaveAttribute("href", path + "/erp");
     await expect(target("All business partners")).toHaveAttribute(
       "aria-current",

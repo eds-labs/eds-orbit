@@ -40,12 +40,16 @@ The account menu offers Light, Dark and System. System follows the device prefer
 
 The expanded desktop sidebar is 272 px wide. The compact rail is 72 px wide and opens a keyboard-accessible flyout. Both share the mobile drawer's two levels of navigation. The organization and project selectors, Overview and project-scoped Orbit Chat sit above eleven collapsible business areas. The personal account link sits in the footer. The shared module catalog assigns each module to one business area. The shell projects that catalog onto the current user's available routes and omits empty areas. Direct pages of Support, Finance and Work appear under their area. Marketing management, Social Media, Ads, Website content, SEO, Project knowledge and Issues & Releases keep their secondary pages in the local module navigation. On phones the same links are available through a disclosure. Qualified module settings links open the relevant section of the settings center.
 
-ERP & inventory opens the **ERP dashboard** for the selected project. The ERP tree
-keeps favorites and the available business areas in the context slot. Switch that
-slot to working context to use article categories or record sections. At 1020 px
-and below the ERP workspace uses a disclosure above the content. The global
-navigation retains its 760 px drawer breakpoint. Existing local and legacy links
-keep their owning module and permission checks.
+ERP & inventory opens the **ERP dashboard** for the selected project. ERP pages
+show one 256 px sidebar with the dashboard, personal favorites and available ERP
+areas. The **Orbit** button in the header opens the project navigation on demand.
+At 900 px and below, **ERP menu** opens the same ERP tree in a left drawer over
+the workspace. The drawer closes on route selection, Escape or an outside click.
+Closing it returns focus to the opener. Working context such as article categories
+and record sections is available separately within the owning view. Sales list
+filters use the ERP sidebar above 1020 px and the list workspace at narrower
+widths. Outside ERP, project navigation uses its 760 px drawer breakpoint.
+Existing local and legacy links keep their owning module and permission checks.
 
 A direct visit or navigation opens its area. Users can keep several areas open and close the current one until the next navigation. The compact flyout returns focus to its button on Escape. Desktop, drawer, mobile shortcuts, page titles and breadcrumbs use the same effective route projection. The local Knowledge navigation follows the active workspace variant.
 

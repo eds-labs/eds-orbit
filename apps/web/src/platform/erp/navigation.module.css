@@ -1,24 +1,25 @@
-.rail,
 .tree,
 .branch {
   display: grid;
   gap: 4px;
   min-inline-size: 0;
 }
-.rail {
+.sidebarHeading {
+  display: flex;
+  align-items: center;
   gap: 8px;
-  position: sticky;
-  inset-block-start: 10px;
-  max-block-size: calc(100dvh - 26px);
-  overflow: auto;
-  scrollbar-gutter: stable;
-  padding: 2px 3px 4px;
+  min-block-size: 44px;
+  padding-inline: 8px;
+  margin-block-end: 4px;
+  color: var(--primary);
+  font-size: 0.875rem;
 }
-.tree {
-  padding: 6px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
+.sidebarHeading > svg {
+  flex: none;
+}
+.sidebarHeading > button {
+  margin-inline-start: auto;
+  flex: none;
 }
 .tree:focus {
   outline: 2px solid var(--primary);
@@ -43,14 +44,17 @@
 .row > a,
 .disclosure {
   display: flex;
-  gap: 6px;
+  gap: 7px;
   align-items: center;
   flex: 1;
   min-inline-size: 0;
   min-block-size: 34px;
-  padding: 4px 6px;
+  padding: 4px 8px;
   border-radius: 7px;
   text-align: start;
+}
+.row > a > span {
+  min-inline-size: 0;
   overflow-wrap: anywhere;
 }
 .row > a:hover,
@@ -64,13 +68,14 @@
   flex: 0 0 auto;
 }
 .disclosure {
+  white-space: normal;
+  overflow-wrap: anywhere;
   font: inherit;
   font-weight: 650;
   justify-content: flex-start;
 }
 .chevron[aria-expanded="true"] svg,
-.disclosure[aria-expanded="true"] svg,
-.mobileToggle[aria-expanded="true"] svg {
+.disclosure[aria-expanded="true"] svg {
   transform: rotate(90deg);
 }
 .chevron {
@@ -78,35 +83,21 @@
   inline-size: 30px;
   padding-inline: 0;
 }
-.contextToggle,
-.mobileToggle {
-  inline-size: 100%;
-  justify-content: flex-start;
-  white-space: normal;
-  text-align: start;
+.contextToggle {
+  margin-block-end: 10px;
 }
-.mobileToggle {
-  display: none;
-}
+.workContext:not(:has(.local:not(:empty))) > .contextToggle,
 .local:empty,
-.contextToggle[hidden],
-.tree[hidden] {
+.frame > :first-child:not(:has(.local:not([hidden]):not(:empty))) {
   display: none;
+}
+.frame.frame:not(:has(.local:not([hidden]):not(:empty))),
+.salesFrame.salesFrame {
+  grid-template-columns: minmax(0, 1fr);
 }
 @media (max-width: 1020px) {
   .frame.frame {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .rail {
-    position: static;
-    max-block-size: none;
-    overflow: visible;
-  }
-  .mobileToggle {
-    display: flex;
-  }
-  .tree[data-mobile-collapsed="true"] {
-    display: none;
   }
 }
 @media (max-width: 760px) {
@@ -118,35 +109,14 @@
     inline-size: 44px;
   }
 }
-.rail:not(:has(.local:not(:empty))) .contextToggle,
-.rail[data-local="true"]:has(.local:not(:empty)) :is(.tree, .mobileToggle) {
-  display: none;
-}
-
 .dashboardWidgets {
   display: grid;
   gap: var(--page-gutter);
   min-inline-size: 0;
 }
 
-.section {
-  padding: 6px;
-  font-size: 0.875rem;
-}
-
-.section:not(:first-child) {
-  border-block-start: 1px solid var(--border);
-}
-
 .filters:not(:empty) {
-  border-inline-start: 1px solid var(--border);
-  margin: 0 0 6px 12px;
-  padding-inline-start: 4px;
-}
-
-@media (min-width: 1021px) {
-  .documents .row > button {
-    inline-size: 32px;
-    block-size: 32px;
-  }
+  border-block-start: 1px solid var(--border);
+  margin-block-start: 6px;
+  padding: 10px 6px 6px;
 }

@@ -160,14 +160,14 @@ test("shares favorites in the tree, ERP dashboard and selected project widget", 
     treeList.getByRole("link", { name: "Stock overview", exact: true }),
   ).toBeVisible();
   await toggle(page, "Workspace context").click();
-  await expect(tree(page)).toBeHidden();
+  await expect(tree(page)).toBeVisible();
   await expect(
     page.getByRole("button", { name: /^All articles/ }),
   ).toBeVisible();
-  await toggle(page, "Back to ERP navigation").click();
+  await toggle(page, "Hide workspace context").click();
   await expect(
-    treeList.getByRole("link", { name: "Stock overview", exact: true }),
-  ).toBeVisible();
+    page.getByRole("button", { name: /^All articles/ }),
+  ).toBeHidden();
   await search.fill(sku);
   await search.press("Enter");
   const row = page.getByRole("button", {
@@ -188,7 +188,6 @@ test("shares favorites in the tree, ERP dashboard and selected project widget", 
   await page
     .getByRole("link", { name: "Open article details", exact: true })
     .click();
-  await toggle(page, "Back to ERP navigation").click();
   await treeList
     .getByRole("link", { name: "Stock overview", exact: true })
     .click();
@@ -247,17 +246,23 @@ test("shares favorites in the tree, ERP dashboard and selected project widget", 
   await expect(treeList.getByRole("link").first()).toHaveAccessibleName(
     personalName,
   );
-  for (const width of [320, 390, 760, 761, 2560]) {
+  for (const width of [320, 390, 760, 761, 900, 901, 2560]) {
     await page.setViewportSize({ width, height: 900 });
-    if (width <= 1020) {
-      const mobile = toggle(page, "ERP navigation");
-      await expect(mobile).toBeVisible();
-      if ((await mobile.getAttribute("aria-expanded")) === "false")
-        await mobile.press("Enter");
+    if (width <= 900) {
+      const mobile = toggle(page, "ERP menu");
+      await expect(tree(page)).toBeHidden();
+      await mobile.press("Enter");
+      await expect(
+        page.getByRole("dialog", { name: "ERP navigation", exact: true }),
+      ).toBeVisible();
       await expect(treeList.getByRole("link").first()).toBeVisible();
-      await expect
-        .poll(() => tree(page).evaluate((element) => element.clientWidth))
-        .toBeGreaterThan(250);
+      await page.screenshot({
+        path: testInfo.outputPath(`erp-favorites-menu-${width}.png`),
+      });
+      await page.keyboard.press("Escape");
+      await expect(mobile).toBeFocused();
+    } else {
+      await expect(treeList.getByRole("link").first()).toBeVisible();
     }
     await expect(quickList.getByRole("link").first()).toHaveAccessibleName(
       personalName,
@@ -288,9 +293,12 @@ test("shares favorites in the tree, ERP dashboard and selected project widget", 
   }
 
   // Change to another organization through the real project selector.
+  const orbitSwitch = toggle(page, "Switch Orbit area");
+  await orbitSwitch.click();
   await page.locator("#project").selectOption(secondProjectId);
   await expect(page).toHaveURL(`/p/${secondProjectId}/erp`);
   await expect(quick.getByText(/Use the star beside/)).toBeVisible();
+  await orbitSwitch.click();
   await page.locator("#project").selectOption(projectId);
   await expect(quickList.getByRole("link").first()).toHaveAccessibleName(
     personalName,

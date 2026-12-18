@@ -11022,3 +11022,133 @@ button.drive-file-name {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* The ERP workspace uses its own rail and opens the project navigation on demand. */
+.erp-shell {
+  --erp-sidebar-width: 256px;
+  --erp-topbar-height: 64px;
+}
+.orbit.erp-shell > .workspace {
+  margin-inline-start: 0;
+}
+.erp-shell > .sidebar:not(.sidebar-open) {
+  display: none;
+}
+.erp-shell > .sidebar.sidebar-open {
+  width: min(300px, calc(100vw - 44px));
+  z-index: 45;
+}
+.erp-shell > .sidebar .sidebar-size-toggle {
+  display: none;
+}
+.erp-shell .erp-close-orbit {
+  margin-inline-start: auto;
+}
+.erp-shell > .nav-scrim {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  border: 0;
+  background: #101f3070;
+}
+.erp-shell > .erp-nav-scrim {
+  inset-block-start: var(--erp-topbar-height);
+}
+.erp-sidebar {
+  position: fixed;
+  inset: var(--erp-topbar-height) auto 0 0;
+  inline-size: var(--erp-sidebar-width);
+  z-index: 15;
+  padding: 10px 12px 18px;
+  background: var(--surface);
+  border-inline-end: 1px solid var(--border);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.erp-shell .main {
+  margin-inline-start: var(--erp-sidebar-width);
+}
+.erp-shell .topbar {
+  height: var(--erp-topbar-height);
+  justify-content: flex-start;
+  gap: 16px;
+}
+.erp-shell .topbar-actions {
+  flex: none;
+  margin-inline-start: auto;
+}
+.erp-topbar-start {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 8px;
+}
+.erp-topbar-start .erp-orbit-switch {
+  gap: 6px;
+  padding-inline: 8px;
+}
+.erp-topbar-start .erp-menu-toggle {
+  display: none;
+}
+@media (max-width: 900px) {
+  html:has(.erp-shell) {
+    scrollbar-gutter: stable;
+  }
+  .erp-shell .main {
+    margin-inline-start: 0;
+  }
+  .erp-sidebar:not([data-open="true"]) {
+    display: none;
+  }
+  .erp-sidebar[data-open="true"] {
+    inline-size: min(300px, calc(100vw - 44px));
+    z-index: 45;
+    box-shadow: var(--shadow);
+  }
+  .erp-topbar-start .erp-menu-toggle {
+    display: inline-flex;
+  }
+}
+@media (max-width: 760px) {
+  .erp-shell {
+    --erp-topbar-height: 63px;
+  }
+  .erp-shell .topbar {
+    gap: 6px;
+  }
+  .erp-topbar-start {
+    gap: 4px;
+  }
+  .erp-topbar-start > .button,
+  .erp-close-orbit {
+    min-block-size: 44px;
+  }
+  .erp-topbar-start .erp-orbit-switch {
+    padding-inline: 6px;
+  }
+  .erp-sidebar > div > button {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+  .erp-shell .main {
+    padding-block-end: calc(80px + env(safe-area-inset-bottom, 0px));
+  }
+}
+@media (max-width: 350px) {
+  .erp-topbar-start .erp-orbit-switch {
+    min-inline-size: 44px;
+  }
+  .erp-topbar-start .erp-orbit-switch :is(span, svg) {
+    display: none;
+  }
+}
+@media print {
+  .erp-sidebar {
+    display: none !important;
+  }
+  .erp-shell .main {
+    margin-inline-start: 0;
+  }
+}

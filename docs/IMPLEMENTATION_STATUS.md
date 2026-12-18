@@ -1,3 +1,11 @@
+## Single ERP sidebar (2026-12-18, local)
+
+The ERP shell uses one navigation rail and an Orbit switcher in the header.
+At 900 px and below, the rail opens over the full-width list. The shared tree
+retains scoped favorites and authorized routes, and native record contexts
+remain available within their views. See the [implementation and browser
+scenario](erp/requirements/navigation-dashboard-favorites.md#single-erp-sidebar-2026-12-18).
+
 ## Configured agent scheduler recovery (2026-12-17, local)
 
 Configured agents have a durable, project-scoped slot decision and bounded recovery policy on the existing worker pump. The active configuration, activation and resume boundaries, current sponsor authority and spend gates determine whether a slot may have a work order. Orbit displays scheduling readiness and decision history in the agent workspace and read-only API/MCP. The API can report overdue work independently of the worker. CMS recovery preserves the planned timestamp and enforces the editorial lead time on publication proposals.

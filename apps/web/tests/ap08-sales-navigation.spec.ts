@@ -11,7 +11,7 @@ test.skip(
 
 function navigation(page: Page) {
   return page.getByRole("navigation", {
-    name: "Sales navigation",
+    name: "ERP navigation",
     exact: true,
   });
 }
@@ -19,6 +19,86 @@ function navigation(page: Page) {
 function link(page: Page, name: string) {
   return navigation(page).getByRole("link", { name, exact: true });
 }
+
+const menu = (page: Page) =>
+  page.getByRole("button", { name: "ERP menu", exact: true });
+const drawer = (page: Page) =>
+  page.getByRole("dialog", { name: "ERP navigation", exact: true });
+
+async function openArea(page: Page, name: string) {
+  const button = navigation(page).getByRole("button", { name, exact: true });
+  await expect(button).toBeVisible();
+  if ((await button.getAttribute("aria-expanded")) === "false")
+    await button.click();
+}
+
+test("switches from one fixed ERP sidebar to an overlay at 900 px", async ({
+  page,
+}) => {
+  const { sales } = fixture();
+  await page.setViewportSize({ width: 901, height: 900 });
+  await signIn(page);
+  await page.goto(sales + "/orders?erpView=sales-orders");
+  const workspace = page.getByRole("navigation", {
+    name: "Workspace",
+    exact: true,
+  });
+  const switcher = page.getByRole("button", {
+    name: "Switch Orbit area",
+    exact: true,
+  });
+  const table = page.getByTestId("sales-orders-table");
+  await expect(table).toBeVisible();
+  await expect(navigation(page)).toHaveCount(1);
+  await expect(link(page, "Orders")).toHaveAttribute("aria-current", "page");
+  await expect(workspace).toBeHidden();
+  await expect(menu(page)).toBeHidden();
+  const workspaceFrame = page.locator(".erp-shell > .workspace");
+  expect((await workspaceFrame.boundingBox())?.x).toBe(0);
+  const desktopTable = await table.boundingBox();
+
+  await switcher.press("Enter");
+  await expect(
+    page.getByRole("dialog", { name: "Switch Orbit area", exact: true }),
+  ).toBeVisible();
+  await expect(
+    workspace.getByRole("link", { name: "ERP dashboard", exact: true }),
+  ).toBeVisible();
+  await expect(navigation(page)).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(switcher).toBeFocused();
+  await expect(navigation(page)).toBeVisible();
+
+  await page.setViewportSize({ width: 900, height: 900 });
+  await expect(navigation(page)).toBeHidden();
+  await expect(menu(page)).toHaveAttribute("aria-expanded", "false");
+  expect((await workspaceFrame.boundingBox())?.x).toBe(0);
+  await expect(page.getByRole("combobox", { name: "Order status", exact: true })).toBeVisible();
+  const narrowTable = await table.boundingBox();
+  expect(narrowTable!.x).toBeLessThan(desktopTable!.x);
+  expect(narrowTable!.width).toBeGreaterThan(desktopTable!.width);
+  await menu(page).press("Enter");
+  await expect(drawer(page)).toBeVisible();
+  await expect(
+    page.locator('button[aria-controls="erp-navigation"]'),
+  ).toHaveAttribute("aria-expanded", "true");
+  await expect(navigation(page)).toHaveCount(1);
+  await expect(
+    drawer(page).getByRole("button", { name: "Close ERP menu", exact: true }),
+  ).toBeFocused();
+  const overlayTable = await table.boundingBox();
+  expect(overlayTable).toEqual(narrowTable);
+  await page.keyboard.press("Escape");
+  await expect(drawer(page)).toBeHidden();
+  await expect(menu(page)).toBeFocused();
+
+  await menu(page).press("Enter");
+  await link(page, "Delivery notes").press("Enter");
+  await expect(page).toHaveURL(sales + "/deliveries?erpView=sales-deliveries");
+  await expect(page.getByTestId("sales-deliveries-table")).toBeVisible();
+  await expect(drawer(page)).toBeHidden();
+  await expect(menu(page)).toHaveAttribute("aria-expanded", "false");
+});
 
 test("opens only the cockpit, switches document lists and reopens a persisted favorite", async ({
   page,
@@ -116,12 +196,10 @@ test("opens only the cockpit, switches document lists and reopens a persisted fa
     }
   }
   await page.setViewportSize({ width: 320, height: 900 });
-  const chooser = page.getByRole("button", {
-    name: "Sales navigation",
-    exact: true,
-  });
+  const chooser = menu(page);
   await expect(navigation(page)).toBeHidden();
   await chooser.press("Enter");
+  await expect(drawer(page)).toBeVisible();
   await link(page, "Sales operations").press("Enter");
   await expect(chooser).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByText("Create offer", { exact: true })).toBeVisible();
@@ -146,6 +224,9 @@ test("opens only the cockpit, switches document lists and reopens a persisted fa
     .getByRole("dialog", { name: "Unsaved changes" })
     .getByRole("button", { name: "Keep editing" })
     .click();
+  await expect(drawer(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(drawer(page)).toBeHidden();
   await expect(recipient).toHaveValue("Synthetic recipient");
 });
 
@@ -164,10 +245,11 @@ test("resolves Logistics through the live project and role gates", async ({
   };
   await signIn(page);
   await page.goto(sales);
-  for (const [label, view] of [
-    ["Customer returns", "returns"],
-    ["Shipments", "shipments"],
+  for (const [area, label, view] of [
+    ["Returns", "Customer returns", "returns"],
+    ["Shipping", "Shipments", "shipments"],
   ] as const) {
+    await openArea(page, area);
     await link(page, label).click();
     await expect(page).toHaveURL(
       new RegExp("/logistics\\?view=" + view + "&erpView="),
@@ -224,6 +306,7 @@ test("resolves Logistics through the live project and role gates", async ({
     await body(await mutate(page, modulePath, { enabled: true }, "PUT"));
   }
   await page.reload();
+  await openArea(page, "Shipping");
   await expect(link(page, "Shipments")).toBeVisible();
 });
 

@@ -9,6 +9,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   BookOpen,
   CircleCheck,
+  ChevronDown,
   Menu,
   X,
   Plus,
@@ -149,6 +150,9 @@ import {
 } from "@/platform/erp/navigation";
 import {
   ErpBreadcrumbs,
+  ErpNavigation,
+  erpDrawerMedia,
+  erpNavigationId,
   ErpRouteWorkspace,
   ErpSection,
   ErpSidebarNav,
@@ -211,15 +215,31 @@ function OrbitSession({
   const place = locate(pathname, table);
   const [locale, setLocale] = useState<Locale>("en"),
     [localeLoaded, setLocaleLoaded] = useState(false),
-    [menu, setMenu] = useState(false),
+    [menu, setMenu] = useState<"orbit" | "erp" | null>(null),
     [newProject, setNewProject] = useState(false),
     [createdProject, setCreatedProject] = useState(""),
     [revision, setRevision] = useState(0),
     [compact, setCompact] = useState(false);
-  const menuTrigger = useRef<HTMLButtonElement>(null);
-  function openMenu(trigger: HTMLButtonElement) {
+  const menuTrigger = useRef<HTMLElement | null>(null);
+  function openMenu(
+    trigger: HTMLElement | null,
+    kind: "orbit" | "erp" = "orbit",
+  ) {
     menuTrigger.current = trigger;
-    setMenu(true);
+    setMenu(kind);
+  }
+  function openErpNavigation() {
+    if (matchMedia(erpDrawerMedia).matches) {
+      const trigger = document.activeElement;
+      openMenu(
+        trigger instanceof HTMLElement && trigger !== document.body
+          ? trigger
+          : document.getElementById("erp-menu-toggle"),
+        "erp",
+      );
+    } else {
+      document.getElementById(erpNavigationId)?.querySelector("nav")?.focus();
+    }
   }
   const t: Text = (key) => translate(locale, key);
   const mutation = useMutation(() => {
@@ -555,7 +575,7 @@ function OrbitSession({
     }
   }, [locale, localeLoaded]);
   useEffect(() => {
-    setMenu(false);
+    setMenu(null);
   }, [pathname]);
   useScrollTopOnNavigate(pathname);
   useEffect(() => {
@@ -614,7 +634,9 @@ function OrbitSession({
   useEffect(() => {
     if (!menu) return;
     const previous = menuTrigger.current;
-    const sidebar = document.getElementById("workspace-navigation");
+    const sidebar = document.getElementById(
+      menu === "erp" ? erpNavigationId : "workspace-navigation",
+    );
     const focusable = () =>
       Array.from(
         sidebar?.querySelectorAll<HTMLElement>(
@@ -625,8 +647,9 @@ function OrbitSession({
     const oldOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     function handle(e: KeyboardEvent) {
+      if (e.defaultPrevented || document.querySelector("dialog[open]")) return;
       if (e.key === "Escape") {
-        setMenu(false);
+        setMenu(null);
         return;
       }
       if (e.key === "Tab") {
@@ -643,16 +666,20 @@ function OrbitSession({
       }
     }
     document.addEventListener("keydown", handle);
-    const mobile = matchMedia("(max-width: 760px)");
+    const drawerMedia = matchMedia(
+      menu === "erp" ? erpDrawerMedia : "(max-width: 760px)",
+    );
     const closeOnDesktop = () => {
-      if (!mobile.matches) setMenu(false);
+      if (!drawerMedia.matches && (menu === "erp" || !sidebar?.closest(".erp-shell"))) {
+        setMenu(null);
+      }
     };
-    mobile.addEventListener("change", closeOnDesktop);
+    drawerMedia.addEventListener("change", closeOnDesktop);
     return () => {
       document.body.style.overflow = oldOverflow;
       document.removeEventListener("keydown", handle);
-      mobile.removeEventListener("change", closeOnDesktop);
-      previous?.focus();
+      drawerMedia.removeEventListener("change", closeOnDesktop);
+      if (previous?.getClientRects().length) previous.focus({ preventScroll: true });
     };
   }, [menu]);
   const base = useMemo((): Omit<ShellContextValue, "attention"> | null => {
@@ -1250,9 +1277,11 @@ function OrbitSession({
   })();
   const navGroups = navigation.groups;
   const erpPage = isErpRoute(route);
-  const activeEntry = erpPage
-    ? erpDashboard.routeKey
-    : businessActiveKey(navigation, route);
+  const orbitMenu = menu === "orbit";
+  const erpMenu = menu === "erp";
+  const activeEntry = erpPage ? erpDashboard.routeKey : businessActiveKey(navigation, route);
+  const orbitSwitchLabel = locale === "de" ? "Orbit-Bereich wechseln" : "Switch Orbit area";
+  const erpMenuLabel = locale === "de" ? "ERP-Menü" : "ERP menu";
   const mobileBar = businessMobileEntries(navigation);
   const mobileCurrent = mobileCurrentKey(mobileBar, route);
   const badges = navBadges(attention);
@@ -1318,6 +1347,7 @@ function OrbitSession({
           route={route}
           enabled={Boolean(knownStates) && !currentModuleError}
           availabilityRevision={availabilityRevision}
+          openNavigation={openErpNavigation}
         >
           {ProjectContext ? (
             <ProjectContext key={`${me.user.id}:${project.workspaceId}:${project.id}`}>
@@ -1330,32 +1360,37 @@ function OrbitSession({
   );
   return withAssistant(
     projectShell(
-      <div className={cn("orbit", compact && "sidebar-layout-compact")}>
-        <a href="#main" className="skip-link">
+      <div
+        className={cn("orbit", erpPage ? "erp-shell" : compact && "sidebar-layout-compact")}
+      >
+        <a href="#main" className="skip-link" inert={Boolean(menu) || undefined}>
           Skip to content
         </a>
         {menu && (
           <button
-            className="nav-scrim"
+            className={cn("nav-scrim", erpMenu && "erp-nav-scrim")}
             aria-label={t("close")}
-            onClick={() => setMenu(false)}
+            tabIndex={-1}
+            onClick={() => setMenu(null)}
           />
         )}
         <aside
           id="workspace-navigation"
           className={cn(
             "sidebar",
-            compact && "sidebar-compact",
-            menu && "sidebar-open",
+            !erpPage && compact && "sidebar-compact",
+            orbitMenu && "sidebar-open",
           )}
-          role={menu ? "dialog" : undefined}
-          aria-modal={menu || undefined}
-          aria-label={menu ? "Workspace navigation" : undefined}
+          role={orbitMenu ? "dialog" : undefined}
+          aria-modal={orbitMenu || undefined}
+          aria-label={
+            orbitMenu ? (erpPage ? orbitSwitchLabel : "Workspace navigation") : undefined
+          }
           // A link to a section of the page that is already open changes only
           // the search, which the pathname effect does not see: close the
           // drawer on any link click inside it.
           onClick={(event) => {
-            if ((event.target as Element).closest("a[href]")) setMenu(false);
+            if ((event.target as Element).closest("a[href]")) setMenu(null);
           }}
         >
           <div className="brand-row">
@@ -1382,11 +1417,11 @@ function OrbitSession({
               {compact ? <PanelLeftOpen /> : <PanelLeftClose />}
             </Button>
             <Button
-              className="mobile-only"
+              className={erpPage ? "erp-close-orbit" : "mobile-only"}
               size="icon"
               variant="ghost"
               aria-label={t("close")}
-              onClick={() => setMenu(false)}
+              onClick={() => setMenu(null)}
             >
               <X />
             </Button>
@@ -1431,16 +1466,14 @@ function OrbitSession({
           <ErpSidebarNav
             groups={navGroups}
             activeKey={activeEntry}
-            activeGroupId={
-              erpPage ? erpAreaId : activeEntry ? businessAreaOf(route) : undefined
-            }
+            activeGroupId={erpPage ? erpAreaId : activeEntry ? businessAreaOf(route) : undefined}
             navigationKey={pathname}
             scope={{
               userId: me.user.id,
               workspaceId: project.workspaceId,
               projectId: project.id,
             }}
-            compact={compact}
+            compact={compact && !erpPage}
             hrefOf={(r) => navEntryHref(r, project.id)}
             badges={badges.counts}
             navCounts={navCounts}
@@ -1460,22 +1493,68 @@ function OrbitSession({
             {signoutButton}
           </div>
         </aside>
-        <div className="workspace" inert={menu || undefined}>
+        {erpPage && (
+          <ErpNavigation
+            open={erpMenu}
+            obscured={orbitMenu}
+            onClose={() => setMenu(null)}
+          />
+        )}
+        <div className="workspace" inert={Boolean(menu) || undefined}>
           <header className="topbar">
-            <div className="mobile-brand">
-              <Brand />
-            </div>
-            <Button
-              className="mobile-only"
-              variant="ghost"
-              size="icon"
-              aria-label={t("menu")}
-              aria-expanded={menu}
-              aria-controls="workspace-navigation"
-              onClick={(event) => openMenu(event.currentTarget)}
-            >
-              <Menu />
-            </Button>
+            {erpPage ? (
+              <div className="erp-topbar-start">
+                <Button
+                  className="erp-orbit-switch"
+                  variant="outline"
+                  size="sm"
+                  aria-label={orbitSwitchLabel}
+                  aria-haspopup="dialog"
+                  aria-expanded={orbitMenu}
+                  aria-controls="workspace-navigation"
+                  onClick={(event) => openMenu(event.currentTarget)}
+                >
+                  <Image
+                    src="/brand/logo-layer-stack-mark.svg"
+                    alt=""
+                    width={24}
+                    height={24}
+                  />
+                  <span>Orbit</span>
+                  <ChevronDown size={14} aria-hidden="true" />
+                </Button>
+                <Button
+                  id="erp-menu-toggle"
+                  className="erp-menu-toggle"
+                  variant="outline"
+                  size="sm"
+                  aria-haspopup="dialog"
+                  aria-expanded={erpMenu}
+                  aria-controls={erpNavigationId}
+                  onClick={(event) => openMenu(event.currentTarget, "erp")}
+                >
+                  <Menu size={16} aria-hidden="true" />
+                  {erpMenuLabel}
+                </Button>
+              </div>
+            ) : (
+              <>
+                <div className="mobile-brand">
+                  <Brand />
+                </div>
+                <Button
+                  className="mobile-only"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t("menu")}
+                  aria-expanded={orbitMenu}
+                  aria-controls="workspace-navigation"
+                  onClick={(event) => openMenu(event.currentTarget)}
+                >
+                  <Menu />
+                </Button>
+              </>
+            )}
             <nav className="breadcrumb" aria-label={locale === "de" ? "Brotkrumennavigation" : "Breadcrumb"}>
               {multipleOrganizations && organization && (
                 <>
@@ -1578,42 +1657,44 @@ function OrbitSession({
             </footer>
           </main>
         </div>
-        <nav
-          className="mobile-nav"
-          aria-label={
-            locale === "de" ? "Mobiler Arbeitsbereich" : "Mobile workspace"
-          }
-          inert={menu || undefined}
-        >
-          {mobileBar.map((n) => {
-            const Icon = n.nav!.icon;
-            const mobile = n.nav!.mobile!;
-            return (
-              <Link
-                key={n.key}
-                href={projectHref(project.id, n)}
-                aria-current={n.key === mobileCurrent ? "page" : undefined}
-              >
-                <Icon aria-hidden="true" />
-                <span>{mobile === true ? label(n) : mobile[locale]}</span>
-                <NavBadge
-                  count={badges.counts[n.key] ?? 0}
-                  urgent={badges.urgent.has(n.key)}
-                  locale={locale}
-                />
-              </Link>
-            );
-          })}
-          <button
-            type="button"
-            aria-expanded={menu}
-            aria-controls="workspace-navigation"
-            onClick={(event) => openMenu(event.currentTarget)}
+        {!erpPage && (
+          <nav
+            className="mobile-nav"
+            aria-label={
+              locale === "de" ? "Mobiler Arbeitsbereich" : "Mobile workspace"
+            }
+            inert={orbitMenu || undefined}
           >
-            <MoreHorizontal aria-hidden="true" />
-            <span>{t("more")}</span>
-          </button>
-        </nav>
+            {mobileBar.map((n) => {
+              const Icon = n.nav!.icon;
+              const mobile = n.nav!.mobile!;
+              return (
+                <Link
+                  key={n.key}
+                  href={projectHref(project.id, n)}
+                  aria-current={n.key === mobileCurrent ? "page" : undefined}
+                >
+                  <Icon aria-hidden="true" />
+                  <span>{mobile === true ? label(n) : mobile[locale]}</span>
+                  <NavBadge
+                    count={badges.counts[n.key] ?? 0}
+                    urgent={badges.urgent.has(n.key)}
+                    locale={locale}
+                  />
+                </Link>
+              );
+            })}
+            <button
+              type="button"
+              aria-expanded={orbitMenu}
+              aria-controls="workspace-navigation"
+              onClick={(event) => openMenu(event.currentTarget)}
+            >
+              <MoreHorizontal aria-hidden="true" />
+              <span>{t("more")}</span>
+            </button>
+          </nav>
+        )}
         {newProject && (
           <Modal title={t("newProject")} onClose={() => setNewProject(false)}>
             <DataForm

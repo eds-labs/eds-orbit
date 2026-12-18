@@ -385,8 +385,15 @@ test("requests dropshipping in Sales, releases the supplier order in Purchasing,
   });
 
   await page.goto(`/p/${projectId}/logistics`);
-  await page
-    .getByRole("navigation", { name: "ERP navigation" })
+  const erp = page.getByRole("navigation", {
+    name: "ERP navigation",
+    exact: true,
+  });
+  const shipping = erp.getByRole("button", { name: "Shipping", exact: true });
+  await expect(shipping).toBeVisible();
+  if ((await shipping.getAttribute("aria-expanded")) === "false")
+    await shipping.click();
+  await erp
     .getByRole("link", { name: "Supplier dispatch", exact: true })
     .click();
   const dispatchPanel = page

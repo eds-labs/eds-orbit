@@ -78,6 +78,33 @@ list opens the tree and the filter selectors stay accessible when it closes.
 A full record keeps its own section navigation. The [coverage and browser
 checks](orbit-erp-ap08-ux/evidence/AP08-UX.01.md) cover this change.
 
+## Single ERP sidebar (2026-12-18)
+
+The ERP shell exposes one tree with the dashboard, personal favorites and
+authorized areas. The header's Orbit switcher opens the project navigation.
+At 900 px and below, the ERP menu opens the tree in a focus-managed drawer
+over the list. The order list keeps its position and width when that drawer
+opens. The same disclosure gives keyboard access to the authorized routes,
+including existing canonical links and draft transition guards.
+
+Article categories and record sections remain available through their native
+working context. Sales list filters use their native controls within the
+sidebar on wide screens and within the list workspace from 1020 px down.
+This change covers the navigation portions of `UX-003` and `UX-006`.
+
+**Local regression.** On the isolated AP08 fixture, use
+`E2E_AP08_MODE=studio E2E_AP08_RETURNS=1 E2E_AP08_PROCUREMENT=1`,
+`E2E_SEED=.runtime/ap08/browser-user.json` and
+`PLAYWRIGHT_BASE_URL=http://localhost:4320` with
+`pnpm test:e2e ap08-sales-navigation.spec.ts`. Set
+`PLAYWRIGHT_BROWSER=webkit` to repeat in WebKit. The scenario covers 901 px and
+900 px, focus and drawer dismissal, document navigation, favorites, missing
+module access and a protected unsaved draft. All four scenarios passed in
+Chromium and WebKit. A separate local layout check exercised 320, 390, 760,
+761, 899, 900, 901, 1020, 1440 and 2560 px in both browsers. The favorites
+scenario passed in both engines. Chromium also passed the nine project
+navigation checks and three AP02 partner and supplier fulfillment scenarios.
+
 ## Deferred views
 
 - AP08 Sales and the applicable invoicing packages own the order, invoice, credit,
