@@ -7,7 +7,7 @@ Original status: local implementation/rehearsal only. **No production deployment
 ## Artifacts and order
 
 1. Orbit branch `codex/orbit-native-analytics`: AP01 independent capture/configuration, AP02 reporting/Studio, AP03 conversions/providers/MCP, AP04 history transfer/comparison/selection. Review the four AP documents, [validation](VALIDATION.md), [metrics](METRICS.md), [REST/product guide](../../ANALYTICS.md), [MCP guide](../../ANALYTICS_MCP.md) and [independent operations](../../../infra/analytics/OPERATIONS.md).
-2. FamilyPlan branch `codex/familyplan-orbit-analytics-pilot`, commit `3a5a0a06`, based on current origin/main `eba9a964451a7d0b8ca1c026b775a757bf3c65ae`: disabled-by-default web pilot with fresh additional consent, minimal fixed events, memory-only identities and Matomo regression coverage. Its `docs/analytics/ORBIT_PILOT.md` owns exact build variables, vendor checksum, scope and rollback.
+2. FamilyPlan branch `codex/familyplan-orbit-analytics-pilot`, commit `3a5a0a06`, based on current origin/main `eba9a964451a7d0b8ca1c026b775a757bf3c65ae`: disabled-by-default web pilot with fresh additional consent, minimal fixed events, memory-only identities and Matomo regression coverage. The [FamilyPlan pilot guide](https://github.com/eds-labs/FamilyPlan/blob/3a5a0a06/docs/analytics/ORBIT_PILOT.md) records exact build variables, vendor checksum, scope and rollback.
 3. Before release, reconcile concurrent upstream changes in isolated checkouts and rerun affected checks. These local commits do not imply a current merged main or production schema hash. Recompute the final Core schema/grant hash and obtain the existing deployment approval; do not bypass the PVE release guard.
 
 ## Deployment decision (not yet requested or executed)

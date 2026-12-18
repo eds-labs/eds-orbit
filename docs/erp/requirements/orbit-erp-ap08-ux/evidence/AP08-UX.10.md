@@ -86,10 +86,10 @@ disabled.
 
 `pnpm lint`, `pnpm typecheck`, `pnpm build`, the ERP requirements
 catalogue and the AP08 package validators passed.
-The framework validator reports the same two failures on the starting
-revision and this branch. The analytics release plan points to the
-missing `docs/analytics/ORBIT_PILOT.md`, and the framework validator
-flags the list entry at `infra/analytics/compose.yml:55`.
+At acceptance, the framework validator reported two findings on both the
+starting revision and this branch. It treated the external [FamilyPlan pilot
+guide](https://github.com/eds-labs/FamilyPlan/blob/3a5a0a06/docs/analytics/ORBIT_PILOT.md) as a missing Orbit file and flagged the flow-style
+health-check argument `-e` in `infra/analytics/compose.yml`.
 
 The picker stays inside the registered Sales editor. Studio view, field
 and layout identifiers keep their existing contract. The standard and
