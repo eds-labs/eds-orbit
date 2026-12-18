@@ -24,6 +24,8 @@ Alle wesentlichen Änderungen am Codex Project Framework werden in dieser Datei 
 
 ### Fixed
 
+- Show imported Search Console totals with explicit day coverage in the SEO dashboard, reuse one property check per request, and load the detailed search report near the viewport.
+
 - Count successful Knowledge negative controls correctly and verify current embeddings and paid receipts before index activation or rollback.
 
 - Open affected assignment runs directly from Marketing status warnings, explain retry availability, and exclude attempts superseded by a retry from the warning count.

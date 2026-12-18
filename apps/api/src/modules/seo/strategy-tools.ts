@@ -147,6 +147,7 @@ export const strategyReadTools = [
         scope,
         websiteId,
         Number(period),
+        { searchTotals: "observed" },
       );
       return { widgets: widgets.filter(({ id }) => id !== "provider-usage") };
     },

@@ -38,8 +38,29 @@ type DashboardMetric = {
   source: string;
   asOf: string | null;
   items?: { label: string; value: number | null }[];
+  coverage?: { importedDays: number; expectedDays: number };
+  emptyReason?: keyof typeof emptyReasons;
 };
 type DashboardMetrics = { widgets: DashboardMetric[] };
+
+const emptyReasons = {
+  rank_comparison_missing: {
+    de: "Für diesen Zeitraum fehlen vergleichbare Ranking-Messungen.",
+    en: "No comparable ranking measurements for this period.",
+  },
+  competitors_missing: {
+    de: "Für diese Website sind keine aktiven Wettbewerber hinterlegt.",
+    en: "This website has no active competitors.",
+  },
+  competitor_comparison_missing: {
+    de: "Für diesen Zeitraum fehlen vergleichbare Messungen der Wettbewerber.",
+    en: "No comparable competitor measurements for this period.",
+  },
+  conversion_counts_missing: {
+    de: "Die Quelle liefert keine vollständige Anzahl organischer Conversions.",
+    en: "The source does not provide a complete count of organic conversions.",
+  },
+} satisfies Record<string, Record<Locale, string>>;
 
 const sourceLabels: Readonly<Record<string, string>> = {
   "Orbit keyword opportunity score": "Orbit Keyword-Chancenbewertung",
@@ -202,10 +223,21 @@ function SeoWebsiteWidget({
             <p className="muted">{website.name}</p>
             {metric?.status === "limited" && <Badge>{t("limited")}</Badge>}
             {!metric || metric.status === "unavailable" ? (
-              <p>{t("none")}</p>
+              <p>
+                {metric?.emptyReason
+                  ? (emptyReasons[metric.emptyReason]?.[locale] ?? t("none"))
+                  : t("none")}
+              </p>
             ) : (
               <p className={styles.widgetMetric}>
                 {format(metric, metric.value)}
+              </p>
+            )}
+            {metric?.coverage && (
+              <p className="muted">
+                {locale === "de"
+                  ? `${metric.coverage.importedDays} von ${metric.coverage.expectedDays} Tagen importiert`
+                  : `${metric.coverage.importedDays} of ${metric.coverage.expectedDays} days imported`}
               </p>
             )}
             {metric && rows.length > 0 && (

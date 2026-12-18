@@ -20,7 +20,12 @@ import {
   strategyAnalyticsReadTools,
 } from "./strategy-analytics-tools.ts";
 
-const property = vi.hoisted(() => ({ active: true }));
+import { loadStrategyDashboard } from "./strategy-dashboard.ts";
+
+const property = vi.hoisted(() => ({
+  active: true,
+  list: vi.fn(),
+}));
 vi.mock("./providers.ts", async (original) => {
   const real = await original<typeof import("./providers.ts")>();
   return {
@@ -28,15 +33,17 @@ vi.mock("./providers.ts", async (original) => {
     requireSeoProvider(id: string) {
       return {
         ...real.requireSeoProvider(id),
-        preparePropertyListing: async () => async () =>
-          property.active
+        preparePropertyListing: async () => async () => {
+          property.list();
+          return property.active
             ? [
                 {
                   externalId: "sc-domain:outcome.example.org",
                   label: "Fixture property",
                 },
               ]
-            : [],
+            : [];
+        },
         preparePerformance: async () =>
           Object.assign(
             async () => {
@@ -438,6 +445,60 @@ describe.skipIf(!process.env.TEST_DATABASE_URL || !process.env.REDIS_URL)(
       expect(
         await independent.run((tx) => tx.seoConversionGoalMapping.count()),
       ).toBe(0);
+    });
+
+    it("shows imported GSC totals with coverage after a single property check", async () => {
+      const at = new Date("2026-04-04T20:00:00Z");
+      const dashboard = async (searchTotals: "complete" | "observed") => {
+        const { widgets } = await loadStrategyDashboard(
+          membership.viewer,
+          websiteId,
+          7,
+          { at, searchTotals },
+        );
+        return widgets.find(({ id }) => id === "organic-performance");
+      };
+
+      property.list.mockClear();
+      expect(await dashboard("observed")).toMatchObject({
+        value: 17,
+        status: "limited",
+        asOf: endDate,
+        coverage: { importedDays: 2, expectedDays: 7 },
+        items: [{ label: "Impressions", value: 170 }],
+      });
+      expect(property.list).toHaveBeenCalledTimes(1);
+
+      expect(await dashboard("complete")).toMatchObject({
+        value: null,
+        status: "unavailable",
+      });
+
+      property.active = false;
+      try {
+        expect(await dashboard("observed")).toMatchObject({
+          value: null,
+          status: "unavailable",
+          items: [],
+        });
+      } finally {
+        property.active = true;
+      }
+    });
+
+    it("keeps an empty import window unavailable", async () => {
+      const { widgets } = await loadStrategyDashboard(
+        membership.viewer,
+        websiteId,
+        7,
+        { at: new Date("2026-04-12T20:00:00Z"), searchTotals: "observed" },
+      );
+      expect(
+        widgets.find(({ id }) => id === "organic-performance"),
+      ).toMatchObject({
+        value: null,
+        status: "unavailable",
+      });
     });
 
     it("retains measurement separation when the other source loses access", async () => {
