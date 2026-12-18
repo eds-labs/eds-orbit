@@ -1,3 +1,13 @@
+## AP08-UX.19 stable Sales order draft references (local)
+
+Order drafts receive a persistent project and UTC-year reference on the
+first successful save. Orders, full and Quick views, work tabs, published
+Studio layouts and customer history share that display reference. Search
+resolves both draft references. Release and direct sale booking display the
+official order reference. The additive migration backfills existing drafts.
+See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.19.md)
+for RLS, compatibility and browser verification.
+
 ## AP08-UX.18 compact Sales draft workspaces (local)
 
 Full standard Order and Offer drafts put the heading, common conditions,

@@ -12793,7 +12793,8 @@
         "docs/erp/requirements/navigation-dashboard-favorites.md#local-verification",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ux-003",
         "docs/plans/ORBIT_STUDIO_04.md#implementation-and-local-acceptance",
-        "docs/erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.17.md"
+        "docs/erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.17.md",
+        "docs/erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.19.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -12804,9 +12805,10 @@
         "Gap or follow-up — Persist explicit named filters/views per user/list with safe schema evolution and independent sharing decisions.",
         "Audit dependencies — UX-001, CF-021",
         "AP Studio 04 adds named personal views, personal defaults and registered filters on the reference tables. Role-level sharing follows a separate package.",
-        "AP08-UX.17 places native Orders filters above the table in both favorite states. Local acceptance covers combined filters, saved views, role gates and phone input."
+        "AP08-UX.17 places native Orders filters above the table in both favorite states. Local acceptance covers combined filters, saved views, role gates and phone input.",
+        "AP08-UX.19 verifies that Orders and customer history locate the same draft by the short reference or the legacy key, including after release."
       ],
-      "lastReviewedAt": "2026-12-18T11:57:07+01:00"
+      "lastReviewedAt": "2026-12-18T13:12:26+01:00"
     },
     {
       "requirementId": "UX-004",
@@ -12840,7 +12842,8 @@
         "docs/plans/ORBIT_STUDIO_05.md",
         "apps/web/tests/orbit-studio-quick.spec.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ux-005",
-        "docs/erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.17.md"
+        "docs/erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.17.md",
+        "docs/erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.19.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -12849,9 +12852,10 @@
         "Observed — Inventory mounts RecordTabs inside the lower resizable pane. Master-data and categories share a versioned save with the full article.",
         "Gap or follow-up — Use the primitive in other ERP lists with their own categories of data, write paths and error handling.",
         "Audit dependencies — UX-006, UX-018, UX-019",
-        "AP08-UX.17 verifies the Sales order Quick pane and restoration of selected row, scroll, filter and sort after returning from the record."
+        "AP08-UX.17 verifies the Sales order Quick pane and restoration of selected row, scroll, filter and sort after returning from the record.",
+        "AP08-UX.19 verifies the same draft reference in the Orders list, the Quick editor and the minimized Quick pane."
       ],
-      "lastReviewedAt": "2026-12-18T11:57:07+01:00"
+      "lastReviewedAt": "2026-12-18T13:12:26+01:00"
     },
     {
       "requirementId": "UX-006",
@@ -12870,7 +12874,8 @@
         "docs/erp/requirements/navigation-dashboard-favorites.md#local-verification",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ux-006",
         "docs/erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.17.md",
-        "docs/erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.18.md"
+        "docs/erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.18.md",
+        "docs/erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.19.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -12883,9 +12888,10 @@
         "Gap or follow-up — Finish domain sections as their owner APIs land and roll the navigation/edit data pattern out to intended record types.",
         "Audit dependencies — UX-004, UX-005, CF-018",
         "AP08-UX.17 verifies optional collapsed context on standard full Order and Offer editors and working published Studio section navigation.",
-        "AP08-UX.18 verifies the single compact heading and the restored scroll and focus when closing conditions in standard full Sales drafts. Quick and published Studio navigation remain available."
+        "AP08-UX.18 verifies the single compact heading and the restored scroll and focus when closing conditions in standard full Sales drafts. Quick and published Studio navigation remain available.",
+        "AP08-UX.19 verifies the draft reference in full and Quick, Work-Tabs and published Studio layouts. Technical details remain available through the native actions."
       ],
-      "lastReviewedAt": "2026-12-18T12:48:55+01:00"
+      "lastReviewedAt": "2026-12-18T13:12:26+01:00"
     },
     {
       "requirementId": "UX-007",
@@ -13601,7 +13607,8 @@
         "apps/web/tests/ap08-order-record.spec.ts",
         "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.03.md#acceptance",
         "apps/api/tests/orbit-studio-tables.integration.test.ts",
-        "apps/web/tests/ap08-order-preferences.spec.ts"
+        "apps/web/tests/ap08-order-preferences.spec.ts",
+        "docs/erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.19.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -13610,9 +13617,10 @@
         "AP08-UX.02 covers operational order values, fulfillment, scoped Inventory and Logistics indicators, work groups, selection, return context and Studio compatibility. Existing layer evaluations are retained.",
         "AP08-UX.01 verifies the Sales navigation slice with native list filters, scoped favorites, Studio publication and fallback. Existing layer evaluations are retained.",
         "AP08.01 verifies the scoped, server-paginated order list. AP08.02 verifies the native quick pane and full record with separate Studio layouts. AP08.03 verifies personal preferences, work-group facets and all three Orders profiles in the same local workspace.",
-        "The requirement adds no independent database deliverable. The list and record read existing Sales and Finance data. The list also uses authorized Inventory and Logistics projections. Presentation settings use existing Studio persistence."
+        "The requirement adds no independent database deliverable. The list and record read existing Sales and Finance data. The list also uses authorized Inventory and Logistics projections. Presentation settings use existing Studio persistence.",
+        "AP08-UX.19 verifies the scoped short reference in the Orders list, Quick and full record. The existing column and search bindings work in native and published layouts."
       ],
-      "lastReviewedAt": "2026-12-16T18:51:33+01:00"
+      "lastReviewedAt": "2026-12-18T13:12:26+01:00"
     },
     {
       "requirementId": "SAL-002",
@@ -13628,16 +13636,18 @@
         "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.04.md#acceptance",
         "packages/db/prisma/migrations/202612110001_sales_order_drafts/migration.sql",
         "apps/api/tests/sales-order-drafts.integration.test.ts",
-        "apps/web/tests/ap08-order-draft.spec.ts"
+        "apps/web/tests/ap08-order-draft.spec.ts",
+        "docs/erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.19.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "AP08-UX.04 verifies the compact native positions editor in order and offer drafts, including exact amounts, saved lines, conflicts and Studio publications. The broader requirement retains its existing layer status.",
         "AP08.04 delivers and locally verifies scoped native order drafts without an offer, isolated migration, versioned updates and native Studio Create/Edit. Existing issued and offered Sales records remain on their original read paths.",
-        "The status covers part of SAL-002. Shared position editing and the broader context-transition workflows are owned by later AP08 tasks."
+        "The status covers part of SAL-002. Shared position editing and the broader context-transition workflows are owned by later AP08 tasks.",
+        "AP08-UX.19 adds transactional first-save and upgrade references with version, link and snapshot compatibility. Local acceptance covers retries, parallel writes, separate projects and Direct Sale drafts."
       ],
-      "lastReviewedAt": "2026-12-16T20:30:40+01:00"
+      "lastReviewedAt": "2026-12-18T13:12:26+01:00"
     },
     {
       "requirementId": "SAL-003",
@@ -13656,16 +13666,20 @@
     {
       "requirementId": "SAL-004",
       "status": {
-        "database": "not_reviewed",
-        "backend": "not_reviewed",
-        "frontend": "not_reviewed",
-        "tests": "not_reviewed"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
-      "evidence": [],
+      "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.19.md"
+      ],
       "relatedIssues": [],
       "relatedPullRequests": [],
-      "notes": [],
-      "lastReviewedAt": null
+      "notes": [
+        "AP08-UX.19 verifies the reference transition during explicit release, including confirmation PDF and preserved draft lookup aliases. This covers the reference and release slice; later revisions and partial cancellation are outside this review."
+      ],
+      "lastReviewedAt": "2026-12-18T13:12:26+01:00"
     },
     {
       "requirementId": "SAL-005",

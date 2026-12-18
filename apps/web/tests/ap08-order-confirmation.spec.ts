@@ -242,9 +242,10 @@ test("releases a saved order, issues its immutable PDF, and reserves it only on 
     ],
     totals: { net: "150.00", tax: "28.50", gross: "178.50" },
   });
+  await expect(issue).toBeHidden();
   await page
-    .getByRole("region", { name: "Order quick view" })
-    .getByRole("link", { name: "Open order", exact: true })
+    .getByTestId("sales-orders-table")
+    .getByRole("link", { name: released.externalKey, exact: true })
     .click();
   await navigateDocuments(page);
   await expect(
