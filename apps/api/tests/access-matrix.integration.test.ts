@@ -127,6 +127,7 @@ const PUBLIC_ROUTES = [
   // OAuth authorization server metadata (RFC 8414), public by design.
   "GET /.well-known/oauth-authorization-server/api/auth",
   "GET /api/google-drive/callback",
+  "GET /api/health/agent-scheduler",
   "GET /api/health/postiz",
   "GET /api/health/ready",
   "GET /api/setup",

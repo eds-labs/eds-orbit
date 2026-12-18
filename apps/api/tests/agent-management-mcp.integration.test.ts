@@ -14,7 +14,9 @@ import { createSite } from "../src/modules/cms/sites/sites.ts";
 import { buildServer } from "../src/server.ts";
 import { data, entity } from "../src/shared.ts";
 import { readAgentDefinition } from "../src/platform/agents/definitions/store.ts";
-import { agentScheduleScheduler } from "../src/platform/agents/triggers/schedule.ts";
+import { agentScheduleScheduler, plannedScheduleSlots } from "../src/platform/agents/triggers/schedule.ts";
+import { agentView } from "../src/platform/agents/definitions/service.ts";
+import { visibleScheduleStatuses } from "../src/platform/agents/triggers/scheduling-status.ts";
 import { agentWorkJob } from "../src/platform/agents/work-orders/execute.ts";
 import { saveSpendPolicy } from "../src/platform/ai/spend-policy.ts";
 import { ORBIT_WORKSPACE_CLAIM } from "../src/platform/mcp-auth/plugins.ts";
@@ -61,6 +63,7 @@ const agentTools = [
   "agent_catalog",
   "agent_list",
   "agent_get",
+  "agent_schedule_get",
   "agent_draft_create",
   "agent_draft_update",
   "agent_lifecycle_propose",
@@ -607,6 +610,95 @@ describe.skipIf(!enabled)(
       await expect(decide(revoked.actionRequestId)).rejects.toMatchObject({
         code: "MCP_GRANT_ENDED",
       });
+      expect(await workOrders(agent.agentId)).toHaveLength(0);
+    });
+
+    it("exposes scheduling state and paged slot decisions only with current and historical authorization", async () => {
+      const agent = await draft("Scheduler history");
+      const draftDetail = await get(agent.agentId);
+      const scheduleDraft = await ok("agent_draft_update", {
+        agentId: agent.agentId,
+        expectedVersion: draftDetail.version,
+        config: {
+          ...draftDetail.draft,
+          triggers: [{ kind: "schedule", rhythm: "weekly", times: ["09:00"], days: [2, 6] }],
+        },
+        idempotencyKey: randomUUID(),
+      });
+      const proposal = await activation(scheduleDraft);
+      await decide(proposal.actionRequestId);
+
+      const first = "2026-12-15T08:00:00.000Z";
+      const second = "2026-12-19T08:00:00.000Z";
+      await run((tx) => tx.agentScheduleSlot.createMany({
+        data: [first, second].map((plannedAt, i) => ({
+          workspaceId: project.owner.workspaceId,
+          projectId: projectId(),
+          agentId: agent.agentId,
+          plannedAt: new Date(plannedAt),
+          observedAt: new Date(plannedAt),
+          timeZone: "Europe/Berlin",
+          activationVersion: 1,
+          state: i ? "blocked" : "missed",
+          reasonCode: i ? "AGENT_AUTOMATION_DISABLED" : "SCHEDULE_RECOVERY_EXPIRED",
+        })),
+      }));
+
+      // The independent read path exposes overdue and expired work without
+      // writing a replacement slot while the worker is unavailable.
+      const clockCheck = await run(async (tx) => {
+        const view = agentView(await readAgentDefinition(tx, project.owner, agent.agentId));
+        const activeAt = new Date(view.activation!.activatedAt);
+        const [due] = plannedScheduleSlots(view.active!, "Europe/Berlin",
+          activeAt, new Date(activeAt.valueOf() + 8 * 86_400_000));
+        const at = (lag: number) => new Date(due!.valueOf() + lag * 60_000);
+        const overdue = await visibleScheduleStatuses(tx, project.owner, [view], at(16));
+        const expired = await visibleScheduleStatuses(tx, project.owner, [view], at(121));
+        return [overdue.get(view.id)?.reasonCode, expired.get(view.id)?.reasonCode];
+      });
+      expect(clockCheck).toEqual(["AGENT_SCHEDULER_OVERDUE", "AGENT_SLOT_PAST_RECOVERY"]);
+
+      const toolInput = { agentId: agent.agentId, limit: 1 };
+      const path = `/api/projects/${projectId()}/agents/${agent.agentId}/scheduling`;
+      const firstPage = await ok("agent_schedule_get", toolInput);
+      expect(firstPage).toMatchObject({
+        schemaVersion: 1,
+        lifecycle: "active",
+        lastPlannedAt: second,
+        counts: { missed: 1, blocked: 1 },
+        operations: { outboxLast24h: { pending: 0, dispatched: 0 } },
+        items: [{ plannedAt: second, state: "blocked", workOrderId: null }],
+        nextCursor: second,
+      });
+      expect(await ok("agent_schedule_get", { ...toolInput, before: firstPage.nextCursor })).toMatchObject({
+        items: [{ plannedAt: first, state: "missed" }],
+        nextCursor: null,
+      });
+      const response = await driver.inject({ method: "GET", url: `${path}?limit=1` });
+      expect(response.statusCode, response.body).toBe(200);
+      expect(response.headers["cache-control"]).toBe("private, no-store");
+      expect(response.json()).toMatchObject({
+        lifecycle: "active",
+        items: [{ plannedAt: second, state: "blocked" }],
+        nextCursor: second,
+      });
+      expect((await driver.inject({ method: "GET", url: `${path}?limit=200` })).statusCode).toBe(400);
+      expect((await driver.inject({
+        method: "GET", url: `/api/projects/${other.owner.projectId}/agents/${agent.agentId}/scheduling`,
+      })).statusCode).toBe(404);
+
+      const restricted = await signedGrant(project.owner, { modules: ["knowledge"] });
+      await refused("agent_schedule_get", toolInput, restricted.token);
+      await refused("agent_schedule_get", { ...toolInput, projectId: other.owner.projectId });
+      process.env.ORBIT_AGENT_AUTOMATION = "false";
+      try {
+        expect(await ok("agent_schedule_get", toolInput)).toMatchObject({
+          lifecycle: "active",
+          scheduling: { state: "blocked", reasonCode: "AGENT_AUTOMATION_DISABLED" },
+        });
+      } finally {
+        process.env.ORBIT_AGENT_AUTOMATION = "true";
+      }
       expect(await workOrders(agent.agentId)).toHaveLength(0);
     });
 

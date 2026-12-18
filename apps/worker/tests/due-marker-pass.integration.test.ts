@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
 import { randomUUID } from "node:crypto";
 import {
+  afterCommit,
   createClient,
   scoped,
   type PrismaClient,
@@ -8,6 +9,7 @@ import {
 } from "../../../packages/db/src/index.ts";
 import type { Scope } from "../../../packages/schemas/src/index.ts";
 import { create, update } from "../../api/src/shared.ts";
+import { combineSchedulers } from "../../api/src/platform/jobs/scheduler-contributions.ts";
 import {
   claimProject,
   deferAfterFailure,
@@ -127,4 +129,63 @@ describe.skipIf(!enabled)("Work-due marker across one pump pass", () => {
     await deferAfterFailure(auth, scope.projectId, retryAt, claimed);
     expect(await marker()).toBe(retryAt.valueOf());
   });
+  it("wakes the marker for entitlement writes and timestamps actual project resumes", async () => {
+    await auth.project.update({ where: { id: scope.projectId }, data: { workDueAt: later() } });
+    await auth.organizationEntitlement.create({
+      data: { workspaceId: scope.workspaceId, revision: 1, evidence: {} },
+    });
+    expect(await marker()).toBeLessThanOrEqual(Date.now());
+    await auth.project.update({ where: { id: scope.projectId }, data: { paused: true, workDueAt: later() } });
+    const resume = await auth.project.update({ where: { id: scope.projectId }, data: { paused: false } });
+    expect(resume.scheduleResumedAt?.valueOf()).toBeLessThanOrEqual(Date.now());
+    expect(await marker()).toBeLessThanOrEqual(Date.now());
+    await auth.project.update({ where: { id: scope.projectId }, data: { workDueAt: later() } });
+    await auth.organizationEntitlement.update({
+      where: { workspaceId: scope.workspaceId }, data: { revokedAt: new Date() },
+    });
+    expect(await marker()).toBeLessThanOrEqual(Date.now());
+  });
+
+  it("rolls back a broken contributor write and commit hook, then runs its healthy neighbor", async () => {
+    const reported: string[] = [];
+    let abandonedHook = false;
+    const at = new Date();
+    const runAt = new Date(at.valueOf() + 1_000);
+    const scheduler = combineSchedulers([
+      ["unhealthy", {
+        async sweep(tx) {
+          await create(tx, scope, "missions", { title: "Discarded" });
+          afterCommit(tx, () => { abandonedHook = true; });
+          await tx.$queryRaw`SELECT 1 / 0`;
+          return { queued: 55 };
+        },
+        async nextDueAt(tx) {
+          await tx.$queryRaw`SELECT 1 / 0`;
+          return null;
+        },
+      }],
+      ["healthy", {
+        async sweep(tx) {
+          await create(tx, scope, "missions", { title: "Retained" });
+          return { queued: 1 };
+        },
+        async nextDueAt() { return runAt; },
+      }],
+    ]);
+    const result = await run(async (tx) => {
+      const report = (name: string) => { reported.push(name); };
+      const sweep = await scheduler.sweep(tx, scope, at, report);
+      const due = await scheduler.nextDueAt(tx, scope, at, report);
+      const rows = await tx.entity.findMany({
+        where: { projectId: scope.projectId, kind: "missions", OR: ["Discarded", "Retained"].map((title) => ({ data: { path: ["title"], equals: title } })) },
+      });
+      return { sweep, due, rows };
+    });
+    expect(result.sweep.queued).toBe(1);
+    expect(result.due).toEqual(runAt);
+    expect(result.rows).toHaveLength(1);
+    expect(reported).toEqual(["unhealthy", "unhealthy"]);
+    expect(abandonedHook).toBe(false);
+  });
+
 });

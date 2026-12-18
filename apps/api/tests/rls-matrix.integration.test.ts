@@ -67,6 +67,8 @@ const PROJECT_TABLES = [
   "AgentSpan",
   // Agent work orders (ADR 0021).
   "AgentWorkOrder",
+  "AgentScheduleSlot",
+  "AgentScheduleCursor",
   "AuditEvent",
   "BudgetReservation",
   "ChunkEmbedding",
@@ -960,6 +962,16 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
           status: "queued",
           ceilingMicros: 1n,
         },
+      });
+      const agent = await tx.entity.create({
+        data: { workspaceId: s.workspaceId, projectId: s.projectId, kind: "agent_definitions", data: {} },
+      });
+      const scheduled = { workspaceId: s.workspaceId, projectId: s.projectId, agentId: agent.id, activationVersion: 1 };
+      await tx.agentScheduleCursor.create({
+        data: { ...scheduled, evaluatedThrough: new Date(), lastSuccessfulSweepAt: new Date() },
+      });
+      await tx.agentScheduleSlot.create({
+        data: { ...scheduled, plannedAt: new Date(), observedAt: new Date(), timeZone: "UTC", state: "queued", workOrderId: rootOrder.id },
       });
       await tx.projectCompanyData.create({
         data: {
@@ -3208,6 +3220,16 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         [randomUUID(), b.workspaceId, b.projectId],
       ],
       [
+        "AgentScheduleSlot",
+        `INSERT INTO "AgentScheduleSlot" ("workspaceId", "projectId", "agentId", "plannedAt", "timeZone", "activationVersion", state, "observedAt") VALUES ($1::uuid, $2::uuid, $3::uuid, now(), 'UTC', 1, 'missed', now())`,
+        [b.workspaceId, b.projectId, bEntityId],
+      ],
+      [
+        "AgentScheduleCursor",
+        `INSERT INTO "AgentScheduleCursor" ("workspaceId", "projectId", "agentId", "activationVersion", "evaluatedThrough") VALUES ($1::uuid, $2::uuid, $3::uuid, 1, now())`,
+        [b.workspaceId, b.projectId, bEntityId],
+      ],
+      [
         "ChatConversation",
         `INSERT INTO "ChatConversation" (id, "workspaceId", "projectId", "userId", "updatedAt") VALUES ($1::uuid, $2::uuid, $3::uuid, $4, now())`,
         [randomUUID(), b.workspaceId, b.projectId, a.userId],
@@ -3543,6 +3565,7 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         t.startsWith("Social") ||
         t.startsWith("Cms") ||
         /^Ad[A-Z]/.test(t) ||
+        t.startsWith("AgentSchedule") ||
         t === "AgentWorkOrder" ||
         t === "ProjectCompanyData",
     ))

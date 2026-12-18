@@ -1,3 +1,9 @@
+## Configured agent scheduler recovery (2026-12-17, local)
+
+Configured agents have a durable, project-scoped slot decision and bounded recovery policy on the existing worker pump. The active configuration, activation and resume boundaries, current sponsor authority and spend gates determine whether a slot may have a work order. Orbit displays scheduling readiness and decision history in the agent workspace and read-only API/MCP. The API can report overdue work independently of the worker. CMS recovery preserves the planned timestamp and enforces the editorial lead time on publication proposals.
+
+The [incident and rollout runbook](deployment/AGENT_SCHEDULER_RECOVERY.md) records the verified automation flag block for the FamilyPlan slot on 15 December, along with isolated acceptance and production approval requirements. The [agent platform reference](AGENT_PLATFORM.md#scheduling-status-and-recovery) describes the policies and slot states.
+
 ## Native Analytics production activation (2026-12-16)
 
 AP01–AP04 are deployed on the current Hostinger infrastructure. The FamilyPlan project module and consent-required native site are active alongside Matomo. Real Chromium/WebKit checks and scoped native reports confirm capture, goals and withdrawal; queues/quarantine are empty. No primary-provider switch; seven complete comparison days remain pending. [Production release](plans/orbit-analytics/PRODUCTION_RELEASE.md), [independent infrastructure](plans/orbit-analytics/PRODUCTION_INFRA.md). Earlier local entries below are historical.

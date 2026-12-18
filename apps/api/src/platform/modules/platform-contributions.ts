@@ -84,10 +84,9 @@ import {
   TEST_PING,
   testPingTrigger,
 } from "../agents/triggers/events.ts";
-import {
-  agentScheduleScheduler,
-  combineSchedulers,
-} from "../agents/triggers/schedule.ts";
+import { agentScheduleScheduler } from "../agents/triggers/schedule.ts";
+import { scheduleNotices } from "../agents/triggers/schedule-notices.ts";
+import { combineSchedulers } from "../jobs/scheduler-contributions.ts";
 
 /** What the platform itself registers beside the modules (WP1.6). */
 export const platformContributions: ModuleContributions = {
@@ -107,6 +106,10 @@ export const platformContributions: ModuleContributions = {
   userNotifications: {
     agent_work_failed: {
       label: { en: "Agent run failed", de: "Agenten-Ausführung fehlgeschlagen" },
+      emailDefault: false,
+    },
+    agent_schedule_status: {
+      label: { en: "Agent schedule status", de: "Status geplanter Agentenläufe" },
       emailDefault: false,
     },
     // Written by the platform's signals only (ADR 0023).
@@ -137,11 +140,11 @@ export const platformContributions: ModuleContributions = {
   configurationSections: { project: projectSection },
   // Knowledge source syncs and agent schedule triggers (ADR 0021).
   // Digests and briefings in personal spaces (ADR 0023).
-  scheduler: combineSchedulers(
-    sourceSyncScheduler,
-    agentScheduleScheduler,
-    proactiveScheduler,
-  ),
+  scheduler: combineSchedulers([
+    ["source-sync", sourceSyncScheduler],
+    ["agent-schedule", agentScheduleScheduler],
+    ["proactive", proactiveScheduler],
+  ]),
   // The bot's `/pause` confirmation; modules add their own buttons.
   telegram: { callbacks: { pause: pauseCallback } },
   // The bot's webhook through the platform's hooks route as well (WP4.2).
@@ -173,6 +176,7 @@ export const platformContributions: ModuleContributions = {
     personalSpaceCleanup,
     // Periodic signal detectors, hourly (ADR 0023, T4-2).
     signalsPeriodic,
+    scheduleNotices,
   ],
   // Object links publish their changes (ADR 0016).
   // Handoff targets report progress through one event (ADR 0017).

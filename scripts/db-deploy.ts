@@ -196,6 +196,8 @@ try {
     // Agent work orders (ADR 0021); deleted by retention and with their
     // project.
     "AgentWorkOrder",
+    "AgentScheduleSlot",
+    "AgentScheduleCursor",
     // Platform files (WP4.6) and their content with the database backend.
     "File",
     "FileBlob",

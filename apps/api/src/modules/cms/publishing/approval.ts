@@ -11,6 +11,7 @@ import {
 } from "../../../platform/governance/action-requests.ts";
 import { can } from "../../../platform/tenancy/permissions.ts";
 import { apiKeyCreator } from "../../../platform/api-keys/keys.ts";
+import { NORMAL_TICK_MS } from "../../../platform/agents/triggers/schedule-policy.ts";
 import { audit, data } from "../../../shared.ts";
 import { findEntry, lockEntry, notFound, refused, requireVersion, UUID_RE, versionInput } from "../entries/common.ts";
 import { getEntry, sitesOf } from "../entries/entries.ts";
@@ -64,6 +65,7 @@ const publishPayload = z
     schedule: z
       .object({ mode: z.enum(["now", "at"]), at: z.string().nullable(), local: z.string().nullable(), timeZone: z.string() })
       .strict(),
+    recoveredAgent: z.literal(true).optional(),
     ...decision,
   })
   .strict();
@@ -119,7 +121,9 @@ async function checkPublish(tx: DbTx, scope: Scope, payload: PublishPayload) {
   if (!(await sameSites(tx, scope, entry.id, payload.siteIds))) throw stale("sites");
   if (payload.schedule.mode === "at") {
     const { settings } = await readCmsSettings(tx, scope);
-    if (Date.parse(payload.schedule.at!) < Date.now() - settings.lateWindowHours * 3_600_000)
+    const scheduledAt = Date.parse(payload.schedule.at!);
+    const now = Date.now();
+    if ((payload.recoveredAgent && scheduledAt <= now) || scheduledAt < now - settings.lateWindowHours * 3_600_000)
       throw refused("CMS_SCHEDULE_PASSED", 409);
   }
   await requirePreflight(tx, scope, entry, revision, payload.siteIds);
@@ -307,6 +311,23 @@ async function rulesFor(tx: DbTx, scope: Scope, by: RequestedBy) {
   return { settings, rules, direct: by.kind === "user" && by.userId === scope.userId && allowedBy(scope, rules) };
 }
 
+const RECOVERY_EDITORIAL_LEAD_MS = 48 * 60 * 60_000;
+
+/** Recovered CMS work can request a new future slot for human review.
+ * The schedule and timing come from the durable order, never tool arguments. */
+async function isRecoveredAgentOrder(tx: DbTx, scope: Scope, by: RequestedBy) {
+  if (by.kind !== "agent" || !by.workOrderId) return false;
+  const order = await tx.agentWorkOrder.findFirst({
+    where: { workspaceId: scope.workspaceId, projectId: scope.projectId, id: by.workOrderId, origin: "schedule", target: "agent" },
+    select: { originRef: true, input: true, createdAt: true, startedAt: true },
+  });
+  if (!order) return false;
+  const planned = Date.parse(order.originRef ?? "");
+  const started = (order.startedAt ?? order.createdAt).getTime();
+  const input = order.input as { schedule?: { recovered?: boolean } } | null;
+  return input?.schedule?.recovered === true || !Number.isFinite(planned) || started - planned >= NORMAL_TICK_MS;
+}
+
 /**
  * Publishes, updates or schedules an entry: a member who may decide does it
  * directly; anyone else asks. Without `revisionId` the current draft becomes
@@ -323,7 +344,11 @@ export async function requestPublication(tx: DbTx, scope: Scope, entryId: string
   const revision = await tx.cmsRevision.findFirst({ where: { id: revisionId, projectId: scope.projectId, entryId: entry.id } });
   if (!revision) throw notFound("CMS_REVISION_NOT_FOUND");
   const { settings, rules, direct } = await rulesFor(tx, scope, by);
-  const schedule: Schedule = resolveSchedule(input, await scheduleZone(tx, scope, settings));
+  const now = new Date();
+  const schedule = resolveSchedule(input, await scheduleZone(tx, scope, settings), now);
+  const recoveredAgent = await isRecoveredAgentOrder(tx, scope, by);
+  if (recoveredAgent && (!schedule.at || schedule.at.getTime() < now.getTime() + RECOVERY_EDITORIAL_LEAD_MS))
+    throw refused("CMS_RECOVERY_LEAD_TIME_REQUIRED", 409);
   if (revision.id === entry.publishedRevisionId) throw refused("CMS_REVISION_ALREADY_LIVE", 409);
   const siteIds = (await sitesOf(tx, scope, entry.id)).sort();
   await requirePreflight(tx, scope, entry, revision, siteIds);
@@ -344,6 +369,7 @@ export async function requestPublication(tx: DbTx, scope: Scope, entryId: string
       local: schedule.local,
       timeZone: schedule.timeZone,
     },
+    ...(recoveredAgent ? { recoveredAgent: true } : {}),
     ...rules,
   };
   if (direct) {

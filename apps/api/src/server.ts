@@ -77,6 +77,7 @@ import { pauseProject } from "./platform/governance/pause.ts";
 import { exportProjectForRecovery } from "./platform/governance/export.ts";
 import { closeRealtime, realtimeEnabled } from "./platform/realtime/fanout.ts";
 import { serveEventStream } from "./platform/realtime/sse.ts";
+import { agentSchedulerHealth } from "./platform/jobs/runtime-health.ts";
 import {
   runtimeHealth,
   closeRuntime,
@@ -616,6 +617,12 @@ export async function buildServer(
     const ready = database === "ok" && worker === "ready";
     reply.status(ready ? 200 : 503);
     return { status: ready ? "ok" : "degraded", database, worker };
+  });
+  // Independent from the scheduling worker; exposes installation state only.
+  app.get("/api/health/agent-scheduler", { logLevel: "warn" }, async (_req, reply) => {
+    const status = await agentSchedulerHealth();
+    reply.status(status === "degraded" || status === "unknown" ? 503 : 200);
+    return { status };
   });
   // Public Postiz delivery state for external monitors: 503 only when the worker saw overdue queued posts.
   app.get("/api/health/postiz", { logLevel: "warn" }, async (_req, reply) => {

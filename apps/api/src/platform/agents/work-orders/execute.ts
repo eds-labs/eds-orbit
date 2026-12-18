@@ -22,6 +22,9 @@ import { actorScope } from "../../tenancy/member-scope.ts";
 import { registeredTools } from "../../modules/contributions.ts";
 import { exhaustAgentBudget } from "../definitions/service.ts";
 import { readAgentDefinition } from "../definitions/store.ts";
+import { assertScheduleAuthority, staticScheduleBlocker } from "../triggers/schedule-guards.ts";
+import { effectiveScheduleRecovery, NORMAL_TICK_MS } from "../triggers/schedule-policy.ts";
+import { agentMonthSpend } from "./spend.ts";
 import { templateInstructions } from "../definitions/templates.ts";
 import type { AgentPrincipal } from "../principal.ts";
 import { runStructured, type StructuredRunStep } from "../structured-run.ts";
@@ -52,19 +55,7 @@ const AGENT_INSTRUCTIONS =
 
 type WorkOrderRow = NonNullable<Awaited<ReturnType<DbTx["agentWorkOrder"]["findFirst"]>>>;
 
-const monthStart = (now: Date) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-
-/** The agent's spend this month: settled amounts, reserved amounts otherwise. */
-export async function agentMonthSpend(tx: DbTx, scope: Pick<Scope, "projectId">, agentId: string, now = new Date()) {
-  const rows = await tx.budgetReservation.findMany({
-    where: { projectId: scope.projectId, agentId, createdAt: { gte: monthStart(now) }, state: { not: "released" } },
-    select: { state: true, amountMicros: true, settledMicros: true },
-  });
-  return rows.reduce(
-    (sum, r) => sum + Number(r.state === "settled" ? r.settledMicros : r.amountMicros),
-    0,
-  );
-}
+export { agentMonthSpend } from "./spend.ts";
 
 /** The work order's own spend so far (its reservations by call key). */
 async function workOrderSpend(tx: DbTx, scope: Pick<Scope, "projectId">, id: string) {
@@ -96,14 +87,34 @@ async function transmitted(tx: DbTx, scope: Pick<Scope, "projectId">, id: string
  * and the work order was not canceled: checked at claim, before every model
  * call and before every tool call.
  */
-async function assertCurrent(tx: DbTx, scope: Scope, row: WorkOrderRow) {
+async function assertCurrent(tx: DbTx, scope: Scope, row: WorkOrderRow, now = new Date()) {
   const fresh = await tx.agentWorkOrder.findFirst({ where: { id: row.id, projectId: scope.projectId } });
   if (!fresh || fresh.status === "canceled") throw new DomainError("AGENT_CANCELED", 409);
   const { definition } = await readAgentDefinition(tx, scope, row.agentId!);
-  if (definition.status !== "active") throw new DomainError("AGENT_NOT_ACTIVE", 409);
-  if (definition.activation?.version !== row.agentVersion)
+  const { status, active, activation } = definition;
+  if (status !== "active" || !active || !activation) throw new DomainError("AGENT_NOT_ACTIVE", 409);
+  if (activation.version !== row.agentVersion || activation.configHash !== row.configHash)
     throw new DomainError("AGENT_VERSION_CHANGED", 409);
-  return definition;
+  if (row.origin === "schedule") {
+    const blocker = staticScheduleBlocker(await entitlementsFor(scope.workspaceId));
+    if (blocker) throw new DomainError(blocker, 403);
+    const project = await tx.project.findUniqueOrThrow({
+      where: { id: scope.projectId },
+      select: { paused: true, scheduleResumedAt: true },
+    });
+    if (project.paused) throw new DomainError("PROJECT_PAUSED", 409);
+    const plannedAt = Date.parse(row.originRef ?? "");
+    const earliest = Math.max(
+      Date.parse(activation.scheduledSince ?? activation.activatedAt),
+      project.scheduleResumedAt?.getTime() ?? 0,
+    );
+    if (!Number.isFinite(plannedAt) || plannedAt < earliest || plannedAt > now.getTime())
+      throw new DomainError("AGENT_SCHEDULE_WINDOW_ENDED", 409);
+    const startedAt = fresh.startedAt ?? now;
+    if (startedAt.getTime() > plannedAt + effectiveScheduleRecovery(active).maxAgeMs)
+      throw new DomainError("SCHEDULE_RECOVERY_EXPIRED", 409);
+  }
+  return { active, activation };
 }
 
 type Claim =
@@ -118,23 +129,27 @@ async function claim(tx: DbTx, scope: Scope, id: string, now: Date): Promise<Cla
   if (!row) throw new DomainError("NOT_FOUND", 404);
   if (row.status !== "queued") return { kind: "done" };
   if (!agentPlatformEnabled()) return { kind: "ended", status: "blocked", code: "AGENT_PLATFORM_DISABLED" };
+  let config;
   try {
-    await assertCurrent(tx, scope, row);
+    const { active, activation } = await assertCurrent(tx, scope, row, now);
+    config = active;
+    const entitlements = await entitlementsFor(scope.workspaceId);
+    if (row.origin === "schedule") {
+      await assertScheduleAuthority(tx, scope, { id: row.agentId!, config, activation }, entitlements, now);
+    } else if (row.origin === "event" && (!agentAutomationEnabled() || !entitled(entitlements, "agentsAutomation"))) {
+      return { kind: "ended", status: "blocked", code: "AGENT_ENTITLEMENT" };
+    }
   } catch (error) {
-    return { kind: "ended", status: "blocked", code: (error as DomainError).code ?? "AGENT_NOT_ACTIVE" };
+    if (!(error instanceof DomainError)) throw error;
+    return { kind: "ended", status: "blocked", code: error.code };
   }
-  const automatic = row.origin === "schedule" || row.origin === "event";
-  const entitlements = await entitlementsFor(scope.workspaceId);
-  if (automatic && (!agentAutomationEnabled() || !entitled(entitlements, "agentsAutomation")))
-    return { kind: "ended", status: "blocked", code: "AGENT_ENTITLEMENT" };
-  const { definition } = await readAgentDefinition(tx, scope, row.agentId!);
   const [agentRunning, projectRunning] = await Promise.all([
     tx.agentWorkOrder.count({ where: { projectId: scope.projectId, agentId: row.agentId, status: "running" } }),
     // Agent work only: MCP tasks folded into the table (target "assistant") run as chat.
     tx.agentWorkOrder.count({ where: { projectId: scope.projectId, target: "agent", status: "running" } }),
   ]);
   if (
-    agentRunning >= definition.active!.limits.maxConcurrent ||
+    agentRunning >= config.limits.maxConcurrent ||
     projectRunning >= agentWorkProjectConcurrency()
   ) {
     if (row.expiresAt && row.expiresAt.getTime() <= now.getTime())
@@ -295,6 +310,26 @@ function principalOf(row: WorkOrderRow): AgentPrincipal {
   };
 }
 
+const storedSchedule = z.object({
+  plannedAt: z.iso.datetime(),
+  timeZone: z.string(),
+  recovered: z.boolean(),
+});
+
+function executionSchedule(row: WorkOrderRow) {
+  if (row.origin !== "schedule" || !row.originRef || !row.startedAt) return undefined;
+  const input = row.input as { schedule?: unknown } | null;
+  const persisted = storedSchedule.safeParse(input?.schedule);
+  const plannedAt = row.originRef;
+  return {
+    plannedAt,
+    timeZone: persisted.success ? persisted.data.timeZone : null,
+    startedAt: row.startedAt.toISOString(),
+    recovered: (persisted.success && persisted.data.recovered) ||
+      row.startedAt.getTime() - Date.parse(plannedAt) > NORMAL_TICK_MS,
+  };
+}
+
 /** Runs one claimed work order (outside any transaction) and finishes it. */
 async function execute(base: Scope, row: WorkOrderRow) {
   const end = (outcome: Parameters<typeof finishWorkOrder>[3]) =>
@@ -308,6 +343,7 @@ async function execute(base: Scope, row: WorkOrderRow) {
   const principal = principalOf(row);
   const tools = registeredTools().filter((tool) => principal.allow.tools.has(tool.name));
   const steps: StructuredRunStep[] = [];
+  const schedule = executionSchedule(row);
   const controller = new AbortController();
   const cancelCheck = setInterval(() => {
     void scoped(base.workspaceId, base.projectId, (tx) =>
@@ -324,10 +360,21 @@ async function execute(base: Scope, row: WorkOrderRow) {
       taskClass: "agent_custom",
       kind: "agent_work",
       subject: { type: "agent_work_order", id: row.id },
-      instructions: [AGENT_INSTRUCTIONS, templateInstructions(config), config.instructions]
+      instructions: [
+        AGENT_INSTRUCTIONS,
+        schedule && "Use schedule.plannedAt and schedule.timeZone for schedule-relative dates. Use schedule.startedAt to check whether the intended date or required lead time is still valid.",
+        templateInstructions(config),
+        config.instructions,
+      ]
         .filter(Boolean)
         .join(" "),
-      input: { goal: row.goal, subject: row.subjectType ? { type: row.subjectType, id: row.subjectId } : null, input: row.input, ...(config.parameters ? { configuration: config.parameters } : {}) },
+      input: {
+        goal: row.goal,
+        subject: row.subjectType ? { type: row.subjectType, id: row.subjectId } : null,
+        input: row.input,
+        ...(schedule ? { schedule } : {}),
+        ...(config.parameters ? { configuration: config.parameters } : {}),
+      },
       tools,
       // Customer data in any tool binds the agent's own route (D-11).
       ...(strictestDataClass(tools) ? { dataClass: strictestDataClass(tools) } : {}),

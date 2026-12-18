@@ -9,6 +9,7 @@ Every call names a `projectId`. Connect with explicit `orbit:agents` consent and
 | Tools | Additional scope | Behavior |
 | --- | --- | --- |
 | `agent_catalog`, `agent_list`, `agent_get` | `orbit:read` | Read the available templates, tools and events, agent summaries, current configuration and version history. Pass `version` to `agent_get` for one historical version. |
+| `agent_schedule_get` | `orbit:read` | Read lifecycle and scheduling readiness separately, with the next and overdue slots, last scheduler check, project due marker, and visible slot decisions. Dispatch counts cover this agent's visible scheduled jobs created in the last 24 hours. Use `nextCursor` as `before` to page older slots. Historical versions require the relevant module and content scopes. |
 | `agent_draft_create`, `agent_draft_update` | `orbit:write` | A project owner saves a draft directly. Create from `templateKey`, `config`, both, or from `duplicateFromAgentId` alone. An update takes a complete `config` and the `expectedVersion` returned by `agent_get`. Existing active settings keep running while the draft is edited. |
 | `agent_lifecycle_propose` | `orbit:propose` | A project owner requests `activate`, `pause`, `resume` or `disable`. Use the current `expectedVersion`. For activation, supply `configHash` from the saved `draftHash`. |
 | `agent_run_list`, `agent_run_get` | `orbit:read` | Read execution status, errors, spending, timestamps and the outcome summary. List filters include `agentId` and `status`. Use `nextCursor` for the next page. |

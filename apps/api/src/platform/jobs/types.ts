@@ -67,11 +67,13 @@ export type JobDef = {
 };
 
 /** A module's contribution to the per-project sweep (plans 03 §7). */
+export type SchedulerFault = (scheduler: string) => void;
+
 export type SchedulerContribution = {
   /** Time-based work for the project; runs inside the sweep transaction. */
-  sweep(tx: DbTx, scope: Scope, at: Date): Promise<{ queued: number }>;
+  sweep(tx: DbTx, scope: Scope, at: Date, fault?: SchedulerFault): Promise<{ queued: number }>;
   /** Earliest future time the sweep could change something without a write. */
-  nextDueAt(tx: DbTx, scope: Scope, at: Date): Promise<Date | null>;
+  nextDueAt(tx: DbTx, scope: Scope, at: Date, fault?: SchedulerFault): Promise<Date | null>;
 };
 
 /**

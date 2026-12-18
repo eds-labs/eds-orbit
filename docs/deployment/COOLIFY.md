@@ -4,9 +4,9 @@ This document prepares the private `eds-labs/eds-orbit` repository for a **new, 
 
 The repository root [`docker-compose.yml`](../../docker-compose.yml) is the canonical Coolify definition. It starts exactly five durable application dependencies: `web`, `api`, `worker`, `postgres`, and `redis`, plus the one-shot `migrate` job. No Caddy container, host path, host port, or external database/Redis endpoint is included. Coolify's integrated Traefik owns public routing and TLS.
 
-## Current production (2026-10-30)
+## Current production
 
-Orbit production runs on **`https://coolify-pve.eds-labs.io`** (server VM102), project EDS Orbit, environment production. The resource is the Git application `Orbit Production (GitHub)`: repository `eds-labs/eds-orbit`, branch `main`, compose `/docker-compose.pve.yml`. A push to `main` starts a webhook deployment. The VM102 section below explains how that application builds, including the schema approval hash. The previous Coolify at `coolify.eds-labs.io` and the migrated service `Orbit Production` (stopped, kept for rollback) no longer serve production. Never run them against the production data.
+As verified on 2026-12-17, Orbit Core runs on Hostinger `srv1269962` under the Coolify Git resource `Orbit Production (GitHub)` in EDS Orbit production. It follows `eds-labs/eds-orbit` branch `main` and compose `/docker-compose.pve.yml`. A push to `main` starts a webhook deployment. Follow the [Hostinger verified-image promotion procedure](../plans/orbit-analytics/PRODUCTION_RELEASE.md#production-build-adjustment), including approval of the schema hash when inputs change. VM102 is the previous Core host. Keep its retired Core containers stopped. For the configured agent rollout and rollback steps, see [Agent scheduler recovery](AGENT_SCHEDULER_RECOVERY.md).
 
 The variable `ORBIT_SETTINGS_CENTER`, set to `on` in this application on 2026-11-12, is unused once row 5.4 is delivered (the settings center has no rollout flag any more; nothing reads the variable and the compose files do not pass it on). It can be deleted in Coolify once the delivery is accepted; leaving it set does no harm, and a revert of row 5.4 would read it again.
 

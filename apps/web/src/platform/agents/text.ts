@@ -17,6 +17,10 @@ const pick = (text: Bilingual, locale: Locale) => text[locale];
  * a generic sentence with the code, never nothing.
  */
 const ERRORS: Readonly<Record<string, Bilingual>> = {
+  AGENT_AUTOMATION_DISABLED: {
+    en: "Enable server automation before activating an agent with a schedule or event trigger.",
+    de: "Schalte die Automatisierung auf dem Server ein, bevor du einen Agenten mit Zeitplan oder Ereignis aktivierst.",
+  },
   AGENT_NOT_FOUND: {
     en: "This agent does not exist or you cannot see it (you need read access in every module it uses).",
     de: "Diesen Agenten gibt es nicht oder du kannst ihn nicht sehen (dafür brauchst du Lesezugriff in jedem seiner Module).",
@@ -48,6 +52,10 @@ const ERRORS: Readonly<Record<string, Bilingual>> = {
   CMS_EDITORIAL_DRAFT_ONLY: {
     en: "This agent may save drafts. Publication proposals are disabled in its configuration.",
     de: "Dieser Agent darf Entwürfe speichern. Veröffentlichungsanträge sind in seiner Konfiguration ausgeschaltet.",
+  },
+  CMS_RECOVERY_LEAD_TIME_REQUIRED: {
+    en: "A recovered agent run needs at least 48 hours of editorial lead time. Keep the draft and propose a new date for approval.",
+    de: "Ein nachgeholter Agentenlauf braucht mindestens 48 Stunden Redaktionsvorlauf. Behalte den Entwurf und schlage einen neuen Termin zur Freigabe vor.",
   },
   AGENT_TEMPLATE_RULE: {
     en: "The configuration breaks a rule of its template (a required or forbidden tool, or a mode above the template's limit).",
@@ -315,6 +323,38 @@ export const weekdayText = (day: number, locale: Locale) =>
     : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"])[day - 1] ??
   String(day);
 
+const SCHEDULE_REASONS: Readonly<Record<string, Bilingual>> = {
+  AGENT_NOT_ACTIVE: { en: "Agent inactive", de: "Agent inaktiv" },
+  AGENT_NO_AUTOMATIC_TRIGGER: { en: "No automatic trigger", de: "Kein automatischer Auslöser" },
+  AGENT_NO_SCHEDULE_TRIGGER: { en: "Event-triggered", de: "Ereignisgesteuert" },
+  AGENT_AUTOMATION_DISABLED: { en: "Server automation is disabled", de: "Server-Automatisierung ist ausgeschaltet" },
+  AGENT_SCHEDULE_ENTITLEMENT_REQUIRED: { en: "Schedule entitlement required", de: "Berechtigung für Zeitpläne fehlt" },
+  AGENT_EVENT_ENTITLEMENT_REQUIRED: { en: "Event entitlement required", de: "Berechtigung für Ereignisse fehlt" },
+  AGENT_PAUSED: { en: "Agent paused", de: "Agent pausiert" },
+  PROJECT_PAUSED: { en: "Project paused", de: "Projekt pausiert" },
+  AGENT_SCHEDULER_OVERDUE: { en: "A due slot has no scheduler decision", de: "Für einen fälligen Termin fehlt die Scheduler-Entscheidung" },
+  AGENT_SLOT_PAST_RECOVERY: { en: "An unhandled slot is past its recovery window", de: "Für einen unbewerteten Termin ist die Nachholfrist abgelaufen" },
+  AGENT_SCHEDULER_STALE: { en: "The last successful scheduler check is overdue", de: "Die letzte erfolgreiche Scheduler-Prüfung liegt zu weit zurück" },
+  AGENT_SCHEDULER_UNVERIFIED: { en: "Waiting for the first scheduler check", de: "Die erste Scheduler-Prüfung steht aus" },
+  SCHEDULE_RECOVERY_EXPIRED: { en: "Catch-up window elapsed", de: "Nachholfrist abgelaufen" },
+  SCHEDULE_BOOTSTRAP_NO_RECOVERY: { en: "Historical slot before scheduler recovery began", de: "Historischer Termin vor Beginn der Scheduler-Wiederherstellung" },
+  AGENT_SCHEDULE_WINDOW_ENDED: { en: "Scheduling period ended", de: "Zeitplanphase beendet" },
+  AGENT_SCHEDULE_SWEEP_FAILED: { en: "Scheduler check failed", de: "Scheduler-Prüfung fehlgeschlagen" },
+  SCHEDULE_RECOVERY_LIMIT: { en: "Catch-up limit reached", de: "Nachhollimit erreicht" },
+};
+
+export function scheduleReasonText(code: string, locale: Locale) {
+  const known = SCHEDULE_REASONS[code] ?? ERRORS[code];
+  return known ? pick(known, locale) : code;
+}
+
+export const recoveryPolicyText = (policy: "skip" | "latest_once" | "bounded_all", locale: Locale) =>
+  ({
+    skip: { en: "Skip missed slots", de: "Verpasste Termine überspringen" },
+    latest_once: { en: "Catch up the latest slot", de: "Letzten Termin nachholen" },
+    bounded_all: { en: "Catch up within limits", de: "Begrenzt nachholen" },
+  })[policy][locale];
+
 /** Field names of the configuration, for the review diff. */
 const FIELDS: Readonly<Record<string, Bilingual>> = {
   name: { en: "Name", de: "Name" },
@@ -330,6 +370,7 @@ const FIELDS: Readonly<Record<string, Bilingual>> = {
   limits: { en: "Limits", de: "Grenzen" },
   budget: { en: "Budget", de: "Budget" },
   triggers: { en: "Triggers", de: "Auslöser" },
+  scheduleRecovery: { en: "Schedule catch-up", de: "Nachholung" },
   delegateTo: { en: "Hands work to", de: "Gibt Arbeit an" },
   outputs: { en: "Notifications", de: "Benachrichtigungen" },
 };

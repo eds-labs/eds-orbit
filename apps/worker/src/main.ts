@@ -19,6 +19,11 @@ import {
   sweepProject,
   nextSweepAt,
 } from "../../api/src/platform/jobs/scheduler.ts";
+import {
+  SCHEDULER_LAG_MS,
+  agentSchedulerFaultsKey,
+} from "../../api/src/platform/jobs/scheduler-health.ts";
+import { agentScheduleAutomationEnabled, agentPlatformEnabled } from "../../api/src/platform/agents/definitions/flags.ts";
 import { writeFile, rename, unlink, mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
 import {
@@ -247,6 +252,8 @@ async function processProject(p: DueProject, claimed: Date) {
     role: "owner",
   };
   const at = new Date();
+  const faults = new Set<string>();
+  const fault = (name: string) => { faults.add(name); };
   const { events, candidates, periodicTasks } = await scoped(
     p.workspaceId,
     p.id,
@@ -255,8 +262,9 @@ async function processProject(p: DueProject, claimed: Date) {
       const periodicTasks = registeredPeriodicTasks(
         await enabledModules(tx, scope),
       );
-      await sweepProject(tx, scope);
-      const candidates: (Date | null)[] = [await nextSweepAt(tx, scope)];
+      await sweepProject(tx, scope, at, fault);
+      const candidates: (Date | null)[] = [await nextSweepAt(tx, scope, at, fault)];
+      if (faults.size) candidates.push(new Date(at.valueOf() + 60_000));
       // Periodic tasks are not gated by pause, matching their run below.
       for (const task of periodicTasks)
         if (task.nextDueAt) candidates.push(await task.nextDueAt(tx, scope));
@@ -331,6 +339,13 @@ async function processProject(p: DueProject, claimed: Date) {
       return { events, candidates, periodicTasks };
     },
   );
+  await recordSchedulerHealth(p.id,
+    faults.has("agent-schedule") || [...faults].some((name) => name.startsWith("module-scheduler-")),
+  );
+  if (faults.size && at.valueOf() - (projectFailures.get(p.id) ?? 0) > 60_000) {
+    projectFailures.set(p.id, at.valueOf());
+    console.warn(JSON.stringify({ event: "PROJECT_SCHEDULER_DEGRADED", projectId: p.id, schedulers: [...faults] }));
+  }
   let redispatch = events.length === OUTBOX_BATCH;
   for (const e of events) {
     const queue = queues.get(e.topic);
@@ -394,6 +409,16 @@ async function processProject(p: DueProject, claimed: Date) {
   // A write since the claim, including this pass's own, keeps the project due.
   await releaseProject(authDb, p.id, claimed, next);
 }
+/** Scheduler faults are independently visible even when the pump heartbeat is fresh. */
+async function recordSchedulerHealth(projectId: string, degraded: boolean) {
+  if (!agentPlatformEnabled() || !agentScheduleAutomationEnabled()) return;
+  const now = Date.now();
+  const key = agentSchedulerFaultsKey(config.PUBLISHER_INSTANCE_ID);
+  const marks = connection.multi().zremrangebyscore(key, "-inf", now);
+  if (degraded) marks.zadd(key, now + SCHEDULER_LAG_MS, projectId);
+  else marks.zrem(key, projectId);
+  await marks.expire(key, 1800).exec().catch(() => undefined);
+}
 async function reportProjectFailure(
   p: DueProject,
   error: unknown,
@@ -405,6 +430,7 @@ async function reportProjectFailure(
     new Date(Date.now() + FAILURE_RETRY_MS),
     claimed,
   ).catch(() => {});
+  await recordSchedulerHealth(p.id, true);
   if (Date.now() - (projectFailures.get(p.id) ?? 0) <= 30000) return;
   projectFailures.set(p.id, Date.now());
   const code =
@@ -462,7 +488,12 @@ async function pump() {
     await queues.values().next().value!.getWaitingCount();
     await connection.set(
       "orbit:worker:health:" + config.PUBLISHER_INSTANCE_ID,
-      JSON.stringify({ checkedAt: Date.now(), queues: classes }),
+      JSON.stringify({
+        checkedAt: Date.now(),
+        queues: classes,
+        schedulerEnabled: agentPlatformEnabled() && agentScheduleAutomationEnabled(),
+        workspaces,
+      }),
       "EX",
       45,
     );

@@ -45,6 +45,7 @@ import {
 import { responsesTool } from "../src/platform/agents/tools/registry.ts";
 import { createRevision } from "../src/modules/cms/entries/revisions.ts";
 import { editorialEvidenceCurrent } from "../src/modules/cms/editorial-context.ts";
+import { decideActionRequest } from "../src/modules/action-requests.ts";
 import { data, update } from "../src/shared.ts";
 
 const mock = vi.hoisted(() => ({
@@ -523,6 +524,75 @@ describe.skipIf(!enabled)("Blog & SEO agent across projects (SQL)", () => {
     });
     expect(current.entry.publishedRevisionId).toBeNull();
     expect(current.pendingRequest).toBeTruthy();
+  });
+  it("keeps a recovered editorial draft and requires 48 hours for a new approval proposal", async () => {
+    const who = await agent(p, siteId, {
+      parameters: { ...params(siteId), proposePublication: true },
+    });
+    const plannedAt = new Date(Date.now() - 30 * 60_000).toISOString();
+    await p.run((tx) =>
+      tx.agentWorkOrder.create({
+        data: {
+          workspaceId: p.owner.workspaceId,
+          projectId: p.owner.projectId,
+          id: who.principal.workOrderId,
+          target: "agent",
+          agentId: who.active.id,
+          agentVersion: who.principal.agentVersion,
+          origin: "schedule",
+          originRef: plannedAt,
+          idempotencyKey: `agent:${who.active.id}:slot:${plannedAt}`,
+          requestedBy: { kind: "schedule" },
+          sponsorUserId: p.owner.userId,
+          allow: { modules: who.config.modules },
+          goal: "",
+          input: { schedule: { plannedAt, timeZone: "Europe/Berlin", recovered: true } },
+          status: "running",
+          startedAt: new Date(),
+          ceilingMicros: 1_000_000n,
+        },
+      }),
+    );
+    const created = await op(who, "cms_draft_create", draft(siteId, "A reviewed maintenance plan"));
+    const base = { entryId: created.entryId, draftVersion: created.draftVersion };
+    const afterHours = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+    await expect(op(who, "cms_publish_propose", base))
+      .rejects.toMatchObject({ code: "CMS_RECOVERY_LEAD_TIME_REQUIRED" });
+    await expect(op(who, "cms_publish_propose", { ...base, at: afterHours(-1) }))
+      .rejects.toMatchObject({ code: "CMS_SCHEDULE_TOO_SOON" });
+    await expect(op(who, "cms_publish_propose", { ...base, at: afterHours(47) }))
+      .rejects.toMatchObject({ code: "CMS_RECOVERY_LEAD_TIME_REQUIRED" });
+    const draftBeforeProposal = await op(who, "cms_entry_get", { entryId: created.entryId });
+    expect(draftBeforeProposal.pendingRequest).toBeNull();
+    expect(draftBeforeProposal.entry.publishedRevisionId).toBeNull();
+    const at = afterHours(49);
+    const proposal = await op(who, "cms_publish_propose", { ...base, at });
+    expect(proposal.status).toBe("pending_approval");
+    const approval = await p.run((tx) =>
+      tx.entity.findFirstOrThrow({
+        where: { id: proposal.actionRequestId, projectId: p.owner.projectId },
+      }),
+    );
+    expect(data(approval).payload).toMatchObject({
+      recoveredAgent: true,
+      schedule: { mode: "at", at },
+    });
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.parse(at) + 60_000);
+    try {
+      await expect(p.run((tx) =>
+        decideActionRequest(tx, p.owner, proposal.actionRequestId, {
+          version: approval.version,
+          packageHash: data(approval).packageHash,
+          decision: "approve",
+        }),
+      )).rejects.toMatchObject({ code: "CMS_SCHEDULE_PASSED" });
+    } finally {
+      clock.mockRestore();
+    }
+    const current = await op(who, "cms_entry_get", { entryId: created.entryId });
+    expect(current.entry.publishedRevisionId).toBeNull();
+    expect(current.pendingRequest).toBeTruthy();
+    expect(mock.requests).toHaveLength(0);
   });
   it("filters facts by source restrictions and blocks stale product evidence", async () => {
     const who = await agent();

@@ -1,3 +1,5 @@
+import type { AgentSchedulingStatus } from "../../../../../packages/schemas/src/agent-scheduling";
+
 // The agent platform's API shapes as the web reads them (ADR 0021, WP1.5).
 // The server code is the contract: apps/api/src/platform/agents/
 // definitions/{schema,service,catalog}.ts and work-orders/service.ts. The
@@ -26,6 +28,12 @@ export type Trigger =
       debounceSeconds: number;
     };
 
+export type ScheduleRecovery = {
+  policy: "skip" | "latest_once" | "bounded_all";
+  maxAgeMinutes: number;
+  maxCatchUpRuns?: number;
+};
+
 export type AgentConfig = {
   name: string;
   description: string;
@@ -50,6 +58,7 @@ export type AgentConfig = {
   };
   budget: { monthlyCeilingMicros: number; runCeilingMicros: number };
   triggers: Trigger[];
+  scheduleRecovery?: ScheduleRecovery;
   delegateTo: string[];
   outputs: {
     notify: Array<"sponsor" | "agent_managers">;
@@ -73,6 +82,7 @@ export type AgentView = {
   } | null;
   /** sha256 of the draft; the activation binds to it. */
   draftHash: string | null;
+  scheduling?: AgentSchedulingStatus;
 };
 
 export type CatalogRefusal =

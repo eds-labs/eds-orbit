@@ -367,6 +367,15 @@ Plan [plans/agent-platform-phase-2.md](plans/agent-platform-phase-2.md), accepta
 | AP2-9 | Hard rules on subject (T2-3); offline hard-rule eval recall 1.0; agent eval set | `support/agent-events.ts`, `evals/support/agent-v1.json` | `evals/support/{hard-rules,agent}.test.ts` | PASS_TEST (no paid live run) |
 | AP2-10 | Inbox agent mode, no double jobs, manual draft kept, uncovered-inbox attention | `support/{inboxes,ai,workspace,attention}.ts`, migration `202611040002` | `support-agent.integration.test.ts` | PASS_TEST |
 
+## Configured agent scheduler recovery (2026-12-17, local)
+
+| Requirement | Implementation | Evidence |
+| --- | --- | --- |
+| Diagnose the missing FamilyPlan slot | Existing activation and automation guards | [Read-only incident evidence](deployment/AGENT_SCHEDULER_RECOVERY.md#read-only-evidence) |
+| Track and enqueue each valid slot at most once | Project sweep, `AgentScheduleSlot` and versioned cursor | `agent-platform.integration.test.ts`, `agent-scheduler-pump.integration.test.ts`, `due-marker-pass.integration.test.ts` |
+| Bound paid recovery, preserve planned time and CMS approval | Active recovery policy, Work Order guard and CMS approval | `agent-platform.integration.test.ts`, `cms-agent.integration.test.ts` |
+| Surface slot state independently of worker liveness | Agent REST/MCP, agent workspace, public aggregate health probe and member notifications | `agent-management-mcp.integration.test.ts`, `agent-scheduler-pump.integration.test.ts`, access and RLS matrices |
+
 ## Agent platform, Phase 1 (ADR 0021, 2026-11-04, branch `claude/agent-platform-architecture-128114`; flags off)
 
 Plan [plans/agent-platform-phase-1.md](plans/agent-platform-phase-1.md), acceptance criteria §11 (AC-1 to AC-12).
