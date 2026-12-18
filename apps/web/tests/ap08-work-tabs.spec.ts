@@ -1,4 +1,5 @@
 import {
+  closeDraftBillingAddress,
   revealDraftBillingAddress,
   revealDraftPositions,
 } from "./ap08-order-workspace-helpers";
@@ -101,27 +102,33 @@ test("keeps two order tabs independent through history and keyboard close, then 
     .getByRole("button", { name: "New order", exact: true })
     .press("Enter");
   await expect(page).not.toHaveURL(new RegExp(`work=${a}`));
+  await revealDraftBillingAddress(draft(page));
   await expect(draft(page).getByLabel("Street", { exact: true })).toHaveValue(
     "",
   );
+  await closeDraftBillingAddress(draft(page));
   const b = new URL(page.url()).searchParams.get("work");
   expect(b).toMatch(/^[a-f0-9-]{36}$/u);
   await fillOrder(page, "Second work tab text", "Second Tab Street");
 
   await page.goBack();
   await expect(page).toHaveURL(new RegExp(`work=${a}`));
+  await revealDraftBillingAddress(draft(page));
   await expect(draft(page).getByLabel("Street", { exact: true })).toHaveValue(
     "First Tab Street",
   );
+  await closeDraftBillingAddress(draft(page));
   await revealDraftPositions(page);
   await expect(
     draft(page).getByLabel("Description", { exact: true }),
   ).toHaveValue("First work tab text");
   await page.goForward();
   await expect(page).toHaveURL(new RegExp(`work=${b}`));
+  await revealDraftBillingAddress(draft(page));
   await expect(draft(page).getByLabel("Street", { exact: true })).toHaveValue(
     "Second Tab Street",
   );
+  await closeDraftBillingAddress(draft(page));
   await revealDraftPositions(page);
   await expect(
     draft(page).getByLabel("Description", { exact: true }),
@@ -195,6 +202,7 @@ test("keeps two order tabs independent through history and keyboard close, then 
     publishedRevision = ((await publish.json()) as { revision: number })
       .revision;
   }
+  await draft(page).getByRole("button", { name: "More actions", exact: true }).click();
   await draft(page).getByRole("link", { name: "Open quick editor" }).click();
   const quick = page.getByRole("region", { name: "Order quick view" });
   await expect(quick.getByTestId("sales-order-draft")).toBeVisible();
@@ -251,7 +259,7 @@ test("keeps two order tabs independent through history and keyboard close, then 
     ).toBeLessThanOrEqual(width + 1);
     await expect(work(page)).toBeVisible();
     const closeTab = await work(page)
-      .getByRole("button", { name: /^Close DRAFT-/ })
+      .getByRole("button", { name: /^Close ENT-/ })
       .boundingBox();
     expect(closeTab!.x + closeTab!.width).toBeLessThanOrEqual(width + 1);
     if (mode === "studio" && (width === 390 || width === 2560))
@@ -277,6 +285,7 @@ test("adopts the returned customer and item in the originating draft and keeps i
   await scope
     .getByLabel("Street", { exact: true })
     .fill("Keep this billing input");
+  await closeDraftBillingAddress(scope);
   await scope.getByTestId("sales-create-customer").click();
   const customerDialog = page.getByRole("dialog", {
     name: "Create customer",
@@ -306,9 +315,11 @@ test("adopts the returned customer and item in the originating draft and keeps i
   await expect(customerDialog).toHaveCount(0);
   await expect(customer).toHaveValue(new RegExp(contactName));
   await expect(customer).toBeFocused();
+  await revealDraftBillingAddress(scope);
   await expect(scope.getByLabel("Street", { exact: true })).toHaveValue(
     "Keep this billing input",
   );
+  await closeDraftBillingAddress(scope);
 
   await revealDraftPositions(page);
   await scope
@@ -460,13 +471,16 @@ test("asks before leaving a project with an unsaved background work tab", async 
   await draft(page)
     .getByLabel("Street", { exact: true })
     .fill("Keep this background draft");
+  await closeDraftBillingAddress(draft(page));
   await work(page)
     .getByRole("button", { name: "New order", exact: true })
     .click();
   await expect(page).not.toHaveURL(new RegExp(`work=${id}`));
+  await revealDraftBillingAddress(draft(page));
   await expect(draft(page).getByLabel("Street", { exact: true })).toHaveValue(
     "",
   );
+  await closeDraftBillingAddress(draft(page));
   const project = page
     .getByRole("combobox", { name: "Project", exact: true })
     .first();
@@ -480,9 +494,11 @@ test("asks before leaving a project with an unsaved background work tab", async 
   await work(page)
     .getByRole("button", { name: /New order draft.*unsaved/ })
     .click();
+  await revealDraftBillingAddress(draft(page));
   await expect(draft(page).getByLabel("Street", { exact: true })).toHaveValue(
     "Keep this background draft",
   );
+  await closeDraftBillingAddress(draft(page));
   await project.selectOption(siblingProjectId);
   await guard.getByRole("button", { name: "Discard", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/p/${siblingProjectId}/`));

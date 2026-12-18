@@ -1,5 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  salesOfferDraftStandardLayout,
+} from "../../../packages/studio/src/sales-offer-editor";
+import type { StudioLayout } from "../../../packages/studio/src/layout";
 import { body, mutate } from "./ap08-invoice-helpers";
 import { openPositionDetails } from "./ap08-position-helpers";
 import { chooseSalesCustomer } from "./ap08-search-helpers";
@@ -222,6 +226,27 @@ test("shares keyboard intake and reopens the current offer draft directly from t
   await page
     .getByRole("link", { name: "New offer", exact: true })
     .press("Enter");
+  const contextToggle = page.getByRole("button", {
+    name: /^(?:Hide workspace context|Workspace context)$/,
+  });
+  const offerSections = page.getByRole("navigation", {
+    name: "Offer sections",
+    exact: true,
+  });
+  await expect(contextToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(offerSections).toBeHidden();
+  await contextToggle.press("Enter");
+  await expect(contextToggle).toHaveAttribute("aria-expanded", "true");
+  await expect(offerSections).toHaveCount(1);
+  await expect(
+    page.getByRole("navigation", { name: "ERP navigation", exact: true }),
+  ).toHaveCount(1);
+  await offerSections
+    .getByRole("link", { name: "Line items", exact: true })
+    .press("Enter");
+  await expect(page).toHaveURL(/-lines$/);
+  await contextToggle.press("Enter");
+  await expect(offerSections).toBeHidden();
   await chooseSalesCustomer(
     editor(page).getByRole("combobox", { name: "Customer", exact: true }),
     `customer:${customerId}`,
@@ -428,4 +453,69 @@ test("keeps the native Offer intake accessible on mobile with the workspace flag
     path: `${artifacts}/browser/offer-native-mobile-390x844-light.png`,
     animations: "disabled",
   });
+});
+
+test("keeps the published Offer sections reachable without a duplicate context", async ({
+  page,
+}) => {
+  test.skip(Boolean(phase) || mode !== "studio");
+  const { api, list } = fixture();
+  const view = `${api}/studio/views/sales.offer.detail`;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signInOnce(page);
+  await page.goto(list);
+  let { revision } = await body<{ revision: number }>(await page.request.get(view));
+  const standard = salesOfferDraftStandardLayout("en");
+  const layout: StudioLayout = {
+    ...standard,
+    layoutType: "tree",
+    nodes: [
+      {
+        id: "offer-acceptance-rail",
+        kind: "navigation",
+        span: 12,
+        children: [
+          {
+            id: "offer-acceptance-details",
+            kind: "navItem",
+            title: "Offer terms",
+            span: 12,
+            isDefault: true,
+            children: standard.nodes.filter((node) => node.kind === "field"),
+          },
+          {
+            id: "offer-acceptance-positions",
+            kind: "navItem",
+            title: "Offer positions",
+            span: 12,
+            children: standard.nodes.filter((node) => node.kind === "registered"),
+          },
+        ],
+      },
+    ],
+  };
+
+  let changed = false;
+  try {
+    ({ revision } = await body<{ revision: number }>(
+      await mutate(page, view + "/draft", { expectedRevision: revision, layout }, "PUT"),
+    ));
+    changed = true;
+    ({ revision } = await body<{ revision: number }>(
+      await mutate(page, view + "/publish", { expectedRevision: revision }),
+    ));
+
+    await page.getByRole("link", { name: "New offer", exact: true }).click();
+    const rail = page.getByRole("navigation", { name: "Layout sections", exact: true });
+    await expect(rail).toHaveCount(1);
+    await expect(
+      page.getByRole("navigation", { name: "Offer sections", exact: true }),
+    ).toHaveCount(0);
+    await expect(positions(page)).toHaveCount(0);
+    await rail.getByRole("button", { name: "Offer positions", exact: true }).press("Enter");
+    await expect(positions(page)).toBeVisible();
+  } finally {
+    if (changed)
+      await body(await mutate(page, view + "/restore-standard", { expectedRevision: revision }));
+  }
 });

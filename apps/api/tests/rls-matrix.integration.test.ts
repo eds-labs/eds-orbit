@@ -59,6 +59,7 @@ const STUDIO_TABLES = [
 ];
 
 const PROJECT_TABLES = [
+  "SalesOrderDraftCounter",
   "SalesPriceList",
   "SalesPriceListRevision",
   "SalesPriceRule",
@@ -370,6 +371,7 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
   {
     // Append-only audit log.
     AuditEvent: [true, true, false, false],
+    SalesOrderDraftCounter: [true, true, false, false],
     SalesPriceList: [true, true, false, false],
     SalesPriceListRevision: [true, true, false, false],
     SalesPriceRule: [true, true, false, false],
@@ -611,6 +613,9 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
 
   async function seed(s: Scope): Promise<string> {
     return asScope(s, async (tx) => {
+      await tx.salesOrderDraftCounter.create({
+        data: { workspaceId: s.workspaceId, projectId: s.projectId, year: 2026, lastNumber: 1n },
+      });
       const fileId = randomUUID();
       await tx.fileBlob.create({
         data: {
@@ -2929,6 +2934,7 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         "name", "updatedAt", "validFrom", "validUntil", "version",
       ],
       SalesOfferDeliveryDetails: [],
+      SalesOrderDraftCounter: ["lastNumber"],
       SalesPriceList: [],
       SalesPriceListRevision: [],
       SalesPriceRule: [],
@@ -3134,6 +3140,11 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
   it("cannot insert rows into another project", async () => {
     const bWebsite = await asScope(b, (tx) => tx.seoWebsite.findFirstOrThrow());
     const statements: [string, string, unknown[]][] = [
+      [
+        "SalesOrderDraftCounter",
+        `INSERT INTO "SalesOrderDraftCounter" ("workspaceId", "projectId", year, "lastNumber") VALUES ($1::uuid, $2::uuid, 2027, 1)`,
+        [b.workspaceId, b.projectId],
+      ],
       [
         "Entity",
         `INSERT INTO "Entity" (id, "workspaceId", "projectId", kind, data, "updatedAt") VALUES ($1::uuid, $2::uuid, $3::uuid, 'missions', '{}', now())`,
@@ -3567,6 +3578,7 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         /^Ad[A-Z]/.test(t) ||
         t.startsWith("AgentSchedule") ||
         t === "AgentWorkOrder" ||
+        t === "SalesOrderDraftCounter" ||
         t === "ProjectCompanyData",
     ))
       expect({ table, rows: await visible(doomed, table, doomed) }).toEqual({

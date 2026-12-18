@@ -112,6 +112,7 @@ test("releases a saved order, issues its immutable PDF, and reserves it only on 
   const saved = await body<{
     id: string;
     version: number;
+    draftReference: string;
     lines: [{ id: string }];
   }>(await writing);
 
@@ -119,7 +120,16 @@ test("releases a saved order, issues its immutable PDF, and reserves it only on 
     .getByRole("link", { name: "Review release", exact: true })
     .click();
   const rootOrder = orderRecord(page);
+  await expect(rootOrder.getByRole("heading", { name: saved.draftReference, exact: true })).toBeVisible();
   const orderPath = `${base}/orders/${saved.id}`;
+  const stockPath = `${api}/inventory/items`;
+  const stockBeforeRelease = await body<{
+    items: Array<{ id: string; reserved: number }>;
+  }>(await page.request.get(stockPath));
+  const reservedBeforeRelease = stockBeforeRelease.items.find(
+    ({ id }) => id === cartonItemId,
+  )?.reserved;
+  expect(reservedBeforeRelease).toEqual(expect.any(Number));
   await rootOrder
     .getByRole("button", { name: "Release order", exact: true })
     .click();
@@ -127,6 +137,7 @@ test("releases a saved order, issues its immutable PDF, and reserves it only on 
     name: "Release order",
     exact: true,
   });
+  await expect(release.getByText(`${saved.draftReference} · Revision ${saved.version}`)).toBeVisible();
   const reviewing = page.waitForResponse(
     (response) =>
       new URL(response.url()).pathname === `${orderPath}/release-preview` &&
@@ -167,12 +178,17 @@ test("releases a saved order, issues its immutable PDF, and reserves it only on 
       { sourceDraftLineId: saved.lines[0].id, quantity: "1.5", reserved: 0 },
     ],
   });
+  expect(released.externalKey).not.toBe(saved.draftReference);
+  await expect(rootOrder.getByRole("heading", { name: released.externalKey, exact: true })).toBeVisible();
+  const tabs = page.getByRole("navigation", { name: "Open sales documents" });
+  await expect(tabs.getByRole("button", { name: released.externalKey, exact: true })).toBeVisible();
+  await expect(tabs.getByRole("button", { name: saved.draftReference, exact: true })).toHaveCount(0);
   const isolatedStock = await body<{
     items: Array<{ id: string; reserved: number }>;
-  }>(await page.request.get(`${api}/inventory/items`));
+  }>(await page.request.get(stockPath));
   expect(
     isolatedStock.items.find(({ id }) => id === cartonItemId)?.reserved,
-  ).toBe(0);
+  ).toBe(reservedBeforeRelease);
   const listing = await body<{ items: unknown[] }>(
     await page.request.get(
       `${base}/orders?q=${encodeURIComponent(released.externalKey)}`,
@@ -226,9 +242,10 @@ test("releases a saved order, issues its immutable PDF, and reserves it only on 
     ],
     totals: { net: "150.00", tax: "28.50", gross: "178.50" },
   });
+  await expect(issue).toBeHidden();
   await page
-    .getByRole("region", { name: "Order quick view" })
-    .getByRole("link", { name: "Open order", exact: true })
+    .getByTestId("sales-orders-table")
+    .getByRole("link", { name: released.externalKey, exact: true })
     .click();
   await navigateDocuments(page);
   await expect(

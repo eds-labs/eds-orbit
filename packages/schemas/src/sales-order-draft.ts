@@ -3,6 +3,7 @@ import { selectedPaymentConditions } from "./payment-conditions.ts";
 import { languageCode } from "./project-settings.ts";
 import { salesDeliveryDetails } from "./sales-delivery-details.ts";
 import { salesDiscountApprovalView } from "./sales-discount-approval.ts";
+import { salesOrderDraftReference } from "./sales-order-reference.ts";
 import {
   salesOrderProcessProfile,
   salesProcessKind,
@@ -233,6 +234,7 @@ export const salesOrderDraftView = draftFields.extend({
   lines: draftLines(projectedLine),
   id: z.uuid(),
   reference: z.string(),
+  draftReference: salesOrderDraftReference.optional(),
   status: z.literal("draft"),
   immediateSale: z.literal(true).optional(),
   version: z.int().positive(),

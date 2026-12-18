@@ -24,10 +24,12 @@ import {
 } from "./order-list-operations.ts";
 import { DomainError } from "../../shared.ts";
 import { serviceProofTimeUnitCodes } from "./service-proofs.ts";
+import { releasedOrderLegacyDraftReference } from "./order-reference.ts";
 
 type OrderRow = Omit<
   SalesOrderListItem,
   | "createdAt"
+  | "draftReference"
   | "orderValue"
   | "releaseStatus"
   | "deliveryStatus"
@@ -35,6 +37,7 @@ type OrderRow = Omit<
   | "paymentStatus"
 > & {
   createdAt: Date;
+  draftReference: string | null;
   offerAccepted: boolean;
   explicitlyReleased: boolean;
   directFulfillment: boolean;
@@ -111,6 +114,7 @@ function matchingOrders(
     : Prisma.empty;
   return Prisma.sql`
     SELECT sale.id, sale."externalKey" AS "orderNumber",
+           CASE WHEN sale.status = 'draft' THEN sale."draftReference" END AS "draftReference",
            ${customerName} AS "customerName", sale."createdAt",
            sale.status AS "orderStatus", (offer."acceptedAt" IS NOT NULL) AS "offerAccepted",
            (sale."releaseVersion" IS NOT NULL) AS "explicitlyReleased",
@@ -142,6 +146,8 @@ function matchingOrders(
         text
           ? Prisma.sql`AND (
         sale."externalKey" ILIKE ${text}
+        OR sale."draftReference" ILIKE ${text}
+        OR ${releasedOrderLegacyDraftReference} ILIKE ${text}
         OR ${customerName} ILIKE ${text}
         OR EXISTS (
           SELECT 1 FROM "FinanceSaleLine" line
@@ -218,13 +224,17 @@ export async function listSalesOrders(
   const groupFilter = workGroup ? workGroupMatch[workGroup] : Prisma.sql`TRUE`;
   const orderDirection =
     direction === "asc" ? Prisma.sql`ASC` : Prisma.sql`DESC`;
-  const orderSequence = Prisma.sql`${sortColumns[sort]} ${orderDirection} NULLS LAST, id`;
+  const sortColumn =
+    webProjection && sort === "orderNumber"
+      ? Prisma.sql`lower(coalesce("draftReference", "orderNumber"))`
+      : sortColumns[sort];
+  const orderSequence = Prisma.sql`${sortColumn} ${orderDirection} NULLS LAST, id`;
   const offset = (page - 1) * pageSize;
   // Facets and page membership share one statement snapshot of Sales-owned facts.
   const rows = await tx.$queryRaw<PageRow[]>`
     WITH sources AS (${matchingOrders(s, q, customerId, companyId)}),
     matching AS (
-      SELECT sources.id, "orderNumber","customerName","createdAt","orderStatus","offerAccepted",
+      SELECT sources.id, "orderNumber","draftReference","customerName","createdAt","orderStatus","offerAccepted",
              "explicitlyReleased","directFulfillment","immediateSale","serviceDestination",source,
              document->>'currency' AS currency,
              CASE WHEN "orderStatus"='draft' AND ${webProjection} THEN document END AS draft,
@@ -486,6 +496,7 @@ export async function listSalesOrders(
     const {
       id,
       orderNumber,
+      draftReference,
       customerName,
       createdAt,
       orderStatus,
@@ -515,6 +526,7 @@ export async function listSalesOrders(
     return {
       id,
       orderNumber,
+      ...(webProjection && draftReference && { draftReference }),
       customerName,
       createdAt: createdAt.toISOString(),
       orderValue: orderNet(row),

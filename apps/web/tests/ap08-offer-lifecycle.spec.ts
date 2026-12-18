@@ -103,12 +103,15 @@ test("revises an offer from Quick and full, accepts only the current release and
     exact: true,
   });
   if (!(await delivery.isVisible())) {
-    await draft.locator("summary").filter({ hasText: "Delivery details" }).click();
+    await draft.getByRole("button", { name: "More conditions", exact: true }).click();
   }
   await delivery.selectOption("custom");
   await draft
     .getByLabel("Delivery terms text", { exact: true })
     .fill("Agreed local handover");
+  await draft.getByRole("region", { name: "More conditions", exact: true })
+    .getByRole("button", { name: "Close", exact: true })
+    .click();
   await draft
     .getByLabel("Service / description", { exact: true })
     .fill("Synthetic first revision");
@@ -495,6 +498,9 @@ test("applies and restores a Quick publication with native lifecycle controls at
     await form(page)
       .getByLabel("Service / description", { exact: true })
       .fill("Save before switching layout profile");
+    await form(page)
+      .getByRole("button", { name: "More actions", exact: true })
+      .click();
     await form(page)
       .getByRole("button", { name: "Layout profile", exact: true })
       .click();

@@ -11,7 +11,8 @@ import {
   Modal,
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
-import { ApiError, post, useResource } from "@/lib/api";
+import { ApiError, api, post, useResource } from "@/lib/api";
+import type { SalesRecord } from "../../../../../packages/schemas/src/sales-record";
 import { useShell } from "@/platform/shell/shell-context";
 import { AppLink } from "@/platform/ui/app-link";
 import { financePath, salesOrdersResume } from "./api";
@@ -192,19 +193,32 @@ export function ImmediateSaleAction({
         .tabs()
         .find((tab) => tab.key === `order:${orderId}`);
       if (orderTab) {
-        work.remember({
-          ...orderTab,
-          href:
-            recordHref +
-            "?" +
-            new URLSearchParams({
-              kind: "order",
-              id: orderId,
-              ...(resumeOrders && { [salesOrdersResume]: "1" }),
-            }),
-          dirty: false,
-          saving: false,
-        });
+        const href =
+          recordHref +
+          "?" +
+          new URLSearchParams({
+            kind: "order",
+            id: orderId,
+            ...(resumeOrders && { [salesOrdersResume]: "1" }),
+          });
+        work.remember({ ...orderTab, href, dirty: false, saving: false });
+        // Booking already succeeded. Refresh the official number independently
+        // so an unavailable read cannot turn a booked sale into a retry.
+        void api<SalesRecord>(
+          `${financePath(project.id)}/sales/records/order/${orderId}`,
+        )
+          .then((record) => {
+            const tab = work.tabs().find((item) => item.key === orderTab.key);
+            if (
+              tab?.href === href &&
+              record.kind === "order" &&
+              record.id === orderId &&
+              record.state === "closed"
+            ) {
+              work.remember({ ...tab, title: record.reference });
+            }
+          })
+          .catch(() => undefined);
       }
       router.push(
         invoiceHref(

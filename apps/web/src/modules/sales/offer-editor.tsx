@@ -1,7 +1,15 @@
 "use client";
 
+import { Ellipsis } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useWorkspace } from "@/components/workspace-context";
 import { useShell } from "@/platform/shell/shell-context";
 import {
@@ -11,7 +19,15 @@ import {
 import { StudioLayoutRuntime } from "@/platform/studio/layout-runtime";
 import { StudioProfilePicker } from "@/platform/studio/profile-runtime";
 import { useRecordTransition } from "@/platform/ui/record-transition";
-import { Alert, Button, Input, Loading } from "@/components/ui/primitives";
+import { RecordWorkspace } from "@/platform/ui/record-workspace";
+import { walkStudioNodes } from "../../../../../packages/studio/src/layout";
+import {
+  Alert,
+  Badge,
+  Button,
+  Input,
+  Loading,
+} from "@/components/ui/primitives";
 import { ApiError, useResource } from "@/lib/api";
 import type { CustomerOfferDefaults } from "../../../../../packages/schemas/src/sales-customer-conditions";
 import { PaymentConditionChoice } from "./payment-condition-choice";
@@ -50,6 +66,7 @@ import {
 } from "./operation-fields";
 import {
   defaultSalesDocumentAddress,
+  formattedSalesDocumentAddress,
   type SalesDocumentAddressChoices,
 } from "../../../../../packages/schemas/src/sales-document-addresses";
 import type { SalesRecord } from "../../../../../packages/schemas/src/sales-record";
@@ -106,6 +123,7 @@ type OfferEditorProps = {
     preserveDraftOnHref?: string;
     openRecord?: React.ReactNode;
     reviewRecord?: React.ReactNode;
+    back?: React.ReactNode;
   };
   onComplete: (close?: boolean) => void;
   save: (body: unknown) => Promise<void>;
@@ -152,6 +170,7 @@ function OfferEditorForm({
   const owner = useRef<HTMLDivElement>(null);
   const customerControl = useRef<HTMLInputElement>(null);
   const deliveryDisclosure = useRef<HTMLDetailsElement>(null);
+  const commercialPopover = useRef<HTMLDivElement>(null);
   const registered = useRef(false);
   const continueAfterSave = useRef<{
     resolve: (saved: boolean) => void;
@@ -250,6 +269,7 @@ function OfferEditorForm({
     preserveDraftOnHref: managed?.preserveDraftOnHref,
   });
   const quick = managed?.presentation === "quick";
+  const contextId = useId();
   const studioView = quick
     ? salesOfferQuickStudioView
     : salesOfferDetailStudioView;
@@ -275,6 +295,16 @@ function OfferEditorForm({
     studio.active?.source === "published" && activeLayout !== standardLayout
       ? JSON.stringify(activeLayout)
       : "standard";
+  const fullEditor = modern && !quick;
+  const integrated =
+    fullEditor &&
+    ![...walkStudioNodes(activeLayout.nodes)].some(
+      ({ node }) => node.kind === "navItem",
+    );
+  const integratedStandard = integrated && layoutKey === "standard";
+  const commercialPopoverId = `${contextId}-commercial`;
+  const detailsId = integrated ? `${contextId}-details` : undefined;
+  const linesId = integrated ? `${contextId}-lines` : undefined;
 
   const start = offer?.snapshot;
   const [validThrough, setValidThrough] = useWorkDraft(
@@ -482,7 +512,10 @@ function OfferEditorForm({
   );
 
   const deliveryOptions = (
-    <fieldset key={offer?.id ?? referenceQuery} className={styles.deliveryFields}>
+    <fieldset
+      key={offer?.id ?? referenceQuery}
+      className={styles.deliveryFields}
+    >
       <legend className="sr-only">
         {L("Lieferdetails", "Delivery details")}
       </legend>
@@ -512,6 +545,385 @@ function OfferEditorForm({
     </fieldset>
   );
 
+  const layoutTools = studio.active && (
+    <div className={styles.layoutTools}>
+      <ErpStudioLayoutTools
+        projectId={project.id}
+        locale={locale}
+        viewKey={studioView.key}
+        returnTo={search ? `${pathname}?${search}` : pathname}
+        active={studio.active}
+      />
+      {!quick && <StudioProfilePicker projectId={project.id} locale={locale} />}
+    </div>
+  );
+  const customerField = !offer && (
+    <SalesCustomerPicker
+      base={base}
+      id="sales-offer-customer"
+      inputRef={customerControl}
+      label={L("Kunde", "Customer")}
+      selected={chosen ?? undefined}
+      includeCompanies
+      disabled={saving}
+      invalid={customerMissing && !chosen}
+      onSelect={(customer) => {
+        setCustomerMissing(false);
+        setPickedCustomer(customer);
+        setDirty(true);
+      }}
+      L={L}
+    />
+  );
+  const customerWarning = customerArchived && (
+    <Alert kind="warning">
+      {L(
+        "Dieses Kundenprofil ist archiviert. Wähle einen aktiven Kunden.",
+        "This customer profile is archived. Choose an active customer.",
+      )}
+    </Alert>
+  );
+  const businessField = (
+    <label>
+      {L("Geschäftstyp", "Business type")}
+      <select
+        className="input"
+        value={businessTypeOverride}
+        onChange={(event) => setBusinessTypeOverride(event.currentTarget.value)}
+      >
+        <option value="">
+          {inheritedBusinessType ?? "B2B"}
+          {" · "}
+          {offer
+            ? L("Vorherige Fassung", "Previous revision")
+            : inheritedBusinessType
+              ? L("Kundenvorgabe", "Customer default")
+              : L("Standard", "Default")}
+        </option>
+        <option value="B2B">B2B</option>
+        <option value="B2C">B2C</option>
+      </select>
+    </label>
+  );
+  const currencyField = (
+    <label>
+      {L("Währung", "Currency")}
+      <select
+        className="input"
+        value={currencyOverride}
+        onChange={(event) => setCurrencyOverride(event.currentTarget.value)}
+      >
+        <option value="">
+          {inheritedCurrency}
+          {" · "}
+          {offer
+            ? L("Vorherige Fassung", "Previous revision")
+            : currentDefaults?.defaultCurrency
+              ? L("Kundenvorgabe", "Customer default")
+              : L("Standard", "Default")}
+        </option>
+        {currencies.map((value) => (
+          <option key={value} value={value}>
+            {value}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  const paymentModeField = (
+    <label>
+      {L("Zahlungskonditionen", "Payment conditions")}
+      <select
+        className="input"
+        value={paymentMode}
+        onChange={(event) => {
+          const next = event.currentTarget.value;
+          if (next === "default" || next === "custom" || next === "none")
+            setPaymentMode(next);
+        }}
+      >
+        <option value="default">
+          {offer
+            ? L("Vorherige Fassung", "Previous revision")
+            : L("Kundenvorgabe", "Customer default")}
+        </option>
+        <option value="custom">
+          {L("Für diesen Beleg auswählen", "Choose for this document")}
+        </option>
+        <option value="none">{L("Keine", "None")}</option>
+      </select>
+    </label>
+  );
+  const deliveryDisclosureField = modern ? (
+    <details
+      key={offer?.id ?? referenceQuery}
+      className={styles.deliveryDisclosure}
+      ref={deliveryDisclosure}
+      onInvalidCapture={(event) => {
+        event.currentTarget.open = true;
+      }}
+    >
+      <summary>{L("Lieferdetails", "Delivery details")}</summary>
+      {deliveryOptions}
+    </details>
+  ) : (
+    deliveryOptions
+  );
+  const languageField = contentLanguages && (
+    <label>
+      {L("Belegsprache", "Document language")}
+      <select
+        className="input"
+        value={language}
+        onChange={(event) => setLanguage(event.currentTarget.value)}
+      >
+        {contentLanguages.languages.map((value) => (
+          <option key={value} value={value}>
+            {languageName(value, locale)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  const previousBilling = start?.documentAddresses?.billing;
+  const previousShipping = start?.documentAddresses?.shipping;
+  const hasShippingChoice = Boolean(
+    previousShipping ||
+    directory?.items.some(({ kind }) => kind === "shipping"),
+  );
+  const addressInputs = (
+    <>
+      <DocumentAddressPicker
+        purpose="billing"
+        directory={directory}
+        previous={Boolean(start)}
+        previousSummary={
+          integratedStandard
+            ? previousBilling
+              ? formattedSalesDocumentAddress(previousBilling)
+              : start?.recipient.address
+            : undefined
+        }
+        selection={billingAddress}
+        onChange={(selection) => selectAddress("billing", selection)}
+        L={L}
+      />
+      {billingAddress === "manual" && (
+        <>
+          <label>
+            {L("Empfängername", "Recipient name")}
+            <Input
+              name="name"
+              value={
+                recipientFields?.name ??
+                start?.recipient.name ??
+                chosen?.name ??
+                ""
+              }
+              onChange={(event) =>
+                editRecipient("name", event.currentTarget.value)
+              }
+              required
+            />
+          </label>
+          <label>
+            {L("Rechnungsanschrift", "Billing address")}
+            <Input
+              name="address"
+              value={recipientFields?.address ?? start?.recipient.address ?? ""}
+              onChange={(event) =>
+                editRecipient("address", event.currentTarget.value)
+              }
+              required
+            />
+          </label>
+          <label>
+            {L("Ländercode", "Country code")}
+            <Input
+              name="country"
+              value={recipientFields?.country ?? start?.recipient.country ?? ""}
+              onChange={(event) =>
+                editRecipient("country", event.currentTarget.value)
+              }
+              required
+            />
+          </label>
+        </>
+      )}
+      <DocumentAddressPicker
+        purpose="shipping"
+        directory={directory}
+        previous={Boolean(previousShipping)}
+        previousSummary={
+          integratedStandard && previousShipping
+            ? formattedSalesDocumentAddress(previousShipping)
+            : undefined
+        }
+        selection={shippingAddress}
+        onChange={(selection) => {
+          selectAddress("shipping", selection);
+          if (selection !== "manual") return;
+          if (integratedStandard) {
+            const panel = commercialPopover.current;
+            if (panel && !panel.matches(":popover-open")) panel.showPopover();
+          } else if (deliveryDisclosure.current)
+            deliveryDisclosure.current.open = true;
+        }}
+        L={L}
+      />
+      {integratedStandard && !hasShippingChoice && (
+        <div className={styles.shippingSummary}>
+          <span>{L("Lieferadresse", "Shipping address")}</span>
+          <span>
+            {L(
+              "Keine Lieferadresse angegeben",
+              "No shipping address specified",
+            )}
+          </span>
+        </div>
+      )}
+    </>
+  );
+  const addressesFields = addressLoading ? (
+    <Loading
+      label={L(
+        "Kundenadressen werden geladen …",
+        "Loading customer addresses…",
+      )}
+    />
+  ) : (
+    <>
+      {addressError && (
+        <Alert kind="warning">
+          {L(
+            "Kundenadressen konnten nicht geladen werden.",
+            "Customer addresses could not be loaded.",
+          )}{" "}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={addresses.refresh}
+          >
+            {L("Erneut laden", "Reload addresses")}
+          </Button>
+        </Alert>
+      )}
+      {addressInputs}
+      {!modern && manualDestination}
+    </>
+  );
+  function validThroughField(label: string, helpText?: string) {
+    return (
+      <label
+        data-studio-field={
+          integratedStandard ? salesOfferStudioFieldIds.validThrough : undefined
+        }
+      >
+        {label}
+        <Input
+          name="validThrough"
+          type="date"
+          value={validThrough}
+          disabled={saving}
+          onChange={(event) => {
+            setValidThrough(event.currentTarget.value);
+            setDirty(true);
+          }}
+        />
+        {helpText && <p className="field-hint">{helpText}</p>}
+      </label>
+    );
+  }
+
+  const previousPayment = start?.paymentConditions;
+  const effectiveMethodId =
+    paymentMode === "default"
+      ? ((offer
+          ? start?.paymentConditions?.method?.id
+          : currentDefaults?.defaultPaymentMethodId) ?? "")
+      : paymentMode === "none"
+        ? ""
+        : methodId;
+  const effectiveTermId =
+    paymentMode === "default"
+      ? ((offer
+          ? start?.paymentConditions?.term?.id
+          : currentDefaults?.defaultPaymentTermId) ?? "")
+      : paymentMode === "none"
+        ? ""
+        : termId;
+
+  function changeInlinePayment(kind: "method" | "term", id: string) {
+    const nextMethod = kind === "method" ? id : effectiveMethodId;
+    const nextTerm = kind === "term" ? id : effectiveTermId;
+    setMethodId(nextMethod);
+    setTermId(nextTerm);
+    setPaymentMode(nextMethod || nextTerm ? "custom" : "none");
+  }
+
+  const heading = (
+    <div className={styles.documentIdentity}>
+      <h1 title={workTitle}>{workTitle}</h1>
+      <Badge>
+        {stale
+          ? L("Schreibgeschützt", "Read only")
+          : offer?.status && offer.status !== "draft"
+            ? L("Neue Fassung", "New revision")
+            : L("Entwurf", "Draft")}
+      </Badge>
+      {offer && (
+        <span className={styles.documentMeta}>
+          {L(`Fassung ${offer.revision}`, `Revision ${offer.revision}`)}
+        </span>
+      )}
+      {(start?.recipient.name || chosen?.name) && (
+        <span className={styles.documentMeta}>
+          {start?.recipient.name || chosen?.name}
+        </span>
+      )}
+    </div>
+  );
+  function saveActions(submit: React.ReactNode) {
+    return (
+      <>
+        {submit}
+        {modern && (
+          <Button
+            type={cleanDraft ? "button" : "submit"}
+            value="close"
+            variant="outline"
+            disabled={saving || studio.loading}
+            onClick={cleanDraft ? leaveEditor : undefined}
+          >
+            {L("Speichern & schließen", "Save & close")}
+          </Button>
+        )}
+        {onCancel && (
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={saving}
+            onClick={leaveEditor}
+          >
+            {L("Abbrechen", "Cancel")}
+          </Button>
+        )}
+      </>
+    );
+  }
+  const discardChanges = (
+    <Button
+      type="button"
+      size="sm"
+      variant="outline"
+      disabled={saving}
+      onClick={discard}
+    >
+      {L("Änderungen verwerfen", "Discard changes")}
+    </Button>
+  );
+
   const form = (
     <ActionForm
       title={
@@ -530,73 +942,65 @@ function OfferEditorForm({
       renderSubmit={
         staleReason
           ? undefined
-          : (submit) => (
-              <>
-                {quick ? (
-                  <DocumentHeader
-                    kind="offer"
-                    quick
-                    reference={workTitle}
-                    customer={offer?.snapshot.recipient.name}
-                    facts={[]}
-                    badges={offer && L(`Fassung ${offer.revision}`, `Revision ${offer.revision}`)}
-                    openRecord={managed?.openRecord}
-                  />
-                ) : modern && (
-                  <div className={styles.draftIdentity}>
-                    <h2 className="font-semibold">{workTitle}</h2>
-                    {offer && (
-                      <span>{L(`Fassung ${offer.revision}`, `Revision ${offer.revision}`)}</span>
+          : (submit) =>
+              fullEditor ? (
+                <header className={styles.editorHeader}>
+                  {heading}
+                  <div className={styles.editorActions}>
+                    {saveActions(submit)}
+                    {managed?.back}
+                    {!isDirty && managed?.reviewRecord}
+                    {(isDirty || layoutTools || managed?.openRecord) && (
+                      <details className={styles.editorMenu}>
+                        <summary
+                          role="button"
+                          aria-label={L("Weitere Aktionen", "More actions")}
+                        >
+                          <Ellipsis size={18} aria-hidden="true" />
+                        </summary>
+                        <div className={styles.editorMenuPanel}>
+                          {isDirty && discardChanges}
+                          {managed?.openRecord}
+                          {layoutTools}
+                        </div>
+                      </details>
                     )}
-                    {offer?.snapshot.recipient.name && (
-                      <span>{offer.snapshot.recipient.name}</span>
-                    )}
-                    {managed?.openRecord}
                   </div>
-                )}
-                <div
-                  className={styles.draftActions}
-                  data-compact={modern && !quick ? "true" : undefined}
-                >
-                  {submit}
-                  {modern && (
-                    <Button
-                      type={cleanDraft ? "button" : "submit"}
-                      value="close"
-                      variant="outline"
-                      disabled={saving || studio.loading}
-                      onClick={cleanDraft ? leaveEditor : undefined}
-                    >
-                      {L("Speichern & schließen", "Save & close")}
-                    </Button>
+                </header>
+              ) : (
+                <>
+                  {quick && (
+                    <DocumentHeader
+                      kind="offer"
+                      quick
+                      reference={workTitle}
+                      customer={offer?.snapshot.recipient.name}
+                      facts={[]}
+                      badges={
+                        offer &&
+                        L(
+                          `Fassung ${offer.revision}`,
+                          `Revision ${offer.revision}`,
+                        )
+                      }
+                      openRecord={managed?.openRecord}
+                    />
                   )}
-                  {onCancel && (
-                    <Button type="button" variant="ghost" disabled={saving} onClick={leaveEditor}>
-                      {L("Abbrechen", "Cancel")}
-                    </Button>
-                  )}
-                </div>
-                {(isDirty || managed?.reviewRecord) && (
-                  <div className={styles.secondaryActions}>
-                    {isDirty ? (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={saving}
-                        onClick={discard}
-                      >
-                        {L("Änderungen verwerfen", "Discard changes")}
-                      </Button>
-                    ) : managed?.reviewRecord}
+                  <div className={styles.draftActions}>
+                    {saveActions(submit)}
                   </div>
-                )}
-              </>
-            )
+                  {(isDirty || managed?.reviewRecord) && (
+                    <div className={styles.secondaryActions}>
+                      {isDirty ? discardChanges : managed?.reviewRecord}
+                    </div>
+                  )}
+                </>
+              )
       }
       onSubmit={async (form, _requestKey, _requestedAt, submitter) => {
         if (cleanDraft) return;
-        const close = submitter instanceof HTMLButtonElement && submitter.value === "close";
+        const close =
+          submitter instanceof HTMLButtonElement && submitter.value === "close";
         if (staleReason) throw new Error(staleReason);
         if (studio.loading) {
           continueAfterSave.current?.resolve(false);
@@ -825,255 +1229,128 @@ function OfferEditorForm({
         }
       }}
     >
-      <fieldset className={styles.documentFields} disabled={saving}>
-        {studio.active && (
-          <div className={styles.layoutTools}>
-            <ErpStudioLayoutTools
-              projectId={project.id}
-              locale={locale}
-              viewKey={studioView.key}
-              returnTo={search ? `${pathname}?${search}` : pathname}
-              active={studio.active}
-            />
-            {!quick && (
-              <StudioProfilePicker projectId={project.id} locale={locale} />
-            )}
-          </div>
-        )}
-        {!offer && (
-          <SalesCustomerPicker
-            base={base}
-            id="sales-offer-customer"
-            inputRef={customerControl}
-            label={L("Kunde", "Customer")}
-            selected={chosen ?? undefined}
-            includeCompanies
-            disabled={saving}
-            invalid={customerMissing && !chosen}
-            onSelect={(customer) => {
-              setCustomerMissing(false);
-              setPickedCustomer(customer);
-              setDirty(true);
-            }}
-            L={L}
-          />
-        )}
-        {customerArchived && (
-          <Alert kind="warning">
-            {L(
-              "Dieses Kundenprofil ist archiviert. Wähle einen aktiven Kunden.",
-              "This customer profile is archived. Choose an active customer.",
-            )}
-          </Alert>
-        )}
-        <label>
-          {L("Geschäftstyp", "Business type")}
-          <select
-            className="input"
-            value={businessTypeOverride}
-            onChange={(event) =>
-              setBusinessTypeOverride(event.currentTarget.value)
-            }
-          >
-            <option value="">
-              {inheritedBusinessType ?? "B2B"}
-              {" · "}
-              {offer
-                ? L("Vorherige Fassung", "Previous revision")
-                : inheritedBusinessType
-                  ? L("Kundenvorgabe", "Customer default")
-                  : L("Standard", "Default")}
-            </option>
-            <option value="B2B">B2B</option>
-            <option value="B2C">B2C</option>
-          </select>
-        </label>
-        <label>
-          {L("Währung", "Currency")}
-          <select
-            className="input"
-            value={currencyOverride}
-            onChange={(event) => setCurrencyOverride(event.currentTarget.value)}
-          >
-            <option value="">
-              {inheritedCurrency}
-              {" · "}
-              {offer
-                ? L("Vorherige Fassung", "Previous revision")
-                : currentDefaults?.defaultCurrency
-                  ? L("Kundenvorgabe", "Customer default")
-                  : L("Standard", "Default")}
-            </option>
-            {currencies.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {L("Zahlungskonditionen", "Payment conditions")}
-          <select
-            className="input"
-            value={paymentMode}
-            onChange={(event) => {
-              const next = event.currentTarget.value;
-              if (next === "default" || next === "custom" || next === "none")
-                setPaymentMode(next);
-            }}
-          >
-            <option value="default">
-              {offer
-                ? L("Vorherige Fassung", "Previous revision")
-                : L("Kundenvorgabe", "Customer default")}
-            </option>
-            <option value="custom">
-              {L("Für diesen Beleg auswählen", "Choose for this document")}
-            </option>
-            <option value="none">{L("Keine", "None")}</option>
-          </select>
-        </label>
-        {paymentMode === "custom" && (
+      <fieldset
+        id={detailsId}
+        className={
+          integratedStandard ? styles.compactFields : styles.documentFields
+        }
+        disabled={saving}
+      >
+        {integratedStandard ? (
           <>
-            <PaymentConditionChoice
-              projectId={project.id}
-              kind="method"
-              label={L("Zahlungsart", "Payment method")}
-              value={methodId}
-              change={setMethodId}
-              L={L}
-            />
-            <PaymentConditionChoice
-              projectId={project.id}
-              kind="term"
-              label={L("Zahlungsbedingung", "Payment term")}
-              value={termId}
-              change={setTermId}
-              L={L}
-            />
-          </>
-        )}
-        {modern ? (
-          <details
-            key={offer?.id ?? referenceQuery}
-            className={styles.deliveryDisclosure}
-            ref={deliveryDisclosure}
-            onInvalidCapture={(event) => {
-              event.currentTarget.open = true;
-            }}
-          >
-            <summary>{L("Lieferdetails", "Delivery details")}</summary>
-            {deliveryOptions}
-          </details>
-        ) : deliveryOptions}
-        {contentLanguages && (
-          <label>
-            {L("Belegsprache", "Document language")}
-            <select
-              className="input"
-              value={language}
-              onChange={(event) => setLanguage(event.currentTarget.value)}
+            <div className={styles.mainTerms}>
+              {customerField && (
+                <div className={styles.customerField}>{customerField}</div>
+              )}
+              <fieldset
+                disabled={Boolean(
+                  defaultsPath && !currentDefaults && !defaults.error,
+                )}
+                className={styles.paymentFields}
+              >
+                <PaymentConditionChoice
+                  projectId={project.id}
+                  kind="method"
+                  label={L("Zahlungsart", "Payment method")}
+                  value={effectiveMethodId}
+                  savedName={
+                    previousPayment?.method?.id === effectiveMethodId
+                      ? previousPayment?.method?.name
+                      : undefined
+                  }
+                  change={(id) => changeInlinePayment("method", id)}
+                  L={L}
+                />
+                <PaymentConditionChoice
+                  projectId={project.id}
+                  kind="term"
+                  label={L("Zahlungsziel", "Payment term")}
+                  value={effectiveTermId}
+                  savedName={
+                    previousPayment?.term?.id === effectiveTermId
+                      ? previousPayment?.term?.name
+                      : undefined
+                  }
+                  change={(id) => changeInlinePayment("term", id)}
+                  L={L}
+                />
+              </fieldset>
+              {currencyField}
+              {validThroughField(L("Gültig bis", "Valid through"))}
+              <Button
+                size="sm"
+                type="button"
+                variant="outline"
+                popoverTarget={commercialPopoverId}
+              >
+                {L("Weitere Konditionen", "More conditions")}
+              </Button>
+            </div>
+            {customerWarning}
+            <div className={styles.addressFields}>{addressesFields}</div>
+            <div
+              ref={commercialPopover}
+              popover="auto"
+              role="region"
+              aria-label={L("Weitere Konditionen", "More conditions")}
+              id={commercialPopoverId}
+              className={styles.commercialPopover}
+              onInvalidCapture={(event) => {
+                if (!event.currentTarget.matches(":popover-open"))
+                  event.currentTarget.showPopover();
+              }}
             >
-              {contentLanguages.languages.map((value) => (
-                <option key={value} value={value}>
-                  {languageName(value, locale)}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        {addressLoading ? (
-          <Loading
-            label={L(
-              "Kundenadressen werden geladen …",
-              "Loading customer addresses…",
-            )}
-          />
-        ) : (
-          <>
-            {addressError && (
-              <Alert kind="warning">
-                {L(
-                  "Kundenadressen konnten nicht geladen werden.",
-                  "Customer addresses could not be loaded.",
-                )}{" "}
+              <div className={styles.popoverHeading}>
+                <strong>{L("Weitere Konditionen", "More conditions")}</strong>
                 <Button
                   type="button"
-                  variant="outline"
                   size="sm"
-                  onClick={addresses.refresh}
+                  variant="outline"
+                  popoverTarget={commercialPopoverId}
+                  popoverTargetAction="hide"
                 >
-                  {L("Erneut laden", "Reload addresses")}
+                  {L("Schließen", "Close")}
                 </Button>
-              </Alert>
-            )}
-            <DocumentAddressPicker
-              purpose="billing"
-              directory={directory}
-              previous={Boolean(start)}
-              selection={billingAddress}
-              onChange={(selection) => selectAddress("billing", selection)}
-              L={L}
-            />
-            {billingAddress === "manual" && (
+              </div>
+              <div className={styles.extendedFields}>
+                {businessField}
+                {languageField}
+                {paymentModeField}
+                {deliveryOptions}
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            {!fullEditor && layoutTools}
+            {customerField}
+            {customerWarning}
+            {businessField}
+            {currencyField}
+            {paymentModeField}
+            {paymentMode === "custom" && (
               <>
-                <label>
-                  {L("Empfängername", "Recipient name")}
-                  <Input
-                    name="name"
-                    value={
-                      recipientFields?.name ??
-                      start?.recipient.name ??
-                      chosen?.name ??
-                      ""
-                    }
-                    onChange={(event) =>
-                      editRecipient("name", event.currentTarget.value)
-                    }
-                    required
-                  />
-                </label>
-                <label>
-                  {L("Rechnungsanschrift", "Billing address")}
-                  <Input
-                    name="address"
-                    value={
-                      recipientFields?.address ?? start?.recipient.address ?? ""
-                    }
-                    onChange={(event) =>
-                      editRecipient("address", event.currentTarget.value)
-                    }
-                    required
-                  />
-                </label>
-                <label>
-                  {L("Ländercode", "Country code")}
-                  <Input
-                    name="country"
-                    value={
-                      recipientFields?.country ?? start?.recipient.country ?? ""
-                    }
-                    onChange={(event) =>
-                      editRecipient("country", event.currentTarget.value)
-                    }
-                    required
-                  />
-                </label>
+                <PaymentConditionChoice
+                  projectId={project.id}
+                  kind="method"
+                  label={L("Zahlungsart", "Payment method")}
+                  value={methodId}
+                  change={setMethodId}
+                  L={L}
+                />
+                <PaymentConditionChoice
+                  projectId={project.id}
+                  kind="term"
+                  label={L("Zahlungsbedingung", "Payment term")}
+                  value={termId}
+                  change={setTermId}
+                  L={L}
+                />
               </>
             )}
-            <DocumentAddressPicker
-              purpose="shipping"
-              directory={directory}
-              previous={Boolean(start?.documentAddresses?.shipping)}
-              selection={shippingAddress}
-              onChange={(selection) => {
-                selectAddress("shipping", selection);
-                if (selection === "manual" && deliveryDisclosure.current)
-                  deliveryDisclosure.current.open = true;
-              }}
-              L={L}
-            />
-            {!modern && manualDestination}
+            {deliveryDisclosureField}
+            {languageField}
+            {addressesFields}
           </>
         )}
       </fieldset>
@@ -1104,26 +1381,18 @@ function OfferEditorForm({
             component.permission === "sales.write"
           }
           renderField={(node, field) =>
-            managed && field.id === salesOfferStudioFieldIds.validThrough ? (
-              <label>
-                {node.label ?? field.label[locale]}
-                <Input
-                  name="validThrough"
-                  type="date"
-                  value={validThrough}
-                  disabled={saving}
-                  onChange={(event) => {
-                    setValidThrough(event.currentTarget.value);
-                    setDirty(true);
-                  }}
-                />
-                {node.helpText && <p className="field-hint">{node.helpText}</p>}
-              </label>
-            ) : null
+            !integratedStandard &&
+            managed &&
+            field.id === salesOfferStudioFieldIds.validThrough
+              ? validThroughField(
+                  node.label ?? field.label[locale],
+                  node.helpText,
+                )
+              : null
           }
           renderComponent={(_node, component) => {
             if (component.id === salesOfferTotalsId)
-              return (
+              return integratedStandard ? null : (
                 <SalesPositionTotals
                   calculation={calculation}
                   locale={locale}
@@ -1131,7 +1400,7 @@ function OfferEditorForm({
               );
             if (component.id !== salesOfferLineEditorId) return null;
             return (
-              <div className="work-stack min-w-0">
+              <div id={linesId} className="work-stack min-w-0">
                 <SalesPositionQuantityError
                   code={calculation.current?.errorCode}
                   locale={locale}
@@ -1173,6 +1442,7 @@ function OfferEditorForm({
                       calculation={calculation}
                       locale={locale}
                       compact
+                      primary={integratedStandard}
                     />
                   }
                   lineAmounts={
@@ -1245,10 +1515,11 @@ function OfferEditorForm({
     </ActionForm>
   );
 
-  return (
+  const editor = (
     <div
       ref={owner}
       data-offer-layout={quick ? "quick" : "detail"}
+      data-offer-standard={integratedStandard ? "" : undefined}
       data-sales-draft-layout={quick ? "quick" : "detail"}
       onKeyDown={(event) => {
         if (stale) return;
@@ -1263,13 +1534,21 @@ function OfferEditorForm({
           event.target instanceof HTMLElement &&
           event.currentTarget.contains(event.target) &&
           !event.target.closest("dialog") &&
-          !event.target.matches("input[type=search], input[aria-autocomplete=list]")
+          !event.target.matches(
+            "input[type=search], input[aria-autocomplete=list]",
+          )
         )
           setDirty(true);
       }}
     >
       {staleReason && (
         <div className="work-stack">
+          {fullEditor && (
+            <header className={styles.editorHeader}>
+              {heading}
+              <div className={styles.editorActions}>{managed?.back}</div>
+            </header>
+          )}
           {quick && (
             <DocumentHeader
               kind="offer"
@@ -1309,6 +1588,30 @@ function OfferEditorForm({
       )}
       {transition.dialog}
     </div>
+  );
+  return fullEditor ? (
+    <RecordWorkspace
+      collapseContextByDefault={integrated}
+      navigation={
+        integrated && (
+          <nav
+            className={styles.offerContext}
+            aria-label={L("Angebotsbereiche", "Offer sections")}
+          >
+            <a className="text-link" href={`#${detailsId}`}>
+              {L("Kunde und Angebotsdaten", "Customer and offer details")}
+            </a>
+            <a className="text-link" href={`#${linesId}`}>
+              {L("Positionen", "Line items")}
+            </a>
+          </nav>
+        )
+      }
+    >
+      {editor}
+    </RecordWorkspace>
+  ) : (
+    editor
   );
 }
 

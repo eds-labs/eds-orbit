@@ -60,3 +60,12 @@
     min-block-size: 44px;
   }
 }
+
+@media (min-width: 761px) {
+  @container sales-positions (min-width: 43rem) {
+    :is(:global([data-order-layout="integrated"]), :global([data-offer-standard]))
+    .controls > :first-child {
+      flex-basis: 9.5rem;
+    }
+  }
+}

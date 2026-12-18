@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08-UX.17",
+  "module": "sales",
+  "flags": ["ORBIT_STUDIO_SALES_WORKSPACES", "ORBIT_STUDIO_PROFILES"],
+  "views": [
+    {
+      "viewKey": "sales.order.list",
+      "tableId": "sales.orders",
+      "layoutVersion": 1,
+      "filterHost": "Order filters region above the native table",
+      "filters": ["q", "orderStatus", "workGroup"]
+    },
+    {
+      "viewKey": "sales.order.detail",
+      "standardContext": "Collapsed, with native section links",
+      "publishedContext": "The existing Studio rail is available on entry for compatible published layouts with navigation"
+    },
+    {
+      "viewKey": "sales.offer.detail",
+      "standardContext": "Collapsed, with native section links",
+      "publishedContext": "Compatible published navigation renders in the editor's existing Studio rail"
+    },
+    {
+      "viewKey": "sales.order.quick",
+      "workspace": "Existing position-first quick pane"
+    }
+  ],
+  "bindings": [
+    {
+      "id": "orderFilters",
+      "status": "native",
+      "reason": "The registered controls use StudioNativeFilters for visibility and saved placement. Values, counts, pagination and sorting use the existing Sales API. Work-group counts unavailable under Inventory access gates are shown as unavailable."
+    },
+    {
+      "id": "workspaceContext",
+      "status": "protected",
+      "reason": "The native disclosure controls optional section shortcuts on integrated full editors. Studio navigation remains authoritative inside layouts that require it."
+    }
+  ],
+  "compatibility": "Existing table filter IDs, layout schemas, native fallbacks, publications and user preferences are preserved. No new Designer entitlement is required by the standard toolbar or the editor context.",
+  "evidence": [
+    "packages/studio/src/sales-order-list.test.ts",
+    "apps/api/tests/sales-order-list.integration.test.ts",
+    "apps/web/tests/ap08-order-preferences.spec.ts",
+    "apps/web/tests/ap08-ux12-order-workspace.spec.ts",
+    "apps/web/tests/ap08-ux15.spec.ts"
+  ]
+}

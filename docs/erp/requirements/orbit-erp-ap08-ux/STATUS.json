@@ -164,6 +164,36 @@
       "completed_at": "2026-12-17T22:16:26+01:00",
       "delivery": "local",
       "blocker": null
+    },
+    {
+      "id": "AP08-UX.17",
+      "status": "DONE",
+      "start_head": "699d98bac4268510332d270cea42b14162073fdd",
+      "implementation_commit": "ba97f5431b4403e40d4b88b77555dc79073ef646",
+      "evidence_file": "evidence/AP08-UX.17.md",
+      "completed_at": "2026-12-18T11:57:07+01:00",
+      "delivery": "local",
+      "blocker": null
+    },
+    {
+      "id": "AP08-UX.18",
+      "status": "DONE",
+      "start_head": "69b8a408b426124801b4c64ddd13eccbc03cc473",
+      "implementation_commit": "1e96aa421becf939e352a32dbb570536eaea8034",
+      "evidence_file": "evidence/AP08-UX.18.md",
+      "completed_at": "2026-12-18T12:53:17+01:00",
+      "delivery": "local",
+      "blocker": null
+    },
+    {
+      "id": "AP08-UX.19",
+      "status": "DONE",
+      "start_head": "3ad3a1e9c3af4b8f019e771a4c65c67a0486b3eb",
+      "implementation_commit": "5a78f55a1399bef8feafdfe9dcf3233de53eec2d",
+      "evidence_file": "evidence/AP08-UX.19.md",
+      "completed_at": "2026-12-18T13:18:17+01:00",
+      "delivery": "local",
+      "blocker": null
     }
   ]
 }

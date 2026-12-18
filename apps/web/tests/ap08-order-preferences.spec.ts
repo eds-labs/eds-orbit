@@ -26,7 +26,9 @@ function table(page: Page) {
 }
 
 function workGroups(page: Page) {
-  return page.getByRole("navigation", { name: "Order work groups" });
+  return page
+    .getByRole("region", { name: "Order filters", exact: true })
+    .getByRole("group", { name: "Order work groups", exact: true });
 }
 
 function orderButton(page: Page, reference: string) {
@@ -37,8 +39,11 @@ function column(page: Page, name: string) {
   return table(page).getByRole("columnheader", { name, exact: true });
 }
 
-async function applyGroup(page: Page, title: RegExp) {
-  await workGroups(page).getByRole("button", { name: title }).click();
+function moreWorkGroups(page: Page) {
+  return workGroups(page).getByRole("combobox", {
+    name: "More work groups",
+    exact: true,
+  });
 }
 
 async function read<T>(page: Page, path: string): Promise<T> {
@@ -146,19 +151,19 @@ test("saves personal columns, sort and a named filter against the full Orders qu
   await expect(orderButton(page, "AP08-ORDER-001")).toBeVisible();
   await expect(orderButton(page, "AP08-ORDER-125")).toHaveCount(0);
 
-  const groups = workGroups(page);
+  const groups = moreWorkGroups(page);
+  await expect(groups.locator('option[value="awaiting_delivery"]')).toHaveText(
+    "Awaiting delivery (83)",
+  );
   await expect(
-    groups.getByRole("button", { name: /^Awaiting delivery/ }),
-  ).toHaveText(/83/);
-  await expect(
-    groups.getByRole("button", { name: /^Partially delivered/ }),
-  ).toHaveText(/1/);
-  await expect(
-    groups.getByRole("button", { name: /^Awaiting invoice/ }),
-  ).toHaveText(/1/);
-  await applyGroup(page, /^Awaiting invoice/);
+    groups.locator('option[value="partially_delivered"]'),
+  ).toHaveText("Partially delivered (1)");
+  await expect(groups.locator('option[value="awaiting_invoice"]')).toHaveText(
+    "Awaiting invoice (1)",
+  );
+  await groups.selectOption("awaiting_invoice");
   await expect(orderButton(page, "AP08-ORDER-125")).toBeVisible();
-  await applyGroup(page, /^Partially delivered/);
+  await groups.selectOption("partially_delivered");
   await expect(orderButton(page, "AP08-ORDER-125")).toBeVisible();
   await expect(
     table(page).getByRole("button", { name: /^AP08-ORDER-/ }),
@@ -213,18 +218,14 @@ test("saves personal columns, sort and a named filter against the full Orders qu
   await page.reload();
   await expect(search).toHaveValue("Orders Customer");
   await expect(orderButton(page, "AP08-ORDER-125")).toBeVisible();
-  await expect(
-    groups.getByRole("button", { name: /^Partially delivered/ }),
-  ).toHaveAttribute("aria-pressed", "true");
+  await expect(groups).toHaveValue("partially_delivered");
   await expect(sort).toHaveAttribute("aria-sort", "ascending");
   await expect(column(page, "Availability")).toHaveCount(0);
   await orderButton(page, "AP08-ORDER-125").press("Enter");
   await page.getByRole("link", { name: "Open order", exact: true }).click();
   await page.getByRole("link", { name: "Back to orders", exact: true }).click();
   await expect(orderButton(page, "AP08-ORDER-125")).toBeFocused();
-  await expect(
-    groups.getByRole("button", { name: /^Partially delivered/ }),
-  ).toHaveAttribute("aria-pressed", "true");
+  await expect(groups).toHaveValue("partially_delivered");
   await page.screenshot({
     path: testInfo.outputPath("saved-dispatch-view.png"),
     animations: "disabled",
@@ -284,7 +285,7 @@ test("scopes preferences by user and project and drops Finance columns after rev
     await clearPreferences(user, projectId);
     await user.goto(orders);
     await expect(column(user, "Payment")).toBeVisible();
-    await applyGroup(user, /^Awaiting invoice/);
+    await moreWorkGroups(user).selectOption("awaiting_invoice");
     const dialog = await addView(user, "Editor invoice work");
     await dialog
       .getByLabel("View", { exact: true })

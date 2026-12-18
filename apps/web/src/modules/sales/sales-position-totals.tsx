@@ -126,54 +126,58 @@ export function SalesPositionTotals({
   calculation,
   locale,
   compact = false,
+  primary = false,
 }: {
   calculation: ReturnType<typeof useSalesPositionQuote>;
   locale: Locale;
   compact?: boolean;
+  primary?: boolean;
 }) {
   const { quote, current, hasInput, retry } = calculation;
   const copy = labels[locale];
-  if (compact)
-    return (
-      <dl
-        className="flex flex-wrap gap-x-3 gap-y-1 text-sm tabular-nums"
-        data-position-summary
-        aria-label={copy.title}
-      >
-        {(["net", "tax", "gross"] as const).map((total) => (
-          <div className="flex flex-wrap items-baseline gap-x-1" key={total}>
-            <dt className="text-muted-foreground">{copy[total]}</dt>
-            <dd className="font-semibold">
-              {quote ? `${quote.totals[total]} ${quote.currency}` : "—"}
-            </dd>
-          </div>
-        ))}
-      </dl>
-    );
+  const keys = compact && !primary ? totalKeys.slice(1) : totalKeys;
+  const totals = (quote || compact) && (
+    <dl
+      className={
+        compact
+          ? "flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-sm tabular-nums"
+          : "grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-4"
+      }
+      data-position-summary={compact && !primary ? "" : undefined}
+      aria-label={compact && !primary ? copy.title : undefined}
+    >
+      {keys.map((total) => (
+        <div
+          className={compact ? "flex flex-wrap items-baseline gap-x-1" : "min-w-0"}
+          key={total}
+        >
+          <dt className="text-sm text-muted-foreground">{copy[total]}</dt>
+          <dd
+            data-testid={
+              quote && (!compact || primary) ? `sales-total-${total}` : undefined
+            }
+            className="font-semibold tabular-nums [overflow-wrap:anywhere]"
+          >
+            {quote ? `${quote.totals[total]} ${quote.currency}` : "—"}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+  if (compact && !primary) return totals;
+
   const quantityError = salesUnitError(current?.errorCode, locale);
   return (
     <section
-      className="work-stack min-w-0"
+      className={compact ? "grid min-w-0 gap-1" : "work-stack min-w-0"}
       aria-label={copy.title}
+      data-position-summary={compact ? "" : undefined}
       data-testid="sales-document-totals"
       aria-live="polite"
       aria-busy={hasInput && !current}
     >
-      {quote ? (
-        <dl className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-4">
-          {totalKeys.map((total) => (
-            <div className="min-w-0" key={total}>
-              <dt className="text-sm text-muted-foreground">{copy[total]}</dt>
-              <dd
-                data-testid={`sales-total-${total}`}
-                className="font-semibold tabular-nums [overflow-wrap:anywhere]"
-              >
-                {quote.totals[total]} {quote.currency}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      ) : current?.errorCode === "PRICE_DISCOUNT_INVALID" ? (
+      {totals}
+      {!quote && (current?.errorCode === "PRICE_DISCOUNT_INVALID" ? (
         <p role="status">{copy.invalidDiscount}</p>
       ) : quantityError ? null : current ? (
         <div className="flex flex-wrap items-center gap-2">
@@ -183,10 +187,10 @@ export function SalesPositionTotals({
           </Button>
         </div>
       ) : (
-        <p role="status" className="text-sm text-muted-foreground">
+        <p role="status" className={compact ? "sr-only" : "text-sm text-muted-foreground"}>
           {hasInput ? copy.pending : copy.empty}
         </p>
-      )}
+      ))}
     </section>
   );
 }

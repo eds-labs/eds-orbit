@@ -47,6 +47,7 @@ export function DocumentAddressPicker({
   purpose,
   directory,
   previous,
+  previousSummary,
   selection,
   onChange,
   L,
@@ -54,6 +55,7 @@ export function DocumentAddressPicker({
   purpose: "billing" | "shipping";
   directory: SalesDocumentAddressChoices | null;
   previous: boolean;
+  previousSummary?: string;
   selection: string;
   onChange: (selection: string) => void;
   L: Localize;
@@ -80,10 +82,11 @@ export function DocumentAddressPicker({
         >
           {previous && (
             <option value="previous">
-              {L(
-                "Adresse aus vorheriger Fassung",
-                "Address from previous revision",
-              )}
+              {previousSummary ||
+                L(
+                  "Adresse aus vorheriger Fassung",
+                  "Address from previous revision",
+                )}
             </option>
           )}
           {suggested && (

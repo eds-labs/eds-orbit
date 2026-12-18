@@ -14,6 +14,7 @@ import {
 } from "react";
 import { Button } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
+import { cn } from "@/lib/utils";
 import { useShell } from "@/platform/shell/shell-context";
 import { useRecordTransition } from "@/platform/ui/record-transition";
 import { orderDraftHref, orderListResumeHref, salesOrdersVisit } from "./api";
@@ -166,11 +167,13 @@ export function SalesWorkTabs({
   onCloseActive,
   showNewOrder = true,
   fallbackHref,
+  compact = false,
 }: {
   activeKey?: string;
   onCloseActive?: () => void;
   showNewOrder?: boolean;
   fallbackHref?: string;
+  compact?: boolean;
 }) {
   const work = useSalesWork();
   const { locale } = useWorkspace();
@@ -233,7 +236,7 @@ export function SalesWorkTabs({
   return (
     <nav
       ref={bar}
-      className="mb-3 flex max-w-full items-center gap-1 overflow-x-auto py-1"
+      className={cn("flex max-w-full items-center gap-1 overflow-x-auto py-1", !compact && "mb-3")}
       aria-label={L("Offene Vertriebsvorgänge", "Open sales documents")}
     >
       {tabs.map((tab, index) => {
@@ -254,7 +257,10 @@ export function SalesWorkTabs({
               }}
               type="button"
               size="sm"
-              className="min-h-11 min-w-0 max-w-[min(60vw,20rem)] justify-start sm:min-h-9"
+              className={cn(
+                "min-h-11 min-w-0 max-w-[min(60vw,20rem)] justify-start sm:min-h-9",
+                compact && "md:min-h-8",
+              )}
               title={title}
               variant={tab.key === activeKey ? "default" : "ghost"}
               aria-current={tab.key === activeKey ? "page" : undefined}
@@ -292,7 +298,10 @@ export function SalesWorkTabs({
             <Button
               type="button"
               size="icon"
-              className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9"
+              className={cn(
+                "min-h-11 min-w-11 sm:min-h-9 sm:min-w-9",
+                compact && "md:size-8 md:min-h-8 md:min-w-8",
+              )}
               variant="ghost"
               disabled={tab.saving}
               aria-label={L(`${title} schließen`, `Close ${title}`)}
@@ -305,7 +314,7 @@ export function SalesWorkTabs({
       })}
       {showNewOrder && (
         <Button
-          className="min-h-11 shrink-0 sm:min-h-9"
+          className={cn("min-h-11 shrink-0 sm:min-h-9", compact && "md:min-h-8")}
           type="button"
           size="sm"
           variant="outline"

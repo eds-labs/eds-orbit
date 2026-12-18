@@ -1,8 +1,8 @@
 "use client";
 
-import { ExternalLink, Save } from "lucide-react";
+import { Ellipsis, ExternalLink, Save } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useWorkspace } from "@/components/workspace-context";
 import {
   Alert,
@@ -87,6 +87,8 @@ import {
   OrderDraftCustomerAddresses,
 } from "./order-draft-commercial";
 import type { Localize } from "./offer-suggestions";
+import { newOrderDraftTitle } from "./order-reference";
+import { OrderTechnicalDetails } from "./order-technical-details";
 import {
   OrderProcessActions,
   OrderProcessSelection,
@@ -356,6 +358,7 @@ export function OrderDraftRoute({
   initialCustomerId,
   quick = false,
   directSale = false,
+  navigationActions,
   onClose,
 }: {
   id?: string;
@@ -365,6 +368,7 @@ export function OrderDraftRoute({
   resume: boolean;
   quick?: boolean;
   directSale?: boolean;
+  navigationActions?: ReactNode;
   onClose?: (orderId?: string) => void;
 }) {
   const { locale, project } = useWorkspace();
@@ -433,6 +437,7 @@ export function OrderDraftRoute({
         catalog={catalog}
         resume={resume}
         quick={quick}
+        navigationActions={navigationActions}
         onClose={onClose}
       />
     );
@@ -517,6 +522,7 @@ function OrderDraftEditor({
   catalog,
   resume,
   quick,
+  navigationActions,
   onClose,
 }: {
   workKey: string;
@@ -530,6 +536,7 @@ function OrderDraftEditor({
   catalog: SalesLineCatalogResource;
   resume: boolean;
   quick: boolean;
+  navigationActions?: ReactNode;
   onClose?: (orderId?: string) => void;
 }) {
   const { project, locale } = useWorkspace();
@@ -662,10 +669,9 @@ function OrderDraftEditor({
     heldCustomerFields, applyCurrentDefaults, saved, baseline.customerId, locale,
     setValues, setBaseline, setNotice, setDefaultsAppliedFor]);
   const tabTitle =
+    saved?.draftReference ??
     saved?.reference ??
-    (directSale
-      ? L("Neuer Direktverkaufsentwurf", "New direct sale draft")
-      : L("Neuer Auftragsentwurf", "New order draft"));
+    newOrderDraftTitle(locale, directSale);
   const ordersHref = orderListResumeHref(hrefOf("sales-orders"), visit);
   const quickHref = saved
     ? hrefOf("sales-orders") +
@@ -1029,12 +1035,19 @@ function OrderDraftEditor({
         L("Entwurf gespeichert.", "Draft saved."),
         "",
       );
-      work.remember({ key: savedKey, title: result.reference, href });
+      work.remember({
+        key: savedKey,
+        title: result.draftReference ?? result.reference,
+        href,
+      });
       router.replace(href, { scroll: false });
     }
   }
 
   const title = tabTitle;
+  const headerCustomer = integrated && values.customerId
+    ? customerChoice?.name ?? saved?.customerName
+    : quick ? saved?.customerName : undefined;
   const customerId = draftFieldInputId("customerId");
   const currencyId = draftFieldInputId("currency");
   const promisedId = draftFieldInputId("promisedDeliveryOn");
@@ -1044,6 +1057,7 @@ function OrderDraftEditor({
       languages={project.contentLanguages ?? [project.language]}
       values={values}
       disabled={saving}
+      inlinePayment={integrated || undefined}
       invalidId={issue?.controlId}
       customerSelected={Boolean(values.customerId)}
       defaultsLoading={defaultsLoading}
@@ -1168,6 +1182,7 @@ function OrderDraftEditor({
                     calculation={calculation}
                     locale={locale}
                     compact
+                    primary={integrated}
                   />
                 }
                 locale={locale}
@@ -1181,7 +1196,7 @@ function OrderDraftEditor({
               />
             </div>
           );
-        if (component.id === salesOrderDraftTotalsId)
+        if (component.id === salesOrderDraftTotalsId && !integrated)
           return (
             <SalesPositionTotals calculation={calculation} locale={locale} />
           );
@@ -1246,6 +1261,70 @@ function OrderDraftEditor({
       )}
     </>
   );
+  const releaseAction = saved && !dirty && !saving && !conflict && (
+    <Button asChild size="sm" variant="outline">
+      <AppLink
+        href={
+          hrefOf("sales-record") +
+          "?" +
+          new URLSearchParams({
+            kind: "order",
+            id: saved.id,
+            ...(!directSale && { mode: "review" }),
+            ...(resume && { [salesOrdersResume]: "1" }),
+            ...(visit && { [salesOrdersVisit]: visit }),
+          })
+        }
+      >
+        {directSale
+          ? L("Direktverkauf öffnen", "Open direct sale")
+          : L("Freigabe prüfen", "Review release")}
+      </AppLink>
+    </Button>
+  );
+  const secondaryTools = (
+    <div className={styles.secondaryTools}>
+      <Button
+        type="button"
+        variant="outline"
+        disabled={!dirty || saving}
+        onClick={discard}
+      >
+        {L("Änderungen verwerfen", "Discard changes")}
+      </Button>
+      {!integrated && releaseAction}
+      {saved && (
+        <OrderTechnicalDetails id={saved.id} reference={saved.reference} />
+      )}
+      {quick && saved && (
+        <Button asChild size="sm" variant="outline">
+          <AppLink href={tabHref}>
+            <ExternalLink size={16} aria-hidden="true" />
+            {L("Vollansicht bearbeiten", "Open full editor")}
+          </AppLink>
+        </Button>
+      )}
+      {!quick && quickHref && (
+        <Button asChild size="sm" variant="outline">
+          <AppLink href={quickHref}>
+            {L("Schnellbearbeitung öffnen", "Open quick editor")}
+          </AppLink>
+        </Button>
+      )}
+      <ErpStudioLayoutTools
+        projectId={project.id}
+        locale={locale}
+        viewKey={view.key}
+        returnTo={query ? `${pathname}?${query}` : pathname}
+        active={studio.active}
+      />
+      {!quick && studio.active && (
+        <StudioProfilePicker projectId={project.id} locale={locale} />
+      )}
+      {quick && <MasterDetailControls />}
+    </div>
+  );
+  const DraftHeading = integrated ? "h1" : "h2";
   return (
     <form
       className={integrated ? styles.integrated : "work-stack min-w-0"}
@@ -1265,7 +1344,9 @@ function OrderDraftEditor({
           handleSalesDraftSaveShortcut(event, event.currentTarget, saveButton.current);
       }}
       onSubmit={(event) => {
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
+        if (event.currentTarget.querySelector("dialog[open]")) return;
         const button = (event.nativeEvent as SubmitEvent).submitter;
         void submit(
           button instanceof HTMLButtonElement && button.value === "close",
@@ -1280,18 +1361,25 @@ function OrderDraftEditor({
         ].filter(Boolean).join(" ")}
       >
         <div className={styles.draftIdentity}>
-          <h2
+          <DraftHeading
             ref={heading}
             tabIndex={-1}
             className="font-semibold"
             title={title}
           >
             {title}
-          </h2>
+          </DraftHeading>
           <Badge>{L("Entwurf", "Draft")}</Badge>
           {directSale && <Badge>{L("Direktverkauf", "Direct sale")}</Badge>}
-          {quick && saved?.customerName && <span>{saved.customerName}</span>}
+          {(integrated || quick) && headerCustomer && (
+            <span className={styles.draftCustomerName}>{headerCustomer}</span>
+          )}
         </div>
+        {integrated && navigationActions && (
+          <nav className={styles.draftBack} aria-label={L("Zur Übersicht", "Return to list")}>
+            {navigationActions}
+          </nav>
+        )}
         <div className={styles.draftTools}>
           <div className={styles.saveTools}>
             <Button
@@ -1324,63 +1412,31 @@ function OrderDraftEditor({
               </>
             )}
           </div>
-          <div className={styles.secondaryTools}>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={!dirty || saving}
-              onClick={discard}
+          {integrated && releaseAction}
+          {integrated ? (
+            <details
+              className={styles.draftActionMenu}
+              onKeyDown={(event) => {
+                if (
+                  event.key !== "Escape" ||
+                  event.defaultPrevented ||
+                  (event.target instanceof Element && event.target.closest("dialog"))
+                ) return;
+                event.stopPropagation();
+                event.currentTarget.open = false;
+                event.currentTarget.querySelector("summary")?.focus();
+              }}
             >
-              {L("Änderungen verwerfen", "Discard changes")}
-            </Button>
-            {saved && !dirty && !saving && !conflict && (
-              <Button asChild size="sm" variant="outline">
-                <AppLink
-                  href={
-                    hrefOf("sales-record") +
-                    "?" +
-                    new URLSearchParams({
-                      kind: "order",
-                      id: saved.id,
-                      ...(!directSale && { mode: "review" }),
-                      ...(resume && { [salesOrdersResume]: "1" }),
-                      ...(visit && { [salesOrdersVisit]: visit }),
-                    })
-                  }
-                >
-                  {directSale
-                    ? L("Direktverkauf öffnen", "Open direct sale")
-                    : L("Freigabe prüfen", "Review release")}
-                </AppLink>
-              </Button>
-            )}
-            {quick && saved && (
-              <Button asChild size="sm" variant="outline">
-                <AppLink href={tabHref}>
-                  <ExternalLink size={16} aria-hidden="true" />
-                  {L("Vollansicht bearbeiten", "Open full editor")}
-                </AppLink>
-              </Button>
-            )}
-            {!quick && quickHref && (
-              <Button asChild size="sm" variant="outline">
-                <AppLink href={quickHref}>
-                  {L("Schnellbearbeitung öffnen", "Open quick editor")}
-                </AppLink>
-              </Button>
-            )}
-            <ErpStudioLayoutTools
-              projectId={project.id}
-              locale={locale}
-              viewKey={view.key}
-              returnTo={query ? `${pathname}?${query}` : pathname}
-              active={studio.active}
-            />
-            {!quick && studio.active && (
-              <StudioProfilePicker projectId={project.id} locale={locale} />
-            )}
-            {quick && <MasterDetailControls />}
-          </div>
+              <summary
+                role="button"
+                aria-label={L("Weitere Aktionen", "More actions")}
+              >
+                <Ellipsis aria-hidden="true" size={18} />
+                <span>{L("Weitere Aktionen", "More actions")}</span>
+              </summary>
+              {secondaryTools}
+            </details>
+          ) : secondaryTools}
         </div>
       </div>
       {!integrated && processOptions}
@@ -1403,6 +1459,7 @@ function OrderDraftEditor({
       {notice && <p role="status">{notice}</p>}
       {integrated ? (
         <RecordWorkspace
+          collapseContextByDefault
           navigation={
             <nav
               className={styles.orderContext}

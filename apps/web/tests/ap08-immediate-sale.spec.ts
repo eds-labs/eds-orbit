@@ -51,6 +51,7 @@ test("books a direct sale from the native order editor and recovers a lost booki
     .getByRole("link", { name: "New direct sale", exact: true })
     .click();
   const editor = orderDraft(page);
+  await expect(editor.getByRole("heading", { name: "New direct sale draft", exact: true })).toBeVisible();
   await chooseSalesCustomer(
     editor.getByRole("combobox", { name: "Customer", exact: true }),
     customerId,
@@ -73,6 +74,7 @@ test("books a direct sale from the native order editor and recovers a lost booki
   const save = responseFor(page, api + "/order-drafts", "POST");
   await editor.getByRole("button", { name: "Save draft", exact: true }).click();
   const draft = await body<SalesOrderDraftView>(await save);
+  expect(draft.draftReference).toMatch(/^ENT-\d{4}-\d{6,}$/u);
   expect(draft).toMatchObject({
     immediateSale: true,
     status: "draft",
@@ -84,13 +86,13 @@ test("books a direct sale from the native order editor and recovers a lost booki
     .click();
   const orderView = page.getByTestId("sales-order-detail");
   await expect(
-    orderView.getByRole("heading", { name: draft.reference, exact: true }),
+    orderView.getByRole("heading", { name: draft.draftReference, exact: true }),
   ).toBeVisible();
   expect(
     await body<SalesRecord>(
       await page.request.get(`${api}/records/order/${draft.id}`),
     ),
-  ).toMatchObject({ immediateSale: true, state: "draft" });
+  ).toMatchObject({ immediateSale: true, draftReference: draft.draftReference, state: "draft" });
   await expect(
     orderView.getByRole("button", {
       name: "Release order",
@@ -151,6 +153,11 @@ test("books a direct sale from the native order editor and recovers a lost booki
     lines: [{ quantity: 2, serviceProofId: expect.any(String) }],
     totals: { net: "60.00", tax: "11.40", gross: "71.40" },
   });
+  const bookedOrderReference = saved.immediateSale!.orderReference;
+  expect(bookedOrderReference).not.toBe(draft.draftReference);
+  const tabs = page.getByRole("navigation", { name: "Open sales documents" });
+  await expect(tabs.getByRole("button", { name: bookedOrderReference, exact: true })).toBeVisible();
+  await expect(tabs.getByRole("button", { name: draft.draftReference, exact: true })).toHaveCount(0);
   await expect(
     invoice.getByRole("button", { name: "Discard draft", exact: true }),
   ).toHaveCount(0);

@@ -112,8 +112,12 @@ test("prioritizes mixed-unit orders by shortage, clarification, partial delivery
     table
       .getByRole("row")
       .filter({ has: page.getByRole("button", { name, exact: true }) });
-  const groups = page.getByRole("navigation", { name: "Order work groups" });
+  const groups = page.getByRole("group", { name: "Order work groups" });
   const group = (name: RegExp) => groups.getByRole("button", { name });
+  const more = groups.getByRole("combobox", {
+    name: "More work groups",
+    exact: true,
+  });
   const search = page.getByRole("searchbox", { name: "Search orders" });
   await search.fill(term);
   await search.press("Enter");
@@ -134,10 +138,18 @@ test("prioritizes mixed-unit orders by shortage, clarification, partial delivery
     "ascending",
   );
   await expect(table.locator("tbody tr").first()).toContainText(reserved);
-  for (const [name, number] of [
+  for (const [id, label, reference] of [
+    ["clarification", "Needs clarification (1)", missing],
+    ["partially_delivered", "Partially delivered (1)", reserved],
+  ] as const) {
+    await expect(more.locator(`option[value="${id}"]`)).toHaveText(label);
+    await more.selectOption(id);
+    await expect(more).toHaveValue(id);
+    await expect(table.locator("tbody tr")).toHaveCount(1);
+    await expect(row(reference)).toBeVisible();
+  }
+  for (const [name, reference] of [
     [/^Missing stock/, missing],
-    [/^Needs clarification/, missing],
-    [/^Partially delivered/, reserved],
     [/^Deliverable/, reserved],
   ] as const) {
     const button = group(name);
@@ -145,7 +157,7 @@ test("prioritizes mixed-unit orders by shortage, clarification, partial delivery
     await button.click();
     await expect(button).toHaveAttribute("aria-pressed", "true");
     await expect(table.locator("tbody tr")).toHaveCount(1);
-    await expect(row(number)).toBeVisible();
+    await expect(row(reference)).toBeVisible();
   }
   await expect(
     page.getByText(/Dispatch requires a separate check/),

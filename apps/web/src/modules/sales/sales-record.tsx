@@ -37,6 +37,7 @@ import {
   serviceProofOrderHref,
 } from "./invoice-record";
 import { OrderRecordContent } from "./order-record";
+import { newOrderDraftTitle } from "./order-reference";
 import { OrderConfirmationRecord } from "./order-confirmation-record";
 import { OrderDraftRoute } from "./order-draft";
 import { SalesWorkTabs } from "./work-tabs";
@@ -252,58 +253,57 @@ export function SalesRecordView() {
   const returnToOrders = Boolean(
     (createOrder || orderId) && search.get(salesOrdersResume) === "1",
   );
-  const newOrderHeading = directSale
-    ? locale === "de"
-      ? "Neuer Direktverkauf"
-      : "New direct sale"
-    : locale === "de"
-      ? "Neuer Auftrag"
-      : "New order";
   const autoEdit = Boolean(
     allowed && write && mode !== "review" && !search.has("procurementLine"),
+  );
+  const backActions = (
+    <>
+      <BackToCustomerSales href={customerSalesReturn} locale={locale} />
+      {allowed && (
+        <Button asChild size="sm" variant="outline">
+          <AppLink
+            href={
+              returnToBacklog
+                ? `${hrefOf("sales-backlog")}?${salesBacklogResume}=1`
+                : returnToOrders
+                  ? orderListResumeHref(
+                      hrefOf("sales-orders"),
+                      search.get(salesOrdersVisit),
+                    )
+                  : hrefOf("sales")
+            }
+          >
+            {returnToBacklog
+              ? locale === "de"
+                ? "Zurück zu Rückständen"
+                : "Back to backlog"
+              : returnToOrders
+                ? locale === "de"
+                  ? "Zurück zu Aufträgen"
+                  : "Back to orders"
+                : copy.overview}
+          </AppLink>
+        </Button>
+      )}
+    </>
   );
   return (
     <div className={`support-page ${styles.salesDocumentPage}`}>
       <PageHead
         title={
           createOrder
-            ? newOrderHeading
+            ? newOrderDraftTitle(locale, directSale)
             : selected.success
               ? copy.kind[selected.data.kind]
               : copy.title
         }
         description=""
       >
-        <BackToCustomerSales href={customerSalesReturn} locale={locale} />
-        {allowed && (
-          <Button asChild size="sm" variant="outline">
-            <AppLink
-              href={
-                returnToBacklog
-                  ? `${hrefOf("sales-backlog")}?${salesBacklogResume}=1`
-                  : returnToOrders
-                    ? orderListResumeHref(
-                        hrefOf("sales-orders"),
-                        search.get(salesOrdersVisit),
-                      )
-                    : hrefOf("sales")
-              }
-            >
-              {returnToBacklog
-                ? locale === "de"
-                  ? "Zurück zu Rückständen"
-                  : "Back to backlog"
-                : returnToOrders
-                  ? locale === "de"
-                    ? "Zurück zu Aufträgen"
-                    : "Back to orders"
-                  : copy.overview}
-            </AppLink>
-          </Button>
-        )}
+        {backActions}
       </PageHead>
       {allowed && (
         <SalesWorkTabs
+          compact
           activeKey={
             selected.success && selected.data.kind === "order"
               ? `order:${selected.data.id}`
@@ -320,6 +320,7 @@ export function SalesRecordView() {
           workId={workId}
           initialCustomerId={z.uuid().safeParse(search.get("customer")).data}
           canWrite={Boolean(allowed && write)}
+          navigationActions={backActions}
           resume={returnToOrders}
         />
       ) : !allowed || !orderId ? (
@@ -338,6 +339,7 @@ export function SalesRecordView() {
                         key={`${identity.user.id}:${project.id}:${orderId}`}
                         id={orderId}
                         canWrite
+                        navigationActions={backActions}
                         directSale={draft.immediateSale === true}
                         resume={returnToOrders}
                       />

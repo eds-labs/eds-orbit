@@ -671,7 +671,7 @@ for (const scenario of [
       await search.fill(saved.reference);
       await search.press("Enter");
       const row = page.getByTestId("sales-orders-table").getByRole("button", {
-        name: saved.reference,
+        name: saved.draftReference,
         exact: true,
       });
       await row.press("Enter");
@@ -681,7 +681,7 @@ for (const scenario of [
         exact: true,
       });
       await expect(quick.getByTestId("sales-document-header")).toContainText(
-        saved.reference,
+        saved.draftReference!,
       );
       await expect(
         quick.getByRole("tab", { name: "Line items", exact: true }),
@@ -698,7 +698,7 @@ for (const scenario of [
         .click();
       await expect(
         editor.getByRole("heading", {
-          name: saved.reference,
+          name: saved.draftReference,
           exact: true,
         }),
       ).toBeFocused();
@@ -714,7 +714,7 @@ for (const scenario of [
         .press("Enter");
       await expect(row).toBeFocused();
       await expect(search).toHaveValue(saved.reference);
-      await expect(quick).toContainText(saved.reference);
+      await expect(quick).toContainText(saved.draftReference!);
       const afterNavigation = await page.request.get(`${endpoint}/${saved.id}`);
       expect(afterNavigation.status()).toBe(200);
       expect(await afterNavigation.json()).toEqual(persisted);

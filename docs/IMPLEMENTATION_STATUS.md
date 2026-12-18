@@ -1,3 +1,30 @@
+## AP08-UX.19 stable Sales order draft references (local)
+
+Order drafts receive a persistent project and UTC-year reference on the
+first successful save. Orders, full and Quick views, work tabs, published
+Studio layouts and customer history share that display reference. Search
+resolves both draft references. Release and direct sale booking display the
+official order reference. The additive migration backfills existing drafts.
+See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.19.md)
+for RLS, compatibility and browser verification.
+
+## AP08-UX.18 compact Sales draft workspaces (local)
+
+Full standard Order and Offer drafts put the heading, common conditions,
+save actions, positions and one calculated summary in the same workspace.
+Extended conditions preserve the grid position and keyboard focus. Published
+Studio layouts and Quick retain their own placements. The [local acceptance
+record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.18.md) includes
+matched 20- and 50-position measurements and real draft and lifecycle checks.
+
+## AP08-UX.17 Orders filters and workspace context (local)
+
+Orders groups search, status and work-group filters above the native table at
+every width and in each favorite state. Standard full Order and Offer editors
+open with collapsed section navigation. Studio table preferences and published
+layout navigation use the existing registry and permissions. See the [local
+acceptance](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.17.md).
+
 ## Single ERP sidebar (2026-12-18, local)
 
 The ERP shell uses one navigation rail and an Orbit switcher in the header.

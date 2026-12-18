@@ -55,6 +55,7 @@ export const salesModule: ServerModule = {
     "FinanceSaleOffer",
     "SalesOfferDeliveryDetails",
     "FinanceSaleOrder",
+    "SalesOrderDraftCounter",
     "SalesAdvanceRequest",
     "SalesProcessProfileRevision",
     "SalesOrderProcessAssignment",

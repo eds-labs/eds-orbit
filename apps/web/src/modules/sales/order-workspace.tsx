@@ -33,6 +33,7 @@ import { SALES_DELIVERY_BATCH_LIMIT } from "../../../../../packages/schemas/src/
 import { salesOrderQuickStudioView } from "../../../../../packages/studio/src/sales-order-record";
 import { OrderIndicator, OrderNet, Fulfillment } from "./order-indicators";
 import { OrderRecordContent } from "./order-record";
+import { orderListReference } from "./order-reference";
 import { DeliveryAssistantAction } from "./delivery-assistant";
 import { DeliveryBatchAction } from "./delivery-batch";
 import { ConsolidatedDeliveryAction } from "./consolidated-delivery";
@@ -41,7 +42,6 @@ import { OrderDraftRoute } from "./order-draft";
 import { SalesWorkTabs, useWorkDraft } from "./work-tabs";
 import {
   ConfigurableTable,
-  RecordWorkspace,
   type TableColumn,
   type TableView,
 } from "@/platform/ui/record-workspace";
@@ -253,6 +253,7 @@ function OrderFacet<Id extends string>({
   label,
   mobileLabel = label,
   heading = label,
+  moreLabel,
   value,
   items,
   onChange,
@@ -260,50 +261,74 @@ function OrderFacet<Id extends string>({
   label: string;
   mobileLabel?: string;
   heading?: string;
+  moreLabel?: string;
   value: Id;
   items: ReadonlyArray<{
     id: Id;
     label: string;
     count?: string;
     mobileText?: string;
+    secondary?: boolean;
     disabled?: boolean;
   }>;
   onChange: (value: Id) => void;
 }) {
+  const secondary = items.filter((item) => item.secondary);
+  function select(id: string) {
+    const item = items.find((item) => item.id === id);
+    if (item && !item.disabled) onChange(item.id);
+  }
+
   return (
     <div className={styles.facets}>
-      <nav className={styles.desktopFacets} aria-label={label}>
-        <h2>{heading}</h2>
-        {items.map(({ id, label, count, disabled }) => (
-          <Button
-            key={id}
-            type="button"
-            variant={value === id ? "outline" : "ghost"}
-            disabled={disabled}
-            aria-pressed={value === id}
-            onClick={() => onChange(id)}
+      <div className={styles.desktopFacets} role="group" aria-label={label}>
+        <span className={styles.facetHeading}>{heading}</span>
+        {items
+          .filter((item) => !item.secondary)
+          .map(({ id, label, count, disabled }) => (
+            <Button
+              key={id}
+              type="button"
+              size="sm"
+              variant={value === id ? "outline" : "ghost"}
+              disabled={disabled}
+              aria-pressed={value === id}
+              onClick={() => onChange(id)}
+            >
+              {label}
+              {count !== undefined && (
+                <>
+                  {" "}
+                  <span>{count}</span>
+                </>
+              )}
+            </Button>
+          ))}
+        {moreLabel && secondary.length > 0 && (
+          <select
+            className={`input ${styles.moreFacets}`}
+            aria-label={moreLabel}
+            value={secondary.some(({ id }) => id === value) ? value : ""}
+            onChange={(event) => select(event.currentTarget.value)}
           >
-            {label}
-            {count !== undefined && (
-              <>
-                {" "}
-                <span>{count}</span>
-              </>
-            )}
-          </Button>
-        ))}
-      </nav>
+            <option value="" disabled>
+              {moreLabel}
+            </option>
+            {secondary.map(({ id, label, count, disabled }) => (
+              <option key={id} value={id} disabled={disabled}>
+                {label}
+                {count === undefined ? "" : ` (${count})`}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
       <label className={styles.mobileFacets}>
         {mobileLabel}
         <select
           className="input"
           value={value}
-          onChange={(event) => {
-            const item = items.find(
-              ({ id }) => id === event.currentTarget.value,
-            );
-            if (item) onChange(item.id);
-          }}
+          onChange={(event) => select(event.currentTarget.value)}
         >
           {items.map(({ id, label, mobileText, count, disabled }) => (
             <option key={id} value={id} disabled={disabled}>
@@ -837,7 +862,8 @@ function OrderWorklist({
       key="workGroup"
       label={L("Auftragsgruppen", "Order work groups")}
       mobileLabel={L("Auftragsgruppe", "Order work group")}
-      heading={L("Auftragsgruppen", "Work groups")}
+      heading={L("Auftragsgruppe", "Work group")}
+      moreLabel={L("Weitere Gruppen", "More work groups")}
       value={context.workGroup}
       items={workGroups.map((group) => {
         const count = group === "all" ? undefined : groupCounts?.[group];
@@ -847,6 +873,8 @@ function OrderWorklist({
           mobileText:
             group === "all" ? L("Alle Gruppen", "All groups") : undefined,
           disabled: count === null,
+          secondary:
+            group !== "all" && group !== "deliverable" && group !== "missing_stock",
           count:
             count === null
               ? L("N/V", "N/A")
@@ -897,7 +925,10 @@ function OrderWorklist({
     switch (id) {
       case "orderNumber":
       case "customerName": {
-        const text = row[id] ?? "—";
+        const text =
+          id === "orderNumber"
+            ? orderListReference(row)
+            : (row.customerName ?? "—");
         if (optionsById.get(id)?.format === "wrap") return text;
         return (
           <span className={styles.truncate} title={text}>
@@ -956,8 +987,8 @@ function OrderWorklist({
             <input
               type="checkbox"
               aria-label={L(
-                `Auftrag ${row.orderNumber} auswählen`,
-                `Select order ${row.orderNumber}`,
+                `Auftrag ${orderListReference(row)} auswählen`,
+                `Select order ${orderListReference(row)}`,
               )}
               checked={batchMarked.includes(row.id)}
               disabled={atSelectionLimit && !batchMarked.includes(row.id)}
@@ -1001,7 +1032,7 @@ function OrderWorklist({
                       prefetch={false}
                       data-order-number-link=""
                       className={styles.orderNumberLink}
-                      aria-label={row.orderNumber}
+                      aria-label={orderListReference(row)}
                       onClick={(event) => event.stopPropagation()}
                       onNavigate={(event) => {
                         event.preventDefault();
@@ -1104,7 +1135,7 @@ function OrderWorklist({
             }}
             onViewChange={changeSort}
             rowId={(row) => row.id}
-            rowLabel={(row) => row.orderNumber}
+            rowLabel={orderListReference}
             selectedId={active?.id ?? null}
             onSelect={(row) => {
               if (row.id === selectedId) return;
@@ -1207,86 +1238,50 @@ function OrderWorklist({
   );
 
   return (
-    <RecordWorkspace
-      navigation={
-        <div className={styles.contextFilters}>
-          <StudioNativeFilters
-            filters={studio ? layout.filters : undefined}
-            locale={locale}
-            groupClassName={styles.contextFilters}
+    <OrderPage create={write ? () => rememberOpen(active?.id) : undefined}>
+      <SalesWorkTabs
+        activeKey={quickEditId ? `order:${quickEditId}` : undefined}
+        showNewOrder={false}
+        onCloseActive={() => setQuickEditId(null)}
+      />
+      <section
+        className={styles.toolbar}
+        aria-label={L("Auftragsfilter", "Order filters")}
+      >
+        <StudioNativeFilters
+          filters={studio ? layout.filters : undefined}
+          locale={locale}
+          groupClassName={styles.additionalFilters}
+        >
+          <form
+            key="q"
+            onSubmit={runSearch}
+            role="search"
+            className={styles.search}
           >
-            {groupFacet}
-            {facet}
-          </StudioNativeFilters>
-        </div>
-      }
-    >
-      <OrderPage create={write ? () => rememberOpen(active?.id) : undefined}>
-        <SalesWorkTabs
-          activeKey={quickEditId ? `order:${quickEditId}` : undefined}
-          showNewOrder={false}
-          onCloseActive={() => setQuickEditId(null)}
-        />
-        <div className={styles.toolbar}>
-          <StudioNativeFilters
-            filters={studio ? layout.filters : undefined}
-            locale={locale}
-          >
-            <form
-              key="q"
-              onSubmit={runSearch}
-              role="search"
-              className={styles.search}
-            >
-              <label>
-                <span className="sr-only">
-                  {L("Aufträge suchen", "Search orders")}
-                </span>
-                <Input
-                  type="search"
-                  maxLength={160}
-                  value={draftQuery}
-                  placeholder={L(
-                    "Auftrag, Kunde, Position",
-                    "Order, customer, item",
-                  )}
-                  onChange={(event) => setDraftQuery(event.currentTarget.value)}
-                />
-              </label>
-              <Button type="submit" variant="outline">
-                <Search size={16} aria-hidden="true" />
-                <span className="sr-only">{L("Suchen", "Search")}</span>
-              </Button>
-            </form>
-          </StudioNativeFilters>
-          {studio && (
-            <div className={styles.tools}>
-              <StudioTableTools
-                compact
-                model={studio}
-                locale={locale}
-                returnTo={orderHref}
-                workingLayout={workingLayout}
-                guardViewChange={requestRecordNavigation}
+            <label>
+              <span className="sr-only">
+                {L("Aufträge suchen", "Search orders")}
+              </span>
+              <Input
+                type="search"
+                maxLength={160}
+                value={draftQuery}
+                placeholder={L(
+                  "Auftrag, Kunde, Position",
+                  "Order, customer, item",
+                )}
+                onChange={(event) => setDraftQuery(event.currentTarget.value)}
               />
-              {canResetPersonalTable && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  type="button"
-                  disabled={studio.pending}
-                  onClick={resetPersonalTable}
-                >
-                  {L(
-                    "Persönliche Tabelle zurücksetzen",
-                    "Reset personal table",
-                  )}
-                </Button>
-              )}
-              <StudioProfilePicker projectId={project.id} locale={locale} />
-            </div>
-          )}
-        </div>
+            </label>
+            <Button type="submit" variant="outline">
+              <Search size={16} aria-hidden="true" />
+              <span className="sr-only">{L("Suchen", "Search")}</span>
+            </Button>
+          </form>
+          {groupFacet}
+          {facet}
+        </StudioNativeFilters>
         {(context.q ||
           context.workGroup !== "all" ||
           context.status !== "all") && (
@@ -1315,134 +1310,161 @@ function OrderWorklist({
             {hint && !unavailableGroup && <span>{hint}</span>}
           </div>
         )}
-        {missing && (
-          <Alert>
-            {L(
-              "Der geöffnete Auftrag ist auf dieser Seite nicht mehr verfügbar.",
-              "The open order is no longer available on this page.",
-            )}
-          </Alert>
-        )}
-        <div className={styles.selection} data-testid="sales-order-selection">
-          {batchMarked.length > 0 && (
-            <>
-              <span role="status">
-                <span>
-                  {L(
-                    `${number.format(batchMarked.length)} ausgewählt`,
-                    `${number.format(batchMarked.length)} selected`,
-                  )}
-                </span>
-                {outsideViewCount > 0 && (
-                  <>
-                    {" · "}
-                    <span>
-                      {L(
-                        `${number.format(outsideViewCount)} außerhalb dieser Ansicht`,
-                        `${number.format(outsideViewCount)} outside this view`,
-                      )}
-                    </span>
-                  </>
+      </section>
+      {studio && (
+        <div className={styles.tools}>
+          <StudioTableTools
+            compact
+            model={studio}
+            locale={locale}
+            returnTo={orderHref}
+            workingLayout={workingLayout}
+            guardViewChange={requestRecordNavigation}
+          />
+          {canResetPersonalTable && (
+            <Button
+              variant="outline"
+              size="sm"
+              type="button"
+              disabled={studio.pending}
+              onClick={resetPersonalTable}
+            >
+              {L(
+                "Persönliche Tabelle zurücksetzen",
+                "Reset personal table",
+              )}
+            </Button>
+          )}
+          <StudioProfilePicker projectId={project.id} locale={locale} />
+        </div>
+      )}
+      {missing && (
+        <Alert>
+          {L(
+            "Der geöffnete Auftrag ist auf dieser Seite nicht mehr verfügbar.",
+            "The open order is no longer available on this page.",
+          )}
+        </Alert>
+      )}
+      <div className={styles.selection} data-testid="sales-order-selection">
+        {batchMarked.length > 0 && (
+          <>
+            <span role="status">
+              <span>
+                {L(
+                  `${number.format(batchMarked.length)} ausgewählt`,
+                  `${number.format(batchMarked.length)} selected`,
                 )}
               </span>
-              {atSelectionLimit && (
-                <span id={selectionLimitId}>
-                  {L(
-                    `Maximal ${SALES_DELIVERY_BATCH_LIMIT} Aufträge pro Stapel.`,
-                    `Up to ${SALES_DELIVERY_BATCH_LIMIT} orders per batch.`,
-                  )}
-                </span>
+              {outsideViewCount > 0 && (
+                <>
+                  {" · "}
+                  <span>
+                    {L(
+                      `${number.format(outsideViewCount)} außerhalb dieser Ansicht`,
+                      `${number.format(outsideViewCount)} outside this view`,
+                    )}
+                  </span>
+                </>
               )}
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() => setMarked(emptySelection)}
-              >
-                {L("Auswahl aufheben", "Clear selection")}
-              </Button>
-            </>
-          )}
-          {deliveryTarget &&
-            !deliveryTarget.serviceOnly &&
-            !deliveryTarget.immediateSale && (
-              <DeliveryAssistantAction
-                key={deliveryTarget.id}
-                orderId={deliveryTarget.id}
-                eligible={canPrepareDelivery(deliveryTarget)}
-                canWrite={write}
-                table
-                onChange={resource.refresh}
-              />
+            </span>
+            {atSelectionLimit && (
+              <span id={selectionLimitId}>
+                {L(
+                  `Maximal ${SALES_DELIVERY_BATCH_LIMIT} Aufträge pro Stapel.`,
+                  `Up to ${SALES_DELIVERY_BATCH_LIMIT} orders per batch.`,
+                )}
+              </span>
             )}
-          {showBatchHistory && (
-            <>
-              <DeliveryBatchAction
-                orderIds={batchMarked}
-                onChange={resource.refresh}
-              />
-              <ConsolidatedDeliveryAction
-                orderIds={batchMarked}
-                onChange={refresh}
-              />
-            </>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => setMarked(emptySelection)}
+            >
+              {L("Auswahl aufheben", "Clear selection")}
+            </Button>
+          </>
+        )}
+        {deliveryTarget &&
+          !deliveryTarget.serviceOnly &&
+          !deliveryTarget.immediateSale && (
+            <DeliveryAssistantAction
+              key={deliveryTarget.id}
+              orderId={deliveryTarget.id}
+              eligible={canPrepareDelivery(deliveryTarget)}
+              canWrite={write}
+              table
+              onChange={resource.refresh}
+            />
           )}
-        </div>
-        <SalesQuickWorkspace
-          kind="order"
-          selection={
-            active && {
-              reference: active.orderNumber,
-              customerName: active.customerName,
-            }
+        {showBatchHistory && (
+          <>
+            <DeliveryBatchAction
+              orderIds={batchMarked}
+              onChange={resource.refresh}
+            />
+            <ConsolidatedDeliveryAction
+              orderIds={batchMarked}
+              onChange={refresh}
+            />
+          </>
+        )}
+      </div>
+      <SalesQuickWorkspace
+        kind="order"
+        selection={
+          active && {
+            reference: orderListReference(active),
+            customerName: active.customerName,
           }
-          scope={{
-            userId: identity.user.id,
-            workspaceId: project.workspaceId,
-            projectId: project.id,
-            viewKey: salesOrderQuickStudioView.key,
-          }}
-          locale={locale}
-          master={tableAndPager}
-          masterRef={masterRef}
-          masterLabel={L("Auftragsliste", "Order list")}
-          fallbackAction={openFull}
-          detail={
-            quickEditId && write ? (
-              <OrderDraftRoute
-                key={quickEditId}
-                id={quickEditId}
-                directSale={
-                  items.find((row) => row.id === quickEditId)?.immediateSale ===
-                  true
-                }
-                canWrite
-                resume
-                quick
-                onClose={closeQuick}
-              />
-            ) : active ? (
-              <OrderRecordContent
-                key={active.id}
-                id={active.id}
-                mode="quick"
-                returnTo={orderHref}
-                onUpdated={resource.refresh}
-                onEditQuick={
-                  write
-                    ? () => {
-                        rememberOpen(active.id);
-                        setQuickEditId(active.id);
-                      }
-                    : undefined
-                }
-                openFull={openFull}
-              />
-            ) : null
-          }
-          detailActive={Boolean(active || (quickEditId && write))}
-        />
-      </OrderPage>
-    </RecordWorkspace>
+        }
+        scope={{
+          userId: identity.user.id,
+          workspaceId: project.workspaceId,
+          projectId: project.id,
+          viewKey: salesOrderQuickStudioView.key,
+        }}
+        locale={locale}
+        master={tableAndPager}
+        masterRef={masterRef}
+        masterLabel={L("Auftragsliste", "Order list")}
+        fallbackAction={openFull}
+        detail={
+          quickEditId && write ? (
+            <OrderDraftRoute
+              key={quickEditId}
+              id={quickEditId}
+              directSale={
+                items.find((row) => row.id === quickEditId)?.immediateSale ===
+                true
+              }
+              canWrite
+              resume
+              quick
+              onClose={closeQuick}
+            />
+          ) : active ? (
+            <OrderRecordContent
+              key={active.id}
+              id={active.id}
+              mode="quick"
+              returnTo={orderHref}
+              onUpdated={resource.refresh}
+              onEditQuick={
+                write
+                  ? () => {
+                      rememberOpen(active.id);
+                      setQuickEditId(active.id);
+                    }
+                  : undefined
+              }
+              openFull={openFull}
+            />
+          ) : null
+        }
+        detailActive={Boolean(active || (quickEditId && write))}
+      />
+    </OrderPage>
   );
 }

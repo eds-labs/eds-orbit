@@ -564,9 +564,12 @@ test("provides top intake in Studio standard and published layouts, and in the n
   await signInOnce(page);
   const studio = `${fixture().api}/studio/views/sales.order.detail`;
   const draft = await newDraft(page);
+  const more = draft.getByRole("button", { name: "More actions", exact: true });
+  await more.click();
   const edit = draft.getByRole("link", { name: "Edit layout", exact: true });
   if (mode === "native") await expect(edit).toHaveCount(0);
   else await expect(edit).toBeVisible();
+  await more.press("Escape");
   await chooseCustomerWithKeyboard(page);
   await tabToIntake(page);
   await selectSearchedArticle(page, fixture().articles[1]!);
@@ -686,7 +689,7 @@ test("keeps Save available while editing 50 lines in the quick view", async ({
   await listSearch.fill(saved.reference);
   await listSearch.press("Enter");
   const listRow = page.getByRole("row").filter({
-    has: page.getByRole("link", { name: saved.reference, exact: true }),
+    has: page.getByRole("link", { name: saved.draftReference, exact: true }),
   });
   await listRow
     .getByRole("cell")

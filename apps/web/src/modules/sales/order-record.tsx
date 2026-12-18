@@ -97,6 +97,8 @@ import {
   OrderAdvancePanel,
 } from "./order-advance";
 import { OrderConfirmationActions } from "./order-confirmation-actions";
+import { orderRecordReference } from "./order-reference";
+import { OrderTechnicalDetails } from "./order-technical-details";
 import {
   DiscountApprovalControls,
   DiscountApprovalStatus,
@@ -681,7 +683,7 @@ function OrderLayout({
         locale={locale}
       />
     ),
-    [salesOrderStudioFieldIds.orderNumber]: record.reference,
+    [salesOrderStudioFieldIds.orderNumber]: orderRecordReference(record),
     [salesOrderStudioFieldIds.customerName]: record.customerName,
     [salesOrderStudioFieldIds.createdAt]: (
       <RecordDate
@@ -1405,7 +1407,7 @@ function OrderLayout({
         kind="order"
         initiallyExpanded={resumeAction}
         quick={!detail}
-        reference={record.reference}
+        reference={orderRecordReference(record)}
         headingRef={heading}
         customer={record.customerName}
         badges={
@@ -1469,6 +1471,12 @@ function OrderLayout({
                 {secondary("reservation")}
                 {actions.procurement}
                 {actions.supplier}
+                {record.state === "draft" && (
+                  <OrderTechnicalDetails
+                    id={record.id}
+                    reference={record.reference}
+                  />
+                )}
               </>
             ),
           },

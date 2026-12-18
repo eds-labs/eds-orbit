@@ -4725,6 +4725,7 @@ offerId String? @db.Uuid
 draftPartnerId String? @db.Uuid
 draftRequestId String? @db.Uuid
 draftRequestHash String?
+draftReference String?
 draftSnapshot Json?
 releasedAt DateTime? @db.Timestamptz(3)
 releasedBy String?
@@ -4740,6 +4741,16 @@ status String @default("open")
 @@unique([projectId, offerId])
 @@unique([projectId, draftRequestId])
 @@unique([projectId, externalKey])
+@@unique([projectId, draftReference])
+}
+
+model SalesOrderDraftCounter {
+workspaceId String @db.Uuid
+projectId String @db.Uuid
+year Int
+lastNumber BigInt
+
+@@id([workspaceId, projectId, year])
 }
 
 model FinanceSaleLine {

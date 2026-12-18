@@ -4,6 +4,7 @@ import {
 } from "./ap08-search-helpers";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
+import type { SalesOrderDraftView } from "../../../packages/schemas/src/sales-order-draft";
 import { openPositionDetails, positionLine } from "./ap08-position-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
@@ -97,9 +98,7 @@ test("previews exact base quantities in the Order draft and refuses a fraction o
   await expect(draft.getByTestId("sales-unit-factor")).toHaveText("10 / 1");
   const save = postTo(page, `${api}/finance/sales/order-drafts`);
   await draft.getByRole("button", { name: "Save draft", exact: true }).click();
-  const saved = await body<{ id: string; reference: string; lines: unknown[] }>(
-    await save,
-  );
+  const saved = await body<SalesOrderDraftView>(await save);
   expect(saved.lines[0]).toMatchObject({
     quantity: "1.5",
     unitCode: "carton",
@@ -134,7 +133,7 @@ test("previews exact base quantities in the Order draft and refuses a fraction o
   await search.press("Enter");
   await page
     .getByTestId("sales-orders-table")
-    .getByRole("button", { name: saved.reference, exact: true })
+    .getByRole("button", { name: saved.draftReference, exact: true })
     .click();
   const quick = page.getByTestId("sales-order-quick");
   await expect(

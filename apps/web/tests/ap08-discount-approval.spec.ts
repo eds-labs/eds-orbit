@@ -544,7 +544,7 @@ test("keeps discount approval status visible in older quick and detail layouts a
     );
   }
   for (const open of [
-    () => openQuick(page, draft.reference),
+    () => openQuick(page, draft.draftReference!),
     () => openOrder(page, draft.id),
   ]) {
     const view = await open();
@@ -582,7 +582,7 @@ test("keeps discount approval status visible in older quick and detail layouts a
       expectedRevision: profile.revision,
     }),
   );
-  const quick = await openQuick(page, draft.reference);
+  const quick = await openQuick(page, draft.draftReference!);
   await quick.getByRole("tab", { name: label, exact: true }).click();
   await expect(quick.getByTestId(status)).toContainText("Decision pending");
   const detail = await openOrder(page, draft.id);
@@ -624,7 +624,7 @@ test("keeps discount approval status visible in older quick and detail layouts a
       source: "standard",
     });
   }
-  const restored = await openQuick(page, draft.reference);
+  const restored = await openQuick(page, draft.draftReference!);
   await restored
     .getByRole("tab", { name: "Sales process", exact: true })
     .click();

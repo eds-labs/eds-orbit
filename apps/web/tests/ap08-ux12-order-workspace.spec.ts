@@ -1,4 +1,4 @@
-import { revealDraftBillingAddress } from "./ap08-order-workspace-helpers";
+import { closeDraftBillingAddress, revealDraftBillingAddress } from "./ap08-order-workspace-helpers";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { SalesOrderDraftView } from "../../../packages/schemas/src/sales-order-draft";
@@ -257,6 +257,7 @@ async function fillNewDraft(editor: Locator, description: string) {
     ["Country code", address.countryCode],
   ] as const)
     await editor.getByLabel(label, { exact: true }).fill(value);
+  await closeDraftBillingAddress(editor);
   await editor.getByLabel("Description", { exact: true }).fill(description);
   await editor.getByLabel("Unit", { exact: true }).fill("h");
   const price = editor.getByLabel("Net unit price", { exact: true });
@@ -288,6 +289,28 @@ test.describe("live order workspace", () => {
     const { drafts, draftList } = fixture();
     await page.setViewportSize({ width: 1440, height: 900 });
     const editor = await newDraft(page);
+    const contextToggle = page.getByRole("button", {
+      name: /^(?:Hide workspace context|Workspace context)$/,
+    });
+    const orderSections = page.getByRole("navigation", {
+      name: "Order sections",
+      exact: true,
+    });
+    await expect(contextToggle).toHaveAttribute("aria-expanded", "false");
+    await expect(orderSections).toBeHidden();
+    await expect(
+      page.getByRole("navigation", { name: "ERP navigation", exact: true }),
+    ).toHaveCount(1);
+    await contextToggle.press("Enter");
+    await expect(contextToggle).toHaveAttribute("aria-expanded", "true");
+    await expect(orderSections).toHaveCount(1);
+    await orderSections
+      .getByRole("link", { name: "Line items", exact: true })
+      .press("Enter");
+    await expect(page).toHaveURL(/#sales-order-lines$/);
+    await contextToggle.press("Enter");
+    await expect(orderSections).toBeHidden();
+
     await fillNewDraft(editor, "New integrated service");
     const save = responseAt(page, drafts, "POST");
     await editor
@@ -326,7 +349,7 @@ test.describe("live order workspace", () => {
     await expect(sort).toHaveAttribute("aria-sort", "ascending");
     await commitSearch(page, created.reference);
     await orderTable(page)
-      .getByRole("link", { name: created.reference, exact: true })
+      .getByRole("link", { name: created.draftReference, exact: true })
       .click();
     await expect(editor.getByLabel("Description", { exact: true })).toHaveValue(
       "New integrated service",
@@ -346,11 +369,11 @@ test.describe("live order workspace", () => {
     ).toHaveValue(created.reference);
     await expect(sort).toHaveAttribute("aria-sort", "ascending");
     const opener = orderTable(page).getByRole("link", {
-      name: created.reference,
+      name: created.draftReference,
       exact: true,
     });
     const quickSelect = orderTable(page).getByRole("button", {
-      name: created.reference,
+      name: created.draftReference,
       exact: true,
     });
     await expect(
@@ -480,7 +503,7 @@ test.describe("live order workspace", () => {
     const search = page.getByRole("searchbox", { name: "Search orders" });
     const opener = (order: SalesOrderDraftView) =>
       orderTable(page).getByRole("link", {
-        name: order.reference,
+        name: order.draftReference,
         exact: true,
       });
     const tabs = page.getByRole("navigation", { name: "Open sales documents" });
@@ -507,7 +530,7 @@ test.describe("live order workspace", () => {
     expect(secondVisit).not.toBe(firstVisit);
 
     await tabs
-      .getByRole("button", { name: first.reference, exact: true })
+      .getByRole("button", { name: first.draftReference, exact: true })
       .click();
     await expect(
       draft(page).getByLabel("Description", { exact: true }),
@@ -528,7 +551,7 @@ test.describe("live order workspace", () => {
     await expect(search).toHaveValue(first.reference);
     await expect(opener(first)).toBeVisible();
     await expect(
-      tabs.getByRole("button", { name: second.reference, exact: true }),
+      tabs.getByRole("button", { name: second.draftReference, exact: true }),
     ).toBeVisible();
   });
 
@@ -641,7 +664,7 @@ test.describe("live order workspace", () => {
     );
     await commitSearch(page, created.reference);
     await orderTable(page)
-      .getByRole("link", { name: created.reference, exact: true })
+      .getByRole("link", { name: created.draftReference, exact: true })
       .click();
     const editor = draft(page);
     await expect(
@@ -691,6 +714,7 @@ test.describe("live order workspace", () => {
     ).toBeVisible();
     await expect(positionEditor(standard)).toBeVisible();
     if (mode !== "studio") {
+      await standard.getByRole("button", { name: "More actions", exact: true }).click();
       await expect(
         standard.getByRole("link", { name: "Edit layout", exact: true }),
       ).toHaveCount(0);
@@ -738,6 +762,55 @@ test.describe("live order workspace", () => {
       await expect(
         published.getByRole("button", { name: /save and close|save & close/i }),
       ).toBeVisible();
+
+      const lineIds = ["panel-draft-lines", "panel-draft-totals"];
+      await publish({
+        ...layout,
+        layoutType: "tree",
+        nodes: [
+          {
+            id: "acceptance-order-navigation",
+            kind: "navigation",
+            span: 12,
+            children: [
+              {
+                id: "acceptance-order-overview",
+                kind: "navItem",
+                title: "Order details",
+                isDefault: true,
+                span: 12,
+                children: layout.nodes.filter(
+                  ({ id }) => !lineIds.includes(id),
+                ),
+              },
+              {
+                id: "acceptance-order-positions",
+                kind: "navItem",
+                title: "Line items",
+                span: 12,
+                children: layout.nodes.filter(({ id }) => lineIds.includes(id)),
+              },
+            ],
+          },
+        ],
+      });
+      await page.goto(fixture().draftList);
+      await page.getByRole("link", { name: "New order", exact: true }).click();
+      const studioRail = page.getByRole("navigation", {
+        name: "Layout sections",
+        exact: true,
+      });
+      await expect(
+        page.getByRole("button", {
+          name: "Hide workspace context",
+          exact: true,
+        }),
+      ).toHaveAttribute("aria-expanded", "true");
+      await expect(studioRail).toHaveCount(1);
+      await studioRail
+        .getByRole("button", { name: "Line items", exact: true })
+        .press("Enter");
+      await expect(positionEditor(draft(page))).toBeVisible();
 
       // A publication can remain well-formed while omitting required draft fields.
       const incompatible = structuredClone(layout);

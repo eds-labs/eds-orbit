@@ -43,8 +43,8 @@ const columnDetails = {
     text("Auftrag", "Order"),
     identity,
     "reference",
-    "AU-2026-1042",
-    130,
+    "ENT-2026-000001",
+    176,
   ],
   customerName: [
     text("Kunde", "Customer"),
@@ -144,7 +144,13 @@ const columns: StudioTableColumn[] = salesOrderListColumns.map(
       id,
       tableId,
       label,
-      description: label,
+      description:
+        id === "orderNumber"
+          ? text(
+              "Entwurfsreferenz oder Auftragsnummer",
+              "Draft reference or order number",
+            )
+          : label,
       category,
       dataType: renderer,
       renderer,

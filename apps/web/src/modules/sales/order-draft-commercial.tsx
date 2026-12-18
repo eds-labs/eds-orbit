@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
-import { Button, Textarea } from "@/components/ui/primitives";
+import { Button, Modal, Textarea } from "@/components/ui/primitives";
 import { SALES_DELIVERY_TEXT_LIMIT } from "../../../../../packages/schemas/src/sales-delivery-details";
 import {
   draftAddressValues,
@@ -47,78 +47,124 @@ export function OrderDraftCustomerAddresses({
   L: Localize;
 }) {
   const disclosure = useRef<HTMLDetailsElement>(null);
+  const billingTrigger = useRef<HTMLButtonElement>(null);
+  const shippingTrigger = useRef<HTMLButtonElement>(null);
+  const [dialog, setDialog] = useState<"billing" | "shipping" | null>(null);
+  const billingTitle = L("Rechnungsanschrift", "Billing address");
+  const deliveryTitle = L("Lieferanschrift", "Delivery address");
   const same = L("Wie Rechnung", "Same as billing");
   const absent = L("Nicht angegeben", "Not specified");
+  const deliverySummary = shipping === "billing"
+    ? same
+    : shipping
+      ? addressLine(shipping) || absent
+      : absent;
   useLayoutEffect(() => {
-    if (
-      invalidId?.startsWith(draftAddressInputId("", "shipping")) &&
-      disclosure.current
-    )
-      disclosure.current.open = true;
-  }, [invalidId]);
+    if (invalidId?.startsWith(draftAddressInputId("", "shipping"))) {
+      if (compact) setDialog("shipping");
+      else if (disclosure.current) disclosure.current.open = true;
+    } else if (compact && invalidId?.startsWith(draftAddressInputId(""))) {
+      setDialog("billing");
+    }
+  }, [compact, invalidId]);
+
+  const billingFields = (
+    <OrderDraftAddress
+      address={address}
+      invalidId={invalidId}
+      disabled={disabled}
+      onChange={changeBilling}
+      L={L}
+    />
+  );
+  const shippingFields = (
+    <>
+      <label className={styles.field}>
+        {L("Adresse für die Lieferung", "Address for delivery")}
+        <select
+          className="input"
+          disabled={disabled}
+          value={shipping === "billing" ? "billing" : shipping ? "separate" : "none"}
+          onChange={(event) => {
+            const mode = event.currentTarget.value;
+            changeShipping(
+              mode === "billing" ? "billing" : mode === "separate" ? draftAddressValues() : null,
+            );
+          }}
+        >
+          <option value="none">{absent}</option>
+          <option value="billing">{same}</option>
+          <option value="separate">{L("Separate Anschrift", "Separate address")}</option>
+        </select>
+      </label>
+      {shipping && shipping !== "billing" && (
+        <OrderDraftAddress
+          address={shipping}
+          purpose="shipping"
+          invalidId={invalidId}
+          disabled={disabled}
+          onChange={changeShipping}
+          L={L}
+        />
+      )}
+    </>
+  );
+
+  if (compact) {
+    const billingSummary = addressLine(address) || L("Anschrift eingeben", "Enter address");
+    return (
+      <div className={styles.customerAddresses}>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          aria-haspopup="dialog"
+          ref={billingTrigger}
+          title={billingSummary}
+          onClick={() => setDialog("billing")}
+        >
+          <span>{billingTitle}</span>
+          <span className={styles.addressSummary}>{billingSummary}</span>
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          aria-haspopup="dialog"
+          ref={shippingTrigger}
+          title={deliverySummary}
+          onClick={() => setDialog("shipping")}
+        >
+          <span>{deliveryTitle}</span>
+          <span className={styles.addressSummary}>{deliverySummary}</span>
+        </Button>
+        {dialog && (
+          <Modal
+            title={dialog === "billing" ? billingTitle : deliveryTitle}
+            wide
+            onClose={() => {
+              const trigger = dialog === "billing" ? billingTrigger : shippingTrigger;
+              setDialog(null);
+              requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
+            }}
+          >
+            <div className="work-stack min-w-0">
+              {dialog === "billing" ? billingFields : shippingFields}
+            </div>
+          </Modal>
+        )}
+      </div>
+    );
+  }
   return (
-    <div className={compact ? styles.customerAddresses : styles.addressStack}>
-      <OrderDraftAddress
-        address={address}
-        compact={compact}
-        invalidId={invalidId}
-        disabled={disabled}
-        onChange={changeBilling}
-        L={L}
-      />
+    <div className={styles.addressStack}>
+      {billingFields}
       <details ref={disclosure} className={styles.addressDisclosure}>
         <summary>
-          <span>{L("Lieferanschrift", "Delivery address")}</span>
-          <span>
-            {shipping === "billing"
-              ? same
-              : shipping
-                ? addressLine(shipping) || absent
-                : absent}
-          </span>
+          <span>{deliveryTitle}</span>
+          <span>{deliverySummary}</span>
         </summary>
-        <div className={styles.processDetails}>
-          <label className={styles.field}>
-            {L("Adresse für die Lieferung", "Address for delivery")}
-            <select
-              className="input"
-              disabled={disabled}
-              value={
-                shipping === "billing"
-                  ? "billing"
-                  : shipping
-                    ? "separate"
-                    : "none"
-              }
-              onChange={(event) => {
-                const mode = event.currentTarget.value;
-                changeShipping(
-                  mode === "billing"
-                    ? "billing"
-                    : mode === "separate"
-                      ? draftAddressValues()
-                      : null,
-                );
-              }}
-            >
-              <option value="none">{absent}</option>
-              <option value="billing">{same}</option>
-              <option value="separate">
-                {L("Separate Anschrift", "Separate address")}
-              </option>
-            </select>
-          </label>
-          {shipping && shipping !== "billing" && (
-            <OrderDraftAddress
-              address={shipping}
-              purpose="shipping"
-              invalidId={invalidId}
-              disabled={disabled}
-              onChange={changeShipping}
-              L={L}
-            />
-          )}
-        </div>
+        <div className={styles.processDetails}>{shippingFields}</div>
       </details>
     </div>
   );
@@ -130,6 +176,7 @@ export function OrderDraftCommercialTerms({
   values,
   invalidId,
   disabled,
+  inlinePayment = false,
   customerSelected,
   defaultsLoading,
   defaultsError,
@@ -142,6 +189,7 @@ export function OrderDraftCommercialTerms({
   values: DraftCustomerValues;
   invalidId?: string;
   disabled: boolean;
+  inlinePayment?: boolean;
   customerSelected: boolean;
   defaultsLoading: boolean;
   defaultsError: boolean;
@@ -153,11 +201,16 @@ export function OrderDraftCommercialTerms({
   L: Localize;
 }) {
   const disclosure = useRef<HTMLDetailsElement>(null);
+  const termsTrigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const invalid = invalidId?.startsWith(draftTermsInputId(""));
+  const paymentInvalid = invalidId === draftTermsInputId("paymentMethodId") ||
+    invalidId === draftTermsInputId("paymentTermId");
   useLayoutEffect(() => {
-    if (invalid && disclosure.current) disclosure.current.open = true;
-  }, [invalid]);
+    if (!invalid) return;
+    if (inlinePayment && !paymentInvalid) setOpen(true);
+    else if (disclosure.current) disclosure.current.open = true;
+  }, [inlinePayment, invalid, invalidId, paymentInvalid]);
   const summary = [
     values.paymentTerm?.name,
     values.paymentMethod?.name,
@@ -169,6 +222,145 @@ export function OrderDraftCommercialTerms({
     values.contentLanguage && !languages.includes(values.contentLanguage)
       ? [...languages, values.contentLanguage]
       : languages;
+  const payment = (
+    <>
+      <div id={draftTermsInputId("paymentMethodId")} tabIndex={-1}>
+        <PaymentConditionChoice
+          projectId={projectId}
+          kind="method"
+          L={L}
+          label={L("Zahlungsart", "Payment method")}
+          value={values.paymentMethod?.id ?? ""}
+          savedName={values.paymentMethod?.name}
+          change={(id, name) =>
+            change("paymentMethod", id ? { id, name: name ?? "" } : null)
+          }
+        />
+      </div>
+      <div id={draftTermsInputId("paymentTermId")} tabIndex={-1}>
+        <PaymentConditionChoice
+          projectId={projectId}
+          kind="term"
+          L={L}
+          label={L(inlinePayment ? "Zahlungsziel" : "Zahlungsbedingungen", "Payment terms")}
+          value={values.paymentTerm?.id ?? ""}
+          savedName={values.paymentTerm?.name}
+          change={(id, name) =>
+            change("paymentTerm", id ? { id, name: name ?? "" } : null)
+          }
+        />
+      </div>
+    </>
+  );
+  const additionalTerms = (
+    <>
+      <label>
+        {L("Belegsprache", "Document language")}
+        <select
+          id={draftTermsInputId("contentLanguage")}
+          className="input"
+          value={values.contentLanguage}
+          onChange={(event) => change("contentLanguage", event.currentTarget.value)}
+        >
+          <option value="">{L("Projektstandard", "Project default")}</option>
+          {currentLanguages.map((tag) => (
+            <option key={tag} value={tag}>{tag.toUpperCase()}</option>
+          ))}
+        </select>
+      </label>
+      {!inlinePayment && payment}
+      <label>
+        {L("Lieferbedingungen", "Delivery terms")}
+        <Textarea
+          id={draftTermsInputId("deliveryTerms")}
+          rows={2}
+          maxLength={SALES_DELIVERY_TEXT_LIMIT}
+          value={values.deliveryTerms}
+          onChange={(event) => change("deliveryTerms", event.currentTarget.value)}
+        />
+      </label>
+      <label>
+        {L("Versandhinweise", "Dispatch instructions")}
+        <Textarea
+          id={draftTermsInputId("dispatchInstructions")}
+          rows={2}
+          maxLength={SALES_DELIVERY_TEXT_LIMIT}
+          value={values.dispatchInstructions}
+          onChange={(event) => change("dispatchInstructions", event.currentTarget.value)}
+        />
+      </label>
+    </>
+  );
+  const defaultsAction = customerSelected && (
+    <Button
+      size="sm"
+      type="button"
+      variant="outline"
+      disabled={disabled || defaultsLoading}
+      onClick={applyDefaults}
+    >
+      {defaultsLoading
+        ? L("Vorgaben werden geladen …", "Loading defaults…")
+        : defaultsError
+          ? L("Kundenvorgaben erneut laden", "Retry customer defaults")
+          : L("Kundenvorgaben übernehmen", "Use customer defaults")}
+    </Button>
+  );
+  const defaultsNotice = defaultsError && (
+    <small role="status" className={styles.defaultsError}>
+      {L(
+        "Kundenvorgaben sind momentan nicht verfügbar. Auftragswerte können manuell eingegeben werden.",
+        "Customer defaults are currently unavailable. Order values can be entered manually.",
+      )}
+    </small>
+  );
+
+  if (inlinePayment) {
+    const advanced = L("Weitere Konditionen", "More terms");
+    return (
+      <div className={styles.inlineTerms}>
+        <fieldset
+          className={styles.inlinePayment}
+          disabled={disabled}
+          aria-label={L("Zahlung", "Payment")}
+        >
+          {payment}
+          <Button
+            size="sm"
+            type="button"
+            variant="outline"
+            aria-haspopup="dialog"
+            ref={termsTrigger}
+            onClick={() => setOpen(true)}
+          >
+            {advanced}
+          </Button>
+        </fieldset>
+        {defaultsNotice}
+        {open && (
+          <Modal
+            title={advanced}
+            onClose={() => {
+              setOpen(false);
+              requestAnimationFrame(() => termsTrigger.current?.focus({ preventScroll: true }));
+            }}
+          >
+            <div className="work-stack min-w-0">
+              <fieldset
+                className={styles.fields}
+                disabled={disabled}
+                aria-label={L("Auftragskonditionen", "Order terms")}
+              >
+                {additionalTerms}
+              </fieldset>
+              {defaultsAction}
+            </div>
+          </Modal>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className={styles.commercialTerms}>
       <details
@@ -186,102 +378,12 @@ export function OrderDraftCommercialTerms({
             disabled={disabled}
             aria-label={L("Auftragskonditionen", "Order terms")}
           >
-            <label>
-              {L("Belegsprache", "Document language")}
-              <select
-                id={draftTermsInputId("contentLanguage")}
-                className="input"
-                value={values.contentLanguage}
-                onChange={(event) =>
-                  change("contentLanguage", event.currentTarget.value)
-                }
-              >
-                <option value="">
-                  {L("Projektstandard", "Project default")}
-                </option>
-                {currentLanguages.map((tag) => (
-                  <option key={tag} value={tag}>
-                    {tag.toUpperCase()}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div id={draftTermsInputId("paymentMethodId")} tabIndex={-1}>
-              <PaymentConditionChoice
-                projectId={projectId}
-                kind="method"
-                L={L}
-                label={L("Zahlungsart", "Payment method")}
-                value={values.paymentMethod?.id ?? ""}
-                savedName={values.paymentMethod?.name}
-                change={(id, name) =>
-                  change("paymentMethod", id ? { id, name: name ?? "" } : null)
-                }
-              />
-            </div>
-            <div id={draftTermsInputId("paymentTermId")} tabIndex={-1}>
-              <PaymentConditionChoice
-                projectId={projectId}
-                kind="term"
-                L={L}
-                label={L("Zahlungsbedingungen", "Payment terms")}
-                value={values.paymentTerm?.id ?? ""}
-                savedName={values.paymentTerm?.name}
-                change={(id, name) =>
-                  change("paymentTerm", id ? { id, name: name ?? "" } : null)
-                }
-              />
-            </div>
-            <label>
-              {L("Lieferbedingungen", "Delivery terms")}
-              <Textarea
-                id={draftTermsInputId("deliveryTerms")}
-                rows={2}
-                maxLength={SALES_DELIVERY_TEXT_LIMIT}
-                value={values.deliveryTerms}
-                onChange={(event) =>
-                  change("deliveryTerms", event.currentTarget.value)
-                }
-              />
-            </label>
-            <label>
-              {L("Versandhinweise", "Dispatch instructions")}
-              <Textarea
-                id={draftTermsInputId("dispatchInstructions")}
-                rows={2}
-                maxLength={SALES_DELIVERY_TEXT_LIMIT}
-                value={values.dispatchInstructions}
-                onChange={(event) =>
-                  change("dispatchInstructions", event.currentTarget.value)
-                }
-              />
-            </label>
+            {additionalTerms}
           </fieldset>
         )}
       </details>
-      {customerSelected && (
-        <Button
-          size="sm"
-          type="button"
-          variant="outline"
-          disabled={disabled || defaultsLoading}
-          onClick={applyDefaults}
-        >
-          {defaultsLoading
-            ? L("Vorgaben werden geladen …", "Loading defaults…")
-            : defaultsError
-              ? L("Kundenvorgaben erneut laden", "Retry customer defaults")
-              : L("Kundenvorgaben übernehmen", "Use customer defaults")}
-        </Button>
-      )}
-      {defaultsError && (
-        <small role="status" className={styles.defaultsError}>
-          {L(
-            "Kundenvorgaben sind momentan nicht verfügbar. Auftragswerte können manuell eingegeben werden.",
-            "Customer defaults are currently unavailable. Order values can be entered manually.",
-          )}
-        </small>
-      )}
+      {defaultsAction}
+      {defaultsNotice}
     </div>
   );
 }

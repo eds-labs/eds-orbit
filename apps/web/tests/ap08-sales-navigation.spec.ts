@@ -73,7 +73,16 @@ test("switches from one fixed ERP sidebar to an overlay at 900 px", async ({
   await expect(navigation(page)).toBeHidden();
   await expect(menu(page)).toHaveAttribute("aria-expanded", "false");
   expect((await workspaceFrame.boundingBox())?.x).toBe(0);
-  await expect(page.getByRole("combobox", { name: "Order status", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("combobox", { name: "Order status", exact: true }),
+  ).toBeVisible();
+  const filterToolbar = page.getByRole("region", {
+    name: "Order filters",
+    exact: true,
+  });
+  await expect(
+    filterToolbar.getByRole("searchbox", { name: "Search orders" }),
+  ).toBeVisible();
   const narrowTable = await table.boundingBox();
   expect(narrowTable!.x).toBeLessThan(desktopTable!.x);
   expect(narrowTable!.width).toBeGreaterThan(desktopTable!.width);
@@ -230,6 +239,86 @@ test("opens only the cockpit, switches document lists and reopens a persisted fa
   await expect(recipient).toHaveValue("Synthetic recipient");
 });
 
+test("keeps the Orders filters above the table in Favorites and in the regular ERP tree", async ({
+  page,
+}) => {
+  const { sales } = fixture();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.goto(sales + "/orders?erpView=sales-orders");
+  const filters = page.getByRole("region", {
+    name: "Order filters",
+    exact: true,
+  });
+  const search = filters.getByRole("searchbox", { name: "Search orders" });
+  const status = filters.getByRole("group", {
+    name: "Order status",
+    exact: true,
+  });
+  const table = page.getByTestId("sales-orders-table");
+  const tree = navigation(page);
+  const favorite = (name: string) =>
+    tree.getByRole("button", { name, exact: true });
+  const add = favorite("Add Orders to favorites");
+  const remove = favorite("Remove Orders from favorites");
+  const assertPlacement = async () => {
+    await expect(filters).toBeVisible();
+    await expect(
+      page.getByRole("searchbox", { name: "Search orders" }),
+    ).toHaveCount(1);
+    await expect(search).toBeVisible();
+    await expect(status).toBeVisible();
+    await expect(
+      tree.getByRole("group", { name: /Order (status|work groups)/ }),
+    ).toHaveCount(0);
+    await expect(
+      tree.getByRole("searchbox", { name: "Search orders" }),
+    ).toHaveCount(0);
+    expect((await filters.boundingBox())!.y).toBeLessThan(
+      (await table.boundingBox())!.y,
+    );
+  };
+  await expect(link(page, "Orders")).toBeVisible();
+  await expect(add).toBeVisible();
+  await assertPlacement();
+  try {
+    await add.press("Enter");
+    await expect(remove).toBeVisible();
+    await openArea(page, "Favorites");
+    const favoriteLink = tree
+      .getByRole("list", { name: "Personal favorites" })
+      .getByRole("link", { name: "Orders", exact: true });
+    await favoriteLink.click();
+    await expect(favoriteLink).toBeVisible();
+    await assertPlacement();
+  } finally {
+    if (await remove.isVisible()) await remove.click();
+    await expect(add).toBeVisible();
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(menu(page)).toHaveAttribute("aria-expanded", "false");
+  await expect(search).toBeInViewport();
+  const narrowStatus = filters.getByRole("combobox", {
+    name: "Order status",
+    exact: true,
+  });
+  const narrowGroup = filters.getByRole("combobox", {
+    name: "Order work group",
+    exact: true,
+  });
+  await expect(narrowStatus).toBeInViewport();
+  await expect(narrowGroup).toBeInViewport();
+  await narrowStatus.selectOption("open");
+  await narrowGroup.selectOption("awaiting_delivery");
+  await expect(narrowStatus).toHaveValue("open");
+  await expect(narrowGroup).toHaveValue("awaiting_delivery");
+  await expect(menu(page)).toHaveAttribute("aria-expanded", "false");
+  await expect(
+    page.getByRole("dialog", { name: "ERP navigation" }),
+  ).toHaveCount(0);
+});
+
 test("resolves Logistics through the live project and role gates", async ({
   page,
   browser,
@@ -329,12 +418,15 @@ test("offers a retry when a collapsed favorites group cannot load the authorized
     navigation(page).getByText("Favorites could not be loaded."),
   ).toBeVisible();
   await expect(link(page, "Orders")).toHaveCount(0);
-  await expect(
-    page.getByRole("navigation", { name: "Order status" }),
-  ).toBeVisible();
+  await expect(page.getByRole("group", { name: "Order status" })).toBeVisible();
   await navigation(page).getByRole("button", { name: "Try again" }).click();
   await expect(link(page, "Orders")).toHaveAttribute("aria-current", "page");
   await expect(
-    navigation(page).getByRole("navigation", { name: "Order status" }),
+    page
+      .getByRole("region", { name: "Order filters", exact: true })
+      .getByRole("group", { name: "Order status", exact: true }),
   ).toBeVisible();
+  await expect(
+    navigation(page).getByRole("group", { name: "Order status", exact: true }),
+  ).toHaveCount(0);
 });

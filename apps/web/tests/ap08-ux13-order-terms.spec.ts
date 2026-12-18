@@ -7,7 +7,7 @@ import {
 } from "../../../packages/studio/src/sales-order-record";
 import type { SalesOrderDraftView } from "../../../packages/schemas/src/sales-order-draft";
 import { body, mutate } from "./ap08-invoice-helpers";
-import { revealDraftBillingAddress } from "./ap08-order-workspace-helpers";
+import { closeDraftBillingAddress, revealDraftBillingAddress } from "./ap08-order-workspace-helpers";
 import { openPositionDetails } from "./ap08-position-helpers";
 import { chooseSalesCustomer } from "./ap08-search-helpers";
 import { expect, test, type Locator, type Page } from "./fixtures";
@@ -315,7 +315,9 @@ test.describe("real order defaults and commercial snapshots", () => {
     await expect(currency(draft)).toHaveValue("USD");
     await expect(draft.getByText(/Workshop Accounts Avenue/)).toBeVisible();
     await expect(draft.getByText(/Receiving Park Lane/)).toBeVisible();
-    await expect(draft.getByText(/Net 30 days/)).toBeVisible();
+    const paymentTerm = draft.getByRole("combobox", { name: "Payment terms", exact: true });
+    await expect(paymentTerm).toHaveValue(fixtureTerms.termId);
+    await expect(paymentTerm.locator("option:checked")).toHaveText(/Net 30 days/);
     const projection = await body<Record<string, unknown>>(
       await defaults(page, fixtureTerms.customerId),
     );
@@ -405,6 +407,7 @@ test.describe("real order defaults and commercial snapshots", () => {
       row(editor(page)).locator('[data-price-source="manual"]'),
     ).toBeVisible();
     if (mode !== "studio") {
+      await editor(page).getByRole("button", { name: "More actions", exact: true }).click();
       await expect(
         editor(page).getByRole("link", { name: "Edit layout", exact: true }),
       ).toHaveCount(0);
@@ -425,6 +428,7 @@ test.describe("real order defaults and commercial snapshots", () => {
     await draft
       .getByLabel("Street", { exact: true })
       .fill("Independent billing address");
+    await closeDraftBillingAddress(draft);
     const line = await manualLine(draft);
     await line.getByLabel("Discount (%)", { exact: true }).fill("12");
     await chooseSalesCustomer(customer(draft), terms!.customerId);
@@ -438,6 +442,7 @@ test.describe("real order defaults and commercial snapshots", () => {
     await expect(draft.getByLabel("Street", { exact: true })).toHaveValue(
       "Independent billing address",
     );
+    await closeDraftBillingAddress(draft);
     await expect(price(line)).toHaveValue("20.00");
     await expect(line.getByLabel("Discount (%)", { exact: true })).toHaveValue(
       "12",
@@ -481,16 +486,15 @@ test.describe("real order defaults and commercial snapshots", () => {
         terms: old.terms,
         version: old.version,
       });
-      await reopened
+      await reopened.getByRole("button", { name: "More terms", exact: true }).click();
+      const termsDialog = reopened.getByRole("dialog", { name: "More terms", exact: true });
+      await termsDialog
         .getByRole("button", { name: "Use customer defaults", exact: true })
-        .click();
-      await reopened
-        .locator("summary")
-        .filter({ hasText: /^Terms/ })
         .click();
       await expect(
         reopened.getByRole("textbox", { name: "Delivery terms", exact: true }),
       ).toHaveValue(revisedNote);
+      await termsDialog.getByRole("button", { name: "Close dialog", exact: true }).click();
       await expect(currency(reopened)).toHaveValue("USD");
       await expect(price(row(reopened))).toHaveValue("20.00");
       const updated = waitForSave(page, "PATCH", old.id);
@@ -523,14 +527,15 @@ test.describe("real order defaults and commercial snapshots", () => {
     const fixtureTerms = terms!;
     const draft = await newDraft(page);
     await chooseSalesCustomer(customer(draft), fixtureTerms.customerId);
-    const delivery = draft
-      .locator("summary")
-      .filter({ hasText: "Delivery address" });
+    const delivery = draft.getByRole("button", { name: /^Delivery address/ });
     await expect(delivery).toContainText(fixtureTerms.shipping.street);
     await delivery.click();
     await draft
       .getByRole("combobox", { name: "Address for delivery", exact: true })
       .selectOption({ label: "Same as billing" });
+    await draft.getByRole("dialog", { name: "Delivery address", exact: true })
+      .getByRole("button", { name: "Close dialog", exact: true })
+      .click();
     await expect(delivery).toContainText("Same as billing");
     await manualLine(draft);
     const saving = waitForSave(page, "POST");
@@ -542,7 +547,7 @@ test.describe("real order defaults and commercial snapshots", () => {
     });
     await page.goto(draftURL(saved.id));
     await expect(
-      editor(page).locator("summary").filter({ hasText: "Delivery address" }),
+      editor(page).getByRole("button", { name: /^Delivery address/ }),
     ).toContainText("Same as billing");
     expect(
       await body(await defaults(page, fixtureTerms.customerId)),

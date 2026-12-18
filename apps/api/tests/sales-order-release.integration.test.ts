@@ -486,6 +486,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         post("/order-drafts", input),
       );
       const path = `/orders/${saved.id}`;
+      expect(saved.draftReference).toMatch(/^ENT-[0-9]{4}-[0-9]{6,}$/u);
       const release = approval(await preview(saved.id));
       await fixture.run(async (tx) => {
         expect(
@@ -570,6 +571,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         const row = await tx.financeSaleOrder.findUniqueOrThrow({
           where: { id: saved.id },
         });
+        expect(row.draftReference).toBe(saved.draftReference);
         expect(row.releaseSnapshot).toMatchObject({
           partnerId,
           address: input.address,
@@ -617,13 +619,40 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         });
       const listing = await read(`/orders?customerId=${partnerId}`);
       expect(listing.statusCode, listing.body).toBe(200);
+      const officialReference = `ORD-${saved.id.toUpperCase()}`;
       expect(listing.json().items).toContainEqual(
         expect.objectContaining({
           id: saved.id,
+          orderNumber: officialReference,
           orderStatus: "open",
           releaseStatus: "released",
         }),
       );
+      for (const reference of [
+        saved.draftReference!,
+        saved.reference,
+        officialReference,
+      ]) {
+        const found = await read(`/orders?q=${encodeURIComponent(reference)}`);
+        expect(found.statusCode, found.body).toBe(200);
+        expect(found.json()).toMatchObject({
+          total: 1,
+          items: [{ id: saved.id, orderNumber: officialReference, orderStatus: "open" }],
+        });
+        expect(found.json().items[0]).not.toHaveProperty("draftReference");
+        const history = await read(
+          `/partners/${partnerId}/history?kind=order&q=${encodeURIComponent(reference)}`,
+        );
+        expect(history.statusCode, history.body).toBe(200);
+        expect(history.json().items).toMatchObject([
+          { id: saved.id, reference: officialReference },
+        ]);
+        expect(history.json().items[0]).not.toHaveProperty("draftReference");
+      }
+      const record = await read(`/records/order/${saved.id}`);
+      expect(record.statusCode, record.body).toBe(200);
+      expect(record.json()).toMatchObject({ id: saved.id, reference: officialReference });
+      expect(record.json()).not.toHaveProperty("draftReference");
       const history = await read(`/partners/${partnerId}/history?kind=order`);
       expect(history.statusCode, history.body).toBe(200);
       expect(history.json().items).toContainEqual(

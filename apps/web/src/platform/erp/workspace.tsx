@@ -277,23 +277,24 @@ export function ErpRouteWorkspace({
   const screen = useContext(ErpScreenContext);
   const { locale } = useWorkspace();
   const params = useSearchParams();
-  // Sales list filters share the desktop sidebar when it can stay visible.
-  // Records keep their own context controls in the workspace.
+  // Other Sales lists retain their existing context placement. Orders own their filters.
   const active = screen?.active;
   const sales = active?.routeKey === route.key && isSalesWorkspace(active);
+  const canUseFilterHost = sales && route.key !== "sales-orders";
   const favorites = useErpFavorites();
   const [wide, setWide] = useState(false);
   useEffect(() => {
-    if (!sales) return;
+    if (!canUseFilterHost) return;
     const query = window.matchMedia("(min-width: 1021px)");
     const update = () => setWide(query.matches);
     update();
     query.addEventListener("change", update);
     return () => query.removeEventListener("change", update);
-  }, [sales]);
+  }, [canUseFilterHost]);
   const inlineFilters =
-    sales &&
+    canUseFilterHost &&
     wide &&
+    active &&
     favorites?.availableTargetIds.has(active.id) &&
     favorites.targets.has(active.id);
   // Existing record and category links open their working context immediately.
@@ -310,10 +311,16 @@ export function ErpRouteWorkspace({
       "addSupplier",
     ].some((key) => params.has(key));
   const canonicalView = params.get("erpView");
-  const routeScope = `${route.key}:${localByDefault}:${canonicalView ?? ""}`;
+  const documentScope = route.key === "sales-record"
+    ? ["kind", "id", "mode", "work"].map((key) => params.get(key) ?? "").join(":")
+    : "";
+  const routeScope = `${route.key}:${localByDefault}:${canonicalView ?? ""}:${documentScope}`;
   const [context, chooseContext] = useState<{ key: string; local: boolean }>();
   const [host, setHost] = useState<HTMLDivElement | null>(null);
-  const local = context?.key === routeScope ? context.local : localByDefault;
+  const [compactContext, setCompactContext] = useState(false);
+  const local = context?.key === routeScope
+    ? context.local
+    : localByDefault && !compactContext;
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   const contextId = useId();
   return (
@@ -347,7 +354,7 @@ export function ErpRouteWorkspace({
       >
         <ErpFavoritesMutationError />
         <RecordNavigationSlot.Provider
-          value={{ host: (inlineFilters ? screen?.filterHost : host) ?? null }}
+          value={{ host: (inlineFilters ? screen?.filterHost : host) ?? null, setCompactContext }}
         >
           <div key={`${canonicalView ?? ""}:${screen?.resetCount ?? 0}`}>
             {children}

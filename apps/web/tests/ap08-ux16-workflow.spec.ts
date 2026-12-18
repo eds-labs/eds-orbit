@@ -414,21 +414,22 @@ async function newOrder(page: Page, data: Seeded) {
   };
 }
 
-async function findOrder(page: Page, reference: string) {
+async function findOrder(page: Page, reference: string, displayedReference: string) {
   const input = page.getByRole("searchbox", { name: "Search orders" });
   await input.fill(reference);
   await input.press("Enter");
   await expect(
-    table(page).getByRole("row").filter({ hasText: reference }),
+    table(page).getByRole("row").filter({ hasText: displayedReference }),
   ).toHaveCount(1);
 }
 
 async function editAndReturn(page: Page, sample: Reference) {
   const env = environment();
-  await findOrder(page, sample.reference);
   const original = await body<SalesOrderDraftView>(
     await page.request.get(`${env.drafts}/${sample.id}`),
   );
+  const displayedReference = original.draftReference ?? sample.reference;
+  await findOrder(page, sample.reference, displayedReference);
   const watches = await observer(page);
   const run = measure();
   if (legacy) {
@@ -468,7 +469,7 @@ async function editAndReturn(page: Page, sample: Reference) {
   } else {
     await run.step("Open order reference", "click", () =>
       table(page)
-        .getByRole("link", { name: sample.reference, exact: true })
+        .getByRole("link", { name: displayedReference, exact: true })
         .click(),
     );
   }

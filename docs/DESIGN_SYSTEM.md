@@ -46,9 +46,11 @@ areas. The **Orbit** button in the header opens the project navigation on demand
 At 900 px and below, **ERP menu** opens the same ERP tree in a left drawer over
 the workspace. The drawer closes on route selection, Escape or an outside click.
 Closing it returns focus to the opener. Working context such as article categories
-and record sections is available separately within the owning view. Sales list
-filters use the ERP sidebar above 1020 px and the list workspace at narrower
-widths. Outside ERP, project navigation uses its 760 px drawer breakpoint.
+and record sections is available separately within the owning view. The Orders
+list groups search, status and work-group filters above its table at all widths
+and for both favorite states. Standard full order and offer editors open with
+their section shortcuts collapsed. Other Sales lists retain their existing
+filter placement. Outside ERP, project navigation uses its 760 px drawer breakpoint.
 Existing local and legacy links keep their owning module and permission checks.
 
 A direct visit or navigation opens its area. Users can keep several areas open and close the current one until the next navigation. The compact flyout returns focus to its button on Escape. Desktop, drawer, mobile shortcuts, page titles and breadcrumbs use the same effective route projection. The local Knowledge navigation follows the active workspace variant.
@@ -86,6 +88,15 @@ The approved pattern places global navigation first, context navigation immediat
 Business tables let members show and hide columns, reorder and resize them, sort in either direction and restore defaults. Save personal layouts by stable list and column IDs within the signed-in member's organization and project scope. Apply filtering and sorting to the full authorized result before pagination. Keep the selected record independent of row position and bulk selection, and restore the list context and focus on return. Quick and full editors share one record draft, validation and an explicit save flow. Keep drafts and business data out of preference storage.
 
 Business partner quick details show General, Addresses and Contacts. More offers the available notes, histories and administrative sections in a grouped selector. The full record uses the same areas in its section rail and retains the selected section when moving between modes. When a source is unavailable, its history is omitted from new selections. If an open history loses access, the source panel reports the change.
+
+The standard full Sales draft editors use one document heading with customer and
+status, compact work tabs, direct Save and Save & close controls, and a disclosure
+for secondary editor actions. Release and booking stay in the native Sales
+workflow. Common conditions are editable above the positions. Address and
+extended-condition overlays keep the grid in place and restore keyboard focus
+when dismissed. The standard grid keeps one server-calculated total summary
+with discount, net, tax and gross in its sticky intake area. Published layouts
+retain their configured components and navigation.
 
 At 760 px and below, the context or section chooser sits above the content and the record surfaces use a single column. Preserve the shell's 44 px touch targets, 16 px mobile form text and bottom navigation clearance. Keep tab scrolling within the tab strip and wide table scrolling within a labeled, keyboard-accessible region when the columns require side-by-side comparison. The table controls, tabs and pane resize interaction are keyboard operable. Keep focus visible and restore it to the originating row or a logical fallback when leaving the full record.
 

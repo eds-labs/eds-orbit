@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { salesInvoiceSettlement } from "./sales-settlement.ts";
+import { salesOrderDraftReference } from "./sales-order-reference.ts";
 
 export const salesPartnerDocumentKinds = [
   "offer",
@@ -44,6 +45,7 @@ export const partnerHistoryView = z.object({
       z.object({
         id: uuid,
         reference: z.string(),
+        draftReference: salesOrderDraftReference.optional(),
         createdAt: z.iso.datetime(),
         state: z.string().nullable(),
         revision: z.number().int().nullable(),

@@ -1,5 +1,36 @@
 # Requirements traceability
 
+## AP08-UX.19 stable Sales order draft references (local)
+
+| Requirement | Implementation and verification |
+| --- | --- |
+| UX-003 and SAL-001 | Orders and customer history find the same draft by its short reference and legacy key. The Orders table presents the authorized draft number or official order reference through its existing column. |
+| UX-005 and UX-006 | Native and published Studio layouts expose the same reference in Quick and full editors, review and work tabs. Technical details remain accessible through the native action. |
+| SAL-002 and SAL-004 | First-save allocation and legacy backfill use a project and UTC-year sequence under RLS. Retry, concurrent writes, restricted roles, direct sale and explicit release keep the canonical order identity and native numbering. |
+
+See the [acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.19.md)
+and [Studio coverage](erp/requirements/orbit-erp-ap08-ux/studio-ap08-ux.19-coverage.json).
+
+## AP08-UX.18 compact Sales draft workspaces (local)
+
+| Requirement | Implementation and verification |
+| --- | --- |
+| UX-006 and UX-007 | The standard full Order and Offer editors expose the common controls, save actions and one calculated summary above the positions. Matched 20- and 50-line fixtures verify the desktop space gain, phone editing and keyboard return from extended conditions. |
+| UX-015, SAL-002 and SAL-003 | Dirty guards, version conflicts, scoped customer defaults and existing native release and reservation remain covered. Compatible Studio publications and Quick editors retain their registered placements and actions. |
+
+See the [acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.18.md)
+and [Studio coverage](erp/requirements/orbit-erp-ap08-ux/studio-ap08-ux.18-coverage.json).
+
+## AP08-UX.17 Orders filters and workspace context (local)
+
+| Requirement | Implementation and verification |
+| --- | --- |
+| UX-003 | The native Orders filter bar applies the existing server search, status and work group across the authorized list. Browser acceptance covers counts, reset, favorites, personal views and a restricted role. |
+| UX-005 and UX-006 | The position-first Quick pane restores selection, scroll and sorting after return. Standard full editors default to a collapsed context. Tests exercise keyboard section switching and published Studio navigation. |
+
+See the [acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.17.md)
+and [Studio coverage](erp/requirements/orbit-erp-ap08-ux/studio-ap08-ux.17-coverage.json).
+
 ## AP08-UX.16 Sales workflow acceptance (local)
 
 | Requirement | Implementation and verification |
