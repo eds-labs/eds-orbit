@@ -7162,6 +7162,7 @@ model SalesPriceRuleRevision {
   priority     Int
   amountMicros BigInt?
   details      Json
+  resolverOptions Json?
   baseUnit     String?
   numerator    String?
   denominator  String?
@@ -7174,7 +7175,7 @@ model SalesPriceRuleRevision {
   @@unique([projectId, requestId])
 }
 
-/// Identity of a non-operative Sales configuration draft.
+/// Identity of a Sales pricing draft. Only an explicit publication pins it into the operational quote.
 model SalesPricingDraft {
   id              String  @db.Uuid
   workspaceId     String  @db.Uuid
@@ -7200,7 +7201,7 @@ model SalesPricingDraft {
   @@index([projectId, articleGroupId], map: "sales_pricing_draft_article_group_idx")
 }
 
-/// Append-only revisions, isolated from the operational Sales quote.
+/// Append-only revisions, consumed operationally only through explicit publication pointers.
 model SalesPricingDraftRevision {
   id              String   @id @db.Uuid
   workspaceId     String   @db.Uuid
@@ -7220,6 +7221,49 @@ model SalesPricingDraftRevision {
 
   @@unique([projectId, draftId, version])
   @@unique([projectId, requestId])
+  @@unique([workspaceId, projectId, draftId, id], map: "sales_pricing_draft_revision_scoped_key")
   @@index([projectId, referenceListId], map: "sales_pricing_draft_reference_idx")
   @@index([projectId, groupId], map: "sales_pricing_draft_membership_group_idx")
+}
+
+/// An append-only, owner-approved change to the operative Sales pricing configuration.
+model SalesPricingPublication {
+  id          String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  version     Int
+  requestId   String   @db.Uuid
+  requestHash String
+  reason      String
+  recordedBy  String
+  recordedAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, id, version])
+  @@unique([projectId, version])
+  @@unique([projectId, requestId])
+}
+
+/// Each entry pins one exact draft revision. Its successor can withdraw the pin.
+model SalesPricingPublicationEntry {
+  workspaceId        String  @db.Uuid
+  projectId          String  @db.Uuid
+  publicationId      String  @db.Uuid
+  publicationVersion Int
+  draftId             String  @db.Uuid
+  revisionId          String  @db.Uuid
+  active             Boolean
+
+  @@id([projectId, draftId, publicationVersion])
+  @@index([projectId, publicationId], map: "sales_pricing_publication_entry_history_idx")
+  @@index([projectId, draftId, publicationVersion(sort: Desc)], map: "sales_pricing_publication_entry_latest_idx")
+}
+
+/// Private proof for reviewed offer lines, pinned separately from the native offer payload.
+model SalesOfferPriceEvidence {
+  workspaceId String @db.Uuid
+  projectId   String @db.Uuid
+  offerId     String @db.Uuid
+  evidence    Json
+
+  @@id([projectId, offerId])
 }

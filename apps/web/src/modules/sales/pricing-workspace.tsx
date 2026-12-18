@@ -27,6 +27,7 @@ import {
 } from "../../../../../packages/schemas/src/sales-pricing";
 import { useFinanceAccess } from "./access";
 import { PriceListDerivations, PricingDraftWorkspace } from "./pricing-drafts";
+import { PricingPublicationPanel, usePricingPublication } from "./pricing-publication";
 import {
   PriceListEditor,
   PriceRuleEditor,
@@ -112,6 +113,7 @@ function ScopedPricing({
   const [full, setFull] = useState(false);
   const [notice, setNotice] = useState("");
   const base = `/projects/${project.id}/sales/pricing`;
+  const publication = usePricingPublication(`${base}/publications`, owner);
   const conditionMode = mode === "conditions" && owner;
   const rulesEndpoint = base + (conditionMode ? "/conditions" : "/rules");
   const preferencePath = rulesEndpoint + "/list-preference";
@@ -455,10 +457,10 @@ function ScopedPricing({
                     </option>
                   </select>
                 </label>
-                <label className="grid min-w-0 gap-1">
+                <label className="grid min-w-0 gap-1 overflow-clip [overflow-clip-margin:6px]">
                   {L("Preisliste", "Price list")}
                   <select
-                    className={selectClass + " min-w-0 w-full"}
+                    className={selectClass + " min-w-0 w-full truncate"}
                     value={selectedList?.listId ?? ""}
                     onChange={(event) => selectBook(event.target.value)}
                   >
@@ -520,13 +522,14 @@ function ScopedPricing({
         )}
       </PageHead>
       {notice && <Alert>{notice}</Alert>}
+      <PricingPublicationPanel publication={publication} L={L} />
       {mode === "drafts" ? (
-        <PricingDraftWorkspace write={write} conditions={owner} L={L} />
+        <PricingDraftWorkspace write={write} conditions={owner} publication={publication} L={L} />
       ) : full && hasDetail ? (
         <section className="mt-4 grid gap-4">
           {detail}
           {tab === "details" && !activeRule && selectedList && (
-            <PriceListDerivations list={selectedList} write={write} L={L} />
+            <PriceListDerivations list={selectedList} write={write} publication={publication} L={L} />
           )}
         </section>
       ) : (
@@ -587,7 +590,7 @@ function ScopedPricing({
           </div>
           {mode === "lists" && selectedList && (
             <div className="mb-4">
-              <PriceListDerivations list={selectedList} write={write} L={L} />
+              <PriceListDerivations list={selectedList} write={write} publication={publication} L={L} />
             </div>
           )}
           {rulePath && rules.loading && <Loading />}

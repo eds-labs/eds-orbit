@@ -17,6 +17,8 @@ import {
 } from "../inventory/contract.ts";
 import { requireModule } from "./gate.ts";
 import { READ } from "./permissions.ts";
+import { assertSalesPriceChannels } from "./pricing-channel.ts";
+import { loadPublishedPricing } from "./pricing-publication-store.ts";
 import {
   hasPricingPolicy,
   loadPricingCandidateBatch,
@@ -32,6 +34,7 @@ export const priceQuoteFields = z.strictObject({
   articleId: uuid.optional(),
   itemId: uuid.optional(),
   partnerId: uuid.optional(),
+  channelId: uuid.optional(),
   unit: z
     .string()
     .regex(/^[a-z0-9][a-z0-9_-]{0,31}$/)
@@ -59,6 +62,7 @@ export type SalePriceInput = {
   articleId?: string;
   itemId?: string;
   partnerId?: string;
+  channelId?: string;
   unit?: string;
   quantity: string;
   currency: string;
@@ -91,6 +95,9 @@ export async function quoteSalePrices(
   if (raw.length > 50) throw new DomainError("PRICING_BATCH_TOO_LARGE", 422);
   await access(tx, s);
   const inputs = raw.map((entry) => internalInput.parse(entry));
+  await assertSalesPriceChannels(tx, s, [...new Set(inputs.flatMap(({ channelId }) => channelId ? [channelId] : []))]);
+  const published = await loadPublishedPricing(tx, s);
+  const formulas = published.flatMap(({ value }) => value.kind === "derivation" ? [value] : []);
   let articles: (PricingArticle | null)[];
   let stockArticles = new Map<string, string>();
   try {
@@ -120,6 +127,7 @@ export async function quoteSalePrices(
     tx,
     s,
     available.map(({ input }) => input),
+    formulas,
   );
   const byIndex = new Map(
     available.map(({ index }, position) => [index, candidates[position]!]),
@@ -134,10 +142,10 @@ export async function quoteSalePrices(
         const id = input.itemId
           ? (stockArticles.get(input.itemId) ?? input.articleId)
           : input.articleId;
-        const key = id && `${id}:${input.currency}`;
+        const key = id && `${id}:${input.currency}:${input.channelId ?? ""}`;
         let lookup = key ? policies.get(key) : undefined;
         if (key && id && !lookup) {
-          lookup = hasPricingPolicy(tx, s, id, input.currency);
+          lookup = hasPricingPolicy(tx, s, id, input.currency, input.channelId);
           policies.set(key, lookup);
         }
         return {
@@ -146,7 +154,7 @@ export async function quoteSalePrices(
           reason: "ARTICLE_UNAVAILABLE",
         };
       }
-      const result = resolvePrice({ ...byIndex.get(index)!, article }, input);
+      const result = resolvePrice({ ...byIndex.get(index)!, article, published }, input);
       if (result.status !== "resolved") return result;
       const fingerprint = hash({
         projectId: s.projectId,
@@ -177,6 +185,24 @@ export async function quoteSalePrice(
   return quote!;
 }
 
+const quoteRevision = z.strictObject({ id: uuid, version: z.int().positive() });
+const publicPriceQuoteEvidence = z.strictObject({
+  policy: z.enum(["orbit-sales-pricing-v1", "orbit-sales-pricing-v2"]),
+  rule: quoteRevision.nullable(),
+  list: quoteRevision.nullable(),
+  assignment: quoteRevision.nullable(),
+  discount: quoteRevision.nullable(),
+  floor: quoteRevision.nullable(),
+  tier: z.string().nullable(),
+  exactBasis: z.array(z.string()).length(2),
+  exactFinal: z.array(z.string()).length(2),
+  channelId: uuid.optional(),
+  derivation: z.array(z.strictObject({ listId: uuid, list: quoteRevision, formula: quoteRevision })).optional(),
+  matrix: z.strictObject({ rule: quoteRevision, customerMembership: quoteRevision, articleMembership: quoteRevision }).optional(),
+  quantityDiscount: z.strictObject({ minimum: z.string(), basisPoints: z.int() }).nullable(),
+  stacked: z.literal(true).optional(),
+});
+
 export const publicPriceQuote = z.discriminatedUnion("status", [
   z.strictObject({
     status: z.literal("resolved"),
@@ -189,6 +215,9 @@ export const publicPriceQuote = z.discriminatedUnion("status", [
     lineGross: z.string().nullable(),
     taxBasisPoints: z.number().nullable(),
     source: z.enum(["price_book", "manual"]),
+    referenceNet: z.strictObject({ unit: z.string(), net: z.string() }).optional(),
+    validity: z.strictObject({ validFrom: salesPriceDay, validUntil: salesPriceDay.nullable() }).optional(),
+    evidence: publicPriceQuoteEvidence.optional(),
   }),
   z.strictObject({
     status: z.enum([
@@ -203,9 +232,27 @@ export const publicPriceQuote = z.discriminatedUnion("status", [
 
 export function projectPriceQuote(
   result: SalePriceQuote,
+  includeEvidence = false,
 ): z.infer<typeof publicPriceQuote> {
   if (result.status !== "resolved")
-    return { status: result.status, reason: result.reason };
+    return { status: result.status, reason: publicPriceProblem(result.reason, includeEvidence) };
+  const snapshot = result.snapshot;
+  const evidence = includeEvidence ? publicPriceQuoteEvidence.parse({
+    policy: snapshot.policy,
+    rule: snapshot.rule,
+    list: snapshot.list,
+    assignment: snapshot.assignment,
+    discount: snapshot.discount,
+    floor: snapshot.floor,
+    tier: snapshot.tier,
+    exactBasis: snapshot.exactBasis,
+    exactFinal: snapshot.exactFinal,
+    quantityDiscount: snapshot.quantityDiscount,
+    ...("channelId" in snapshot && { channelId: snapshot.channelId }),
+    ...("derivation" in snapshot && { derivation: snapshot.derivation }),
+    ...("matrix" in snapshot && { matrix: snapshot.matrix }),
+    ...("stacked" in snapshot && { stacked: snapshot.stacked }),
+  }) : undefined;
   return {
     status: result.status,
     fingerprint: result.fingerprint,
@@ -216,6 +263,15 @@ export function projectPriceQuote(
     lineTax: result.snapshot.lineTax,
     lineGross: result.snapshot.lineGross,
     taxBasisPoints: result.taxBasisPoints,
-    source: result.snapshot.source,
+    source: snapshot.source,
+    ...(result.referenceNet && { referenceNet: result.referenceNet }),
+    ...(includeEvidence && result.validity && { validity: result.validity }),
+    ...(evidence && { evidence }),
   };
+}
+
+export function publicPriceProblem(reason: string, mayReadConditions: boolean) {
+  if (!mayReadConditions && /(?:MATRIX|DISCOUNT_MEMBERSHIP)/.test(reason))
+    return "PRICE_RULE_CONFLICT";
+  return reason;
 }

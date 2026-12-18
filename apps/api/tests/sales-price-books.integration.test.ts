@@ -10,6 +10,7 @@ import type {
 import { makeAuth } from "../src/auth.ts";
 import { loadPricingCandidates } from "../src/modules/sales/pricing-store.ts";
 import { buildServer } from "../src/server.ts";
+import * as contributions from "../src/platform/modules/contributions.ts";
 
 const users = ["owner", "editor", "viewer"] as const;
 type User = (typeof users)[number];
@@ -701,6 +702,51 @@ describe.skipIf(
         ),
       ),
     ).toMatchObject({ status: "conflict", reason: "CUSTOMER_LIST_CONFLICT" });
+  });
+
+  it("applies only a verified Commerce channel within the applicable Sales scope and keeps v1 readers neutral", async () => {
+    const channelId = randomUUID();
+    const otherChannel = randomUUID();
+    const scopedChannels = vi.spyOn(contributions, "registeredCommerceSalesChannels")
+      .mockReturnValue(async (_tx, scope, ids) => new Set(
+        scope.workspaceId === workspaceId && scope.projectId === projectId
+          ? ids.filter((id) => id === channelId || id === otherChannel) : [],
+      ));
+    try {
+      const gbp = listInput("GBP");
+      const item = await article();
+      await success(call("POST", `${path}/lists/publish`, gbp));
+      const neutral = ruleInput(item.id, gbp, "80");
+      const online = ruleInput(item.id, gbp, "78");
+      if (online.value.kind !== "price") throw new Error("Expected price fixture");
+      const bound = await success<SalesPriceRuleRevision>(call("POST", `${path}/rules/publish`, {
+        ...online,
+        value: { ...online.value, channelId },
+      }));
+      expect(bound).toMatchObject({ archived: false, value: { channelId } });
+      await success(call("POST", `${path}/rules/publish`, neutral));
+      const base = { articleId: item.id, currency: "GBP", on: "2026-07-01", quantity: "1", unit: "piece" };
+      expect(await success(call("POST", `${path}/quote`, base))).toMatchObject({ unitNet: "80.00", unitGross: null });
+      expect(await success(call("POST", `${path}/quote`, { ...base, channelId: otherChannel }))).toMatchObject({ unitNet: "80.00" });
+      expect(await success(call("POST", `${path}/quote`, { ...base, channelId }))).toMatchObject({
+        unitNet: "78.00", evidence: { policy: "orbit-sales-pricing-v2", channelId },
+      });
+      const editorQuote = await success(call("POST", `${path}/quote`, {
+        ...base, channelId, manualTaxBasisPoints: 1900,
+      }, "editor"));
+      expect(editorQuote).toMatchObject({ unitNet: "78.00", unitGross: "92.82" });
+      expect(editorQuote).not.toHaveProperty("evidence");
+      await failure(call("POST", `${path}/quote`, { ...base, channelId: randomUUID() }), 404, "SALES_PRICE_CHANNEL_UNAVAILABLE");
+      await failure(call("POST", `${path}/quote`, { ...base, channelId }, "owner", separateProject), 404, "SALES_PRICE_CHANNEL_UNAVAILABLE");
+      await failure(call("POST", `${path}/quote`, { ...base, partnerId: randomUUID() }), 404, "NOT_FOUND");
+      const persisted = await scoped(workspaceId, projectId, (tx) => tx.salesPriceRuleRevision.findFirstOrThrow({ where: { id: bound.id } }));
+      expect(persisted.archived).toBe(true);
+      expect(persisted.details).not.toHaveProperty("channelId");
+      scopedChannels.mockReturnValue(undefined);
+      await failure(call("POST", `${path}/quote`, { ...base, channelId }), 404, "SALES_PRICE_CHANNEL_UNAVAILABLE");
+    } finally {
+      scopedChannels.mockRestore();
+    }
   });
 
   it("validates bulk changes atomically and replays exactly", async () => {

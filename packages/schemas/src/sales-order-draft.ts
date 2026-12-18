@@ -78,7 +78,7 @@ export const salesOrderDraftCustomerDefaults = z.strictObject({
 const orderPriceFingerprint = z.string().regex(/^[a-f0-9]{64}$/);
 const orderPriceScope = z.enum(["customer", "group", "list", "standard"]);
 const orderPriceSource = z.enum(["price_book", "manual"]);
-const orderPriceSelection = z.strictObject({
+export const orderPriceSelection = z.strictObject({
   fingerprint: orderPriceFingerprint,
   source: orderPriceSource.optional(),
   overrideReason: requiredText(500).optional(),
@@ -99,7 +99,7 @@ export const orderPriceEvidence = z.strictObject({
   override: z.strictObject({ userId: z.uuid(), reason: requiredText(500) }).optional(),
 });
 
-const orderDraftPricePreviewLine = z.strictObject({
+export const orderDraftPricePreviewLine = z.strictObject({
   id: z.uuid(),
   itemId: z.uuid().nullable().optional(),
   articleId: z.uuid().nullable().optional(),
@@ -122,7 +122,11 @@ export const orderDraftPricePreviewInput = z.strictObject({
 });
 export const orderDraftPricePreviewView = z.strictObject({
   lines: z.array(z.discriminatedUnion("status", [
-    orderAppliedPrice.extend({ id: z.uuid(), status: z.literal("resolved") }),
+    orderAppliedPrice.extend({
+      id: z.uuid(),
+      status: z.literal("resolved"),
+      referenceNet: z.strictObject({ unit: salesLineUnitCode, net: z.string() }).optional(),
+    }),
     z.strictObject({
       id: z.uuid(),
       status: z.enum(["unresolved", "conflict", "not_available", "approval_required"]),

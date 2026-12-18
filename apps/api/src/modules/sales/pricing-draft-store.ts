@@ -19,6 +19,9 @@ import {
 } from "../inventory/contract.ts";
 import { CONDITIONS_WRITE } from "./permissions.ts";
 import { listAt } from "./pricing-store.ts";
+import { MAX_PRICING_DRAFT_DERIVATION_DEPTH } from "./pricing-arithmetic.ts";
+
+export { MAX_PRICING_DRAFT_DERIVATION_DEPTH } from "./pricing-arithmetic.ts";
 
 type Derivation = Extract<SalesPricingDraftValue, { kind: "derivation" }>;
 type Matrix = Extract<SalesPricingDraftValue, { kind: "matrix" }>;
@@ -36,7 +39,6 @@ type DraftRow = Pick<
 type HistoryQuery = z.output<typeof salesPricingDraftHistoryQuery>;
 type PageQuery = z.output<typeof salesPricingDraftQuery>;
 
-export const MAX_PRICING_DRAFT_DERIVATION_DEPTH = 8;
 const referenceLimit = 200;
 const tenant = ({ workspaceId, projectId }: Scope) => ({
   workspaceId,

@@ -1,5 +1,13 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { authDb, db, scoped } from "../../../packages/db/src/index.ts";
 import type {
   SalesPriceListInput,
@@ -17,6 +25,10 @@ import {
   setEntitlementsResolver,
 } from "../src/platform/entitlements/entitlements.ts";
 import { buildServer } from "../src/server.ts";
+import type {
+  SalesPricingPublicationPreviewInput,
+  SalesPricingPublicationReceipt,
+} from "../../../packages/schemas/src/sales-pricing-publications.ts";
 
 const users = ["owner", "editor", "viewer"] as const;
 type User = (typeof users)[number];
@@ -31,6 +43,12 @@ describe.skipIf(
   let projectId: string;
   let separateProject: string;
   const accounts = new Map<User, { id: string; cookie: string }>();
+  let clientAddress = 90;
+
+  beforeEach(() => {
+    // Separate synthetic browser cases retain the application's real per-client rate limit.
+    clientAddress += 1;
+  });
 
   function call(
     method: "GET" | "POST" | "PUT",
@@ -42,6 +60,7 @@ describe.skipIf(
     return app.inject({
       method,
       url: `/api/projects/${project}${path}`,
+      remoteAddress: `198.18.97.${clientAddress}`,
       headers: {
         origin: process.env.APP_ORIGIN!,
         cookie: accounts.get(user)!.cookie,
@@ -671,6 +690,372 @@ describe.skipIf(
       }),
     );
     await failure(save(draftInput(formula(a, c))), 404);
+  });
+
+  const publications = `${path}/publications`;
+  const selected = (draft: Revision, active = true) => ({
+    draftId: draft.draftId,
+    expectedDraftVersion: draft.version,
+    active,
+  });
+  const previewRelease = (input: SalesPricingPublicationPreviewInput) =>
+    success<SalesPricingPublicationPreviewInput & { fingerprint: string }>(
+      call("POST", `${publications}/preview`, input),
+    );
+
+  it("publishes only the reviewed revisions atomically and redacts confidential release pointers", async () => {
+    const { customer, accessory, spare } = await discountGroups();
+    const [book, { id: articleId }] = await Promise.all([list(), article()]);
+    const { id: customerId, partnerId } = await success<{
+      id: string;
+      partnerId: string;
+    }>(
+      call("POST", "/sales/customers", {
+        partnerName: "Synthetic approved pricing buyer",
+      }),
+    );
+    const fixed = ruleInput(articleId, book, "75");
+    if (fixed.value.kind !== "price") throw new Error("Expected fixed fixture");
+    await success(
+      call("POST", `${path}/rules/publish`, {
+        ...fixed,
+        value: { ...fixed.value, combinable: true },
+      }),
+    );
+    await success(
+      call("POST", `${path}/conditions/publish`, {
+        ...fixed,
+        ruleId: randomUUID(),
+        requestId: randomUUID(),
+        scope: "customer",
+        customerId,
+        articleId: null,
+        unitCode: null,
+        value: { kind: "assignment", exclusive: true },
+      }),
+    );
+    const person = await success<Revision>(
+      save(
+        draftInput({
+          kind: "customerDiscountMembership",
+          customerId,
+          groupId: customer.draftId,
+        }),
+      ),
+    );
+    const product = await success<Revision>(
+      save(
+        draftInput({
+          kind: "articleDiscountMembership",
+          articleId,
+          groupId: accessory.draftId,
+        }),
+      ),
+    );
+    const quote = () =>
+      success(
+        call(
+          "POST",
+          `${path}/quote`,
+          {
+            articleId,
+            partnerId,
+            quantity: "1",
+            currency: "CHF",
+            on: day,
+          },
+          "editor",
+        ),
+      );
+    const matrix = await success<Revision>(
+      save(
+        draftInput({
+          kind: "matrix",
+          customerGroupId: customer.draftId,
+          articleGroupId: accessory.draftId,
+          currency: "CHF",
+          unitCode: "piece",
+          validFrom,
+          validUntil: null,
+          priority: 2,
+          combinable: false,
+          discount: { type: "percent", basisPoints: 500 },
+        }),
+      ),
+    );
+    const input = {
+      expectedVersion: null,
+      entries: [selected(matrix)],
+      reason: "Synthetic approved pricing",
+    };
+    await failure(
+      call("POST", `${publications}/preview`, input),
+      409,
+      "SALES_PRICING_PUBLICATION_DEPENDENCY_REQUIRED",
+    );
+    expect(await quote()).toMatchObject({
+      status: "resolved",
+      unitNet: "75.00",
+    });
+    input.entries.push(
+      selected(customer),
+      selected(accessory),
+      selected(person),
+      selected(product),
+    );
+    await failure(
+      call("POST", `${publications}/preview`, input, "editor"),
+      403,
+    );
+    await failure(
+      call("POST", `${publications}/preview`, input, "owner", separateProject),
+      404,
+    );
+    await failure(
+      call("POST", publications, {
+        ...input,
+        requestId: randomUUID(),
+        fingerprint: "a".repeat(64),
+      }),
+      409,
+      "SALES_PRICING_PUBLICATION_STALE_PREVIEW",
+    );
+
+    const reviewed = await previewRelease(input);
+    const release = { ...reviewed, requestId: randomUUID() };
+    const [first, repeated] = await Promise.all([
+      success<SalesPricingPublicationReceipt>(
+        call("POST", publications, release),
+      ),
+      success<SalesPricingPublicationReceipt>(
+        call("POST", publications, release),
+      ),
+    ]);
+    expect(first).toEqual(repeated);
+    expect(first.version).toBe(1);
+    expect(first.entries).toHaveLength(5);
+    expect(await quote()).toMatchObject({
+      status: "resolved",
+      unitNet: "71.25",
+    });
+    expect(first.entries.some(({ draftId }) => draftId === spare.draftId)).toBe(
+      false,
+    );
+    await failure(
+      call("POST", publications, { ...release, reason: "Different replay" }),
+      409,
+      "RETRY_CONFLICT",
+    );
+
+    expect(
+      await success(call("GET", publications, undefined, "editor")),
+    ).toEqual({
+      version: null,
+      entries: [
+        {
+          draftId: accessory.draftId,
+          draftVersion: 1,
+          kind: "articleDiscountGroup",
+        },
+        {
+          draftId: product.draftId,
+          draftVersion: 1,
+          kind: "articleDiscountMembership",
+        },
+      ].sort((a, b) => a.draftId.localeCompare(b.draftId)),
+    });
+    expect(
+      await success(
+        call("GET", publications, undefined, "owner", separateProject),
+      ),
+    ).toEqual({
+      version: null,
+      entries: [],
+    });
+
+    const stale = await previewRelease({
+      expectedVersion: first.version,
+      entries: [selected(spare)],
+      reason: "Explicitly selected new group",
+    });
+    await success(
+      save({
+        ...draftInput({
+          ...spare.value,
+          name: "Revised spare parts",
+        } as typeof spare.value),
+        draftId: spare.draftId,
+        expectedVersion: spare.version,
+      }),
+    );
+    await failure(
+      call("POST", publications, { ...stale, requestId: randomUUID() }),
+      409,
+      "VERSION_CONFLICT",
+    );
+  });
+
+  it("validates dated cycles across the operative graph even when a draft was archived", async () => {
+    const [firstList, secondList, thirdList] = await Promise.all([
+      list(),
+      list(),
+      list(),
+    ]);
+    const state = await success<{ version: number | null }>(
+      call("GET", publications),
+    );
+    const aInput = draftInput(formula(firstList, secondList));
+    const a = await success<Revision>(save(aInput));
+    const initial = await previewRelease({
+      expectedVersion: state.version,
+      entries: [selected(a)],
+      reason: "Approve first derivation",
+    });
+    const first = await success<SalesPricingPublicationReceipt>(
+      call("POST", publications, { ...initial, requestId: randomUUID() }),
+    );
+    const archived = await success<Revision>(
+      save({
+        ...aInput,
+        requestId: randomUUID(),
+        expectedVersion: a.version,
+        archived: true,
+      }),
+    );
+    const b = await success<Revision>(
+      save(draftInput(formula(secondList, firstList))),
+    );
+    const input = {
+      expectedVersion: first.version,
+      reason: "Replace a derivation",
+      entries: [selected(b)],
+    };
+    await failure(
+      call("POST", `${publications}/preview`, input),
+      409,
+      "SALES_PRICING_PUBLICATION_CYCLE",
+    );
+    const replacement = await success<Revision>(
+      save(draftInput(formula(firstList, thirdList))),
+    );
+    await failure(
+      call("POST", `${publications}/preview`, {
+        ...input,
+        entries: [selected(replacement)],
+      }),
+      409,
+      "SALES_PRICING_PUBLICATION_OVERLAP",
+    );
+
+    const swap = await previewRelease({
+      ...input,
+      entries: [selected(archived, false), selected(b)],
+    });
+    const race = await Promise.all([
+      call("POST", publications, { ...swap, requestId: randomUUID() }),
+      call("POST", publications, { ...swap, requestId: randomUUID() }),
+    ]);
+    expect(race.map(({ statusCode }) => statusCode).sort()).toEqual([200, 409]);
+    const current = await success<{
+      version: number;
+      entries: { draftId: string }[];
+    }>(call("GET", publications));
+    expect(current.version).toBe(first.version + 1);
+    expect(current.entries.some(({ draftId }) => draftId === a.draftId)).toBe(
+      false,
+    );
+    expect(current.entries.some(({ draftId }) => draftId === b.draftId)).toBe(
+      true,
+    );
+  });
+
+  it("quotes an assigned derived list only after publication and keeps the released revision operative", async () => {
+    const [target, reference, { id: articleId }] = await Promise.all([
+      list(),
+      list(),
+      article(),
+    ]);
+    const { id: customerId, partnerId } = await success<{
+      id: string;
+      partnerId: string;
+    }>(
+      call("POST", "/sales/customers", {
+        partnerName: "Synthetic published list buyer",
+      }),
+    );
+    const fixed = ruleInput(articleId, reference, "100");
+    await success(call("POST", `${path}/rules/publish`, fixed));
+    await success(
+      call("POST", `${path}/conditions/publish`, {
+        ...ruleInput(articleId, target, "100"),
+        scope: "customer",
+        articleId: null,
+        unitCode: null,
+        customerId,
+        value: { kind: "assignment", exclusive: true },
+      }),
+    );
+    const saved = draftInput(formula(target, reference));
+    const draft = await success<Revision>(save(saved));
+    const quote = () =>
+      success<{
+        status: string;
+        unitNet: string;
+        fingerprint: string;
+        reason?: string;
+      }>(
+        call(
+          "POST",
+          `${path}/quote`,
+          { articleId, partnerId, quantity: "1", currency: "CHF", on: day },
+          "editor",
+        ),
+      );
+    expect(await quote()).toMatchObject({
+      status: "unresolved",
+      reason: "EXCLUSIVE_PRICE_LIST_NO_MATCH",
+    });
+    const { version } = await success<{ version: number | null }>(
+      call("GET", publications),
+    );
+    const publish = async (input: SalesPricingPublicationPreviewInput) =>
+      success<SalesPricingPublicationReceipt>(
+        call("POST", publications, {
+          ...(await previewRelease(input)),
+          requestId: randomUUID(),
+        }),
+      );
+    const approved = await publish({
+      expectedVersion: version,
+      entries: [selected(draft)],
+      reason: "Synthetic derived list approval",
+    });
+    const initial = await quote();
+    expect(initial).toMatchObject({ status: "resolved", unitNet: "85.00" });
+    const updated = await success<Revision>(
+      save({
+        ...saved,
+        requestId: randomUUID(),
+        expectedVersion: draft.version,
+        value: formula(target, reference, { type: "fixed", net: "-5" }),
+      }),
+    );
+    expect(await quote()).toEqual(initial);
+    await publish({
+      expectedVersion: approved.version,
+      entries: [selected(updated)],
+      reason: "Synthetic revised derivation approval",
+    });
+    const revised = await quote();
+    expect(revised).toMatchObject({ status: "resolved", unitNet: "95.00" });
+    expect(revised.fingerprint).not.toBe(initial.fingerprint);
+    await success(
+      call("POST", `${path}/rules/publish`, ruleInput(articleId, target, "75")),
+    );
+    expect(await quote()).toMatchObject({
+      status: "resolved",
+      unitNet: "75.00",
+    });
   });
 
   it("enforces role, disabled module, project scope and forced RLS on rows and history", async () => {

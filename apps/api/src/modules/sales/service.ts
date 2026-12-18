@@ -1,3 +1,6 @@
+import { orderPriceSelection, type OrderPriceEvidence } from "../../../../../packages/schemas/src/sales-order-draft.ts";
+import { readOfferPriceEvidence, saveOfferPriceEvidence } from "./offer-prices.ts";
+import { pinOrderDraftPrices } from "./order-draft-prices.ts";
 import { readOrderDraft } from "./order-drafts.ts";
 import { queueSalesDeliveryFollowup } from "./delivery-followup.ts";
 import { assertNoLegacyInvoiceAdvance } from "./invoice-advances.ts";
@@ -216,6 +219,7 @@ const offerDraft = offerHeader.extend({
       offerLineFields
         .extend({
           description: text.optional(),
+          pricing: orderPriceSelection.optional(),
           articleName: articleName.nullable().optional(),
           salesDescription: salesDescription.nullable().optional(),
         })
@@ -594,10 +598,10 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
       line.id ? [[line.id.toLowerCase(), line] as const] : [],
     ),
   );
-  const priorLine = (line: z.infer<typeof offerLineFields>) => {
-    const prior = line.id
-      ? previousLines.get(line.id.toLowerCase())
-      : undefined;
+  const priorLine = (line: z.infer<typeof offerLineFields>, position: number) => {
+    const legacy = previousSnapshot?.lines[position];
+    const identified = line.id ? previousLines.get(line.id.toLowerCase()) : undefined;
+    const prior = identified ?? (legacy && !legacy.id ? legacy : undefined);
     return prior &&
       (prior.itemId ?? null) === (line.itemId ?? null) &&
       (prior.articleId ?? null) === (line.articleId ?? null) &&
@@ -605,7 +609,10 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
       ? prior
       : undefined;
   };
-  const effectivePrices: Array<string | undefined> = [];
+  const effectiveTerms: Array<{
+    discountBasisPoints?: number;
+    effectiveUnitNet?: string;
+  }> = [];
   const unitSnapshots: Array<SalesQuantitySnapshot | undefined> = [];
   if (
     new Set(
@@ -614,11 +621,11 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
   )
     throw new DomainError("SALES_LINE_IDS_DUPLICATE", 422);
   let setReferenceIndex = 0;
-  for (const line of i.snapshot.lines) {
+  for (const [position, line] of i.snapshot.lines.entries()) {
     const articleType = lineReference(line)
       ? articleTypes[setReferenceIndex++]
       : null;
-    const prior = priorLine(line);
+    const prior = priorLine(line, position);
     if (articleType === "bundle") {
       const location = line.setLocation;
       const articleId = line.articleId!.toLowerCase();
@@ -665,7 +672,7 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
             s,
             line,
             { ...line, previousUnit: prior?.unit },
-            prior?.unitSnapshot,
+            line.pricing ? undefined : prior?.unitSnapshot,
           )
         : undefined;
     if (line.itemId)
@@ -681,18 +688,51 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
     unitSnapshots.push(unitSnapshot);
     if (line.categoryId) await assertIncomeCategory(tx, s, line.categoryId);
     const discountBasisPoints =
-      line.discountBasisPoints ?? prior?.discountBasisPoints;
+      line.discountBasisPoints ??
+      (line.pricing?.source === "price_book" ? undefined : prior?.discountBasisPoints);
     const amounts = salesLineAmounts(
       offerCurrency,
       { ...line, discountBasisPoints },
       409,
     );
-    effectivePrices.push(
-      discountBasisPoints
+    effectiveTerms.push({
+      discountBasisPoints,
+      effectiveUnitNet: discountBasisPoints
         ? formatMicros(amounts.effectiveUnit, offerCurrency)
         : undefined,
-    );
+    });
   }
+  const priorEvidence: Record<string, OrderPriceEvidence> = previousRevision
+    ? await readOfferPriceEvidence(tx, s, previousRevision.id)
+    : {};
+  // Legacy clients retain unpriced and unchanged lines. New commercial changes
+  // use the same review gate as order drafts regardless of the offer lifecycle.
+  const pricedLines = await pinOrderDraftPrices(tx, s, {
+        partnerId: company.counterpartyId,
+        currency: offerCurrency,
+        keepPrior: previousSnapshot?.currency === offerCurrency,
+      }, i.snapshot.lines.map((line, position) => {
+        const prior = priorLine(line, position);
+        const unit = unitSnapshots[position];
+        if (line.pricing && !line.id) fail("ORDER_PRICE_REVIEW_INVALID");
+        return {
+          line: {
+            ...line,
+            id: line.id?.toLowerCase() ?? randomUUID(),
+            unit: line.unit ?? unit?.unitCode ?? "piece",
+            unitSnapshot: unit,
+            discountBasisPoints: effectiveTerms[position]!.discountBasisPoints,
+            priceEvidence: undefined as OrderPriceEvidence | undefined,
+          },
+          selection: line.pricing,
+          prior: prior ? {
+            ...prior,
+            id: prior.id?.toLowerCase() ?? line.id?.toLowerCase() ?? "",
+            unit: prior.unit ?? prior.unitSnapshot?.unitCode ?? "piece",
+            priceEvidence: prior.id ? priorEvidence[prior.id.toLowerCase()] : undefined,
+          } : undefined,
+        };
+      }));
   const defaults =
     references.length || i.snapshot.contentLanguage
       ? await offerArticleTextDefaults(
@@ -736,25 +776,24 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
       const {
         articleName: nameOverride,
         salesDescription: textOverride,
+        pricing: _pricing,
+        priceSource: requestedPriceSource,
         ...fields
       } = line;
-      const prior = priorLine(line);
-      const effectiveUnitNet = effectivePrices[position];
+      const prior = priorLine(line, position);
+      const { effectiveUnitNet, discountBasisPoints } = effectiveTerms[position]!;
       const unitSnapshot = unitSnapshots[position];
-      const discountBasisPoints =
-        line.discountBasisPoints ?? prior?.discountBasisPoints;
-      const priceSource = line.priceSource ?? prior?.priceSource;
+      const priced = pricedLines[position];
+      const priceSource = priced?.priceEvidence
+        ? (priced.priceEvidence.applied.source === "manual" ? "manual" : undefined)
+        : (requestedPriceSource ?? prior?.priceSource);
       const localizedTexts = mergeSalesLineTexts(
         prior?.localizedTexts,
         line.localizedTexts,
       );
       const unit = line.unitCode ?? line.unit ?? prior?.unit;
       const metadata = {
-        ...(line.id
-          ? { id: line.id.toLowerCase() }
-          : managed
-            ? { id: randomUUID() }
-            : {}),
+        ...((line.id || managed || priced?.priceEvidence) && { id: priced?.id ?? line.id?.toLowerCase() }),
         ...(unit && { unit }),
         ...(discountBasisPoints !== undefined && { discountBasisPoints }),
         ...(priceSource && { priceSource }),
@@ -824,6 +863,7 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
     },
     omit: omittedOfferFields,
   });
+  await saveOfferPriceEvidence(tx, s, row.id, pricedLines);
   await pinOfferDeliveryDetails(
     tx,
     s,

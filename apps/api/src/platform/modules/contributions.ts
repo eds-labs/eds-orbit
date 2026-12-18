@@ -121,6 +121,12 @@ export type ModuleContributions = {
   };
   /** Sales checks a proposed order reference for the commercial Work approval. */
   salesMilestoneOrderReference?: (tx: DbTx, scope: Scope, orderId: string) => Promise<void>;
+  /** Commerce resolves actual channel identities and visibility in the requesting project. */
+  commerceSalesChannels?: (
+    tx: DbTx,
+    scope: Scope,
+    channelIds: readonly string[],
+  ) => Promise<ReadonlySet<string>>;
   salesAdvanceRequest?: (
     tx: DbTx, scope: Scope, requestId: string,
   ) => Promise<SalesAdvanceRequestRef | null>;
@@ -1644,6 +1650,10 @@ export function registeredProductRecallTrace(owner: string) {
 
 export function registeredWorkMilestoneBilling() {
   return current().byModule.get("work")?.workMilestoneBilling;
+}
+
+export function registeredCommerceSalesChannels() {
+  return registered?.byModule.get("commerce")?.commerceSalesChannels;
 }
 
 export function registeredSalesMilestoneOrderReference() {

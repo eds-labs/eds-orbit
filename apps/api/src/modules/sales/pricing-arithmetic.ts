@@ -4,6 +4,7 @@ import {
 } from "../../../../../packages/money/src/index.ts";
 
 export type Fraction = readonly [numerator: bigint, denominator: bigint];
+export const MAX_PRICING_DRAFT_DERIVATION_DEPTH = 8;
 const BASIS_POINTS = 10_000n;
 
 export function compareFractions([a, b]: Fraction, [c, d]: Fraction) {

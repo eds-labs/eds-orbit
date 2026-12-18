@@ -51,7 +51,9 @@ import {
 import { salesLineAmounts, salesLineTotals } from "./line-amounts.ts";
 import { mergeSalesLineTexts } from "./line-texts.ts";
 import { readOrderDraftCustomer, resolveOrderDraftTerms } from "./order-draft-terms.ts";
-import { pinOrderDraftPrices, type DraftOrderPricingLine } from "./order-draft-prices.ts";
+import { pinOrderDraftPrices, projectAppliedSalesPrice, type DraftOrderPricingLine } from "./order-draft-prices.ts";
+import { can } from "../../platform/tenancy/permissions.ts";
+import { CONDITIONS_READ } from "./permissions.ts";
 
 const draftSelect = {
   id: true,
@@ -89,8 +91,8 @@ function visibleLine({
   setComposition: _composition,
   priceEvidence,
   ...line
-}: StoredLine) {
-  return { ...line, ...(priceEvidence && { appliedPrice: priceEvidence.applied }) };
+}: StoredLine, mayReadConditions = false) {
+  return { ...line, ...(priceEvidence && { appliedPrice: projectAppliedSalesPrice(priceEvidence, mayReadConditions) }) };
 }
 
 function editableLine({
@@ -118,7 +120,7 @@ async function draftView(
     ...(processProfile && { processProfile }),
     ...(discountApproval && { discountApproval }),
     ...(row.immediateSale && { immediateSale: true as const }),
-    lines: lines.map(visibleLine),
+    lines: lines.map((line) => visibleLine(line, can(s, CONDITIONS_READ))),
     amounts: salesLineTotals({ currency: snapshot.currency, lines }),
     id: row.id,
     reference: row.externalKey,

@@ -20,7 +20,6 @@ import { CURRENCY_DECIMALS } from "../finance/contract.ts";
 import { salesPricingArticles } from "../inventory/contract.ts";
 import {
   decimalQuantity,
-  discountPercent,
   roundPrice,
   type Fraction,
 } from "./pricing-arithmetic.ts";
@@ -29,7 +28,13 @@ import {
   findPricingDraftsBySubject,
   validatePricingDraftValue,
 } from "./pricing-draft-store.ts";
-import { fixedPriceAmount, pickFixedPrice } from "./pricing-resolver.ts";
+import {
+  applyPricingDiscount,
+  pickFixedPrice,
+  resolveListPrice,
+  type ListFormula,
+  type ListPriceCandidates,
+} from "./pricing-resolver.ts";
 import { listAt, loadFixedListPrices } from "./pricing-store.ts";
 
 const common = {
@@ -74,7 +79,6 @@ type Input = z.output<typeof pricingDraftPreviewInput>;
 type DerivationInput = Extract<Input, { articleId: string }>;
 type MatrixInput = Extract<Input, { baseNet: string }>;
 type Result = z.output<typeof pricingDraftPreviewResult>;
-type Derivation = DerivationInput["value"];
 
 const active = (
   rule: { validFrom: string; validUntil: string | null },
@@ -98,19 +102,6 @@ function result(
   return { net, currency, unitCode, source, revisions };
 }
 
-function addFixed([numerator, denominator]: Fraction, net: bigint): Fraction {
-  return [numerator + net * denominator, denominator];
-}
-
-function adjust(price: Fraction, { adjustment }: Derivation): Fraction {
-  if (adjustment.type === "percent")
-    return discountPercent(price, -adjustment.basisPoints);
-  const net = adjustment.net.startsWith("-")
-    ? -decimalToMicros(adjustment.net.slice(1))
-    : decimalToMicros(adjustment.net);
-  return addFixed(price, net);
-}
-
 async function derive(
   tx: DbTx,
   s: Scope,
@@ -121,66 +112,72 @@ async function derive(
   const unit = article.units.find(({ code }) => code === unitCode);
   if (!unit) throw unavailable("SALES_PRICE_UNIT_NOT_AVAILABLE");
 
-  const revisions: Result["revisions"] = [];
-  const adjustments: Derivation[] = [];
-  const visited = new Set<string>();
+  const candidates = new Map<string, ListPriceCandidates>();
   let listId = value.listId;
   let currency: Result["currency"] | undefined;
-
   for (let depth = 0; depth <= MAX_PRICING_DRAFT_DERIVATION_DEPTH; depth += 1) {
-    if (visited.has(listId)) throw conflict("SALES_PRICING_DRAFT_CYCLE");
-    visited.add(listId);
-
+    if (candidates.has(listId)) break;
     const list = await listAt(tx, s, listId, on);
-    if (!list) throw unavailable("SALES_PRICING_DRAFT_LIST_UNAVAILABLE");
+    if (!list) break;
     currency ??= list.currency;
-    if (list.currency !== currency)
-      throw unavailable("SALES_PRICE_CURRENCY_MISMATCH");
-    revisions.push({ id: list.id, version: list.version });
-
-    const fixedOptions = await loadFixedListPrices(tx, s, list, articleId, on);
+    const fixedOptions =
+      list.currency === currency
+        ? await loadFixedListPrices(tx, s, list, articleId, on)
+        : [];
     const fixed = pickFixedPrice(fixedOptions, article, unit);
-    if (fixed === "conflict") throw conflict("PRICE_RULE_CONFLICT");
-    if (fixed) {
-      revisions.push({ id: fixed.rule.id, version: fixed.rule.version });
-      let { net } = fixedPriceAmount(fixed, decimalQuantity(quantity));
-      for (const step of adjustments.reverse()) {
-        net = adjust(net, step);
-        if (net[0] <= 0n)
-          throw unavailable("SALES_PRICING_DRAFT_PRICE_OUT_OF_RANGE");
-      }
-      return result(
-        net,
-        currency,
-        unitCode,
-        depth === 0 ? "fixed" : "derived",
-        revisions,
-      );
+    let formulas: ListFormula[] = [];
+    if (!fixed && list.currency === currency) {
+      formulas =
+        depth === 0
+          ? active(value, on)
+            ? [{ value }]
+            : []
+          : (
+              await findPricingDraftsBySubject(tx, s, "derivation", listId)
+            ).flatMap((record) =>
+              record.value.kind === "derivation" && active(record.value, on)
+                ? [
+                    {
+                      value: record.value,
+                      revision: { id: record.id, version: record.version },
+                    },
+                  ]
+                : [],
+            );
     }
-
-    const candidates =
-      depth === 0
-        ? []
-        : (
-            await findPricingDraftsBySubject(tx, s, "derivation", listId)
-          ).filter(
-            ({ value: row }) => row.kind === "derivation" && active(row, on),
-          );
-    if (candidates.length > 1) throw conflict("SALES_PRICING_DRAFT_CONFLICT");
-    const revision = candidates[0];
-    const formula = depth === 0 ? value : revision?.value;
-    if (formula?.kind !== "derivation" || !active(formula, on))
-      throw unavailable(
-        fixedOptions.length
-          ? "SALES_PRICE_UNIT_NOT_AVAILABLE"
-          : "PRICE_NOT_CONFIGURED",
-      );
-    if (revision)
-      revisions.push({ id: revision.id, version: revision.version });
-    adjustments.push(formula);
-    listId = formula.referenceListId;
+    candidates.set(listId, {
+      list,
+      fixed,
+      formulas,
+      hasRules: fixedOptions.length > 0,
+    });
+    if (formulas.length !== 1) break;
+    listId = formulas[0]!.value.referenceListId;
   }
-  throw conflict("SALES_PRICING_DRAFT_CHAIN_LIMIT");
+  if (!currency) throw unavailable("SALES_PRICING_DRAFT_LIST_UNAVAILABLE");
+  const resolved = resolveListPrice(
+    value.listId,
+    decimalQuantity(quantity),
+    currency,
+    candidates,
+  );
+  if (resolved.status === "conflict") throw conflict(resolved.reason);
+  if (resolved.status !== "resolved") throw unavailable(resolved.reason);
+  const revisions = resolved.steps.flatMap(({ list, formula }) => [
+    { id: list.id, version: list.version },
+    ...(formula.revision ? [formula.revision] : []),
+  ]);
+  revisions.push(
+    { id: resolved.leaf.id, version: resolved.leaf.version },
+    { id: resolved.fixed.rule.id, version: resolved.fixed.rule.version },
+  );
+  return result(
+    resolved.net,
+    currency,
+    unitCode,
+    resolved.steps.length ? "derived" : "fixed",
+    revisions,
+  );
 }
 
 function matrix({
@@ -202,10 +199,7 @@ function matrix({
   if (!baseCombinable)
     return result(base, currency, unitCode, "non-combinable", []);
   const discount = individualDiscount ?? value.discount;
-  const reduced =
-    discount.type === "percent"
-      ? discountPercent(base, discount.basisPoints)
-      : addFixed(base, -decimalToMicros(discount.net));
+  const reduced = applyPricingDiscount(base, discount);
   return result(
     reduced,
     currency,

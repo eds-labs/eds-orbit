@@ -36,6 +36,15 @@ import { ActionForm, formText as t } from "@/platform/ui/action-form";
 import { languageName } from "@/platform/project-settings/catalog";
 import type { Localize, SuggestedSelection } from "./offer-suggestions";
 import { OfferPosition } from "./offer-line-editor";
+import { useFinanceAccess } from "./access";
+import { DraftPriceControl, orderPriceSourceLabel } from "./order-draft-price-control";
+import {
+  applyOfferPrice,
+  offerPriceKey,
+  offerPriceSelection,
+  recordedOfferPrice,
+  reviewOfferPrice,
+} from "./offer-price";
 import { SalesPositionEditor } from "./sales-position-editor";
 import {
   handleSalesDraftSaveShortcut,
@@ -163,6 +172,7 @@ function OfferEditorForm({
   discard,
 }: OfferEditorProps & { workKey: string; discard: () => void }) {
   const { locale, project } = useWorkspace();
+  const { owner: canOverridePrice } = useFinanceAccess();
   const work = useSalesWork();
   const { features } = useShell();
   const pathname = usePathname();
@@ -205,9 +215,20 @@ function OfferEditorForm({
     "lines",
     () =>
       offer
-        ? offer.snapshot.lines.map((line, index) =>
-            restoreLine(line, index, defaultLanguage),
-          )
+        ? offer.snapshot.lines.map((line, index) => {
+            const restored = restoreLine(line, index, defaultLanguage);
+            return {
+              ...restored,
+              recordedPrice: recordedOfferPrice(
+                {
+                  companyId: offer.companyId,
+                  currency: offer.snapshot.currency,
+                },
+                restored,
+                offer.appliedPrices?.find(({ id }) => id === restored.id),
+              ),
+            };
+          })
         : [
             {
               ...manual("line-0"),
@@ -431,6 +452,7 @@ function OfferEditorForm({
   const inheritedCurrency =
     start?.currency ?? currentDefaults?.defaultCurrency ?? "EUR";
   const currency = currencyOverride || inheritedCurrency;
+  const priceHeader = reference ? { ...reference, currency } : undefined;
   const [paymentMode, setPaymentMode] = useWorkDraft<
     "default" | "custom" | "none"
   >(workKey, "paymentMode", "default");
@@ -1147,7 +1169,20 @@ function OfferEditorForm({
                 ...(destination ? { destination } : {}),
                 ...(language ? { contentLanguage: language } : {}),
                 ...(recipient ? { recipient } : {}),
-                lines: lines.map((line) => snapshotLine(form, line, ctx)),
+                lines: lines.map((line) => {
+                  const pricing = offerPriceSelection(priceHeader, line);
+                  if (line.selectedPrice && !pricing)
+                    throw new Error(
+                      L(
+                        "Die Preisgrundlage wurde geändert. Prüfe den Preis der betroffenen Position erneut.",
+                        "Pricing inputs changed. Review the price for the affected line again.",
+                      ),
+                    );
+                  return {
+                    ...snapshotLine(form, line, ctx),
+                    ...(pricing && { pricing }),
+                  };
+                }),
               },
             });
           } catch (error) {
@@ -1163,6 +1198,19 @@ function OfferEditorForm({
                 L(
                   "Die Liefervorgaben wurden aktualisiert. Prüfe sie und speichere das Angebot erneut.",
                   "The delivery defaults changed. Review them and save the offer again.",
+                ),
+              );
+            }
+            if (
+              error instanceof ApiError &&
+              ["ORDER_PRICE_QUOTE_REQUIRED", "ORDER_PRICE_VERSION_CONFLICT"].includes(
+                error.code,
+              )
+            ) {
+              throw new Error(
+                L(
+                  "Prüfe den aktuellen Preis der betroffenen Position und übernimm ihn erneut.",
+                  "Review and apply the current price for the affected line again.",
                 ),
               );
             }
@@ -1422,6 +1470,8 @@ function OfferEditorForm({
                       ...line,
                       key: crypto.randomUUID(),
                       id: crypto.randomUUID(),
+                      selectedPrice: undefined,
+                      recordedPrice: undefined,
                       operation: undefined,
                     };
                     setLines((current) =>
@@ -1450,62 +1500,121 @@ function OfferEditorForm({
                       ({ net }) => `${net} ${calculation.quote?.currency}`,
                     ) ?? []
                   }
-                  renderRow={(line, index, controls) => (
-                    <OfferPosition
-                      controls={controls}
-                      line={line}
-                      unitSnapshot={
-                        calculation.quote?.lines[index]?.unitSnapshot
-                      }
-                      disabled={saving || stale}
-                      intakeChoice={intake.picked.get(line.source)}
-                      ctx={ctx}
-                      edit={(next) =>
-                        setLines((current) =>
-                          current.map((row) =>
-                            row.key === line.key ? next : row,
-                          ),
-                        )
-                      }
-                      replacement={
-                        replacement?.lineKey === line.key
-                          ? replacement.line
-                          : undefined
-                      }
-                      replacementOpen={Boolean(replacement)}
-                      maxLines={lines.length >= MAX_OFFER_LINES}
-                      updateReplacement={(value) =>
-                        setReplacement(
-                          value ? { lineKey: line.key, line: value } : null,
-                        )
-                      }
-                      added={(selection) =>
-                        lines.some(
-                          (row) =>
-                            row.operation === operationKey(line.key, selection),
-                        )
-                      }
-                      add={(selection) => {
-                        const operation = operationKey(line.key, selection);
-                        const next = {
-                          ...select(selection, crypto.randomUUID()),
-                          operation,
-                        };
-                        setLines((current) =>
-                          current.length >= MAX_OFFER_LINES ||
-                          current.some((row) => row.operation === operation)
-                            ? current
-                            : [...current, next],
-                        );
-                      }}
-                      propose={(selection) =>
-                        setReplacement({
-                          lineKey: line.key,
-                          line: select(selection, `replacement-${line.key}`),
-                        })
-                      }
-                    />
-                  )}
+                  renderRow={(line, index, controls) => {
+                    const priceKey = offerPriceKey(priceHeader, line);
+                    const selected = offerPriceSelection(priceHeader, line);
+                    const recorded =
+                      line.recordedPrice?.key === priceKey
+                        ? line.recordedPrice?.price
+                        : undefined;
+                    const recheck = Boolean(
+                      !selected &&
+                        (line.selectedPrice || (!recorded && line.recordedPrice)),
+                    );
+                    const applied = selected
+                      ? line.selectedPrice?.quote
+                      : recorded;
+                    return (
+                      <OfferPosition
+                        controls={controls}
+                        line={line}
+                        priceStatus={
+                          recheck
+                            ? "review"
+                            : applied?.source === "price_book"
+                              ? "automatic"
+                              : undefined
+                        }
+                        pricingControl={priceHeader && priceKey && !stale && (
+                          <div className="work-stack">
+                            {applied?.source === "price_book" && (
+                              <p className="text-sm text-muted-foreground">
+                                {orderPriceSourceLabel(applied, L)}
+                              </p>
+                            )}
+                            <DraftPriceControl
+                              currency={currency}
+                              line={line}
+                              inputKey={priceKey}
+                              requestPrice={(manual, signal) =>
+                                reviewOfferPrice(
+                                  base,
+                                  priceHeader,
+                                  line,
+                                  manual,
+                                  signal,
+                                )
+                              }
+                              disabled={saving}
+                              canOverride={canOverridePrice}
+                              replaceDiscount
+                              apply={(selection) =>
+                                setLines((current) =>
+                                  current.map((row) =>
+                                    row.id === line.id &&
+                                    offerPriceKey(priceHeader, row) === selection.key
+                                      ? applyOfferPrice(priceHeader, row, selection)
+                                      : row,
+                                  ),
+                                )
+                              }
+                              L={L}
+                            />
+                          </div>
+                        )}
+                        unitSnapshot={
+                          calculation.quote?.lines[index]?.unitSnapshot
+                        }
+                        disabled={saving || stale}
+                        intakeChoice={intake.picked.get(line.source)}
+                        ctx={ctx}
+                        edit={(next) =>
+                          setLines((current) =>
+                            current.map((row) =>
+                              row.key === line.key ? next : row,
+                            ),
+                          )
+                        }
+                        replacement={
+                          replacement?.lineKey === line.key
+                            ? replacement.line
+                            : undefined
+                        }
+                        replacementOpen={Boolean(replacement)}
+                        maxLines={lines.length >= MAX_OFFER_LINES}
+                        updateReplacement={(value) =>
+                          setReplacement(
+                            value ? { lineKey: line.key, line: value } : null,
+                          )
+                        }
+                        added={(selection) =>
+                          lines.some(
+                            (row) =>
+                              row.operation === operationKey(line.key, selection),
+                          )
+                        }
+                        add={(selection) => {
+                          const operation = operationKey(line.key, selection);
+                          const next = {
+                            ...select(selection, crypto.randomUUID()),
+                            operation,
+                          };
+                          setLines((current) =>
+                            current.length >= MAX_OFFER_LINES ||
+                            current.some((row) => row.operation === operation)
+                              ? current
+                              : [...current, next],
+                          );
+                        }}
+                        propose={(selection) =>
+                          setReplacement({
+                            lineKey: line.key,
+                            line: select(selection, `replacement-${line.key}`),
+                          })
+                        }
+                      />
+                    );
+                  }}
                 />
               </div>
             );

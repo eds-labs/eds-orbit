@@ -3,7 +3,11 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { authDb } from "../../../packages/db/src/index.ts";
 import { buildServer } from "../src/server.ts";
 import { offerProvider } from "../src/modules/sales/customer-objects.ts";
-import { acceptOffer } from "../src/modules/sales/service.ts";
+import { acceptOffer, releaseIssuer } from "../src/modules/sales/service.ts";
+import { emptyCompanyProfile } from "../../../packages/schemas/src/project-company-data.ts";
+import { saveCompanyData } from "../src/platform/management/company-data.ts";
+import type { OrderDraftPricePreviewView } from "../../../packages/schemas/src/sales-order-draft.ts";
+import type { SalesPriceRuleInput } from "../../../packages/schemas/src/sales-pricing.ts";
 import { offerLifecycleStatus } from "../src/modules/sales/offer-lifecycle.ts";
 import { shippingFixture } from "./fixtures/customer-shipping.ts";
 
@@ -26,6 +30,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         ORBIT_MODULES: "true",
         ORBIT_MODULE_ROLES: "true",
         ORBIT_FINANCE: "true",
+        ORBIT_INVENTORY: "true",
         ORBIT_SALES: "true",
         ORBIT_CUSTOMER_PORTAL: "true",
         ORBIT_ENTITLEMENT_MODE: "internal",
@@ -476,5 +481,192 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         );
       }
     });
+
+    it("reviews a published formula for offers and freezes its order, delivery and invoice amounts", async () => {
+      const api = `/api/projects/${fixture.projectId}`;
+      const sales = `${api}/finance/sales`;
+      const books = `${api}/sales/pricing`;
+      const day = validity(0);
+      async function send<T>(url: string, payload: object) {
+        return okay<T>(app.inject({
+          method: "POST", url, payload,
+          headers: { origin: process.env.APP_ORIGIN!, cookie: cookies.get("owner")! },
+        }));
+      }
+      await fixture.run(async (tx, scope) => {
+        await tx.projectModule.upsert({
+          where: { workspaceId_projectId_moduleId: { workspaceId: scope.workspaceId, projectId: scope.projectId, moduleId: "inventory" } },
+          create: { workspaceId: scope.workspaceId, projectId: scope.projectId, moduleId: "inventory", enabled: true, moduleVersion: "1.0.0" },
+          update: { enabled: true },
+        });
+        await saveCompanyData(tx, scope, {
+          version: 0,
+          profile: { ...emptyCompanyProfile, legalName: "Synthetic Seller", address: { ...emptyCompanyProfile.address, street: "1 Test Lane", city: "Test", country: "DE" } },
+        });
+      });
+      const { id: issuerReleaseId } = await fixture.run((tx, scope) => releaseIssuer(tx, scope, {
+        profileVersion: 1, confirmed: true, fields: ["legalName", "address"],
+      }));
+      const item = await send<{ id: string; positions: { id: string }[] }>(`${api}/inventory/articles`, {
+        sku: "PR03-PINNED-DEVICE", name: "Synthetic priced device", baseUnitCode: "piece", location: "PR03 warehouse", activate: true,
+      });
+      await send(`${api}/inventory/items/${item.positions[0]!.id}/movements`, {
+        externalKey: randomUUID(), kind: "receipt", delta: 5, reason: "Synthetic fixture receipt",
+      });
+      const interval = { validFrom: "2020-01-01", validUntil: null, archived: false };
+      async function list(code: string, standard: boolean) {
+        return send<{ listId: string }>(`${books}/lists/publish`, {
+          ...interval, listId: randomUUID(), expectedVersion: null, requestId: randomUUID(),
+          code, name: code, currency: "EUR", standard,
+        });
+      }
+      const target = await list("PR03-STD", true);
+      const reference = await list("PR03-REF", false);
+      const lineRule: SalesPriceRuleInput = {
+        ...interval,
+        ruleId: randomUUID(),
+        requestId: randomUUID(),
+        expectedVersion: null,
+        scope: "list",
+        articleId: item.id,
+        unitCode: "piece",
+        currency: "EUR",
+        customerId: null,
+        groupId: null,
+        listId: reference.listId,
+        priority: 0,
+        value: { kind: "price", net: "100", combinable: true, campaign: false, convert: true },
+      };
+      await send(`${books}/rules/publish`, lineRule);
+      const formula = await send<{ draftId: string; version: number }>(`${books}/drafts`, {
+        draftId: randomUUID(), expectedVersion: null, requestId: randomUUID(), archived: false, reason: "Synthetic partner terms",
+        value: { kind: "derivation", listId: target.listId, referenceListId: reference.listId, validFrom: interval.validFrom, validUntil: null, adjustment: { type: "percent", basisPoints: -1500 } },
+      });
+      const selection = { expectedVersion: null, reason: "Release reviewed pricing", entries: [{ draftId: formula.draftId, expectedDraftVersion: formula.version, active: true }] };
+      const { fingerprint } = await send<{ fingerprint: string }>(`${books}/publications/preview`, selection);
+      await send(`${books}/publications`, { ...selection, fingerprint, requestId: randomUUID() });
+
+      const base = input();
+      const quoteLine = { id: randomUUID(), articleId: item.id, quantity: 2, unitCode: "piece", taxBasisPoints: 1900 };
+      const preview = await okay<OrderDraftPricePreviewView>(post("/price-preview", {
+        companyId: base.companyId, currency: "EUR", lines: [quoteLine],
+      }));
+      const quote = preview.lines[0]!;
+      expect(quote).toMatchObject({ status: "resolved", unitNet: "85.00", source: "price_book" });
+      if (quote.status !== "resolved") throw new Error("Expected available formula pricing");
+      const commercial = {
+        ...base,
+        snapshot: { ...base.snapshot, lines: [{ ...quoteLine, unitNet: quote.unitNet }] },
+      };
+      const { lifecycle: _workflow, ...legacy } = commercial;
+      await denied(post("", legacy), "ORDER_PRICE_QUOTE_REQUIRED");
+      const reviewed = {
+        ...commercial,
+        snapshot: { ...commercial.snapshot, lines: [{ ...commercial.snapshot.lines[0], pricing: { fingerprint: quote.fingerprint, source: "price_book" } }] },
+      };
+      const first = await okay<Offer>(post("", reviewed));
+      expect(first.snapshot).toMatchObject({ lines: [{ id: quoteLine.id, unitNet: "85.00" }] });
+      expect(first.snapshot.lines[0]).not.toHaveProperty("pricing");
+      const { value } = lineRule;
+      if (value.kind !== "price") throw new Error("Expected price fixture");
+      await send(`${books}/rules/publish`, { ...lineRule, requestId: randomUUID(), expectedVersion: 1, value: { ...value, net: "120" } });
+      expect(await okay(post("", reviewed))).toEqual(first);
+      await denied(post("", { ...reviewed, externalKey: randomUUID() }), "ORDER_PRICE_VERSION_CONFLICT");
+      const amended = await okay<Offer>(post("", {
+        ...commercial, previousOfferId: first.id, revision: 2,
+        snapshot: { ...commercial.snapshot, lines: [{ ...commercial.snapshot.lines[0], salesDescription: "Revised text at retained terms" }] },
+      }));
+      expect(amended.snapshot).toMatchObject({ lines: [{ unitNet: "85.00" }] });
+      await fixture.run(async (tx) => {
+        const evidence = await tx.salesOfferPriceEvidence.findMany({ where: { offerId: { in: [first.id, amended.id] } } });
+        expect(evidence).toHaveLength(2);
+        expect(evidence[0]!.evidence).toEqual(evidence[1]!.evidence);
+        expect(evidence[0]!.evidence).toMatchObject({
+          [quoteLine.id]: {
+            applied: { unitNet: "85.00", tier: null },
+            snapshot: { policy: "orbit-sales-pricing-v2" },
+          },
+        });
+        expect(evidence[0]!.evidence).not.toHaveProperty([quoteLine.id, "applied", "scope"]);
+      });
+      await okay(post(`/${amended.id}/release`, confirm));
+      await okay(post(`/${amended.id}/accept`, confirm));
+      const order = await okay<{ id: string; lines: { id: string }[] }>(post(`/${amended.id}/order`, {}));
+      const orderLineId = order.lines[0]!.id;
+      await send(`${sales}/orders/${order.id}/reserve`, { externalKey: randomUUID(), lines: [{ lineId: orderLineId, quantity: 2 }] });
+      const { id: deliveryId } = await send<{ id: string }>(`${sales}/orders/${order.id}/deliver`, {
+        externalKey: randomUUID(), deliveredOn: day, lines: [{ lineId: orderLineId, quantity: 2 }],
+      });
+      const invoice = await send<{ snapshot: unknown }>(`${sales}/deliveries/${deliveryId}/issue`, { issuerReleaseId, issueDate: day, dueDate: day, confirmed: true });
+      expect(invoice.snapshot).toMatchObject({ lines: [{ unitNet: "85.00", quantity: 2 }] });
+      expect(JSON.stringify(invoice.snapshot)).not.toContain(formula.draftId);
+
+      const carton = { ...quoteLine, id: randomUUID(), quantity: 1, unitCode: "carton" };
+      async function reviewCarton(expectedNet: string) {
+        const response = await okay<OrderDraftPricePreviewView>(post("/price-preview", {
+          companyId: base.companyId, currency: "EUR", lines: [carton],
+        }));
+        const decision = response.lines[0]!;
+        expect(decision).toMatchObject({
+          status: "resolved", unitNet: expectedNet, referenceNet: { unit: "piece", net: "102.00" },
+        });
+        if (decision.status !== "resolved") throw new Error("Expected reviewed carton pricing");
+        return { ...carton, unitNet: decision.unitNet, pricing: { fingerprint: decision.fingerprint, source: "price_book" } };
+      }
+      await fixture.run(async (tx, { workspaceId, projectId }) => {
+        await tx.inventoryUnit.upsert({
+          where: { projectId_code: { projectId, code: "carton" } },
+          create: { workspaceId, projectId, code: "carton", dimension: "package", label: "Carton" },
+          update: {},
+        });
+        await tx.inventoryArticleUnit.create({
+          data: { workspaceId, projectId, articleId: item.id, unitCode: "carton", numerator: "10", denominator: "1", roles: ["sale"] },
+        });
+      });
+      const packed = { ...commercial, externalKey: randomUUID() };
+      const manualPack = { ...carton, unitNet: "1020.00", discountBasisPoints: 500 };
+      const manualQuote = await okay<OrderDraftPricePreviewView>(post("/price-preview", {
+        companyId: base.companyId,
+        currency: "EUR",
+        lines: [{ ...carton, manualUnitNet: manualPack.unitNet, discountBasisPoints: 500 }],
+      }));
+      const decision = manualQuote.lines[0]!;
+      expect(decision).toMatchObject({ status: "resolved", source: "manual", requiresOverride: true });
+      if (decision.status !== "resolved") throw new Error("Expected approved carton price");
+      const originalPack = await okay<Offer>(post("", {
+        ...packed,
+        snapshot: {
+          ...packed.snapshot,
+          lines: [{
+            ...manualPack,
+            pricing: {
+              fingerprint: decision.fingerprint,
+              source: "manual",
+              overrideReason: "Synthetic approved carton discount",
+            },
+          }],
+        },
+      }));
+      await fixture.run((tx, { projectId }) => tx.inventoryArticleUnit.update({
+        where: { projectId_articleId_unitCode: { projectId, articleId: item.id, unitCode: "carton" } },
+        data: { numerator: "12" },
+      }));
+      const textOnly = await okay<Offer>(post("", {
+        ...packed, previousOfferId: originalPack.id, revision: 2,
+        snapshot: { ...packed.snapshot, lines: [{ ...carton, unitNet: "1020.00", salesDescription: "New carton description" }] },
+      }));
+      expect(textOnly.snapshot.lines[0]).toMatchObject({
+        unitNet: "1020.00", discountBasisPoints: 500, effectiveUnitNet: "969.00", priceSource: "manual",
+        unitSnapshot: { numerator: "10", baseQuantity: 10 },
+      });
+      const newPack = await okay<Offer>(post("", {
+        ...packed, previousOfferId: textOnly.id, revision: 3,
+        snapshot: { ...packed.snapshot, lines: [await reviewCarton("1224.00")] },
+      }));
+      expect(newPack.snapshot.lines[0]).toMatchObject({
+        unitNet: "1224.00", unitSnapshot: { numerator: "12", baseQuantity: 12 },
+      });
+      expect(newPack.snapshot.lines[0]).not.toHaveProperty("discountBasisPoints");
+    }, 60_000);
   },
 );

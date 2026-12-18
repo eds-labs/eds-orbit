@@ -2,6 +2,7 @@ import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import { salesQuantityDecimal } from "../../../../../packages/module-contracts/src/sales-quantities.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
+  orderAppliedPrice,
   orderDraftPricePreviewInput,
   type OrderAppliedPrice,
   type OrderDraftPricePreviewInput,
@@ -20,8 +21,9 @@ import { resolveSalesUnitSnapshot } from "../inventory/contract.ts";
 import { requireModule } from "./gate.ts";
 import { salesLineAmounts } from "./line-amounts.ts";
 import { readOrderDraftCustomer } from "./order-draft-terms.ts";
-import { PRICING_APPROVE } from "./permissions.ts";
+import { CONDITIONS_READ, PRICING_APPROVE } from "./permissions.ts";
 import {
+  publicPriceProblem,
   quoteSalePrices,
   type SalePriceInput,
   type SalePriceQuote,
@@ -30,10 +32,15 @@ import {
 type PreviewLine = OrderDraftPricePreviewInput["lines"][number];
 type PublicQuote = OrderDraftPricePreviewView["lines"][number];
 type StoredLine = SalesOrderDraftSnapshot["lines"][number];
-export type DraftOrderPricingLine = {
-  line: StoredLine;
+type CommercialLine = Pick<StoredLine,
+  "id" | "articleId" | "itemId" | "unit" | "unitCode" | "setLocation" | "quantity" |
+  "taxBasisPoints" | "discountBasisPoints" | "unitNet" | "unitSnapshot" |
+  "priceSource" | "priceEvidence"
+>;
+export type DraftOrderPricingLine<L extends CommercialLine = StoredLine> = {
+  line: L;
   selection: SalesOrderDraftLine["pricing"];
-  prior?: StoredLine;
+  prior?: CommercialLine;
 };
 type PriceContext = {
   partnerId: string;
@@ -44,6 +51,20 @@ type Reviewed = {
   applied: OrderAppliedPrice;
   snapshot: OrderPriceEvidence["snapshot"];
 };
+
+export function projectAppliedSalesPrice(evidence: Reviewed, mayReadConditions: boolean): OrderAppliedPrice {
+  if (evidence.snapshot.policy !== "orbit-sales-pricing-v2")
+    return evidence.applied;
+  const { scope: _scope, ...price } = evidence.applied;
+  if (!mayReadConditions) return { ...price, tier: null };
+  const scope = evidence.snapshot.assignmentScope ?? evidence.snapshot.ruleScope;
+  const tier = evidence.snapshot.tier;
+  return orderAppliedPrice.parse({
+    ...price,
+    ...(scope && { scope }),
+    tier: tier ?? null,
+  });
+}
 
 function context(partnerId: string, currency: SalesCurrency): PriceContext {
   return { partnerId, currency, on: new Date().toISOString().slice(0, 10) };
@@ -106,6 +127,8 @@ function reviewedPrice(
   const manual = manualAmounts(pricing.currency, line);
   const scope =
     resolved.snapshot.assignmentScope ?? resolved.snapshot.ruleScope;
+  // Keep the legacy-facing projection safe if this document is read by PR02.
+  const legacy = resolved.snapshot.policy !== "orbit-sales-pricing-v2";
   const applied: OrderAppliedPrice = {
     fingerprint: hash({
       native: resolved.fingerprint,
@@ -118,8 +141,8 @@ function reviewedPrice(
     unitNet: manual?.nominal ?? resolved.unitNet,
     unitCode: resolved.snapshot.unit.code,
     source: resolved.snapshot.source,
-    ...(scope && { scope }),
-    tier: resolved.snapshot.tier,
+    ...(legacy && scope && { scope }),
+    tier: legacy ? resolved.snapshot.tier : null,
     requiresOverride: Boolean(
       manual && (resolved.managed || resolved.belowFloor),
     ),
@@ -136,7 +159,17 @@ export async function previewOrderDraftPrices(
   const { customerId, currency, lines } =
     orderDraftPricePreviewInput.parse(raw);
   const { partner } = await readOrderDraftCustomer(tx, s, customerId);
-  const pricing = context(partner.id, currency);
+  return previewSalesLinePrices(tx, s, partner.id, currency, lines);
+}
+
+export async function previewSalesLinePrices(
+  tx: DbTx,
+  s: Scope,
+  partnerId: string,
+  currency: SalesCurrency,
+  lines: readonly PreviewLine[],
+): Promise<OrderDraftPricePreviewView> {
+  const pricing = context(partnerId, currency);
   const canonical = await Promise.all(
     lines.map(async (line) => ({
       ...line,
@@ -161,20 +194,27 @@ export async function previewOrderDraftPrices(
           managed: true,
         };
       }
-      if (review) return { id: line.id, status: "resolved", ...review.applied };
+      if (review) return {
+        id: line.id,
+        status: "resolved",
+        ...projectAppliedSalesPrice(review, can(s, CONDITIONS_READ)),
+        ...(quote.status === "resolved" && quote.referenceNet && {
+          referenceNet: quote.referenceNet,
+        }),
+      };
       if (quote.status === "resolved")
         throw new DomainError("ORDER_PRICE_REVIEW_INVALID", 422);
       return {
         id: line.id,
         status: quote.status,
-        reason: quote.reason,
+        reason: publicPriceProblem(quote.reason, can(s, CONDITIONS_READ)),
         managed: quote.managed,
       };
     }),
   };
 }
 
-function unchangedCommercialLine(line: StoredLine, prior: StoredLine) {
+function unchangedCommercialLine(line: CommercialLine, prior: CommercialLine) {
   return (
     line.unitNet === prior.unitNet &&
     salesQuantityDecimal(line.quantity) ===
@@ -188,7 +228,7 @@ function unchangedCommercialLine(line: StoredLine, prior: StoredLine) {
 }
 
 /** Validate changes in the native draft transaction and retain the evidence for unchanged commercial inputs. */
-export async function pinOrderDraftPrices(
+export async function pinOrderDraftPrices<L extends CommercialLine>(
   tx: DbTx,
   s: Scope,
   {
@@ -196,11 +236,11 @@ export async function pinOrderDraftPrices(
     currency,
     keepPrior,
   }: Omit<PriceContext, "on"> & { keepPrior: boolean },
-  lines: readonly DraftOrderPricingLine[],
-): Promise<StoredLine[]> {
+  lines: readonly DraftOrderPricingLine<L>[],
+): Promise<L[]> {
   const pricing = context(partnerId, currency);
   const check: {
-    entry: DraftOrderPricingLine;
+    entry: DraftOrderPricingLine<L>;
     quoteLine: PreviewLine;
     index: number;
   }[] = [];
@@ -288,12 +328,9 @@ export async function pinOrderDraftPrices(
       if (!selection.overrideReason)
         throw new DomainError("ORDER_PRICE_OVERRIDE_REASON_REQUIRED", 422);
     }
-    const { priceSource: _previousSource, ...pricedLine } = line;
     result[index] = {
-      ...pricedLine,
-      ...(review.applied.source === "manual" && {
-        priceSource: "manual" as const,
-      }),
+      ...line,
+      priceSource: review.applied.source === "manual" ? "manual" : undefined,
       priceEvidence: {
         ...review,
         ...(review.applied.requiresOverride && {

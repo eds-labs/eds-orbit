@@ -83,6 +83,12 @@
       "reason": "Product, variant, free position, quantities, units, price source, manual overrides, discount, tax and localized text retain their owning validation and keyboard interaction inside the native grids."
     },
     {
+      "id": "offerPriceReview",
+      "status": "protected",
+      "source": "POST /api/projects/:projectId/finance/sales/offers/price-preview",
+      "reason": "The native offer line editor owns reviewed price selection and stale-input handling in both Quick and full editors. Manual overrides use the native Sales pricing approval permission."
+    },
+    {
       "id": "lineCatalog",
       "status": "dependency",
       "source": "GET /api/projects/:projectId/finance/sales/line-catalog",
@@ -103,6 +109,7 @@
     "packages/studio/src/sales-document-editor.test.ts",
     "apps/api/tests/orbit-studio.integration.test.ts",
     "apps/web/tests/ap08-position-editor.spec.ts",
-    "apps/web/tests/ap08-order-draft.spec.ts"
+    "apps/web/tests/ap08-order-draft.spec.ts",
+    "apps/web/tests/pr03-sales-publication.spec.ts"
   ]
 }

@@ -20,6 +20,10 @@ import {
   type SuggestedSelection,
 } from "./offer-suggestions";
 
+import type { OrderAppliedPrice } from "../../../../../packages/schemas/src/sales-order-draft";
+import type { DraftPriceSelection } from "./order-draft-price";
+import type { RecordedOfferPrice } from "./offer-price";
+
 export type LineText = {
   description: string;
   articleName?: string | null;
@@ -58,6 +62,7 @@ export type Offer = {
   deliveryDetails?: SalesDeliveryDetails | null;
   status?: SalesOfferStatus;
   isCurrentRevision?: boolean;
+  appliedPrices?: Array<{ id: string } & OrderAppliedPrice>;
   snapshot: {
     recipient: { name: string; address: string; country: string };
     destination?: Destination;
@@ -114,6 +119,8 @@ export type DraftLine = {
   discount: string;
   discountChanged?: boolean;
   priceSource?: "manual";
+  selectedPrice?: DraftPriceSelection | undefined;
+  recordedPrice?: RecordedOfferPrice | undefined;
   categoryId: string;
   description: string;
   texts: Record<string, Text>;

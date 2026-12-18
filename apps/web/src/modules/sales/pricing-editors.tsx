@@ -996,7 +996,13 @@ function RuleValueFields({
               type="checkbox"
               checked={value.combinable}
               onChange={(event) =>
-                onChange({ ...value, combinable: event.target.checked })
+                onChange({
+                  ...value,
+                  combinable: event.target.checked,
+                  ...(!event.target.checked && value.combineQuantityDiscount && {
+                    combineQuantityDiscount: false,
+                  }),
+                })
               }
             />
             {L(
@@ -1004,6 +1010,21 @@ function RuleValueFields({
               "Allow one customer or quantity discount",
             )}
           </label>
+          {value.combinable && (
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={value.combineQuantityDiscount ?? false}
+                onChange={(event) =>
+                  onChange({ ...value, combineQuantityDiscount: event.target.checked })
+                }
+              />
+              {L(
+                "Mengenrabatt zusätzlich zur Kunden- oder Gruppenkondition anwenden",
+                "Apply the quantity discount in addition to the customer or group discount",
+              )}
+            </label>
+          )}
           <RuleTiers L={L} value={value} onChange={onChange} />
         </>
       )}

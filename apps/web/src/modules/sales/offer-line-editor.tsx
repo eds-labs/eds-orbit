@@ -37,6 +37,7 @@ import {
 import {
   positionPriceStatus,
   type SalesPositionTermsValue,
+  type SalesPositionPriceStatus,
 } from "./sales-position-values";
 import {
   SalesArticlePicker,
@@ -83,6 +84,7 @@ function LineFields({
   unitSnapshot,
   disabled,
   intakeChoice,
+  priceStatus,
 }: {
   line: DraftLine;
   text: DisplayText;
@@ -94,6 +96,7 @@ function LineFields({
   unitSnapshot?: SalesQuantitySnapshot;
   disabled?: boolean;
   intakeChoice?: Choice;
+  priceStatus?: SalesPositionPriceStatus | undefined;
 }) {
   const { base, L, language, categories } = ctx;
   const articleInput = useRef<HTMLInputElement>(null);
@@ -144,7 +147,12 @@ function LineFields({
       onChange({
         ...line,
         ...(quantity !== undefined && { quantity }),
-        ...(unitNet !== undefined && { unitNet, priceSource: "manual" }),
+        ...(unitNet !== undefined && {
+          unitNet,
+          priceSource: "manual",
+          selectedPrice: undefined,
+          recordedPrice: undefined,
+        }),
         ...(taxRate !== undefined && { tax: taxRate }),
         ...(discount !== undefined && { discount, discountChanged: true }),
         ...(unit !== undefined && { unit }),
@@ -154,14 +162,15 @@ function LineFields({
     unitRequired: false,
     required: !proposed,
     priceStatus:
-      controls && ctx.decimals !== undefined
+      priceStatus ??
+      (controls && ctx.decimals !== undefined
         ? positionPriceStatus(
             line.unitNet,
             line.priceSource,
             Boolean(line.source),
             ctx.decimals,
           )
-        : undefined,
+        : undefined),
   };
   const unitControl = !proposed && selectUnit && (
     <SalesPositionUnitPicker
@@ -566,6 +575,8 @@ export function OfferPosition({
   add,
   added,
   propose,
+  pricingControl,
+  priceStatus,
 }: {
   line: DraftLine;
   controls: SalesPositionRowControls;
@@ -581,6 +592,8 @@ export function OfferPosition({
   add: (selection: SuggestedSelection) => void;
   added: (selection: SuggestedSelection) => boolean;
   propose: (selection: SuggestedSelection) => void;
+  pricingControl?: ReactNode;
+  priceStatus?: SalesPositionPriceStatus | undefined;
 }) {
   const { L } = ctx;
   const text = useLineText(line, ctx);
@@ -596,6 +609,7 @@ export function OfferPosition({
       <LineFields
         line={line}
         controls={controls}
+        priceStatus={priceStatus}
         text={text}
         unitSnapshot={unitSnapshot}
         disabled={disabled}
@@ -608,6 +622,7 @@ export function OfferPosition({
         }}
         extra={
           <>
+            {pricingControl}
             {text.reference && (
               <OfferSuggestions
                 key={`${line.source}:${ctx.language}`}

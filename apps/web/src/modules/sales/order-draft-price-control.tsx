@@ -49,7 +49,50 @@ export function OrderDraftPriceControl({
   apply: (selection: DraftPriceSelection) => void;
   L: Localize;
 }) {
-  const inputKey = orderDraftPriceKey(header, line);
+  return (
+    <DraftPriceControl
+      currency={header.currency}
+      line={line}
+      inputKey={orderDraftPriceKey(header, line)}
+      requestPrice={(manual, signal) =>
+        reviewOrderPrice(base, header, line, manual, signal)
+      }
+      disabled={disabled}
+      canOverride={canOverride}
+      automaticResult={automaticResult}
+      apply={apply}
+      L={L}
+    />
+  );
+}
+
+/** The document supplies its scoped preview request and exact input identity. */
+export function DraftPriceControl({
+  currency,
+  line,
+  inputKey,
+  requestPrice,
+  disabled,
+  canOverride,
+  automaticResult,
+  replaceDiscount = false,
+  apply,
+  L,
+}: {
+  currency: string;
+  line: { unitNet: string; discount: string };
+  inputKey: string | undefined;
+  requestPrice: (
+    manual: boolean,
+    signal: AbortSignal,
+  ) => Promise<DraftOrderPriceResult | undefined>;
+  disabled: boolean;
+  canOverride: boolean;
+  automaticResult?: DraftOrderPriceResult | { status: "failed" } | undefined;
+  replaceDiscount?: boolean;
+  apply: (selection: DraftPriceSelection) => void;
+  L: Localize;
+}) {
   const [review, setReview] = useState<{
     key: string;
     manual: boolean;
@@ -105,13 +148,7 @@ export function OrderDraftPriceControl({
     setReview(undefined);
     setReason("");
     try {
-      const result = await reviewOrderPrice(
-        base,
-        header,
-        line,
-        manual,
-        controller.signal,
-      );
+      const result = await requestPrice(manual, controller.signal);
       if (!controller.signal.aborted) setReview({ key, manual, result });
     } catch {
       if (!controller.signal.aborted) setReview({ key, manual });
@@ -127,7 +164,7 @@ export function OrderDraftPriceControl({
           type="button"
           size="sm"
           variant="outline"
-          disabled={disabled || pending || hasDiscount}
+          disabled={disabled || pending || (hasDiscount && !replaceDiscount)}
           onClick={() => void check(false)}
         >
           {L("Aktuellen Preis prüfen", "Review current price")}
@@ -146,10 +183,15 @@ export function OrderDraftPriceControl({
       </div>
       {hasDiscount && (
         <small>
-          {L(
-            "Manueller Rabatt bleibt erhalten.",
-            "Manual discount is retained.",
-          )}
+          {replaceDiscount
+            ? L(
+                "Der Listenpreis ersetzt beim Übernehmen den manuellen Rabatt.",
+                "Applying the book price replaces the manual discount.",
+              )
+            : L(
+                "Manueller Rabatt bleibt erhalten.",
+                "Manual discount is retained.",
+              )}
         </small>
       )}
       {pending && (
@@ -165,8 +207,14 @@ export function OrderDraftPriceControl({
               ? orderPriceSourceLabel(quoted, L)
               : L("Geprüfter manueller Preis", "Reviewed manual price")}
             {" · "}
-            {quoted.unitNet} {header.currency}
+            {quoted.unitNet} {currency}
           </p>
+          {quoted.referenceNet && (
+            <small>
+              {L("Netto je Basiseinheit", "Net per base unit")}{" "}
+              {quoted.referenceNet.net} {currency} / {quoted.referenceNet.unit}
+            </small>
+          )}
           {quoted.requiresOverride && (
             <label>
               {L("Grund für die Preisabweichung", "Reason for price override")}

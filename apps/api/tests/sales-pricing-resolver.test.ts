@@ -303,3 +303,380 @@ describe("AP03 deterministic pricing policy", () => {
     });
   });
 });
+
+function released<
+  V extends
+    import("../../../packages/schemas/src/sales-pricing-drafts.ts").SalesPricingDraftValue,
+>(draftId: string, value: V, version = 1) {
+  return {
+    draftId,
+    id: `${draftId}-v${version}`,
+    value,
+    version,
+    archived: false,
+    reason: "Synthetic published configuration",
+    recordedBy: "synthetic",
+    recordedAt: "2026-11-01T00:00:00Z",
+  };
+}
+
+const formula = (
+  listId: string,
+  referenceListId: string,
+  basisPoints = -1500,
+) =>
+  released(`formula-${listId}`, {
+    kind: "derivation",
+    listId,
+    referenceListId,
+    validFrom: "2026-11-01",
+    validUntil: null,
+    adjustment: { type: "percent", basisPoints },
+  });
+
+const memberships = [
+  released("premium", {
+    kind: "customerDiscountGroup",
+    code: "PREMIUM",
+    name: "Premium",
+  }),
+  released("parts", {
+    kind: "articleDiscountGroup",
+    code: "PARTS",
+    name: "Parts",
+  }),
+  released("customer-premium", {
+    kind: "customerDiscountMembership",
+    customerId: customer.id,
+    groupId: "premium",
+  }),
+  released("article-parts", {
+    kind: "articleDiscountMembership",
+    articleId: article.id,
+    groupId: "parts",
+  }),
+];
+const matrixValue = {
+  kind: "matrix" as const,
+  customerGroupId: "premium",
+  articleGroupId: "parts",
+  currency: "EUR" as const,
+  unitCode: "piece",
+  validFrom: "2026-12-01",
+  validUntil: "2026-12-05",
+  priority: 1,
+  combinable: false,
+  discount: { type: "percent" as const, basisPoints: 500 },
+};
+
+function assignment(listId: string, exclusive = false): SalesPriceRuleRevision {
+  return rule(
+    "customer-assignment",
+    { kind: "assignment", exclusive },
+    {
+      scope: "customer",
+      customerId: customer.id,
+      listId,
+      articleId: null,
+      unit: null,
+      unitCode: null,
+    },
+  );
+}
+
+function listRule(
+  listId: string,
+  net: string,
+  options: Partial<PriceValue> = {},
+) {
+  return rule(`price-${listId}`, price(net, options), {
+    scope: "list",
+    listId,
+  });
+}
+
+const individual = (basisPoints: number) =>
+  rule(
+    "individual-discount",
+    {
+      kind: "discount",
+      discount: { type: "percent", basisPoints },
+    },
+    { scope: "customer", customerId: customer.id },
+  );
+
+describe("PR03 published price decisions", () => {
+  it("resolves dated published chains, pins each revision and prefers a concrete target price", () => {
+    const lists = [list("standard", true), list("dealer"), list("partner")];
+    const releasedDealer = formula("dealer", "partner");
+    const releasedPartner = released("formula-partner", {
+      kind: "derivation",
+      listId: "partner",
+      referenceListId: "standard",
+      validFrom: "2026-12-01",
+      validUntil: "2026-12-05",
+      adjustment: { type: "fixed", net: "-5" },
+    });
+    const fixed = listRule("standard", "100", {
+      tiers: [{ minimum: "10", net: "80" }],
+    });
+    const rules = [assignment("dealer"), fixed];
+    const details = { lists, published: [releasedDealer, releasedPartner] };
+    expect(resolve(rules, { quantity: "9.999999" }, details)).toMatchObject({
+      status: "resolved",
+      unitNet: "80.75",
+      snapshot: {
+        policy: "orbit-sales-pricing-v2",
+        rule: { id: fixed.id, version: 1 },
+        list: { id: "dealer-v1", version: 1 },
+        assignmentScope: "customer",
+        validity: { validFrom: "2026-12-01", validUntil: "2026-12-05" },
+        derivation: [
+          {
+            listId: "dealer",
+            list: { id: "dealer-v1", version: 1 },
+            formula: { id: releasedDealer.id, version: 1 },
+          },
+          {
+            listId: "partner",
+            list: { id: "partner-v1", version: 1 },
+            formula: { id: releasedPartner.id, version: 1 },
+          },
+        ],
+      },
+    });
+    expect(amount(resolve(rules, { quantity: "10" }, details))).toBe("63.75");
+    expect(amount(resolve(rules, { on: "2026-12-05" }, details))).toBe("80.75");
+    expect(amount(resolve(rules, { on: "2026-12-06" }, details))).toBe(
+      "100.00",
+    );
+    expect(
+      resolve(
+        [assignment("dealer", true), fixed],
+        { on: "2026-12-06" },
+        details,
+      ),
+    ).toMatchObject({
+      status: "unresolved",
+      reason: "EXCLUSIVE_PRICE_LIST_NO_MATCH",
+      managed: true,
+    });
+    expect(
+      resolve([...rules, listRule("dealer", "75")], {}, details),
+    ).toMatchObject({
+      status: "resolved",
+      unitNet: "75.00",
+      snapshot: { policy: "orbit-sales-pricing-v1" },
+    });
+  });
+
+  it("blocks cyclic or invalid references, allows eight links and rejects a ninth", () => {
+    const lists = [
+      list("standard", true),
+      ...Array.from({ length: 10 }, (_, index) => list(`d${index}`)),
+    ];
+    const rules = [
+      assignment("d0"),
+      listRule("standard", "100"),
+      listRule("d8", "8"),
+    ];
+    const chain = Array.from({ length: 9 }, (_, index) =>
+      formula(`d${index}`, `d${index + 1}`, 0),
+    );
+    expect(amount(resolve(rules, {}, { lists, published: chain }))).toBe(
+      "8.00",
+    );
+    expect(
+      resolve(
+        [rules[0]!, rules[1]!, listRule("d9", "9")],
+        {},
+        { lists, published: chain },
+      ),
+    ).toMatchObject({
+      status: "conflict",
+      reason: "SALES_PRICING_DRAFT_CHAIN_LIMIT",
+    });
+    expect(
+      resolve(
+        rules,
+        {},
+        { lists, published: [formula("d0", "d1"), formula("d1", "d0")] },
+      ),
+    ).toMatchObject({
+      status: "conflict",
+      reason: "SALES_PRICING_DRAFT_CYCLE",
+    });
+    expect(
+      resolve(rules, {}, { lists, published: [formula("d0", "external")] }),
+    ).toMatchObject({
+      status: "unresolved",
+      reason: "SALES_PRICING_DRAFT_LIST_UNAVAILABLE",
+      managed: true,
+    });
+    expect(
+      resolve(
+        rules,
+        {},
+        { lists, published: [formula("d0", "standard"), formula("d0", "d8")] },
+      ),
+    ).toMatchObject({
+      status: "conflict",
+      reason: "SALES_PRICING_DRAFT_CONFLICT",
+    });
+    const negative = released("negative", {
+      kind: "derivation",
+      listId: "d0",
+      referenceListId: "standard",
+      validFrom: "2026-11-01",
+      validUntil: null,
+      adjustment: { type: "fixed", net: "-100" },
+    });
+    expect(resolve(rules, {}, { lists, published: [negative] })).toMatchObject({
+      status: "unresolved",
+      reason: "SALES_PRICING_DRAFT_PRICE_OUT_OF_RANGE",
+      managed: true,
+    });
+  });
+
+  it("chooses one matrix row, honors the individual zero and does not discount locked prices", () => {
+    const cell = released("cell", matrixValue);
+    const details = { published: [...memberships, cell] };
+    const listPrice = rule(
+      "standard",
+      price("75", {
+        combinable: true,
+        quantityDiscounts: [{ minimum: "1", basisPoints: 1000 }],
+      }),
+    );
+    expect(resolve([listPrice], {}, details)).toMatchObject({
+      status: "resolved",
+      unitNet: "71.25",
+      snapshot: {
+        matrix: {
+          rule: { id: cell.id, version: 1 },
+          customerMembership: { id: "customer-premium-v1", version: 1 },
+          articleMembership: { id: "article-parts-v1", version: 1 },
+        },
+        quantityDiscount: null,
+      },
+    });
+    expect(amount(resolve([listPrice, individual(800)], {}, details))).toBe(
+      "69.00",
+    );
+    expect(amount(resolve([listPrice, individual(0)], {}, details))).toBe(
+      "75.00",
+    );
+    expect(amount(resolve([listPrice], { on: "2026-12-06" }, details))).toBe(
+      "67.50",
+    );
+    expect(amount(resolve([rule("locked", price("75"))], {}, details))).toBe(
+      "75.00",
+    );
+    expect(
+      amount(
+        resolve(
+          [listPrice],
+          {},
+          {
+            published: [
+              ...memberships,
+              released("other-unit", { ...matrixValue, unitCode: "carton" }),
+            ],
+          },
+        ),
+      ),
+    ).toBe("67.50");
+    expect(
+      resolve(
+        [listPrice],
+        {},
+        { published: [...details.published, released("tie", matrixValue)] },
+      ),
+    ).toMatchObject({
+      status: "conflict",
+      reason: "DISCOUNT_MATRIX_CONFLICT",
+    });
+  });
+
+  it("uses exactly multiplicative, explicitly enabled quantity stacking and applies the floor", () => {
+    const discounted = rule(
+      "with-stack",
+      price("100", {
+        combinable: true,
+        combineQuantityDiscount: true,
+        quantityDiscounts: [{ minimum: "1", basisPoints: 500 }],
+      }),
+    );
+    const floor = rule("minimum", { kind: "floor", net: "86", convert: false });
+    expect(resolve([discounted, individual(1000), floor])).toMatchObject({
+      status: "resolved",
+      unitNet: "85.50",
+      belowFloor: true,
+      snapshot: {
+        stacked: true,
+        quantityDiscount: { minimum: "1", basisPoints: 500 },
+      },
+    });
+    const cell = released("cell", {
+      ...matrixValue,
+      discount: { type: "fixed", net: "10" },
+    });
+    expect(
+      amount(resolve([discounted], {}, { published: [...memberships, cell] })),
+    ).toBe("90.00");
+    const combinable = released("cell", { ...cell.value, combinable: true });
+    expect(
+      amount(
+        resolve([discounted], {}, { published: [...memberships, combinable] }),
+      ),
+    ).toBe("85.50");
+    expect(
+      amount(resolve([discounted, individual(1000)], { manualUnitNet: "92" })),
+    ).toBe("92.00");
+  });
+
+  it("prioritizes the matched trusted channel only at the winning scope and projects the physical base unit", () => {
+    const global = rule("neutral", price("100", { convert: true }));
+    const web = rule("web", price("70", { channelId: "web", convert: true }));
+    const partner = rule("partner", price("80", { convert: true }), {
+      scope: "customer",
+      customerId: customer.id,
+    });
+    expect(amount(resolve([global, web]))).toBe("100.00");
+    expect(amount(resolve([global, web], { channelId: "phone" }))).toBe(
+      "100.00",
+    );
+    expect(amount(resolve([global, web, partner], { channelId: "web" }))).toBe(
+      "80.00",
+    );
+    expect(
+      resolve([global, web], { channelId: "web", unit: "carton" }),
+    ).toMatchObject({
+      status: "resolved",
+      unitNet: "420.00",
+      referenceNet: { unit: "piece", net: "70.00" },
+      snapshot: { policy: "orbit-sales-pricing-v2", channelId: "web" },
+    });
+    expect(
+      amount(
+        resolve([
+          { ...global, priority: 5 },
+          rule("action", price("60", { campaign: true }), { priority: 4 }),
+        ]),
+      ),
+    ).toBe("100.00");
+  });
+
+  it("prefers an exact order unit over an otherwise eligible conversion", () => {
+    const convertible = rule("piece-price", price("100", { convert: true }), {
+      priority: 10,
+    });
+    const exact = rule("carton-price", price("575"), {
+      unitCode: "carton",
+      unit: { baseUnit: "piece", numerator: "6", denominator: "1" },
+    });
+    expect(amount(resolve([convertible, exact], { unit: "carton" }))).toBe(
+      "575.00",
+    );
+  });
+});

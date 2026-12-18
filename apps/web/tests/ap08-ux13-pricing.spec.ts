@@ -407,6 +407,9 @@ test.describe("Sales order pricing", () => {
         .getByRole("button", { name: "Review current price", exact: true })
         .click();
       await expect(frozen.getByText(/700.00 USD/)).toBeVisible();
+      await expect(
+        frozen.getByText("Net per base unit 70.00 USD / piece", { exact: true }),
+      ).toBeVisible();
       await expect(price(frozen)).toHaveValue("650.00");
       await page.goto(fixture().orders);
       const followup = await newDraft(page);

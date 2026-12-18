@@ -26,6 +26,7 @@ import {
   type PricingLocalize,
 } from "./pricing-draft-editor";
 import { PricingField, pricingControl } from "./pricing-editors";
+import type { PricingPublication } from "./pricing-publication";
 
 type LabeledRevision = SalesPricingDraftRevision;
 type DraftPage = {
@@ -54,10 +55,12 @@ function scopeSection(kind: DraftKind, L: PricingLocalize) {
 export function PricingDraftWorkspace({
   write,
   conditions,
+  publication,
   L,
 }: {
   write: boolean;
   conditions: boolean;
+  publication: PricingPublication;
   L: PricingLocalize;
 }) {
   const available: DraftKind[] = [
@@ -97,6 +100,7 @@ export function PricingDraftWorkspace({
         kind={kind}
         write={write}
         canArchive={kind !== "articleDiscountGroup" || conditions}
+        publication={publication}
         L={L}
       />
     </div>
@@ -106,10 +110,12 @@ export function PricingDraftWorkspace({
 export function PriceListDerivations({
   list,
   write,
+  publication,
   L,
 }: {
   list: SalesPriceListRevision;
   write: boolean;
+  publication: PricingPublication;
   L: PricingLocalize;
 }) {
   return (
@@ -118,6 +124,7 @@ export function PriceListDerivations({
       kind="derivation"
       write={write}
       list={list}
+      publication={publication}
       L={L}
     />
   );
@@ -150,6 +157,7 @@ function DraftSection({
   list,
   subject,
   canArchive = true,
+  publication,
 }: {
   kind: SalesPricingDraftKind;
   write: boolean;
@@ -157,6 +165,7 @@ function DraftSection({
   list?: SalesPriceListRevision;
   subject?: PricingDraftSubject;
   canArchive?: boolean;
+  publication?: PricingPublication;
 }) {
   const { project, locale } = useWorkspace();
   const base = `/projects/${project.id}`;
@@ -214,8 +223,8 @@ function DraftSection({
           <h3 className="font-semibold">{heading}</h3>
           <p className="text-sm text-muted-foreground">
             {L(
-              "Entwürfe ohne Wirkung auf Aufträge und Angebote.",
-              "Drafts do not affect orders and offers.",
+              "Freigegebene Versionen gelten für neue Preisentscheidungen.",
+              "Published revisions apply to new price decisions.",
             )}
           </p>
         </div>
@@ -300,39 +309,86 @@ function DraftSection({
       {data && (
         <>
           <ul className="grid min-w-0 gap-2">
-            {data.items.map((row) => (
-              <li
-                key={row.draftId}
-                className="grid min-w-0 gap-2 rounded border border-border p-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-start"
-              >
-                <DraftSummary row={row} L={L} subject={subject} list={list} />
-                <div className="flex flex-wrap gap-2">
-                  {write && (
+            {data.items.map((row) => {
+              const activeVersion = publication?.activeVersion(row.draftId);
+              const selected = publication?.selection.find(
+                (item) => item.row.draftId === row.draftId,
+              );
+              const canQueue =
+                publication?.owner &&
+                Boolean(publication.state) &&
+                (selected || publication.selection.length < publication.limit);
+              return (
+                <li
+                  key={row.draftId}
+                  className="grid min-w-0 gap-2 rounded border border-border p-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-start"
+                >
+                  <DraftSummary
+                    row={row}
+                    activeVersion={activeVersion}
+                    L={L}
+                    subject={subject}
+                    list={list}
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    {canQueue &&
+                      !row.archived &&
+                      activeVersion !== row.version && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          aria-pressed={
+                            selected?.active === true &&
+                            selected.row.version === row.version
+                          }
+                          onClick={() => publication.select(row, true)}
+                        >
+                          {L("Für Freigabe auswählen", "Select for release")}
+                        </Button>
+                      )}
+                    {canQueue && activeVersion !== undefined && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        aria-pressed={
+                          selected?.active === false &&
+                          selected.row.version === row.version
+                        }
+                        onClick={() => publication.select(row, false)}
+                      >
+                        {L(
+                          "Für Deaktivierung auswählen",
+                          "Select for deactivation",
+                        )}
+                      </Button>
+                    )}
+                    {write && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={(event) => {
+                          previousFocus.current = event.currentTarget;
+                          setSaved(false);
+                          setEditing(row);
+                        }}
+                      >
+                        {L("Entwurf bearbeiten", "Edit draft")}
+                      </Button>
+                    )}
                     <Button
                       type="button"
-                      variant="outline"
+                      variant="ghost"
                       onClick={(event) => {
                         previousFocus.current = event.currentTarget;
-                        setSaved(false);
-                        setEditing(row);
+                        setHistory(row);
                       }}
                     >
-                      {L("Entwurf bearbeiten", "Edit draft")}
+                      {L("Entwurfshistorie", "Draft history")}
                     </Button>
-                  )}
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={(event) => {
-                      previousFocus.current = event.currentTarget;
-                      setHistory(row);
-                    }}
-                  >
-                    {L("Entwurfshistorie", "Draft history")}
-                  </Button>
-                </div>
-              </li>
-            ))}
+                  </div>
+                </li>
+              );
+            })}
           </ul>
           <DraftPager data={data} L={L} onPage={setPage} />
         </>
@@ -383,11 +439,13 @@ function DraftSection({
 
 function DraftSummary({
   row,
+  activeVersion,
   L,
   subject,
   list,
 }: {
   row: LabeledRevision;
+  activeVersion?: number | undefined;
   L: PricingLocalize;
   subject?: PricingDraftSubject | undefined;
   list?: SalesPriceListRevision | undefined;
@@ -436,9 +494,21 @@ function DraftSummary({
     <div className="min-w-0 break-words">
       <p className="font-medium [overflow-wrap:anywhere]">{title}</p>
       <div className="my-1 flex flex-wrap items-center gap-2">
-        <Badge tone={row.archived ? "neutral" : "warning"}>
-          {row.archived ? L("Archiviert", "Archived") : L("Entwurf", "Draft")}
-        </Badge>
+        {activeVersion === row.version ? (
+          <Badge tone="success">{L("Freigegeben", "Published")}</Badge>
+        ) : (
+          <Badge tone={row.archived ? "neutral" : "warning"}>
+            {row.archived ? L("Archiviert", "Archived") : L("Entwurf", "Draft")}
+          </Badge>
+        )}
+        {activeVersion !== undefined && activeVersion !== row.version && (
+          <Badge tone="success">
+            {L(
+              `Version ${activeVersion} aktiv`,
+              `Revision ${activeVersion} active`,
+            )}
+          </Badge>
+        )}
         <span className="text-sm">
           {L("Version", "Revision")} {row.version}
         </span>

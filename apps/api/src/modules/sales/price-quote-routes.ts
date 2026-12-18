@@ -1,7 +1,8 @@
 import { z } from "zod";
 import type { RoutesContribution } from "../../platform/http/routes.ts";
 import { inModule } from "./http.ts";
-import { READ } from "./permissions.ts";
+import { can } from "../../platform/tenancy/permissions.ts";
+import { CONDITIONS_READ, PRICING_READ, READ } from "./permissions.ts";
 import {
   priceQuoteInput,
   projectPriceQuote,
@@ -39,7 +40,7 @@ export const priceQuoteRoutes: RoutesContribution = ({ app, auth }) => {
         const [quote] = await quoteSalePrices(tx, s, [
           priceQuoteInput.parse(req.body),
         ]);
-        return projectPriceQuote(quote!);
+        return projectPriceQuote(quote!, can(s, PRICING_READ) && can(s, CONDITIONS_READ));
       });
     },
   );
@@ -57,7 +58,7 @@ export const priceQuoteRoutes: RoutesContribution = ({ app, auth }) => {
       reply.header("Cache-Control", "private, no-store");
       return inModule(auth, req, READ, async (tx, s) => ({
         items: (await quoteSalePrices(tx, s, batch.parse(req.body).items)).map(
-          projectPriceQuote,
+          (quote) => projectPriceQuote(quote, can(s, PRICING_READ) && can(s, CONDITIONS_READ)),
         ),
       }));
     },

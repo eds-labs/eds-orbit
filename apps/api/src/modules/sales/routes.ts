@@ -1,3 +1,4 @@
+import { offerPricePreviewInput, previewOfferPrices } from "./offer-prices.ts";
 import {
   companyDirectory,
   documentReferences,
@@ -568,6 +569,22 @@ export const routes: RoutesContribution = ({ app, auth }) => {
         const partnerId = await offerCustomerPartnerId(tx, s, reference);
         return salesPartnerDocumentAddressProjection(tx, s, partnerId);
       });
+    },
+  );
+
+  app.post(
+    b + "/sales/offers/price-preview",
+    {
+      config: { openApiResponse: "declared", rateLimit: { max: 30, timeWindow: "1 minute" } },
+      schema: {
+        body: salesContract(offerPricePreviewInput, "input"),
+        response: { 200: salesContract(orderDraftPricePreviewView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s) => previewOfferPrices(tx, s, req.body));
     },
   );
 

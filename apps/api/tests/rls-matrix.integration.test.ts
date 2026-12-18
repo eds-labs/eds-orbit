@@ -67,6 +67,9 @@ const PROJECT_TABLES = [
   "SalesPriceRuleRevision",
   "SalesPricingDraft",
   "SalesPricingDraftRevision",
+  "SalesPricingPublication",
+  "SalesPricingPublicationEntry",
+  "SalesOfferPriceEvidence",
   "AgentRun",
   "AgentSpan",
   // Agent work orders (ADR 0021).
@@ -381,6 +384,9 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     SalesPriceRuleRevision: [true, true, false, false],
     SalesPricingDraft: [true, true, false, false],
     SalesPricingDraftRevision: [true, true, false, false],
+    SalesPricingPublication: [true, true, false, false],
+    SalesPricingPublicationEntry: [true, true, false, false],
+    SalesOfferPriceEvidence: [true, true, false, false],
     FinanceDeliveryBatch: [true, true, false, false],
     ProjectCompanyData: [true, true, true, false],
     BusinessPartnerAddress: [true, true, false, true],
@@ -2397,14 +2403,38 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
     const salesDraft = await tx.salesPricingDraft.create({
       data: { ...row(), kind: salesDraftGroup.kind, code: salesDraftGroup.code },
     });
-    await tx.salesPricingDraftRevision.create({
+    const salesDraftRevision = await tx.salesPricingDraftRevision.create({
       data: {
         ...row(), draftId: salesDraft.id, kind: salesDraftGroup.kind, version: 1,
         archived: false, reason: "Synthetic test", value: salesDraftGroup,
         recordedBy: s.userId, ...request(),
       },
     });
+    const salesPublication = await tx.salesPricingPublication.create({
+      data: {
+        ...row(), version: 1, reason: "Synthetic approved pricing",
+        recordedBy: s.userId, ...request(),
+      },
+    });
+    await tx.salesPricingPublicationEntry.create({
+      data: {
+        workspaceId: s.workspaceId, projectId: s.projectId, publicationId: salesPublication.id,
+        publicationVersion: salesPublication.version, draftId: salesDraft.id,
+        revisionId: salesDraftRevision.id, active: true,
+      },
+    });
     const company = await tx.crmCompany.create({ data: { ...row(), externalKey: "rls", name: "Test", counterpartyId: counterparty.id } });
+    const offer = await tx.financeSaleOffer.create({
+      data: {
+        ...row(), companyId: company.id, revision: 1,
+        externalKey: "rls-price-evidence", snapshot: {},
+      },
+    });
+    await tx.salesOfferPriceEvidence.create({
+      data: {
+        workspaceId: s.workspaceId, projectId: s.projectId, offerId: offer.id, evidence: {},
+      },
+    });
     await tx.crmContact.create({data: { ...row(), name: "Test", email: "test@example.invalid", companyId: company.id }});
     const clientDoc = await tx.clientDocument.create({ data: { ...row(), companyId: company.id, title: "Test", createdBy: s.userId } });
     await tx.clientDocumentVersion.create({ data: { ...row(), documentId: clientDoc.id, number: 1, fileId } });
@@ -2961,6 +2991,9 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       SalesPriceRuleRevision: [],
       SalesPricingDraft: [],
       SalesPricingDraftRevision: [],
+      SalesPricingPublication: [],
+      SalesPricingPublicationEntry: [],
+      SalesOfferPriceEvidence: [],
       SalesCustomerProfile: [
         "active", "assignedEmployeeUserId", "customerSince", "defaultBusinessType", "defaultCurrency", "defaultPaymentMethodId", "defaultPaymentTermId", "deliveryTerms", "dispatchInstructions",
         "groupId", "industry", "legacyNumber", "legalForm", "registryAuthority", "registryCountry", "registryNumber", "territoryId", "version", "website",

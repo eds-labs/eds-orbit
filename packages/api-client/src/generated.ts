@@ -13191,6 +13191,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/finance/sales/offers/price-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/sales/offers/price-preview */
+        post: operations["POST__api_projects__projectId_finance_sales_offers_price_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/finance/sales/offers/{id}/release": {
         parameters: {
             query?: never;
@@ -15386,6 +15403,41 @@ export interface paths {
         get: operations["GET__api_projects__projectId_sales_pricing_drafts__id_history"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/sales/pricing/publications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/sales/pricing/publications */
+        get: operations["GET__api_projects__projectId_sales_pricing_publications"];
+        put?: never;
+        /** /api/projects/:projectId/sales/pricing/publications */
+        post: operations["POST__api_projects__projectId_sales_pricing_publications"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/sales/pricing/publications/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/sales/pricing/publications/preview */
+        post: operations["POST__api_projects__projectId_sales_pricing_publications_preview"];
         delete?: never;
         options?: never;
         head?: never;
@@ -173846,6 +173898,12 @@ export interface operations {
                             taxBasisPoints: number;
                             categoryId?: string | null;
                             description?: string;
+                            pricing?: {
+                                fingerprint: string;
+                                /** @enum {string} */
+                                source?: "price_book" | "manual";
+                                overrideReason?: string;
+                            };
                             articleName?: string | null;
                             salesDescription?: string | null;
                         }[];
@@ -173919,6 +173977,12 @@ export interface operations {
                             taxBasisPoints: number;
                             categoryId?: string | null;
                             description?: string;
+                            pricing?: {
+                                fingerprint: string;
+                                /** @enum {string} */
+                                source?: "price_book" | "manual";
+                                overrideReason?: string;
+                            };
                             articleName?: string | null;
                             salesDescription?: string | null;
                         }[];
@@ -174255,6 +174319,21 @@ export interface operations {
                                 salesDescription?: string | null;
                             }[];
                         };
+                        appliedPrices?: {
+                            fingerprint: string;
+                            /** Format: date */
+                            on: string;
+                            unitNet: string;
+                            unitCode: string;
+                            /** @enum {string} */
+                            source: "price_book" | "manual";
+                            /** @enum {string} */
+                            scope?: "customer" | "group" | "list" | "standard";
+                            tier: null | string;
+                            requiresOverride: boolean;
+                            /** Format: uuid */
+                            id: string;
+                        }[];
                     };
                 };
             };
@@ -174466,6 +174545,21 @@ export interface operations {
                                 salesDescription?: string | null;
                             }[];
                         };
+                        appliedPrices?: {
+                            fingerprint: string;
+                            /** Format: date */
+                            on: string;
+                            unitNet: string;
+                            unitCode: string;
+                            /** @enum {string} */
+                            source: "price_book" | "manual";
+                            /** @enum {string} */
+                            scope?: "customer" | "group" | "list" | "standard";
+                            tier: null | string;
+                            requiresOverride: boolean;
+                            /** Format: uuid */
+                            id: string;
+                        }[];
                     };
                 };
             };
@@ -176673,6 +176767,219 @@ export interface operations {
             };
         };
     };
+    POST__api_projects__projectId_finance_sales_offers_price_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                    lines: {
+                        /** Format: uuid */
+                        id: string;
+                        itemId?: string | null;
+                        articleId?: string | null;
+                        setLocation?: string;
+                        unit?: string;
+                        unitCode?: string;
+                        quantity: number | string;
+                        taxBasisPoints: number;
+                        discountBasisPoints?: number;
+                        manualUnitNet?: string;
+                    }[];
+                    /** Format: uuid */
+                    customerId: string;
+                } | {
+                    /** @enum {string} */
+                    currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                    lines: {
+                        /** Format: uuid */
+                        id: string;
+                        itemId?: string | null;
+                        articleId?: string | null;
+                        setLocation?: string;
+                        unit?: string;
+                        unitCode?: string;
+                        quantity: number | string;
+                        taxBasisPoints: number;
+                        discountBasisPoints?: number;
+                        manualUnitNet?: string;
+                    }[];
+                    /** Format: uuid */
+                    companyId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        lines: ({
+                            fingerprint: string;
+                            /** Format: date */
+                            on: string;
+                            unitNet: string;
+                            unitCode: string;
+                            /** @enum {string} */
+                            source: "price_book" | "manual";
+                            /** @enum {string} */
+                            scope?: "customer" | "group" | "list" | "standard";
+                            tier: string | null;
+                            requiresOverride: boolean;
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            status: "resolved";
+                            referenceNet?: {
+                                unit: string;
+                                net: string;
+                            };
+                        } | {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            status: "unresolved" | "conflict" | "not_available" | "approval_required";
+                            reason: string;
+                            managed: boolean;
+                        })[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        lines: ({
+                            fingerprint: string;
+                            /** Format: date */
+                            on: string;
+                            unitNet: string;
+                            unitCode: string;
+                            /** @enum {string} */
+                            source: "price_book" | "manual";
+                            /** @enum {string} */
+                            scope?: "customer" | "group" | "list" | "standard";
+                            tier: string | null;
+                            requiresOverride: boolean;
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            status: "resolved";
+                            referenceNet?: {
+                                unit: string;
+                                net: string;
+                            };
+                        } | {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            status: "unresolved" | "conflict" | "not_available" | "approval_required";
+                            reason: string;
+                            managed: boolean;
+                        })[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
     POST__api_projects__projectId_finance_sales_offers__id_release: {
         parameters: {
             query?: never;
@@ -178219,6 +178526,10 @@ export interface operations {
                             id: string;
                             /** @enum {string} */
                             status: "resolved";
+                            referenceNet?: {
+                                unit: string;
+                                net: string;
+                            };
                         } | {
                             /** Format: uuid */
                             id: string;
@@ -178253,6 +178564,10 @@ export interface operations {
                             id: string;
                             /** @enum {string} */
                             status: "resolved";
+                            referenceNet?: {
+                                unit: string;
+                                net: string;
+                            };
                         } | {
                             /** Format: uuid */
                             id: string;
@@ -203066,6 +203381,9 @@ export interface operations {
                                 campaign: boolean;
                                 combinable: boolean;
                                 convert: boolean;
+                                /** Format: uuid */
+                                channelId?: string;
+                                combineQuantityDiscount?: boolean;
                             } | {
                                 /** @enum {string} */
                                 kind: "retail";
@@ -203161,6 +203479,9 @@ export interface operations {
                                 campaign: boolean;
                                 combinable: boolean;
                                 convert: boolean;
+                                /** Format: uuid */
+                                channelId?: string;
+                                combineQuantityDiscount?: boolean;
                             } | {
                                 /** @enum {string} */
                                 kind: "retail";
@@ -203357,6 +203678,9 @@ export interface operations {
                                 campaign: boolean;
                                 combinable: boolean;
                                 convert: boolean;
+                                /** Format: uuid */
+                                channelId?: string;
+                                combineQuantityDiscount?: boolean;
                             } | {
                                 /** @enum {string} */
                                 kind: "retail";
@@ -203452,6 +203776,9 @@ export interface operations {
                                 campaign: boolean;
                                 combinable: boolean;
                                 convert: boolean;
+                                /** Format: uuid */
+                                channelId?: string;
+                                combineQuantityDiscount?: boolean;
                             } | {
                                 /** @enum {string} */
                                 kind: "retail";
@@ -203634,6 +203961,9 @@ export interface operations {
                         campaign: boolean;
                         combinable: boolean;
                         convert: boolean;
+                        /** Format: uuid */
+                        channelId?: string;
+                        combineQuantityDiscount?: boolean;
                     } | {
                         /** @enum {string} */
                         kind: "retail";
@@ -203707,6 +204037,9 @@ export interface operations {
                                 campaign: boolean;
                                 combinable: boolean;
                                 convert: boolean;
+                                /** Format: uuid */
+                                channelId?: string;
+                                combineQuantityDiscount?: boolean;
                             } | {
                                 /** @enum {string} */
                                 kind: "retail";
@@ -203780,6 +204113,9 @@ export interface operations {
                                 campaign: boolean;
                                 combinable: boolean;
                                 convert: boolean;
+                                /** Format: uuid */
+                                channelId?: string;
+                                combineQuantityDiscount?: boolean;
                             } | {
                                 /** @enum {string} */
                                 kind: "retail";
@@ -203855,6 +204191,9 @@ export interface operations {
                                 campaign: boolean;
                                 combinable: boolean;
                                 convert: boolean;
+                                /** Format: uuid */
+                                channelId?: string;
+                                combineQuantityDiscount?: boolean;
                             } | {
                                 /** @enum {string} */
                                 kind: "retail";
@@ -203928,6 +204267,9 @@ export interface operations {
                                 campaign: boolean;
                                 combinable: boolean;
                                 convert: boolean;
+                                /** Format: uuid */
+                                channelId?: string;
+                                combineQuantityDiscount?: boolean;
                             } | {
                                 /** @enum {string} */
                                 kind: "retail";
@@ -204093,6 +204435,9 @@ export interface operations {
                         campaign: boolean;
                         combinable: boolean;
                         convert: boolean;
+                        /** Format: uuid */
+                        channelId?: string;
+                        combineQuantityDiscount?: boolean;
                     } | {
                         /** @enum {string} */
                         kind: "retail";
@@ -204165,6 +204510,9 @@ export interface operations {
                             campaign: boolean;
                             combinable: boolean;
                             convert: boolean;
+                            /** Format: uuid */
+                            channelId?: string;
+                            combineQuantityDiscount?: boolean;
                         } | {
                             /** @enum {string} */
                             kind: "retail";
@@ -204246,6 +204594,9 @@ export interface operations {
                             campaign: boolean;
                             combinable: boolean;
                             convert: boolean;
+                            /** Format: uuid */
+                            channelId?: string;
+                            combineQuantityDiscount?: boolean;
                         } | {
                             /** @enum {string} */
                             kind: "retail";
@@ -204419,6 +204770,9 @@ export interface operations {
                             campaign: boolean;
                             combinable: boolean;
                             convert: boolean;
+                            /** Format: uuid */
+                            channelId?: string;
+                            combineQuantityDiscount?: boolean;
                         } | {
                             /** @enum {string} */
                             kind: "retail";
@@ -204494,6 +204848,9 @@ export interface operations {
                                     campaign: boolean;
                                     combinable: boolean;
                                     convert: boolean;
+                                    /** Format: uuid */
+                                    channelId?: string;
+                                    combineQuantityDiscount?: boolean;
                                 } | {
                                     /** @enum {string} */
                                     kind: "retail";
@@ -204567,6 +204924,9 @@ export interface operations {
                                     campaign: boolean;
                                     combinable: boolean;
                                     convert: boolean;
+                                    /** Format: uuid */
+                                    channelId?: string;
+                                    combineQuantityDiscount?: boolean;
                                 } | {
                                     /** @enum {string} */
                                     kind: "retail";
@@ -204645,6 +205005,9 @@ export interface operations {
                                     campaign: boolean;
                                     combinable: boolean;
                                     convert: boolean;
+                                    /** Format: uuid */
+                                    channelId?: string;
+                                    combineQuantityDiscount?: boolean;
                                 } | {
                                     /** @enum {string} */
                                     kind: "retail";
@@ -204718,6 +205081,9 @@ export interface operations {
                                     campaign: boolean;
                                     combinable: boolean;
                                     convert: boolean;
+                                    /** Format: uuid */
+                                    channelId?: string;
+                                    combineQuantityDiscount?: boolean;
                                 } | {
                                     /** @enum {string} */
                                     kind: "retail";
@@ -204886,6 +205252,9 @@ export interface operations {
                             campaign: boolean;
                             combinable: boolean;
                             convert: boolean;
+                            /** Format: uuid */
+                            channelId?: string;
+                            combineQuantityDiscount?: boolean;
                         } | {
                             /** @enum {string} */
                             kind: "retail";
@@ -204961,6 +205330,9 @@ export interface operations {
                                 campaign: boolean;
                                 combinable: boolean;
                                 convert: boolean;
+                                /** Format: uuid */
+                                channelId?: string;
+                                combineQuantityDiscount?: boolean;
                             } | {
                                 /** @enum {string} */
                                 kind: "retail";
@@ -205044,6 +205416,9 @@ export interface operations {
                                 campaign: boolean;
                                 combinable: boolean;
                                 convert: boolean;
+                                /** Format: uuid */
+                                channelId?: string;
+                                combineQuantityDiscount?: boolean;
                             } | {
                                 /** @enum {string} */
                                 kind: "retail";
@@ -205549,6 +205924,9 @@ export interface operations {
                                 campaign: boolean;
                                 combinable: boolean;
                                 convert: boolean;
+                                /** Format: uuid */
+                                channelId?: string;
+                                combineQuantityDiscount?: boolean;
                             } | {
                                 /** @enum {string} */
                                 kind: "retail";
@@ -205644,6 +206022,9 @@ export interface operations {
                                 campaign: boolean;
                                 combinable: boolean;
                                 convert: boolean;
+                                /** Format: uuid */
+                                channelId?: string;
+                                combineQuantityDiscount?: boolean;
                             } | {
                                 /** @enum {string} */
                                 kind: "retail";
@@ -205840,6 +206221,9 @@ export interface operations {
                                 campaign: boolean;
                                 combinable: boolean;
                                 convert: boolean;
+                                /** Format: uuid */
+                                channelId?: string;
+                                combineQuantityDiscount?: boolean;
                             } | {
                                 /** @enum {string} */
                                 kind: "retail";
@@ -205935,6 +206319,9 @@ export interface operations {
                                 campaign: boolean;
                                 combinable: boolean;
                                 convert: boolean;
+                                /** Format: uuid */
+                                channelId?: string;
+                                combineQuantityDiscount?: boolean;
                             } | {
                                 /** @enum {string} */
                                 kind: "retail";
@@ -206117,6 +206504,9 @@ export interface operations {
                         campaign: boolean;
                         combinable: boolean;
                         convert: boolean;
+                        /** Format: uuid */
+                        channelId?: string;
+                        combineQuantityDiscount?: boolean;
                     } | {
                         /** @enum {string} */
                         kind: "retail";
@@ -206190,6 +206580,9 @@ export interface operations {
                                 campaign: boolean;
                                 combinable: boolean;
                                 convert: boolean;
+                                /** Format: uuid */
+                                channelId?: string;
+                                combineQuantityDiscount?: boolean;
                             } | {
                                 /** @enum {string} */
                                 kind: "retail";
@@ -206263,6 +206656,9 @@ export interface operations {
                                 campaign: boolean;
                                 combinable: boolean;
                                 convert: boolean;
+                                /** Format: uuid */
+                                channelId?: string;
+                                combineQuantityDiscount?: boolean;
                             } | {
                                 /** @enum {string} */
                                 kind: "retail";
@@ -206338,6 +206734,9 @@ export interface operations {
                                 campaign: boolean;
                                 combinable: boolean;
                                 convert: boolean;
+                                /** Format: uuid */
+                                channelId?: string;
+                                combineQuantityDiscount?: boolean;
                             } | {
                                 /** @enum {string} */
                                 kind: "retail";
@@ -206411,6 +206810,9 @@ export interface operations {
                                 campaign: boolean;
                                 combinable: boolean;
                                 convert: boolean;
+                                /** Format: uuid */
+                                channelId?: string;
+                                combineQuantityDiscount?: boolean;
                             } | {
                                 /** @enum {string} */
                                 kind: "retail";
@@ -206576,6 +206978,9 @@ export interface operations {
                         campaign: boolean;
                         combinable: boolean;
                         convert: boolean;
+                        /** Format: uuid */
+                        channelId?: string;
+                        combineQuantityDiscount?: boolean;
                     } | {
                         /** @enum {string} */
                         kind: "retail";
@@ -206648,6 +207053,9 @@ export interface operations {
                             campaign: boolean;
                             combinable: boolean;
                             convert: boolean;
+                            /** Format: uuid */
+                            channelId?: string;
+                            combineQuantityDiscount?: boolean;
                         } | {
                             /** @enum {string} */
                             kind: "retail";
@@ -206729,6 +207137,9 @@ export interface operations {
                             campaign: boolean;
                             combinable: boolean;
                             convert: boolean;
+                            /** Format: uuid */
+                            channelId?: string;
+                            combineQuantityDiscount?: boolean;
                         } | {
                             /** @enum {string} */
                             kind: "retail";
@@ -206902,6 +207313,9 @@ export interface operations {
                             campaign: boolean;
                             combinable: boolean;
                             convert: boolean;
+                            /** Format: uuid */
+                            channelId?: string;
+                            combineQuantityDiscount?: boolean;
                         } | {
                             /** @enum {string} */
                             kind: "retail";
@@ -206977,6 +207391,9 @@ export interface operations {
                                     campaign: boolean;
                                     combinable: boolean;
                                     convert: boolean;
+                                    /** Format: uuid */
+                                    channelId?: string;
+                                    combineQuantityDiscount?: boolean;
                                 } | {
                                     /** @enum {string} */
                                     kind: "retail";
@@ -207050,6 +207467,9 @@ export interface operations {
                                     campaign: boolean;
                                     combinable: boolean;
                                     convert: boolean;
+                                    /** Format: uuid */
+                                    channelId?: string;
+                                    combineQuantityDiscount?: boolean;
                                 } | {
                                     /** @enum {string} */
                                     kind: "retail";
@@ -207128,6 +207548,9 @@ export interface operations {
                                     campaign: boolean;
                                     combinable: boolean;
                                     convert: boolean;
+                                    /** Format: uuid */
+                                    channelId?: string;
+                                    combineQuantityDiscount?: boolean;
                                 } | {
                                     /** @enum {string} */
                                     kind: "retail";
@@ -207201,6 +207624,9 @@ export interface operations {
                                     campaign: boolean;
                                     combinable: boolean;
                                     convert: boolean;
+                                    /** Format: uuid */
+                                    channelId?: string;
+                                    combineQuantityDiscount?: boolean;
                                 } | {
                                     /** @enum {string} */
                                     kind: "retail";
@@ -207369,6 +207795,9 @@ export interface operations {
                             campaign: boolean;
                             combinable: boolean;
                             convert: boolean;
+                            /** Format: uuid */
+                            channelId?: string;
+                            combineQuantityDiscount?: boolean;
                         } | {
                             /** @enum {string} */
                             kind: "retail";
@@ -207444,6 +207873,9 @@ export interface operations {
                                 campaign: boolean;
                                 combinable: boolean;
                                 convert: boolean;
+                                /** Format: uuid */
+                                channelId?: string;
+                                combineQuantityDiscount?: boolean;
                             } | {
                                 /** @enum {string} */
                                 kind: "retail";
@@ -207527,6 +207959,9 @@ export interface operations {
                                 campaign: boolean;
                                 combinable: boolean;
                                 convert: boolean;
+                                /** Format: uuid */
+                                channelId?: string;
+                                combineQuantityDiscount?: boolean;
                             } | {
                                 /** @enum {string} */
                                 kind: "retail";
@@ -208635,6 +209070,446 @@ export interface operations {
             };
         };
     };
+    GET__api_projects__projectId_sales_pricing_publications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number | null;
+                        entries: {
+                            /** Format: uuid */
+                            draftId: string;
+                            draftVersion: number;
+                            /** @enum {string} */
+                            kind: "derivation" | "customerDiscountGroup" | "articleDiscountGroup" | "customerDiscountMembership" | "articleDiscountMembership" | "matrix";
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number | null;
+                        entries: {
+                            /** Format: uuid */
+                            draftId: string;
+                            draftVersion: number;
+                            /** @enum {string} */
+                            kind: "derivation" | "customerDiscountGroup" | "articleDiscountGroup" | "customerDiscountMembership" | "articleDiscountMembership" | "matrix";
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_sales_pricing_publications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedVersion: number | null;
+                    entries: {
+                        /** Format: uuid */
+                        draftId: string;
+                        expectedDraftVersion: number;
+                        active: boolean;
+                    }[];
+                    reason: string;
+                    /** Format: uuid */
+                    requestId: string;
+                    fingerprint: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        /** Format: uuid */
+                        publicationId: string;
+                        entries: {
+                            /** Format: uuid */
+                            draftId: string;
+                            draftVersion: number;
+                            /** @enum {string} */
+                            kind: "derivation" | "customerDiscountGroup" | "articleDiscountGroup" | "customerDiscountMembership" | "articleDiscountMembership" | "matrix";
+                            active: boolean;
+                        }[];
+                        /** Format: date-time */
+                        recordedAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        /** Format: uuid */
+                        publicationId: string;
+                        entries: {
+                            /** Format: uuid */
+                            draftId: string;
+                            draftVersion: number;
+                            /** @enum {string} */
+                            kind: "derivation" | "customerDiscountGroup" | "articleDiscountGroup" | "customerDiscountMembership" | "articleDiscountMembership" | "matrix";
+                            active: boolean;
+                        }[];
+                        /** Format: date-time */
+                        recordedAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_sales_pricing_publications_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedVersion: number | null;
+                    entries: {
+                        /** Format: uuid */
+                        draftId: string;
+                        expectedDraftVersion: number;
+                        active: boolean;
+                    }[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        expectedVersion: number | null;
+                        entries: {
+                            /** Format: uuid */
+                            draftId: string;
+                            expectedDraftVersion: number;
+                            active: boolean;
+                        }[];
+                        reason: string;
+                        fingerprint: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        expectedVersion: number | null;
+                        entries: {
+                            /** Format: uuid */
+                            draftId: string;
+                            expectedDraftVersion: number;
+                            active: boolean;
+                        }[];
+                        reason: string;
+                        fingerprint: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
     POST__api_projects__projectId_sales_pricing_drafts_preview: {
         parameters: {
             query?: never;
@@ -208869,6 +209744,8 @@ export interface operations {
                     itemId?: string;
                     /** Format: uuid */
                     partnerId?: string;
+                    /** Format: uuid */
+                    channelId?: string;
                     unit?: string;
                     quantity: string;
                     /** @enum {string} */
@@ -208899,6 +209776,86 @@ export interface operations {
                         taxBasisPoints: number | null;
                         /** @enum {string} */
                         source: "price_book" | "manual";
+                        referenceNet?: {
+                            unit: string;
+                            net: string;
+                        };
+                        validity?: {
+                            /** Format: date */
+                            validFrom: string;
+                            validUntil: string | null;
+                        };
+                        evidence?: {
+                            /** @enum {string} */
+                            policy: "orbit-sales-pricing-v1" | "orbit-sales-pricing-v2";
+                            rule: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                            } | null;
+                            list: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                            } | null;
+                            assignment: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                            } | null;
+                            discount: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                            } | null;
+                            floor: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                            } | null;
+                            tier: string | null;
+                            exactBasis: string[];
+                            exactFinal: string[];
+                            /** Format: uuid */
+                            channelId?: string;
+                            derivation?: {
+                                /** Format: uuid */
+                                listId: string;
+                                list: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    version: number;
+                                };
+                                formula: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    version: number;
+                                };
+                            }[];
+                            matrix?: {
+                                rule: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    version: number;
+                                };
+                                customerMembership: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    version: number;
+                                };
+                                articleMembership: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    version: number;
+                                };
+                            };
+                            quantityDiscount: {
+                                minimum: string;
+                                basisPoints: number;
+                            } | null;
+                            /** @enum {boolean} */
+                            stacked?: true;
+                        };
                     } | {
                         /** @enum {string} */
                         status: "unresolved" | "conflict" | "not_available" | "approval_required";
@@ -208925,6 +209882,86 @@ export interface operations {
                         taxBasisPoints: number | null;
                         /** @enum {string} */
                         source: "price_book" | "manual";
+                        referenceNet?: {
+                            unit: string;
+                            net: string;
+                        };
+                        validity?: {
+                            /** Format: date */
+                            validFrom: string;
+                            validUntil: string | null;
+                        };
+                        evidence?: {
+                            /** @enum {string} */
+                            policy: "orbit-sales-pricing-v1" | "orbit-sales-pricing-v2";
+                            rule: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                            } | null;
+                            list: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                            } | null;
+                            assignment: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                            } | null;
+                            discount: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                            } | null;
+                            floor: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                            } | null;
+                            tier: string | null;
+                            exactBasis: string[];
+                            exactFinal: string[];
+                            /** Format: uuid */
+                            channelId?: string;
+                            derivation?: {
+                                /** Format: uuid */
+                                listId: string;
+                                list: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    version: number;
+                                };
+                                formula: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    version: number;
+                                };
+                            }[];
+                            matrix?: {
+                                rule: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    version: number;
+                                };
+                                customerMembership: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    version: number;
+                                };
+                                articleMembership: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    version: number;
+                                };
+                            };
+                            quantityDiscount: {
+                                minimum: string;
+                                basisPoints: number;
+                            } | null;
+                            /** @enum {boolean} */
+                            stacked?: true;
+                        };
                     } | {
                         /** @enum {string} */
                         status: "unresolved" | "conflict" | "not_available" | "approval_required";
@@ -209037,6 +210074,8 @@ export interface operations {
                         itemId?: string;
                         /** Format: uuid */
                         partnerId?: string;
+                        /** Format: uuid */
+                        channelId?: string;
                         unit?: string;
                         quantity: string;
                         /** @enum {string} */
@@ -209069,6 +210108,86 @@ export interface operations {
                             taxBasisPoints: number | null;
                             /** @enum {string} */
                             source: "price_book" | "manual";
+                            referenceNet?: {
+                                unit: string;
+                                net: string;
+                            };
+                            validity?: {
+                                /** Format: date */
+                                validFrom: string;
+                                validUntil: string | null;
+                            };
+                            evidence?: {
+                                /** @enum {string} */
+                                policy: "orbit-sales-pricing-v1" | "orbit-sales-pricing-v2";
+                                rule: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    version: number;
+                                } | null;
+                                list: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    version: number;
+                                } | null;
+                                assignment: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    version: number;
+                                } | null;
+                                discount: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    version: number;
+                                } | null;
+                                floor: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    version: number;
+                                } | null;
+                                tier: string | null;
+                                exactBasis: string[];
+                                exactFinal: string[];
+                                /** Format: uuid */
+                                channelId?: string;
+                                derivation?: {
+                                    /** Format: uuid */
+                                    listId: string;
+                                    list: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        version: number;
+                                    };
+                                    formula: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        version: number;
+                                    };
+                                }[];
+                                matrix?: {
+                                    rule: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        version: number;
+                                    };
+                                    customerMembership: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        version: number;
+                                    };
+                                    articleMembership: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        version: number;
+                                    };
+                                };
+                                quantityDiscount: {
+                                    minimum: string;
+                                    basisPoints: number;
+                                } | null;
+                                /** @enum {boolean} */
+                                stacked?: true;
+                            };
                         } | {
                             /** @enum {string} */
                             status: "unresolved" | "conflict" | "not_available" | "approval_required";
@@ -209097,6 +210216,86 @@ export interface operations {
                             taxBasisPoints: number | null;
                             /** @enum {string} */
                             source: "price_book" | "manual";
+                            referenceNet?: {
+                                unit: string;
+                                net: string;
+                            };
+                            validity?: {
+                                /** Format: date */
+                                validFrom: string;
+                                validUntil: string | null;
+                            };
+                            evidence?: {
+                                /** @enum {string} */
+                                policy: "orbit-sales-pricing-v1" | "orbit-sales-pricing-v2";
+                                rule: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    version: number;
+                                } | null;
+                                list: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    version: number;
+                                } | null;
+                                assignment: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    version: number;
+                                } | null;
+                                discount: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    version: number;
+                                } | null;
+                                floor: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    version: number;
+                                } | null;
+                                tier: string | null;
+                                exactBasis: string[];
+                                exactFinal: string[];
+                                /** Format: uuid */
+                                channelId?: string;
+                                derivation?: {
+                                    /** Format: uuid */
+                                    listId: string;
+                                    list: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        version: number;
+                                    };
+                                    formula: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        version: number;
+                                    };
+                                }[];
+                                matrix?: {
+                                    rule: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        version: number;
+                                    };
+                                    customerMembership: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        version: number;
+                                    };
+                                    articleMembership: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        version: number;
+                                    };
+                                };
+                                quantityDiscount: {
+                                    minimum: string;
+                                    basisPoints: number;
+                                } | null;
+                                /** @enum {boolean} */
+                                stacked?: true;
+                            };
                         } | {
                             /** @enum {string} */
                             status: "unresolved" | "conflict" | "not_available" | "approval_required";

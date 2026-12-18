@@ -641,6 +641,24 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           net: "150.00",
           unitSnapshot: { ...boxFactor, baseQuantity: 15 },
         });
+        const reviewedPack = await request("POST", `${draftPath}/price-preview`, {
+          customerId: input.customerId,
+          currency: "EUR",
+          lines: [{
+            id: pack.id,
+            itemId: pack.itemId,
+            unitCode: pack.unitCode,
+            quantity: pack.quantity,
+            taxBasisPoints: 0,
+            manualUnitNet: pack.unitNet,
+          }],
+        });
+        expect(reviewedPack.statusCode, reviewedPack.body).toBe(200);
+        expect(reviewedPack.json().lines[0]).toMatchObject({
+          status: "resolved",
+          unitNet: "100.00",
+          referenceNet: { unit: "piece", net: "10.00" },
+        });
         const rejected = await request("POST", draftPath, {
           ...input,
           lines: [{ ...pack, quantity: "0.15" }],

@@ -17,7 +17,9 @@ import {
   type SalesPriceRuleRevision,
 } from "../../../../../packages/schemas/src/sales-pricing.ts";
 import { audit, DomainError } from "../../shared.ts";
+import { partnerIdentityProjection } from "../crm/contract.ts";
 import { salesPricingArticles } from "../inventory/contract.ts";
+import { assertSalesPriceChannels } from "./pricing-channel.ts";
 
 const tenant = ({ workspaceId, projectId }: Scope) => ({
   workspaceId,
@@ -83,13 +85,26 @@ function ruleView(row: ResolvedRuleRow): SalesPriceRuleRevision {
   const net =
     row.amountMicros === null ? null : formatMicros(row.amountMicros, 6);
   const details = row.details as Record<string, unknown>;
-  const value = { kind: row.kind, ...details };
+  const options = row.resolverOptions as {
+    channelId?: string;
+    channelActive?: boolean;
+    combineQuantityDiscount?: boolean;
+  } | null;
+  const value = {
+    kind: row.kind,
+    ...details,
+    ...(options?.channelId ? { channelId: options.channelId } : {}),
+    ...(options?.combineQuantityDiscount !== undefined
+      ? { combineQuantityDiscount: options.combineQuantityDiscount }
+      : {}),
+  };
   if (row.kind === "price" || row.kind === "floor" || row.kind === "retail")
     Object.assign(value, { net });
   if (row.kind === "discount" && net !== null)
     Object.assign(value, { discount: { type: "fixed", net } });
   return salesPriceRuleRevision.parse({
     ...timedView(row),
+    ...(options?.channelId && { archived: options.channelActive !== true }),
     ruleId: row.ruleId,
     articleId: row.articleId,
     listId: row.listId,
@@ -109,14 +124,23 @@ function ruleView(row: ResolvedRuleRow): SalesPriceRuleRevision {
   });
 }
 
-function persistedRule(value: SalesPriceRuleInput["value"]): {
+function persistedRule(value: SalesPriceRuleInput["value"], archived: boolean): {
   amountMicros: bigint | null;
   details: Prisma.InputJsonObject;
+  resolverOptions?: Prisma.InputJsonObject;
 } {
   switch (value.kind) {
     case "price": {
-      const { kind: _kind, net, ...details } = value;
-      return { amountMicros: decimalToMicros(net), details };
+      const { kind: _kind, net, channelId, combineQuantityDiscount, ...details } = value;
+      const resolverOptions = {
+        ...(channelId && { channelId, channelActive: !archived }),
+        ...(combineQuantityDiscount !== undefined && { combineQuantityDiscount }),
+      };
+      return {
+        amountMicros: decimalToMicros(net),
+        details,
+        ...(Object.keys(resolverOptions).length > 0 && { resolverOptions }),
+      };
     }
     case "floor":
     case "retail":
@@ -155,6 +179,11 @@ const when = (on?: string | Prisma.Sql) =>
   on ? Prisma.sql`AND v."validFrom" <= ${businessDay(on)}` : Prisma.empty;
 const valid = (on: string | Prisma.Sql) =>
   Prisma.sql`AND NOT r.archived AND (r."validUntil" IS NULL OR r."validUntil" >= ${businessDay(on)})`;
+// A v1 reader treats channel-only rules as archived. The extended reader
+// applies their separate activation bit before matching the authorized channel.
+const ruleArchived = Prisma.sql`(r.archived AND NOT COALESCE(r."resolverOptions" @> '{"channelActive":true}'::jsonb, false))`;
+const validRule = (on: string | Prisma.Sql) =>
+  Prisma.sql`AND NOT ${ruleArchived} AND (r."validUntil" IS NULL OR r."validUntil" >= ${businessDay(on)})`;
 
 const effectiveLists = (on?: string | Prisma.Sql) => Prisma.sql`
   FROM "SalesPriceList" h
@@ -254,7 +283,7 @@ export async function listPriceRules(
     ${byString(query.groupId, Prisma.sql`h."groupId"`, true)}
     ${byString(query.listId, Prisma.sql`h."listId"`, true)}
     ${byString(query.currency, Prisma.sql`h.currency`)}
-    ${archived === undefined ? Prisma.empty : Prisma.sql`AND r.archived = ${archived === "true"}`}
+    ${archived === undefined ? Prisma.empty : Prisma.sql`AND ${ruleArchived} = ${archived === "true"}`}
     ${on ? Prisma.sql`AND (r."validUntil" IS NULL OR r."validUntil" >= ${on}::date)` : Prisma.empty}
   `;
   const order = query.order === "asc" ? Prisma.sql`ASC` : Prisma.sql`DESC`;
@@ -510,6 +539,7 @@ function validateRuleShape(input: SalesPriceRuleInput, conditions: boolean) {
       break;
     case "price":
       if (scope === "standard" || !articleId || !unitCode) throw invalid();
+      if (value.combineQuantityDiscount && !value.combinable) throw invalid();
       break;
     case "discount":
       if (
@@ -529,7 +559,9 @@ async function validateActiveReferences(
   article?: Awaited<ReturnType<typeof salesPricingArticles>>[number],
 ) {
   const where = tenant(s);
-  const { listId, customerId, groupId, articleId, unitCode } = input;
+  const { listId, customerId, groupId, articleId, unitCode, value } = input;
+  if (value.kind === "price" && value.channelId)
+    await assertSalesPriceChannels(tx, s, [value.channelId]);
   if (listId) {
     const list = await listAt(tx, s, listId, input.validFrom);
     if (!list) throw notFound();
@@ -586,6 +618,11 @@ export async function previewPriceRule(
     )
   )
     throw invalid("SALES_PRICE_RULE_IDENTITY_FIXED");
+  if (
+    before?.value.kind === "price" &&
+    input.value.kind === "price" &&
+    before.value.channelId !== input.value.channelId
+  ) throw invalid("SALES_PRICE_RULE_IDENTITY_FIXED");
   if (input.archived && !before) throw invalid("SALES_PRICE_NOT_PUBLISHED");
   const unit = input.archived
     ? before!.unit
@@ -640,10 +677,10 @@ async function savePriceRule(
       ruleId: input.ruleId,
       version: (before?.version ?? 0) + 1,
       priority: input.priority,
-      archived: input.archived,
+      archived: input.archived || (input.value.kind === "price" && Boolean(input.value.channelId)),
       validFrom: date(input.validFrom),
       validUntil: input.validUntil ? date(input.validUntil) : null,
-      ...persistedRule(input.archived ? before!.value : input.value),
+      ...persistedRule(input.archived ? before!.value : input.value, input.archived),
       baseUnit: unit?.baseUnit,
       numerator: unit?.numerator,
       denominator: unit?.denominator,
@@ -765,6 +802,7 @@ type CandidateInput = {
   on: string;
   customerId?: string | undefined;
   partnerId?: string | undefined;
+  channelId?: string;
 };
 type CandidateCustomer = {
   id: string;
@@ -782,6 +820,7 @@ type Lookup<T> = T & { position: number };
 type CustomerLookup = {
   customerId: string | null;
   partnerId: string | null;
+  scopedPartnerId: string | null;
   version: number | null;
   active: boolean | null;
   groupId: string | null;
@@ -794,14 +833,16 @@ export async function loadPricingCandidateBatch(
   tx: DbTx,
   s: Scope,
   inputs: CandidateInput[],
+  references: readonly { listId: string; referenceListId: string; validFrom: string; validUntil: string | null }[] = [],
 ): Promise<Candidates[]> {
   if (!inputs.length) return [];
   if (inputs.length > 50) throw new DomainError("PRICING_BATCH_TOO_LARGE", 422);
   const customerRows = await tx.$queryRaw<Lookup<CustomerLookup>[]>`
     SELECT q.position, c.id AS "customerId", c."partnerId", c.version, c.active,
-      g.id AS "groupId", g.version AS "groupVersion"
+      partner.id AS "scopedPartnerId", g.id AS "groupId", g.version AS "groupVersion"
     FROM jsonb_to_recordset(${JSON.stringify(inputs.map((input, position) => ({ ...input, position })))}::jsonb)
       AS q(position integer, "customerId" uuid, "partnerId" uuid)
+    LEFT JOIN (${partnerIdentityProjection(s)}) partner ON partner.id = q."partnerId"
     LEFT JOIN "SalesCustomerProfile" c ON (
       c."workspaceId" = ${s.workspaceId}::uuid AND c."projectId" = ${s.projectId}::uuid
       AND (c.id = q."customerId" OR (q."customerId" IS NULL AND c."partnerId" = q."partnerId"))
@@ -816,6 +857,7 @@ export async function loadPricingCandidateBatch(
     const input = inputs[row.position]!;
     if (
       (input.customerId && !row.customerId) ||
+      (input.partnerId && !row.scopedPartnerId) ||
       (input.partnerId && row.customerId && row.partnerId !== input.partnerId)
     )
       throw notFound();
@@ -843,13 +885,14 @@ export async function loadPricingCandidateBatch(
   const ruleRows = await tx.$queryRaw<Lookup<ResolvedRuleRow>[]>`
     SELECT q.position, selected.*
     FROM jsonb_to_recordset(${JSON.stringify(requests)}::jsonb)
-      AS q(position integer, "articleId" uuid, currency text, "on" date, "customerId" uuid, "groupId" uuid)
+      AS q(position integer, "articleId" uuid, currency text, "on" date, "customerId" uuid, "groupId" uuid, "channelId" text)
     CROSS JOIN LATERAL (
       SELECT ${ruleSelect} ${effectiveRules(Prisma.sql`q."on"`)}
       WHERE ${ruleScope(s)} AND h.currency = q.currency
         AND (h."articleId" = q."articleId" OR (h."articleId" IS NULL AND h.scope IN ('customer', 'group')))
         AND (h.scope IN ('standard', 'list') OR h."customerId" = q."customerId" OR h."groupId" = q."groupId")
-        ${valid(Prisma.sql`q."on"`)}
+        AND (r."resolverOptions" ->> 'channelId' IS NULL OR r."resolverOptions" ->> 'channelId' = q."channelId")
+        ${validRule(Prisma.sql`q."on"`)}
       LIMIT 201
     ) selected
   `;
@@ -865,7 +908,11 @@ export async function loadPricingCandidateBatch(
     position,
     listIds: [
       ...new Set(
-        rules[position]!.flatMap(({ listId }) => (listId ? [listId] : [])),
+        [
+          ...rules[position]!.flatMap(({ listId }) => (listId ? [listId] : [])),
+          ...references.filter(({ validFrom, validUntil }) => validFrom <= input.on && (!validUntil || input.on <= validUntil))
+            .flatMap(({ listId, referenceListId }) => [listId, referenceListId]),
+        ],
       ),
     ],
   }));
@@ -900,7 +947,7 @@ export async function loadFixedListPrices(
     SELECT ${ruleSelect} ${effectiveRules(on)}
     WHERE ${ruleScope(s)} AND h.scope = 'list' AND h.kind = 'price'
       AND h."listId" = ${list.listId}::uuid AND h."articleId" = ${articleId}::uuid
-      AND h.currency = ${list.currency} ${valid(on)}
+      AND h.currency = ${list.currency} AND r."resolverOptions" ->> 'channelId' IS NULL ${validRule(on)}
     LIMIT 201
   `;
   if (rows.length > 200) throw new DomainError("SALES_PRICING_LIMIT", 409);
@@ -922,13 +969,15 @@ export async function hasPricingPolicy(
   s: Scope,
   articleId: string,
   currency?: string,
+  channelId?: string,
 ) {
   const [row] = await tx.$queryRaw<{ present: boolean }[]>`
     SELECT EXISTS (
       SELECT 1 ${effectiveRules(today())} WHERE ${ruleScope(s)}
         AND h."articleId" = ${articleId}::uuid AND h.kind IN ('price', 'floor')
         ${byString(currency, Prisma.sql`h.currency`)}
-        ${valid(today())}
+        AND (r."resolverOptions" ->> 'channelId' IS NULL OR r."resolverOptions" ->> 'channelId' = ${channelId ?? null})
+        ${validRule(today())}
     ) AS present
   `;
   return row!.present;

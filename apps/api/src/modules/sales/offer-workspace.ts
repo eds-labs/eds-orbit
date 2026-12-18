@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
@@ -13,9 +14,14 @@ import { requireModule } from "./gate.ts";
 import { salesLineTotals } from "./line-amounts.ts";
 import { offerLifecycleStatus } from "./offer-lifecycle.ts";
 import { offerSnapshot } from "./service.ts";
+import { offerAppliedPrice, readOfferPriceEvidence } from "./offer-prices.ts";
+import { can } from "../../platform/tenancy/permissions.ts";
+import { CONDITIONS_READ, PRICING_READ } from "./permissions.ts";
+import { projectAppliedSalesPrice } from "./order-draft-prices.ts";
 
 export const salesOfferDetailView = salesOfferDetailMeta.extend({
   snapshot: offerSnapshot,
+  appliedPrices: z.array(offerAppliedPrice).optional(),
 });
 
 const sortColumns: Record<SalesOfferSort, Prisma.Sql> = {
@@ -194,7 +200,13 @@ export async function readSalesOffer(tx: DbTx, s: Scope, id: string) {
       offer.rejectedAt?.getTime() ?? 0,
     ),
   );
+  const appliedPrices = can(s, PRICING_READ)
+    ? Object.entries(await readOfferPriceEvidence(tx, s, id)).map(([lineId, evidence]) => ({
+        id: lineId, ...projectAppliedSalesPrice(evidence, can(s, CONDITIONS_READ)),
+      }))
+    : [];
   return {
+    ...(appliedPrices.length > 0 && { appliedPrices }),
     ...listItem({
       ...offer,
       reference: offer.externalKey,

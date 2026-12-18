@@ -6,10 +6,16 @@ import type {
   SalesPriceListRevision as List,
   SalesPriceRuleRevision as Rule,
 } from "../../../../../packages/schemas/src/sales-pricing.ts";
+import type {
+  SalesPricingDraftRevision as PublishedRule,
+  SalesPricingDraftValue,
+} from "../../../../../packages/schemas/src/sales-pricing-drafts.ts";
+import { salesPositiveDecimal } from "../../../../../packages/schemas/src/sales-pricing.ts";
 import type { PricingArticle, PricingUnit } from "../inventory/contract.ts";
 import { CURRENCY_DECIMALS, type Currency } from "../finance/contract.ts";
 import {
   addTax,
+  MAX_PRICING_DRAFT_DERIVATION_DEPTH,
   compareFractions,
   decimalQuantity,
   discountPercent,
@@ -29,6 +35,7 @@ export type CandidateRules = {
   rules: Rule[];
   lists: List[];
   customer: PricingCustomer | null;
+  published?: readonly PublishedRule[];
 };
 
 export type QuoteProblem = {
@@ -49,7 +56,7 @@ const conflict = (reason: string): QuoteProblem => ({
 });
 
 function active(
-  row: Pick<Rule, "archived" | "validFrom" | "validUntil">,
+  row: Pick<Rule, "validFrom" | "validUntil"> & { archived?: boolean },
   on: string,
 ) {
   return (
@@ -57,6 +64,26 @@ function active(
     row.validFrom <= on &&
     (!row.validUntil || on <= row.validUntil)
   );
+}
+
+type Validity = Pick<Rule, "validFrom" | "validUntil">;
+
+function selectedValidity(rows: (Validity | undefined)[]) {
+  let result: Validity | undefined;
+  for (const row of rows) {
+    if (!row) continue;
+    if (!result) {
+      result = { validFrom: row.validFrom, validUntil: row.validUntil };
+      continue;
+    }
+    if (row.validFrom > result.validFrom) result.validFrom = row.validFrom;
+    if (
+      row.validUntil &&
+      (!result.validUntil || row.validUntil < result.validUntil)
+    )
+      result.validUntil = row.validUntil;
+  }
+  return result;
 }
 
 function currentOn<T extends { version: number; validFrom: string }>(
@@ -127,7 +154,7 @@ function conversion(
     : null;
 }
 
-function revision(rule: Rule | List | undefined) {
+function revision(rule: Pick<Rule, "id" | "version"> | undefined) {
   return rule ? { id: rule.id, version: rule.version } : null;
 }
 
@@ -144,17 +171,26 @@ export function pickFixedPrice(
   rows: Rule[],
   article: PricingArticle,
   unit: PricingUnit,
+  channelId?: string,
 ) {
   const choices = rows.flatMap((rule) => {
-    if (rule.value.kind !== "price") return [];
+    if (rule.value.kind !== "price" || !eligibleChannel(rule.value, channelId))
+      return [];
     const ratio = conversion(rule, article, unit, rule.value.convert);
     return ratio ? [{ rule, ratio, value: rule.value }] : [];
   });
   return select(choices, ({ rule, value }) => [
-    value.campaign ? 1 : 0,
-    rule.priority,
+    rule.articleId === null ? 0 : 1,
+    value.channelId === undefined ? 0 : 1,
     rule.unitCode === unit.code ? 1 : 0,
+    rule.priority,
+    value.campaign ? 1 : 0,
   ]);
+}
+
+type NativePrice = Extract<Rule["value"], { kind: "price" }>;
+function eligibleChannel(value: NativePrice, channelId: string | undefined) {
+  return value.channelId === undefined || value.channelId === channelId;
 }
 
 export function fixedPriceAmount(
@@ -174,6 +210,229 @@ export function fixedPriceAmount(
   };
 }
 
+type Fixed = Exclude<ReturnType<typeof pickFixedPrice>, "conflict" | undefined>;
+type Derivation = Extract<SalesPricingDraftValue, { kind: "derivation" }>;
+type Matrix = Extract<SalesPricingDraftValue, { kind: "matrix" }>;
+type RevisionReference = NonNullable<ReturnType<typeof revision>>;
+export type PricingDerivationStep = {
+  listId: string;
+  list: RevisionReference;
+  formula: RevisionReference;
+};
+
+function nonzeroNet(net: string) {
+  return net.startsWith("-")
+    ? -decimalToMicros(net.slice(1))
+    : decimalToMicros(net);
+}
+
+function addFixed([numerator, denominator]: Fraction, net: bigint): Fraction {
+  return [numerator + net * denominator, denominator];
+}
+
+export function applyPricingDiscount(
+  net: Fraction,
+  discount: Matrix["discount"],
+) {
+  return discount.type === "percent"
+    ? discountPercent(net, discount.basisPoints)
+    : addFixed(net, -decimalToMicros(discount.net));
+}
+
+const withinNativeRange = (net: bigint, decimals: number) =>
+  salesPositiveDecimal.safeParse(formatMicros(net, decimals)).success;
+
+function applyDerivation(net: Fraction, formula: Derivation) {
+  const { adjustment } = formula;
+  return adjustment.type === "percent"
+    ? discountPercent(net, -adjustment.basisPoints)
+    : addFixed(net, nonzeroNet(adjustment.net));
+}
+
+export type ListFormula = { value: Derivation; revision?: RevisionReference };
+export type ListPriceCandidates = {
+  list: List | null;
+  fixed: Fixed | "conflict" | undefined;
+  formulas: ListFormula[];
+  hasRules: boolean;
+};
+
+type ListPriceStep = { list: List; formula: ListFormula };
+type ListQuote =
+  | {
+      status: "resolved";
+      fixed: Fixed;
+      leaf: List;
+      steps: ListPriceStep[];
+      net: Fraction;
+      tier: ReturnType<typeof fixedPriceAmount>["tier"];
+    }
+  | {
+      status: "missing" | "conflict" | "invalid";
+      reason: string;
+      managed: boolean;
+    };
+
+/** Resolves the selected list with the same tier selection and formula arithmetic in preview and issue. */
+export function resolveListPrice(
+  listId: string,
+  quantity: Fraction,
+  currency: keyof typeof CURRENCY_DECIMALS,
+  candidates: ReadonlyMap<string, ListPriceCandidates>,
+): ListQuote {
+  const steps: ListPriceStep[] = [];
+  const visited = new Set<string>();
+  let current = listId;
+  for (;;) {
+    if (visited.has(current))
+      return {
+        status: "conflict",
+        reason: "SALES_PRICING_DRAFT_CYCLE",
+        managed: true,
+      };
+    visited.add(current);
+    const node = candidates.get(current);
+    if (!node?.list)
+      return {
+        status: "invalid",
+        reason: "SALES_PRICING_DRAFT_LIST_UNAVAILABLE",
+        managed: true,
+      };
+    if (node.list.currency !== currency)
+      return {
+        status: "invalid",
+        reason: "SALES_PRICE_CURRENCY_MISMATCH",
+        managed: true,
+      };
+    if (node.fixed === "conflict")
+      return {
+        status: "conflict",
+        reason: "PRICE_RULE_CONFLICT",
+        managed: true,
+      };
+    if (node.fixed) {
+      let { net, tier } = fixedPriceAmount(node.fixed, quantity);
+      for (let index = steps.length - 1; index >= 0; index -= 1) {
+        net = applyDerivation(net, steps[index]!.formula.value);
+        if (net[0] <= 0n)
+          return {
+            status: "invalid",
+            reason: "SALES_PRICING_DRAFT_PRICE_OUT_OF_RANGE",
+            managed: true,
+          };
+      }
+      if (
+        steps.length &&
+        !withinNativeRange(
+          roundPrice(net, CURRENCY_DECIMALS[currency]),
+          CURRENCY_DECIMALS[currency],
+        )
+      )
+        return {
+          status: "invalid",
+          reason: "SALES_PRICING_DRAFT_PRICE_OUT_OF_RANGE",
+          managed: true,
+        };
+      return {
+        status: "resolved",
+        fixed: node.fixed,
+        leaf: node.list,
+        steps,
+        net,
+        tier,
+      };
+    }
+    if (node.formulas.length > 1)
+      return {
+        status: "conflict",
+        reason: "SALES_PRICING_DRAFT_CONFLICT",
+        managed: true,
+      };
+    const formula = node.formulas[0];
+    if (!formula)
+      return {
+        status: "missing",
+        reason: node.hasRules
+          ? "SALES_PRICE_UNIT_NOT_AVAILABLE"
+          : "PRICE_NOT_CONFIGURED",
+        managed: node.hasRules || steps.length > 0,
+      };
+    if (steps.length >= MAX_PRICING_DRAFT_DERIVATION_DEPTH)
+      return {
+        status: "conflict",
+        reason: "SALES_PRICING_DRAFT_CHAIN_LIMIT",
+        managed: true,
+      };
+    steps.push({ list: node.list, formula });
+    current = formula.value.referenceListId;
+  }
+}
+
+type ActivatedRule<K extends SalesPricingDraftValue["kind"]> = PublishedRule & {
+  value: Extract<SalesPricingDraftValue, { kind: K }>;
+};
+type PricingMatrixEvidence = {
+  rule: RevisionReference;
+  customerMembership: RevisionReference;
+  articleMembership: RevisionReference;
+};
+
+function publishedKind<K extends SalesPricingDraftValue["kind"]>(
+  rows: readonly PublishedRule[],
+  kind: K,
+) {
+  return rows.filter(
+    (row): row is ActivatedRule<K> => !row.archived && row.value.kind === kind,
+  );
+}
+
+function pickMatrix(
+  rows: readonly PublishedRule[],
+  articleId: string,
+  customerId: string,
+  unitCode: string,
+  currency: string,
+  on: string,
+) {
+  const customers = publishedKind(rows, "customerDiscountMembership").filter(
+    ({ value }) => value.customerId === customerId,
+  );
+  const articles = publishedKind(rows, "articleDiscountMembership").filter(
+    ({ value }) => value.articleId === articleId,
+  );
+  if (customers.length > 1 || articles.length > 1) return "conflict" as const;
+  const customer = customers[0];
+  const article = articles[0];
+  if (!customer || !article) return undefined;
+  const customerGroup = publishedKind(rows, "customerDiscountGroup").find(
+    ({ draftId }) => draftId === customer.value.groupId,
+  );
+  const articleGroup = publishedKind(rows, "articleDiscountGroup").find(
+    ({ draftId }) => draftId === article.value.groupId,
+  );
+  if (!customerGroup || !articleGroup) return undefined;
+  const matrix = select(
+    publishedKind(rows, "matrix").filter(
+      ({ value }) =>
+        value.customerGroupId === customerGroup.draftId &&
+        value.articleGroupId === articleGroup.draftId &&
+        value.currency === currency &&
+        value.unitCode === unitCode &&
+        active(value, on),
+    ),
+    ({ value }) => [value.priority],
+  );
+  if (!matrix || matrix === "conflict") return matrix;
+  return {
+    value: matrix.value,
+    evidence: {
+      rule: revision(matrix)!,
+      customerMembership: revision(customer)!,
+      articleMembership: revision(article)!,
+    } satisfies PricingMatrixEvidence,
+  };
+}
+
 export function resolvePrice(
   context: CandidateRules & { article: PricingArticle },
   request: {
@@ -184,9 +443,10 @@ export function resolvePrice(
     manualTaxBasisPoints?: number;
     manualUnitNet?: string;
     useNativeUnit?: boolean;
+    channelId?: string;
   },
 ) {
-  const { article, customer } = context;
+  const { article, customer, published = [] } = context;
   const { currency, on } = request;
   const decimals = CURRENCY_DECIMALS[currency];
   const unit = article.units.find(
@@ -221,7 +481,15 @@ export function resolvePrice(
     ({ priority }) => [priority],
   );
   const standardLists = lists.filter(({ standard }) => standard);
-  const priceRules = rules.filter((rule) => rule.value.kind === "price");
+  const priceRules = rules.filter(
+    ({ value }) =>
+      value.kind === "price" && eligibleChannel(value, request.channelId),
+  );
+  const formulas = publishedKind(published, "derivation").filter(({ value }) =>
+    active(value, on),
+  );
+  const activeFormula = (listId: string | null | undefined) =>
+    Boolean(listId && formulas.some(({ value }) => value.listId === listId));
   const floorRules = rules.filter(
     (rule) => rule.value.kind === "floor" && rule.scope === "standard",
   );
@@ -231,6 +499,9 @@ export function resolvePrice(
     floorRules.length > 0 ||
     (customerList !== "conflict" && exclusive(customerList)) ||
     (groupList !== "conflict" && exclusive(groupList)) ||
+    (customerList !== "conflict" && activeFormula(customerList?.listId)) ||
+    (groupList !== "conflict" && activeFormula(groupList?.listId)) ||
+    standardLists.some(({ listId }) => activeFormula(listId)) ||
     priceRules.some(
       (rule) =>
         belongs(rule) ||
@@ -248,24 +519,56 @@ export function resolvePrice(
       reason: "SALE_UNIT_UNAVAILABLE",
     } satisfies QuoteProblem;
 
-  const pick = (rows: Rule[]) => pickFixedPrice(rows, article, unit);
+  const pick = (rows: Rule[]) =>
+    pickFixedPrice(rows, article, unit, request.channelId);
+  const quantity = decimalQuantity(request.quantity);
+  const listCandidates = new Map<string, ListPriceCandidates>();
+  const rulesByList = new Map<string, Rule[]>();
+  const formulaByList = new Map<string, ListFormula[]>();
+  for (const rule of priceRules) {
+    if (rule.scope !== "list" || !rule.listId) continue;
+    const rows = rulesByList.get(rule.listId) ?? [];
+    rows.push(rule);
+    rulesByList.set(rule.listId, rows);
+  }
+  for (const formula of formulas) {
+    const rows = formulaByList.get(formula.value.listId) ?? [];
+    rows.push({ value: formula.value, revision: revision(formula)! });
+    formulaByList.set(formula.value.listId, rows);
+  }
+  for (const list of lists) {
+    const rows = rulesByList.get(list.listId) ?? [];
+    listCandidates.set(list.listId, {
+      list,
+      fixed: pick(rows),
+      formulas: formulaByList.get(list.listId) ?? [],
+      hasRules: rows.some(
+        ({ value }) =>
+          value.kind === "price" && eligibleChannel(value, request.channelId),
+      ),
+    });
+  }
 
-  const listPrices = (assignment: Rule | undefined) => {
-    const list = assignment?.listId && byId.get(assignment.listId);
-    return list
-      ? priceRules.filter(
-          (rule) => rule.scope === "list" && rule.listId === list.listId,
-        )
-      : [];
+  const pickList = (listId?: string | null) => {
+    if (!listId || !byId.has(listId)) return undefined;
+    const found = resolveListPrice(listId, quantity, currency, listCandidates);
+    if (found.status === "resolved") return found;
+    if (found.status === "conflict") return conflict(found.reason);
+    if (found.status === "invalid") return missing(found.reason, true);
+    return undefined;
   };
-
-  let base = pick(
+  const initial = pick(
     priceRules.filter((rule) => rule.scope === "customer" && belongs(rule)),
   );
+  let base = initial;
+  let listResult: Extract<ListQuote, { status: "resolved" }> | undefined;
   let assignment: Rule | undefined;
   if (!base) {
     if (customerList === "conflict") return conflict("CUSTOMER_LIST_CONFLICT");
-    base = pick(listPrices(customerList));
+    const match = pickList(customerList?.listId);
+    if (match && match.status !== "resolved") return match;
+    listResult = match;
+    base = match?.fixed;
     assignment = base ? customerList : undefined;
     if (!base && exclusive(customerList))
       return missing("EXCLUSIVE_PRICE_LIST_NO_MATCH", true);
@@ -276,21 +579,20 @@ export function resolvePrice(
     );
   if (!base) {
     if (groupList === "conflict") return conflict("GROUP_LIST_CONFLICT");
-    base = pick(listPrices(groupList));
+    const match = pickList(groupList?.listId);
+    if (match && match.status !== "resolved") return match;
+    listResult = match;
+    base = match?.fixed;
     assignment = base ? groupList : undefined;
     if (!base && exclusive(groupList))
       return missing("EXCLUSIVE_PRICE_LIST_NO_MATCH", true);
   }
   if (!base) {
     if (standardLists.length > 1) return conflict("STANDARD_LIST_CONFLICT");
-    const standardList = standardLists[0];
-    if (standardList)
-      base = pick(
-        priceRules.filter(
-          (rule) =>
-            rule.scope === "list" && rule.listId === standardList.listId,
-        ),
-      );
+    const match = pickList(standardLists[0]?.listId);
+    if (match && match.status !== "resolved") return match;
+    listResult = match;
+    base = match?.fixed;
   }
   if (!base)
     base = pick(priceRules.filter((rule) => rule.scope === "standard"));
@@ -300,16 +602,19 @@ export function resolvePrice(
   if (!base && request.manualUnitNet === undefined)
     return missing("PRICE_NOT_CONFIGURED", managed);
 
-  const quantity = decimalQuantity(request.quantity);
   const quantityInRuleUnit = base
     ? multiplyFractions(quantity, base.ratio)
     : quantity;
-  const fixed = base ? fixedPriceAmount(base, quantity) : undefined;
+  const fixed =
+    listResult ?? (base ? fixedPriceAmount(base, quantity) : undefined);
   const tier = fixed?.tier;
   let exactUnitNet: Fraction = fixed?.net ?? [0n, 1n];
   const exactBasis = exactUnitNet;
   let discountRule: Rule | undefined;
+  let matrix: PricingMatrixEvidence | undefined;
+  let matrixValidity: Validity | undefined;
   let quantityDiscount: { minimum: string; basisPoints: number } | undefined;
+  let stacked = false;
   if (request.manualUnitNet !== undefined) {
     exactUnitNet = [decimalToMicros(request.manualUnitNet), 1n];
   } else if (base?.value.combinable) {
@@ -331,26 +636,48 @@ export function resolvePrice(
     );
     if (customerDiscount === "conflict")
       return conflict("DISCOUNT_RULE_CONFLICT");
+    let mayStack = Boolean(base.value.combineQuantityDiscount);
+    let firstDiscount = false;
     if (customerDiscount?.value.kind === "discount") {
-      const { discount } = customerDiscount.value;
       discountRule = customerDiscount;
-      exactUnitNet =
-        discount.type === "percent"
-          ? discountPercent(exactUnitNet, discount.basisPoints)
-          : [
-              exactUnitNet[0] - decimalToMicros(discount.net) * exactUnitNet[1],
-              exactUnitNet[1],
-            ];
-    } else {
+      exactUnitNet = applyPricingDiscount(
+        exactUnitNet,
+        customerDiscount.value.discount,
+      );
+      firstDiscount = true;
+    } else if (customer) {
+      const selected = pickMatrix(
+        published,
+        article.id,
+        customer.id,
+        unit.code,
+        currency,
+        on,
+      );
+      if (selected === "conflict") return conflict("DISCOUNT_MATRIX_CONFLICT");
+      if (selected) {
+        matrix = selected.evidence;
+        matrixValidity = selected.value;
+        exactUnitNet = applyPricingDiscount(
+          exactUnitNet,
+          selected.value.discount,
+        );
+        firstDiscount = true;
+        mayStack &&= selected.value.combinable;
+      }
+    }
+    if (!firstDiscount || mayStack) {
       quantityDiscount = reached(
         base.value.quantityDiscounts,
         quantityInRuleUnit,
       );
-      if (quantityDiscount)
+      if (quantityDiscount) {
         exactUnitNet = discountPercent(
           exactUnitNet,
           quantityDiscount.basisPoints,
         );
+        stacked = firstDiscount;
+      }
     }
   }
 
@@ -383,6 +710,46 @@ export function resolvePrice(
   const belowFloor = floor
     ? compareFractions([unitNet, 1n], floor.minimum) < 0
     : false;
+  const derivation = listResult?.steps.flatMap(
+    ({ list, formula }): PricingDerivationStep[] =>
+      formula.revision
+        ? [
+            {
+              listId: list.listId,
+              list: revision(list)!,
+              formula: formula.revision,
+            },
+          ]
+        : [],
+  );
+  const version2 = Boolean(
+    derivation?.length || matrix || stacked || request.channelId,
+  );
+  if (version2 && !withinNativeRange(unitNet, decimals))
+    return missing("SALES_PRICE_OUT_OF_RANGE", managed);
+  const referenceAmount =
+    unit.code === article.baseUnit
+      ? null
+      : roundPrice(
+          [unitNet * BigInt(unit.denominator), BigInt(unit.numerator)],
+          decimals,
+        );
+  const referenceNet =
+    referenceAmount !== null && withinNativeRange(referenceAmount, decimals)
+      ? { unit: article.baseUnit, net: formatMicros(referenceAmount, decimals) }
+      : undefined;
+  const validity = selectedValidity([
+    base?.rule,
+    assignment,
+    listResult?.leaf,
+    ...(listResult?.steps.flatMap(({ list, formula }) => [
+      list,
+      formula.value,
+    ]) ?? []),
+    floor?.rule,
+    discountRule,
+    matrixValidity,
+  ]);
   const taxBasisPoints = request.manualTaxBasisPoints ?? null;
   const totals = addTax(unitNet, quantity, decimals, taxBasisPoints);
   const display = (amount: bigint | null) =>
@@ -394,8 +761,10 @@ export function resolvePrice(
     unitNet: formatMicros(unitNet, decimals),
     unitGross: display(totals.unitGross),
     taxBasisPoints,
+    ...(referenceNet && { referenceNet }),
+    ...(validity && { validity }),
     snapshot: {
-      policy: "orbit-sales-pricing-v1",
+      policy: version2 ? "orbit-sales-pricing-v2" : "orbit-sales-pricing-v1",
       articleId: article.id,
       articleVersion: article.version,
       taxClassId: article.taxClassId,
@@ -419,7 +788,9 @@ export function resolvePrice(
       rule: revision(base?.rule),
       ruleScope: base?.rule.scope ?? null,
       list: revision(
-        base?.rule.listId ? byId.get(base.rule.listId) : undefined,
+        listResult?.steps[0]?.list ??
+          listResult?.leaf ??
+          (base?.rule.listId ? byId.get(base.rule.listId) : undefined),
       ),
       assignment: revision(assignment),
       assignmentScope: assignment?.scope ?? null,
@@ -431,6 +802,12 @@ export function resolvePrice(
       priceUnit: base?.rule.unit ?? null,
       exactBasis: exactBasis.map((part) => part.toString()),
       exactFinal: exactUnitNet.map((part) => part.toString()),
+      ...(derivation?.length && { derivation }),
+      ...(matrix && { matrix }),
+      ...(stacked && { stacked: true as const }),
+      ...(request.channelId && { channelId: request.channelId }),
+      ...(version2 && referenceNet && { referenceNet }),
+      ...(version2 && validity && { validity }),
     },
   };
 }

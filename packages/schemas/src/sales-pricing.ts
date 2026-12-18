@@ -56,6 +56,8 @@ export const salesPriceRuleValue = z.discriminatedUnion("kind", [
     campaign: z.boolean(),
     combinable: z.boolean(),
     convert: z.boolean(),
+    channelId: uuid.optional(),
+    combineQuantityDiscount: z.boolean().optional(),
   }),
   z.strictObject({
     kind: z.literal("retail"),
