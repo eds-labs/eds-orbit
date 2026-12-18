@@ -63,7 +63,7 @@ Local test output is in `.runtime/pr01-final/`. The browser commands use the syn
 - [Baseline list at 390 px](../../../../.runtime/pr01-browser/before-lists-390.png) and [PR01 list at 390 px](../../../../.runtime/pr01-browser/after-lists-390.png).
 - [Formula preview](../../../../.runtime/pr01-browser/formula-1440-en-light.png), [matrix history](../../../../.runtime/pr01-browser/matrix-history-1440-en-light.png), and [matrix editor at 320 px](../../../../.runtime/pr01-browser/matrix-320-de-dark.png).
 
-## Gate results and release state
+## Initial gate results
 
 - `pnpm lint`, `pnpm typecheck` and `pnpm build` exited 0 with Node 24.18. TypeScript and the source guard were rerun after finalizing the preview authorization and route matrix and also exited 0. OpenAPI generation, framework validation, ERP catalog validation (621 requirements and statuses), and `git diff --check` passed.
 - The focused Vitest run exited 0 with 70 of 70 tests in nine suites. It included `sales-pricing-drafts`, `sales-price-books`, `sales-pricing-resolver`, `sales-order-pricing`, `sales-customer-master`, `sales-order-draft-reference-schema`, `purchasing-price-lists`, `rls-matrix` and `access-matrix`. The latter matrix adds four route expectations and preserves the existing route entries. See `.runtime/pr01-final/final-focused.log`.
@@ -85,6 +85,42 @@ E2E_PR01_PRICING=1 PLAYWRIGHT_BROWSER=webkit PLAYWRIGHT_BASE_URL=http://localhos
   apps/web/tests/{pr01-pricing-drafts,pr01-customer-pricing}.spec.ts
 ```
 
-**Local package acceptance** The PR01 workflows and relevant regressions passed.
+## Gate repairs
 
-**Integration and production** Local branch and commit only. For the shared package release criteria the status remains **BLOCKED** on the repository-wide test gate. The evidence supports the scope of PR01 and its local upgrade and application rollback.
+- EOP36 ran its maintenance check with the independent Assets module disabled. The fixture now enables Assets and uses strictly increasing effective times between successful movements. It asserts rejection at the same timestamp and verifies that two concurrent issue requests produce exactly one success and one `VERSION_CONFLICT`. The 28-case Sales operations suite passed on real PostgreSQL. [EOP36 regression](../../../../.runtime/pr01-gate/eop36-final.log)
+- The project module pre-handler returned the generic disabled-module code before Webmail could return its established `WEBMAIL_DISABLED`. It now uses the owning module's declared code for that HTTP 404. The check runs after membership, and installation availability and entitlement keep their existing checks. Webmail and the role and route access matrix passed 126 cases, including disabled-module and nonmember requests. [Webmail and access matrix](../../../../.runtime/pr01-gate/webmail-focused.log)
+- The whole-schema ownership check found that the two PR01 draft tables lacked Sales ownership in the module registry. `SalesPricingDraft` and `SalesPricingDraftRevision` are now registered in the Sales manifest. This is registry metadata. The applied migration and its grants remained byte-identical.
+
+The EOP36 and Webmail fixes are in `35a09e61`. The Sales registry update is in `4d9d1d0f`. The combined recheck passed 283 cases in seven suites, including the registry, Knowledge, Inventory, Sales price drafts, Sales operations, Webmail and the access matrix. [Combined recheck](../../../../.runtime/pr01-gate/final-exception-regressions.log)
+
+The first complete three-shard run exited 1 in each shard. Shard 1 reached the Knowledge `afterAll` hook with all 104 cases passed, then hit `ENOSPC` while writing its deterministic report. Shard 2 found the missing Sales ownership. Shard 3's Inventory legacy trigger fixture rejected the initial loopback port. Its full 12-case suite passed on the supported `127.0.0.1:55442/orbit_ap02` fixture. The guard remained in place. The final rerun uses fresh migrated databases and a separate Redis instance for every shard, with the Inventory shard on the supported fixture. [First shard](../../../../.runtime/pr01-gate/shard1.log), [second shard](../../../../.runtime/pr01-gate/shard2.log), [third shard](../../../../.runtime/pr01-gate/shard3.log)
+
+## Final acceptance
+
+The complete local gate ran on code commit `4d9d1d0f` based on `3f4c5766`. It mirrors the `Orbit acceptance` and `Framework Check` workflows using Node 24.18 and pnpm 11.19, PostgreSQL 17.12 and Redis 7.4.7. The test services were isolated and loopback-only. The browser seed adapter narrowed its guard to the dedicated native database because Docker Desktop was unavailable. The same browser suites ran through the repository scripts.
+
+| Regression gate | Files | Passed | Skipped | Exit | Evidence |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Vitest shard 1/3 | 328 | 3,839 | 11 | 0 | [Log](../../../../.runtime/pr01-gate/final-shard1.log) |
+| Vitest shard 2/3 | 327 | 3,277 | 27 | 0 | [Log](../../../../.runtime/pr01-gate/final-shard2.log) |
+| Vitest shard 3/3 | 327 | 2,894 | 2 | 0 | [Log](../../../../.runtime/pr01-gate/final-shard3.log) |
+| Total | 982 | 10,010 | 40 | 0 | All three shards completed |
+
+- `pnpm test:e2e` passed all 119 enabled Chromium scenarios. The standard configuration skipped 409 opt-in scenarios. `pnpm test:e2e:sidebar` passed all 17 sidebar and navigation scenarios against the production web build. [Chromium](../../../../.runtime/pr01-gate/final-e2e-ci.log) · [Business sidebar](../../../../.runtime/pr01-gate/final-e2e-sidebar.log)
+- The scoped browser run passed two PR01 and three native AP08 scenarios in Chromium, with the historical AP08 visual case skipped by its switch. Both PR01 scenarios passed in WebKit. [Chromium](../../../../.runtime/pr01-gate/final-pr01-chromium.log) · [WebKit](../../../../.runtime/pr01-gate/final-pr01-webkit.log) · [Customer desktop](../../../../.runtime/pr01-gate/customer-browser/customer-pricing-1440-en-light.png) · [Customer mobile](../../../../.runtime/pr01-gate/customer-browser/customer-pricing-390-de-dark.png)
+- `pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm test:coolify-compose` and `pnpm test:migration-profile` passed. The Python framework suite passed 26 tests. Framework and ERP catalog validation passed with 621 requirements and statuses. OpenAPI generation, the secret scan, dependency inventory and the high-severity dependency audit gate passed. [Lint](../../../../.runtime/pr01-gate/final-lint.log) · [Typecheck](../../../../.runtime/pr01-gate/final-typecheck.log) · [Build](../../../../.runtime/pr01-gate/final-build.log) · [Migration profile](../../../../.runtime/pr01-gate/final-migration-profile.log) · [Framework](../../../../.runtime/pr01-gate/final-framework.log)
+
+```sh
+CI=true node --env-file="$PR01_TEST_ENV" node_modules/vitest/vitest.mjs run \
+  --shard="$SHARD/3" --reporter=default --reporter=json --outputFile.json="$SHARD_REPORT"
+pnpm lint && pnpm typecheck && pnpm build
+pnpm test:coolify-compose && pnpm test:migration-profile
+E2E_STUDIO_PRODUCTION=1 pnpm test:e2e:sidebar
+ORBIT_ADMINISTRATION=true ORBIT_ACCOUNT=true pnpm test:e2e
+```
+
+Run the Vitest command for `SHARD` values `1`, `2` and `3` with the respective isolated environments. The PR01 browser commands above enable the two package-specific specs separately from the standard browser workflow. The T31 data comparison and application rollback evidence cover the same migration. Neither repair changed its SQL.
+
+**Local package status** `READY_FOR_NEXT_PR`. The verified worktree is `codex/orbit-erp-pr01`.
+
+**Integration and production status** Local acceptance only. A merge, production rollout or PR02 each requires its own instruction.
