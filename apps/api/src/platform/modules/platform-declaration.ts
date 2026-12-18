@@ -197,6 +197,8 @@ export const platformDeclaration: PlatformDeclaration = {
     "BudgetReservation",
     "AuditEvent",
     "AgentRun",
+    "AgentScheduleCursor",
+    "AgentScheduleSlot",
     "AgentSpan",
     // Agent work orders (ADR 0021).
     "AgentWorkOrder",

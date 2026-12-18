@@ -113,6 +113,7 @@ describe("module contributions", () => {
         "analytics",
         "matomo_sync",
         "analytics_config_sync",
+        "analytics_history_import",
         // Proactive layer (ADR 0023): delivery decisions, digests, briefings.
         "assistant_briefing",
         "notification_delivery",
@@ -164,6 +165,7 @@ describe("module contributions", () => {
       ].sort(),
     );
     const jobs = registeredJobs();
+    expect(registeredJobOwner("analytics_history_import")).toBe("analytics");
     expect(registeredJobOwner("sales_delivery_followup")).toBe("sales");
     expect(jobs.get("sales_delivery_followup")).toMatchObject({
       finalizeOnlyCurrentClaim: true,
@@ -200,7 +202,8 @@ describe("module contributions", () => {
     const privateWorkKind = "work_milestone_billing_acceptance";
     expect([...unexportedKinds()].sort()).toEqual([
       "agent_failure_notices",
-      // Analytics configuration includes server credential hashes and is not exportable.
+      // Transfer state and site configuration stay out of project exports.
+      "analytics_imports",
       "analytics_sites",
       // The personal space's own records (ADR 0022): settings, run steps, context.
       "assistant_settings",
