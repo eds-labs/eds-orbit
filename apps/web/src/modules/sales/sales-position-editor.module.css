@@ -523,3 +523,36 @@
     align-content: center;
   }
 }
+
+@media (min-width: 761px) {
+  @container sales-positions (min-width: 43rem) {
+    :is(:global([data-order-layout="integrated"]), :global([data-offer-standard]))
+    .fastEntry .toolbar {
+      justify-content: flex-start;
+      gap: 0.25rem 0.5rem;
+      padding-block: 0.25rem;
+    }
+
+    :is(:global([data-order-layout="integrated"]), :global([data-offer-standard]))
+    .fastEntry .intake {
+      flex: 1 1 24rem;
+    }
+
+    :is(:global([data-order-layout="integrated"]), :global([data-offer-standard]))
+    .fastEntry .intake :has(> [data-position-intake-search]) > label {
+      /* The input keeps its native label and the visible F2 search prompt. */
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    :is(:global([data-order-layout="integrated"]), :global([data-offer-standard]))
+    .fastEntry .toolbar :is(button, input[data-position-intake-search]) {
+      min-block-size: 2rem;
+      block-size: 2rem;
+    }
+  }
+}

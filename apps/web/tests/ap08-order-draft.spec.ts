@@ -1,4 +1,5 @@
 import {
+  closeDraftBillingAddress,
   revealDraftBillingAddress,
   revealDraftPositions,
 } from "./ap08-order-workspace-helpers";
@@ -71,6 +72,7 @@ async function fillHeader(page: Page) {
   await form.getByLabel("Postal code", { exact: true }).fill("8001");
   await form.getByLabel("City", { exact: true }).fill("Zurich");
   await form.getByLabel("Country code", { exact: true }).fill("CH");
+  await closeDraftBillingAddress(form);
 }
 
 async function fillLine(page: Page, description: string) {
@@ -434,6 +436,7 @@ test("uses a compatible published Studio edit layout and restores required contr
   await signIn(page);
   const key = `${api}/studio/views/sales.order.detail`;
   await newDraft(page);
+  await editor(page).getByRole("button", { name: "More actions", exact: true }).click();
   await expect(
     editor(page).getByRole("link", { name: "Edit layout", exact: true }),
   ).toBeVisible();
@@ -512,6 +515,8 @@ test("uses a compatible published Studio edit layout and restores required contr
   await revealDraftBillingAddress(editor(page));
   const street = editor(page).getByLabel("Street", { exact: true });
   await street.fill("Keep during profile choice");
+  await closeDraftBillingAddress(editor(page));
+  await editor(page).getByRole("button", { name: "More actions", exact: true }).click();
   await page
     .getByRole("button", { name: "Layout profile", exact: true })
     .click();
@@ -529,7 +534,9 @@ test("uses a compatible published Studio edit layout and restores required contr
   await transition
     .getByRole("button", { name: "Keep editing", exact: true })
     .click();
-  await expect(street).toHaveValue("Keep during profile choice");
+  await expect(
+    editor(page).getByRole("button", { name: /^Billing address/ }),
+  ).toContainText("Keep during profile choice");
   await expect(
     editor(page).getByRole("combobox", { name: "Currency", exact: true }),
   ).toBeVisible();
@@ -573,6 +580,7 @@ test("keeps the native draft controls usable at 320 and 390 pixels", async ({
         path: testInfo.outputPath(`direct-draft-${width}.png`),
         animations: "disabled",
       });
+    await editor(page).getByRole("button", { name: "More actions", exact: true }).click();
     await editor(page)
       .getByRole("button", { name: "Discard changes", exact: true })
       .click();

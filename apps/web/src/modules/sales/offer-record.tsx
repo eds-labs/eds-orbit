@@ -951,6 +951,9 @@ export function OfferDocument({
   onEdit,
   onHistorical,
   beforeOpenFull,
+  pageHeader,
+  workTabs,
+  back,
 }: {
   id?: string;
   workId?: string;
@@ -964,6 +967,9 @@ export function OfferDocument({
   onEdit?: () => void;
   onHistorical?: (id: string) => void;
   beforeOpenFull?: () => void;
+  pageHeader?: React.ReactNode;
+  workTabs?: React.ReactNode;
+  back?: React.ReactNode;
 }) {
   const { project, locale, revision } = useWorkspace();
   const { hrefOf } = useShell();
@@ -997,10 +1003,23 @@ export function OfferDocument({
   }, [revision, detail.refresh]);
 
   const L: Localize = (de, en) => (locale === "de" ? de : en);
+  function withPageHeader(content: React.ReactNode) {
+    return (
+      <>
+        {pageHeader}
+        {workTabs}
+        {content}
+      </>
+    );
+  }
   if (detail.error && detail.errorPath === path)
-    return <ResourceError error={detail.error} retry={detail.refresh} />;
+    return withPageHeader(
+      <ResourceError error={detail.error} retry={detail.refresh} />,
+    );
   if (id && !offer)
-    return <Loading label={L("Angebot wird geladen …", "Loading offer…")} />;
+    return withPageHeader(
+      <Loading label={L("Angebot wird geladen …", "Loading offer…")} />,
+    );
 
   function refresh() {
     detail.refresh();
@@ -1020,12 +1039,14 @@ export function OfferDocument({
     const editionLink =
       presentation === "quick" ? fullEditorHref : quickEditorHref;
     if (context.error && context.errorPath === contextPath)
-      return <ResourceError error={context.error} retry={context.refresh} />;
+      return withPageHeader(
+        <ResourceError error={context.error} retry={context.refresh} />,
+      );
     if (!context.data || context.path !== contextPath)
-      return (
+      return withPageHeader(
         <Loading
           label={L("Angebotseditor wird geladen …", "Loading offer editor…")}
-        />
+        />,
       );
     const editorLink = editionLink && (
       <Button asChild type="button" size="sm" variant="outline">
@@ -1041,8 +1062,9 @@ export function OfferDocument({
     );
     const reviewLabel = L("Angebot prüfen", "Review offer");
     const closeWork = () => work.close(`offer:edit:${workId}`);
-    const reviewLink = source?.status === "draft" && (
-      presentation === "quick" && onCancel ? (
+    const reviewLink =
+      source?.status === "draft" &&
+      (presentation === "quick" && onCancel ? (
         <Button
           type="button"
           size="sm"
@@ -1057,57 +1079,63 @@ export function OfferDocument({
       ) : (
         <Button asChild size="sm" variant="outline">
           <AppLink
-            href={offerRecordHref(hrefOf("sales-record"), { id: source.id, resume })}
+            href={offerRecordHref(hrefOf("sales-record"), {
+              id: source.id,
+              resume,
+            })}
             onNavigate={closeWork}
           >
             {reviewLabel}
           </AppLink>
         </Button>
-      )
-    );
+      ));
     return (
-      <div className="work-stack min-w-0" data-testid="sales-offer-editor">
-        <OfferEditor
-          key={workId}
-          base={base}
-          contentLanguages={{
-            defaultLanguage: project.language,
-            languages: project.contentLanguages ?? [project.language],
-          }}
-          context={context.data}
-          offer={source}
-          workId={workId}
-          workHref={fullEditorHref}
-          readOnly={!canEditRevision}
-          managed={{
-            presentation,
-            preserveDraftOnHref: editionLink || undefined,
-            openRecord: editorLink,
-            reviewRecord: reviewLink,
-          }}
-          save={async (body) => {
-            const saved = await post<{ id: string }>(`${base}/offers`, body);
-            result.current = saved.id;
-          }}
-          onComplete={(close = false) => {
-            if (result.current) onSaved?.(result.current, close);
-            else onCancel?.();
-          }}
-          onCancel={onCancel}
-        />
-      </div>
+      <>
+        {workTabs}
+        <div className="work-stack min-w-0" data-testid="sales-offer-editor">
+          <OfferEditor
+            key={workId}
+            base={base}
+            contentLanguages={{
+              defaultLanguage: project.language,
+              languages: project.contentLanguages ?? [project.language],
+            }}
+            context={context.data}
+            offer={source}
+            workId={workId}
+            workHref={fullEditorHref}
+            readOnly={!canEditRevision}
+            managed={{
+              presentation,
+              preserveDraftOnHref: editionLink || undefined,
+              openRecord: editorLink,
+              reviewRecord: reviewLink,
+              back,
+            }}
+            save={async (body) => {
+              const saved = await post<{ id: string }>(`${base}/offers`, body);
+              result.current = saved.id;
+            }}
+            onComplete={(close = false) => {
+              if (result.current) onSaved?.(result.current, close);
+              else onCancel?.();
+            }}
+            onCancel={onCancel}
+          />
+        </div>
+      </>
     );
   }
   if (!offer)
-    return (
+    return withPageHeader(
       <Alert>
         {L(
           "Dieses Angebot ist für dich nicht verfügbar.",
           "This offer is unavailable to you.",
         )}
-      </Alert>
+      </Alert>,
     );
-  return (
+  return withPageHeader(
     <OfferReadView
       key={offer.id}
       offer={offer}
@@ -1117,7 +1145,7 @@ export function OfferDocument({
       onEdit={onEdit}
       onHistorical={onHistorical}
       beforeOpenFull={beforeOpenFull}
-    />
+    />,
   );
 }
 
@@ -1154,53 +1182,75 @@ export function SalesOfferDetailRoute({
     offerRecordHref(hrefOf("sales-record"), { id, resume });
   function exitAfterSave(saved: string, close: boolean) {
     if (close) {
-      router.replace(resume ? offerQuickHref(offersHref, saved) : record(saved));
+      router.replace(
+        resume ? offerQuickHref(offersHref, saved) : record(saved),
+      );
       return;
     }
     router.replace(
-      offerRecordHref(hrefOf("sales-record"), { id: saved, mode: "open", resume }),
+      offerRecordHref(hrefOf("sales-record"), {
+        id: saved,
+        mode: "open",
+        resume,
+      }),
     );
   }
+  const backLinks = (
+    <>
+      <BackToCustomerSales href={customerSalesReturn} locale={locale} />
+      <Button asChild size="sm" variant="outline">
+        <AppLink href={back}>
+          {L("Zurück zu Angeboten", "Back to offers")}
+        </AppLink>
+      </Button>
+    </>
+  );
+  const pageHeader = (
+    <PageHead
+      title={id ? L("Angebot", "Offer") : L("Neues Angebot", "New offer")}
+      description=""
+    >
+      {backLinks}
+    </PageHead>
+  );
+  const workTabs = (
+    <SalesWorkTabs
+      compact={Boolean(editing || openDraft)}
+      activeKey={
+        editing || openDraft
+          ? `offer:${id ? "edit" : "new"}:${editorId}`
+          : undefined
+      }
+      fallbackHref={back}
+    />
+  );
   return (
     <div className={`support-page ${draftStyles.salesDocumentPage}`}>
-      <PageHead
-        title={id ? L("Angebot", "Offer") : L("Neues Angebot", "New offer")}
-        description=""
-      >
-        <BackToCustomerSales href={customerSalesReturn} locale={locale} />
-        <Button asChild size="sm" variant="outline">
-          <AppLink href={back}>
-            {L("Zurück zu Angeboten", "Back to offers")}
-          </AppLink>
-        </Button>
-      </PageHead>
       {allowed ? (
-        <>
-          <SalesWorkTabs
-            activeKey={
-              editing || openDraft ? `offer:${id ? "edit" : "new"}:${editorId}` : undefined
-            }
-            fallbackHref={back}
-          />
-          <OfferDocument
-            key={`${identity.user.id}:${project.workspaceId}:${project.id}:${editorId}`}
-            id={id}
-            workId={editorId}
-            presentation="detail"
-            editing={editing}
-            openDraft={openDraft}
-            resume={resume}
-            onSaved={exitAfterSave}
-            onCancel={() => router.replace(id && !resume ? record(id) : back)}
-          />
-        </>
+        <OfferDocument
+          key={`${identity.user.id}:${project.workspaceId}:${project.id}:${editorId}`}
+          id={id}
+          workId={editorId}
+          presentation="detail"
+          editing={editing}
+          openDraft={openDraft}
+          resume={resume}
+          onSaved={exitAfterSave}
+          onCancel={() => router.replace(id && !resume ? record(id) : back)}
+          pageHeader={pageHeader}
+          workTabs={workTabs}
+          back={backLinks}
+        />
       ) : (
-        <Alert>
-          {L(
-            "Dieses Angebot ist für dich nicht verfügbar.",
-            "This offer is unavailable to you.",
-          )}
-        </Alert>
+        <>
+          {pageHeader}
+          <Alert>
+            {L(
+              "Dieses Angebot ist für dich nicht verfügbar.",
+              "This offer is unavailable to you.",
+            )}
+          </Alert>
+        </>
       )}
     </div>
   );

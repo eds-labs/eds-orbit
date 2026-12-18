@@ -1,4 +1,4 @@
-import { revealDraftBillingAddress } from "./ap08-order-workspace-helpers";
+import { closeDraftBillingAddress, revealDraftBillingAddress } from "./ap08-order-workspace-helpers";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { SalesOrderDraftView } from "../../../packages/schemas/src/sales-order-draft";
@@ -257,6 +257,7 @@ async function fillNewDraft(editor: Locator, description: string) {
     ["Country code", address.countryCode],
   ] as const)
     await editor.getByLabel(label, { exact: true }).fill(value);
+  await closeDraftBillingAddress(editor);
   await editor.getByLabel("Description", { exact: true }).fill(description);
   await editor.getByLabel("Unit", { exact: true }).fill("h");
   const price = editor.getByLabel("Net unit price", { exact: true });
@@ -713,6 +714,7 @@ test.describe("live order workspace", () => {
     ).toBeVisible();
     await expect(positionEditor(standard)).toBeVisible();
     if (mode !== "studio") {
+      await standard.getByRole("button", { name: "More actions", exact: true }).click();
       await expect(
         standard.getByRole("link", { name: "Edit layout", exact: true }),
       ).toHaveCount(0);

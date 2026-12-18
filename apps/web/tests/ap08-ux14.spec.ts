@@ -564,9 +564,12 @@ test("provides top intake in Studio standard and published layouts, and in the n
   await signInOnce(page);
   const studio = `${fixture().api}/studio/views/sales.order.detail`;
   const draft = await newDraft(page);
+  const more = draft.getByRole("button", { name: "More actions", exact: true });
+  await more.click();
   const edit = draft.getByRole("link", { name: "Edit layout", exact: true });
   if (mode === "native") await expect(edit).toHaveCount(0);
   else await expect(edit).toBeVisible();
+  await more.press("Escape");
   await chooseCustomerWithKeyboard(page);
   await tabToIntake(page);
   await selectSearchedArticle(page, fixture().articles[1]!);

@@ -128,13 +128,6 @@
   background: var(--background);
 }
 
-@media (min-width: 761px) {
-  .draftActions[data-compact="true"] > button {
-    min-block-size: 2rem;
-    padding-block: 0.3rem;
-  }
-}
-
 :global([data-mode="split"]) .draftActions,
 :global([data-mode="maximized"]) .draftActions {
   inset-block-start: 0;
@@ -154,20 +147,6 @@
   .documentFields :is(input, select) {
     font-size: 1rem;
   }
-}
-
-.draftIdentity {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--gap-1, 0.375rem) 0.75rem;
-  align-items: baseline;
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
-}
-
-.draftIdentity > span {
-  color: var(--muted-foreground);
-  font-size: 0.875rem;
 }
 
 .deliveryDisclosure {
@@ -199,4 +178,215 @@
   display: grid;
   gap: 8px;
   min-inline-size: 0;
+}
+
+:global([data-offer-layout="detail"]) > :global(.support-form) {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding-inline: 0;
+}
+
+.editorHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  min-inline-size: 0;
+  gap: 6px 12px;
+  position: sticky;
+  inset-block-start: 4.25rem;
+  z-index: 4;
+  padding-block: 4px;
+  background: var(--background);
+}
+
+.documentIdentity,
+.editorActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-inline-size: 0;
+  gap: 4px 8px;
+}
+
+.documentIdentity {
+  flex: 1 1 14rem;
+}
+
+.documentIdentity h1 {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  margin: 0;
+  font-size: clamp(1.125rem, 1.65vw, 1.5rem);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.documentMeta {
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.mainTerms,
+.addressFields,
+.extendedFields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  min-inline-size: 0;
+  gap: 6px;
+}
+
+.mainTerms > :is(div, label),
+.paymentFields > div,
+.addressFields > :is(div, label),
+.extendedFields > label {
+  flex: 1 1 9rem;
+  min-inline-size: 0;
+}
+
+.mainTerms > .customerField {
+  flex: 2 1 12rem;
+}
+
+.customerField > :global(.work-stack) {
+  gap: 4px;
+}
+
+.compactFields > .mainTerms > .paymentFields {
+  display: contents;
+}
+
+.shippingSummary {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+}
+
+.shippingSummary > span:first-child {
+  color: var(--foreground);
+}
+
+.shippingSummary > span:last-child {
+  padding-block: 4px;
+}
+
+.mainTerms > button {
+  align-self: flex-end;
+}
+
+.addressFields > label:has(input[name="address"]) {
+  flex: 3 1 16rem;
+}
+
+.addressFields > label:has(input[name="country"]) {
+  flex: 0 1 6rem;
+}
+
+.compactFields {
+  min-inline-size: 0;
+}
+
+.compactFields :is(input, select) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.editorMenuPanel,
+.commercialPopover {
+  --panel-width: 24rem;
+  width: min(var(--panel-width), calc(100vw - 2 * var(--page-gutter, 1rem)));
+  max-block-size: calc(100dvh - 8rem);
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 0.75rem);
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: var(--shadow-overlay, 0 8px 24px rgb(0 0 0 / 24%));
+  overflow: auto;
+}
+
+.commercialPopover {
+  --panel-width: 34rem;
+  inset-block: 7rem auto;
+  inset-inline: auto var(--page-gutter, 1rem);
+}
+
+.editorMenu {
+  position: relative;
+}
+
+.editorMenu > summary {
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  min-block-size: 32px;
+  list-style: none;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 0.75rem);
+}
+
+.editorMenu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.editorMenuPanel {
+  position: absolute;
+  inset-block-start: calc(100% + 4px);
+  inset-inline-end: 0;
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+
+.popoverHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block-end: 8px;
+}
+
+@media (min-width: 761px) {
+  .editorActions :is(button, a),
+  .compactFields :is(input, select, button) {
+    min-block-size: 32px;
+    block-size: auto;
+    padding-block: 4px;
+  }
+}
+
+@media (max-width: 760px) {
+  .editorHeader {
+    inset-block-start: 4rem;
+  }
+
+  .editorActions :is(button, a),
+  .compactFields :is(input, select, button),
+  .editorMenu > summary {
+    min-block-size: 44px;
+  }
+
+  .editorMenu > summary {
+    inline-size: 44px;
+  }
+
+  .editorMenuPanel {
+    inset-inline: auto var(--page-gutter, 1rem);
+    inset-block: 9rem auto;
+    position: fixed;
+  }
+
+  .compactFields :is(input, select) {
+    font-size: 1rem;
+  }
+
+  .mainTerms > .customerField {
+    flex-basis: 100%;
+  }
 }

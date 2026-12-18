@@ -1,4 +1,4 @@
-import { revealDraftBillingAddress } from "./ap08-order-workspace-helpers";
+import { closeDraftBillingAddress, revealDraftBillingAddress } from "./ap08-order-workspace-helpers";
 import { chooseSalesCustomer } from "./ap08-search-helpers";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
@@ -92,6 +92,7 @@ test("resumes the native offer header and positions after switching to an order 
     .getByTestId("sales-order-draft")
     .getByLabel("Street", { exact: true })
     .fill("Order address");
+  await closeDraftBillingAddress(page.getByTestId("sales-order-draft"));
   await tabs(page)
     .getByRole("button", { name: "New offer, unsaved", exact: true })
     .press("Enter");

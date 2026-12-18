@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08-UX.18",
+  "module": "sales",
+  "flags": ["ORBIT_STUDIO_SALES_WORKSPACES", "ORBIT_STUDIO_PROFILES"],
+  "views": [
+    {
+      "viewKey": "sales.order.detail",
+      "standard": "Integrated draft with inline customer, payment terms, currency and promised date. Editing billing, delivery and additional terms uses the native controlled fields in disclosures.",
+      "published": "Compatible published section, field and component placements remain available. Existing fallback protects required inputs.",
+      "nativeComponents": ["sales.order.line-editor", "sales.order.totals"]
+    },
+    {
+      "viewKey": "sales.offer.detail",
+      "standard": "Integrated draft with inline payment terms, currency and existing validity date. Additional commercial and delivery fields are reachable from the conditions disclosure.",
+      "published": "Compatible published fields, line components and section navigation retain their configured placement.",
+      "nativeComponents": ["sales.offer.line-editor", "sales.offer.totals"]
+    },
+    {
+      "viewKey": "sales.order.quick",
+      "standard": "Existing Quick editor and role-controlled operations"
+    },
+    {
+      "viewKey": "sales.offer.quick",
+      "standard": "Existing Quick editor and role-controlled operations"
+    }
+  ],
+  "bindings": [
+    {
+      "id": "editorHeader",
+      "status": "protected",
+      "reason": "The native draft header keeps Save, Save and close, Cancel and review actions under the owning versioned Sales workflow. Studio edit and profile commands remain subject to the existing resolver and entitlement."
+    },
+    {
+      "id": "positionTotals",
+      "status": "native",
+      "reason": "The integrated standard shows one sticky calculation summary in the registered positions editor. It uses the same server-calculated discount, net, tax and gross. Custom and Quick layouts retain their registered totals placement."
+    }
+  ],
+  "compatibility": "Preserves registered view, field and component IDs and the stored layout schemas, drafts and transition guards.",
+  "evidence": [
+    "apps/web/tests/ap08-ux18-editor-density.spec.ts",
+    "apps/web/tests/ap08-order-draft.spec.ts",
+    "apps/web/tests/ap08-ux12-order-workspace.spec.ts",
+    "apps/web/tests/ap08-ux13-order-terms.spec.ts",
+    "apps/web/tests/ap08-ux14.spec.ts",
+    "apps/web/tests/ap08-ux15.spec.ts",
+    "apps/web/tests/ap08-ux16-studio.spec.ts",
+    "packages/studio/src/sales-order-record.test.ts",
+    "packages/studio/src/sales-offer-workspace.test.ts"
+  ]
+}

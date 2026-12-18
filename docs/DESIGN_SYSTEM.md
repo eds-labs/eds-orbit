@@ -89,6 +89,15 @@ Business tables let members show and hide columns, reorder and resize them, sort
 
 Business partner quick details show General, Addresses and Contacts. More offers the available notes, histories and administrative sections in a grouped selector. The full record uses the same areas in its section rail and retains the selected section when moving between modes. When a source is unavailable, its history is omitted from new selections. If an open history loses access, the source panel reports the change.
 
+The standard full Sales draft editors use one document heading with customer and
+status, compact work tabs, direct Save and Save & close controls, and a disclosure
+for secondary editor actions. Release and booking stay in the native Sales
+workflow. Common conditions are editable above the positions. Address and
+extended-condition overlays keep the grid in place and restore keyboard focus
+when dismissed. The standard grid keeps one server-calculated total summary
+with discount, net, tax and gross in its sticky intake area. Published layouts
+retain their configured components and navigation.
+
 At 760 px and below, the context or section chooser sits above the content and the record surfaces use a single column. Preserve the shell's 44 px touch targets, 16 px mobile form text and bottom navigation clearance. Keep tab scrolling within the tab strip and wide table scrolling within a labeled, keyboard-accessible region when the columns require side-by-side comparison. The table controls, tabs and pane resize interaction are keyboard operable. Keep focus visible and restore it to the originating row or a logical fallback when leaving the full record.
 
 Use [`orbit-ui-ux`](../.agents/skills/orbit-ui-ux/SKILL.md#compose-business-record-workspaces) for implementation and verification details and [`orbit-erp-ui`](../.agents/skills/orbit-erp-ui/SKILL.md) for the Inventory article workspace and ERP domain rules.
