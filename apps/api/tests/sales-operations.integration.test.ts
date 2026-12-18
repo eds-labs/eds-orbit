@@ -13,7 +13,7 @@ import { changePartnerMaster } from "../src/modules/crm/partner-master.ts";
 import { reconcilePaymentNotice } from "../src/modules/finance/payment-notices.ts";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { extractDocument } from "../../../packages/knowledge/src/extract.ts";
-import { beforeAll, afterAll, describe, it, expect } from "vitest";
+import { beforeAll, afterAll, describe, it, expect, vi } from "vitest";
 import {
   authDb,
   scoped,
@@ -43,6 +43,7 @@ import { clientRecords } from "../src/modules/finance/client-records.ts";
 import { updateTask } from "../src/modules/work/tasks.ts";
 import { userActor } from "../src/modules/work/common.ts";
 import { readWorkSettings } from "../src/modules/work/settings.ts";
+import { DomainError } from "../src/shared.ts";
 
 const enabled = !!process.env.TEST_DATABASE_URL;
 describe.skipIf(!enabled)(
@@ -130,6 +131,7 @@ describe.skipIf(!enabled)(
     beforeAll(async () => {
       Object.assign(process.env, {
         ORBIT_WORK: "true",
+        ORBIT_ASSETS: "true",
         ORBIT_FINANCE: "true",
         ORBIT_NOTIFICATIONS: "true",
         ORBIT_MODULES: "true",
@@ -203,7 +205,7 @@ describe.skipIf(!enabled)(
             },
           });
       await run(async (tx, s) => {
-        for (const moduleId of ["finance", "work"])
+        for (const moduleId of ["finance", "work", "assets"])
           await tx.projectModule.create({
             data: {
               workspaceId,
@@ -1669,15 +1671,36 @@ describe.skipIf(!enabled)(
           maintenanceAt: "2026-12-01T09:00:00Z",
         }),
       );
-      const start = Date.now();
+      const registered = (await run((tx, s) =>
+        equipment.equipmentView(tx, s, device.id),
+      )).asOf;
+      if (!registered) throw new Error("Missing equipment registration event");
+      const timeAfter = (previous: Date) =>
+        vi.waitFor(
+          () => {
+            const now = new Date();
+            expect(now.getTime()).toBeGreaterThan(previous.getTime());
+            return now;
+          },
+          { interval: 1 },
+        );
+      const issueAt = await timeAfter(registered.at);
       const issue = {
         externalKey: "issue-laptop",
         expectedVersion: 1,
         kind: "issue",
         holderId: people.employee,
         location: "Office",
-        at: new Date(start).toISOString(),
+        at: issueAt.toISOString(),
       };
+      await expect(
+        run((tx, s) =>
+          equipment.equipmentEvent(tx, s, device.id, {
+            ...issue,
+            at: registered.at.toISOString(),
+          }),
+        ),
+      ).rejects.toMatchObject({ code: "EQUIPMENT_EVENT_INVALID" });
       const issued = await Promise.allSettled([
         run((tx, s) => equipment.equipmentEvent(tx, s, device.id, issue)),
         run((tx, s) =>
@@ -1688,8 +1711,20 @@ describe.skipIf(!enabled)(
           }),
         ),
       ]);
-      expect(issued.filter((x) => x.status === "fulfilled")).toHaveLength(1);
-      const transferAt = new Date().toISOString();
+      expect(
+        issued
+          .map((result) =>
+            result.status === "fulfilled"
+              ? result.status
+              : result.reason instanceof DomainError
+                ? result.reason.code
+                : String(
+                    result.reason?.code ?? result.reason?.name ?? "unknown",
+                  ),
+          )
+          .sort(),
+      ).toEqual(["VERSION_CONFLICT", "fulfilled"]);
+      const transferAt = await timeAfter(issueAt);
       await run((tx, s) =>
         equipment.equipmentEvent(tx, s, device.id, {
           externalKey: "transfer-laptop",
@@ -1697,9 +1732,10 @@ describe.skipIf(!enabled)(
           kind: "transfer",
           holderId: people.manager,
           location: "Workshop",
-          at: transferAt,
+          at: transferAt.toISOString(),
         }),
       );
+      const returnAt = await timeAfter(transferAt);
       await run((tx, s) =>
         equipment.equipmentEvent(tx, s, device.id, {
           externalKey: "return-laptop",
@@ -1707,11 +1743,11 @@ describe.skipIf(!enabled)(
           kind: "return",
           holderId: null,
           location: "Store",
-          at: new Date().toISOString(),
+          at: returnAt.toISOString(),
         }),
       );
       const historical = await run((tx, s) =>
-        equipment.equipmentView(tx, s, device.id, transferAt),
+        equipment.equipmentView(tx, s, device.id, transferAt.toISOString()),
       );
       expect(historical.asOf?.holderId).toBe(people.manager);
       const current = await run((tx, s) =>

@@ -9,6 +9,7 @@ import { webmailRoutes } from "./routes.ts";
 export const webmailContributions: ModuleContributions = {
   available: webmailSwitchedOn,
   unavailableCode: "WEBMAIL_DISABLED",
+  projectDisabledCode: "WEBMAIL_DISABLED",
   routes: webmailRoutes,
   // Only mailboxes explicitly bound to a Work workflow enqueue intake jobs.
   emailInbound: {

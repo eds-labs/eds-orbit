@@ -156,6 +156,7 @@ registerModules();
 
 const ENV = {
   ORBIT_WEBMAIL: "true",
+  ORBIT_MODULES: "true",
   WEBMAIL_ORIGIN: "https://webmail.example.invalid",
   WEBMAIL_BRIDGE_SECRET: "synthetic-bridge-secret",
   EXECUTION_MODE: "live",
@@ -695,6 +696,16 @@ describe.skipIf(!enabled)("webmail module", () => {
       );
       expect(response.statusCode).toBe(404);
       expect(error(response)).toBe("WEBMAIL_DISABLED");
+
+      const nonMember = await call(
+        "viewer",
+        "GET",
+        "/mailboxes",
+        undefined,
+        otherProjectId,
+      );
+      expect(nonMember.statusCode).toBe(404);
+      expect(error(nonMember)).toBe("NOT_FOUND");
     });
 
     it("answers 404 for every route of a switched-off installation", async () => {

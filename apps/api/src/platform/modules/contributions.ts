@@ -350,10 +350,12 @@ export type ModuleContributions = {
    */
   available?: () => boolean;
   /**
-   * The error code a request to the module answers while it is unavailable
-   * (404); MODULE_DISABLED when absent. Support and Finance keep their own.
+   * The HTTP error code when the module is unavailable for the installation.
+   * Defaults to MODULE_DISABLED with status 404.
    */
   unavailableCode?: string;
+  /** Established module HTTP denial code while activation is off in the project. */
+  projectDisabledCode?: string;
   /** Established module HTTP denial code; service/worker enforcement stays canonical. */
   entitlementRequiredCode?: string;
   /**
@@ -1206,6 +1208,10 @@ export function moduleAvailable(id: string) {
 /** The code an unavailable module's requests answer with. */
 export function moduleUnavailableCode(id: string) {
   return registered?.byModule.get(id)?.unavailableCode ?? "MODULE_DISABLED";
+}
+/** HTTP compatibility only. The project still uses the shared activation check. */
+export function moduleProjectDisabledCode(id: string) {
+  return registered?.byModule.get(id)?.projectDisabledCode ?? "MODULE_DISABLED";
 }
 /** HTTP compatibility only; never changes the underlying entitlement decision. */
 export function moduleEntitlementRequiredCode(id: string) {

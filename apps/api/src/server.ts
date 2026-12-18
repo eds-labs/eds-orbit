@@ -53,6 +53,7 @@ import {
   registeredRoutesByOwner,
   moduleAvailable,
   moduleUnavailableCode,
+  moduleProjectDisabledCode,
   moduleEntitlementRequiredCode,
 } from "./platform/modules/contributions.ts";
 import {
@@ -1127,8 +1128,8 @@ export async function buildServer(
   });
 
   // Module routes at their existing paths (WP2.1f).
-  // A disabled module's project routes answer 404 MODULE_DISABLED after the
-  // membership check (WP2.4); public webhooks keep their own checks.
+  // A disabled module's project routes answer 404 after membership is checked
+  // (WP2.4). Public webhooks keep their own checks.
   for (const [owner, routes] of registeredRoutesByOwner())
     await app.register(async (child) => {
       child.addHook("onRoute", route => recordModuleApiRoute(owner, route.method, route.url));
@@ -1162,6 +1163,10 @@ export async function buildServer(
         } catch (error) {
           // Preserve declared legacy HTTP error contracts without weakening the
           // authoritative decision or remapping membership/installation errors.
+          if (error instanceof DomainError && error.code === "MODULE_DISABLED") {
+            const code = moduleProjectDisabledCode(owner);
+            if (code !== error.code) throw new DomainError(code, error.status);
+          }
           if (error instanceof DomainError && error.code === "MODULE_ENTITLEMENT_REQUIRED")
             throw new DomainError(moduleEntitlementRequiredCode(owner), error.status);
           throw error;
