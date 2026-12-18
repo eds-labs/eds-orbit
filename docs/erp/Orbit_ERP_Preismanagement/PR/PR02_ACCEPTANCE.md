@@ -56,3 +56,36 @@ The focused PostgreSQL suites passed 23 Purchasing comparison and source cases, 
 
 - AP02 comparison evidence [1440 px](../../../evidence/ap02/purchase-price-comparison-1440.png) and [390 px](../../../evidence/ap02/purchase-price-comparison-390.png), followed by the PR02 workspace [1440 px English light](../../../evidence/erp-pr02/pr02-receipt-and-manual-costs-1440-en-light.png), [390 px German dark](../../../evidence/erp-pr02/pr02-receipt-and-manual-costs-390-de-dark.png) and [320 px German dark](../../../evidence/erp-pr02/pr02-receipt-and-manual-costs-320-de-dark.png). Chromium in `.runtime/pr02-web/pr02-chromium.log` · WebKit in `.runtime/pr02-web/pr02-webkit.log`
 - Studio registers the cost panel within the existing article sourcing component for the full view and covers the read-only Quick view. Authoritative manual confirmation stays inside the Purchasing panel and requires its server policy. Pricing provenance and order action controls remain in the native feature.
+
+## Repository gate and disposition
+
+The application source was verified on `9d8f5904`. Tests used Node 24.18 and pnpm 11.19 with the repository's Docker PostgreSQL 17/pgvector and Redis 7.4 services. The three full Vitest shards used separate databases and Redis namespaces. The browser, upgrade and focused tests used their own synthetic fixtures.
+
+| Complete Vitest run | Files | Passed in original run | Skipped | Failed | Original exit |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1/3 | 328 | 3,839 | 11 | 2 | 1 |
+| 2/3 | 327 | 3,278 | 27 | 1 | 1 |
+| 3/3 | 327 | 2,895 | 2 | 0 | 0 |
+| Total | 982 | 10,012 | 40 | 3 | |
+
+Each original failure matched a passing isolated rerun with the original assertions and time limits. Assignment Creatives hit its 30-second limit and a cleanup write conflict for the same case. The MCP busy-project budget check measured 1,016 ms against its 1,000 ms bound. Daily Social Automation hit its 30-second case limit. The complete Assignment Creatives and MCP suites reran with 65 passes. The exact Daily Social case passed in a targeted 14.90-second run. Matching reports confirm **10,015 distinct passing tests**, 40 skips and zero outstanding failures. Raw reports are in `.runtime/pr02/shard{1,2,3}.log` and the corresponding JSON files. Revalidation reports are in `.runtime/pr02/timing-revalidation.log`, `.runtime/pr02/timing-daily-revalidation.log` and `.runtime/pr02/test-coverage.log`.
+
+- The regular Chromium suite passed 119 enabled cases with 410 opt-in cases skipped. Business sidebar acceptance passed 17 cases. The native AP02 browser run passed 15 distinct cases across the original log and the paced supplier and receipt reruns. Initial AP02 attempts hit fixture rate limits and an assertion that counted native scrollbars in the requested viewport width. The repeat kept the regular limits and verified overflow against the actual content width. The final focused PR02 Chromium and WebKit cases passed, including focus after manual-cost confirmation. The Studio registry and coverage checks passed nine cases. See `.runtime/pr02/standard-browser.log`, `.runtime/pr02/sidebar.log` and the focused logs under `.runtime/pr02-web/`.
+- Lint, TypeScript, the final production build, fresh OpenAPI/client generation, Compose and the CP07 migration profile passed. The Python framework suite passed 26 tests. Full framework and ERP catalog validation passed with 621 requirements and status entries. The secret pattern scan, dependency inventory and high-severity dependency audit gate also passed. Logs and exit codes are in `.runtime/pr02/`.
+- The package's acceptance screenshots are versioned in `docs/evidence/erp-pr02/`. Ignored runtime evidence paths are listed as paths so the reports also validate in fresh checkouts.
+
+```sh
+CI=true node --env-file="$PR02_TEST_ENV" node_modules/vitest/vitest.mjs run \
+  --shard="$VITEST_SHARD" --reporter=default --reporter=json --outputFile.json="$SHARD_REPORT"
+pnpm lint && pnpm typecheck && pnpm build
+pnpm test:coolify-compose && pnpm test:migration-profile
+ORBIT_ADMINISTRATION=true ORBIT_ACCOUNT=true pnpm test:e2e
+E2E_STUDIO_PRODUCTION=1 pnpm test:e2e:sidebar
+E2E_AP02=1 E2E_PR02_PURCHASING=1 pnpm test:e2e apps/web/tests/pr02-purchasing-costs.spec.ts
+```
+
+The local shard profiles in `.runtime/pr02/shard{1,2,3}.env` provide each shard with its own `TEST_*` database URLs and Redis database. Use an independent test configuration per shard because the repository setup gives `.runtime/test.env` precedence over those URLs. For the focused PR02 spec, rerun with `PLAYWRIGHT_BROWSER=webkit` and the same isolated AP02 browser fixture. The upgrade probe uses `scripts/check-pr01-pricing-upgrade.ts` with `PRICING_UPGRADE_INCLUDE_RECEIPT=1` and `PRICING_UPGRADE_MIGRATIONS=202612180002_purchasing_manual_cost_basis,202612180003_purchasing_price_publication_evidence`. Run seed against PR01, apply the PR02 migrations, then verify both applications against the same snapshot.
+
+**Local package status** `READY_FOR_NEXT_PR` on `codex/orbit-erp-pr02`.
+
+**Integration and production status** Local acceptance only. Merge and production rollout remain subject to separate authorization.
