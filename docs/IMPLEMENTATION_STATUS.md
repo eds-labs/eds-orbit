@@ -33,6 +33,15 @@ retains scoped favorites and authorized routes, and native record contexts
 remain available within their views. See the [implementation and browser
 scenario](erp/requirements/navigation-dashboard-favorites.md#single-erp-sidebar-2026-12-18).
 
+## ERP PR03 Central Sales price resolution (local)
+
+Native Sales quotes, offers and order drafts share the authoritative price
+decision. Explicitly released price-list formulas, discount groups and matrix
+rules add to the existing price order. A reviewed price stays attached to its
+document revision as it moves through fulfillment and invoicing.
+[PR03 acceptance](erp/Orbit_ERP_Preismanagement/PR/PR03_ACCEPTANCE.md) records
+the release, migration, tax and access contracts and the local verification.
+
 ## ERP PR02 Purchasing prices and cost basis (local)
 
 Native Purchasing sources and price editions share exact supplier price

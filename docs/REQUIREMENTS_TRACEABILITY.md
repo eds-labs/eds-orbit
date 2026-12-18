@@ -1,5 +1,17 @@
 # Requirements traceability
 
+## ERP PR03 Central Sales price resolution (local)
+
+| Requirement | Implementation and evidence |
+| --- | --- |
+| PRE-009–012, KUN-033, KUN-035 | Existing priority and exact tier behavior extend to explicitly published, versioned list derivations. Direct target prices and exclusive assignments retain their existing policy. |
+| PRE-013–014, KUN-034 | Dated campaigns and matrix conditions share the native priority order. Explicit zero and optional quantity stacking retain one eligible rule per layer. |
+| PRE-015, PRE-016, PRE-018 | Currency and authorized Commerce channel are independent selectors. Sales previews expose a physical reference-unit amount when the required conversion exists. Commerce channel authority is covered by a scoped synthetic integration fixture. |
+| PRE-017, PRE-023 | Publication pins exact revisions and is independently audited. Quote review and native offer and order draft writes share the same transaction-time check and preserve saved values through delivery and invoice. |
+
+The [PR03 acceptance record](erp/Orbit_ERP_Preismanagement/PR/PR03_ACCEPTANCE.md)
+links the pricing decision table, the scoped APIs and the upgrade and regression evidence.
+
 ## ERP PR02 Purchasing prices and cost basis (local)
 
 | Requirement | Implementation and evidence |
