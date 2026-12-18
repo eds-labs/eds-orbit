@@ -4,6 +4,8 @@ import { useSalesWork } from "./work-tabs";
 import { DocumentHeader } from "./document-header";
 import { orderHeaderPlan, orderProgress, orderBlockers } from "./order-header";
 import { OrderNet, OrderIndicator } from "./order-indicators";
+import { OrderDispatchNote, OrderRecordSummary } from "./order-record-summary";
+import styles from "./order-record-summary.module.css";
 import { deliveryBillingState } from "./billing-header";
 import { deliveryRecordHref } from "./delivery-record";
 import {
@@ -54,6 +56,8 @@ import {
 import { StudioLayoutRuntime } from "@/platform/studio/layout-runtime";
 import { StudioProfilePicker } from "@/platform/studio/profile-runtime";
 import { AppLink } from "@/platform/ui/app-link";
+import { formatExactMoney } from "@/platform/ui/money";
+import { parseAmount } from "../../../../../packages/money/src/index";
 import { CustomerSalesDocumentLink } from "@/platform/ui/partner-sales-navigation";
 import { CustomerReplacementList } from "@/platform/ui/customer-replacement-list";
 import { EarlyPaymentDiscountFields } from "@/platform/ui/early-payment-discount";
@@ -63,6 +67,7 @@ import {
   useSalesSettlementFinanceRead,
 } from "@/platform/ui/sales-invoice-settlement";
 import type { SalesRecord } from "../../../../../packages/schemas/src/sales-record";
+import { compareSalesQuantities } from "../../../../../packages/module-contracts/src/sales-quantities";
 import {
   salesOrderFulfillmentPlacement,
   hasSalesOrderAdvancePlacement,
@@ -240,6 +245,8 @@ type OrderRecordProps = {
   onUpdated?: () => void;
   onEditQuick?: () => void;
   openFull?: ReactNode;
+  renderDraft?: (record: SalesRecord) => ReactNode;
+  showRead?: boolean;
 };
 type OrderDocument = NonNullable<SalesRecord["relatedDocuments"]>[number];
 type DocumentReference = Omit<OrderDocument, "kind"> & {
@@ -295,6 +302,8 @@ function LoadedOrderRecord({
   returnTo,
   financeRead,
   onUpdated,
+  renderDraft,
+  showRead = true,
   ...actions
 }: OrderRecordProps & { financeRead: boolean }) {
   const { project, locale } = useWorkspace();
@@ -317,6 +326,11 @@ function LoadedOrderRecord({
     return <Loading label={copy[locale].loading} />;
   if (result.data?.kind !== "order" || result.data.id !== id)
     return <Alert>{copy[locale].unavailable}</Alert>;
+
+  const draftEditor =
+    result.data.state === "draft" ? renderDraft?.(result.data) : null;
+  if (draftEditor) return draftEditor;
+  if (!showRead) return null;
 
   return (
     <OrderDocumentFlowProvider record={result.data}>
@@ -504,6 +518,7 @@ function OrderLayout({
     record.draftAddress ||
     record.documentAddresses?.billing ||
     record.documentAddresses?.shipping ||
+    record.contentLanguage ||
     deliveryFields.some(([key]) => record.deliveryDetails?.[key]) ||
     paymentMethod ||
     paymentTerm ||
@@ -539,6 +554,7 @@ function OrderLayout({
       canReadComponent: (component) => {
         switch (component.id) {
           case salesOrderStudioComponentIds.overview:
+          case salesOrderStudioComponentIds.workspaceSummary:
             return hasTerms;
           case salesOrderStudioComponentIds.positions:
             return true;
@@ -862,6 +878,15 @@ function OrderLayout({
                 )}
               </div>
             );
+          case salesOrderStudioComponentIds.workspaceSummary:
+            return (
+              <OrderRecordSummary
+                record={record}
+                paymentMethod={paymentMethod}
+                paymentTerm={paymentTerm}
+                L={L}
+              />
+            );
           case salesOrderStudioComponentIds.positions:
             return (
               <OrderPositions
@@ -1009,6 +1034,9 @@ function OrderLayout({
           ? null
           : billing,
   });
+  const canAmend =
+    write && !directSale && !noChargeReplacement &&
+    record.orderChangeAvailable === true && record.orderVersion !== undefined;
   const quickPrimary =
     plan.primary ??
     (onEditQuick && write && record.state === "draft" ? "edit" : null);
@@ -1056,7 +1084,7 @@ function OrderLayout({
         onChange={onUpdated ?? (() => undefined)}
       />
     ),
-    revision: !directSale && !noChargeReplacement && (
+    revision: canAmend && (
       <OrderRevisionActions
         record={record}
         canWrite={write}
@@ -1271,6 +1299,47 @@ function OrderLayout({
       value: fields[salesOrderStudioFieldIds.netValue],
     },
   ];
+  if (detail && record.orderTotals) {
+    const { tax, gross, currency } = record.orderTotals;
+    facts.push(
+      {
+        label: L("Steuerbetrag", "Tax amount"),
+        value: formatExactMoney(parseAmount(tax, 6).toString(), currency, locale),
+      },
+      {
+        label: L("Bruttowert", "Gross value"),
+        value: formatExactMoney(parseAmount(gross, 6).toString(), currency, locale),
+      },
+    );
+  }
+  const canceled =
+    record.state === "closed" &&
+    record.lines.length > 0 &&
+    record.lines.every(
+      ({ canceled, quantity }) =>
+        canceled !== undefined && compareSalesQuantities(canceled, quantity) === 0,
+    );
+  if (detail && (releasedOrder || !write)) {
+    const status = !write
+      ? L("Schreibrecht im Verkauf erforderlich", "Sales write access required")
+      : canceled
+        ? L("Storniert · Belegwerte gesperrt", "Cancelled · document values locked")
+        : record.state === "closed"
+          ? L("Geschlossen · Belegwerte gesperrt", "Closed · document values locked")
+          : canAmend
+            ? L(
+                "Freigegeben · offene Positionen über Auftragsänderung bearbeiten",
+                "Released · eligible changes via Amend order",
+              )
+            : L(
+                "Freigegeben · Belegwerte gesperrt",
+                "Released · document values locked",
+              );
+    facts.push({
+      label: L("Bearbeitungsstatus", "Editing status"),
+      value: <span data-testid="sales-order-editing-status">{status}</span>,
+    });
+  }
   if (releasedOrder && goodsFulfillment && (pending || delivered)) {
     facts.push({
       label: L("Lieferung", "Delivery"),
@@ -1341,7 +1410,13 @@ function OrderLayout({
         customer={record.customerName}
         badges={
           <>
-            {record.state && <Badge>{labels.states[record.state]}</Badge>}
+            {record.state && (
+              <Badge>
+                {canceled
+                  ? L("Storniert", "Cancelled")
+                  : labels.states[record.state]}
+              </Badge>
+            )}
             {directSale && <Badge>{L("Direktverkauf", "Direct sale")}</Badge>}
             {noChargeReplacement && (
               <Badge>{L("Kostenfreier Ersatz", "No-charge replacement")}</Badge>
@@ -1354,6 +1429,7 @@ function OrderLayout({
         openRecord={
           <>
             {onEditQuick && secondary("edit")}
+            {detail && actions.revision}
             {openFull}
           </>
         }
@@ -1366,7 +1442,7 @@ function OrderLayout({
             content: (
               <>
                 {!onEditQuick && secondary("edit")}
-                {actions.revision}
+                {!detail && actions.revision}
                 {actions.process}
               </>
             ),
@@ -1417,7 +1493,15 @@ function OrderLayout({
           {runtime}
         </RecordWorkspace>
       ) : (
-        runtime
+        <>
+          {record.deliveryDetails?.dispatchInstructions && (
+            <OrderDispatchNote
+              value={record.deliveryDetails.dispatchInstructions}
+              L={L}
+            />
+          )}
+          {runtime}
+        </>
       )}
       {documentFlowSections
         .filter(
@@ -1524,7 +1608,7 @@ function OrderPositions({
   if (!lines.length) return <Empty title={labels.emptyPositions} />;
   return (
     <div
-      className="table-wrap max-w-full"
+      className={`table-wrap max-w-full ${styles.positions}`}
       role="region"
       aria-label={labels.positions}
       tabIndex={0}

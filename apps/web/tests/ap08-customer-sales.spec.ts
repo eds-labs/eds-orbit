@@ -1,3 +1,4 @@
+import { expectSalesCustomer } from "./ap08-search-helpers";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import type {
@@ -459,16 +460,18 @@ test("finds an order during a customer call and returns from the invoice to the 
     .press("Enter");
   const draft = page.getByTestId("sales-order-draft");
   await expect(draft).toBeVisible();
-  await expect(
+  await expectSalesCustomer(
     draft.getByRole("combobox", { name: "Customer", exact: true }),
-  ).toHaveValue(customerId);
+    customerId,
+  );
   await openCustomer(page, true);
   await page
     .getByRole("link", { name: "Create offer", exact: true })
     .press("Enter");
-  await expect(
+  await expectSalesCustomer(
     page.getByRole("combobox", { name: "Customer", exact: true }),
-  ).toHaveValue(`customer:${customerId}`);
+    customerId,
+  );
 });
 
 test("enforces independent Sales, Finance and CRM rights in the customer record", async ({

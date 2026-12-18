@@ -1,3 +1,7 @@
+import {
+  chooseSalesCustomerByName,
+  chooseSalesStockPosition,
+} from "./ap08-search-helpers";
 import { existsSync, readFileSync } from "node:fs";
 import type { BomView } from "../../../packages/schemas/src/inventory-bundles.ts";
 import type { RelationView } from "../../../packages/schemas/src/inventory-relations.ts";
@@ -163,9 +167,10 @@ test("explicitly adds a related set once and reviews replacement values before r
   await page.goto(`/p/${projectId}/sales?erpView=sales-operations`);
   await page.getByText("Create offer", { exact: true }).click();
   const form = page.getByRole("form", { name: "offer", exact: true });
-  await form
-    .getByRole("combobox", { name: "Customer", exact: true })
-    .selectOption({ label: names.customer });
+  await chooseSalesCustomerByName(
+    form.getByRole("combobox", { name: "Customer", exact: true }),
+    names.customer,
+  );
   await form.getByLabel("Recipient name", { exact: true }).fill(names.customer);
   await form
     .getByLabel("Billing address", { exact: true })
@@ -175,11 +180,7 @@ test("explicitly adds a related set once and reviews replacement values before r
     .getByRole("combobox", { name: "Document language", exact: true })
     .selectOption("en");
   const original = form.getByRole("group", { name: "Line 1", exact: true });
-  await original
-    .getByRole("combobox", { name: "Item or service", exact: true })
-    .selectOption({
-      label: `RELATED-SOURCE-${suffix} · ${names.source} · ${warehouse}`,
-    });
+  await chooseSalesStockPosition(original, source.positions[0]!.id);
   await openPositionDetails(original);
   await expect(
     original.getByLabel("Item name on document", { exact: true }),

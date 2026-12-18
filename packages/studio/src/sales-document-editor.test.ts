@@ -12,6 +12,7 @@ import {
 } from "./sales-offer-editor.ts";
 import {
   canUseSalesOrderDraftStudioLayout,
+  salesOrderDetailStandardLayout,
   salesOrderDetailStudioView,
   salesOrderDraftLineEditorId,
   salesOrderDraftStandardLayout,
@@ -98,8 +99,33 @@ describe("AP08.05 Sales document editor Studio registry", () => {
     expect(canUseSalesOfferDraftStudioLayout(lines)).toBe(true);
   });
 
+  it("places native customer, address, positions and totals together in both full draft modes", () => {
+    for (const locale of ["de", "en"] as const) {
+      const layout = salesOrderDraftStandardLayout(locale);
+      const placements = [...walkStudioNodes(layout.nodes)];
+      expect(layout.layoutType).toBe("form");
+      expect(
+        placements.every(({ node }) => !["navItem", "tab"].includes(node.kind)),
+      ).toBe(true);
+      expect(
+        validateStudioLayout(salesOrderDetailStudioView, layout, "publish").ok,
+      ).toBe(true);
+      expect(canUseSalesOrderDraftStudioLayout(layout, "create")).toBe(true);
+      expect(canUseSalesOrderDraftStudioLayout(layout, "edit")).toBe(true);
+      const quick = [
+        ...walkStudioNodes(salesOrderQuickDraftStandardLayout(locale).nodes),
+      ];
+      expect(
+        quick.some(
+          ({ node }) =>
+            node.kind === "tab" && node.id === "positions" && node.isDefault,
+        ),
+      ).toBe(true);
+    }
+  });
+
   it("keeps an AP08.04 order layout without totals valid for create, edit and the read view", () => {
-    const priorOrder = salesOrderDraftStandardLayout("en");
+    const priorOrder = salesOrderDetailStandardLayout("en");
     const positions = [...walkStudioNodes(priorOrder.nodes)].find(
       ({ node }) => node.id === "positions",
     )?.node;

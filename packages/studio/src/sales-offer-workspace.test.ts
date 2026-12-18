@@ -220,3 +220,33 @@ describe("AP08.08 Studio Offers workspace", () => {
       );
   });
 });
+
+describe("AP08-UX.15 shared offer editing in Studio", () => {
+  it.each(presentations)("retains stable edit placements in $view.key", ({ view, edit, editModes }) => {
+    const coverage = JSON.parse(readFileSync(
+      new URL("../../../docs/erp/requirements/orbit-erp-ap08-ux/studio-ap08-ux.15-coverage.json", import.meta.url),
+      "utf8",
+    ));
+    const listed = coverage.views.find(({ viewKey }: { viewKey: string }) => viewKey === view.key);
+    expect(listed.components).toContain(salesOfferLineEditorId);
+    expect(listed.fields).toContain(salesOfferStudioFieldIds.validThrough);
+    expect(view.complexComponents.find(({ id }) => id === salesOfferLineEditorId))
+      .toMatchObject({
+        modes: editModes,
+        permission: "sales.write",
+        state: "shared",
+        dataNeeds: ["sales.offer.draft.lines"],
+      });
+    const layout = edit("en");
+    const placement = [...walkStudioNodes(layout.nodes)].find(({ node }) =>
+      node.kind === "registered" && node.componentId === salesOfferLineEditorId,
+    );
+    expect(placement?.node.id).toBe("panel-offer-lines");
+    expect(validateStudioLayout(view, layout, "publish").ok).toBe(true);
+    expect(canUseSalesOfferDraftStudioLayout(layout)).toBe(true);
+    expect(coverage.exceptions).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: "offerDraftSave", status: "protected" }),
+      expect.objectContaining({ id: "offerLifecycle", status: "protected" }),
+    ]));
+  });
+});

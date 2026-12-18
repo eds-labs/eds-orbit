@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08-UX.15",
+  "module": "sales",
+  "flags": ["ORBIT_STUDIO_SALES_WORKSPACES", "ORBIT_STUDIO_PROFILES"],
+  "runtime": { "read": "sales.read", "write": "sales.write", "preview": "synthetic" },
+  "views": [
+    {
+      "viewKey": "sales.offer.list",
+      "tableId": "sales.offers",
+      "modes": ["view"],
+      "standard": "The existing reference column opens the scoped full offer from the list. Selection still opens Quick. The current native revision and write permission decide whether full opening enters the editor."
+    },
+    {
+      "viewKey": "sales.offer.detail",
+      "modes": ["create", "edit", "view"],
+      "fields": ["sales.offer.validThrough"],
+      "components": ["sales.offer.line-editor", "sales.offer.totals", "sales.offer.overview", "sales.offer.positions", "sales.offer.revisions"],
+      "standard": "The existing line-editor placement provides shared intake and keyboard entry. Viewing opens a stored revision and its native actions."
+    },
+    {
+      "viewKey": "sales.offer.quick",
+      "modes": ["edit", "view"],
+      "fields": ["sales.offer.validThrough"],
+      "components": ["sales.offer.line-editor", "sales.offer.totals", "sales.offer.overview", "sales.offer.positions", "sales.offer.revisions"],
+      "standard": "The position-first draft uses the same component, draft state and guarded native save as the full editor."
+    }
+  ],
+  "exceptions": [
+    {
+      "id": "offerDraftSave",
+      "status": "protected",
+      "reason": "Save, Save and close, Cancel, and draft review remain under native validation and navigation. The offer write API creates a successor revision with the same reference."
+    },
+    {
+      "id": "offerLifecycle",
+      "status": "protected",
+      "reason": "Revision, release, rejection, acceptance and order conversion retain authorization and verification in the owning Sales domain."
+    },
+    {
+      "id": "oldReadOrDraftPublication",
+      "status": "native",
+      "reason": "Published placements and personal layouts are preserved. A publication without the relevant read content or editable line component uses the native standard for that mode."
+    }
+  ],
+  "evidence": [
+    "packages/studio/src/sales-offer-workspace.test.ts",
+    "apps/web/tests/ap08-ux15.spec.ts",
+    "apps/web/tests/ap08-offer-lifecycle.spec.ts",
+    "apps/api/tests/sales-offer-lifecycle.integration.test.ts"
+  ]
+}

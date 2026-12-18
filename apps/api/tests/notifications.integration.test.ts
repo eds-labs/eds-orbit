@@ -177,11 +177,18 @@ describe.skipIf(!enabled)("member notifications", () => {
     // The viewer mutes the kind in-app and wants it by e-mail instead.
     const prefs = await call("viewer", "GET", "/notification-preferences");
     expect(prefs.json().kinds).toEqual([
-      // The platform's own kind (agent platform, ADR 0021) comes first.
+      // Agent platform notices come first.
       {
         kind: "agent_work_failed",
         moduleId: "platform",
         label: { en: "Agent run failed", de: "Agenten-Ausführung fehlgeschlagen" },
+        inApp: true,
+        email: false,
+      },
+      {
+        kind: "agent_schedule_status",
+        moduleId: "platform",
+        label: { en: "Agent schedule status", de: "Status geplanter Agentenläufe" },
         inApp: true,
         email: false,
       },
@@ -354,8 +361,13 @@ describe.skipIf(!enabled)("member notifications", () => {
 
   it("e-mails a title with a line break as one subject line instead of failing", async () => {
     process.env.ORBIT_EMAIL = "true";
-    // The viewer chose e-mail in the test above; a title from user input
-    // with a line break must not make the module's whole action fail.
+    expect(
+      (
+        await call("viewer", "PUT", "/notification-preferences", {
+          kinds: { task_assigned: { inApp: false, email: true } },
+        })
+      ).statusCode,
+    ).toBe(200);
     expect(await notify([ids.viewer], "Fix the\r\nlogin page")).toEqual({
       inApp: 0,
       email: 1,

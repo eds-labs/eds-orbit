@@ -20,6 +20,8 @@ export function ActionForm({
   onSubmit,
   children,
   renderSubmit,
+  submitDisabled,
+  submitKeyShortcuts,
 }: {
   title: string;
   fields: ActionField[];
@@ -28,14 +30,21 @@ export function ActionForm({
     data: FormData,
     requestKey: string,
     requestedAt: string,
+    submitter: HTMLElement | null,
   ) => Promise<void>;
   children?: ReactNode;
   renderSubmit?: (submit: ReactNode) => ReactNode;
+  submitDisabled?: boolean;
+  submitKeyShortcuts?: string;
 }) {
   const [pending, setPending] = useState(false),
     [error, setError] = useState("");
   const submitButton = (
-    <Button type="submit" disabled={pending}>
+    <Button
+      type="submit"
+      disabled={pending || submitDisabled}
+      aria-keyshortcuts={submitKeyShortcuts}
+    >
       {submit}
     </Button>
   );
@@ -51,6 +60,7 @@ export function ActionForm({
       onSubmit={(e) => {
         e.preventDefault();
         if (pending) return;
+        const submitter = (e.nativeEvent as SubmitEvent).submitter;
         const data = new FormData(e.currentTarget);
         requestKey.current ??= {
           key: crypto.randomUUID(),
@@ -60,7 +70,12 @@ export function ActionForm({
         setError("");
         void Promise.resolve()
           .then(() =>
-            onSubmit(data, requestKey.current!.key, requestKey.current!.at),
+            onSubmit(
+              data,
+              requestKey.current!.key,
+              requestKey.current!.at,
+              submitter,
+            ),
           )
           .then(() => {
             requestKey.current = null;

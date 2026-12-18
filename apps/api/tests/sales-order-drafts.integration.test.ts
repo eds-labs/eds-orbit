@@ -326,6 +326,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         revision: 1,
         draftAddress: created.address,
         currency: created.currency,
+        orderTotals: { currency: "EUR", net: "90.00", tax: "17.10", gross: "107.10" },
         lines: [{ ...created.lines[0], position: 1 }],
       });
       expect(record.json()).not.toHaveProperty("source");
@@ -776,6 +777,55 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       });
       expect(noOp.statusCode, noOp.body).toBe(200);
       expect(noOp.json()).toEqual(success);
+    });
+
+    it("keeps empty defaults scoped and resolves same-as-billing from the saved draft", async () => {
+      const defaultsPath = (id: string) => `${draftPath}/customer-defaults/${id}`;
+      const empty = await request("GET", defaultsPath(primaryCustomer));
+      expect(empty.statusCode, empty.body).toBe(200);
+      expect(empty.json()).toEqual({ terms: { contentLanguage: expect.any(String) } });
+      const foreign = await request("GET", defaultsPath(siblingCustomer));
+      expect(foreign.statusCode).toBe(404);
+      expect(foreign.json()).toMatchObject({ error: { code: "NOT_FOUND" } });
+
+      const created = await create({ ...draft(), terms: { shippingAddress: "billing" } });
+      const address = { ...created.address, city: "Potsdam" };
+      const changed = await request("PATCH", `${draftPath}/${created.id}`, {
+        expectedVersion: created.version, address,
+      });
+      expect(changed.statusCode, changed.body).toBe(200);
+      expect(changed.json()).toMatchObject({ address, terms: { shippingAddress: "billing" } });
+      const path = `/finance/sales/records/order/${created.id}`;
+      const updated = await request("GET", path);
+      expect(updated.statusCode, updated.body).toBe(200);
+      expect(updated.json()).toMatchObject({ documentAddresses: { billing: address, shipping: address } });
+      const customer = await scoped(workspaceId, projectId, async (tx) => {
+        const tenant = { workspaceId, projectId };
+        const partner = await tx.financeCounterparty.create({ data: {
+          ...tenant, id: randomUUID(), name: "Different synthetic customer",
+          normalizedName: "different synthetic customer", roles: ["customer"],
+        } });
+        return tx.salesCustomerProfile.create({ data: {
+          ...tenant, id: randomUUID(), partnerId: partner.id, number: 9132,
+        } });
+      });
+      const switched = await request("PATCH", `${draftPath}/${created.id}`, {
+        expectedVersion: changed.json().version, customerId: customer.id,
+      });
+      expect(switched.statusCode, switched.body).toBe(200);
+      expect(switched.json()).toMatchObject({
+        customerId: customer.id, address, terms: { shippingAddress: "billing" },
+      });
+      const cleared = await request("PATCH", `${draftPath}/${created.id}`, {
+        expectedVersion: switched.json().version,
+        terms: { shippingAddress: null, contentLanguage: null },
+      });
+      expect(cleared.statusCode, cleared.body).toBe(200);
+      expect(cleared.json()).toMatchObject({ terms: { shippingAddress: null } });
+      const shown = await request("GET", path);
+      expect(shown.statusCode, shown.body).toBe(200);
+      expect(shown.json().documentAddresses).toMatchObject({ billing: address });
+      expect(shown.json().documentAddresses).not.toHaveProperty("shipping");
     });
 
     it("enforces draft shape and same-project partner binding under the app database role", async () => {

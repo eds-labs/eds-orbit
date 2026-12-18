@@ -1,3 +1,11 @@
+import {
+  revealDraftBillingAddress,
+  revealDraftPositions,
+} from "./ap08-order-workspace-helpers";
+import {
+  chooseSalesCustomer,
+  expectSalesCustomer,
+} from "./ap08-search-helpers";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import type { SalesOrderDraftView } from "../../../packages/schemas/src/sales-order-draft";
@@ -6,7 +14,6 @@ import {
   salesOrderDraftStandardLayout,
   salesOrderDraftStudioFieldIds,
 } from "../../../packages/studio/src/sales-order-record";
-import { revealDocumentActions } from "./ap08-header-helpers";
 import { openPositionDetails, positionLine } from "./ap08-position-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
@@ -37,12 +44,6 @@ function editor(page: Page) {
   return page.getByTestId("sales-order-draft");
 }
 
-function lineSection(page: Page) {
-  return page
-    .getByRole("navigation", { name: "Layout sections" })
-    .getByRole("button", { name: "Line items", exact: true });
-}
-
 function rail(page: Page) {
   return page.getByRole("navigation", { name: "Layout sections" });
 }
@@ -55,12 +56,14 @@ async function newDraft(page: Page) {
 
 async function fillHeader(page: Page) {
   const form = editor(page);
-  await form
-    .getByRole("combobox", { name: "Customer", exact: true })
-    .selectOption(fixture().draftCustomer.id);
+  await chooseSalesCustomer(
+    form.getByRole("combobox", { name: "Customer", exact: true }),
+    fixture().draftCustomer.id,
+  );
   await form
     .getByRole("combobox", { name: "Currency", exact: true })
     .selectOption("CHF");
+  await revealDraftBillingAddress(form);
   await form
     .getByLabel("Street", { exact: true })
     .fill("Synthetic Commerce Lane");
@@ -154,7 +157,7 @@ test("creates, closes and reopens a direct order draft and keeps concurrent edit
     exact: true,
   });
   await promisedDate.fill(promisedDeliveryOn);
-  await lineSection(page).click();
+  await revealDraftPositions(page);
   const description = "AP08 drafting service " + randomUUID().slice(0, 8);
   await fillLine(page, description);
   if (mode === "studio")
@@ -195,9 +198,8 @@ test("creates, closes and reopens a direct order draft and keeps concurrent edit
     ],
   });
   expect(created).not.toHaveProperty("offerId");
-  const detail = page.getByTestId("sales-order-detail");
   await expect(
-    detail.getByRole("heading", { name: created.reference, exact: true }),
+    editor(page).getByRole("heading", { name: created.reference, exact: true }),
   ).toBeVisible();
   expect(
     await read(page, `${api}/finance/sales/records/order/${created.id}`),
@@ -232,13 +234,12 @@ test("creates, closes and reopens a direct order draft and keeps concurrent edit
     quick.getByRole("tab", { name: "Documents", exact: true }),
   ).toHaveCount(0);
   await page.getByRole("link", { name: "Open order", exact: true }).click();
-  await revealDocumentActions(detail);
-  await detail.getByRole("link", { name: "Edit draft", exact: true }).click();
-
   const form = editor(page);
-  await expect(
+  await expectSalesCustomer(
     form.getByRole("combobox", { name: "Customer", exact: true }),
-  ).toHaveValue(draftCustomer.id);
+    draftCustomer.id,
+  );
+  await revealDraftBillingAddress(form);
   await expect(form.getByLabel("Street", { exact: true })).toHaveValue(
     created.address.street,
   );
@@ -246,7 +247,7 @@ test("creates, closes and reopens a direct order draft and keeps concurrent edit
     form.getByRole("combobox", { name: "Currency", exact: true }),
   ).toHaveValue("CHF");
   await expect(promisedDate).toHaveValue(promisedDeliveryOn);
-  await lineSection(page).click();
+  await revealDraftPositions(page);
   await expect(form.getByLabel("Net unit price", { exact: true })).toHaveValue(
     "92.50",
   );
@@ -346,7 +347,7 @@ test("rejects a revoked editor's write and preserves the old offered-order recor
     await signIn(user, credentials);
     await user.goto(`${root}/record?kind=order&id=${initial.id}&mode=edit`);
     await expect(editor(user)).toBeVisible();
-    await lineSection(user).click();
+    await revealDraftPositions(user);
     await editor(user)
       .getByLabel("Description", { exact: true })
       .fill("Keep this local edit");
@@ -377,7 +378,9 @@ test("rejects a revoked editor's write and preserves the old offered-order recor
       `${root}/record?kind=order&id=${initial.id}`,
     ]) {
       await viewer.goto(path);
-      await expect(viewer.getByText("No access", { exact: true })).toBeVisible();
+      await expect(
+        viewer.getByText("No access", { exact: true }),
+      ).toBeVisible();
       await expect(viewer.getByTestId("sales-document-header")).toHaveCount(0);
       await expect(viewer.getByTestId("sales-orders-table")).toHaveCount(0);
       await expect(viewer.getByText(initial.reference)).toHaveCount(0);
@@ -506,6 +509,7 @@ test("uses a compatible published Studio edit layout and restores required contr
       expectedRevision: starter.revision,
     },
   );
+  await revealDraftBillingAddress(editor(page));
   const street = editor(page).getByLabel("Street", { exact: true });
   await street.fill("Keep during profile choice");
   await page
@@ -556,7 +560,7 @@ test("keeps the native draft controls usable at 320 and 390 pixels", async ({
     await page.setViewportSize({ width, height: 844 });
     await newDraft(page);
     await fillHeader(page);
-    await rail(page).getByRole("combobox").selectOption("positions");
+    await revealDraftPositions(page);
     await fillLine(page, "Synthetic mobile service");
     await expect(
       editor(page).getByRole("button", { name: "Save draft", exact: true }),

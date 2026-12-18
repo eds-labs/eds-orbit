@@ -117,6 +117,7 @@ describe("business navigation projection", () => {
       "Marketingsteuerung",
       "Social Media",
       "Werbung",
+      "Analytics",
       "Website-Inhalte",
       "SEO",
     ]);
@@ -128,6 +129,7 @@ describe("business navigation projection", () => {
       "ERP-Dashboard",
       "Kunden & Lieferanten",
       "Vertrieb",
+      "Preise",
       "Artikel & Lager",
       "Hersteller",
       "Marken",
@@ -192,6 +194,7 @@ describe("business navigation projection", () => {
         .sort(),
     ).toEqual([
       "ads",
+      "analytics",
       "cms",
       "issues",
       "knowledge",
@@ -238,6 +241,7 @@ describe("business navigation projection", () => {
       "marketing",
       "social",
       "ads",
+      "analytics",
       "cms",
       "seo",
       "finance",

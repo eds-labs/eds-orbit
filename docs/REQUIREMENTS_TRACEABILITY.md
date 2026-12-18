@@ -1,5 +1,53 @@
 # Requirements traceability
 
+## AP08-UX.16 Sales workflow acceptance (local)
+
+| Requirement | Implementation and verification |
+| --- | --- |
+| SAL-001, SAL-002, UX-003, UX-005 and UX-007 | Browser checks for article and customer intake, 20/50 positions, direct opening of writable orders and restoration of list context in the tested workflow. The same synthetic data is used for the interaction and viewport comparison. |
+| SAL-003–006, SAL-008–010, SAL-014, UX-014, ARC-006 and ARC-011 | Journey checks for Offer and Order identity, explicit release, stock and financial actions, quantities, persisted source references, service proof and frozen commercial values. The settlement case records one full payment. |
+| UX-015, UX-022, ARC-003 and ARC-005 | Two draft contexts, version conflicts, scoped permissions, module boundaries and the Studio standard, custom and fallback paths. See the [Studio coverage](erp/requirements/orbit-erp-ap08-ux/studio-ap08-ux.16-coverage.json) and [acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.16.md). |
+
+## AP08-UX.15 shared offer and order editing (local)
+
+| Requirement | Implementation and verification |
+| --- | --- |
+| UX-006, UX-007 and SAL-002 | Direct list opening for current writable offer drafts. Full and Quick share intake, keyboard editing and the guarded native save. Verified with the real Offers list, persisted revisions and the existing draft recovery flow. |
+| UX-015, KUN-056 and ARC-006 | Authorized editing and explicit revision, release and acceptance preserve immutable offer versions. Studio uses compatible publications or the native standard with protected lifecycle actions. See the [Studio coverage](erp/requirements/orbit-erp-ap08-ux/studio-ap08-ux.15-coverage.json). |
+| KUN-057, SAL-003 and SAL-014 | The accepted-offer conversion copies frozen commercial values, source line IDs and the accepted offer link. See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.15.md). |
+
+## AP08-UX.14 fast order entry and keyboard editing (local)
+
+| Requirement | Implementation and verification |
+| --- | --- |
+| UX-007 and SAL-002 | Direct lookup, explicit bulk insertion, keyboard-led row entry and correction, native units, available stock and server-calculated amounts. Verified with 10 sequential article selections and 20- and 50-line orders. |
+| UX-006 and UX-015 | Full and Quick drafts share the registered line editor. Native authorization, validation and versioned saving apply to Ctrl/Cmd+S. See the [local evidence](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.14.md) and [Studio coverage](erp/requirements/orbit-erp-ap08-ux/studio-ap08-ux.14-coverage.json). |
+
+## AP08-UX.13 order defaults, pricing and commercial snapshots (local)
+
+| Requirement | Implementation and verification |
+| --- | --- |
+| KUN-020–022 and KUN-036–039 | Authorized address and customer-condition suggestions, order-local overrides, frozen draft and release snapshots, and explicit default refresh. Covered by the AP08-UX.13 browser and Sales API tests. |
+| SAL-002, SAL-003 and UX-015 | Shared versioned workspace, exact native amounts for explicit prices, and Sales role boundaries. See the [local evidence](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.13.md) and [Studio coverage](erp/requirements/orbit-erp-ap08-ux/studio-ap08-ux.13-coverage.json). |
+| PRE-009–012, PRE-023 and KUN-033–035 | Native AP03 customer, group and tier selection, dated publication, exact amounts, authorization and frozen native order prices. Verified by `sales-order-pricing.integration.test.ts` and `ap08-ux13-pricing.spec.ts`. |
+
+## AP08-UX.12 integrated order workspace (local)
+
+| Requirement | Implementation and verification |
+| --- | --- |
+| UX-001, UX-002 and UX-003 | Existing table configuration and sorted, filtered list context are preserved when closing the full order workspace. Covered by the AP08-UX.12 browser suite. |
+| UX-005 and UX-006 | Position-first Quick view and integrated draft and locked order workspaces. Compact responsive layouts keep the large draft grid independently scrollable. See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.12.md). |
+| UX-015 and UX-022 | Sales authorization, scoped locked records and module-gated native sections. Existing draft conflict handling, release and booking are covered by browser and PostgreSQL Sales regressions. |
+| Studio compatibility | Stable Sales order component IDs, compatible publications and fallback to the integrated standard. See the [Studio coverage](erp/requirements/orbit-erp-ap08-ux/studio-ap08-ux.12-coverage.json). |
+
+## AP08-UX.11 article and customer search (local)
+
+| Requirement | Implementation and verification |
+| --- | --- |
+| Bounded native article and customer lookup | Inventory identity search, Sales customer search and contextual CRM creation. Real PostgreSQL verification in `sales-article-selection.integration.test.ts` and `access-matrix.integration.test.ts`. |
+| Keyboard selection and persisted draft identities | Shared Sales search, optional stock-position lookup and native draft saves. Verified in `ap08-ux11-search.spec.ts`, with the existing position, offer and work-tab regressions. |
+| Studio and access compatibility | The existing Sales customer field and line editor IDs retain standard, published, profile and native resolution. See the [Studio coverage](erp/requirements/orbit-erp-ap08-ux/studio-ap08-ux.11-coverage.json). |
+
 ## Orbit Studio 04 table designer (local, 2026-12-09)
 
 | Requirement | Implementation / verification |

@@ -1,3 +1,4 @@
+import { chooseSalesCustomerByName } from "./ap08-search-helpers";
 import { existsSync, readFileSync } from "node:fs";
 import type { BomView } from "../../../packages/schemas/src/inventory-bundles.ts";
 import { revealDocumentActions } from "./ap08-header-helpers";
@@ -137,9 +138,10 @@ test("sells, picks, delivers and partially cancels a whole trade set", async ({
   await page.goto(path + "/sales?erpView=sales-operations");
   await page.getByText("Create offer", { exact: true }).click();
   const form = page.getByRole("form", { name: "offer", exact: true });
-  await form
-    .getByRole("combobox", { name: "Customer", exact: true })
-    .selectOption({ label: customer });
+  await chooseSalesCustomerByName(
+    form.getByRole("combobox", { name: "Customer", exact: true }),
+    customer,
+  );
   await form.getByLabel("Recipient name", { exact: true }).fill(customer);
   await form
     .getByLabel("Billing address", { exact: true })
@@ -147,9 +149,11 @@ test("sells, picks, delivers and partially cancels a whole trade set", async ({
   await form.getByLabel("Country code", { exact: true }).fill("DE");
   await form
     .getByRole("combobox", { name: "Item or service", exact: true })
-    .selectOption({
-      label: bundleSku + " · " + bundleName + " (Bundle)",
-    });
+    .fill(bundleSku);
+  await page
+    .getByRole("listbox")
+    .getByRole("option", { name: new RegExp(bundleSku) })
+    .click();
   await openPositionDetails(positionLine(form));
   await form
     .getByRole("combobox", { name: "Bundle location", exact: true })

@@ -32,6 +32,7 @@ export const salesOrderStudioFieldIds = {
 
 export const salesOrderStudioComponentIds = {
   overview: "sales.order.overview",
+  workspaceSummary: "sales.order.workspace-summary",
   positions: "sales.order.positions",
   serviceProofs: "sales.order.service-proofs",
   milestoneBilling: "sales.order.milestone-billing",
@@ -54,6 +55,7 @@ export const salesOrderDraftStudioFieldIds = {
 } as const;
 
 export const salesOrderDraftAddressEditorId = "sales.order.draft-address";
+export const salesOrderDraftCommercialTermsId = "sales.order.draft-commercial-terms";
 export const salesOrderDraftLineEditorId = "sales.order.line-editor";
 export const salesOrderDraftTotalsId = "sales.order.totals";
 
@@ -150,6 +152,10 @@ const draftCustomerField = {
   entity: "order",
   binding: "customerId",
   label: text("Kunde", "Customer"),
+  description: text(
+    "Aktive Kunden nach Kundennummer, Name oder Ort suchen und auswählen.",
+    "Find and select active customers by customer number, name or city.",
+  ),
   category: general,
   sample: "Nordlicht Technik GmbH",
   dataType: "reference",
@@ -199,6 +205,17 @@ const sectionMetadata = {
     description: text(
       "Belegbezogene Adressen, Lieferangaben und Konditionen.",
       "Document-level addresses, delivery details and terms.",
+    ),
+    category: "information",
+    permission: salesRead,
+    dataNeeds: ["sales.order.header"],
+  },
+  workspaceSummary: {
+    label: text("Adressen und Konditionen", "Addresses and terms"),
+    icon: "overview",
+    description: text(
+      "Kompakte Adress- und Konditionsübersicht neben den Auftragspositionen.",
+      "A compact view of recorded addresses and terms alongside the order lines.",
     ),
     category: "information",
     permission: salesRead,
@@ -386,7 +403,12 @@ const components: readonly StudioComplexComponent[] = (
     ...metadata,
     id: salesOrderStudioComponentIds[key],
     entities: ["order"],
-    views: key === "deliveryShipping" ? [salesOrderQuickStudioViewKey] : views,
+    views:
+      key === "deliveryShipping"
+        ? [salesOrderQuickStudioViewKey]
+        : key === "workspaceSummary"
+          ? [salesOrderDetailStudioViewKey]
+          : views,
     modes,
     minSpan: 8,
     defaultSpan: 12,
@@ -402,21 +424,32 @@ const draftComponents: readonly StudioComplexComponent[] = (
   [
     {
       id: salesOrderDraftAddressEditorId,
-      label: text("Rechnungsanschrift", "Billing address"),
+      label: text("Rechnungs- und Lieferanschrift", "Billing and delivery addresses"),
       description: text(
-        "Adresse des Auftrags. Straße, Postleitzahl, Ort und Land sind Pflichtangaben.",
-        "Address for this order. Street, postal code, city and country are required.",
+        "Anschriften im Auftrag. Für eine separate Lieferanschrift sind Straße, Postleitzahl, Ort und Land erforderlich.",
+        "Addresses for this order. A separate delivery address requires street, postal code, city and country.",
       ),
       category: "information",
-      dataNeeds: ["sales.order.draft.address"],
+      dataNeeds: ["sales.order.draft.address", "sales.order.draft.terms.shippingAddress"],
+      state: "shared",
+    },
+    {
+      id: salesOrderDraftCommercialTermsId,
+      label: text("Auftragskonditionen", "Order terms"),
+      description: text(
+        "Belegsprache, Zahlungs- und Lieferbedingungen im Auftrag bearbeiten und aktuelle Kundenvorgaben übernehmen.",
+        "Edit document language, payment terms and delivery terms for the order, and apply current customer defaults.",
+      ),
+      category: "information",
+      dataNeeds: ["sales.order.draft.terms"],
       state: "shared",
     },
     {
       id: salesOrderDraftLineEditorId,
       label: text("Auftragspositionen bearbeiten", "Edit order lines"),
       description: text(
-        "Auftragspositionen in der Matrix oder im schmalen Formular bearbeiten. Zeilendetails enthalten Steuer, Standort und Umrechnung. Die Servervorschau liefert die Summen.",
-        "Edit order positions in the matrix or stacked form, including sales quantity and unit. Line details contain tax, location and unit conversion. The server preview supplies the totals.",
+        "Artikel direkt suchen und einzeln oder gesammelt einfügen. Verkaufsmenge, Einheit, Preis und Rabatt per Tastatur bearbeiten. Zeilendetails zeigen Preisprüfung, Lagerposition und Umrechnung. Die Servervorschau liefert Netto, Steuer und Summen.",
+        "Search for items and insert one or several at a time. Edit sales quantity, unit, price and discount by keyboard. Line details show price review, stock position and conversion. The server preview supplies net amounts, tax and totals.",
       ),
       category: "table",
       state: "shared",
@@ -666,7 +699,7 @@ export const salesOrderQuickStandardLayout = (locale: "de" | "en") =>
   orderQuickLayout(locale, "positions", true);
 
 export const salesOrderQuickDraftStandardLayout = (locale: "de" | "en") =>
-  orderQuickLayout(locale, "overview");
+  orderQuickLayout(locale, "positions");
 
 const detailSections: readonly Section[] = [
   "overview",
@@ -748,16 +781,80 @@ function orderSectionContent(
       id: "panel-draft-address",
       componentId: salesOrderDraftAddressEditorId,
       span: 12,
+    }, {
+      kind: "registered",
+      id: "panel-draft-commercial-terms",
+      componentId: salesOrderDraftCommercialTermsId,
+      span: 12,
     });
   }
   return content;
 }
 
-export const salesOrderDetailStandardLayout = (locale: "de" | "en") =>
-  orderStandardLayout(locale, "positions", true);
+export function salesOrderDetailStandardLayout(locale: "de" | "en"): StudioLayout {
+  const layout = orderStandardLayout(locale, "positions", true);
+  const navigation = layout.nodes[0];
+  if (navigation?.kind !== "navigation") return layout;
+  return {
+    ...layout,
+    nodes: [
+      {
+        ...navigation,
+        children: navigation.children.map((entry) =>
+          entry.id === "positions" && entry.kind === "navItem"
+            ? {
+                ...entry,
+                children: [
+                  ...sectionContent("workspaceSummary"),
+                  ...entry.children,
+                ],
+              }
+            : entry,
+        ),
+      },
+    ],
+  };
+}
 
-export const salesOrderDraftStandardLayout = (locale: "de" | "en") =>
-  orderStandardLayout(locale, "overview");
+export function salesOrderDraftStandardLayout(locale: "de" | "en"): StudioLayout {
+  const draftField = (id: string, fieldId: string, span: 6 | 12): StudioNode => ({
+    id, kind: "field", fieldId, span,
+  });
+  const draftComponent = (id: string, componentId: string): StudioNode => ({
+    id, kind: "registered", componentId, span: 12,
+  });
+  return {
+    schemaVersion: 2,
+    layoutType: "form",
+    nodes: [
+      {
+        id: "order-parties",
+        kind: "group",
+        title: text("Kunde und Anschrift", "Customer and address")[locale],
+        span: 6,
+        appearance: { gap: "small", border: false },
+        children: [
+          draftField("field-customerId", salesOrderDraftStudioFieldIds.customerId, 12),
+          draftComponent("panel-draft-address", salesOrderDraftAddressEditorId),
+        ],
+      },
+      {
+        id: "order-terms",
+        kind: "group",
+        title: text("Auftragsdaten", "Order details")[locale],
+        span: 6,
+        appearance: { gap: "small", border: false },
+        children: [
+          draftField("field-currency", salesOrderDraftStudioFieldIds.currency, 6),
+          draftField("field-promisedDeliveryOn", salesOrderStudioFieldIds.promisedDeliveryOn, 6),
+          draftComponent("panel-draft-commercial-terms", salesOrderDraftCommercialTermsId),
+        ],
+      },
+      draftComponent("panel-draft-lines", salesOrderDraftLineEditorId),
+      draftComponent("panel-draft-totals", salesOrderDraftTotalsId),
+    ],
+  };
+}
 
 /** A published read layout may omit draft controls. Use the native standard for that edit session. */
 export function canUseSalesOrderDraftStudioLayout(
@@ -824,7 +921,10 @@ export const salesOrderQuickStudioView = {
   label: text("Auftrag – Schnellansicht", "Order – Quick view"),
   modes: quickModes,
   fields: quickFields,
-  complexComponents: [...components, ...quickDraftComponents],
+  complexComponents: [
+    ...components.filter(({ views }) => views.includes(salesOrderQuickStudioViewKey)),
+    ...quickDraftComponents,
+  ],
   previewContexts: [
     ...common.previewContexts,
     {

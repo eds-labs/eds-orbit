@@ -1,3 +1,7 @@
+import {
+  chooseSalesCustomer,
+  chooseSalesStockPosition,
+} from "./ap08-search-helpers";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { openPositionDetails, positionLine } from "./ap08-position-helpers";
@@ -53,9 +57,10 @@ test("previews exact base quantities in the Order draft and refuses a fraction o
   await page.goto(`${root}/orders`);
   await page.getByRole("link", { name: "New order", exact: true }).click();
   const draft = page.getByTestId("sales-order-draft");
-  await draft
-    .getByRole("combobox", { name: "Customer", exact: true })
-    .selectOption(customerId);
+  await chooseSalesCustomer(
+    draft.getByRole("combobox", { name: "Customer", exact: true }),
+    customerId,
+  );
   for (const [label, value] of [
     ["Street", "Exact Lane"],
     ["Postal code", "10115"],
@@ -68,9 +73,7 @@ test("previews exact base quantities in the Order draft and refuses a fraction o
     .getByRole("navigation", { name: "Layout sections" })
     .getByRole("button", { name: "Line items", exact: true })
     .click();
-  await draft
-    .getByRole("combobox", { name: "Item or service", exact: true })
-    .selectOption(`stock:${cartonItemId}`);
+  await chooseSalesStockPosition(positionLine(draft), cartonItemId);
   await draft
     .getByRole("combobox", { name: "Sales unit", exact: true })
     .selectOption("carton");
@@ -143,7 +146,7 @@ test("previews exact base quantities in the Order draft and refuses a fraction o
 test("uses carton amounts in native Offer, Order, two deliveries and invoices", async ({
   page,
 }) => {
-  const { root, api, cartonItemId, issuerId } = fixture();
+  const { root, api, cartonItemId, issuerId, customerId } = fixture();
   const base = `${api}/finance/sales`;
   await signIn(page);
   async function cartonStock() {
@@ -158,15 +161,17 @@ test("uses carton amounts in native Offer, Order, two deliveries and invoices", 
   await page.goto(`${root}?erpView=sales-operations`);
   await page.getByText("Create offer", { exact: true }).click();
   const offer = page.getByRole("form", { name: "offer", exact: true });
+  await chooseSalesCustomer(
+    offer.getByRole("combobox", { name: "Customer", exact: true }),
+    customerId,
+  );
   const recipient = `Synthetic AP08 Qty ${randomUUID().slice(0, 7)}`;
   await offer.getByLabel("Recipient name", { exact: true }).fill(recipient);
   await offer
     .getByLabel("Billing address", { exact: true })
     .fill("5 Quantity Alley, Berlin");
   await offer.getByLabel("Country code", { exact: true }).fill("DE");
-  await offer
-    .getByRole("combobox", { name: "Item or service", exact: true })
-    .selectOption(`stock:${cartonItemId}`);
+  await chooseSalesStockPosition(positionLine(offer), cartonItemId);
   await offer
     .getByRole("combobox", { name: "Sales unit", exact: true })
     .selectOption("carton");
@@ -221,7 +226,10 @@ test("uses carton amounts in native Offer, Order, two deliveries and invoices", 
     unitSnapshot: { unitCode: "carton", baseQuantity: 15 },
   });
   const orderCard = page.locator("section").filter({
-    has: page.getByRole("heading", { name: `Order · ${recipient}`, exact: true }),
+    has: page.getByRole("heading", {
+      name: `Order · ${recipient}`,
+      exact: true,
+    }),
   });
   const work = orderCard.getByRole("form", {
     name: "Synthetic carton test stock",

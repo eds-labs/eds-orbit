@@ -1,3 +1,4 @@
+import { chooseSalesCustomer } from "./ap08-search-helpers";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import type { SalesImmediateSale } from "../../../packages/schemas/src/sales-immediate-sale";
@@ -12,6 +13,10 @@ import {
 } from "../../../packages/studio/src/sales-order-record";
 import { body, fixture, mutate, responseFor } from "./ap08-invoice-helpers";
 import { openPositionDetails, positionLine } from "./ap08-position-helpers";
+import {
+  revealDraftBillingAddress,
+  revealDraftPositions,
+} from "./ap08-order-workspace-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -21,12 +26,6 @@ test.skip(
   !mode || process.env.E2E_AP08_SERVICE_BILLING !== "1" || !existsSync(SEED),
   "needs the isolated direct sale fixture",
 );
-
-function section(page: Page, name: string) {
-  return page
-    .getByRole("navigation", { name: "Layout sections" })
-    .getByRole("button", { name, exact: true });
-}
 
 function orderDraft(page: Page) {
   return page.getByTestId("sales-order-draft");
@@ -52,17 +51,19 @@ test("books a direct sale from the native order editor and recovers a lost booki
     .getByRole("link", { name: "New direct sale", exact: true })
     .click();
   const editor = orderDraft(page);
-  await editor
-    .getByRole("combobox", { name: "Customer", exact: true })
-    .selectOption(customerId);
+  await chooseSalesCustomer(
+    editor.getByRole("combobox", { name: "Customer", exact: true }),
+    customerId,
+  );
   await editor
     .getByRole("combobox", { name: "Currency", exact: true })
     .selectOption("EUR");
+  await revealDraftBillingAddress(editor);
   await editor.getByLabel("Street", { exact: true }).fill("Direct Sale Lane");
   await editor.getByLabel("Postal code", { exact: true }).fill("10115");
   await editor.getByLabel("City", { exact: true }).fill("Berlin");
   await editor.getByLabel("Country code", { exact: true }).fill("DE");
-  await section(page, "Line items").click();
+  await revealDraftPositions(page);
   await editor.getByLabel("Description", { exact: true }).fill(description);
   await editor.getByLabel("Quantity", { exact: true }).fill("2");
   await editor.getByLabel("Unit", { exact: true }).fill("hour");
@@ -78,6 +79,9 @@ test("books a direct sale from the native order editor and recovers a lost booki
     lines: [{ description, quantity: 2 }],
   });
 
+  await editor
+    .getByRole("link", { name: "Open direct sale", exact: true })
+    .click();
   const orderView = page.getByTestId("sales-order-detail");
   await expect(
     orderView.getByRole("heading", { name: draft.reference, exact: true }),
@@ -260,11 +264,15 @@ test("keeps the native direct sale booking reachable through published, profiled
   let revision: number | undefined;
   let activeProfile: { path: string; revision: number } | undefined;
 
-  const verify = async (label: string) => {
+  const verify = async (label?: string) => {
     await page.goto(`${sales}/record?kind=order&mode=edit&id=${draft.id}`);
     const editor = orderDraft(page);
     await expect(editor).toBeVisible();
-    await section(page, label).click();
+    if (label)
+      await expect(
+        editor.getByRole("group", { name: label, exact: true }),
+      ).toBeVisible();
+    await revealDraftPositions(page);
     await expect(editor.getByLabel("Description", { exact: true })).toHaveValue(
       "Synthetic consultation",
     );
@@ -280,14 +288,14 @@ test("keeps the native direct sale booking reachable through published, profiled
         .getByRole("button", { name: "Book direct sale", exact: true }),
     ).toBeEnabled();
   };
-  await verify("Line items");
+  await verify();
   try {
     const configuration = salesOrderDraftStandardLayout("en");
     const placement = [...walkStudioNodes(configuration.nodes)].find(
-      ({ node }) => node.id === "positions",
+      ({ node }) => node.id === "order-parties",
     )?.node;
-    if (!placement || placement.kind !== "navItem")
-      throw new Error("Missing registered order positions");
+    if (!placement || placement.kind !== "group")
+      throw new Error("Missing registered order customer and address group");
     placement.title = "Counter sale lines";
     const current = await body<{ revision: number }>(
       await page.request.get(path),
@@ -360,5 +368,5 @@ test("keeps the native direct sale booking reachable through published, profiled
         }),
       );
   }
-  await verify("Line items");
+  await verify();
 });

@@ -31,6 +31,7 @@ const invoiceIssuance =
   xrechnung || process.env.E2E_AP08_INVOICE_ISSUANCE === "1";
 const returns = process.env.E2E_AP08_RETURNS === "1";
 const output = process.env.E2E_AP08_OUTPUT === "1";
+const termsAcceptance = process.env.E2E_AP08_TERMS === "1";
 const optionalModules = [
   ...(milestone ? ["work"] : []),
   ...(procurement ? ["purchasing"] : []),
@@ -128,10 +129,26 @@ if (operation === "seed") {
       where: { id: editor.id },
       data: { locale: "en" },
     });
+    const workspaceAcceptance = termsAcceptance || process.env.E2E_AP08_ORDER_WORKSPACE === "1";
+    const viewerEmail = `ap08-viewer-${randomUUID()}@example.invalid`;
+    const viewerPassword = randomBytes(24).toString("base64url");
+    const viewer = workspaceAcceptance
+      ? (await makeAuth().api.signUpEmail({
+          body: {
+            email: viewerEmail,
+            password: viewerPassword,
+            name: "Synthetic Orders viewer",
+          },
+        })).user
+      : undefined;
+    if (viewer)
+      await authDb.user.update({ where: { id: viewer.id }, data: { locale: "en" } });
+    const viewers = viewer ? [{ userId: viewer.id, role: "viewer" as const }] : [];
     const members = {
       create: [
         { userId: user.id, role: "owner" },
         { userId: editor.id, role: "editor" },
+        ...viewers,
       ],
     };
     const workspace = await authDb.workspace.create({
@@ -141,6 +158,7 @@ if (operation === "seed") {
           create: [
             { userId: user.id, role: "owner" },
             { userId: editor.id, role: "viewer" },
+            ...viewers,
           ],
         },
       },
@@ -188,6 +206,15 @@ if (operation === "seed") {
             enabled: true,
           },
         });
+        if (advances)
+          await tx.projectModule.create({
+            data: {
+              ...draftTenant,
+              moduleId: "inventory",
+              moduleVersion: "1.0.0",
+              enabled: false,
+            },
+          });
         const name = "AP08 Direct Draft Customer";
         const partner = await tx.financeCounterparty.create({
           data: {
@@ -238,14 +265,14 @@ if (operation === "seed") {
           data: [
             "sales",
             "crm",
-            ...(serviceBilling ? [] : ["inventory"]),
+            "inventory",
             ...optionalModules,
-            ...(invoiceIssuance || advances ? ["finance"] : []),
+            ...(invoiceIssuance || advances || termsAcceptance ? ["finance"] : []),
           ].map((moduleId) => ({
             ...positionTenant,
             moduleId,
             moduleVersion: "1.0.0",
-            enabled: true,
+            enabled: moduleId !== "inventory" || !serviceBilling,
             ...(advances && moduleId === "finance" && {
               settings: { baseCurrency: "EUR", currencies: ["EUR"] },
             }),
@@ -703,8 +730,25 @@ if (operation === "seed") {
         offerId: record.offerId,
         deliveryId: delivery.id,
         invoiceId: issued.id,
+        ...(workspaceAcceptance && {
+          samples: {
+            open: { id: records[0]!.orderId, number: records[0]!.externalKey },
+            partlyDelivered: { id: overlapping.orderId, number: overlapping.externalKey },
+            cancelled: { id: records[26]!.orderId, number: records[26]!.externalKey },
+          },
+        }),
       };
     });
+    const terms = termsAcceptance
+      ? await (await import("./ap08-ux13-fixture.ts")).seedAp08Ux13(positionTenant)
+      : undefined;
+    const search = process.env.E2E_AP08_SEARCH === "1"
+      ? await (await import("./ap08-search-fixture.ts")).seedAp08Search(
+          positionTenant,
+          { workspaceId: workspace.id, projectId: sibling.id },
+          user.id,
+        )
+      : undefined;
     mkdirSync(directory, { recursive: true, mode: 0o700 });
     writeFileSync(
       fixtureFile,
@@ -717,9 +761,12 @@ if (operation === "seed") {
         draftCustomer,
         positionProjectId: positionProject.id,
         positions,
+        search,
+        terms,
         procurement: procurementSeed,
         editor: { id: editor.id, email: editorEmail, password: editorPassword },
         orderRecord,
+        ...(viewer && { viewer: { id: viewer.id, email: viewerEmail, password: viewerPassword } }),
       }),
       {
         mode: 0o600,

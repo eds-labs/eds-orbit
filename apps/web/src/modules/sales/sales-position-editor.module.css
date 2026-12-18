@@ -49,6 +49,13 @@
   gap: 0.25rem;
 }
 
+.priceHint {
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
 .feedback {
   color: var(--danger);
   font-size: 0.875rem;
@@ -99,6 +106,63 @@
   justify-content: space-between;
   gap: 0.5rem 1rem;
   padding-block: 0.5rem;
+}
+
+.intake {
+  flex: 1 1 100%;
+  min-inline-size: 0;
+}
+
+.fastEntry .scroll {
+  max-block-size: min(65dvh, 42rem);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 0.75rem);
+  scroll-padding-block-start: var(--position-header-height, 8rem);
+}
+
+@media (max-width: 390px) {
+  .fastEntry [data-position-terms="main"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 360px) {
+  .fastEntry .scroll {
+    /* Keep room for the line below the stacked intake and above shell navigation. */
+    max-block-size: min(max(65dvh, 100dvh - 10.5rem), 42rem);
+  }
+}
+
+:global([data-mode="split"])
+  :global([data-sales-draft-layout="quick"])
+  .fastEntry
+  .scroll {
+  max-block-size: clamp(
+    11.5rem,
+    var(--pane-height) - 4.5rem,
+    min(65dvh, 42rem)
+  );
+}
+
+.fastEntry .sticky {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background: var(--background);
+}
+
+.fastEntry .toolbar {
+  padding-inline: var(--position-inset, 0.5rem);
+  border-block-end: 1px solid var(--border);
+}
+
+.fastEntry .toolbar > [data-position-summary] {
+  margin-inline-start: auto;
+}
+
+.fastEntry .rows {
+  padding: var(--gap-2, 0.5rem);
 }
 
 .columns,
@@ -177,6 +241,24 @@
   font-size: 0.8125rem;
 }
 
+.fastEntry .amount {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.125rem 0.5rem;
+}
+
+.secondary {
+  grid-column: 1 / -1;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+}
+
+.fastEntry [data-position-availability] {
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
 @media (min-width: 761px) {
   @container sales-positions (min-width: 43rem) {
     .scroll {
@@ -226,6 +308,10 @@
 
     .rows {
       gap: 0;
+    }
+
+    .fastEntry .rows {
+      padding: 0;
     }
 
     .line {
@@ -316,6 +402,14 @@
     .search[open] > div {
       padding-block-start: 0.375rem;
     }
+    .line .picker > div > label {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
     .line [data-position-description] > label,
     .line .picker > label,
     .line [data-position-terms="main"] [data-position-column] > label,
@@ -370,6 +464,20 @@
     .amount > span,
     .details > summary > span {
       display: none;
+    }
+
+    .fastEntry .amount {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .fastEntry .amount > span {
+      position: absolute;
+      display: block;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
 
     .details {

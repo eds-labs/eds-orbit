@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { orderDraftDocumentAddresses } from "./order-draft-terms.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import { salesImmediateSaleReference } from "../../../../../packages/schemas/src/sales-immediate-sale.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
@@ -22,6 +23,8 @@ import {
 import {
   canPostIssuedDocument,
   CURRENCY_DECIMALS,
+  formatMicros,
+  parseAmount,
   readIssuedInvoiceSettlements,
   readIssuedPaymentStates,
 } from "../finance/contract.ts";
@@ -57,6 +60,7 @@ import {
 import { salesInvoiceSettlement } from "./settlement.ts";
 import { orderSource, saleDestination } from "./operations-context.ts";
 import { readOrderConfirmation } from "./order-confirmations.ts";
+import { salesLineNet, salesLineTax, salesLineTotals } from "./line-amounts.ts";
 import {
   salesLineQuantity,
   salesQuantitySnapshot,
@@ -356,6 +360,52 @@ async function orderReplacementReferences(tx: DbTx, s: Scope, orderId: string) {
   return replacements.filter((entry) => entry !== null);
 }
 
+function draftRecordTotals(
+  draft: z.output<typeof salesOrderDraftSnapshot>,
+): SalesRecord["orderTotals"] {
+  try {
+    const { currency, totals: { net, tax, gross } } = salesLineTotals(draft);
+    return { currency, net, tax, gross };
+  } catch (error) {
+    if (error instanceof DomainError && error.status === 422) return;
+    throw error;
+  }
+}
+
+/** Released lines retain effective prices and frozen tax rates after amendments.
+ * Valuation includes delivered quantities and subtracts only canceled units. */
+function releasedRecordTotals(
+  netValue: SalesRecord["netValue"],
+  lines: readonly { unitNet: string; quantity: string; taxBasisPoints: number }[],
+): SalesRecord["orderTotals"] {
+  if (!netValue) return;
+  const { currency, amount: net } = netValue;
+  let tax = 0n;
+  try {
+    for (const { unitNet, quantity, taxBasisPoints } of lines) {
+      if (
+        !Number.isInteger(taxBasisPoints) ||
+        taxBasisPoints < 0 ||
+        taxBasisPoints > 10_000 ||
+        quantity.startsWith("-")
+      ) {
+        return;
+      }
+      const lineValue = salesLineNet(currency, parseAmount(unitNet, currency), quantity);
+      tax += salesLineTax(lineValue, taxBasisPoints, currency);
+    }
+    return {
+      currency,
+      net,
+      tax: formatMicros(tax, currency),
+      gross: formatMicros(parseAmount(net, currency) + tax, currency),
+    };
+  } catch (error) {
+    if (error instanceof DomainError && error.status === 422) return;
+    throw error;
+  }
+}
+
 /** One native Sales record, after current Sales authorization. */
 export async function readSalesRecord(
   tx: DbTx,
@@ -431,6 +481,7 @@ export async function readSalesRecord(
           throw new DomainError("SALES_ORDER_DRAFT_INVALID", 409);
         const { customerName, address, currency, lines } = draft.data;
         const discountApproval = await projectDraftDiscountDemand(tx, s, order, lines);
+        const orderTotals = draftRecordTotals(draft.data);
         return {
           kind,
           id,
@@ -442,8 +493,15 @@ export async function readSalesRecord(
           ...(processProfile && { processProfile }),
           ...(discountApproval && { discountApproval }),
           customerName,
-          netValue: orderNet({ currency, draft: draft.data, effectiveLines: null }) ?? undefined,
+          netValue: orderTotals
+            ? { amount: orderTotals.net, currency, basis: "net" }
+            : (orderNet({ currency, draft: draft.data, effectiveLines: null }) ?? undefined),
+          ...(orderTotals && { orderTotals }),
           draftAddress: address,
+          documentAddresses: orderDraftDocumentAddresses(id, draft.data),
+          contentLanguage: draft.data.terms?.contentLanguage,
+          paymentConditions: draft.data.terms?.paymentConditions,
+          deliveryDetails: draft.data.terms?.deliveryDetails,
           promisedDeliveryOn: draft.data.promisedDeliveryOn ?? undefined,
           currency,
           lines: lines.map((line, index) => ({
@@ -472,7 +530,7 @@ export async function readSalesRecord(
         where: { ...tenant, orderId: id, orderRevision: releaseRevision },
         select: { id: true },
       });
-      const positions = await tx.financeSaleLine.findMany({
+      const projectedLines = await tx.financeSaleLine.findMany({
         where: { ...tenant, orderId: id },
         select: {
           id: true,
@@ -494,8 +552,9 @@ export async function readSalesRecord(
           canceled: true,
         },
         orderBy: { position: "asc" },
-        take: 100,
+        take: 101,
       });
+      const positions = projectedLines.slice(0, 100);
       const { recipient, currency, paymentConditions, documentAddresses, promisedDeliveryOn } =
         snapshot.parse(source.snapshot);
       const frozenOrder = offerSnapshot.safeParse(source.snapshot).data;
@@ -529,6 +588,15 @@ export async function readSalesRecord(
       const serviceOnly = !order.directFulfillment &&
         positions.length > 0 &&
         positions.every(({ id }) => proofOnly.has(id));
+      const effectiveLines = positions.map(({ unitNet, quantity, canceled, taxBasisPoints }) => ({
+        unitNet,
+        quantity: quantity.minus(canceled).toFixed(),
+        taxBasisPoints,
+      }));
+      const netValue = orderNet({ currency: currency ?? null, draft: null, effectiveLines }) ?? undefined;
+      const orderTotals = projectedLines.length <= 100
+        ? releasedRecordTotals(netValue, effectiveLines)
+        : undefined;
       return {
         kind,
         id,
@@ -547,13 +615,8 @@ export async function readSalesRecord(
             revision: source.offer.revision,
           },
         }),
-        netValue: orderNet({
-          currency: currency ?? null,
-          draft: null,
-          effectiveLines: positions.map(({ unitNet, quantity, canceled }) => ({
-            unitNet, quantity: quantity.minus(canceled).toFixed(),
-          })),
-        }) ?? undefined,
+        netValue,
+        ...(orderTotals && { orderTotals }),
         availability: warehouse ? stock?.availability ?? "unavailable" : "not_applicable",
         ...(stock?.review && { stockReviewRequired: true as const }),
         orderVersion: order.version,
@@ -583,6 +646,7 @@ export async function readSalesRecord(
         currency,
         earlyPaymentDiscount: paymentConditions?.term?.discount ?? undefined,
         documentAddresses,
+        contentLanguage: frozenOrder?.contentLanguage,
         draftAddress: source.offer
           ? undefined
           : order.noChargeReplacement

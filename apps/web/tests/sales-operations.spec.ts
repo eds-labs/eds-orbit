@@ -1,3 +1,7 @@
+import {
+  chooseSalesCustomerByName,
+  chooseSalesStockPosition,
+} from "./ap08-search-helpers";
 import { readFileSync, existsSync } from "node:fs";
 import { openPositionDetails, positionLine } from "./ap08-position-helpers";
 import { test, expect } from "./fixtures";
@@ -100,6 +104,10 @@ test("accepts five, delivers and invoices three, repeats Finance handoff and exe
     .click();
   await page.getByText("Create offer", { exact: true }).click();
   const offer = page.getByRole("form", { name: "offer", exact: true });
+  await chooseSalesCustomerByName(
+    offer.getByRole("combobox", { name: "Customer", exact: true }),
+    "Synthetic browser customer",
+  );
   await offer
     .getByLabel("Recipient name", { exact: true })
     .fill(`Synthetic B2B ${suffix}`);
@@ -107,9 +115,7 @@ test("accepts five, delivers and invoices three, repeats Finance handoff and exe
     .getByLabel("Billing address", { exact: true })
     .fill("5 Example Street, Test City");
   await offer.getByLabel("Country code", { exact: true }).fill("US");
-  await offer
-    .getByRole("combobox", { name: "Item or service", exact: true })
-    .selectOption({ label: `${sku} · ${description} · Synthetic warehouse` });
+  await chooseSalesStockPosition(positionLine(offer), article.positions[0].id);
   await openPositionDetails(positionLine(offer));
   const documentLanguage = offer.getByRole("combobox", {
     name: "Document language",

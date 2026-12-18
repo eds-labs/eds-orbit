@@ -1315,18 +1315,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           layout: salesOrderDetailStudioView.standardLayout,
         });
         const draftLayout = salesOrderDraftStandardLayout("en");
-        const draftSection = [...walkStudioNodes(draftLayout.nodes)].find(
-          ({ node }) => node.id === "overview",
-        )?.node;
-        if (draftSection?.kind !== "navItem")
-          throw new Error("Missing draft section");
-        draftSection.title = "Draft profile header";
-        const draftPositions = [...walkStudioNodes(draftLayout.nodes)].find(
-          ({ node }) => node.id === "positions",
-        )?.node;
-        if (draftPositions?.kind !== "navItem")
-          throw new Error("Missing draft positions");
-        draftPositions.children = draftPositions.children.filter(
+        const draftParties = draftLayout.nodes.find(
+          (node) => node.id === "order-parties",
+        );
+        if (draftParties?.kind !== "group")
+          throw new Error("Missing draft parties");
+        draftParties.title = "Draft profile header";
+        draftLayout.nodes = draftLayout.nodes.filter(
           (node) =>
             node.kind !== "registered" ||
             node.componentId !== salesOrderDraftTotalsId,

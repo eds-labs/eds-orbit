@@ -16,6 +16,7 @@ export * from "./counterparties.ts";
 export { releasedDocumentReference } from "./document-revision.ts";
 export {
   salesDocumentAddressProjection,
+  salesPartnerCityProjection,
   salesPartnerDocumentAddressProjection,
 } from "./sales-document-addresses.ts";
 export {

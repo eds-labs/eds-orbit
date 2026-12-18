@@ -42,6 +42,7 @@ import {
   salesOrderDetailStandardLayout,
   salesOrderDetailStudioView,
   salesOrderDraftStandardLayout,
+  salesOrderDraftCommercialTermsId,
   salesOrderQuickDraftStandardLayout,
   salesOrderQuickStandardLayout,
   salesOrderQuickStudioView,
@@ -200,12 +201,15 @@ describe("AP08-UX.03 document header coverage", () => {
           components.filter(
             ({ id, permission }) =>
               permission !== write &&
-              id !== salesOrderStudioComponentIds.deliveryShipping,
+              id !== salesOrderStudioComponentIds.deliveryShipping &&
+              id !== salesOrderStudioComponentIds.workspaceSummary,
           ),
         ),
       );
       expect(catalog.draftComponents).toEqual(
-        ids(components.filter((component) => component.permission === write)),
+        ids(components.filter((component) =>
+          component.permission === write && component.id !== salesOrderDraftCommercialTermsId,
+        )),
       );
       const dependency = (key: string) =>
         coverage.dependencies.find(({ id }: { id: string }) => id === key);
@@ -217,7 +221,7 @@ describe("AP08-UX.03 document header coverage", () => {
         const gate = dependency(component.id);
         expect(component.permission).toBe(
           gate?.permission ??
-            (catalog.draftComponents.includes(component.id) ? write : read),
+            (catalog.draftComponents.includes(component.id) || component.id === salesOrderDraftCommercialTermsId ? write : read),
         );
         expect(component.license).toBe(gate?.license);
         expect(component.preview).toBe(preview);

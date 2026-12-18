@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mayRevise, offerHeaderPlan } from "./offer-header";
+import { mayOpenOfferDraft, mayRevise, offerHeaderPlan } from "./offer-header";
 
 const today = "2026-12-16";
 const draft = {
@@ -70,5 +70,17 @@ describe("AP08-UX.03 offer header", () => {
     expect(
       offerHeaderPlan({ ...historical, revisions: [] }, true, today),
     ).toEqual({ primary: null, blocker: "unverified" });
+  });
+});
+
+describe("AP08-UX.15 direct offer editing", () => {
+  it("opens only the current writable draft from the list", () => {
+    expect(mayOpenOfferDraft(draft, true)).toBe(true);
+    expect(mayOpenOfferDraft(draft, false)).toBe(false);
+    expect(mayOpenOfferDraft({ ...draft, id: "older" }, true)).toBe(false);
+    expect(mayOpenOfferDraft({ ...draft, revisions: [] }, true)).toBe(false);
+    expect(mayOpenOfferDraft({ ...draft, orderId: "order" }, true)).toBe(false);
+    for (const status of ["released", "accepted", "rejected", "expired", "superseded"] as const)
+      expect(mayOpenOfferDraft({ ...draft, status }, true)).toBe(false);
   });
 });

@@ -12,6 +12,10 @@ export function mayRevise(offer: OfferHeader) {
   );
 }
 
+export function mayOpenOfferDraft(offer: OfferHeader, write: boolean) {
+  return write && offer.status === "draft" && !offer.orderId && mayRevise(offer);
+}
+
 type HeaderPlan = {
   primary: "latest" | "linked" | "edit" | "release" | "accept" | "order" | null;
   blocker?: "superseded" | "expired" | "rejected" | "readOnly" | "unverified";

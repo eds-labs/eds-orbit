@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08-UX.16",
+  "module": "sales",
+  "flags": ["ORBIT_STUDIO_SALES_WORKSPACES", "ORBIT_STUDIO_PROFILES"],
+  "views": [
+    { "viewKey": "sales.order.list", "tableId": "sales.orders" },
+    { "viewKey": "sales.order.quick", "workspace": "quick" },
+    { "viewKey": "sales.order.detail", "workspace": "full" },
+    { "viewKey": "sales.offer.list", "tableId": "sales.offers" },
+    { "viewKey": "sales.offer.quick", "workspace": "quick" },
+    { "viewKey": "sales.offer.detail", "workspace": "full" },
+    { "viewKey": "sales.delivery.quick", "workspace": "quick" },
+    { "viewKey": "sales.delivery.detail", "workspace": "full" },
+    { "viewKey": "sales.invoice.quick", "workspace": "quick" },
+    { "viewKey": "sales.invoice.detail", "workspace": "full" }
+  ],
+  "bindings": [
+    {
+      "id": "sales.order.customerId",
+      "status": "protected",
+      "reason": "A publication that cannot mount the required customer binding falls back to the standard editor. The existing scoped customer picker and save remain available."
+    },
+    {
+      "id": "sales.order.promisedDeliveryOn",
+      "status": "protected",
+      "reason": "A hidden binding is omitted from the sparse draft update. The saved field survives both the Studio profile and a reload after a server version conflict."
+    },
+    {
+      "id": "sales.order.line-editor",
+      "status": "protected",
+      "reason": "A saved edit retains the exact line IDs and quantities. A server version conflict preserves local input until the user resolves it."
+    },
+    {
+      "id": "sales.order.totals",
+      "status": "read-only",
+      "reason": "The recovered draft and the native document chain retain server-calculated money and tax."
+    },
+    {
+      "id": "nativeSalesActions",
+      "status": "native",
+      "reason": "Role and module access, document transitions, stock posting, billing and settlement remain enforced by the owning APIs. The goods and service chains were exercised in the standard Sales workspace."
+    }
+  ],
+  "evidence": [
+    "apps/api/tests/orbit-studio.integration.test.ts",
+    "apps/web/tests/ap08-studio-layout-guard.spec.ts",
+    "apps/web/tests/ap08-ux16-studio.spec.ts",
+    "apps/web/tests/ap08-ux16-workflow.spec.ts",
+    "apps/web/tests/ap08-ux-09-case-a.spec.ts",
+    "apps/web/tests/ap08-service-billing.spec.ts"
+  ]
+}

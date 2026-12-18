@@ -418,3 +418,44 @@
     margin-inline-start: 0;
   }
 }
+
+.orderNumberActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  min-inline-size: 0;
+}
+
+.orderNumberActions .orderNumberLink {
+  flex: 1;
+  min-inline-size: 0;
+  color: var(--primary);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.orderNumberLink:hover {
+  text-decoration: underline;
+}
+
+.orderNumberActions :global(.row-button) {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-inline-size: 1.75rem;
+  min-block-size: 1.75rem;
+}
+
+@media (max-width: 760px) {
+  .orderNumberActions .orderNumberLink {
+    display: grid;
+    align-content: center;
+    min-block-size: 44px;
+  }
+
+  .orderNumberActions :global(.row-button) {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+}

@@ -65,7 +65,12 @@ import {
   type StudioTableLayout,
 } from "../../../../../packages/studio/src/table";
 import { useFinanceAccess } from "./access";
-import { financePath, orderDraftHref, salesOrdersResume } from "./api";
+import {
+  financePath,
+  orderDraftHref,
+  salesOrdersResume,
+  salesOrdersVisit,
+} from "./api";
 import styles from "./order-workspace.module.css";
 
 type OrderColumn = (typeof salesOrderListColumns)[number];
@@ -83,11 +88,14 @@ type ListContext = {
 };
 
 type OrderVisit = {
+  key: string;
+  scope: string;
   layoutKey: string;
   context: ListContext;
   sort: OrderSort;
   orderId?: string;
   scroll: { x: number; y: number; masterTop: number };
+  focusNumber?: boolean;
 };
 
 const visits = new Map<string, OrderVisit>();
@@ -314,7 +322,7 @@ function OrderPage({
   create,
 }: {
   children: React.ReactNode;
-  create?: () => void;
+  create?: () => string;
 }) {
   const { locale } = useWorkspace();
   const { hrefOf } = useShell();
@@ -335,7 +343,7 @@ function OrderPage({
               )}
               onNavigate={(event) => {
                 event.preventDefault();
-                create();
+                const visit = create();
                 router.push(
                   orderDraftHref(
                     hrefOf("sales-record"),
@@ -344,6 +352,7 @@ function OrderPage({
                     true,
                     crypto.randomUUID(),
                     true,
+                    visit,
                   ),
                 );
               }}
@@ -360,7 +369,7 @@ function OrderPage({
               href={orderDraftHref(hrefOf("sales-record"), "create")}
               onNavigate={(event) => {
                 event.preventDefault();
-                create();
+                const visit = create();
                 router.push(
                   orderDraftHref(
                     hrefOf("sales-record"),
@@ -368,6 +377,8 @@ function OrderPage({
                     undefined,
                     true,
                     crypto.randomUUID(),
+                    false,
+                    visit,
                   ),
                 );
               }}
@@ -479,6 +490,7 @@ function OrderWorklist({
 }) {
   const { identity, locale, project, revision, refresh } = useWorkspace();
   const { hrefOf } = useShell();
+  const router = useRouter();
   const { write } = useFinanceAccess();
   const params = useSearchParams();
   const [quickEditId, setQuickEditId] = useState<string | null>(() => {
@@ -487,9 +499,14 @@ function OrderWorklist({
     });
     return id.success ? id.data.id : null;
   });
-  const [visit] = useState(() =>
-    params.get(salesOrdersResume) === "1" ? visits.get(scope) : undefined,
-  );
+  const [visit] = useState(() => {
+    if (params.get(salesOrdersResume) !== "1") return;
+    const key = params.get(salesOrdersVisit);
+    const origin = key
+      ? visits.get(key)
+      : [...visits.values()].findLast((candidate) => candidate.scope === scope);
+    if (origin?.scope === scope) return origin;
+  });
   const restored = visit?.layoutKey === layoutKey ? visit : undefined;
   const [context, setContext] = useState(
     () => restored?.context ?? contextFromLayout(layout),
@@ -514,6 +531,9 @@ function OrderWorklist({
   const tableRegion = useRef<HTMLDivElement>(null);
   const masterRef = useRef<HTMLDivElement>(null);
   const returning = useRef(Boolean(visit));
+  const quickCloseFocus = useRef<Pick<OrderVisit, "orderId" | "scroll"> | null>(
+    null,
+  );
   const [previousSort, setPreviousSort] = useState(sort);
   if (
     sort.id !== previousSort.id ||
@@ -576,9 +596,11 @@ function OrderWorklist({
     if (!returning.current || (!list && !error) || pageOutOfRange) return;
     const frame = requestAnimationFrame(() => {
       returning.current = false;
-      visits.delete(scope);
       const url = new URL(window.location.href);
+      if (visit && !url.searchParams.has(salesOrdersVisit))
+        visits.delete(visit.key);
       url.searchParams.delete(salesOrdersResume);
+      url.searchParams.delete(salesOrdersVisit);
       window.history.replaceState(null, "", url);
       if (restored) {
         window.scrollTo(restored.scroll.x, restored.scroll.y);
@@ -590,7 +612,12 @@ function OrderWorklist({
           )
         : null;
       if (button) {
-        button.focus({ preventScroll: true });
+        const opener = restored?.focusNumber
+          ? button
+              .closest("tr")
+              ?.querySelector<HTMLAnchorElement>("[data-order-number-link]")
+          : null;
+        (opener ?? button).focus({ preventScroll: true });
       } else if (restored && !restored.orderId) {
         document
           .querySelector<HTMLElement>("[data-new-order]")
@@ -601,7 +628,25 @@ function OrderWorklist({
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [list, error, pageOutOfRange, restored, scope]);
+  }, [list, error, pageOutOfRange, restored, visit]);
+
+  useEffect(() => {
+    if (!quickCloseFocus.current || (!list && !error) || pageOutOfRange) return;
+    const frame = requestAnimationFrame(() => {
+      const target = quickCloseFocus.current;
+      if (!target) return;
+      quickCloseFocus.current = null;
+      window.scrollTo(target.scroll.x, target.scroll.y);
+      masterRef.current?.scrollTo(0, target.scroll.masterTop);
+      const button =
+        target.orderId &&
+        tableRegion.current?.querySelector<HTMLButtonElement>(
+          `button[data-record-row-id="${CSS.escape(target.orderId)}"]`,
+        );
+      (button || tableRegion.current)?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [list, error, pageOutOfRange]);
 
   const items = !pending && list ? list.items : [];
   const active = items.find(({ id }) => id === selectedId);
@@ -708,16 +753,20 @@ function OrderWorklist({
     }, "in-place");
   }
 
-  function rememberOpen(orderId?: string) {
-    if (!visits.has(scope) && visits.size >= 24) {
+  function rememberOpen(orderId?: string, focusNumber = false) {
+    const key = crypto.randomUUID();
+    if (visits.size >= 24) {
       const oldest = visits.keys().next().value;
       if (oldest) visits.delete(oldest);
     }
-    visits.set(scope, {
+    visits.set(key, {
+      key,
+      scope,
       layoutKey,
       context,
       sort,
       orderId,
+      focusNumber,
       scroll: {
         x: window.scrollX,
         y: window.scrollY,
@@ -726,7 +775,42 @@ function OrderWorklist({
     });
     const url = new URL(window.location.href);
     url.searchParams.set(salesOrdersResume, "1");
+    url.searchParams.set(salesOrdersVisit, key);
     window.history.replaceState(null, "", url);
+    return key;
+  }
+
+  function fullOrderHref(id: string, visitKey?: string) {
+    return `${hrefOf("sales-record")}?${new URLSearchParams({
+      kind: "order",
+      id,
+      [salesOrdersResume]: "1",
+      ...(visitKey && { [salesOrdersVisit]: visitKey }),
+    })}`;
+  }
+
+  function openFullOrder(id: string, focusNumber = false) {
+    router.push(fullOrderHref(id, rememberOpen(id, focusNumber)));
+  }
+
+  function closeQuick(id?: string) {
+    const rowId = id ?? quickEditId;
+    quickCloseFocus.current = {
+      orderId: rowId ?? undefined,
+      scroll: {
+        x: window.scrollX,
+        y: window.scrollY,
+        masterTop: masterRef.current?.scrollTop ?? 0,
+      },
+    };
+    setQuickEditId(null);
+    setSelectedId(rowId);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("quickDraft");
+    url.searchParams.delete(salesOrdersResume);
+    url.searchParams.delete(salesOrdersVisit);
+    window.history.replaceState(null, "", url);
+    resource.refresh();
   }
 
   const number = new Intl.NumberFormat(locale);
@@ -905,6 +989,31 @@ function OrderWorklist({
               label: label[locale],
               primary: id === "orderNumber",
               render: (row: SalesOrderListItem) => cell(row, id),
+              ...(id === "orderNumber" && {
+                renderPrimary: (
+                  row: SalesOrderListItem,
+                  value: React.ReactNode,
+                  select: React.ReactNode,
+                ) => (
+                  <div className={styles.orderNumberActions}>
+                    <AppLink
+                      href={fullOrderHref(row.id)}
+                      prefetch={false}
+                      data-order-number-link=""
+                      className={styles.orderNumberLink}
+                      aria-label={row.orderNumber}
+                      onClick={(event) => event.stopPropagation()}
+                      onNavigate={(event) => {
+                        event.preventDefault();
+                        openFullOrder(row.id, true);
+                      }}
+                    >
+                      {value}
+                    </AppLink>
+                    {select}
+                  </div>
+                ),
+              }),
             },
           ]
         : [],
@@ -914,14 +1023,13 @@ function OrderWorklist({
   const openFull = active && !quickEditId && (
     <Button asChild size="sm" variant="outline">
       <AppLink
-        href={`${hrefOf("sales-record")}?${new URLSearchParams({
-          kind: "order",
-          id: active.id,
-          [salesOrdersResume]: "1",
-        })}`}
+        href={fullOrderHref(active.id)}
         className={styles.openOrder}
         prefetch={false}
-        onNavigate={() => rememberOpen(active.id)}
+        onNavigate={(event) => {
+          event.preventDefault();
+          openFullOrder(active.id);
+        }}
       >
         {L("Auftrag öffnen", "Open order")}
       </AppLink>
@@ -1004,6 +1112,16 @@ function OrderWorklist({
                 setSelectedId(row.id);
                 setQuickEditId(null);
               }, "in-place");
+            }}
+            onOpenRow={(row, element) => {
+              const link = element.querySelector<HTMLAnchorElement>(
+                "[data-order-number-link]",
+              );
+              if (link) {
+                link.click();
+              } else {
+                requestRecordNavigation(() => openFullOrder(row.id));
+              }
             }}
             loading={pending}
             locale={locale}
@@ -1301,6 +1419,7 @@ function OrderWorklist({
                 canWrite
                 resume
                 quick
+                onClose={closeQuick}
               />
             ) : active ? (
               <OrderRecordContent

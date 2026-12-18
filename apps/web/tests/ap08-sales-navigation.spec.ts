@@ -1,3 +1,4 @@
+import { expectSalesCustomer } from "./ap08-search-helpers";
 import { existsSync, readFileSync } from "node:fs";
 import { test, expect, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
@@ -130,11 +131,12 @@ test("opens only the cockpit, switches document lists and reopens a persisted fa
   await expect(page.getByTestId("sales-cockpit")).toHaveCount(0);
   expect(overview).toContain("GET");
   await page.goto(sales + "?customer=" + customerId);
-  await expect(
+  await expectSalesCustomer(
     page
       .getByRole("form", { name: "offer", exact: true })
       .getByRole("combobox", { name: "Customer", exact: true }),
-  ).toHaveValue("customer:" + customerId);
+    customerId,
+  );
   await expect(page).toHaveURL(/offerDraft=/);
   const recipient = page.getByLabel("Recipient name", { exact: true });
   await recipient.fill("Synthetic recipient");

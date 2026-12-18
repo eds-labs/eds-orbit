@@ -19,7 +19,12 @@ import { salesInvoiceDraftGroupInput } from "../../../../../packages/schemas/src
 import { salesRecordParams } from "../../../../../packages/schemas/src/sales-record";
 import { salesOrderDraftParams } from "../../../../../packages/schemas/src/sales-order-draft";
 import { useFinanceAccess } from "./access";
-import { salesBacklogResume, salesOrdersResume } from "./api";
+import {
+  orderListResumeHref,
+  salesBacklogResume,
+  salesOrdersResume,
+  salesOrdersVisit,
+} from "./api";
 import {
   DeliveryRecord,
   deliveryRecordHref,
@@ -37,6 +42,7 @@ import { OrderDraftRoute } from "./order-draft";
 import { SalesWorkTabs } from "./work-tabs";
 import { SalesOfferDetailRoute } from "./offer-record";
 import { resumeOffers } from "./offer-links";
+import styles from "./order-draft.module.css";
 
 const labels = {
   de: {
@@ -106,13 +112,17 @@ export function SalesRecordView() {
   const workId = requestedWork.success ? requestedWork.data.id : undefined;
   const createOrder =
     search.get("kind") === "order" && mode === "create" && !search.has("id");
-  const editOrder =
-    selected.success && selected.data.kind === "order" && mode === "edit";
-  const draftEditor = createOrder || editOrder;
+  const orderId =
+    selected.success && selected.data.kind === "order"
+      ? selected.data.id
+      : undefined;
+  const editOrder = Boolean(orderId && mode === "edit");
   const sales = modules.find(({ id }) => id === "sales");
   const allowed =
     sales && moduleUsable(sales) && accessReaches(sales.access, "editor");
-  const customerContext = allowed ? readCustomerSalesContext(search) : undefined;
+  const customerContext = allowed
+    ? readCustomerSalesContext(search)
+    : undefined;
   const customerSalesReturn = customerContext
     ? customerSalesHistoryReturnHref(hrefOf("sales-customers"), customerContext)
     : undefined;
@@ -140,6 +150,7 @@ export function SalesRecordView() {
         id={selected.success ? selected.data.id : undefined}
         workId={workId}
         editing={createOffer || mode === "edit"}
+        openDraft={mode === "open"}
         resume={search.get(resumeOffers) === "1"}
         customerSalesReturn={customerSalesReturn}
         allowed={Boolean(allowed && (!createOffer || write))}
@@ -235,35 +246,28 @@ export function SalesRecordView() {
       : null;
   }
   const copy = labels[locale];
-  const returnToBacklog =
-    !draftEditor &&
-    selected.success &&
-    selected.data.kind === "order" &&
-    search.get(salesBacklogResume) === "1";
-  const returnToOrders =
-    (draftEditor || (selected.success && selected.data.kind === "order")) &&
-    search.get(salesOrdersResume) === "1";
-  const draftHeading = directSale
-    ? createOrder
-      ? locale === "de"
-        ? "Neuer Direktverkauf"
-        : "New direct sale"
-      : locale === "de"
-        ? "Direktverkauf bearbeiten"
-        : "Edit direct sale"
-    : createOrder
-      ? locale === "de"
-        ? "Neuer Auftrag"
-        : "New order"
-      : locale === "de"
-        ? "Auftragsentwurf bearbeiten"
-        : "Edit order draft";
+  const returnToBacklog = Boolean(
+    orderId && search.get(salesBacklogResume) === "1",
+  );
+  const returnToOrders = Boolean(
+    (createOrder || orderId) && search.get(salesOrdersResume) === "1",
+  );
+  const newOrderHeading = directSale
+    ? locale === "de"
+      ? "Neuer Direktverkauf"
+      : "New direct sale"
+    : locale === "de"
+      ? "Neuer Auftrag"
+      : "New order";
+  const autoEdit = Boolean(
+    allowed && write && mode !== "review" && !search.has("procurementLine"),
+  );
   return (
-    <div className="support-page">
+    <div className={`support-page ${styles.salesDocumentPage}`}>
       <PageHead
         title={
-          draftEditor
-            ? draftHeading
+          createOrder
+            ? newOrderHeading
             : selected.success
               ? copy.kind[selected.data.kind]
               : copy.title
@@ -278,7 +282,10 @@ export function SalesRecordView() {
                 returnToBacklog
                   ? `${hrefOf("sales-backlog")}?${salesBacklogResume}=1`
                   : returnToOrders
-                    ? `${hrefOf("sales-orders")}?${salesOrdersResume}=1`
+                    ? orderListResumeHref(
+                        hrefOf("sales-orders"),
+                        search.get(salesOrdersVisit),
+                      )
                     : hrefOf("sales")
               }
             >
@@ -306,25 +313,40 @@ export function SalesRecordView() {
           }
         />
       )}
-      {draftEditor ? (
+      {createOrder ? (
         <OrderDraftRoute
-          key={`${identity.user.id}:${project.id}:${editOrder ? selected.data.id : (workId ?? (directSale ? "immediate" : "direct"))}`}
+          key={`${identity.user.id}:${project.id}:${workId ?? (directSale ? "immediate" : "direct")}`}
           directSale={directSale}
-          workId={createOrder ? workId : undefined}
-          id={editOrder ? selected.data.id : undefined}
-          initialCustomerId={
-            createOrder ? z.uuid().safeParse(search.get("customer")).data : undefined
-          }
+          workId={workId}
+          initialCustomerId={z.uuid().safeParse(search.get("customer")).data}
           canWrite={Boolean(allowed && write)}
           resume={returnToOrders}
         />
-      ) : !allowed || !selected.success ? (
+      ) : !allowed || !orderId ? (
         <Alert>{copy.unavailable}</Alert>
-      ) : visible ? (
+      ) : (
         withinCustomerSales(
-          <OrderRecordContent id={selected.data.id} mode="detail" />,
+          <OrderRecordContent
+            id={orderId}
+            mode="detail"
+            showRead={visible}
+            renderDraft={
+              autoEdit
+                ? (draft) =>
+                    !draft.immediateSale || editOrder ? (
+                      <OrderDraftRoute
+                        key={`${identity.user.id}:${project.id}:${orderId}`}
+                        id={orderId}
+                        canWrite
+                        directSale={draft.immediateSale === true}
+                        resume={returnToOrders}
+                      />
+                    ) : null
+                : undefined
+            }
+          />,
         )
-      ) : null}
+      )}
     </div>
   );
 }

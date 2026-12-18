@@ -1,5 +1,6 @@
 import { salesOrderListItem } from "./sales-order-list.ts";
 import { z } from "zod";
+import { languageCode } from "./project-settings.ts";
 import { salesDiscountApprovalView } from "./sales-discount-approval.ts";
 import { salesOrderProcessProfile } from "./sales-process-profiles.ts";
 import { customerReplacement } from "./customer-return-replacement.ts";
@@ -20,7 +21,9 @@ import { salesOrderDraftAddress } from "./sales-order-draft.ts";
 import { salesInvoiceSettlement } from "./sales-settlement.ts";
 import { salesInvoiceSourceState } from "./sales-invoice-list.ts";
 import {
+  salesCurrencies,
   salesLineQuantity,
+  salesLineTotalsView,
   salesQuantitySnapshot,
   salesQuantityValue,
 } from "./sales-line.ts";
@@ -102,6 +105,10 @@ export type SalesRepresentativeReference = z.output<typeof salesRepresentativeRe
 
 export const salesRecordView = z.object({
   netValue: salesOrderListItem.shape.orderValue.unwrap().optional(),
+  orderTotals: salesLineTotalsView.shape.totals
+    .pick({ net: true, tax: true, gross: true })
+    .extend({ currency: salesCurrencies })
+    .optional(),
   availability: salesOrderListItem.shape.availability.optional(),
   shippingStatus: salesOrderListItem.shape.shippingStatus.optional(),
   stockReviewRequired: z.literal(true).optional(),
@@ -142,6 +149,7 @@ export const salesRecordView = z.object({
   installments: z.array(issuedInstallment).min(2).max(12).optional(),
   documentAddresses: salesDocumentAddresses.optional(),
   draftAddress: salesOrderDraftAddress.optional(),
+  contentLanguage: languageCode.optional(),
   deliveryDetails: salesDeliveryDetails.optional(),
   currency: z.string().optional(),
   total: z.string().optional(),

@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+export const salesContextQuery = z.object({
+  includeDirectory: z.enum(["true", "false"]).default("true"),
+});
+
 export const offerContextView = z.object({
   companies: z.array(z.object({ id: z.uuid(), name: z.string() })),
   customers: z.array(

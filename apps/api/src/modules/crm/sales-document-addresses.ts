@@ -1,4 +1,4 @@
-import type { DbTx } from "../../../../../packages/db/src/index.ts";
+import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
   salesDocumentAddressChoices,
@@ -6,6 +6,8 @@ import {
   type SalesDocumentAddressChoices,
 } from "../../../../../packages/schemas/src/sales-document-addresses.ts";
 import { DomainError } from "../../shared.ts";
+
+const documentAddressAudience = "crm";
 
 const addressFields = {
   id: true,
@@ -60,7 +62,7 @@ export async function salesPartnerDocumentAddressProjection(
     where: {
       ...tenant,
       partnerId: partner.id,
-      audience: "crm",
+      audience: documentAddressAudience,
       kind: { in: salesDocumentAddressKind.options },
       ...(explicitIds.length
         ? { OR: [{ isDefault: true }, { id: { in: explicitIds } }] }
@@ -76,4 +78,22 @@ export async function salesPartnerDocumentAddressProjection(
     items: items.slice(0, 100),
     hasMore: items.length > 100,
   });
+}
+
+/** City-only projection for already authorized document selectors. */
+export function salesPartnerCityProjection(
+  s: Scope,
+  partnerId: Prisma.Sql,
+  q: string,
+) {
+  const match = q
+    ? Prisma.sql`(strpos(lower(city), lower(${q})) > 0) DESC,`
+    : Prisma.empty;
+  return Prisma.sql`
+    SELECT city FROM "BusinessPartnerAddress"
+    WHERE "workspaceId" = ${s.workspaceId}::uuid AND "projectId" = ${s.projectId}::uuid
+      AND "partnerId" = ${partnerId} AND audience = ${documentAddressAudience}
+      AND kind IN (${Prisma.join(salesDocumentAddressKind.options)})
+    ORDER BY ${match} "isDefault" DESC, kind, id LIMIT 1
+  `;
 }

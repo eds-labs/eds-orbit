@@ -1,3 +1,8 @@
+import {
+  revealDraftBillingAddress,
+  revealDraftPositions,
+} from "./ap08-order-workspace-helpers";
+import { chooseSalesCustomer } from "./ap08-search-helpers";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import type { SalesOrderDraftView } from "../../../packages/schemas/src/sales-order-draft";
@@ -6,7 +11,6 @@ import {
   salesOrderDraftStudioFieldIds,
 } from "../../../packages/studio/src/sales-order-record";
 import { walkStudioNodes } from "../../../packages/studio/src/layout";
-import { revealDocumentActions } from "./ap08-header-helpers";
 import { openPositionDetails, positionLine } from "./ap08-position-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
@@ -36,13 +40,6 @@ const draft = (page: Page) => page.getByTestId("sales-order-draft");
 const work = (page: Page) =>
   page.getByRole("navigation", { name: "Open sales documents" });
 
-async function lineItems(page: Page) {
-  await page
-    .getByRole("navigation", { name: "Layout sections" })
-    .getByRole("button", { name: "Line items", exact: true })
-    .click();
-}
-
 async function newOrder(page: Page) {
   await page.goto(`${fixture().root}/orders`);
   await page.getByRole("link", { name: "New order", exact: true }).click();
@@ -50,9 +47,11 @@ async function newOrder(page: Page) {
 }
 
 async function fillOrder(page: Page, description: string, street: string) {
-  await draft(page)
-    .getByRole("combobox", { name: "Customer", exact: true })
-    .selectOption(fixture().customerId);
+  await chooseSalesCustomer(
+    draft(page).getByRole("combobox", { name: "Customer", exact: true }),
+    fixture().customerId,
+  );
+  await revealDraftBillingAddress(draft(page));
   for (const [label, value] of [
     ["Street", street],
     ["Postal code", "10115"],
@@ -61,7 +60,7 @@ async function fillOrder(page: Page, description: string, street: string) {
   ]) {
     await draft(page).getByLabel(label!, { exact: true }).fill(value!);
   }
-  await lineItems(page);
+  await revealDraftPositions(page);
   await draft(page)
     .getByLabel("Description", { exact: true })
     .fill(description);
@@ -114,7 +113,7 @@ test("keeps two order tabs independent through history and keyboard close, then 
   await expect(draft(page).getByLabel("Street", { exact: true })).toHaveValue(
     "First Tab Street",
   );
-  await lineItems(page);
+  await revealDraftPositions(page);
   await expect(
     draft(page).getByLabel("Description", { exact: true }),
   ).toHaveValue("First work tab text");
@@ -123,7 +122,7 @@ test("keeps two order tabs independent through history and keyboard close, then 
   await expect(draft(page).getByLabel("Street", { exact: true })).toHaveValue(
     "Second Tab Street",
   );
-  await lineItems(page);
+  await revealDraftPositions(page);
   await expect(
     draft(page).getByLabel("Description", { exact: true }),
   ).toHaveValue("Second work tab text");
@@ -160,10 +159,8 @@ test("keeps two order tabs independent through history and keyboard close, then 
     lines: [{ description: "First work tab text" }],
   });
   expect(writes).toEqual(["create"]);
-  await revealDocumentActions(page);
-  await page.getByRole("link", { name: "Edit draft", exact: true }).click();
   await expect(draft(page)).toBeVisible();
-  await lineItems(page);
+  await revealDraftPositions(page);
   await draft(page)
     .getByLabel("Description", { exact: true })
     .fill("Full to quick unsaved");
@@ -201,20 +198,27 @@ test("keeps two order tabs independent through history and keyboard close, then 
   await draft(page).getByRole("link", { name: "Open quick editor" }).click();
   const quick = page.getByRole("region", { name: "Order quick view" });
   await expect(quick.getByTestId("sales-order-draft")).toBeVisible();
-  if (publishedRevision !== undefined)
+  const positionsTab = quick.getByRole("tab", {
+    name: "Line items",
+    exact: true,
+  });
+  await expect(positionsTab).toHaveAttribute("aria-selected", "true");
+  if (publishedRevision !== undefined) {
+    await quick.getByRole("tab", { name: "Overview", exact: true }).click();
     await expect(
       quick.getByRole("combobox", {
         name: "Quick document currency",
         exact: true,
       }),
     ).toBeVisible();
-  await quick.getByRole("tab", { name: "Line items", exact: true }).click();
+    await positionsTab.click();
+  }
   const description = quick.getByLabel("Description", { exact: true });
   await expect(description).toHaveValue("Full to quick unsaved");
   await description.fill("Quick to full unsaved");
   await quick.getByRole("link", { name: "Open full editor" }).click();
   await expect(page).toHaveURL(/mode=edit/u);
-  await lineItems(page);
+  await revealDraftPositions(page);
   await expect(
     draft(page).getByLabel("Description", { exact: true }),
   ).toHaveValue("Quick to full unsaved");
@@ -268,7 +272,8 @@ test("adopts the returned customer and item in the originating draft and keeps i
     name: "Customer",
     exact: true,
   });
-  await customer.selectOption(customerId);
+  await chooseSalesCustomer(customer, customerId);
+  await revealDraftBillingAddress(scope);
   await scope
     .getByLabel("Street", { exact: true })
     .fill("Keep this billing input");
@@ -281,12 +286,13 @@ test("adopts the returned customer and item in the originating draft and keeps i
     .getByRole("button", { name: "Cancel", exact: true })
     .click();
   await expect(customer).toBeFocused();
-  await expect(customer).toHaveValue(customerId);
+  await expect(customer).toHaveValue(/AP08 Position Customer/);
 
   await scope.getByTestId("sales-create-customer").click();
+  const contactName = `AP08 Contact ${randomUUID().slice(0, 8)}`;
   await customerDialog
     .getByRole("textbox", { name: "Name", exact: true })
-    .fill(`AP08 Contact ${randomUUID().slice(0, 8)}`);
+    .fill(contactName);
   const createdCustomer = responseTo(
     page,
     `${api}/sales/customers/contextual`,
@@ -297,22 +303,23 @@ test("adopts the returned customer and item in the originating draft and keeps i
     .click();
   const cr = await createdCustomer;
   expect(cr.ok()).toBe(true);
-  const contact = (await cr.json()) as { id: string };
   await expect(customerDialog).toHaveCount(0);
-  await expect(customer).toHaveValue(contact.id);
+  await expect(customer).toHaveValue(new RegExp(contactName));
   await expect(customer).toBeFocused();
   await expect(scope.getByLabel("Street", { exact: true })).toHaveValue(
     "Keep this billing input",
   );
 
-  await lineItems(page);
-  await scope.getByRole("button", { name: "Add line", exact: true }).click();
+  await revealDraftPositions(page);
+  await scope
+    .getByRole("button", { name: "Add manual line", exact: true })
+    .click();
   const row = scope.getByRole("group", { name: "Line 2", exact: true });
   // Let the new row receive its initial focus before typing into another cell.
   await expect(row.getByLabel("Description", { exact: true })).toBeFocused();
   await row.getByLabel("Quantity", { exact: true }).fill("4");
   await expect(row.getByLabel("Quantity", { exact: true })).toHaveValue("4");
-  await row.getByRole("combobox", { name: "Item or service" }).press("F2");
+  await openPositionDetails(row);
   await row.getByTestId("sales-create-item").click();
   const itemDialog = page.getByRole("dialog", {
     name: "Create item",
@@ -331,10 +338,9 @@ test("adopts the returned customer and item in the originating draft and keeps i
     .click();
   const ir = await savedItem;
   expect(ir.ok()).toBe(true);
-  const item = (await ir.json()) as { id: string };
   const picker = row.getByRole("combobox", { name: "Item or service" });
   await expect(itemDialog).toHaveCount(0);
-  await expect(picker).toHaveValue(`article:${item.id}`);
+  await expect(picker).toHaveValue(new RegExp(itemNumber));
   await expect(picker).toBeFocused();
   await expect(row.getByLabel("Quantity", { exact: true })).toHaveValue("4");
   await expect(
@@ -360,7 +366,7 @@ test("adopts the returned customer and item in the originating draft and keeps i
     "Duplicate kit",
   );
   await itemDialog.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(picker).toHaveValue(`article:${item.id}`);
+  await expect(picker).toHaveValue(new RegExp(itemNumber));
   await expect(picker).toBeFocused();
 });
 
@@ -383,21 +389,21 @@ test("keeps Sales selection usable when CRM and Inventory creation are denied", 
     await signIn(seller, editor);
     await newOrder(seller);
     const order = draft(seller);
-    await order
-      .getByRole("combobox", { name: "Customer", exact: true })
-      .selectOption(customerId);
+    await chooseSalesCustomer(
+      order.getByRole("combobox", { name: "Customer", exact: true }),
+      customerId,
+    );
     await expect(order.getByTestId("sales-create-customer")).toHaveCount(0);
-    await lineItems(seller);
+    await revealDraftPositions(seller);
     await order.getByRole("combobox", { name: "Item or service" }).press("F2");
     await expect(order.getByTestId("sales-create-item")).toHaveCount(0);
     await order
-      .getByRole("searchbox", { name: "Search items", exact: true })
+      .getByRole("combobox", { name: "Item or service", exact: true })
       .fill("Unavailable");
     await expect(
-      order.getByText(
-        "You do not have permission to access the item catalog.",
-        { exact: true },
-      ),
+      order.getByText("You do not have permission to use this search.", {
+        exact: true,
+      }),
     ).toBeVisible();
     await expect(
       order.getByText("No matching items.", { exact: true }),
@@ -450,6 +456,7 @@ test("asks before leaving a project with an unsaved background work tab", async 
   await signIn(page);
   await newOrder(page);
   const id = new URL(page.url()).searchParams.get("work");
+  await revealDraftBillingAddress(draft(page));
   await draft(page)
     .getByLabel("Street", { exact: true })
     .fill("Keep this background draft");

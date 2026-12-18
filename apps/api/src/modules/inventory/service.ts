@@ -14,7 +14,7 @@ import { inventoryCode } from "./identity-schemas.ts";
 import { authorize, can } from "../../platform/tenancy/permissions.ts";
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
 import { READ, WRITE } from "./permissions.ts";
-import { salesUnitOptions } from "./units.ts";
+import { salesUnitOptions, salesUnitsByArticle } from "./units.ts";
 import { articleOperations, canTrackStock } from "./article-policy.ts";
 import {
   availableSetLocations,
@@ -398,27 +398,11 @@ export async function offerCatalog(tx: DbTx, s: Scope) {
   const tracked = new Map(
     sellable.filter(canTrackStock).map((article) => [article.id, article]),
   );
-  const unitRows = await tx.inventoryArticleUnit.findMany({
-    where: {
-      ...where,
-      articleId: { in: sellable.map(({ id }) => id) },
-      roles: { has: "sale" },
-    },
-    orderBy: { unitCode: "asc" },
-    select: {
-      articleId: true,
-      unitCode: true,
-      roles: true,
-      numerator: true,
-      denominator: true,
-    },
-  });
-  const unitsByArticle = new Map<string, typeof unitRows>();
-  for (const row of unitRows) {
-    const rows = unitsByArticle.get(row.articleId) ?? [];
-    rows.push(row);
-    unitsByArticle.set(row.articleId, rows);
-  }
+  const unitsByArticle = await salesUnitsByArticle(
+    tx,
+    s,
+    sellable.map(({ id }) => id),
+  );
   const sets = sellable.filter((article) => article.articleType === "bundle");
   const setLocations = await availableSetLocations(
     tx,

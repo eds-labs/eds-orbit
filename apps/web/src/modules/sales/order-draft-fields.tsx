@@ -1,46 +1,63 @@
 "use client";
 
-import type { SalesPositionTermsValue } from "./sales-position-values";
+import {
+  positionPriceStatus,
+  type SalesPositionTermsValue,
+} from "./sales-position-values";
 import type { SalesLineTotalsView } from "../../../../../packages/schemas/src/sales-line";
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import type { Locale } from "@/lib/i18n";
+import type { SalesArticleCreation } from "@/platform/shell/types";
 import {
   hasSalesUnitChoices,
   SalesPositionUnitPicker,
   SalesQuantityBasis,
 } from "./sales-position-unit";
-import { Input } from "@/components/ui/primitives";
-import type { SalesOrderDraftInput } from "../../../../../packages/schemas/src/sales-order-draft";
-import { catalogChoices, getChoice } from "./offer-draft";
+import { Button, Input } from "@/components/ui/primitives";
+import type { SalesOrderDraftView } from "../../../../../packages/schemas/src/sales-order-draft";
+import { catalogChoices, getChoice, type Choice } from "./offer-draft";
 import type { Localize } from "./offer-suggestions";
 import {
-  SalesPositionArticlePicker,
+  LegacySalesPositionArticlePicker,
+  focusSalesPositionQuantity,
+  SalesArticleCreateAction,
+  type SalesPositionRowControls,
   SalesPositionEditor,
-  SalesPositionPriceSource,
   SalesPositionStockLocation,
   SalesPositionTerms,
   type SalesLineCatalogResource,
   SalesPositionText,
 } from "./sales-position-editor";
+import { useSalesDraftIntake } from "./sales-draft-interactions";
+import {
+  SalesArticlePicker,
+  SalesBundleLocationPicker,
+  SalesStockPositionPicker,
+  useSalesArticleReference,
+} from "./sales-article-picker";
+import { draftAddressFields, type DraftAddressFields } from "./order-draft-customer";
+import { OrderDraftPriceControl, orderPriceSourceLabel } from "./order-draft-price-control";
+import {
+  applyOrderPrice,
+  automaticOrderPrice,
+  needsOrderPrice,
+  orderDraftPriceKey,
+  type DraftOrderPrice,
+  type DraftPriceSelection,
+  type useOrderDraftPrices,
+} from "./order-draft-price";
 import styles from "./order-draft.module.css";
+import positionStyles from "./sales-position-editor.module.css";
 
-export const draftAddressFields = [
-  ["street", "Straße", "Street", "address-line1", true],
-  ["houseNumber", "Hausnummer", "House number", "off", false],
-  ["extra", "Adresszusatz", "Address line 2", "address-line2", false],
-  ["postalCode", "Postleitzahl", "Postal code", "postal-code", true],
-  ["city", "Ort", "City", "address-level2", true],
-  ["region", "Region", "Region", "address-level1", false],
-  ["countryCode", "Land (ISO-Code)", "Country code", "country", true],
-] as const;
+export function draftAddressInputId(field: PropertyKey, purpose: "billing" | "shipping" = "billing") {
+  return purpose === "shipping"
+    ? `sales-order-draft-shipping-${String(field)}`
+    : `sales-order-draft-address-${String(field)}`;
+}
 
-export const draftAddressInputId = (field: PropertyKey) =>
-  `sales-order-draft-address-${String(field)}`;
-
-type AddressKey = (typeof draftAddressFields)[number][0];
-export type DraftAddressFields = Record<AddressKey, string>;
-type InputLine = SalesOrderDraftInput["lines"][number];
+type InputLine = SalesOrderDraftView["lines"][number];
+const orderLineLimit = 100;
 
 export type DraftLineFields = {
   id: string;
@@ -54,6 +71,9 @@ export type DraftLineFields = {
   taxRate: string;
   discount: string;
   priceSource?: "manual";
+  appliedPrice?: DraftOrderPrice;
+  selectedPrice?: DraftPriceSelection;
+  priceKey?: string;
   articleName?: string | null;
   salesDescription?: string | null;
   localizedTexts?: InputLine["localizedTexts"];
@@ -95,6 +115,7 @@ export function draftLineFields(line?: InputLine): DraftLineFields {
         ? ""
         : String(line.discountBasisPoints / 100),
     priceSource: line.priceSource,
+    appliedPrice: line.appliedPrice,
     articleName: line.articleName,
     salesDescription: line.salesDescription,
     localizedTexts: line.localizedTexts,
@@ -107,27 +128,47 @@ export function OrderDraftAddress({
   onChange,
   disabled,
   L,
+  compact = false,
+  purpose = "billing",
 }: {
   address: DraftAddressFields;
   invalidId?: string;
   onChange: (address: DraftAddressFields) => void;
   disabled: boolean;
   L: Localize;
+  compact?: boolean;
+  purpose?: "billing" | "shipping";
 }) {
-  return (
-    <fieldset className={styles.fields} disabled={disabled}>
-      <legend>{L("Rechnungsanschrift", "Billing address")}</legend>
+  const disclosure = useRef<HTMLDetailsElement>(null);
+  const title = purpose === "shipping"
+    ? L("Abweichende Lieferanschrift", "Separate delivery address")
+    : L("Rechnungsanschrift", "Billing address");
+  useLayoutEffect(() => {
+    if (
+      invalidId?.startsWith(draftAddressInputId("", purpose)) &&
+      disclosure.current
+    )
+      disclosure.current.open = true;
+  }, [invalidId, purpose]);
+
+  const fields = (
+    <fieldset
+      className={styles.fields}
+      disabled={disabled}
+      aria-label={compact ? title : undefined}
+    >
+      {!compact && <legend>{title}</legend>}
       {draftAddressFields.map(([key, de, en, autoComplete, required]) => (
         <label key={key}>
           {L(de, en)}
           <Input
-            id={draftAddressInputId(key)}
+            id={draftAddressInputId(key, purpose)}
             value={address[key]}
             required={required}
             maxLength={key === "countryCode" ? 2 : undefined}
-            autoComplete={autoComplete}
+            autoComplete={autoComplete === "off" ? "off" : `${purpose} ${autoComplete}`}
             autoCapitalize={key === "countryCode" ? "characters" : undefined}
-            aria-invalid={invalidId === draftAddressInputId(key) || undefined}
+            aria-invalid={invalidId === draftAddressInputId(key, purpose) || undefined}
             onChange={(event) =>
               onChange({
                 ...address,
@@ -142,10 +183,49 @@ export function OrderDraftAddress({
       ))}
     </fieldset>
   );
+  if (!compact) return fields;
+
+  const street = [address.street, address.houseNumber]
+    .filter(Boolean)
+    .join(" ");
+  const city = [address.postalCode, address.city].filter(Boolean).join(" ");
+  const addressSummary = [street, city, address.countryCode]
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <details ref={disclosure} className={styles.addressDisclosure}>
+      <summary>
+        <span>{title}</span>
+        <span>
+          {addressSummary || L("Anschrift eingeben", "Enter address")}
+        </span>
+      </summary>
+      {fields}
+    </details>
+  );
+}
+
+function isEmptyDraftLine(line: DraftLineFields) {
+  return (
+    !line.source &&
+    !line.location &&
+    !line.description &&
+    line.quantity === "1" &&
+    !line.unit &&
+    !line.unitCode &&
+    !line.unitNet &&
+    line.taxRate === "0" &&
+    !line.discount
+  );
 }
 
 export function OrderDraftLines({
   lines,
+  base,
+  pricingHeader,
+  prices,
+  canOverride,
   catalog,
   decimals,
   quote,
@@ -158,6 +238,10 @@ export function OrderDraftLines({
   L,
 }: {
   lines: DraftLineFields[];
+  base: string;
+  pricingHeader: Parameters<typeof orderDraftPriceKey>[0];
+  prices: ReturnType<typeof useOrderDraftPrices>;
+  canOverride: boolean;
   catalog: SalesLineCatalogResource;
   decimals: number;
   quote?: SalesLineTotalsView | null;
@@ -169,6 +253,23 @@ export function OrderDraftLines({
   disabled: boolean;
   L: Localize;
 }) {
+  const intake = useSalesDraftIntake({
+    base: directSale ? null : base,
+    rows: lines,
+    limit: orderLineLimit,
+    initialPlaceholder: lines.length === 1 && Boolean(lines[0] && isEmptyDraftLine(lines[0])),
+    disabled,
+    createLine: (choice) => ({
+      ...draftLineFields(),
+      source: choice.value,
+      description: choice.name ?? choice.label,
+      unit: choice.unit ?? "",
+      articleName: choice.name,
+    }),
+    changeLines: onChange,
+    quote,
+    L,
+  });
   const choices = catalogChoices(catalog.catalog, L, directSale);
   const locations = [
     ...new Set(catalog.catalog?.items.map(({ location }) => location)),
@@ -181,7 +282,8 @@ export function OrderDraftLines({
     <SalesPositionEditor
       rows={lines}
       rowId={(line) => line.id}
-      limit={100}
+      limit={orderLineLimit}
+      fastEntry={directSale ? undefined : intake.fastEntry}
       onAdd={() => {
         const line = draftLineFields();
         onChange([...lines, line]);
@@ -192,7 +294,14 @@ export function OrderDraftLines({
         const index = lines.findIndex((entry) => entry.id === line.id) + 1;
         onChange([
           ...lines.slice(0, index),
-          { ...line, id },
+          {
+            ...line,
+            id,
+            selectedPrice: undefined,
+            priceKey: undefined,
+            appliedPrice: automaticOrderPrice(line) ? line.appliedPrice : undefined,
+            ...(automaticOrderPrice(line) && { unitNet: "" }),
+          },
           ...lines.slice(index),
         ]);
         return id;
@@ -202,218 +311,418 @@ export function OrderDraftLines({
       }
       disabled={disabled}
       L={L}
-      catalog={catalog}
+      catalog={directSale ? catalog : undefined}
       totals={totals}
       lineAmounts={
         quote?.lines.map(({ net }) => `${net} ${quote.currency}`) ?? []
       }
       invalidId={invalidId}
-      renderRow={(line, index, { details }) => {
-        const fieldId = (key: PropertyKey) => draftLineInputId(index, key);
-        const choice = getChoice(line, choices);
-        const baseUnitCode = choice?.baseUnitCode ?? line.unit;
-        const selectUnit = hasSalesUnitChoices(
-          choice?.units,
-          baseUnitCode,
-          line.unitCode,
-        );
-        const terms = {
-          value: line,
-          decimals,
-          fieldId: (key: keyof SalesPositionTermsValue) =>
-            fieldId(
-              key === "taxRate"
-                ? "taxBasisPoints"
-                : key === "discount"
-                  ? "discountBasisPoints"
-                  : key,
-            ),
-          invalidId,
-          disabled,
-          unitReadOnly: Boolean(line.source && line.unit),
-          L,
-          onChange: (change: Partial<SalesPositionTermsValue>) =>
-            replace(line.id, {
-              ...change,
-              ...(change.unitNet !== undefined && {
-                priceSource: "manual" as const,
-              }),
-            }),
-        };
-        return (
-          <>
-            <div className="min-w-0" data-position-item>
-              <SalesPositionArticlePicker
-                compact
-                choices={choices}
-                catalogReady={catalog.status === "ready"}
-                value={choice?.value ?? line.source}
-                currentLabel={line.articleName ?? line.description}
-                locations={locations}
-                onCreated={(article) => {
-                  replace(line.id, {
-                    source:
-                      directSale && article.itemId
-                        ? `stock:${article.itemId}`
-                        : `article:${article.articleId}`,
-                    location: "",
-                    unit: article.unit,
-                    unitCode: undefined,
-                    description: line.description || article.name,
-                    articleName: article.name,
-                    salesDescription: undefined,
-                    localizedTexts: undefined,
-                  });
-                  catalog.refresh();
-                }}
-                disabled={disabled}
-                L={L}
-                onChange={(source) => {
-                  if ((choice?.value ?? line.source) === source) return;
-                  const selected = choices.find(
-                    ({ value }) => value === source,
-                  );
-                  const priorLabel = choice?.label;
-                  const hasCustomDescription =
-                    Boolean(line.description) &&
-                    (!choice || line.description !== priorLabel);
-                  replace(line.id, {
-                    source,
-                    location:
-                      directSale && selected?.locations?.length === 1
-                        ? selected.locations[0]!
-                        : "",
-                    unit: selected?.unit ?? (source ? "" : line.unit),
-                    unitCode: undefined,
-                    description: hasCustomDescription
-                      ? line.description
-                      : (selected?.label ?? ""),
-                    articleName: undefined,
-                    salesDescription: undefined,
-                    localizedTexts: undefined,
-                  });
-                }}
-              />
-              <div data-position-description>
-                <SalesPositionText
-                  field="description"
-                  id={fieldId("description")}
-                  value={line.description}
-                  onChange={(description) => replace(line.id, { description })}
-                  disabled={disabled}
-                  required
-                  maxLength={500}
-                  invalid={invalidId === fieldId("description")}
-                  L={L}
-                />
-              </div>
-            </div>
-            <SalesPositionTerms
-              part="main"
-              {...terms}
-              unitControl={
-                selectUnit && (
-                  <SalesPositionUnitPicker
-                    options={choice?.units}
-                    baseUnitCode={baseUnitCode}
-                    value={line.unitCode}
-                    onChange={(unitCode) =>
-                      replace(line.id, {
-                        unitCode,
-                        unit: unitCode ?? line.unit,
-                      })
-                    }
-                    locale={locale}
-                    disabled={disabled}
-                    id={fieldId("unitCode")}
-                    invalid={invalidId === fieldId("unitCode")}
-                  />
-                )
-              }
-            />
-            {details(
-              <>
-                {((choice?.locations?.length ?? 0) > 0 || line.location) && (
-                  <label>
-                    {L("Standort", "Location")}
-                    <select
-                      className="input"
-                      id={fieldId("setLocation")}
-                      value={line.location}
-                      required={directSale}
-                      disabled={disabled}
-                      aria-invalid={
-                        invalidId === fieldId("setLocation") || undefined
-                      }
-                      onChange={(event) =>
-                        replace(line.id, {
-                          location: event.currentTarget.value,
-                        })
-                      }
-                    >
-                      <option value="">
-                        {directSale
-                          ? L("Standort auswählen", "Choose a location")
-                          : L("Lager später zuordnen", "Assign location later")}
-                      </option>
-                      {[
-                        ...new Set([
-                          ...(choice?.locations ?? []),
-                          ...(line.location ? [line.location] : []),
-                        ]),
-                      ].map((location) => (
-                        <option key={location}>{location}</option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-                {line.source && (
-                  <div className="grid gap-3 md:grid-cols-2">
-                    <SalesPositionText
-                      field="articleName"
-                      id={fieldId("articleName")}
-                      value={line.articleName ?? ""}
-                      onChange={(articleName) =>
-                        replace(line.id, { articleName: articleName || null })
-                      }
-                      disabled={disabled}
-                      invalid={invalidId === fieldId("articleName")}
-                      L={L}
-                    />
-                    <SalesPositionText
-                      field="salesDescription"
-                      id={fieldId("salesDescription")}
-                      value={line.salesDescription ?? ""}
-                      onChange={(salesDescription) =>
-                        replace(line.id, {
-                          salesDescription: salesDescription || null,
-                        })
-                      }
-                      disabled={disabled}
-                      invalid={invalidId === fieldId("salesDescription")}
-                      L={L}
-                    />
-                  </div>
-                )}
-                <SalesPositionTerms {...terms} part="tax" />
-                <SalesPositionStockLocation
-                  location={choice?.stockLocation}
-                  L={L}
-                />
-                <SalesQuantityBasis
-                  snapshot={quote?.lines[index]?.unitSnapshot}
-                  locale={locale}
-                />
-                <SalesPositionPriceSource
-                  source={line.priceSource}
-                  value={line.unitNet}
-                  L={L}
-                />
-              </>,
-            )}
-          </>
-        );
-      }}
+      renderRow={(line, index, controls) => (
+        <OrderDraftLine
+          {...{
+            line,
+            index,
+            controls,
+            base,
+            pricingHeader,
+            prices,
+            canOverride,
+            choices,
+            locations,
+            directSale,
+            decimals,
+            quote,
+            locale,
+            invalidId,
+            disabled,
+            L,
+            replace,
+          }}
+          catalog={catalog}
+          intakeChoice={intake.picked.get(line.source)}
+        />
+      )}
     />
+  );
+}
+
+function OrderDraftLine({
+  line,
+  index,
+  controls: { details },
+  base,
+  pricingHeader,
+  prices,
+  canOverride,
+  choices,
+  locations,
+  catalog,
+  intakeChoice,
+  directSale,
+  decimals,
+  quote,
+  locale,
+  invalidId,
+  disabled,
+  L,
+  replace,
+}: {
+  line: DraftLineFields;
+  index: number;
+  controls: SalesPositionRowControls;
+  base: string;
+  pricingHeader: Parameters<typeof orderDraftPriceKey>[0];
+  prices: ReturnType<typeof useOrderDraftPrices>;
+  canOverride: boolean;
+  choices: Choice[];
+  locations: string[];
+  catalog: SalesLineCatalogResource;
+  intakeChoice?: Choice;
+  directSale: boolean;
+  decimals: number;
+  quote?: SalesLineTotalsView | null;
+  locale: Locale;
+  invalidId?: string;
+  disabled: boolean;
+  L: Localize;
+  replace: (id: string, patch: Partial<DraftLineFields>) => void;
+}) {
+  const articleInput = useRef<HTMLInputElement>(null);
+  const [pickedArticle, setPickedArticle] = useState<Choice>();
+  const reference = useSalesArticleReference(
+    directSale ? null : base,
+    line.source,
+    L,
+  );
+  const fieldId = (key: PropertyKey) => draftLineInputId(index, key);
+  const choice = directSale
+    ? getChoice(line, choices)
+    : (reference.choice ??
+      (pickedArticle?.value === line.source ? pickedArticle : intakeChoice));
+  const selectArticle = (selected?: Choice) => {
+    const source = selected?.value ?? "";
+    if ((choice?.value ?? line.source) === source) return;
+    if (!directSale) setPickedArticle(selected);
+    const priorName = choice?.name ?? line.articleName;
+    const hasCustomDescription =
+      Boolean(line.description) &&
+      (!choice ||
+        (line.description !== choice.label && line.description !== priorName));
+    const sameArticle = Boolean(
+      selected && choice?.articleId === selected.articleId,
+    );
+    replace(line.id, {
+      source,
+      location:
+        directSale && selected?.locations?.length === 1
+          ? selected.locations[0]!
+          : "",
+      unit: sameArticle
+        ? line.unit
+        : (selected?.unit ?? (source ? "" : line.unit)),
+      unitCode: sameArticle ? line.unitCode : undefined,
+      description:
+        sameArticle || hasCustomDescription
+          ? line.description
+          : ((directSale
+              ? selected?.label
+              : (selected?.name ?? selected?.label)) ?? ""),
+      ...(!source && automaticOrderPrice(line) && {
+        unitNet: "",
+        appliedPrice: undefined,
+        selectedPrice: undefined,
+        priceKey: undefined,
+      }),
+      ...(sameArticle
+        ? {}
+        : {
+            articleName: undefined,
+            salesDescription: undefined,
+            localizedTexts: undefined,
+          }),
+    });
+  };
+  const createArticle = (article: SalesArticleCreation) => {
+    if (!directSale)
+      setPickedArticle({
+        value: `article:${article.articleId}`,
+        articleId: article.articleId,
+        label: `${article.sku} · ${article.name}`,
+        name: article.name,
+        unit: article.unit,
+      });
+    replace(line.id, {
+      source:
+        directSale && article.itemId
+          ? `stock:${article.itemId}`
+          : `article:${article.articleId}`,
+      location: "",
+      unit: article.unit,
+      unitCode: undefined,
+      description: line.description || article.name,
+      articleName: article.name,
+      salesDescription: undefined,
+      localizedTexts: undefined,
+    });
+    if (directSale) catalog.refresh();
+  };
+  const baseUnitCode = choice?.baseUnitCode ?? line.unit;
+  const selectUnit = hasSalesUnitChoices(
+    choice?.units,
+    baseUnitCode,
+    line.unitCode,
+  );
+  const terms = {
+    value: line,
+    decimals,
+    fieldId: (key: keyof SalesPositionTermsValue) =>
+      fieldId(
+        key === "taxRate"
+          ? "taxBasisPoints"
+          : key === "discount"
+            ? "discountBasisPoints"
+            : key,
+      ),
+    invalidId,
+    disabled,
+    unitReadOnly: Boolean(line.source && line.unit),
+    L,
+    onChange: (change: Partial<SalesPositionTermsValue>) =>
+      replace(line.id, {
+        ...change,
+        ...((change.unitNet !== undefined || change.discount !== undefined) && {
+          priceSource: "manual" as const,
+          selectedPrice: undefined,
+          priceKey: undefined,
+        }),
+      }),
+  };
+  const pricingKey = orderDraftPriceKey(pricingHeader, line);
+  const pricingResult = prices.result(line);
+  const currentPrice = automaticOrderPrice(line) && line.priceKey === pricingKey
+    ? line.selectedPrice?.quote ?? line.appliedPrice
+    : undefined;
+  const priceStatus = currentPrice?.source === "price_book"
+    ? "automatic"
+    : needsOrderPrice(pricingHeader, line) && !pricingResult && prices.pending
+      ? "checking"
+      : automaticOrderPrice(line) && line.priceKey !== pricingKey
+        ? "review"
+        : positionPriceStatus(line.unitNet, line.priceSource, Boolean(line.source), decimals);
+  return (
+    <>
+      <div className="min-w-0" data-position-item>
+        {directSale ? (
+          <LegacySalesPositionArticlePicker
+            compact
+            choices={choices}
+            catalogReady={catalog.status === "ready"}
+            value={choice?.value ?? line.source}
+            currentLabel={line.articleName ?? line.description}
+            locations={locations}
+            onCreated={createArticle}
+            disabled={disabled}
+            L={L}
+            onChange={(source) =>
+              selectArticle(choices.find(({ value }) => value === source))
+            }
+          />
+        ) : (
+          <div className={positionStyles.picker}>
+            <SalesArticlePicker
+              base={base}
+              choice={choice}
+              currentLabel={
+                line.source ? (line.articleName ?? line.description) : undefined
+              }
+              onSelect={(selected) => {
+                selectArticle(selected);
+                focusSalesPositionQuantity(articleInput.current, line.id);
+              }}
+              disabled={disabled}
+              inputRef={articleInput}
+              L={L}
+            />
+            {reference.stock && (
+              <span data-position-availability>
+                {L("Verfügbar", "Available")}: {reference.stock.quantity}{" "}
+                {reference.stock.unit}
+              </span>
+            )}
+          </div>
+        )}
+        <div data-position-description>
+          <SalesPositionText
+            field="description"
+            id={fieldId("description")}
+            value={line.description}
+            onChange={(description) => replace(line.id, { description })}
+            disabled={disabled}
+            required
+            maxLength={500}
+            invalid={invalidId === fieldId("description")}
+            L={L}
+          />
+        </div>
+      </div>
+      <SalesPositionTerms
+        part="main"
+        {...terms}
+        priceStatus={priceStatus}
+        priceSourceLabel={currentPrice && orderPriceSourceLabel(currentPrice, L)}
+        unitControl={
+          selectUnit && (
+            <SalesPositionUnitPicker
+              options={choice?.units}
+              baseUnitCode={baseUnitCode}
+              value={line.unitCode}
+              onChange={(unitCode) =>
+                replace(line.id, {
+                  unitCode,
+                  unit: unitCode ?? line.unit,
+                })
+              }
+              locale={locale}
+              disabled={disabled}
+              id={fieldId("unitCode")}
+              invalid={invalidId === fieldId("unitCode")}
+            />
+          )
+        }
+      />
+      {details(
+        <>
+          {!directSale && (
+            <>
+              <div className="flex flex-wrap gap-2">
+                <SalesArticleCreateAction
+                  selectionRef={articleInput}
+                  onCreated={createArticle}
+                  disabled={disabled}
+                  L={L}
+                />
+                {line.source && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={disabled}
+                    onClick={() => {
+                      selectArticle();
+                      document.getElementById(fieldId("description"))?.focus();
+                    }}
+                  >
+                    {L("Freiposition verwenden", "Use a manual line")}
+                  </Button>
+                )}
+              </div>
+              {choice?.stockArticle && choice.articleId && (
+                <SalesStockPositionPicker
+                  key={choice.articleId}
+                  {...{ base, choice, disabled, L }}
+                  onSelect={selectArticle}
+                />
+              )}
+            </>
+          )}
+          {!directSale && choice?.locations && (
+            <SalesBundleLocationPicker
+              key={choice.value}
+              base={base}
+              choice={choice}
+              value={line.location}
+              firstPageHasMore={reference.hasMore}
+              label={L("Standort", "Location")}
+              onChange={(location) => replace(line.id, { location })}
+              id={fieldId("setLocation")}
+              invalid={invalidId === fieldId("setLocation")}
+              disabled={disabled}
+              L={L}
+            />
+          )}
+          {(directSale || !choice?.locations) &&
+            ((choice?.locations?.length ?? 0) > 0 || line.location) && (
+              <label>
+                {L("Standort", "Location")}
+                <select
+                  className="input"
+                  id={fieldId("setLocation")}
+                  value={line.location}
+                  required={directSale}
+                  disabled={disabled}
+                  aria-invalid={
+                    invalidId === fieldId("setLocation") || undefined
+                  }
+                  onChange={(event) =>
+                    replace(line.id, {
+                      location: event.currentTarget.value,
+                    })
+                  }
+                >
+                  <option value="">
+                    {directSale
+                      ? L("Standort auswählen", "Choose a location")
+                      : L("Lager später zuordnen", "Assign location later")}
+                  </option>
+                  {[
+                    ...new Set([
+                      ...(choice?.locations ?? []),
+                      ...(line.location ? [line.location] : []),
+                    ]),
+                  ].map((location) => (
+                    <option key={location}>{location}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+          {line.source && (
+            <div className="grid gap-3 md:grid-cols-2">
+              <SalesPositionText
+                field="articleName"
+                id={fieldId("articleName")}
+                value={line.articleName ?? ""}
+                onChange={(articleName) =>
+                  replace(line.id, { articleName: articleName || null })
+                }
+                disabled={disabled}
+                invalid={invalidId === fieldId("articleName")}
+                L={L}
+              />
+              <SalesPositionText
+                field="salesDescription"
+                id={fieldId("salesDescription")}
+                value={line.salesDescription ?? ""}
+                onChange={(salesDescription) =>
+                  replace(line.id, {
+                    salesDescription: salesDescription || null,
+                  })
+                }
+                disabled={disabled}
+                invalid={invalidId === fieldId("salesDescription")}
+                L={L}
+              />
+            </div>
+          )}
+          <SalesPositionTerms {...terms} part="tax" />
+          {line.source && (
+            <OrderDraftPriceControl
+              base={base}
+              header={pricingHeader}
+              line={line}
+              disabled={disabled}
+              canOverride={canOverride}
+              automaticResult={pricingResult}
+              apply={(selection) => replace(line.id, applyOrderPrice(line, selection))}
+              L={L}
+            />
+          )}
+          <SalesPositionStockLocation location={choice?.stockLocation} L={L} />
+          <SalesQuantityBasis
+            snapshot={quote?.lines[index]?.unitSnapshot}
+            locale={locale}
+          />
+        </>,
+      )}
+    </>
   );
 }

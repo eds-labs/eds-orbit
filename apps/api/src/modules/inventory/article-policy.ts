@@ -31,6 +31,8 @@ export type ArticleOperatingFields = {
 };
 
 const supported = new Set<string>(inventoryArticleTypes);
+export const commercialArticleLifecycles = ["active", "discontinued"] as const;
+const commercialLifecycles = new Set<string>(commercialArticleLifecycles);
 const transitions: Record<InventoryLifecycle, readonly InventoryLifecycle[]> = {
   draft: ["active", "archived"],
   active: ["discontinued", "inactive", "archived"],
@@ -60,7 +62,7 @@ export function canTrackStock(
 export function articleOperations(article: ArticleOperatingFields) {
   const available =
     supported.has(article.articleType) &&
-    (article.lifecycle === "active" || article.lifecycle === "discontinued");
+    commercialLifecycles.has(article.lifecycle);
   const unavailable = available ? null : "ARTICLE_NOT_OPERATIONAL";
   return {
     sale:

@@ -1,13 +1,9 @@
 import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
-import {
-  inventoryLookupKey,
-  normalizeInventorySku,
-} from "../../../../../packages/module-contracts/src/inventory-identities.ts";
 import { INVENTORY_ARTICLE_TAG_DOMAIN } from "../../../../../packages/module-contracts/src/erp-classification.ts";
 import { attributeFilterSql } from "./attribute-filters.ts";
 import { articleTagRows } from "./article-classification.ts";
-import { codeMatchesArticle } from "./identifiers.ts";
+import { articleIdentitySearch } from "./article-search.ts";
 import {
   masterListSummaries,
   projectDay,
@@ -256,22 +252,12 @@ export async function listArticles(
     q === ""
       ? Prisma.empty
       : Prisma.sql`AND (
-    strpos(inventory_normalize_sku(article."sku"), ${normalizeInventorySku(q)}) > 0
-    OR strpos(lower(article."name"), lower(${q})) > 0
-    OR strpos(article."ean", ${q}) > 0
+    ${articleIdentitySearch(q)}
     OR strpos(lower(maker."displayName"), lower(${q})) > 0
     OR strpos(lower(company.name), lower(${q})) > 0
     OR strpos(lower(brand."name"), lower(${q})) > 0
-    OR strpos(lower(article."manufacturerPartNumber"), lower(${q})) > 0
-    OR ${codeMatchesArticle(Prisma.sql`${inventoryLookupKey(q)}`)}
     ${localizedSearch}
     ${groupSearch}
-    OR EXISTS (
-      SELECT 1 FROM "InventoryArticleIdentifier" AS alias
-      WHERE alias."workspaceId" = article."workspaceId"
-        AND alias."projectId" = article."projectId" AND alias."articleId" = article."id"
-        AND strpos(inventory_normalize_sku(alias."value"), ${normalizeInventorySku(q)}) > 0
-    )
   )`;
   const withLocation =
     location === undefined

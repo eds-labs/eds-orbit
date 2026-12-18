@@ -13,6 +13,7 @@ import {
   useState,
   type KeyboardEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 import {
   Alert,
@@ -29,17 +30,60 @@ import {
   parsePositionBasisPoints,
   parsePositionQuantity,
   validPositionPrice,
+  type SalesPositionPriceStatus,
   type SalesPositionTermsValue,
 } from "./sales-position-values";
 import styles from "./sales-position-editor.module.css";
 
 const cellSelector = "[data-position-cell]:not(:disabled)";
+const quantitySelector = '[data-position-cell="quantity"]:not(:disabled)';
 const firstCell = (row: HTMLElement) =>
   row.querySelector<HTMLElement>("[data-position-primary]:not(:disabled)") ??
   row.querySelector<HTMLElement>(cellSelector);
 
+function findPositionRow(region: HTMLElement | null, id: string) {
+  return region?.querySelector<HTMLElement>(
+    `[data-position-row="${CSS.escape(id)}"]`,
+  );
+}
+
+function focusOrderCell(control: HTMLElement) {
+  control.focus({ preventScroll: true });
+  control.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+export function focusSalesPositionQuantity(
+  context: HTMLElement | null,
+  id: string,
+) {
+  const region =
+    context?.closest<HTMLElement>("[data-position-fast-entry]") ??
+    context?.querySelector<HTMLElement>("[data-position-fast-entry]");
+  if (!region) return;
+  const active = document.activeElement;
+  requestAnimationFrame(() => {
+    if (
+      document.activeElement !== active &&
+      document.activeElement !== document.body
+    )
+      return;
+    const quantity =
+      findPositionRow(region, id)?.querySelector<HTMLInputElement>(quantitySelector);
+    if (quantity) {
+      focusOrderCell(quantity);
+      quantity.select();
+    }
+  });
+}
+
 export type SalesPositionRowControls = {
   details: (content: ReactNode) => ReactNode;
+};
+
+type SalesPositionFastEntry<Row> = {
+  toolbar: ReactNode;
+  searchRef: RefObject<HTMLInputElement | null>;
+  secondaryAmount?: (row: Row, index: number) => ReactNode;
 };
 
 function showDetails(control: HTMLElement) {
@@ -127,6 +171,7 @@ export function SalesPositionEditor<Row>({
   catalog,
   L,
   disabled,
+  fastEntry,
 }: {
   rows: readonly Row[];
   rowId: (row: Row) => string;
@@ -142,18 +187,34 @@ export function SalesPositionEditor<Row>({
   lineAmounts: readonly (string | undefined)[];
   totals: ReactNode;
   invalidId?: string;
-  catalog: SalesLineCatalogResource;
+  catalog?: SalesLineCatalogResource;
   L: Localize;
   disabled?: boolean;
+  fastEntry?: SalesPositionFastEntry<Row>;
 }) {
   const region = useRef<HTMLFieldSetElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const firstInvalid = useRef<HTMLElement | null>(null);
+  const scroll = useRef<HTMLDivElement>(null);
+  const sticky = useRef<HTMLDivElement>(null);
   const full = rows.length >= limit;
-  const findRow = (id: string) =>
-    region.current?.querySelector<HTMLElement>(
-      `[data-position-row="${CSS.escape(id)}"]`,
-    );
+  const hasFastEntry = Boolean(fastEntry);
+  const findRow = (id: string) => findPositionRow(region.current, id);
+
+  useLayoutEffect(() => {
+    const scrollRegion = scroll.current;
+    const header = sticky.current;
+    if (!hasFastEntry || !scrollRegion || !header) return;
+    const adjustScrollPadding = () =>
+      scrollRegion.style.setProperty(
+        "--position-header-height",
+        `${header.offsetHeight + 4}px`,
+      );
+    adjustScrollPadding();
+    const observer = new ResizeObserver(adjustScrollPadding);
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, [hasFastEntry]);
 
   useLayoutEffect(() => {
     const invalid = invalidId
@@ -162,10 +223,23 @@ export function SalesPositionEditor<Row>({
     if (invalid) showDetails(invalid);
   }, [invalidId]);
 
-  function focusRow(id: string) {
+  function focusRow(id: string, quantity = false) {
+    if (fastEntry && quantity) {
+      focusSalesPositionQuantity(region.current, id);
+      return;
+    }
+    const active = document.activeElement;
     requestAnimationFrame(() => {
+      if (
+        document.activeElement !== active &&
+        document.activeElement !== document.body
+      )
+        return;
       const row = findRow(id);
-      if (row) firstCell(row)?.focus();
+      const target = row && firstCell(row);
+      if (!target) return;
+      if (fastEntry) focusOrderCell(target);
+      else target.focus();
     });
   }
 
@@ -173,9 +247,37 @@ export function SalesPositionEditor<Row>({
     if (event.defaultPrevented || event.nativeEvent.isComposing || disabled)
       return;
     if (!(event.target instanceof HTMLElement)) return;
-    const row = event.target.closest<HTMLElement>("[data-position-row]");
-    if (!row) return;
+    const control = event.target;
+    if (fastEntry && !event.currentTarget.contains(control)) return;
+    const row = control.closest<HTMLElement>("[data-position-row]");
+    if (fastEntry && event.key === "Escape") {
+      const openDetails = "details[data-position-details][open]";
+      const details =
+        control.closest<HTMLDetailsElement>(openDetails) ??
+        row?.querySelector<HTMLDetailsElement>(openDetails);
+      if (!details) return;
+      event.preventDefault();
+      event.stopPropagation();
+      details.open = false;
+      const toggle = details.querySelector<HTMLElement>("summary");
+      if (toggle) focusOrderCell(toggle);
+      return;
+    }
     if (event.key === "F2") {
+      if (
+        fastEntry &&
+        (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+      )
+        return;
+      const intakeSearch = fastEntry?.searchRef.current;
+      if (intakeSearch && !intakeSearch.matches(":disabled")) {
+        event.preventDefault();
+        event.stopPropagation();
+        intakeSearch.focus();
+        intakeSearch.click();
+        return;
+      }
+      if (!row) return;
       const search = row.querySelector<HTMLElement>(
         "[data-position-search]:not(:disabled)",
       );
@@ -183,16 +285,27 @@ export function SalesPositionEditor<Row>({
       event.preventDefault();
       showDetails(search);
       search.focus();
+      if (search.getAttribute("role") === "combobox") search.click();
       return;
     }
+    if (!row) return;
     const index = rows.findIndex(
       (entry) => rowId(entry) === row.dataset.positionRow,
     );
-    const cell = event.target.dataset.positionCell;
+    const cell = control.dataset.positionCell;
     if (
       event.altKey &&
       (event.key === "ArrowUp" || event.key === "ArrowDown")
     ) {
+      if (
+        fastEntry &&
+        (!cell ||
+          control instanceof HTMLSelectElement ||
+          event.ctrlKey ||
+          event.metaKey ||
+          event.shiftKey)
+      )
+        return;
       const adjacent = rows[index + (event.key === "ArrowUp" ? -1 : 1)];
       if (!adjacent) return;
       const target = findRow(rowId(adjacent));
@@ -204,7 +317,36 @@ export function SalesPositionEditor<Row>({
           )
         : null;
       if (sameCell) showDetails(sameCell);
-      (sameCell ?? firstCell(target))?.focus();
+      const next = sameCell ?? firstCell(target);
+      if (!next) return;
+      if (!fastEntry) {
+        next.focus();
+        return;
+      }
+      const selection =
+        sameCell &&
+        (control instanceof HTMLInputElement ||
+          control instanceof HTMLTextAreaElement) &&
+        control.selectionStart !== null &&
+        control.selectionEnd !== null
+          ? {
+              start: control.selectionStart,
+              end: control.selectionEnd,
+              direction: control.selectionDirection ?? undefined,
+            }
+          : null;
+      focusOrderCell(next);
+      if (
+        selection &&
+        (next instanceof HTMLInputElement ||
+          next instanceof HTMLTextAreaElement) &&
+        next.selectionStart !== null
+      )
+        next.setSelectionRange(
+          selection.start,
+          selection.end,
+          selection.direction,
+        );
       return;
     }
     if (
@@ -214,21 +356,30 @@ export function SalesPositionEditor<Row>({
       event.shiftKey ||
       event.ctrlKey ||
       event.metaKey ||
-      !(event.target instanceof HTMLInputElement)
+      !(control instanceof HTMLInputElement)
     )
       return;
     const cells = Array.from(
       row.querySelectorAll<HTMLElement>(cellSelector),
     ).filter(
-      (control) =>
-        !control.closest("details:not([open])") &&
-        control.getClientRects().length > 0,
+      (field) =>
+        !field.closest("details:not([open])") &&
+        field.getClientRects().length > 0,
     );
-    const following = cells[cells.indexOf(event.target) + 1];
+    const following = cells
+      .slice(cells.indexOf(control) + 1)
+      .find((field) => !fastEntry || !field.matches("input[readonly]"));
     const nextRow = rows[index + 1];
     const target = nextRow && findRow(rowId(nextRow));
     event.preventDefault();
-    (following ?? (target ? firstCell(target) : addButton.current))?.focus();
+    if (!fastEntry) {
+      (following ?? (target ? firstCell(target) : addButton.current))?.focus();
+      return;
+    }
+    const next =
+      following ?? target?.querySelector<HTMLElement>(quantitySelector);
+    if (next) focusOrderCell(next);
+    else fastEntry.searchRef.current?.focus();
   }
 
   return (
@@ -249,18 +400,25 @@ export function SalesPositionEditor<Row>({
             opened &&
             control.isConnected &&
             document.activeElement !== control
-          )
-            control.focus();
+          ) {
+            if (fastEntry) focusOrderCell(control);
+            else control.focus();
+          }
         });
       }}
-      className={styles.editor}
+      className={
+        fastEntry ? `${styles.editor} ${styles.fastEntry}` : styles.editor
+      }
       data-testid="sales-position-editor"
+      data-position-fast-entry={fastEntry ? "" : undefined}
+      aria-keyshortcuts={fastEntry ? "F2 Alt+ArrowUp Alt+ArrowDown" : undefined}
     >
       <legend>{L("Positionen", "Line items")}</legend>
-      <CatalogStatus resource={catalog} L={L} />
-      <div className={styles.scroll}>
-        <div className={styles.sticky}>
-          <div className={styles.toolbar}>
+      {catalog && <CatalogStatus resource={catalog} L={L} />}
+      <div className={styles.scroll} ref={scroll} data-position-scroll>
+        <div className={styles.sticky} ref={sticky}>
+          <div className={styles.toolbar} data-position-toolbar>
+            {fastEntry && <div className={styles.intake}>{fastEntry.toolbar}</div>}
             <Button
               ref={addButton}
               type="button"
@@ -270,7 +428,9 @@ export function SalesPositionEditor<Row>({
               onClick={() => focusRow(onAdd())}
             >
               <Plus size={16} aria-hidden="true" />
-              {L("Position hinzufügen", "Add line")}
+              {fastEntry
+                ? L("Freiposition hinzufügen", "Add manual line")
+                : L("Position hinzufügen", "Add line")}
             </Button>
             {totals}
           </div>
@@ -325,7 +485,7 @@ export function SalesPositionEditor<Row>({
                                 `Position ${ordinal} duplizieren`,
                                 `Duplicate line ${ordinal}`,
                               )}
-                              onClick={() => focusRow(onDuplicate(row))}
+                              onClick={() => focusRow(onDuplicate(row), true)}
                             >
                               <Copy size={16} aria-hidden="true" />
                               {L("Duplizieren", "Duplicate")}
@@ -343,7 +503,7 @@ export function SalesPositionEditor<Row>({
                                 const adjacent =
                                   rows[index + 1] ?? rows[index - 1];
                                 onRemove(row);
-                                if (adjacent) focusRow(rowId(adjacent));
+                                if (adjacent) focusRow(rowId(adjacent), true);
                               }}
                             >
                               <Trash2 size={16} aria-hidden="true" />
@@ -359,6 +519,11 @@ export function SalesPositionEditor<Row>({
                     <strong data-position-net>
                       {lineAmounts[index] ?? "—"}
                     </strong>
+                    {fastEntry?.secondaryAmount && (
+                      <div className={styles.secondary} data-position-secondary>
+                        {fastEntry.secondaryAmount(row, index)}
+                      </div>
+                    )}
                   </div>
                 </fieldset>
               </li>
@@ -384,6 +549,8 @@ export function SalesPositionTerms({
   unitRequired = true,
   required = true,
   decimals,
+  priceStatus,
+  priceSourceLabel,
   part = "all",
 }: {
   value: SalesPositionTermsValue;
@@ -397,9 +564,21 @@ export function SalesPositionTerms({
   unitRequired?: boolean;
   required?: boolean;
   decimals?: number;
+  priceStatus?: SalesPositionPriceStatus;
+  priceSourceLabel?: string;
   part?: "all" | "main" | "tax";
 }) {
   const feedbackId = useId();
+  const priceStatusLabel = priceSourceLabel ?? (priceStatus
+    ? {
+        missing: L("Preis manuell eingeben", "Enter price manually"),
+        manual: L("Manueller Preis", "Manual price"),
+        recorded: L("Gespeicherter Preis", "Recorded price"),
+        automatic: L("Preis aus Preisliste", "Price book price"),
+        checking: L("Preis wird ermittelt …", "Checking price…"),
+        review: L("Preis erneut prüfen", "Review price again"),
+      }[priceStatus]
+    : undefined);
   const [touched, setTouched] = useState<Partial<Record<Term, boolean>>>({});
   const touch = (key: Term) =>
     setTouched((previous) =>
@@ -461,6 +640,13 @@ export function SalesPositionTerms({
               ? positionTermError(key, text, mandatory, decimals, L)
               : undefined;
           const messageId = `${feedbackId}-${key}`;
+          const priceStatusId =
+            key === "unitNet" && priceStatusLabel
+              ? `${messageId}-source`
+              : undefined;
+          const description = [priceStatusId, feedback && messageId]
+            .filter(Boolean)
+            .join(" ");
           return (
             <div className={styles.field} key={key} data-position-column={key}>
               <label className={styles.field}>
@@ -477,7 +663,7 @@ export function SalesPositionTerms({
                     key === "unit" ? 32 : key === "unitNet" ? 80 : undefined
                   }
                   aria-invalid={invalid || Boolean(feedback) || undefined}
-                  aria-describedby={feedback ? messageId : undefined}
+                  aria-describedby={description || undefined}
                   onBlur={() => touch(key)}
                   onInvalid={() => touch(key)}
                   onChange={(event) =>
@@ -485,6 +671,15 @@ export function SalesPositionTerms({
                   }
                 />
               </label>
+              {priceStatusId && (
+                <small
+                  id={priceStatusId}
+                  className={styles.priceHint}
+                  data-price-source={priceStatus}
+                >
+                  {priceStatusLabel}
+                </small>
+              )}
               {feedback && (
                 <span id={messageId} className={styles.feedback}>
                   {feedback}
@@ -549,7 +744,7 @@ type Choice = {
   searchText?: string;
 };
 
-export function SalesPositionArticlePicker({
+export function LegacySalesPositionArticlePicker({
   choices,
   catalogReady,
   value,
@@ -572,23 +767,8 @@ export function SalesPositionArticlePicker({
   locations?: readonly string[];
   compact?: boolean;
 }) {
-  const { project, locale } = useWorkspace();
-  const { modules, salesArticleCreation: ArticleCreate } = useShell();
-  const inventory = modules.find(({ id }) => id === "inventory");
-  const canCreate = Boolean(
-    onCreated &&
-    ArticleCreate &&
-    inventory &&
-    moduleUsable(inventory) &&
-    accessReaches(inventory.access, "editor"),
-  );
-  const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState("");
   const picker = useRef<HTMLSelectElement>(null);
-  function closeCreation() {
-    setCreating(false);
-    requestAnimationFrame(() => picker.current?.focus());
-  }
   const normalized = query.trim().toLocaleLowerCase();
   const filtered = choices.filter(({ label, searchText }) =>
     [label, searchText].some((text) =>
@@ -648,19 +828,17 @@ export function SalesPositionArticlePicker({
       )}
     </div>
   );
-  const create = canCreate && (
-    <div>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        disabled={disabled}
-        onClick={() => setCreating(true)}
-        data-testid="sales-create-item"
-      >
-        {L("Artikel anlegen", "Create item")}
-      </Button>
-    </div>
+  const create = onCreated && (
+    <SalesArticleCreateAction
+      selectionRef={picker}
+      disabled={disabled}
+      locations={locations}
+      onCreated={(article) => {
+        onCreated(article);
+        setQuery("");
+      }}
+      L={L}
+    />
   );
   return (
     <div className={styles.picker}>
@@ -718,8 +896,52 @@ export function SalesPositionArticlePicker({
           {create}
         </>
       )}
+    </div>
+  );
+}
+
+export function SalesArticleCreateAction({
+  onCreated,
+  selectionRef,
+  disabled,
+  locations,
+  L,
+}: {
+  onCreated: (article: SalesArticleCreation) => void;
+  selectionRef: RefObject<HTMLElement | null>;
+  disabled?: boolean;
+  locations?: readonly string[];
+  L: Localize;
+}) {
+  const { project, locale } = useWorkspace();
+  const { modules, salesArticleCreation: ArticleCreate } = useShell();
+  const inventory = modules.find(({ id }) => id === "inventory");
+  const [creating, setCreating] = useState(false);
+  if (
+    !ArticleCreate ||
+    !inventory ||
+    !moduleUsable(inventory) ||
+    !accessReaches(inventory.access, "editor")
+  )
+    return null;
+
+  function close() {
+    setCreating(false);
+    requestAnimationFrame(() => selectionRef.current?.focus());
+  }
+  return (
+    <div>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        disabled={disabled}
+        onClick={() => setCreating(true)}
+        data-testid="sales-create-item"
+      >
+        {L("Artikel anlegen", "Create item")}
+      </Button>
       {creating &&
-        ArticleCreate &&
         createPortal(
           <div
             onSubmit={(event) => event.stopPropagation()}
@@ -729,11 +951,10 @@ export function SalesPositionArticlePicker({
               projectId={project.id}
               locale={locale}
               locations={locations}
-              onClose={closeCreation}
+              onClose={close}
               onCreated={(article) => {
-                onCreated?.(article);
-                setQuery("");
-                closeCreation();
+                onCreated(article);
+                close();
               }}
             />
           </div>,

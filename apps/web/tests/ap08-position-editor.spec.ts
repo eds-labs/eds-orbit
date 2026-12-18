@@ -1,3 +1,8 @@
+import {
+  revealDraftBillingAddress,
+  revealDraftPositions,
+} from "./ap08-order-workspace-helpers";
+import { chooseSalesCustomer } from "./ap08-search-helpers";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import type { SalesOrderDraftView } from "../../../packages/schemas/src/sales-order-draft";
@@ -5,7 +10,6 @@ import {
   salesOfferDraftStandardLayout,
   salesOfferTotalsId,
 } from "../../../packages/studio/src/sales-offer-editor";
-import { revealDocumentActions } from "./ap08-header-helpers";
 import { openPositionDetails, positionLine } from "./ap08-position-helpers";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
@@ -74,9 +78,14 @@ test("records a telephone order using the keyboard and saves exact totals and va
     name: "Customer",
     exact: true,
   });
-  await expect(customer.locator(`[value="${customerId}"]`)).toBeAttached();
   await customer.pressSequentially("AP08 Position");
-  await expect(customer).toHaveValue(customerId);
+  await expect(
+    page.locator(`[role="option"][data-choice-id="customer:${customerId}"]`),
+  ).toBeVisible();
+  await customer.press("ArrowDown");
+  await customer.press("Enter");
+  await expect(customer).toHaveValue(/AP08 Position Customer/);
+  await revealDraftBillingAddress(editor);
   for (const [label, value] of [
     ["Street", "Keyboard Plaza"],
     ["Postal code", "10115"],
@@ -85,35 +94,39 @@ test("records a telephone order using the keyboard and saves exact totals and va
   ]) {
     await editor.getByLabel(label!, { exact: true }).pressSequentially(value!);
   }
-  await page
-    .getByRole("navigation", { name: "Layout sections" })
-    .getByRole("button", { name: "Line items", exact: true })
-    .press("Enter");
+  await revealDraftPositions(page);
   const first = rows(page).nth(0);
   const description = first.getByLabel("Description", { exact: true });
-  const search = first.getByRole("searchbox", { name: "Search items" });
+  const search = first.getByRole("combobox", { name: "Item or service" });
   await description.press("F2");
-  await expect(search).toBeVisible();
+  const intake = editor.getByRole("combobox", { name: "Search and add item" });
+  await expect(intake).toBeFocused();
+  await intake.press("Escape");
+  await search.press("F2");
   await expect(search).toBeFocused();
-  await search.pressSequentially("Blue grid");
-  await expect(search).toHaveValue("Blue grid");
-  // The searchable editor mounts before the project catalog has loaded.
+  await search.pressSequentially("AP08-GRID");
   await expect(
-    first.getByRole("option", { name: /Blue grid kit/ }),
-  ).toBeAttached();
+    page.getByRole("option", { name: /AP08-GRID · Synthetic grid kit/ }),
+  ).toBeVisible();
+  await search.press("ArrowDown");
   await search.press("Enter");
-  await expect(
-    first.getByRole("combobox", { name: "Item or service" }),
-  ).toHaveValue(`stock:${itemId}`);
-  const picker = first.getByRole("combobox", { name: "Item or service" });
-  const alternate = picker.getByRole("option", { name: /Red grid kit/ });
-  await expect(alternate).toBeAttached();
-  const alternateId = await alternate.getAttribute("value");
-  expect(alternateId).not.toBe(`stock:${itemId}`);
-  await picker.selectOption(alternateId!);
-  await expect(picker.locator("option:checked")).toContainText("Red grid kit");
-  await picker.selectOption(`stock:${itemId}`);
-  await expect(picker.locator("option:checked")).toContainText("Blue grid kit");
+  await expect(search).toHaveValue(/AP08-GRID · Synthetic grid kit/);
+  await openPositionDetails(first);
+  await first
+    .getByRole("button", { name: "Choose stock position", exact: true })
+    .click();
+  const positions = first.getByRole("combobox", {
+    name: "Stock position",
+    exact: true,
+  });
+  const hamburg = positions.getByRole("option", {
+    name: /AP08 Hamburg · Available: 0/,
+  });
+  await expect(hamburg).toHaveCount(1);
+  await positions.selectOption((await hamburg.getAttribute("value"))!);
+  await expect(search).toHaveValue(/Red grid kit/);
+  await positions.selectOption(`stock:${itemId}`);
+  await expect(search).toHaveValue(/Blue grid kit/);
   await expect(first.getByLabel("Unit", { exact: true })).toHaveValue("piece");
   const quantity = first.getByLabel("Quantity", { exact: true });
   const price = first.getByLabel("Net unit price", { exact: true });
@@ -122,9 +135,6 @@ test("records a telephone order using the keyboard and saves exact totals and va
   await quantity.press("ControlOrMeta+a");
   await page.keyboard.type("3");
   await quantity.press("Enter");
-  const unit = first.getByLabel("Unit", { exact: true });
-  await expect(unit).toBeFocused();
-  await unit.press("Enter");
   await expect(price).toBeFocused();
   await page.keyboard.type("12.00");
   await price.press("Enter");
@@ -139,7 +149,7 @@ test("records a telephone order using the keyboard and saves exact totals and va
   await page.keyboard.type("19");
   await editor.getByRole("button", { name: "Duplicate line 1" }).press("Enter");
   const second = rows(page).nth(1);
-  await expect(second.getByLabel("Description", { exact: true })).toBeFocused();
+  await expect(second.getByLabel("Quantity", { exact: true })).toBeFocused();
   await second.getByLabel("Quantity", { exact: true }).press("Alt+ArrowUp");
   await expect(quantity).toBeFocused();
   const ids = await rows(page).evaluateAll((lines) =>
@@ -223,15 +233,8 @@ test("records a telephone order using the keyboard and saves exact totals and va
     tax: "11.96",
     gross: "74.96",
   });
-  await revealDocumentActions(page);
-  await page
-    .getByRole("link", { name: "Edit draft", exact: true })
-    .press("Enter");
   await expect(editor).toBeVisible();
-  await page
-    .getByRole("navigation", { name: "Layout sections" })
-    .getByRole("button", { name: "Line items", exact: true })
-    .press("Enter");
+  await revealDraftPositions(page);
   await expect(discount).toHaveValue("12.5");
   await discount.press("ControlOrMeta+a");
   await discount.press("Backspace");
@@ -270,7 +273,7 @@ test("records a telephone order using the keyboard and saves exact totals and va
 test("uses the same position terms in an offer and its next revision", async ({
   page,
 }) => {
-  const { base } = fixture();
+  const { base, customerId } = fixture();
   await signIn(page);
   const form = await openOffer(page);
   if (mode !== "studio") {
@@ -279,9 +282,10 @@ test("uses the same position terms in an offer and its next revision", async ({
     ).toHaveCount(0);
   }
   const recipient = `Synthetic Offer ${randomUUID().slice(0, 8)}`;
-  await form
-    .getByRole("combobox", { name: "Customer", exact: true })
-    .selectOption({ label: "AP08 Position Customer" });
+  await chooseSalesCustomer(
+    form.getByRole("combobox", { name: "Customer", exact: true }),
+    customerId,
+  );
   await form.getByLabel("Recipient name", { exact: true }).fill(recipient);
   await form
     .getByLabel("Billing address", { exact: true })
@@ -570,10 +574,7 @@ for (const scenario of [
     const matrix = editor.getByTestId("sales-position-editor");
     const open = async () => {
       await page.goto(`${root}/record?kind=order&mode=edit&id=${saved.id}`);
-      await page
-        .getByRole("navigation", { name: "Layout sections" })
-        .getByRole("button", { name: "Line items", exact: true })
-        .click();
+      await revealDraftPositions(page);
       await expect(rows(page)).toHaveCount(count);
     };
     await open();
@@ -581,7 +582,7 @@ for (const scenario of [
     await expect(columns).toBeVisible();
     await totals(page, initial);
     const last = positionLine(editor, count);
-    const add = matrix.getByRole("button", { name: "Add line", exact: true });
+    const add = matrix.getByRole("button", { name: "Add manual line", exact: true });
     const quantity = last.getByLabel("Quantity", { exact: true });
     const unit = last.getByLabel("Unit", { exact: true });
     const tax = last.getByLabel("Tax rate (%)", { exact: true });
@@ -634,7 +635,7 @@ for (const scenario of [
       .getByRole("button", { name: `Remove line ${count + 1}` })
       .click();
     await expect(rows(page)).toHaveCount(count);
-    await expect(last.getByLabel("Description", { exact: true })).toBeFocused();
+    await expect(quantity).toBeFocused();
 
     await totals(page, changed);
     const patch = responseTo(page, `${endpoint}/${saved.id}`, "PATCH");
@@ -682,7 +683,9 @@ for (const scenario of [
       await expect(quick.getByTestId("sales-document-header")).toContainText(
         saved.reference,
       );
-      await quick.getByRole("tab", { name: "Line items", exact: true }).click();
+      await expect(
+        quick.getByRole("tab", { name: "Line items", exact: true }),
+      ).toHaveAttribute("aria-selected", "true");
       await expect(
         quick.getByText("Synthetic on-site service 50", { exact: true }),
       ).toBeVisible();
@@ -694,21 +697,18 @@ for (const scenario of [
         .getByRole("link", { name: "Open order", exact: true })
         .click();
       await expect(
-        page.getByTestId("sales-document-header").getByRole("heading", {
+        editor.getByRole("heading", {
           name: saved.reference,
           exact: true,
         }),
       ).toBeFocused();
-      await page
-        .getByRole("navigation", { name: "Layout sections" })
-        .getByRole("button", { name: "Line items", exact: true })
-        .press("Enter");
-      const lastLine = page.getByRole("row").filter({
-        hasText: "Synthetic on-site service 50",
-      });
+      await revealDraftPositions(page);
       await expect(
-        lastLine.getByRole("cell", { name: "2.5 hour", exact: true }),
-      ).toBeVisible();
+        positionLine(editor, count).getByLabel("Description", { exact: true }),
+      ).toHaveValue("Synthetic on-site service 50");
+      await expect(
+        positionLine(editor, count).getByLabel("Quantity", { exact: true }),
+      ).toHaveValue("2.5");
       await page
         .getByRole("link", { name: "Back to orders", exact: true })
         .press("Enter");

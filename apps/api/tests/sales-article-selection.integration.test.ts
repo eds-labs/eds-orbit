@@ -2,6 +2,11 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { authDb } from "../../../packages/db/src/index.ts";
 import type { BomView } from "../../../packages/schemas/src/inventory-bundles.ts";
+import {
+  salesArticleReferenceView,
+  salesArticleSearchView,
+  salesCustomerSearchView,
+} from "../../../packages/schemas/src/sales-draft-search.ts";
 import { salesLineCatalogView } from "../../../packages/schemas/src/sales-line.ts";
 import {
   salesOrderDraftView,
@@ -75,6 +80,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
               id: randomUUID(),
               partnerId: counterpartyId!,
               number: 921,
+              formattedNumber: "CUSTOMER-921",
             },
           })
         ).id;
@@ -358,6 +364,226 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       return { set, part, versionId: active.activeVersionId };
     }
 
+    async function searchArticles(q: string, page = 1, pageSize = 20) {
+      const params = new URLSearchParams({
+        q,
+        page: String(page),
+        pageSize: String(pageSize),
+      });
+      return salesArticleSearchView.parse(
+        await okay(call("GET", `${catalogPath}/search?${params}`)),
+      );
+    }
+
+    async function searchCustomers(
+      params: Record<string, string>,
+      projectId = fixture.projectId,
+    ) {
+      return salesCustomerSearchView.parse(
+        await okay(
+          call(
+            "GET",
+            `${sales}/customer-search?${new URLSearchParams(params)}`,
+            undefined,
+            "owner",
+            projectId,
+          ),
+        ),
+      );
+    }
+
+    it("pages large project directories and finds exact or partial master identifiers", async () => {
+      const target = await createArticle("AP08-SEARCH-VALVE", "Flanged valve", {
+        ean: "4006381333931",
+        manufacturerPartNumber: "HAN-FLANGE-38",
+      });
+      await fixture.run(async (tx, { workspaceId, projectId }) => {
+        const scope = { workspaceId, projectId };
+        await tx.inventoryArticleIdentifier.create({
+          data: {
+            ...scope,
+            id: randomUUID(),
+            articleId: target.id,
+            kind: "alternate_sku",
+            value: "ALT-RIG-38",
+          },
+        });
+        const filler = Array.from({ length: 1_005 }, (_, i) => ({
+          id: randomUUID(),
+          number: 10_000 + i,
+          suffix: String(i).padStart(4, "0"),
+        }));
+        await tx.inventoryArticle.createMany({
+          data: filler.map(({ id, suffix }) => ({
+            ...scope,
+            id,
+            sku: `AP08-SEARCH-FILLER-${suffix}`,
+            name: `Filler ${suffix}`,
+            unit: "piece",
+            baseUnitCode: "piece",
+          })),
+        });
+        await tx.financeCounterparty.createMany({
+          data: filler.map(({ id, suffix }) => ({
+            ...scope,
+            id,
+            name: `Customer filler ${suffix}`,
+            normalizedName: `customer filler ${suffix}`,
+          })),
+        });
+        await tx.salesCustomerProfile.createMany({
+          data: filler.map(({ id, number }) => ({
+            ...scope,
+            id,
+            partnerId: id,
+            number,
+          })),
+        });
+        const profile = await tx.salesCustomerProfile.findUniqueOrThrow({
+          where: { id: customerId },
+          select: { partnerId: true },
+        });
+        await tx.businessPartnerAddress.createMany({
+          data: [
+            {
+              ...scope,
+              id: randomUUID(),
+              partnerId: profile.partnerId,
+              kind: "billing",
+              audience: "crm",
+              street: "Fixture street",
+              postalCode: "10000",
+              city: "Fixtureville",
+              countryCode: "DE",
+            },
+            {
+              ...scope,
+              id: randomUUID(),
+              partnerId: profile.partnerId,
+              kind: "business",
+              audience: "inventory",
+              street: "Fixture street",
+              postalCode: "10000",
+              city: "Privateville",
+              countryCode: "DE",
+            },
+          ],
+        });
+      });
+      for (const q of [
+        "AP08-search-valve",
+        "search-val",
+        "flanged valve",
+        "4006381333931",
+        "133393",
+        "flange-38",
+        "alt-rig",
+      ]) {
+        expect((await searchArticles(q)).items[0]).toMatchObject({
+          id: target.id,
+          kind: "stock",
+          available: null,
+          baseUnitCode: "piece",
+        });
+      }
+      const first = await searchArticles("ap08-search-filler", 1, 25);
+      const last = await searchArticles("ap08-search-filler", 41, 25);
+      expect(first).toMatchObject({
+        page: 1,
+        hasMore: true,
+        items: { length: 25 },
+      });
+      expect(last).toMatchObject({
+        page: 41,
+        hasMore: false,
+        items: { length: 5 },
+      });
+      expect(last.items.map(({ sku }) => sku)).not.toContain(
+        first.items[0]!.sku,
+      );
+      await denied(call("GET", `${catalogPath}/search?pageSize=51`), 400);
+      expect(
+        await okay(
+          call("GET", `${catalogPath}/search?q=flanged`, undefined, "editor"),
+        ),
+      ).toEqual({
+        availability: "forbidden",
+        items: [],
+        page: 1,
+        hasMore: false,
+      });
+      await denied(
+        call("GET", `${catalogPath}/search`, undefined, "viewer"),
+        403,
+      );
+      vi.stubEnv("ORBIT_INVENTORY", "false");
+      try {
+        expect(await searchArticles("flanged")).toEqual({
+          availability: "unavailable",
+          items: [],
+          page: 1,
+          hasMore: false,
+        });
+      } finally {
+        vi.stubEnv("ORBIT_INVENTORY", "true");
+      }
+      const foreign = salesArticleReferenceView.parse(
+        await okay(
+          call(
+            "GET",
+            `${catalogPath}/references?articleId=${target.id}`,
+            undefined,
+            "owner",
+            fixture.otherProjectId,
+          ),
+        ),
+      );
+      expect(foreign.stockArticles).toEqual([]);
+
+      const customerPage = await searchCustomers({
+        q: "customer filler",
+        page: "41",
+        pageSize: "25",
+      });
+      expect(customerPage).toMatchObject({
+        page: 41,
+        hasMore: false,
+        items: { length: 5 },
+      });
+      for (const q of ["customer-921", "921", "customerA", "fixturev"]) {
+        expect((await searchCustomers({ q })).items[0]).toMatchObject({
+          customerId,
+          city: "Fixtureville",
+        });
+      }
+      expect((await searchCustomers({ q: "privateville" })).items).toEqual([]);
+      expect((await searchCustomers({ customerId })).items[0]?.customerId).toBe(
+        customerId,
+      );
+      expect(
+        (await searchCustomers({ customerId }, fixture.otherProjectId)).items,
+      ).toEqual([]);
+      expect(
+        (await searchCustomers({ companyId: fixture.companies.customerB!.id }))
+          .items[0]?.customerId,
+      ).toBeNull();
+      expect(
+        (await searchCustomers({ q: "customerB", includeCompanies: "true" }))
+          .items[0]?.companyId,
+      ).toBe(fixture.companies.customerB!.id);
+      expect((await searchCustomers({ q: "customerB" })).items).toEqual([]);
+      expect(
+        await okay(call("GET", `${sales}/context?includeDirectory=false`)),
+      ).toMatchObject({ customers: [], companies: [] });
+      const overview = await okay(call("GET", `${sales}?includeCatalog=false`));
+      expect(overview).toHaveProperty("contentLanguages");
+      expect(overview).not.toHaveProperty("stockArticles");
+      await denied(
+        call("GET", `${sales}/customer-search`, undefined, "viewer"),
+        403,
+      );
+    });
+
     it("lists sellable item masters by identity and reopens the same references in both editors", async () => {
       const missing = await createArticle("0001", "Test");
       const { parentId, zero, available } = await fanVariants();
@@ -380,6 +606,51 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(response.headers["cache-control"]).toBe("private, no-store");
       const catalog = salesLineCatalogView.parse(response.json());
       expect(catalog.availability).toBe("ready");
+      expect((await searchArticles("0001")).items[0]).toMatchObject({
+        id: missing.id,
+        available: null,
+        kind: "stock",
+      });
+      expect((await searchArticles("LABOR")).items[0]).toMatchObject({
+        id: service.id,
+        kind: "service",
+        available: null,
+      });
+      expect((await searchArticles("REPAIR-SET")).items[0]).toMatchObject({
+        id: set.id,
+        kind: "set",
+      });
+      expect((await searchArticles("BLOCKED")).items).toEqual([]);
+      const zeroMatches = await searchArticles("fan");
+      expect(zeroMatches.items).toContainEqual(
+        expect.objectContaining({ id: zero.id, isVariant: true, available: 0 }),
+      );
+      const locations = salesArticleReferenceView.parse(
+        await okay(
+          call(
+            "GET",
+            `${catalogPath}/references?articleId=${available.id}&pageSize=1`,
+          ),
+        ),
+      );
+      expect(locations).toMatchObject({
+        page: 1,
+        hasMore: true,
+        items: [{ id: available.positions[0]!.id, available: 8 }],
+      });
+      const secondLocation = salesArticleReferenceView.parse(
+        await okay(
+          call(
+            "GET",
+            `${catalogPath}/references?itemId=${otherLocation.positions.find(({ id }) => id !== available.positions[0]!.id)!.id}`,
+          ),
+        ),
+      );
+      expect(secondLocation).toMatchObject({
+        hasMore: false,
+        items: [{ articleId: available.id, available: 0 }],
+      });
+
       expect(catalog.stockArticles).toEqual(
         expect.arrayContaining([
           expect.objectContaining({

@@ -316,6 +316,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       ]);
       const row = salesOrderRevisionView.parse(first);
       expect(repeated).toEqual(row);
+      const recordPath = `/records/order/${id}`;
+      expect(await okay(request("GET", recordPath))).toMatchObject({
+        netValue: { amount: "160.00", currency: "EUR", basis: "net" },
+        orderTotals: { currency: "EUR", net: "160.00", tax: "30.40", gross: "190.40" },
+      });
+      await denied(request("GET", recordPath, undefined, { actor: "viewer" }), 403, "FORBIDDEN");
+      await denied(request("GET", recordPath, undefined, { projectId: fixture.otherProjectId }), 404, "NOT_FOUND");
       expect(await history(path)).toEqual({
         items: [row],
         page: 1,

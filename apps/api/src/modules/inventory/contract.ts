@@ -64,3 +64,15 @@ export {
   postCustomerReturnStockDisposition,
 } from "./customer-returns.ts";
 export { salesStockIndicators } from "./sales-stock-indicators.ts";
+
+export {
+  saleArticleReferences,
+  searchSaleArticles,
+} from "./sales-article-search.ts";
+
+export {
+  salesPricingArticles,
+  salesPricingStockArticles,
+  type PricingArticle,
+  type PricingUnit,
+} from "./sales-pricing-references.ts";

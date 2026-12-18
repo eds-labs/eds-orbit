@@ -20,10 +20,13 @@ import { ActionForm, formText as t } from "@/platform/ui/action-form";
 import { languageName } from "@/platform/project-settings/catalog";
 import type { Localize, SuggestedSelection } from "./offer-suggestions";
 import { OfferPosition } from "./offer-line-editor";
+import { SalesPositionEditor } from "./sales-position-editor";
 import {
-  SalesPositionEditor,
-  useSalesLineCatalog,
-} from "./sales-position-editor";
+  handleSalesDraftSaveShortcut,
+  salesDraftSaveKeys,
+  useSalesDraftIntake,
+} from "./sales-draft-interactions";
+import styles from "./offer-editor.module.css";
 import {
   SalesPositionQuantityError,
   SalesPositionTotals,
@@ -58,14 +61,18 @@ import {
   type DeliveryFieldDraft,
 } from "./delivery-details";
 import { DocumentAddressPicker } from "./document-address-fields";
-import { ContextualCustomerCreate } from "./contextual-customer-create";
+import {
+  SalesCustomerPicker,
+  useSalesCustomerLookup,
+  type SalesCustomerChoice,
+} from "./sales-customer-picker";
 import { useSalesWork, useWorkDraft } from "./work-tabs";
 import {
-  catalogChoices,
+  createOfferArticleLine,
+  isNewOfferPlaceholder,
   manual,
   MAX_OFFER_LINES,
   operationKey,
-  offerCustomerChoices,
   offerPositionTerms,
   positionQuoteReference,
   restoreLine,
@@ -98,8 +105,9 @@ type OfferEditorProps = {
     legacySurface?: boolean;
     preserveDraftOnHref?: string;
     openRecord?: React.ReactNode;
+    reviewRecord?: React.ReactNode;
   };
-  onComplete: () => void;
+  onComplete: (close?: boolean) => void;
   save: (body: unknown) => Promise<void>;
 };
 
@@ -137,18 +145,19 @@ function OfferEditorForm({
   discard,
 }: OfferEditorProps & { workKey: string; discard: () => void }) {
   const { locale, project } = useWorkspace();
-  const catalog = useSalesLineCatalog(readOnly ? null : base);
   const work = useSalesWork();
   const { features } = useShell();
   const pathname = usePathname();
   const search = useSearchParams().toString();
   const owner = useRef<HTMLDivElement>(null);
-  const customerControl = useRef<HTMLSelectElement>(null);
+  const customerControl = useRef<HTMLInputElement>(null);
+  const deliveryDisclosure = useRef<HTMLDetailsElement>(null);
   const registered = useRef(false);
   const continueAfterSave = useRef<{
     resolve: (saved: boolean) => void;
     purpose?: "in-place";
   } | null>(null);
+  const [customerMissing, setCustomerMissing] = useState(false);
   const [dirty, setDirty] = useWorkDraft(workKey, "dirty", false);
   const [saving, setSaving] = useWorkDraft(workKey, "saving", false);
   const [conflicted, setConflicted] = useWorkDraft(
@@ -200,6 +209,8 @@ function OfferEditorForm({
 
   const workTitle = offer?.externalKey ?? L("Neues Angebot", "New offer");
   const isDirty = dirty || Boolean(replacement);
+  const modern = Boolean(managed && !managed.legacySurface);
+  const cleanDraft = modern && offer?.status === "draft" && !isDirty;
   useEffect(() => {
     if (registered.current && !work.tabs().some((tab) => tab.key === workKey))
       return;
@@ -272,34 +283,23 @@ function OfferEditorForm({
     offer?.validThrough?.slice(0, 10) ?? "",
   );
 
-  const [recentCustomers, setRecentCustomers] = useWorkDraft<
-    OfferContext["customers"]
-  >(workKey, "recentCustomers", []);
-  const availableCustomers = context && {
-    ...context,
-    customers: [
-      ...context.customers,
-      ...recentCustomers.filter(
-        (customer) =>
-          !context.customers.some(
-            (known) => known.customerId === customer.customerId,
-          ),
-      ),
-    ],
-  };
-  const choices = offerCustomerChoices(availableCustomers);
-  const nameCount = new Map<string, number>();
-  for (const { name } of choices)
-    nameCount.set(name, (nameCount.get(name) ?? 0) + 1);
-  const [pickedCustomer, setPickedCustomer] = useWorkDraft(
-    workKey,
-    "customer",
-    initialCustomerId ? `customer:${initialCustomerId}` : "",
+  const [pickedCustomer, setPickedCustomer] = useWorkDraft<
+    SalesCustomerChoice | null | undefined
+  >(workKey, "customerSelection", undefined);
+  const initialCustomer = useSalesCustomerLookup(
+    !offer && pickedCustomer === undefined ? base : null,
+    initialCustomerId,
   );
-  const chosen = pickedCustomer
-    ? choices.find(({ key }) => key === pickedCustomer)
-    : choices[0];
-  const reference = offer ? { companyId: offer.companyId } : chosen?.reference;
+  const chosen =
+    pickedCustomer === undefined ? initialCustomer.customer : pickedCustomer;
+  const reference: { companyId: string } | { customerId: string } | undefined =
+    offer
+      ? { companyId: offer.companyId }
+      : chosen?.customerId
+        ? { customerId: chosen.customerId }
+        : chosen?.companyId
+          ? { companyId: chosen.companyId }
+          : undefined;
   const referenceQuery = reference
     ? new URLSearchParams(reference).toString()
     : "";
@@ -414,19 +414,6 @@ function OfferEditorForm({
     "paymentTerm",
     start?.paymentConditions?.term?.id ?? "",
   );
-  const articleChoices = catalogChoices(catalog.catalog, L);
-  for (const { suggestion } of lines) {
-    if (
-      suggestion &&
-      !articleChoices.some(({ value }) => value === suggestion.source)
-    ) {
-      articleChoices.push({
-        value: suggestion.source,
-        label: suggestion.label,
-        unit: suggestion.unit,
-      });
-    }
-  }
   const ctx = {
     base,
     language,
@@ -434,12 +421,7 @@ function OfferEditorForm({
     decimals: context?.settings.currencyDecimals[currency],
     locale,
     L,
-    choices: articleChoices,
-    locations: [
-      ...new Set(catalog.catalog?.items.map(({ location }) => location)),
-    ],
-    refreshCatalog: catalog.refresh,
-    catalogReady: catalog.status === "ready",
+    articleSearch: !stale,
     categories:
       context?.categories.filter(({ kind }) => kind === "income") ?? [],
   };
@@ -459,10 +441,7 @@ function OfferEditorForm({
         ...terms,
         ...positionQuoteReference({
           ...line,
-          unit:
-            line.unit ||
-            line.suggestion?.unit ||
-            articleChoices.find(({ value }) => value === line.source)?.unit,
+          unit: line.unit || line.suggestion?.unit,
         }),
       }
     );
@@ -474,6 +453,64 @@ function OfferEditorForm({
       lines: monetaryLines,
     }).data ?? null;
   const calculation = useSalesPositionQuote(base, monetaryInput);
+
+  const intake = useSalesDraftIntake({
+    base: ctx.articleSearch ? base : null,
+    rows: lines,
+    limit: MAX_OFFER_LINES,
+    initialPlaceholder:
+      !offer &&
+      lines.length === 1 &&
+      Boolean(lines[0] && isNewOfferPlaceholder(lines[0])),
+    disabled: saving || Boolean(stale),
+    createLine: createOfferArticleLine,
+    changeLines: (updated) => setLines(() => updated),
+    quote: calculation.quote,
+    L,
+  });
+
+  function leaveEditor() {
+    transition.run(() => {
+      work.close(workKey);
+      if (onCancel) onCancel();
+      else onComplete(true);
+    });
+  }
+
+  const manualDestination = !addressLoading && shippingAddress === "manual" && (
+    <DestinationFields L={L} value={destination} onChange={setDestination} />
+  );
+
+  const deliveryOptions = (
+    <fieldset key={offer?.id ?? referenceQuery} className={styles.deliveryFields}>
+      <legend className="sr-only">
+        {L("Lieferdetails", "Delivery details")}
+      </legend>
+      {deliveryFields.map(([name, de, en]) => (
+        <DeliverySelectionField
+          key={name}
+          name={name}
+          label={L(de, en)}
+          inherited={inheritedDeliveryDetails?.[name]}
+          previous={Boolean(offer)}
+          value={
+            deliveryEdits[addressScope]?.[name] ?? {
+              mode: "inherit",
+              text: "",
+            }
+          }
+          onChange={(value) =>
+            editDelivery((current) => ({
+              ...current,
+              [addressScope]: { ...current[addressScope], [name]: value },
+            }))
+          }
+          L={L}
+        />
+      ))}
+      {modern && manualDestination}
+    </fieldset>
+  );
 
   const form = (
     <ActionForm
@@ -488,40 +525,78 @@ function OfferEditorForm({
             : L("Angebot speichern", "Save offer")
       }
       fields={[]}
+      submitDisabled={cleanDraft || studio.loading || saving}
+      submitKeyShortcuts={staleReason ? undefined : salesDraftSaveKeys}
       renderSubmit={
-        quick && !staleReason
-          ? (submit) => (
-              <DocumentHeader
-                kind="offer"
-                quick
-                reference={workTitle}
-                customer={
-                  recipientFields?.name ??
-                  offer?.snapshot.recipient.name ??
-                  chosen?.name
-                }
-                facts={[]}
-                primary={submit}
-                openRecord={managed?.openRecord}
-                links={
-                  isDirty &&
-                  !staleReason && (
+        staleReason
+          ? undefined
+          : (submit) => (
+              <>
+                {quick ? (
+                  <DocumentHeader
+                    kind="offer"
+                    quick
+                    reference={workTitle}
+                    customer={offer?.snapshot.recipient.name}
+                    facts={[]}
+                    badges={offer && L(`Fassung ${offer.revision}`, `Revision ${offer.revision}`)}
+                    openRecord={managed?.openRecord}
+                  />
+                ) : modern && (
+                  <div className={styles.draftIdentity}>
+                    <h2 className="font-semibold">{workTitle}</h2>
+                    {offer && (
+                      <span>{L(`Fassung ${offer.revision}`, `Revision ${offer.revision}`)}</span>
+                    )}
+                    {offer?.snapshot.recipient.name && (
+                      <span>{offer.snapshot.recipient.name}</span>
+                    )}
+                    {managed?.openRecord}
+                  </div>
+                )}
+                <div
+                  className={styles.draftActions}
+                  data-compact={modern && !quick ? "true" : undefined}
+                >
+                  {submit}
+                  {modern && (
                     <Button
-                      type="button"
-                      size="sm"
+                      type={cleanDraft ? "button" : "submit"}
+                      value="close"
                       variant="outline"
-                      disabled={saving}
-                      onClick={discard}
+                      disabled={saving || studio.loading}
+                      onClick={cleanDraft ? leaveEditor : undefined}
                     >
-                      {L("Änderungen verwerfen", "Discard changes")}
+                      {L("Speichern & schließen", "Save & close")}
                     </Button>
-                  )
-                }
-              />
+                  )}
+                  {onCancel && (
+                    <Button type="button" variant="ghost" disabled={saving} onClick={leaveEditor}>
+                      {L("Abbrechen", "Cancel")}
+                    </Button>
+                  )}
+                </div>
+                {(isDirty || managed?.reviewRecord) && (
+                  <div className={styles.secondaryActions}>
+                    {isDirty ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={saving}
+                        onClick={discard}
+                      >
+                        {L("Änderungen verwerfen", "Discard changes")}
+                      </Button>
+                    ) : managed?.reviewRecord}
+                  </div>
+                )}
+              </>
             )
-          : undefined
       }
-      onSubmit={async (form) => {
+      onSubmit={async (form, _requestKey, _requestedAt, submitter) => {
+        if (cleanDraft) return;
+        const close = submitter instanceof HTMLButtonElement && submitter.value === "close";
         if (staleReason) throw new Error(staleReason);
         if (studio.loading) {
           continueAfterSave.current?.resolve(false);
@@ -540,8 +615,11 @@ function OfferEditorForm({
         });
         let committed = false;
         try {
-          if (!reference)
+          if (!reference) {
+            setCustomerMissing(true);
+            requestAnimationFrame(() => customerControl.current?.focus());
             throw new Error(L("Wähle einen Kunden.", "Choose a customer."));
+          }
           if (customerArchived)
             throw new Error(
               L(
@@ -732,7 +810,7 @@ function OfferEditorForm({
               !continuation ||
               continuation.purpose === "in-place"
             )
-              onComplete();
+              onComplete(modern ? close : undefined);
           } else {
             setSaving(false);
             work.remember({
@@ -747,9 +825,9 @@ function OfferEditorForm({
         }
       }}
     >
-      <fieldset className="grid min-w-0 gap-3 border-0 p-0" disabled={saving}>
+      <fieldset className={styles.documentFields} disabled={saving}>
         {studio.active && (
-          <div className="flex flex-wrap gap-2 min-w-0">
+          <div className={styles.layoutTools}>
             <ErpStudioLayoutTools
               projectId={project.id}
               locale={locale}
@@ -763,49 +841,22 @@ function OfferEditorForm({
           </div>
         )}
         {!offer && (
-          <div className="flex min-w-0 flex-wrap items-end gap-2">
-            <label className="grid flex-1 min-w-0 gap-1">
-              {L("Kunde", "Customer")}
-              <select
-                className="input"
-                required
-                ref={customerControl}
-                value={chosen?.key ?? ""}
-                onChange={(event) =>
-                  setPickedCustomer(event.currentTarget.value)
-                }
-              >
-                {!chosen && (
-                  <option value="">
-                    {choices.length
-                      ? L("Kunde auswählen", "Choose customer")
-                      : L("Keine Kunden verfügbar", "No customers available")}
-                  </option>
-                )}
-                {choices.map(({ key, name, number }) => (
-                  <option value={key} key={key}>
-                    {(nameCount.get(name) ?? 0) > 1
-                      ? `${name} · ${number ?? L("Kundenakte", "Client record")}`
-                      : name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <ContextualCustomerCreate
-              selectionRef={customerControl}
-              disabled={saving}
-              onSelected={(customer) => {
-                setRecentCustomers((current) => [
-                  ...current.filter(
-                    ({ customerId }) => customerId !== customer.customerId,
-                  ),
-                  customer,
-                ]);
-                setPickedCustomer(`customer:${customer.customerId}`);
-                setDirty(true);
-              }}
-            />
-          </div>
+          <SalesCustomerPicker
+            base={base}
+            id="sales-offer-customer"
+            inputRef={customerControl}
+            label={L("Kunde", "Customer")}
+            selected={chosen ?? undefined}
+            includeCompanies
+            disabled={saving}
+            invalid={customerMissing && !chosen}
+            onSelect={(customer) => {
+              setCustomerMissing(false);
+              setPickedCustomer(customer);
+              setDirty(true);
+            }}
+            L={L}
+          />
         )}
         {customerArchived && (
           <Alert kind="warning">
@@ -902,36 +953,19 @@ function OfferEditorForm({
             />
           </>
         )}
-        <fieldset
-          key={offer?.id ?? referenceQuery}
-          className="grid min-w-0 gap-3"
-        >
-          <legend className="sr-only">
-            {L("Lieferdetails", "Delivery details")}
-          </legend>
-          {deliveryFields.map(([name, de, en]) => (
-            <DeliverySelectionField
-              key={name}
-              name={name}
-              label={L(de, en)}
-              inherited={inheritedDeliveryDetails?.[name]}
-              previous={Boolean(offer)}
-              value={
-                deliveryEdits[addressScope]?.[name] ?? {
-                  mode: "inherit",
-                  text: "",
-                }
-              }
-              onChange={(value) =>
-                editDelivery((current) => ({
-                  ...current,
-                  [addressScope]: { ...current[addressScope], [name]: value },
-                }))
-              }
-              L={L}
-            />
-          ))}
-        </fieldset>
+        {modern ? (
+          <details
+            key={offer?.id ?? referenceQuery}
+            className={styles.deliveryDisclosure}
+            ref={deliveryDisclosure}
+            onInvalidCapture={(event) => {
+              event.currentTarget.open = true;
+            }}
+          >
+            <summary>{L("Lieferdetails", "Delivery details")}</summary>
+            {deliveryOptions}
+          </details>
+        ) : deliveryOptions}
         {contentLanguages && (
           <label>
             {L("Belegsprache", "Document language")}
@@ -1032,16 +1066,14 @@ function OfferEditorForm({
               directory={directory}
               previous={Boolean(start?.documentAddresses?.shipping)}
               selection={shippingAddress}
-              onChange={(selection) => selectAddress("shipping", selection)}
+              onChange={(selection) => {
+                selectAddress("shipping", selection);
+                if (selection === "manual" && deliveryDisclosure.current)
+                  deliveryDisclosure.current.open = true;
+              }}
               L={L}
             />
-            {shippingAddress === "manual" && (
-              <DestinationFields
-                L={L}
-                value={destination}
-                onChange={setDestination}
-              />
-            )}
+            {!modern && manualDestination}
           </>
         )}
       </fieldset>
@@ -1109,8 +1141,8 @@ function OfferEditorForm({
                   rowId={(line) => line.id}
                   limit={MAX_OFFER_LINES}
                   L={L}
-                  catalog={catalog}
-                  disabled={saving}
+                  disabled={saving || stale}
+                  fastEntry={intake.fastEntry}
                   onAdd={() => {
                     const next = manual(crypto.randomUUID());
                     setLines((current) => [...current, next]);
@@ -1155,7 +1187,8 @@ function OfferEditorForm({
                       unitSnapshot={
                         calculation.quote?.lines[index]?.unitSnapshot
                       }
-                      disabled={saving}
+                      disabled={saving || stale}
+                      intakeChoice={intake.picked.get(line.source)}
                       ctx={ctx}
                       edit={(next) =>
                         setLines((current) =>
@@ -1215,17 +1248,24 @@ function OfferEditorForm({
   return (
     <div
       ref={owner}
+      data-offer-layout={quick ? "quick" : "detail"}
+      data-sales-draft-layout={quick ? "quick" : "detail"}
+      onKeyDown={(event) => {
+        if (stale) return;
+        const form = owner.current?.querySelector("form") ?? null;
+        const submitter = form?.querySelector<HTMLButtonElement>(
+          "button[aria-keyshortcuts]",
+        );
+        handleSalesDraftSaveShortcut(event, form, submitter ?? null);
+      }}
       onChange={(event) => {
         if (
           event.target instanceof HTMLElement &&
+          event.currentTarget.contains(event.target) &&
           !event.target.closest("dialog") &&
-          !(
-            event.target instanceof HTMLInputElement &&
-            event.target.type === "search"
-          )
-        ) {
+          !event.target.matches("input[type=search], input[aria-autocomplete=list]")
+        )
           setDirty(true);
-        }
       }}
     >
       {staleReason && (
@@ -1266,22 +1306,6 @@ function OfferEditorForm({
         </fieldset>
       ) : (
         form
-      )}
-      {onCancel && !staleReason && (
-        <Button
-          className="mt-2"
-          type="button"
-          variant="ghost"
-          disabled={saving}
-          onClick={() =>
-            transition.run(() => {
-              work.close(workKey);
-              onCancel();
-            })
-          }
-        >
-          {L("Abbrechen", "Cancel")}
-        </Button>
       )}
       {transition.dialog}
     </div>

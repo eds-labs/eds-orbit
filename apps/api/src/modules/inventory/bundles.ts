@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ids } from "../../../../../packages/module-contracts/src/domain-values.ts";
-import type { DbTx, Prisma } from "../../../../../packages/db/src/index.ts";
+import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import type {
   bomDraft,
@@ -694,6 +694,7 @@ export async function availableSetLocations(
   tx: DbTx,
   scope: Scope,
   articleIds: string[],
+  page?: { offset: number; limit: number },
 ) {
   if (!articleIds.length) return new Map<string, string[]>();
   const today = await projectDay(tx, scope);
@@ -712,6 +713,7 @@ export async function availableSetLocations(
       SELECT l.location FROM locations l
        WHERE NOT EXISTS (SELECT FROM inventory_set_stock(${scope.workspaceId}::uuid,${scope.projectId}::uuid,v.id,l.location) stock WHERE stock."itemId" IS NULL)
        ORDER BY l.location
+       ${page ? Prisma.sql`OFFSET ${page.offset} LIMIT ${page.limit}` : Prisma.empty}
     ) AS locations
       FROM latest v
      WHERE (v."validUntil" IS NULL OR v."validUntil" >= ${today}::date)

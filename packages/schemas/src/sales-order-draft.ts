@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { selectedPaymentConditions } from "./payment-conditions.ts";
+import { languageCode } from "./project-settings.ts";
+import { salesDeliveryDetails } from "./sales-delivery-details.ts";
 import { salesDiscountApprovalView } from "./sales-discount-approval.ts";
 import {
   salesOrderProcessProfile,
@@ -12,6 +15,9 @@ import {
   salesLineDescription,
   salesLineLocalizedTexts,
   salesLineMoneyInput,
+  salesLineDiscount,
+  salesLineQuantity,
+  salesLineTax,
   salesLinePriceSource,
   salesLineTotalsView,
   salesLineUnit,
@@ -42,6 +48,93 @@ export const salesOrderDraftAddress = z.strictObject({
     .refine(isErpCountryCode),
 });
 
+const draftTermFields = {
+  contentLanguage: languageCode.optional(),
+  shippingAddress: z.union([salesOrderDraftAddress, z.literal("billing")]).nullable().optional(),
+};
+
+export const salesOrderDraftTermsInput = z.strictObject({
+  ...draftTermFields,
+  contentLanguage: languageCode.nullable().optional(),
+  paymentMethodId: z.uuid().nullable().optional(),
+  paymentTermId: z.uuid().nullable().optional(),
+  refreshPaymentConditions: z.literal(true).optional(),
+  deliveryDetails: salesDeliveryDetails.partial().optional(),
+});
+
+export const salesOrderDraftTerms = z.strictObject({
+  ...draftTermFields,
+  paymentConditions: selectedPaymentConditions.optional(),
+  deliveryDetails: salesDeliveryDetails.optional(),
+});
+
+export const salesOrderDraftCustomerDefaults = z.strictObject({
+  address: salesOrderDraftAddress.optional(),
+  currency: salesOrderDraftCurrency.optional(),
+  terms: salesOrderDraftTerms,
+});
+
+const orderPriceFingerprint = z.string().regex(/^[a-f0-9]{64}$/);
+const orderPriceScope = z.enum(["customer", "group", "list", "standard"]);
+const orderPriceSource = z.enum(["price_book", "manual"]);
+const orderPriceSelection = z.strictObject({
+  fingerprint: orderPriceFingerprint,
+  source: orderPriceSource.optional(),
+  overrideReason: requiredText(500).optional(),
+});
+export const orderAppliedPrice = z.strictObject({
+  fingerprint: orderPriceFingerprint,
+  on: z.iso.date(),
+  unitNet: z.string(),
+  unitCode: salesLineUnitCode,
+  source: orderPriceSource,
+  scope: orderPriceScope.optional(),
+  tier: z.string().nullable(),
+  requiresOverride: z.boolean(),
+});
+export const orderPriceEvidence = z.strictObject({
+  applied: orderAppliedPrice,
+  snapshot: z.record(z.string(), z.json()),
+  override: z.strictObject({ userId: z.uuid(), reason: requiredText(500) }).optional(),
+});
+
+const orderDraftPricePreviewLine = z.strictObject({
+  id: z.uuid(),
+  itemId: z.uuid().nullable().optional(),
+  articleId: z.uuid().nullable().optional(),
+  setLocation: bomQuery.shape.location,
+  unit: salesLineUnit.optional(),
+  unitCode: salesLineUnitCode.optional(),
+  quantity: salesLineQuantity,
+  taxBasisPoints: salesLineTax,
+  discountBasisPoints: salesLineDiscount.optional(),
+  manualUnitNet: z.string().trim().min(1).max(80).optional(),
+}).refine(({ itemId, articleId, setLocation }) =>
+  Boolean(itemId) !== Boolean(articleId) && (!setLocation || Boolean(articleId)),
+);
+
+export const orderDraftPricePreviewInput = z.strictObject({
+  customerId: z.uuid(),
+  currency: salesCurrencies,
+  lines: z.array(orderDraftPricePreviewLine).min(1).max(100)
+    .refine((lines) => new Set(lines.map(({ id }) => id.toLowerCase())).size === lines.length),
+});
+export const orderDraftPricePreviewView = z.strictObject({
+  lines: z.array(z.discriminatedUnion("status", [
+    orderAppliedPrice.extend({ id: z.uuid(), status: z.literal("resolved") }),
+    z.strictObject({
+      id: z.uuid(),
+      status: z.enum(["unresolved", "conflict", "not_available", "approval_required"]),
+      reason: z.string(),
+      managed: z.boolean(),
+    }),
+  ])).max(100),
+});
+export type OrderDraftPricePreviewInput = z.output<typeof orderDraftPricePreviewInput>;
+export type OrderDraftPricePreviewView = z.output<typeof orderDraftPricePreviewView>;
+export type OrderAppliedPrice = z.output<typeof orderAppliedPrice>;
+export type OrderPriceEvidence = z.output<typeof orderPriceEvidence>;
+
 const lineFields = salesLineMoneyInput.extend({
   id: z.uuid(),
   description: requiredText(500),
@@ -63,13 +156,21 @@ const singleSource = ({
 }: z.output<typeof lineFields>) =>
   !(itemId && articleId) && (!setLocation || Boolean(articleId));
 
-export const salesOrderDraftLine = lineFields.refine(
+export const salesOrderDraftLine = lineFields.extend({ pricing: orderPriceSelection.optional() }).refine(
   singleSource,
   "Choose one valid catalog source",
 );
+const patchLine = lineFields
+  .extend({
+    unitSnapshot: salesQuantitySnapshot.optional(),
+    pricing: orderPriceSelection.optional(),
+    appliedPrice: orderAppliedPrice.optional(),
+  })
+  .refine(singleSource, "Choose one valid catalog source");
 const projectedLine = lineFields
   .extend({
     unitSnapshot: salesQuantitySnapshot.optional(),
+    appliedPrice: orderAppliedPrice.optional(),
   })
   .refine(singleSource, "Choose one valid catalog source");
 
@@ -78,6 +179,7 @@ const storedLine = lineFields
     setSnapshot: setSnapshot.optional(),
     setComposition: setComposition.optional(),
     effectiveUnitNet: z.string().optional(),
+    priceEvidence: orderPriceEvidence.optional(),
     unitSnapshot: salesQuantitySnapshot.optional(),
   })
   .refine(singleSource, "Choose one valid catalog source");
@@ -103,6 +205,7 @@ const draftFields = z.strictObject({
 });
 
 export const salesOrderDraftInput = draftFields.extend({
+  terms: salesOrderDraftTermsInput.optional(),
   processProfileKind: salesProcessKind.optional(),
   id: z.uuid().describe("Project-scoped key for replaying this create request"),
   immediateSale: z.literal(true).optional(),
@@ -111,17 +214,20 @@ export const salesOrderDraftInput = draftFields.extend({
 export const salesOrderDraftParams = z.strictObject({ id: z.uuid() });
 
 export const salesOrderDraftPatch = draftFields.partial().extend({
-  lines: draftLines(projectedLine).optional(),
+  terms: salesOrderDraftTermsInput.optional(),
+  lines: draftLines(patchLine).optional(),
   expectedVersion: z.int().positive().max(2_147_483_647),
 });
 
 export const salesOrderDraftSnapshot = draftFields.extend({
   schemaVersion: z.literal(1),
+  terms: salesOrderDraftTerms.optional(),
   lines: draftLines(storedLine),
   customerName: z.string().min(1),
 });
 
 export const salesOrderDraftView = draftFields.extend({
+  terms: salesOrderDraftTerms.optional(),
   processProfile: salesOrderProcessProfile.optional(),
   discountApproval: salesDiscountApprovalView.optional(),
   lines: draftLines(projectedLine),
@@ -140,3 +246,7 @@ export type SalesOrderDraftPatch = z.infer<typeof salesOrderDraftPatch>;
 export type SalesOrderDraftSnapshot = z.infer<typeof salesOrderDraftSnapshot>;
 export type SalesOrderDraftView = z.infer<typeof salesOrderDraftView>;
 export type SalesOrderDraftLine = z.infer<typeof salesOrderDraftLine>;
+export type SalesOrderDraftAddress = z.infer<typeof salesOrderDraftAddress>;
+export type SalesOrderDraftTermsInput = z.infer<typeof salesOrderDraftTermsInput>;
+export type SalesOrderDraftTerms = z.infer<typeof salesOrderDraftTerms>;
+export type SalesOrderDraftCustomerDefaults = z.infer<typeof salesOrderDraftCustomerDefaults>;

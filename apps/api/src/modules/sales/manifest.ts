@@ -45,6 +45,10 @@ export const salesModule: ServerModule = {
   tables: [
     "FinanceIssuerRelease",
     "SalesCustomerProfile",
+    "SalesPriceList",
+    "SalesPriceListRevision",
+    "SalesPriceRule",
+    "SalesPriceRuleRevision",
     "SalesCustomerNumber",
     "SalesCustomerGroup",
     "SalesTerritory",

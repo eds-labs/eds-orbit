@@ -32,6 +32,65 @@ real-role isolation, restart, bounded load and backup/restore acceptance passed.
 Stale refresh deadlines warn without stopping capture; explicit synchronized suspension
 blocks it. AP02–AP04 follow. Nothing is deployed, live-enabled or switched from Matomo.
 
+## AP08-UX.16 Sales workflow acceptance (local)
+
+The integrated Sales UX check exercises scoped order intake, long position
+lists, list-to-draft navigation, offer conversion, fulfilment, invoice and
+Finance settlement, service billing, concurrent drafts and Studio fallback.
+The local [acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.16.md)
+lists the persisted results, interaction comparison and visual evidence.
+Warehouse and external Commerce dependencies retain their separate ownership
+and acceptance.
+
+## AP08-UX.15 shared offer and order editing (local)
+
+The Offers list opens the current writable draft directly. The shared Sales
+position editor supplies direct intake, explicit multiple selection and keyboard
+editing in full and Quick offer drafts. The standard form keeps existing
+offer conditions, validity and totals. Save preserves the immutable offer
+revision model and opens the saved draft revision. Review exposes the
+protected native lifecycle operations. The existing accepted-offer conversion
+uses the stored conditions and preserves document and line references. See
+the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.15.md).
+
+## AP08-UX.14 fast order entry and keyboard editing (local)
+
+Full and Quick Sales order drafts support direct article intake and an explicit
+insert action for staged selections. Quantity receives focus after insertion,
+and the row controls support keyboard correction. The order uses native
+availability, AP03 prices and server-calculated row and document amounts.
+Ctrl/Cmd+S uses the native draft save and validation from within the active
+order form. The existing Studio line-editor placement provides the same flow in
+compatible publications and the standard layout. See the [local acceptance
+record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.14.md).
+
+## AP08-UX.13 order defaults, pricing and commercial snapshots (local)
+
+Sales order drafts carry authorized addresses, currency, payments and dispatch
+terms into the native editable record and release snapshot. The AP03 Sales
+catalogue resolves scoped customer, group and tier prices. The order line editor
+shows the price source, retains manual changes and verifies selected prices on
+save. Authorized overrides and order pricing evidence stay in the native Sales
+workflow. Studio uses the existing address, terms and position components. See
+the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.13.md).
+
+## AP08-UX.12 integrated order workspace (local)
+
+The order list opens a position-first Quick view or resolves the full
+workspace from the current order state. Editable drafts open directly with
+customer, address, terms, positions and live totals. Save and close restores
+the originating list visit. Released orders display stored values alongside
+their eligible native actions. Studio uses the existing record layout resolver
+and an integrated standard form. See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.12.md).
+
+## AP08-UX.11 article and customer search (local)
+
+Order and offer drafts use paginated native master-data searches, with
+keyboard selection and independent stock-position assignment. Customer
+selection can return from contextual CRM creation into the same draft.
+Studio uses the existing draft field, line editors and layout resolver.
+See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.11.md).
+
 ## AP08-UX.10 article selection in offers and order drafts (local)
 
 The shared Sales line catalogue includes available-for-sale article masters
