@@ -60,6 +60,7 @@ import {
 } from "./customer-studio";
 import { useFinanceAccess } from "./access";
 import { CustomerCreateDialog } from "./customer-create-dialog";
+import { CustomerPricing } from "./customer-pricing";
 import {
   CustomerProfile,
   customerChanges,
@@ -884,6 +885,16 @@ function ScopedCustomers() {
             onCancel={discard}
           />
         )}
+        {owner &&
+          (studio.layout || (section !== "documents" && section !== "contacts")) && (
+            <CustomerPricing
+              key={selected.id}
+              customer={selected}
+              base={base}
+              write={write}
+              L={L}
+            />
+          )}
         {activeDraft && !write && (
           <Alert kind="error">
             <p>

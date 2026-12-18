@@ -226,3 +226,11 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | LIE-057 | Interne Notizen | verified | verified | verified | verified | CRM owns dated conversation and separate customer/supplier internal notes. Explicit audiences, redaction by author or CRM owner, body-free audit, exact project/partner scope, retention and native browser workflows are verified. |
 
 Each row's original references and any AP02 update are preserved in [implementation-status.json](implementation-status.json).
+
+
+## Later Sales pricing delivery
+
+The AP02 rows above preserve the AP02 evidence snapshot. Native AP03 and ERP
+PR01 cover KUN-032–035 via the Sales price book and customer workspace. See the
+[ERP PR01 traceability](../../REQUIREMENTS_TRACEABILITY.md#erp-pr01-sales-price-management-local)
+and [acceptance record](../Orbit_ERP_Preismanagement/PR/PR01_ACCEPTANCE.md).

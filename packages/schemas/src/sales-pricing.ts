@@ -70,7 +70,10 @@ export const salesPriceRuleValue = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("discount"),
     discount: z.discriminatedUnion("type", [
-      z.strictObject({ type: z.literal("percent"), basisPoints }),
+      z.strictObject({
+        type: z.literal("percent"),
+        basisPoints: z.int().min(0).max(9_999),
+      }),
       z.strictObject({ type: z.literal("fixed"), net: salesPositiveDecimal }),
     ]),
   }),
@@ -228,6 +231,14 @@ export const salesPriceRulePage = z.strictObject({
     salesPriceRuleRevision.extend({
       article: z
         .strictObject({ sku: z.string(), name: z.string() })
+        .nullable()
+        .optional(),
+      list: z
+        .strictObject({
+          code: z.string(),
+          name: z.string(),
+          archived: z.boolean(),
+        })
         .nullable()
         .optional(),
     }),

@@ -1186,82 +1186,82 @@
     {
       "requirementId": "PRE-009",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR01_ACCEPTANCE.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-009"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — Offer revisions store commercial document values; no reusable price list/entity or authoring API.",
-        "Gap or follow-up — Add scoped/versioned list, membership/scope rules and currency, then make it input to resolver.",
+        "Native Sales lists and price-rule revisions support fixed prices. PR01 supports list formulas as versioned drafts with server-side preview.",
         "Audit dependencies — PRE-023"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-18T13:24:40Z"
     },
     {
       "requirementId": "PRE-010",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR01_ACCEPTANCE.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-010"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — CRM roles are not customer groups. No group and article/list price relation is consumed by Sales.",
-        "Gap or follow-up — Define segmentation and priority against specific customer pricing, including historic membership.",
+        "Native Sales group rules and list assignments are scoped to the CRM group. Discount-group membership and matrix drafts use distinct identities.",
         "Audit dependencies — KUN-032, PRE-009, PRE-011"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-18T13:24:40Z"
     },
     {
       "requirementId": "PRE-011",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR01_ACCEPTANCE.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-011"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — Manually entering a Sales offer price is possible, without reusable item/customer agreement.",
-        "Gap or follow-up — Model scoped customer-specific pricing input and its promotion/edit controls.",
+        "Native customer-specific price rules retain their precedence and authoring flow.",
         "Audit dependencies — KUN-035, PRE-009"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-18T13:24:40Z"
     },
     {
       "requirementId": "PRE-012",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR01_ACCEPTANCE.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-012"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — Line quantity and net do not select a tier. No persistent price bands were found.",
-        "Gap or follow-up — Specify inclusive boundaries, quantities/unit conversion and deterministic priority.",
+        "Native price tiers keep inclusive quantity thresholds and exact unit arithmetic. List draft preview reuses the same tier selection.",
         "Audit dependencies — PRE-009, PRE-013"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-18T13:24:40Z"
     },
     {
       "requirementId": "PRE-013",
@@ -1286,22 +1286,22 @@
     {
       "requirementId": "PRE-014",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR01_ACCEPTANCE.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-014"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — Sales offer revision records prior offer content; no reusable date-effective item price promotions.",
-        "Gap or follow-up — Model time windows and timezone/promotion priority; do not change document snapshots on expiry.",
+        "Native campaigns and price revisions retain their dated scope. PR01 validates inclusive formula and matrix periods while preserving document snapshots.",
         "Audit dependencies — PRE-009, PRE-023"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-18T13:24:40Z"
     },
     {
       "requirementId": "PRE-015",
@@ -1332,36 +1332,36 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR01_ACCEPTANCE.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-016"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — Currency decimals/validation and foreign transaction amounts work; two-document scenarios exercise EUR and USD math.",
-        "Gap or follow-up — No persisted price list per currency, source rates/fallback or validated currency-specific item offer defaults.",
+        "Native price lists use a supported currency. PR01 verifies same-currency derivation and explicit currency mismatch. End-to-end foreign currency coverage beyond the tested paths remains partial.",
         "Audit dependencies — LIE-017, PRE-009, PRE-023"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-18T13:24:40Z"
     },
     {
       "requirementId": "PRE-017",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR01_ACCEPTANCE.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-017"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — Immutable Sales offer/revision/order/issued history retains prices that actually applied, while Contracts has separate subscription terms history.",
-        "Gap or follow-up — No effective-dated item price book and before/after record/change history; preserve existing Sales snapshots.",
+        "Native price revisions and PR01 drafts retain historical values. Draft history includes version, actor, time, reason and archive state.",
         "Audit dependencies — PRE-009, BEZ-017"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-18T13:24:40Z"
     },
     {
       "requirementId": "PRE-018",
@@ -1472,16 +1472,16 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR01_ACCEPTANCE.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-023"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — Current Sales offer validates manually provided amount/currency/rate and freezes commercial values. Exact scenario tests confirm historical snapshots and tax arithmetic only.",
-        "Gap or follow-up — Build centralized precedence for scope, customer, qty, channel, date and cash/tax rounding; route consumers through resolved typed quote and keep immutable input trace.",
+        "Native AP03 order pricing remains active. Derivation and matrix preview are available in PR01. Operational resolution of draft rules and channel pricing are follow-on work.",
         "Audit dependencies — PRE-009, PRE-012, PRE-014, PRE-016, KUN-030"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-18T13:24:40Z"
     },
     {
       "requirementId": "BEZ-001",
@@ -6330,78 +6330,78 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR01_ACCEPTANCE.md",
         "docs/erp/requirements/ap02-2-kundenverwaltung.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-032"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — CRM roles distinguish customer/supplier; no price segmentation group.",
-        "Gap or follow-up — Model scoped customer group and its assignment/effective dates without dual authority over pricing.",
+        "Native CRM group membership remains visible in the Sales customer record alongside independent discount-group membership.",
         "Audit dependencies — PRE-010",
         "AP02 local review — Scoped unique groups, assignments, archived-group retention, project denial, UI management and filtering are covered. Pricing interpretation is a separate AP03 contract."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-18T13:24:40Z"
     },
     {
       "requirementId": "KUN-033",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR01_ACCEPTANCE.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-033"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — Sales receives unit prices directly; company has no pricing profile or list reference.",
-        "Gap or follow-up — Add scoped customer/list relation and precedence resolution in AP03.",
+        "The Sales customer record shows native customer overrides and group list defaults. Customer list publishing uses the shared native assignment editor.",
         "Audit dependencies — PRE-009, PRE-023"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-18T13:24:40Z"
     },
     {
       "requirementId": "KUN-034",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR01_ACCEPTANCE.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-034"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — Offered net price can be entered manually without recording a rule or discount reason.",
-        "Gap or follow-up — Customer-specific discount rule, bounds, precedence, approval and snapshot are absent.",
+        "The native confidential customer discount supports explicit zero percent, which suppresses its quantity-discount fallback.",
         "Audit dependencies — PRE-011, PRE-013"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-18T13:24:40Z"
     },
     {
       "requirementId": "KUN-035",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR01_ACCEPTANCE.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-035"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — Offer captures negotiated price for one transaction without customer–article effective pricing.",
-        "Gap or follow-up — Persist negotiated rule scope and period, define override precedence and snapshot.",
+        "The native Sales price book stores and exposes customer-specific price rules and applies exact date and quantity semantics.",
         "Audit dependencies — PRE-011, PRE-014"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-18T13:24:40Z"
     },
     {
       "requirementId": "KUN-036",

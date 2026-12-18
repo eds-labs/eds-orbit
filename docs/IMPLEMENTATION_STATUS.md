@@ -33,6 +33,17 @@ retains scoped favorites and authorized routes, and native record contexts
 remain available within their views. See the [implementation and browser
 scenario](erp/requirements/navigation-dashboard-favorites.md#single-erp-sidebar-2026-12-18).
 
+## ERP PR01 Sales price management (local)
+
+Sales pricing extends the native price book with versioned list formulas,
+customer and article discount groups, assignments, and matrix drafts. The
+Sales customer record separates its group, group defaults, customer-specific
+native list assignments, and draft discount group. Native Sales rules remain
+operational through the existing pricing services. Approval and operational
+resolution for formulas and matrix drafts are outside the PR01 release.
+The [PR01 acceptance record](erp/Orbit_ERP_Preismanagement/PR/PR01_ACCEPTANCE.md)
+contains the local verification and release state.
+
 ## Configured agent scheduler recovery (2026-12-17, local)
 
 Configured agents have a durable, project-scoped slot decision and bounded recovery policy on the existing worker pump. The active configuration, activation and resume boundaries, current sponsor authority and spend gates determine whether a slot may have a work order. Orbit displays scheduling readiness and decision history in the agent workspace and read-only API/MCP. The API can report overdue work independently of the worker. CMS recovery preserves the planned timestamp and enforces the editorial lead time on publication proposals.

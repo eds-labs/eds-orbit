@@ -1,5 +1,18 @@
 # Requirements traceability
 
+## ERP PR01 Sales price management (local)
+
+| Requirement | Implementation and evidence |
+| --- | --- |
+| PRE-009, PRE-016 | The native Sales list is the target of an optional versioned derivation. Preview selects exact native fixed prices and tiers and checks scope, currency, unit, dated references and cycles. |
+| PRE-010, KUN-032–033 | Native CRM grouping and native Sales list rules remain separate from versioned discount groups. The customer record shows group lists, own list assignments and its draft discount group. |
+| PRE-011, PRE-012, PRE-014, KUN-034–035 | Native specific, tiered, dated and discount rules retain existing precedence. An individual zero-percent rule is explicit and suppresses the native quantity discount fallback. |
+| PRE-017 | Formula, group, membership and matrix revisions retain the prior values and reasons under project and conditions access. |
+| PRE-023 (partial) | Shared native fixed-price selection and exact draft preview. Native orders still store the operational decision. Resolution of draft-only rule types is covered by PR03. |
+
+The [PR01 acceptance record](erp/Orbit_ERP_Preismanagement/PR/PR01_ACCEPTANCE.md)
+links test cases, scope, limitations and the upgrade/rollback result.
+
 ## AP08-UX.19 stable Sales order draft references (local)
 
 | Requirement | Implementation and verification |

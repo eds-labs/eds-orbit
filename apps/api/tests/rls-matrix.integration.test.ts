@@ -64,6 +64,8 @@ const PROJECT_TABLES = [
   "SalesPriceListRevision",
   "SalesPriceRule",
   "SalesPriceRuleRevision",
+  "SalesPricingDraft",
+  "SalesPricingDraftRevision",
   "AgentRun",
   "AgentSpan",
   // Agent work orders (ADR 0021).
@@ -376,6 +378,8 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     SalesPriceListRevision: [true, true, false, false],
     SalesPriceRule: [true, true, false, false],
     SalesPriceRuleRevision: [true, true, false, false],
+    SalesPricingDraft: [true, true, false, false],
+    SalesPricingDraftRevision: [true, true, false, false],
     FinanceDeliveryBatch: [true, true, false, false],
     ProjectCompanyData: [true, true, true, false],
     BusinessPartnerAddress: [true, true, false, true],
@@ -2384,6 +2388,21 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       archived: false, amountMicros: 12_000_000n, details: {}, baseUnit: "piece",
       numerator: "1", denominator: "1", recordedBy: s.userId, ...request(),
     } });
+    const salesDraftGroup = {
+      kind: "customerDiscountGroup",
+      code: "RLS",
+      name: "Synthetic pricing draft group",
+    };
+    const salesDraft = await tx.salesPricingDraft.create({
+      data: { ...row(), kind: salesDraftGroup.kind, code: salesDraftGroup.code },
+    });
+    await tx.salesPricingDraftRevision.create({
+      data: {
+        ...row(), draftId: salesDraft.id, kind: salesDraftGroup.kind, version: 1,
+        archived: false, reason: "Synthetic test", value: salesDraftGroup,
+        recordedBy: s.userId, ...request(),
+      },
+    });
     const company = await tx.crmCompany.create({ data: { ...row(), externalKey: "rls", name: "Test", counterpartyId: counterparty.id } });
     await tx.crmContact.create({data: { ...row(), name: "Test", email: "test@example.invalid", companyId: company.id }});
     const clientDoc = await tx.clientDocument.create({ data: { ...row(), companyId: company.id, title: "Test", createdBy: s.userId } });
@@ -2939,6 +2958,8 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       SalesPriceListRevision: [],
       SalesPriceRule: [],
       SalesPriceRuleRevision: [],
+      SalesPricingDraft: [],
+      SalesPricingDraftRevision: [],
       SalesCustomerProfile: [
         "active", "assignedEmployeeUserId", "customerSince", "defaultBusinessType", "defaultCurrency", "defaultPaymentMethodId", "defaultPaymentTermId", "deliveryTerms", "dispatchInstructions",
         "groupId", "industry", "legacyNumber", "legalForm", "registryAuthority", "registryCountry", "registryNumber", "territoryId", "version", "website",

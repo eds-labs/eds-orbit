@@ -193,12 +193,31 @@ describe.skipIf(
     });
   });
 
+  it("searches active customer groups by name or code within the Sales project", async () => {
+    const groups = await request(
+      "owner",
+      "GET",
+      "customer-groups?q=retail&active=true",
+    );
+    expect(groups.statusCode).toBe(200);
+    expect(groups.json()).toMatchObject({ total: 1, items: [{ id: groupId }] });
+    const outside = await request(
+      "owner",
+      "GET",
+      "customer-groups?q=sibling&active=true",
+    );
+    expect(outside.statusCode).toBe(200);
+    expect(outside.json()).toMatchObject({ total: 0, items: [] });
+  });
+
   it("requires independent current Sales and CRM write access for contextual customer creation", async () => {
     const project = await authDb.project.create({
       data: {
         workspaceId,
         name: "Synthetic contextual customer project",
-        members: { create: { userId: people.get("editor")!.id, role: "viewer" } },
+        members: {
+          create: { userId: people.get("editor")!.id, role: "viewer" },
+        },
       },
     });
     const location = { workspaceId, projectId: project.id };

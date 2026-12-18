@@ -7146,3 +7146,53 @@ model SalesPriceRuleRevision {
   @@unique([projectId, ruleId, version])
   @@unique([projectId, requestId])
 }
+
+/// Identity of a non-operative Sales configuration draft.
+model SalesPricingDraft {
+  id              String  @db.Uuid
+  workspaceId     String  @db.Uuid
+  projectId       String  @db.Uuid
+  kind            String
+  code            String?
+  listId          String? @db.Uuid
+  customerId      String? @db.Uuid
+  articleId       String? @db.Uuid
+  customerGroupId String? @db.Uuid
+  articleGroupId  String? @db.Uuid
+  currency        String?
+  unitCode        String?
+
+  @@id([projectId, id])
+  @@unique([workspaceId, projectId, id, kind])
+  @@unique([projectId, kind, code])
+  @@unique([projectId, customerId])
+  @@unique([projectId, articleId])
+  @@index([projectId, kind, id], map: "sales_pricing_draft_kind_idx")
+  @@index([projectId, listId], map: "sales_pricing_draft_list_idx")
+  @@index([projectId, customerGroupId, articleGroupId, currency, unitCode], map: "sales_pricing_draft_matrix_idx")
+  @@index([projectId, articleGroupId], map: "sales_pricing_draft_article_group_idx")
+}
+
+/// Append-only revisions, isolated from the operational Sales quote.
+model SalesPricingDraftRevision {
+  id              String   @id @db.Uuid
+  workspaceId     String   @db.Uuid
+  projectId       String   @db.Uuid
+  kind            String
+  draftId         String   @db.Uuid
+  version         Int
+  archived        Boolean
+  reason          String
+  value           Json
+  referenceListId String?  @db.Uuid
+  groupId         String?  @db.Uuid
+  requestId       String   @db.Uuid
+  requestHash     String
+  recordedBy      String
+  recordedAt      DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([projectId, draftId, version])
+  @@unique([projectId, requestId])
+  @@index([projectId, referenceListId], map: "sales_pricing_draft_reference_idx")
+  @@index([projectId, groupId], map: "sales_pricing_draft_membership_group_idx")
+}

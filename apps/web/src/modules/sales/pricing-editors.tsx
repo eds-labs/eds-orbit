@@ -3,7 +3,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useWorkspace } from "@/components/workspace-context";
 import { Alert, Button, Input, Modal } from "@/components/ui/primitives";
-import { post, useResource } from "@/lib/api";
+import { ApiError, post, useResource } from "@/lib/api";
 import {
   salesPriceCurrency,
   salesPriceListInput,
@@ -24,21 +24,29 @@ type Article = {
   units: { unitCode: string; roles: string[] }[];
 };
 
-const control =
+export const pricingControl =
   "min-h-11 w-full rounded border border-border bg-background px-2";
+const control = pricingControl;
 const dateNow = () => new Date().toISOString().slice(0, 10);
 const decimal = (value: string) => value.trim().replace(",", ".");
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
-function Field({ name, children }: { name: string; children: ReactNode }) {
+export function PricingField({
+  name,
+  children,
+}: {
+  name: string;
+  children: ReactNode;
+}) {
   return (
-    <label className="grid gap-1">
+    <label className="grid min-w-0 gap-1">
       <span>{name}</span>
       {children}
     </label>
   );
 }
+const Field = PricingField;
 
 export function PricingCurrencySelect({
   value,
@@ -62,18 +70,43 @@ export function PricingCurrencySelect({
   );
 }
 
-function RecordChooser({
+function nativeRef(row: Ref) {
+  return row;
+}
+
+export function RecordChooser(props: {
+  name: string;
+  path: string;
+  value: string;
+  onChange: (id: string) => void;
+  L: Localize;
+  required?: boolean;
+  params?: Record<string, string>;
+  currentLabel?: string;
+}) {
+  return <PricingReferenceChooser {...props} toRef={nativeRef} />;
+}
+
+export function PricingReferenceChooser<T>({
   name,
   path,
   value,
   onChange,
   L,
+  toRef,
+  required,
+  params,
+  currentLabel,
 }: {
   name: string;
   path: string;
   value: string;
   onChange: (id: string) => void;
   L: Localize;
+  toRef: (row: T) => Ref | null;
+  required?: boolean;
+  params?: Record<string, string>;
+  currentLabel?: string;
 }) {
   const [query, setQuery] = useState("");
   const endpoint =
@@ -83,20 +116,29 @@ function RecordChooser({
       ...(query.trim() ? { q: query.trim() } : {}),
       page: "1",
       pageSize: "20",
+      ...params,
     });
-  const result = useResource<{ items: Ref[] }>(endpoint);
-  const items = result.path === endpoint ? (result.data?.items ?? []) : [];
+  const result = useResource<{ items: T[] }>(endpoint);
+  const items =
+    result.path === endpoint
+      ? (result.data?.items ?? []).flatMap((row) => {
+          const reference = toRef(row);
+          return reference ? [reference] : [];
+        })
+      : [];
   return (
     <div className="grid gap-2">
       <Field name={L(`${name} suchen`, `Search ${name.toLowerCase()}`)}>
         <Input
+          maxLength={120}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
       </Field>
       <Field name={name}>
         <select
-          className={control}
+          className={`${control} min-w-0`}
+          required={required}
           value={value}
           onChange={(event) => onChange(event.target.value)}
         >
@@ -107,7 +149,7 @@ function RecordChooser({
           </option>
           {value && !items.some(({ id }) => id === value) && (
             <option value={value}>
-              {L("Aktuelle Auswahl", "Current selection")}
+              {currentLabel ?? L("Aktuelle Auswahl", "Current selection")}
             </option>
           )}
           {items.map(({ id, name, sku, code }) => (
@@ -314,7 +356,7 @@ export function PriceListEditor({
   );
 }
 
-function DateFields({
+export function PricingDateFields({
   L,
   draft,
   update,
@@ -348,6 +390,7 @@ function DateFields({
     </div>
   );
 }
+const DateFields = PricingDateFields;
 
 function defaultValue(kind: RuleValue["kind"]): RuleValue {
   switch (kind) {
@@ -404,6 +447,7 @@ export function PriceRuleEditor({
   conditions,
   subject,
   articleId,
+  assignmentOnly = false,
   owner,
   L,
   onPublish,
@@ -415,6 +459,7 @@ export function PriceRuleEditor({
   conditions: boolean;
   subject?: { scope: "customer" | "group"; id: string };
   articleId?: string;
+  assignmentOnly?: boolean;
   owner: boolean;
   L: Localize;
   onPublish: (row: SalesPriceRuleRevision) => void;
@@ -422,7 +467,11 @@ export function PriceRuleEditor({
 }) {
   const { project } = useWorkspace();
   const base = `/projects/${project.id}`;
-  const defaultKind = !conditions && !list ? "retail" : "price";
+  const defaultKind = assignmentOnly
+    ? "assignment"
+    : !conditions && !list
+      ? "retail"
+      : "price";
   const [draft, setDraft] = useState<SalesPriceRuleInput>(() => ({
     scope: conditions
       ? (subject?.scope ?? "customer")
@@ -462,6 +511,7 @@ export function PriceRuleEditor({
   const [reviewed, setReviewed] = useState<SalesPriceRuleInput | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [listSearch, setListSearch] = useState("");
   const articlePath = draft.articleId
     ? `${base}/inventory/articles/${draft.articleId}`
     : null;
@@ -480,10 +530,20 @@ export function PriceRuleEditor({
           .map(({ unitCode }) => unitCode),
       ]
     : [];
-  const listsPath = isAssignment
-    ? `${base}/sales/pricing/lists?currency=${draft.currency}&on=${draft.validFrom}&pageSize=50`
-    : null;
+  const listParams = new URLSearchParams({
+    currency: draft.currency,
+    on: draft.validFrom,
+    pageSize: "50",
+  });
+  if (listSearch.trim()) listParams.set("q", listSearch.trim());
+  const listsPath =
+    isAssignment && !selected && draft.validFrom
+      ? `${base}/sales/pricing/lists?${listParams}`
+      : null;
   const lists = useResource<{ items: SalesPriceListRevision[] }>(listsPath);
+  const listChoices = lists.path === listsPath ? (lists.data?.items ?? []) : [];
+  const [selectedList, setSelectedList] =
+    useState<SalesPriceListRevision | null>(null);
   const reviewUnavailable =
     !selected &&
     ((draft.scope === "customer" && !draft.customerId) ||
@@ -498,6 +558,31 @@ export function PriceRuleEditor({
     setReviewed(null);
     setError("");
   }
+  function assignmentError(error: unknown) {
+    if (!(error instanceof ApiError) || !isAssignment) return errorText(error);
+    if (error.code === "VERSION_CONFLICT")
+      return L(
+        "Die Zuordnung wurde geändert. Schließe den Editor, lade die Ansicht neu und prüfe die aktuelle Version.",
+        "The assignment has changed. Close the editor, reload the view, and review the current revision.",
+      );
+    if (error.status === 409)
+      return L(
+        "Die Zuordnung steht im Konflikt mit einer bestehenden Änderung. Prüfe Gültigkeit und Priorität.",
+        "The assignment conflicts with an existing change. Check its dates and priority.",
+      );
+    if (error.status === 404)
+      return L(
+        "Die Preisliste oder Zuordnung ist für das gewählte Datum nicht verfügbar.",
+        "The price list or assignment is unavailable for the selected date.",
+      );
+    if (error.status === 403)
+      return L(
+        "Die Preislistenzuordnung ist nicht erlaubt.",
+        "This price list assignment is not permitted.",
+      );
+    return errorText(error);
+  }
+
   function changeKind(kind: RuleValue["kind"]) {
     update({
       value: defaultValue(kind),
@@ -521,7 +606,7 @@ export function PriceRuleEditor({
       await post(`${endpoint}/preview`, input);
       setReviewed(input);
     } catch (error) {
-      setError(errorText(error));
+      setError(assignmentError(error));
     } finally {
       setBusy(false);
     }
@@ -535,7 +620,7 @@ export function PriceRuleEditor({
         await post<SalesPriceRuleRevision>(`${endpoint}/publish`, reviewed),
       );
     } catch (error) {
-      setError(errorText(error));
+      setError(assignmentError(error));
     } finally {
       setBusy(false);
     }
@@ -552,9 +637,13 @@ export function PriceRuleEditor({
     <Modal
       wide
       title={
-        selected
-          ? L("Preisversion bearbeiten", "Edit price revision")
-          : L("Preisregel anlegen", "Create price rule")
+        assignmentOnly
+          ? selected
+            ? L("Preislistenzuordnung bearbeiten", "Edit price list assignment")
+            : L("Preisliste zuordnen", "Assign price list")
+          : selected
+            ? L("Preisversion bearbeiten", "Edit price revision")
+            : L("Preisregel anlegen", "Create price rule")
       }
       onClose={() => {
         if (!busy) onClose();
@@ -571,7 +660,7 @@ export function PriceRuleEditor({
                   scope: event.target.value === "group" ? "group" : "customer",
                   customerId: null,
                   groupId: null,
-                  value: defaultValue("price"),
+                  value: defaultValue(defaultKind),
                   listId: null,
                 })
               }
@@ -591,6 +680,7 @@ export function PriceRuleEditor({
               L={L}
               name={L("Kunde", "Customer")}
               path={`${base}/sales/customers`}
+              params={{ active: "true" }}
               value={draft.customerId ?? ""}
               onChange={(id) => update({ customerId: id || null })}
             />
@@ -599,6 +689,7 @@ export function PriceRuleEditor({
               L={L}
               name={L("Kundengruppe", "Customer group")}
               path={`${base}/sales/customer-groups`}
+              params={{ active: "true" }}
               value={draft.groupId ?? ""}
               onChange={(id) => update({ groupId: id || null })}
             />
@@ -610,21 +701,23 @@ export function PriceRuleEditor({
           </p>
         ) : (
           <>
-            <Field name={L("Regelart", "Rule type")}>
-              <select
-                className={control}
-                value={value.kind}
-                onChange={(event) =>
-                  changeKind(event.target.value as RuleValue["kind"])
-                }
-              >
-                {kinds.map((kind) => (
-                  <option key={kind} value={kind}>
-                    {priceKindLabel(kind, L)}
-                  </option>
-                ))}
-              </select>
-            </Field>
+            {!assignmentOnly && (
+              <Field name={L("Regelart", "Rule type")}>
+                <select
+                  className={control}
+                  value={value.kind}
+                  onChange={(event) =>
+                    changeKind(event.target.value as RuleValue["kind"])
+                  }
+                >
+                  {kinds.map((kind) => (
+                    <option key={kind} value={kind}>
+                      {priceKindLabel(kind, L)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
             {!list && (
               <Field name={L("Währung", "Currency")}>
                 <PricingCurrencySelect
@@ -663,23 +756,54 @@ export function PriceRuleEditor({
               </Field>
             )}
             {isAssignment && (
-              <Field name={L("Preisliste", "Price list")}>
-                <select
-                  required
-                  className={control}
-                  value={draft.listId ?? ""}
-                  onChange={(event) =>
-                    update({ listId: event.target.value || null })
-                  }
-                >
-                  <option value="">{L("Bitte wählen", "Select")}</option>
-                  {lists.data?.items.map((choice) => (
-                    <option key={choice.listId} value={choice.listId}>
-                      {choice.code} · {choice.name}
+              <>
+                <Field name={L("Preisliste suchen", "Find price list")}>
+                  <Input
+                    type="search"
+                    maxLength={120}
+                    value={listSearch}
+                    onChange={(event) => setListSearch(event.target.value)}
+                  />
+                </Field>
+                <Field name={L("Preisliste", "Price list")}>
+                  <select
+                    required
+                    className={control}
+                    value={draft.listId ?? ""}
+                    onChange={(event) => {
+                      const id = event.target.value;
+                      setSelectedList(
+                        listChoices.find((choice) => choice.listId === id) ??
+                          null,
+                      );
+                      update({ listId: id || null });
+                    }}
+                  >
+                    <option value="">
+                      {lists.loading
+                        ? L("Lädt …", "Loading…")
+                        : L("Bitte wählen", "Select")}
                     </option>
-                  ))}
-                </select>
-              </Field>
+                    {selectedList &&
+                      selectedList.listId === draft.listId &&
+                      !listChoices.some(
+                        ({ listId }) => listId === draft.listId,
+                      ) && (
+                        <option value={selectedList.listId}>
+                          {selectedList.code} · {selectedList.name}
+                        </option>
+                      )}
+                    {listChoices.map((choice) => (
+                      <option key={choice.listId} value={choice.listId}>
+                        {choice.code} · {choice.name}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                {lists.errorPath === listsPath && lists.error && (
+                  <Alert kind="error">{lists.error.message}</Alert>
+                )}
+              </>
             )}
           </>
         )}
@@ -807,15 +931,19 @@ function RuleValueFields({
             <Input
               required
               type="number"
-              min={1}
+              min={0}
               max={9999}
-              value={value.discount.basisPoints}
+              value={
+                Number.isNaN(value.discount.basisPoints)
+                  ? ""
+                  : value.discount.basisPoints
+              }
               onChange={(event) =>
                 onChange({
                   ...value,
                   discount: {
                     type: "percent",
-                    basisPoints: Number(event.target.value),
+                    basisPoints: event.target.valueAsNumber,
                   },
                 })
               }

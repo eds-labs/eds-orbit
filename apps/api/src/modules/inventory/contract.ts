@@ -71,6 +71,7 @@ export {
 } from "./sales-article-search.ts";
 
 export {
+  requireSalesPricingUnit,
   salesPricingArticles,
   salesPricingStockArticles,
   type PricingArticle,

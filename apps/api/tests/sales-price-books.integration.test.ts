@@ -361,6 +361,20 @@ describe.skipIf(
     await success(call("POST", `${path}/conditions/publish`, negotiated));
     await success(call("POST", `${path}/conditions/publish`, group));
 
+    const assignmentsPath =
+      `${path}/conditions?kind=assignment&customerId=${customerId}`;
+    expect(await success(call("GET", assignmentsPath))).toMatchObject({
+      total: 1,
+      items: [{
+        ruleId: assignment.ruleId,
+        list: { code: list.code, name: list.name, archived: false },
+      }],
+    });
+    await failure(call("GET", assignmentsPath, undefined, "editor"), 403);
+    expect(
+      await success(call("GET", assignmentsPath, undefined, "owner", separateProject)),
+    ).toMatchObject({ total: 0, items: [] });
+
     const scopedPrice = await candidates(id, "EUR", "2026-02-01", customerId);
     expect(scopedPrice.customer).toMatchObject({ id: customerId, groupId });
     expect(scopedPrice.rules.map((rule) => rule.ruleId)).toEqual(

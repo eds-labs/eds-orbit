@@ -26,6 +26,7 @@ import {
   type SalesPriceRuleRevision,
 } from "../../../../../packages/schemas/src/sales-pricing";
 import { useFinanceAccess } from "./access";
+import { PriceListDerivations, PricingDraftWorkspace } from "./pricing-drafts";
 import {
   PriceListEditor,
   PriceRuleEditor,
@@ -36,7 +37,7 @@ import {
 type L10n = (de: string, en: string) => string;
 type Page<T> = { items: T[]; total: number; page: number; pageSize: number };
 type Tab = "details" | "history";
-type Mode = "lists" | "article" | "conditions";
+type Mode = "lists" | "article" | "conditions" | "drafts";
 type Rule = SalesPriceRuleRevision & {
   article?: { sku: string; name: string } | null;
 };
@@ -98,6 +99,7 @@ function ScopedPricing({
   const [kind, setKind] = useState("");
   const [on, setOn] = useState("");
   const [listPage, setListPage] = useState(1);
+  const [listSort, setListSort] = useState("code:asc");
   const [rulePage, setRulePage] = useState(1);
   const [historyPage, setHistoryPage] = useState(1);
   const [listId, setListId] = useState<string | null>(null);
@@ -119,7 +121,7 @@ function ScopedPricing({
   const [preferenceError, setPreferenceError] = useState(false);
   const preferenceQueue = useRef(Promise.resolve());
   const preference = useResource<{ preference: TableView<Column> | null }>(
-    preferencePath,
+    mode === "drafts" ? null : preferencePath,
   );
   const view =
     localViews[rulesEndpoint] ??
@@ -140,10 +142,12 @@ function ScopedPricing({
   const listParams = new URLSearchParams({
     page: String(listPage),
     pageSize: "16",
+    sort: listSort.split(":")[0]!,
+    order: listSort.split(":")[1]!,
   });
   if (query.trim()) listParams.set("q", query.trim());
   if (currency) listParams.set("currency", currency);
-  const listPath = `${base}/lists?${listParams}`;
+  const listPath = mode === "lists" ? `${base}/lists?${listParams}` : null;
   const lists = useResource<Page<SalesPriceListRevision>>(listPath);
   const books = lists.path === listPath ? (lists.data?.items ?? []) : [];
   const selectedList =
@@ -174,7 +178,9 @@ function ScopedPricing({
   if (kind) rulesParams.set("kind", kind);
   if (on) rulesParams.set("on", on);
   const rulePath =
-    mode !== "lists" || selectedList ? `${rulesEndpoint}?${rulesParams}` : null;
+    mode !== "drafts" && (mode !== "lists" || selectedList)
+      ? `${rulesEndpoint}?${rulesParams}`
+      : null;
   const rules = useResource<Page<Rule>>(rulePath);
   const historyPath =
     tab !== "history"
@@ -224,7 +230,10 @@ function ScopedPricing({
     ? (ruleArticle ?? priceKindLabel(activeRule.kind, L))
     : selectedList?.name;
   const canEdit =
-    write && (mode !== "lists" || selectedList) && (!conditionMode || owner);
+    mode !== "drafts" &&
+    write &&
+    (mode !== "lists" || selectedList) &&
+    (!conditionMode || owner);
   const hasDetail = Boolean(activeRule || (mode === "lists" && selectedList));
   const controls = (
     <div className="flex flex-wrap gap-2">
@@ -342,7 +351,6 @@ function ScopedPricing({
           )}
         </>
       )}
-
     </>
   );
 
@@ -378,6 +386,10 @@ function ScopedPricing({
                 [
                   ["lists", L("Preislisten", "Price lists")],
                   ["article", L("Artikelwerte", "Article pricing")],
+                  [
+                    "drafts",
+                    L("Rabattgruppen und Matrix", "Discount groups and matrix"),
+                  ],
                   ...(owner
                     ? [
                         [
@@ -410,6 +422,38 @@ function ScopedPricing({
                       clearRecord();
                     }}
                   />
+                </label>
+                <label className="grid min-w-0 gap-1">
+                  {L("Preislisten sortieren", "Sort price lists")}
+                  <select
+                    className={selectClass + " min-w-0 w-full"}
+                    value={listSort}
+                    onChange={(event) => {
+                      setListSort(event.target.value);
+                      setListPage(1);
+                      setListId(null);
+                      clearRecord();
+                    }}
+                  >
+                    <option value="code:asc">
+                      {L("Code aufsteigend", "Code ascending")}
+                    </option>
+                    <option value="code:desc">
+                      {L("Code absteigend", "Code descending")}
+                    </option>
+                    <option value="name:asc">
+                      {L("Name aufsteigend", "Name ascending")}
+                    </option>
+                    <option value="name:desc">
+                      {L("Name absteigend", "Name descending")}
+                    </option>
+                    <option value="currency:asc">
+                      {L("Währung aufsteigend", "Currency ascending")}
+                    </option>
+                    <option value="currency:desc">
+                      {L("Währung absteigend", "Currency descending")}
+                    </option>
+                  </select>
                 </label>
                 <label className="grid min-w-0 gap-1">
                   {L("Preisliste", "Price list")}
@@ -476,8 +520,15 @@ function ScopedPricing({
         )}
       </PageHead>
       {notice && <Alert>{notice}</Alert>}
-      {full && hasDetail ? (
-        <section className="mt-4">{detail}</section>
+      {mode === "drafts" ? (
+        <PricingDraftWorkspace write={write} conditions={owner} L={L} />
+      ) : full && hasDetail ? (
+        <section className="mt-4 grid gap-4">
+          {detail}
+          {tab === "details" && !activeRule && selectedList && (
+            <PriceListDerivations list={selectedList} write={write} L={L} />
+          )}
+        </section>
       ) : (
         <>
           <div className="my-4 flex flex-wrap items-end gap-3">
@@ -534,6 +585,11 @@ function ScopedPricing({
               />
             </label>
           </div>
+          {mode === "lists" && selectedList && (
+            <div className="mb-4">
+              <PriceListDerivations list={selectedList} write={write} L={L} />
+            </div>
+          )}
           {rulePath && rules.loading && <Loading />}
           {rules.errorPath === rulePath && rules.error && (
             <Alert kind="error">{rules.error.message}</Alert>

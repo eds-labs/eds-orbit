@@ -284,11 +284,21 @@ export async function customerDetail(tx: DbTx, s: Scope, id: string) {
   return row!;
 }
 
+export const customerGroupPageQuery = customerPageQuery.pick({
+  page: true,
+  pageSize: true,
+  q: true,
+  active: true,
+});
+
 export async function listCustomerGroups(tx: DbTx, s: Scope, raw: unknown) {
-  const { page, pageSize } = customerPageQuery
-    .pick({ page: true, pageSize: true })
-    .parse(raw);
-  const where = scopeFields(s);
+  const { page, pageSize, q, active } = customerGroupPageQuery.parse(raw);
+  const match = { contains: q, mode: "insensitive" } as const;
+  const where = {
+    ...scopeFields(s),
+    ...(q ? { OR: [{ code: match }, { name: match }] } : {}),
+    ...(active === undefined ? {} : { active: active === "true" }),
+  };
   const [items, total] = await Promise.all([
     tx.salesCustomerGroup.findMany({
       where,

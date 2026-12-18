@@ -140,6 +140,40 @@ function reached<T extends { minimum: string }>(
   );
 }
 
+export function pickFixedPrice(
+  rows: Rule[],
+  article: PricingArticle,
+  unit: PricingUnit,
+) {
+  const choices = rows.flatMap((rule) => {
+    if (rule.value.kind !== "price") return [];
+    const ratio = conversion(rule, article, unit, rule.value.convert);
+    return ratio ? [{ rule, ratio, value: rule.value }] : [];
+  });
+  return select(choices, ({ rule, value }) => [
+    value.campaign ? 1 : 0,
+    rule.priority,
+    rule.unitCode === unit.code ? 1 : 0,
+  ]);
+}
+
+export function fixedPriceAmount(
+  base: Exclude<ReturnType<typeof pickFixedPrice>, "conflict" | undefined>,
+  quantity: Fraction,
+) {
+  const tier = reached(
+    base.value.tiers,
+    multiplyFractions(quantity, base.ratio),
+  );
+  return {
+    tier,
+    net: multiplyFractions(
+      [decimalToMicros(tier?.net ?? base.value.net), 1n],
+      base.ratio,
+    ),
+  };
+}
+
 export function resolvePrice(
   context: CandidateRules & { article: PricingArticle },
   request: {
@@ -214,18 +248,7 @@ export function resolvePrice(
       reason: "SALE_UNIT_UNAVAILABLE",
     } satisfies QuoteProblem;
 
-  function pick(rows: Rule[]) {
-    const choices = rows.flatMap((rule) => {
-      if (rule.value.kind !== "price") return [];
-      const ratio = conversion(rule, article, unit!, rule.value.convert);
-      return ratio ? [{ rule, ratio, value: rule.value }] : [];
-    });
-    return select(choices, ({ rule, value }) => [
-      value.campaign ? 1 : 0,
-      rule.priority,
-      rule.unitCode === unit!.code ? 1 : 0,
-    ]);
-  }
+  const pick = (rows: Rule[]) => pickFixedPrice(rows, article, unit);
 
   const listPrices = (assignment: Rule | undefined) => {
     const list = assignment?.listId && byId.get(assignment.listId);
@@ -281,13 +304,9 @@ export function resolvePrice(
   const quantityInRuleUnit = base
     ? multiplyFractions(quantity, base.ratio)
     : quantity;
-  const tier = reached(base?.value.tiers, quantityInRuleUnit);
-  let exactUnitNet: Fraction = base
-    ? multiplyFractions(
-        [decimalToMicros(tier?.net ?? base.value.net), 1n],
-        base.ratio,
-      )
-    : [0n, 1n];
+  const fixed = base ? fixedPriceAmount(base, quantity) : undefined;
+  const tier = fixed?.tier;
+  let exactUnitNet: Fraction = fixed?.net ?? [0n, 1n];
   const exactBasis = exactUnitNet;
   let discountRule: Rule | undefined;
   let quantityDiscount: { minimum: string; basisPoints: number } | undefined;

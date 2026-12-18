@@ -3,7 +3,7 @@ import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { DomainError } from "../../shared.ts";
 import { articleOperations } from "./article-policy.ts";
 import { requireInventoryAccess } from "./service.ts";
-import { effectiveBaseUnit } from "./units.ts";
+import { effectiveBaseUnit, readUnit } from "./units.ts";
 
 export type PricingUnit = {
   code: string;
@@ -149,4 +149,20 @@ export async function salesPricingStockArticles(
     select: { id: true, articleId: true },
   });
   return new Map(items.map(({ id, articleId }) => [id, articleId]));
+}
+
+/** Validate a matrix unit without materializing a preset or choosing an article. */
+export async function requireSalesPricingUnit(
+  tx: DbTx,
+  s: Scope,
+  unitCode: string,
+) {
+  await requireInventoryAccess(tx, s);
+  try {
+    await readUnit(tx, s, unitCode);
+  } catch (error) {
+    if (error instanceof DomainError && error.code === "INVENTORY_UNIT_INVALID")
+      throw new DomainError("SALES_PRICE_UNIT_NOT_AVAILABLE", 422);
+    throw error;
+  }
 }

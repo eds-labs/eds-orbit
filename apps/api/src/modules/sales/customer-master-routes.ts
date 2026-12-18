@@ -268,10 +268,18 @@ export const customerMasterRoutes: RoutesContribution = ({ app, auth }) => {
       );
     },
   );
-  app.get(base + "/customer-groups", (req) =>
-    inModule(auth, req, READ, (tx, s) =>
-      customers.listCustomerGroups(tx, s, req.query),
-    ),
+  app.get(
+    base + "/customer-groups",
+    {
+      schema: {
+        querystring: jsonSchema(customers.customerGroupPageQuery, "input"),
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req) =>
+      inModule(auth, req, READ, (tx, s) =>
+        customers.listCustomerGroups(tx, s, req.query),
+      ),
   );
   app.post(base + "/customer-groups", (req) =>
     inModule(auth, req, WRITE, (tx, s) =>

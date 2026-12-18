@@ -172,7 +172,7 @@ const effectiveRules = (on?: string | Prisma.Sql) => Prisma.sql`
     ORDER BY v.version DESC LIMIT 1
   ) r`;
 
-async function listAt(tx: DbTx, s: Scope, listId: string, on?: string) {
+export async function listAt(tx: DbTx, s: Scope, listId: string, on?: string) {
   const [row] = await tx.$queryRaw<ResolvedListRow[]>`
     SELECT ${listSelect} ${effectiveLists(on)}
     WHERE ${listScope(s)} AND h.id = ${listId}::uuid
@@ -292,10 +292,32 @@ export async function listPriceRules(
         throw error;
     }
   }
+  const assignedListIds = [
+    ...new Set(
+      rows.flatMap(({ kind, listId }) =>
+        kind === "assignment" && listId ? [listId] : [],
+      ),
+    ),
+  ];
+  const assignedLists = assignedListIds.length
+    ? await tx.$queryRaw<
+        { listId: string; code: string; name: string; archived: boolean }[]
+      >`
+        SELECT h.id AS "listId", h.code, r.name, r.archived
+        ${effectiveLists(on)}
+        WHERE ${listScope(s)} AND h.id = ANY(${assignedListIds}::uuid[])
+      `
+    : [];
+  const byList = new Map(
+    assignedLists.map(({ listId, ...label }) => [listId, label]),
+  );
   return {
     items: rows.map((row) => ({
       ...ruleView(row),
       article: row.articleId ? (byArticle.get(row.articleId) ?? null) : null,
+      ...(row.kind === "assignment" && row.listId
+        ? { list: byList.get(row.listId) ?? null }
+        : {}),
     })),
     total: count!.count,
     page,
@@ -864,6 +886,25 @@ export async function loadPricingCandidateBatch(
     rules: rules[position]!,
     lists: lists[position]!,
   }));
+}
+
+/** The effective native fixed candidates for a single list and concrete article. */
+export async function loadFixedListPrices(
+  tx: DbTx,
+  s: Scope,
+  list: SalesPriceListRevision,
+  articleId: string,
+  on: string,
+) {
+  const rows = await tx.$queryRaw<ResolvedRuleRow[]>`
+    SELECT ${ruleSelect} ${effectiveRules(on)}
+    WHERE ${ruleScope(s)} AND h.scope = 'list' AND h.kind = 'price'
+      AND h."listId" = ${list.listId}::uuid AND h."articleId" = ${articleId}::uuid
+      AND h.currency = ${list.currency} ${valid(on)}
+    LIMIT 201
+  `;
+  if (rows.length > 200) throw new DomainError("SALES_PRICING_LIMIT", 409);
+  return rows.map(ruleView);
 }
 
 export async function loadPricingCandidates(

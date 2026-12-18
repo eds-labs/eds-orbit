@@ -193,7 +193,7 @@ export async function listUnits(tx: DbTx, scope: Scope) {
   };
 }
 
-async function readUnit(tx: DbTx, scope: Scope, code: string): Promise<Unit> {
+export async function readUnit(tx: DbTx, scope: Scope, code: string): Promise<Unit> {
   const builtin = builtins.get(code);
   if (builtin) return builtin;
   const row = await tx.inventoryUnit.findFirst({

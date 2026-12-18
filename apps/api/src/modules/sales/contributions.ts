@@ -10,6 +10,8 @@ import { assertSalesMilestoneOrderReference } from "./service-proofs.ts";
 import { customerTerritoryRoutes } from "./customer-territories.ts";
 import { priceQuoteRoutes } from "./price-quote-routes.ts";
 import { pricingRoutes } from "./pricing-routes.ts";
+import { pricingDraftRoutes } from "./pricing-draft-routes.ts";
+import { pricingDraftPreviewRoute } from "./pricing-draft-preview-route.ts";
 import { customerMasterRoutes } from "./customer-master-routes.ts";
 import { salesCustomerPartnerExtension } from "./customer-master.ts";
 import { documentOutputRoutes } from "./document-output-routes.ts";
@@ -60,6 +62,8 @@ export const salesContributions: ModuleContributions = {
     customerMasterRoutes(context);
     customerTerritoryRoutes(context);
     pricingRoutes(context);
+    pricingDraftRoutes(context);
+    pricingDraftPreviewRoute(context);
     priceQuoteRoutes(context);
   },
   businessPartnerExtension: {
