@@ -10,13 +10,19 @@ import type { buildServer as buildServerType } from "../apps/api/src/server.ts";
 import type { OrderDraftPricePreviewView } from "../packages/schemas/src/sales-order-draft.ts";
 
 const [phase, apiRoot] = process.argv.slice(2);
+const addedMigrations = (
+  process.env.PRICING_UPGRADE_MIGRATIONS ?? "202612180001_sales_pricing_drafts"
+).split(",");
+assert.ok(addedMigrations.every((name) => /^[0-9]{12}_[a-z0-9_]+$/.test(name)));
+assert.equal(new Set(addedMigrations).size, addedMigrations.length);
+const includeReceipt = process.env.PRICING_UPGRADE_INCLUDE_RECEIPT === "1";
 const url = new URL(process.env.DATABASE_URL!);
 if (
   !["seed", "verify"].includes(phase ?? "") ||
   process.env.EXECUTION_MODE !== "test" ||
   process.env.ENABLE_EXTERNAL_WRITES !== "false" ||
   url.hostname !== "127.0.0.1" ||
-  !/^\/orbit_(?:test_|pr01)/.test(url.pathname)
+  !/^\/orbit_(?:test_[a-z0-9_]+|pr0[12][a-z0-9_]*)$/.test(url.pathname)
 )
   throw new Error(
     "Use an isolated, named loopback test database and pass seed or verify",
@@ -110,6 +116,7 @@ try {
       sku: `PR01-UP-${suffix}`,
       name: "Synthetic upgrade article",
       baseUnitCode: "piece",
+      ...(includeReceipt && { location: "Synthetic purchase receipt bay" }),
       activate: true,
     });
     const customer = await request("POST", "/sales/customers", {
@@ -152,7 +159,10 @@ try {
         },
       ],
     });
-    const { id: issuedId } = await request(
+    const { id: issuedId, lines: issuedLines } = await request<{
+      id: string;
+      lines: { id: string }[];
+    }>(
       "POST",
       `${purchases}/${purchase.id}/issue`,
       {
@@ -166,6 +176,21 @@ try {
         },
       },
     );
+
+    const receiptPath = `/purchasing/orders/${issuedId}/receipts`;
+    if (includeReceipt) {
+      const line = issuedLines[0];
+      assert.ok(line);
+      const stock = await request<{ items: { id: string }[] }>(
+        "GET", `/purchasing/orders/${issuedId}/lines/${line.id}/positions`,
+      );
+      const destination = stock.items[0];
+      assert.ok(destination);
+      await request("POST", receiptPath, {
+        requestId: randomUUID(),
+        lines: [{ orderLineId: line.id, stockPositionId: destination.id, quantity: "1" }],
+      });
+    }
 
     const listId = randomUUID();
     await request("POST", `${pricing}/lists/publish`, {
@@ -270,6 +295,7 @@ try {
       sourcePath,
       sourcePricePath,
       `/purchasing/orders/${issuedId}`,
+      ...(includeReceipt ? [receiptPath] : []),
       `${salesOrder}/${saved.id}`,
     ];
     const historical = await Promise.all(
@@ -281,7 +307,7 @@ try {
       { mode: 0o600 },
     );
     console.log(
-      `Captured ${historical.length} native reads before upgrade, including a frozen VK order and issued purchase.`,
+      `Captured ${historical.length} native reads before upgrade, including a frozen sales order and issued purchase${includeReceipt ? " with an accepted receipt" : ""}.`,
     );
   } else {
     const expected = JSON.parse(readFileSync(output, "utf8")) as {
@@ -294,19 +320,11 @@ try {
     );
     assert.deepEqual(actual, expected.historical);
     const current = await ledger();
+    const baseline = new Set(expected.ledger.map(({ migration_name }) => migration_name));
+    assert.deepEqual(current.filter(({ migration_name }) => baseline.has(migration_name)), expected.ledger);
     assert.deepEqual(
-      current.filter(
-        ({ migration_name }) =>
-          migration_name !== "202612180001_sales_pricing_drafts",
-      ),
-      expected.ledger,
-    );
-    assert.equal(
-      current.filter(
-        ({ migration_name }) =>
-          migration_name === "202612180001_sales_pricing_drafts",
-      ).length,
-      1,
+      current.filter(({ migration_name }) => !baseline.has(migration_name)).map(({ migration_name }) => migration_name),
+      [...addedMigrations].sort(),
     );
     console.log(
       `Verified ${actual.length} unchanged native reads and ${expected.ledger.length} preserved migration checksums.`,

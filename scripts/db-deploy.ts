@@ -457,6 +457,7 @@ try {
   await migrator.query('GRANT UPDATE ("lastNumber") ON "PurchasingOrderNumber" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT ON "PurchasingOrderCancellation","PurchasingOrderCancellationLine" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT ON "PurchasingSupplierReturn","PurchasingSupplierReturnLine" TO orbit_app');
+  await migrator.query('GRANT SELECT,INSERT ON "PurchasingManualCostRevision" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT ON "PurchasingReplacement","PurchasingReplacementReceipt" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT ON "PurchasingImportBatch","PurchasingImportBatchRow","PurchasingImportDecision","PurchasingImportApplication" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT ON "PurchasingStockPolicy","PurchasingStockObservationBatch","PurchasingStockObservation" TO orbit_app');

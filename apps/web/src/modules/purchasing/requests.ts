@@ -166,6 +166,11 @@ export function purchasingError(error: unknown, locale: Locale) {
         "Diese Anfrage wurde bereits mit anderen Angaben verarbeitet. Prüfe die vorhandene Bestellung oder den Wareneingang.",
         "This request was already processed with different details. Check the existing order or receipt.",
       );
+    case "PRICE_PUBLICATION_REQUEST_CONFLICT":
+      return L(
+        "Diese Veröffentlichung wurde bereits mit anderen Angaben verarbeitet. Prüfe die vorhandene Preisrevision.",
+        "This publication was already processed with different details. Review the existing price revision.",
+      );
     case "VERSION_CONFLICT":
       return L(
         "Die gespeicherte Version hat sich geändert. Prüfe deinen Entwurf und lade den Datensatz bei Bedarf neu.",

@@ -10,7 +10,7 @@ import {
   publishPriceListEdition,
 } from "../../../../../packages/schemas/src/purchasing-price-lists.ts";
 import type { RouteContext } from "../../platform/http/routes.ts";
-import { PRICE_READ, PRICE_WRITE } from "./permissions.ts";
+import { PRICE_READ, PRICE_PUBLISH } from "./permissions.ts";
 import {
   listPriceListEditions,
   priceListEditionDetail,
@@ -87,7 +87,7 @@ export function supplierPriceListRoutes(
       },
     },
     (req) =>
-      inPurchasing(req, PRICE_WRITE, (tx, scope) =>
+      inPurchasing(req, PRICE_PUBLISH, (tx, scope) =>
         publishPriceList(
           tx,
           scope,

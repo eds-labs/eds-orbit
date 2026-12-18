@@ -6,7 +6,8 @@ import type {
   PriceListEditionPage,
   PublishPriceListEdition,
 } from "../../../packages/schemas/src/purchasing-price-lists.ts";
-import type { SourcePrice } from "../../../packages/schemas/src/purchasing.ts";
+import type { SourcePrice, sourcePricePage } from "../../../packages/schemas/src/purchasing.ts";
+import type { z } from "zod";
 import { makeAuth } from "../src/auth.ts";
 import {
   defaultEntitlements,
@@ -24,7 +25,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
     const accounts = new Map<string, { id: string; cookie: string }>();
 
     function request(
-      method: "GET" | "POST" | "PUT",
+      method: "GET" | "PATCH" | "POST" | "PUT",
       path: string,
       payload?: object,
       actor = "owner",
@@ -228,6 +229,79 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         entries,
       };
     }
+
+    it("filters native price history before paging and retains edition and publication evidence", async () => {
+      const supplier = await vendor("filtered history");
+      const entry = await supplier.entry("FILTER");
+      const { sourceId, articleId: _articleId, ...line } = entry;
+      const source = `${supplier.base}/sources/${sourceId}`;
+      const price = `${source}/prices`;
+      const edition = await success<PriceListEdition>(request("POST", supplier.list, publication([
+        { sourceId, ...line },
+      ]), "editor"));
+      const initial = edition.entries[0]!.price;
+      const future = await success<SourcePrice>(request("POST", price, {
+        requestId: randomUUID(),
+        reason: "Agreed August change",
+        version: initial.sourceVersion,
+        currency: "EUR",
+        unitCode: "piece",
+        net: "11.3",
+        validFrom: "2026-08-01",
+        validUntil: "2026-08-15",
+      }));
+      const view = (asOf: string, status: string, page = 1) => success<z.output<typeof sourcePricePage>>(
+        request("GET", `${price}?currency=EUR&unitCode=piece&asOf=${asOf}&status=${status}&page=${page}&pageSize=1`, undefined, "editor"),
+      );
+      expect(await view("2026-07-31", "current")).toMatchObject({
+        total: 1,
+        items: [{ id: initial.id, status: "current", priceList: {
+          id: edition.id, code: edition.code, revision: 1,
+        }, actorId: accounts.get("editor")!.id }],
+      });
+      expect(await view("2026-07-31", "future")).toMatchObject({
+        total: 1,
+        items: [{ id: future.id, status: "future", reason: "Agreed August change", actorId: accounts.get("owner")!.id }],
+      });
+      expect(await view("2026-08-15", "current")).toMatchObject({ items: [{ id: future.id }] });
+      expect(await view("2026-08-16", "current")).toMatchObject({ total: 0, items: [] });
+      expect(await view("2026-08-16", "historical", 3)).toMatchObject({ total: 2, items: [] });
+      await failure(request("GET", `${price}?status=current`), 400);
+      await failure(request("GET", `${price}?asOf=2026-08-01`, undefined, "viewer"), 403, "FORBIDDEN");
+      await failure(request("GET", `${price}?asOf=2026-08-01`, undefined, "owner", siblingProject), 404, "NOT_FOUND");
+      await success(request("PATCH", source, { version: future.sourceVersion, active: false }));
+      expect(await view("2026-08-01", "current")).toMatchObject({ total: 0, items: [] });
+      expect(await success(request("GET", `${price}/effective?asOf=2026-08-01&currency=EUR&unitCode=piece`))).toEqual({ price: null });
+      expect(await success(request("GET", `${price}/${initial.id}`))).toMatchObject({ id: initial.id, net: initial.net });
+    });
+
+    it("serializes standalone publication replay without changing the prior effective revision", async () => {
+      const supplier = await vendor("standalone replay");
+      const entry = await supplier.entry("REPLAY");
+      const path = `${supplier.base}/sources/${entry.sourceId}/prices`;
+      const input = {
+        requestId: randomUUID(),
+        reason: "Supplier confirmed revised price",
+        version: entry.expectedSourceVersion,
+        currency: "EUR",
+        unitCode: "piece",
+        net: "10.20",
+        validFrom: "2026-04-01",
+      };
+      const [left, right] = await Promise.all([
+        success<SourcePrice>(request("POST", path, input, "editor")),
+        success<SourcePrice>(request("POST", path, input, "editor")),
+      ]);
+      expect(left).toEqual(right);
+      expect(await success<z.output<typeof sourcePricePage>>(request("GET", path))).toMatchObject({
+        total: 1,
+        sourceVersion: left.sourceVersion,
+      });
+      await failure(request("POST", path, { ...input, net: "10.21" }, "editor"), 409, "PRICE_PUBLICATION_REQUEST_CONFLICT");
+      await failure(request("POST", path, input), 409, "PRICE_PUBLICATION_REQUEST_CONFLICT");
+      await failure(request("POST", path, { ...input, requestId: randomUUID() }, "editor"), 409, "VERSION_CONFLICT");
+      await failure(request("POST", path, { ...input, requestId: randomUUID() }, "viewer"), 403, "FORBIDDEN");
+    });
 
     it("publishes exact native price revisions, retains omissions and pins historical editions", async () => {
       const supplier = await vendor("catalog");

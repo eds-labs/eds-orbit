@@ -703,8 +703,11 @@ test("approves a scoped purchase order and receives four plus six pieces in the 
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBe(width);
+      await page.evaluate(() => {
+        const { scrollWidth, clientWidth } = document.documentElement;
+        return scrollWidth <= clientWidth;
+      }),
+    ).toBe(true);
     await capture(`purchase-receipts-${width}.png`);
   }
   await expect(receive).not.toBeVisible();
@@ -805,8 +808,11 @@ test("cancels the balance, returns and replaces two pieces without reopening the
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
     expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBe(width);
+      await page.evaluate(() => {
+        const { scrollWidth, clientWidth } = document.documentElement;
+        return scrollWidth <= clientWidth;
+      }),
+    ).toBe(true);
     await status.scrollIntoViewIfNeeded();
     await expect(status).toBeInViewport();
     await page.screenshot({
@@ -925,8 +931,11 @@ test("cancels the balance, returns and replaces two pieces without reopening the
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
     expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBe(width);
+      await page.evaluate(() => {
+        const { scrollWidth, clientWidth } = document.documentElement;
+        return scrollWidth <= clientWidth;
+      }),
+    ).toBe(true);
     await returnedQuantity.scrollIntoViewIfNeeded();
     await expect(returnedQuantity).toBeInViewport();
     await page.screenshot({
@@ -1048,8 +1057,11 @@ test("cancels the balance, returns and replaces two pieces without reopening the
     await completed.scrollIntoViewIfNeeded();
     await expect(completed).toBeInViewport();
     expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBe(width);
+      await page.evaluate(() => {
+        const { scrollWidth, clientWidth } = document.documentElement;
+        return scrollWidth <= clientWidth;
+      }),
+    ).toBe(true);
     await page.screenshot({
       path: testInfo.outputPath(`purchase-replacement-${width}.png`),
     });

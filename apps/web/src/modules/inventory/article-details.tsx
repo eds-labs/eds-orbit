@@ -1851,7 +1851,9 @@ export function ArticleDetails({
     ),
     supplierSources: (controlId = id) => visible ? (
       <ArticleSources key={detail.id} articleId={detail.id} projectId={projectId} locale={locale}
-        canWrite={purchasingWrite && !detail.master.eligibility.purchase && !quickReadOnlyComponent(controlId)} baseUnitCode={detail.baseUnitCode} />
+        canWrite={purchasingWrite && !detail.master.eligibility.purchase && !quickReadOnlyComponent(controlId)}
+        canReadPrices={purchasingWrite} allowManualEdit={!quickReadOnlyComponent(controlId)}
+        baseUnitCode={detail.baseUnitCode} articleUnits={detail.units} />
     ) : null,
     safety: () => (
       <SafetyPanel key={`${detail.id}:${localRegulatory?.sequence ?? 0}`} article={detail} base={base} projectId={projectId} locale={locale}

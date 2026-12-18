@@ -1,12 +1,20 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { Button, Empty, Input, Loading } from "@/components/ui/primitives";
+import {
+  Badge,
+  Button,
+  Empty,
+  Input,
+  Loading,
+} from "@/components/ui/primitives";
 import { ApiError } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 import { dropshippingCountry } from "../../../../../packages/schemas/src/purchasing-dropshipping";
 import type { PriceComparisonView } from "../../../../../packages/schemas/src/purchasing-comparison";
+import type { ArticleUnit } from "./api";
+import { ArticleCostBasis } from "./article-cost-basis";
 import { InventoryRequestError } from "./inventory-request-error";
 import { useInventoryQuery } from "./use-inventory-query";
 import styles from "./article-price-comparison.module.css";
@@ -18,6 +26,7 @@ type Request = {
   asOf: string;
   page: number;
   dropshipCountry?: string;
+  referenceUnitCode?: string;
 };
 const pageSize = 10;
 const quantityPattern = "[0-9]{1,12}([.,][0-9]{1,6})?";
@@ -27,6 +36,10 @@ const failureText: Record<
   readonly [string, string]
 > = {
   no_current_price: [
+    "Kein gültiger Preis in dieser Währung",
+    "No current price in this currency",
+  ],
+  currency_incompatible: [
     "Kein gültiger Preis in dieser Währung",
     "No current price in this currency",
   ],
@@ -94,17 +107,25 @@ export function ArticlePriceComparison({
   projectId,
   baseUnitCode,
   locale,
+  allowManualEdit,
+  sourcesRevision,
+  articleUnits,
 }: {
   articleId: string;
   projectId: string;
   baseUnitCode: string | null;
   locale: Locale;
+  allowManualEdit: boolean;
+  sourcesRevision: number;
+  articleUnits: readonly ArticleUnit[];
 }) {
   const de = locale === "de";
   const heading = useId();
   const [submitted, setSubmitted] = useState<Request | null>(null);
+  const [costRefresh, setCostRefresh] = useState(0);
   const [quantity, setQuantity] = useState("1");
   const [currency, setCurrency] = useState("EUR");
+  const [referenceUnitCode, setReferenceUnitCode] = useState("");
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [direct, setDirect] = useState(false);
   const [destination, setDestination] = useState("");
@@ -121,6 +142,9 @@ export function ArticlePriceComparison({
             asOf: submitted.asOf,
             page: String(submitted.page),
             pageSize: String(pageSize),
+            ...(submitted.referenceUnitCode && {
+              referenceUnitCode: submitted.referenceUnitCode,
+            }),
             ...(submitted.dropshipCountry && {
               dropshipCountry: submitted.dropshipCountry,
             }),
@@ -128,7 +152,25 @@ export function ArticlePriceComparison({
         )}`
       : null,
   );
+  const lastSourcesRevision = useRef(sourcesRevision);
+  useEffect(() => {
+    if (lastSourcesRevision.current === sourcesRevision) return;
+    lastSourcesRevision.current = sourcesRevision;
+    if (submitted) query.refresh();
+  }, [sourcesRevision, submitted, query]);
   const data = query.fresh;
+  const referenceUnits =
+    query.last?.referenceUnits ??
+    (baseUnitCode
+      ? articleUnits
+          .filter(({ roles }) => roles.includes("purchase"))
+          .map(({ unitCode, numerator, denominator }) => ({
+            unitCode,
+            numerator,
+            denominator,
+            baseUnitCode,
+          }))
+      : []);
   const totalPages = data ? Math.max(1, Math.ceil(data.total / pageSize)) : 1;
 
   function compare(event: FormEvent<HTMLFormElement>) {
@@ -139,10 +181,14 @@ export function ArticlePriceComparison({
       currency: currency.trim().toUpperCase(),
       asOf: date,
       page: 1,
+      ...((referenceUnitCode || baseUnitCode) && {
+        referenceUnitCode: referenceUnitCode || baseUnitCode || undefined,
+      }),
       ...(direct && destinationValid.success
         ? { dropshipCountry: destinationValid.data }
         : {}),
     };
+    setCostRefresh((revision) => revision + 1);
     if (submitted && JSON.stringify(next) === JSON.stringify(submitted))
       query.refresh();
     else setSubmitted(next);
@@ -155,8 +201,15 @@ export function ArticlePriceComparison({
       </h3>
       <form className={styles.form} onSubmit={compare}>
         <label>
-          {de ? "Menge in Basiseinheit" : "Quantity in base unit"}
-          {baseUnitCode && ` (${baseUnitCode})`}
+          {referenceUnitCode
+            ? de
+              ? "Menge in Vergleichseinheit"
+              : "Quantity in reference unit"
+            : de
+              ? "Menge in Basiseinheit"
+              : "Quantity in base unit"}
+          {(referenceUnitCode || baseUnitCode) &&
+            ` (${referenceUnitCode || baseUnitCode})`}
           <Input
             required
             inputMode="decimal"
@@ -165,6 +218,28 @@ export function ArticlePriceComparison({
             onChange={(event) => setQuantity(event.target.value)}
           />
         </label>
+        {referenceUnits.some((unit) => unit.unitCode !== baseUnitCode) && (
+          <label>
+            {de ? "Vergleichseinheit" : "Reference unit"}
+            <select
+              className="input"
+              value={referenceUnitCode}
+              onChange={(event) => setReferenceUnitCode(event.target.value)}
+            >
+              <option value="">
+                {baseUnitCode || (de ? "Basiseinheit" : "Base unit")}
+              </option>
+              {referenceUnits
+                .filter((unit) => unit.unitCode !== baseUnitCode)
+                .map((unit) => (
+                  <option key={unit.unitCode} value={unit.unitCode}>
+                    {unit.unitCode} · {unit.numerator}/{unit.denominator}{" "}
+                    {unit.baseUnitCode}
+                  </option>
+                ))}
+            </select>
+          </label>
+        )}
         <label>
           {de ? "Währung" : "Currency"}
           <Input
@@ -253,8 +328,8 @@ export function ArticlePriceComparison({
             {de
               ? "Sortiert nach Nettogesamtpreis für"
               : "Sorted by net total for"}{" "}
-            {data.quantity} {data.baseUnitCode}, {data.currency} ·{" "}
-            <time dateTime={data.asOf}>{data.asOf}</time>.{" "}
+            {data.quantity} {data.referenceUnitCode ?? data.baseUnitCode},{" "}
+            {data.currency} · <time dateTime={data.asOf}>{data.asOf}</time>.{" "}
             {de
               ? "Fracht, Steuern und Skonto werden separat behandelt."
               : "Freight, taxes and early-payment discounts are handled separately."}
@@ -331,7 +406,37 @@ export function ArticlePriceComparison({
                             ) : (
                               row.supplierName
                             )}
-                            <span>{row.supplierSku}</span>
+                            <span>
+                              {row.supplierSku}
+                              {row.supplierLabel && ` · ${row.supplierLabel}`}
+                            </span>
+                            {row.preferred && (
+                              <span>
+                                <Badge tone="success">
+                                  {de ? "Bevorzugt" : "Preferred"}
+                                </Badge>
+                              </span>
+                            )}
+                            {quote &&
+                              data.cheapestSourceId === row.sourceId && (
+                                <span>
+                                  <Badge>
+                                    {de ? "Günstigster Preis" : "Lowest price"}
+                                  </Badge>
+                                </span>
+                              )}
+                            {row.leadTimeDays != null && (
+                              <span>
+                                {de ? "Lieferzeit" : "Lead time"} ·{" "}
+                                {row.leadTimeDays} {de ? "Tage" : "days"}
+                              </span>
+                            )}
+                            {row.packagingUnitCode && (
+                              <span>
+                                {de ? "Verpackung" : "Packaging"} ·{" "}
+                                {row.packagingUnitCode}
+                              </span>
+                            )}
                           </div>
                         </th>
                         <td>
@@ -344,13 +449,21 @@ export function ArticlePriceComparison({
                               <span>
                                 {quote.orderQuantity} {quote.unitCode}
                               </span>
+                              {quote.referenceUnitNet &&
+                                quote.unitCode !== data.referenceUnitCode && (
+                                  <span>
+                                    {quote.referenceUnitNet} {data.currency} /{" "}
+                                    {data.referenceUnitCode ??
+                                      data.baseUnitCode}
+                                  </span>
+                                )}
                               {quote.appliedTierMinimum && (
                                 <span>
                                   {de ? "Staffel ab" : "Tier from"}{" "}
                                   {quote.appliedTierMinimum}
                                 </span>
                               )}
-                              {quote.appliedDiscountBasisPoints &&
+                              {quote.appliedDiscountBasisPoints != null &&
                                 quote.appliedDiscountMinimum && (
                                   <span>
                                     {de ? "Rabatt" : "Discount"}{" "}
@@ -365,6 +478,12 @@ export function ArticlePriceComparison({
                                     {quote.unitCode}
                                   </span>
                                 )}
+                              {quote.priceList && (
+                                <span>
+                                  {quote.priceList.name} · Revision{" "}
+                                  {quote.priceList.revision}
+                                </span>
+                              )}
                               <span>
                                 {quote.validFrom}
                                 {quote.validUntil && ` – ${quote.validUntil}`}
@@ -378,6 +497,45 @@ export function ArticlePriceComparison({
                                 </span>
                               ))}
                             </div>
+                          )}
+                          {row.options
+                            ?.filter(
+                              (option) =>
+                                (quote
+                                  ? option.unitCode === quote.unitCode
+                                  : true) &&
+                                (option.minimumOrderQuantity ||
+                                  option.orderMultiple),
+                            )
+                            .map((option) => (
+                              <div
+                                className={styles.cell}
+                                key={option.unitCode}
+                              >
+                                {option.minimumOrderQuantity && (
+                                  <span>
+                                    {de
+                                      ? "Mindestbestellmenge"
+                                      : "Minimum order quantity"}{" "}
+                                    · {option.minimumOrderQuantity}{" "}
+                                    {option.unitCode}
+                                  </span>
+                                )}
+                                {option.orderMultiple && (
+                                  <span>
+                                    {de
+                                      ? "Bestellvielfaches"
+                                      : "Order multiple"}{" "}
+                                    · {option.orderMultiple} {option.unitCode}
+                                  </span>
+                                )}
+                              </div>
+                            ))}
+                          {!!row.otherCurrencies?.length && (
+                            <p>
+                              {de ? "Weitere Währungen" : "Other currencies"} ·{" "}
+                              {row.otherCurrencies.join(", ")}
+                            </p>
                           )}
                         </td>
                         <td>
@@ -421,6 +579,18 @@ export function ArticlePriceComparison({
             </div>
           )}
         </>
+      )}
+      {submitted && (
+        <ArticleCostBasis
+          key={costRefresh}
+          projectId={projectId}
+          articleId={articleId}
+          locale={locale}
+          currency={submitted.currency}
+          asOf={submitted.asOf}
+          unitCode={submitted.referenceUnitCode}
+          allowManualEdit={allowManualEdit}
+        />
       )}
     </section>
   );

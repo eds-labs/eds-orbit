@@ -33,6 +33,16 @@ retains scoped favorites and authorized routes, and native record contexts
 remain available within their views. See the [implementation and browser
 scenario](erp/requirements/navigation-dashboard-favorites.md#single-erp-sidebar-2026-12-18).
 
+## ERP PR02 Purchasing prices and cost basis (local)
+
+Native Purchasing sources and price editions share exact supplier price
+comparison, dated history and publication evidence. Eligible preferred and
+globally cheapest quotes are separate. The cost resolver combines native issued
+purchase prices with posted receipts and linked reversals, projects allocated
+purchase charges, and exposes separately confirmed manual calculation costs.
+[PR02 acceptance](erp/Orbit_ERP_Preismanagement/PR/PR02_ACCEPTANCE.md) records
+verification and the handoff contract for subsequent ERP packages.
+
 ## ERP PR01 Sales price management (local)
 
 Sales pricing extends the native price book with versioned list formulas,

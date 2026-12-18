@@ -114,8 +114,11 @@ test("edits supplier profile fields across quick and full views and maintains su
     await expect(websiteInput).toHaveValue(website);
     await expect(defaultCurrency).toHaveValue("CHF");
     expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBe(width);
+      await page.evaluate(() => {
+        const { scrollWidth, clientWidth } = document.documentElement;
+        return scrollWidth <= clientWidth;
+      }),
+    ).toBe(true);
     if (width === 390) {
       await page.screenshot({
         path: testInfo.outputPath("ap02-supplier-profile-390.png"),
@@ -325,8 +328,11 @@ test("edits precise freight terms and preserves draft after shared version confl
     await expect(amount).toBeVisible();
     await expect(threshold).toBeVisible();
     expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBe(width);
+      await page.evaluate(() => {
+        const { scrollWidth, clientWidth } = document.documentElement;
+        return scrollWidth <= clientWidth;
+      }),
+    ).toBe(true);
   }
   const ordinary = await (await page.request.get(supplierPath)).json();
   expect(ordinary).not.toHaveProperty("freight");
@@ -467,8 +473,11 @@ test("edits localized supplier delivery days, preserves a stale draft and clears
     await expect(sunday).toBeChecked();
     await expect(save).toBeInViewport();
     expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBe(width);
+      await page.evaluate(() => {
+        const { scrollWidth, clientWidth } = document.documentElement;
+        return scrollWidth <= clientWidth;
+      }),
+    ).toBe(true);
     expect(
       await dialog.evaluate(
         (element) => element.scrollWidth <= element.clientWidth,
@@ -605,8 +614,11 @@ test("stores the supplier default payment term and clears it when Finance is una
     await choice.scrollIntoViewIfNeeded();
     await expect(choice).toBeInViewport();
     expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBe(width);
+      await page.evaluate(() => {
+        const { scrollWidth, clientWidth } = document.documentElement;
+        return scrollWidth <= clientWidth;
+      }),
+    ).toBe(true);
     if (width === 390) {
       await choice.evaluate((select) =>
         select.scrollIntoView({ block: "center" }),
@@ -759,8 +771,11 @@ test("stores the supplier default payment method independently of the payment te
     );
     await expect(choice).toBeInViewport({ ratio: 1 });
     expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBe(width);
+      await page.evaluate(() => {
+        const { scrollWidth, clientWidth } = document.documentElement;
+        return scrollWidth <= clientWidth;
+      }),
+    ).toBe(true);
     if (width === 390) {
       await page.screenshot({
         path: testInfo.outputPath(

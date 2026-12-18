@@ -77,11 +77,13 @@ export function SupplierSources({
   base,
   supplier,
   canWrite,
+  canReadPrices,
   studioEnabled = false,
 }: {
   base: string;
   supplier: Supplier;
   canWrite: boolean;
+  canReadPrices: boolean;
   studioEnabled?: boolean;
 }) {
   const { locale, project } = useWorkspace();
@@ -127,25 +129,29 @@ export function SupplierSources({
                 return (
                   <div className={styles.stack}>
                     <strong>{row.supplierSku}</strong>
-                    {canWrite && (
+                    {(canReadPrices || canWrite) && (
                       <div className={styles.actions}>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setPrices(row)}
-                        >
-                          {L("Preise", "Prices")}
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setEditor({ source: row })}
-                          aria-label={`${L("Bezugsquelle bearbeiten", "Edit source")} ${row.supplierSku}`}
-                        >
-                          {L("Bearbeiten", "Edit")}
-                        </Button>
+                        {canReadPrices && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setPrices(row)}
+                          >
+                            {L("Preise", "Prices")}
+                          </Button>
+                        )}
+                        {canWrite && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setEditor({ source: row })}
+                            aria-label={`${L("Bezugsquelle bearbeiten", "Edit source")} ${row.supplierSku}`}
+                          >
+                            {L("Bearbeiten", "Edit")}
+                          </Button>
+                        )}
                       </div>
                     )}
                   </div>
@@ -264,7 +270,7 @@ export function SupplierSources({
                       {!row.active && (
                         <Badge>{L("Archiviert", "Archived")}</Badge>
                       )}
-                      {canWrite && (
+                      {canReadPrices && (
                         <Button
                           type="button"
                           variant="outline"
@@ -300,12 +306,13 @@ export function SupplierSources({
           onChange={setPage}
         />
       )}
-      {prices && (
+      {prices && canReadPrices && (
         <SupplierPricesDialog
           key={prices.id}
           path={`${path}/${prices.id}`}
           source={prices}
           supplierActive={supplier.active}
+          canPublish={canWrite}
           locale={locale}
           onClose={() => {
             setPrices(null);

@@ -110,7 +110,7 @@
     {
       "id": "inventory.article.supplier-sources",
       "mode": "read-only",
-      "integration": "Vorhandene Bezugsquellen und Preisangaben nur mit purchasing.read und Einkaufslizenz."
+      "integration": "Source reads require purchasing.read and the Purchasing licence. Price comparison and cost-basis reads additionally require purchasing.prices.read. The manual cost revision and source preference actions stay in the full workspace."
     },
     {
       "id": "inventory.article.safety",

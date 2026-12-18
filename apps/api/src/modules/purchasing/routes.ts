@@ -106,6 +106,7 @@ import * as prices from "./prices.ts";
 import { supplierImportPreviewRoutes } from "./supplier-import-routes.ts";
 import { supplierStockRoutes } from "./supplier-stock-routes.ts";
 import { supplierPriceListRoutes } from "./price-list-routes.ts";
+import { purchaseCostBasisRoutes } from "./cost-basis-routes.ts";
 import { supplierFeedProfileRoutes } from "./supplier-feed-profile-routes.ts";
 import { supplierImportBatchRoutes } from "./supplier-import-batch-routes.ts";
 import { purchaseOrderDraftRoutes } from "./order-draft-routes.ts";
@@ -134,6 +135,7 @@ import {
   SUPPLIER_DOCUMENT_READ,
   ORDER_RECEIVE,
   PRICE_READ,
+  PRICE_PUBLISH,
   PRICE_WRITE,
   READ,
   SETTINGS,
@@ -679,7 +681,7 @@ export const routes: RoutesContribution = ({ app, auth }) => {
   );
   app.get(
     `${pricePath}/prices`,
-    route(schemas.sourcePricePage, { querystring: schemas.sourceQuery }),
+    route(schemas.sourcePricePage, { querystring: schemas.sourcePriceHistoryQuery }),
     (req) =>
       inPurchasing(req, PRICE_READ, (tx, scope) =>
         prices.priceHistory(
@@ -687,7 +689,7 @@ export const routes: RoutesContribution = ({ app, auth }) => {
           scope,
           id(req),
           sourceId(req),
-          schemas.sourceQuery.parse(req.query),
+          schemas.sourcePriceHistoryQuery.parse(req.query),
         ),
       ),
   );
@@ -725,7 +727,7 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     `${pricePath}/prices`,
     route(schemas.sourcePrice, { body: schemas.createSourcePrice }),
     (req) =>
-      inPurchasing(req, PRICE_WRITE, (tx, scope) =>
+      inPurchasing(req, PRICE_PUBLISH, (tx, scope) =>
         prices.appendPrice(
           tx,
           scope,
@@ -739,6 +741,7 @@ export const routes: RoutesContribution = ({ app, auth }) => {
   supplierImportPreviewRoutes({ app }, inPurchasing);
   supplierStockRoutes({ app }, inPurchasing);
   supplierPriceListRoutes({ app }, inPurchasing);
+  purchaseCostBasisRoutes(app, base, inPurchasing);
   supplierFeedProfileRoutes({ app }, inPurchasing);
   supplierImportBatchRoutes({ app }, inPurchasing);
   purchaseOrderDraftRoutes({ app }, inPurchasing);

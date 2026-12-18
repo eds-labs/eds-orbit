@@ -259,14 +259,14 @@ export const fullArticleStudioComponents: readonly StudioComplexComponent[] = [
   articleComponent("supplierSources", {
     label: text("Lieferantenbezugsquellen", "Supplier sources"),
     description: text(
-      "Zeigt berechtigte Bezugsquellen und vorhandene Preisangaben aus dem Einkauf.",
-      "Shows authorized supplier sources and existing purchasing prices.",
+      "Zeigt berechtigte Bezugsquellen, Preisvergleiche und Kalkulations-EK aus dem Einkauf.",
+      "Shows authorized supplier sources, price comparisons and purchase cost bases.",
     ),
     category: "module",
     state: "own",
     permission: "purchasing.read",
     license: "module:purchasing",
-    dataNeeds: ["purchasing.articleSources"],
+    dataNeeds: ["purchasing.articleSources", "purchasing.priceComparison", "purchasing.costBasis"],
   }),
   articleComponent("safety", {
     label: text(

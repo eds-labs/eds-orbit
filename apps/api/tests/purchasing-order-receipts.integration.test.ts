@@ -24,6 +24,10 @@ import type {
   SupplierDeliveryDaysView,
 } from "../../../packages/schemas/src/purchasing-delivery-days.ts";
 import type { SupplierFreightView } from "../../../packages/schemas/src/purchasing-freight.ts";
+import {
+  purchaseCostBasis,
+  purchaseManualCostRevision,
+} from "../../../packages/schemas/src/purchasing-cost-basis.ts";
 import type { purchaseReceipt } from "../../../packages/schemas/src/purchasing-receipts.ts";
 import type {
   PurchaseReplacement,
@@ -123,6 +127,25 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       if (code) expect(response.json()).toMatchObject({ error: { code } });
     }
     const articlePath = (id: string) => `/inventory/articles/${id}`;
+    const costPath = (id: string) => `/purchasing/articles/${id}/cost-basis`;
+    const today = () => new Date().toISOString().slice(0, 10);
+    async function costBasis(
+      articleId: string,
+      currency = "EUR",
+      unitCode = "piece",
+      asOf = today(),
+      quantity?: string,
+    ) {
+      return purchaseCostBasis.parse(
+        await success(
+          request(
+            "GET",
+            `${costPath(articleId)}?currency=${currency}&unitCode=${unitCode}&asOf=${asOf}${quantity ? `&quantity=${quantity}` : ""}`,
+          ),
+        ),
+      );
+    }
+
     const orderPath = (order: Order) => `${path}/${order.id}`;
     const receipts = (order: Order) => `${orderPath(order)}/receipts`;
     const cancel = (order: Order) => `${orderPath(order)}/cancel`;
@@ -263,7 +286,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
 
     async function makeDraft(
       name: string,
-      items: Array<{ article: Article; quantity: string; unitCode?: string }>,
+      items: Array<{
+        article: Article;
+        quantity: string;
+        unitCode?: string;
+        net?: string;
+      }>,
     ) {
       const partner = await scoped(workspaceId, project, (tx) =>
         tx.financeCounterparty.create({
@@ -280,36 +308,38 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         request("POST", "/purchasing/suppliers", { partnerId: partner.id }),
       );
       const references = await Promise.all(
-        items.map(async ({ article, quantity, unitCode = "piece" }) => {
-          const supplierPath = `/purchasing/suppliers/${supplier.id}/sources`;
-          const source = await success<{ id: string; version: number }>(
-            request("POST", supplierPath, {
-              articleId: article.id,
-              supplierSku: `SOURCE-${article.id}`,
-            }),
-          );
-          const pricePath = `${supplierPath}/${source.id}/prices`;
-          const price = await success<SourcePrice>(
-            request("POST", pricePath, {
-              version: source.version,
-              currency: "EUR",
-              net: "12.345",
-              unitCode,
-              validFrom: priceDate,
-            }),
-          );
-          return {
-            price,
-            pricePath,
-            line: {
-              sourceId: source.id,
-              expectedSourceVersion: price.sourceVersion,
-              expectedPriceId: price.id,
-              unitCode,
-              quantity,
-            },
-          };
-        }),
+        items.map(
+          async ({ article, quantity, unitCode = "piece", net = "12.345" }) => {
+            const supplierPath = `/purchasing/suppliers/${supplier.id}/sources`;
+            const source = await success<{ id: string; version: number }>(
+              request("POST", supplierPath, {
+                articleId: article.id,
+                supplierSku: `SOURCE-${article.id}`,
+              }),
+            );
+            const pricePath = `${supplierPath}/${source.id}/prices`;
+            const price = await success<SourcePrice>(
+              request("POST", pricePath, {
+                version: source.version,
+                currency: "EUR",
+                net,
+                unitCode,
+                validFrom: priceDate,
+              }),
+            );
+            return {
+              price,
+              pricePath,
+              line: {
+                sourceId: source.id,
+                expectedSourceVersion: price.sourceVersion,
+                expectedPriceId: price.id,
+                unitCode,
+                quantity,
+              },
+            };
+          },
+        ),
       );
       const draft = await success<{ id: string }>(
         request("POST", drafts, {
@@ -632,6 +662,35 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(
         issued.lines.map(({ orderedBaseQuantity }) => orderedBaseQuantity),
       ).toEqual([2, 3]);
+      const received = await success<Receipt>(
+        request("POST", receipts(issued), {
+          requestId: randomUUID(),
+          lines: [
+            receiptLine(issued.lines[0]!, first.positions[0]!.id, "2"),
+            receiptLine(issued.lines[1]!, second.positions[0]!.id, "3"),
+          ],
+        }),
+      );
+      expect((await costBasis(first.id)).lastActual).toMatchObject({
+        status: "available",
+        net: "12.345000",
+        provenance: { orderId: issued.id, receiptId: received.id },
+        landed: {
+          status: "available",
+          net: "13.745002",
+          freightNet: "1.400002",
+          orderLineFreightNet: "2.800004",
+          minimumNet: "0.000000",
+        },
+      });
+      expect((await costBasis(second.id)).lastActual).toMatchObject({
+        landed: {
+          status: "available",
+          net: "13.745002",
+          freightNet: "1.400002",
+          orderLineFreightNet: "4.200005",
+        },
+      });
       const waiver = await change({ ...fees, freeFromNet: "61.725" });
       const secondDraft = await success<{ id: string }>(
         request("POST", drafts, {
@@ -661,6 +720,207 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         (await success<Order>(request("POST", issuePath, confirmed)))
           .commercialAmounts,
       ).toEqual(preview.amounts);
+    });
+
+    it("keeps accepted actual cost separate from newer prices and projects the weighted receipt window", async () => {
+      const article = await createArticle("PR02-ACTUAL-COST");
+      const firstDraft = await makeDraft("First cost vendor", [
+        { article, quantity: "2", net: "30" },
+      ]);
+      const first = await issue(firstDraft.id);
+      expect((await costBasis(article.id)).lastActual).toEqual({
+        status: "unavailable",
+        reason: "no_history",
+      });
+      await success(
+        request("POST", receipts(first), {
+          requestId: randomUUID(),
+          lines: [receiptLine(first.lines[0]!, article.positions[0]!.id, "2")],
+        }),
+      );
+      const price = firstDraft.references[0]!;
+      const latestPrice = await success<SourcePrice>(
+        request("POST", price.pricePath, {
+          version: price.price.sourceVersion,
+          currency: "EUR",
+          net: "99.00",
+          unitCode: "piece",
+          validFrom: "2026-03-01",
+        }),
+      );
+      expect((await costBasis(article.id)).lastActual).toMatchObject({
+        net: "30.000000",
+        provenance: { priceId: price.price.id },
+      });
+      const secondDraft = await makeDraft("Second cost vendor", [
+        { article, quantity: "3", net: "40" },
+      ]);
+      const second = await issue(secondDraft.id);
+      const receipt = await success<Receipt>(
+        request("POST", receipts(second), {
+          requestId: randomUUID(),
+          lines: [receiptLine(second.lines[0]!, article.positions[0]!.id, "3")],
+        }),
+      );
+      const costs = await costBasis(article.id);
+      expect(costs.preferred).toBeUndefined();
+      expect(costs.cheapest).toBeUndefined();
+      const preferredPath = `/purchasing/suppliers/${firstDraft.supplierId}/sources/${price.line.sourceId}`;
+      await success(
+        request("PATCH", preferredPath, {
+          version: latestPrice.sourceVersion,
+          preference: { preferred: true, expectedPreferredId: null },
+        }),
+      );
+      const joined = await costBasis(
+        article.id,
+        "EUR",
+        "piece",
+        "2026-12-01",
+        "2",
+      );
+      expect(joined).toMatchObject({
+        quantity: "2",
+        preferred: {
+          status: "available",
+          net: "99.000000",
+          provenance: {
+            sourceId: price.line.sourceId,
+            quote: { priceId: latestPrice.id, totalNet: "198" },
+          },
+        },
+        cheapest: {
+          status: "available",
+          net: "40.000000",
+          provenance: {
+            sourceId: secondDraft.references[0]!.line.sourceId,
+            quote: {
+              priceId: secondDraft.references[0]!.price.id,
+              totalNet: "80",
+            },
+          },
+        },
+      });
+      expect(costs.lastActual).toMatchObject({
+        net: "40.000000",
+        provenance: { receiptId: receipt.id, retainedBaseQuantity: "3" },
+      });
+      expect(costs.weightedAverage).toMatchObject({
+        net: "36.000000",
+        provenance: { baseQuantity: "5", eventCount: 2 },
+      });
+      expect((await costBasis(article.id, "CHF")).lastActual).toMatchObject({
+        status: "unavailable",
+        reason: "currency_mismatch",
+      });
+      expect(
+        (await costBasis(article.id, "EUR", "piece", "2025-01-01"))
+          .weightedAverage,
+      ).toMatchObject({ status: "unavailable", reason: "no_history" });
+      await success(
+        request("POST", `${orderPath(second)}/returns`, {
+          requestId: randomUUID(),
+          reason: "Synthetic full receipt correction",
+          destinationCountry: "AT",
+          lines: [{ sourceReceiptLineId: receipt.lines[0]!.id, quantity: "3" }],
+        }),
+      );
+      const corrected = await costBasis(article.id);
+      expect(corrected.lastActual).toMatchObject({
+        net: "30.000000",
+        provenance: { orderId: first.id },
+      });
+      expect(corrected.weightedAverage).toMatchObject({
+        net: "30.000000",
+        provenance: { baseQuantity: "2", eventCount: 1 },
+      });
+      expect((await read(second)).lines[0]!.price.net).toBe("40.000000");
+    });
+
+    it("authorizes and versions optional manual cost, including concurrent writes, retirement and replay", async () => {
+      const article = await createArticle("PR02-MANUAL-COST");
+      const base = costPath(article.id);
+      const endpoint = `${base}/manual`;
+      const query = "?currency=EUR";
+      const body = {
+        requestId: randomUUID(),
+        expectedVersion: 0,
+        currency: "EUR",
+        unitCode: "piece",
+        effectiveOn: today(),
+        net: "0",
+        reason: "Confirmed manual cost",
+      };
+      const editor = await success(
+        request("GET", `${base}${query}&asOf=${today()}`, undefined, "editor"),
+      );
+      expect(editor).toMatchObject({
+        canWriteManual: false,
+        manualVersion: 0,
+        manual: { status: "unavailable", reason: "no_manual_cost" },
+      });
+      await failure(
+        request("GET", `${base}${query}&asOf=${today()}`, undefined, "viewer"),
+        403,
+        "FORBIDDEN",
+      );
+      await failure(
+        request("POST", endpoint, body, "editor"),
+        403,
+        "FORBIDDEN",
+      );
+      await failure(
+        request("POST", endpoint, body, "owner", sibling),
+        404,
+        "NOT_FOUND",
+      );
+      const [created, replay] = await Promise.all([
+        success(request("POST", endpoint, body)),
+        success(request("POST", endpoint, body)),
+      ]);
+      const saved = purchaseManualCostRevision.parse(created);
+      expect(replay).toEqual(saved);
+      expect((await costBasis(article.id)).manual).toMatchObject({
+        status: "available",
+        net: "0.000000",
+        provenance: {
+          revisionId: saved.revisionId,
+          recordedBy: accounts.get("owner")!.id,
+        },
+      });
+      await failure(
+        request("POST", endpoint, { ...body, net: "2.10" }),
+        409,
+        "RETRY_CONFLICT",
+      );
+      const retire = {
+        ...body,
+        requestId: randomUUID(),
+        expectedVersion: 1,
+        net: null,
+        reason: "Retired manual assumption",
+      };
+      const [retired, stale] = await Promise.all([
+        request("POST", endpoint, retire),
+        request("POST", endpoint, { ...retire, requestId: randomUUID() }),
+      ]);
+      expect([retired.statusCode, stale.statusCode].sort()).toEqual([200, 409]);
+      expect(await costBasis(article.id)).toMatchObject({
+        manualVersion: 2,
+        manual: { status: "unavailable", reason: "no_manual_cost" },
+      });
+      expect(
+        await success(request("GET", `${endpoint}/history${query}&pageSize=1`)),
+      ).toMatchObject({
+        pageSize: 1,
+        total: 2,
+        items: [{ version: 2, net: null }],
+      });
+      expect(
+        await success(
+          request("GET", `${endpoint}/history${query}&pageSize=1&page=2`),
+        ),
+      ).toMatchObject({ items: [saved] });
     });
 
     it("restricts recurring supplier delivery days to scoped owners and clears archived schedules", async () => {
@@ -1888,6 +2148,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           ],
         }),
       );
+      expect((await costBasis(cartons.id)).lastActual).toMatchObject({
+        status: "unavailable",
+        reason: "no_history",
+      });
       const returnLineId = returned.lines[0]!.id;
       const replacements = `${orderPath(order)}/replacements`;
       const availability = `${orderPath(order)}/replacement-availability/${returnLineId}`;
@@ -2067,6 +2331,18 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         remainingQuantity: "1.500000",
         remainingBaseQuantity: 6,
       });
+      const reconciled = await costBasis(cartons.id);
+      expect(reconciled.lastActual).toMatchObject({
+        net: "3.086250",
+        provenance: { receiptId: original.id, retainedBaseQuantity: "4" },
+      });
+      expect(reconciled.weightedAverage).toMatchObject({
+        net: "3.086250",
+        provenance: { baseQuantity: "4" },
+      });
+      expect(
+        (await costBasis(cartons.id, "EUR", "replacement-carton")).lastActual,
+      ).toMatchObject({ net: "12.345000" });
       const second = { ...first, requestId: randomUUID(), quantity: "1.5" };
       const racedReceipts = [second, { ...second, requestId: randomUUID() }];
       const incomingRace = await Promise.all(

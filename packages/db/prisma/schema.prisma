@@ -5962,6 +5962,9 @@ model PurchasingSourcePrice {
   validUntil    DateTime? @db.Date
   conditions    Json?
   createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  publicationRequestId   String? @db.Uuid
+  publicationRequestHash String?
+  publicationReason      String?
 
   @@unique([workspaceId, projectId, sourceId, id], map: "purchasing_source_price_reference_key")
   @@unique([projectId, sourceId, sourceVersion], map: "purchasing_price_source_version_key")
@@ -6001,6 +6004,30 @@ model PurchasingPriceListEntry {
 
   @@id([editionId, position], map: "purchasing_price_list_entry_pk")
   @@unique([editionId, sourceId], map: "purchasing_price_list_entry_source_key")
+}
+
+model PurchasingManualCostRevision {
+  id           String   @id @db.Uuid
+  workspaceId  String   @db.Uuid
+  projectId    String   @db.Uuid
+  articleId    String   @db.Uuid
+  currency     String
+  unitCode     String
+  baseUnitCode String
+  numerator    String
+  denominator  String
+  effectiveOn  DateTime @db.Date
+  netMicros    BigInt?
+  version      Int
+  reason       String
+  requestId    String   @db.Uuid
+  requestHash  String
+  recordedAt   DateTime @default(now()) @db.Timestamptz(3)
+  recordedBy   String
+
+  @@unique([projectId, articleId, currency, version], map: "purchasing_manual_cost_version_key")
+  @@unique([projectId, requestId], map: "purchasing_manual_cost_request_key")
+  @@index([projectId, articleId, currency, effectiveOn, version], map: "purchasing_manual_cost_effective_idx")
 }
 
 model PurchasingOrderDraft {

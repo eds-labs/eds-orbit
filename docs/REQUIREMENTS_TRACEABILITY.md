@@ -1,5 +1,18 @@
 # Requirements traceability
 
+## ERP PR02 Purchasing prices and cost basis (local)
+
+| Requirement | Implementation and evidence |
+| --- | --- |
+| PRE-001, BEZ-002, BEZ-018 | The Purchasing resolver identifies the preferred and cheapest eligible quote independently at the same exact quantity, unit, date and currency. Manual confirmed cost uses its own audited revision. |
+| PRE-002–003, LIE-045, LIE-047–048 | Accepted receipts retain the issued cost. Linked returns and posted replacements reconcile each cohort. The 365-day weighted projection uses retained quantities in the requested currency. |
+| PRE-017, BEZ-016–017, LIE-021, LIE-050, LIE-054 | Native history filters by date, current status, unit and currency and preserves publication and price-list evidence. |
+| BEZ-005–011, LIE-022 | Native quantity tiers, discounts, minimums and multiples are applied before ranking, with exact unit conversion and no automatic purchase selection. |
+| LIE-024–026, LIE-031, REL-005 (partial) | Frozen per-order charges feed a separately identified allocation for eligible stock receipts. Direct fulfillment keeps its own fee and fulfillment evidence. Set calculation consumes cost data in PR04. |
+
+The [PR02 acceptance record](erp/Orbit_ERP_Preismanagement/PR/PR02_ACCEPTANCE.md)
+links the scoped contract, regression checks and compatibility evidence.
+
 ## ERP PR01 Sales price management (local)
 
 | Requirement | Implementation and evidence |

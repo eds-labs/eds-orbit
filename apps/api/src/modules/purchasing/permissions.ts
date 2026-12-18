@@ -70,6 +70,17 @@ export const PRICE_WRITE = {
   ]),
   sensitive: true,
 };
+export const PRICE_PUBLISH = {
+  ...permission("purchasing.prices.publish", "Publish supplier price revisions and lists", [
+    "owner",
+    "editor",
+  ]),
+  sensitive: true,
+};
+export const COST_WRITE = {
+  ...permission("purchasing.costs.write", "Confirm manual calculation cost", ["owner"]),
+  sensitive: true,
+};
 export const ORDER_ISSUE = {
   ...permission(
     "purchasing.orders.issue",
@@ -139,6 +150,8 @@ export const permissions = [
   DELIVERY_DAYS_MANAGE,
   PRICE_READ,
   PRICE_WRITE,
+  PRICE_PUBLISH,
+  COST_WRITE,
   ORDER_ISSUE,
   ORDER_CANCEL,
   ORDER_RETURN,

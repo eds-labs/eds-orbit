@@ -1026,62 +1026,68 @@
     {
       "requirementId": "PRE-001",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-001"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-001",
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR02_ACCEPTANCE.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Item and stock models have no baseline buy price. Supplier offer and invoice lines do not form a default item-cost source.",
         "Gap or follow-up — Decide default purchase-cost precedence and currency/unit instead of duplicating supplier source price.",
-        "Audit dependencies — BEZ-005, PRE-023"
+        "Audit dependencies — BEZ-005, PRE-023",
+        "PR02 local acceptance — Purchasing resolves the explicitly preferred eligible native quote separately from the cheapest comparable quote. A manually confirmed calculation cost retains its unit, currency, actor, reason and revision independently of the catalog price."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-18T15:05:29Z"
     },
     {
       "requirementId": "PRE-002",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-002"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-002",
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR02_ACCEPTANCE.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Existing stock receipt movement has no purchase cost or supplier order link. Payable amount does not identify a received item.",
         "Gap or follow-up — Derive latest accepted cost from governed receipt/price history plus ordering timestamp and unit normalization.",
-        "Audit dependencies — BEZ-017, LIE-045"
+        "Audit dependencies — BEZ-017, LIE-045",
+        "PR02 local acceptance — The latest accepted purchase cost is derived from the retained receipt cohort and the frozen purchase line price. Returns and posted replacements reconcile that cohort without rewriting the purchase. Missing compatible evidence is explicit."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-18T15:05:29Z"
     },
     {
       "requirementId": "PRE-003",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-003"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-003",
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR02_ACCEPTANCE.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Stock balances and Finance documents have no item costing/valuation bridge.",
         "Gap or follow-up — Agree valuation policy, reconcile historical costs/returns and define auditable aggregate or projection.",
-        "Audit dependencies — PRE-002, LIE-045"
+        "Audit dependencies — PRE-002, LIE-045",
+        "PR02 local acceptance — The calculation service uses a trailing 365-day receipt-weighted average of retained base quantities in one currency. No sale issues, book valuation or invented opening costs enter the calculation."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-18T15:05:29Z"
     },
     {
       "requirementId": "PRE-004",
@@ -1353,15 +1359,17 @@
       },
       "evidence": [
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR01_ACCEPTANCE.md",
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-017"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-017",
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR02_ACCEPTANCE.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Native price revisions and PR01 drafts retain historical values. Draft history includes version, actor, time, reason and archive state.",
-        "Audit dependencies — PRE-009, BEZ-017"
+        "Audit dependencies — PRE-009, BEZ-017",
+        "PR02 local acceptance — Purchasing adds date-aware source price history with native edition provenance, the recorded publication actor and optional reason. Direct publication can replay its scoped request without adding a revision."
       ],
-      "lastReviewedAt": "2026-12-18T13:24:40Z"
+      "lastReviewedAt": "2026-12-18T15:05:29Z"
     },
     {
       "requirementId": "PRE-018",
@@ -1518,7 +1526,8 @@
       "evidence": [
         "docs/erp/requirements/ap02-5-bezugsquellen.md#native-follow-up",
         "docs/erp/requirements/ap02-5-bezugsquellen.md",
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-002"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-002",
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR02_ACCEPTANCE.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -1527,9 +1536,10 @@
         "Gap or follow-up — Define one primary per item/scope or precedence across approved sources.",
         "Audit dependencies — BEZ-001, BEZ-018",
         "AP02 local review — Purchasing supports scoped supplier/article links, supplier SKU and label, concurrent preference changes and an authorized supplier view. Inventory article-workspace navigation and broader source policy remain open.",
-        "AP02 native follow-up — Both native workspaces list the same scoped article/supplier source. Leading zeros, exact links, paged reads, concurrent preference, archival and independent roles are verified."
+        "AP02 native follow-up — Both native workspaces list the same scoped article/supplier source. Leading zeros, exact links, paged reads, concurrent preference, archival and independent roles are verified.",
+        "PR02 local acceptance — The comparison exposes an explicit preferred source separately from the cheapest eligible quote, even when it is off the current result page."
       ],
-      "lastReviewedAt": "2026-12-03T15:56:02Z"
+      "lastReviewedAt": "2026-12-18T15:05:29Z"
     },
     {
       "requirementId": "BEZ-003",
@@ -1591,7 +1601,8 @@
         "docs/erp/requirements/ap02-5-bezugsquellen.md#tier-prices-and-comparison",
         "docs/erp/requirements/ap02-5-bezugsquellen.md",
         "docs/erp/requirements/ap02-6-beschaffung.md",
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-005"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-005",
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR02_ACCEPTANCE.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -1600,9 +1611,10 @@
         "Gap or follow-up — Own versioned supplier item prices and use commercial snapshot for accepted orders.",
         "Audit dependencies — LIE-021, BEZ-006, BEZ-016",
         "AP02 local review — Purchasing has immutable dated, exact net price revisions with currency and Inventory unit ratios. Stock-tracked orders now freeze the selected revision. Purchasing price comparison across units or currencies, full validity windows and tiers remain open.",
-        "AP02.5 pricing follow-up — Each supplier source holds exact private net revisions in the selected ISO or supported four-letter currency. The order and comparison resolve the same currency and dated revision."
+        "AP02.5 pricing follow-up — Each supplier source holds exact private net revisions in the selected ISO or supported four-letter currency. The order and comparison resolve the same currency and dated revision.",
+        "PR02 local acceptance — Comparison quotes and issuer snapshots retain the immutable native supplier source price and selected edition where present."
       ],
-      "lastReviewedAt": "2026-12-03T16:53:35Z"
+      "lastReviewedAt": "2026-12-18T15:05:29Z"
     },
     {
       "requirementId": "BEZ-006",
@@ -1616,7 +1628,8 @@
         "docs/erp/requirements/ap02-5-bezugsquellen.md#tier-prices-and-comparison",
         "docs/erp/requirements/ap02-5-bezugsquellen.md",
         "docs/erp/requirements/ap02-6-beschaffung.md",
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-006"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-006",
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR02_ACCEPTANCE.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -1625,9 +1638,10 @@
         "Gap or follow-up — Validate currency at supplier conditions source and preserve native currency in purchase agreements.",
         "Audit dependencies — BEZ-005, LIE-017",
         "AP02 local review — Purchasing has immutable dated, exact net price revisions with currency and Inventory unit ratios. Stock-tracked orders now freeze the selected revision. Purchasing price comparison across units or currencies, full validity windows and tiers remain open.",
-        "AP02.5 pricing follow-up — Each supplier source holds exact private net revisions in the selected ISO or supported four-letter currency. The order and comparison resolve the same currency and dated revision."
+        "AP02.5 pricing follow-up — Each supplier source holds exact private net revisions in the selected ISO or supported four-letter currency. The order and comparison resolve the same currency and dated revision.",
+        "PR02 local acceptance — The comparison explains foreign currencies separately and the historical cost basis only uses accepted receipts in the requested currency."
       ],
-      "lastReviewedAt": "2026-12-03T16:53:35Z"
+      "lastReviewedAt": "2026-12-18T15:05:29Z"
     },
     {
       "requirementId": "BEZ-007",
@@ -1639,7 +1653,8 @@
       },
       "evidence": [
         "docs/erp/requirements/ap02-5-bezugsquellen.md#tier-prices-and-comparison",
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-007"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-007",
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR02_ACCEPTANCE.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -1647,9 +1662,10 @@
         "Observed — No quantity band table or API resolving a price for one supplier and item.",
         "Gap or follow-up — Represent boundary, unit, currency and rule validity; test overlaps.",
         "Audit dependencies — BEZ-005, LIE-022",
-        "AP02.5 pricing follow-up — One immutable Purchasing price revision has a base price and up to 20 strictly ascending quantity tiers. Browser and HTTP cover exact threshold selection and persisted history."
+        "AP02.5 pricing follow-up — One immutable Purchasing price revision has a base price and up to 20 strictly ascending quantity tiers. Browser and HTTP cover exact threshold selection and persisted history.",
+        "PR02 local acceptance — PR02 integrates the native absolute quantity tiers into exact reference-unit comparisons and covers the increase from 49.999999 to 50."
       ],
-      "lastReviewedAt": "2026-12-03T16:53:35Z"
+      "lastReviewedAt": "2026-12-18T15:05:29Z"
     },
     {
       "requirementId": "BEZ-008",
@@ -1661,7 +1677,8 @@
       },
       "evidence": [
         "docs/erp/requirements/ap02-5-bezugsquellen.md#tier-prices-and-comparison",
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-008"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-008",
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR02_ACCEPTANCE.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -1669,9 +1686,10 @@
         "Observed — Stock receipts validate movement quantities, not supplier item minimum quantity.",
         "Gap or follow-up — Add positive supplier minimum and check proposed purchase line unit/quantity.",
         "Audit dependencies — BEZ-001, BEZ-009",
-        "AP02.5 pricing follow-up — An optional exact minimum in the purchase unit is checked by the quote resolver, draft, issuance and comparison. Inputs below the minimum are rejected."
+        "AP02.5 pricing follow-up — An optional exact minimum in the purchase unit is checked by the quote resolver, draft, issuance and comparison. Inputs below the minimum are rejected.",
+        "PR02 local acceptance — A quote below the native source price minimum is shown as unavailable with the condition and is excluded from ranking."
       ],
-      "lastReviewedAt": "2026-12-03T16:53:35Z"
+      "lastReviewedAt": "2026-12-18T15:05:29Z"
     },
     {
       "requirementId": "BEZ-009",
@@ -1683,7 +1701,8 @@
       },
       "evidence": [
         "docs/erp/requirements/ap02-5-bezugsquellen.md#tier-prices-and-comparison",
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-009"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-009",
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR02_ACCEPTANCE.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -1691,9 +1710,10 @@
         "Observed — No ordering increment or recurrence model on a supplier-item association.",
         "Gap or follow-up — Clarify minimum multiple versus calendar cadence and enforce with item unit conversion.",
         "Audit dependencies — BEZ-008, BEZ-010",
-        "AP02.5 pricing follow-up — The order quantity must be an exact multiple of the configured step from zero in the purchase unit. Purchase drafts and issue checks share the same rule, with no automatic rounding."
+        "AP02.5 pricing follow-up — The order quantity must be an exact multiple of the configured step from zero in the purchase unit. Purchase drafts and issue checks share the same rule, with no automatic rounding.",
+        "PR02 local acceptance — PR02 compares exactly representable order multiples at the requested amount and exposes an incompatible amount without rounding it into a quote."
       ],
-      "lastReviewedAt": "2026-12-03T16:53:35Z"
+      "lastReviewedAt": "2026-12-18T15:05:29Z"
     },
     {
       "requirementId": "BEZ-010",
@@ -1705,7 +1725,8 @@
       },
       "evidence": [
         "docs/erp/requirements/ap02-5-bezugsquellen.md#packaging-price-lists-and-rebates",
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-010"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-010",
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR02_ACCEPTANCE.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -1713,9 +1734,10 @@
         "Observed — Article.unit and stock.unit are inventory unit strings, not supplier pack conversion.",
         "Gap or follow-up — Define units and exact conversion ratios for inbound ordering/receipt.",
         "Audit dependencies — BEZ-008, inventory",
-        "AP02.5 packaging and list follow-up — An optional supplier-source packaging preference uses the current article's purchase-role Inventory unit and exact ratio. Authorized price and draft forms prefer it. Issuance and receipts use the frozen ratio, with exact partial receipts and replay."
+        "AP02.5 packaging and list follow-up — An optional supplier-source packaging preference uses the current article's purchase-role Inventory unit and exact ratio. Authorized price and draft forms prefer it. Issuance and receipts use the frozen ratio, with exact partial receipts and replay.",
+        "PR02 local acceptance — The comparison normalizes a purchase-role carton to an identical reference quantity using the frozen exact unit ratio."
       ],
-      "lastReviewedAt": "2026-12-03T17:20:42Z"
+      "lastReviewedAt": "2026-12-18T15:05:29Z"
     },
     {
       "requirementId": "BEZ-011",
@@ -1727,7 +1749,8 @@
       },
       "evidence": [
         "docs/erp/requirements/ap02-5-bezugsquellen.md#native-follow-up",
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-011"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-011",
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR02_ACCEPTANCE.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -1735,9 +1758,10 @@
         "Observed — Shipment dates and planned Sales operations cannot express source-specific lead time.",
         "Gap or follow-up — Define item/vendor lead-time override and precedence against supplier default.",
         "Audit dependencies — LIE-027",
-        "AP02 native follow-up — Optional calendar days apply to the individual source, with an explicit zero and a supplier-level fallback. Both source views use the same precedence."
+        "AP02 native follow-up — Optional calendar days apply to the individual source, with an explicit zero and a supplier-level fallback. Both source views use the same precedence.",
+        "PR02 local acceptance — The comparison projects the authorized supplier-source lead time and its supplier fallback, including an explicit zero."
       ],
-      "lastReviewedAt": "2026-12-03T15:56:02Z"
+      "lastReviewedAt": "2026-12-18T15:05:29Z"
     },
     {
       "requirementId": "BEZ-012",
@@ -1839,7 +1863,8 @@
         "docs/erp/requirements/ap02-5-bezugsquellen.md#tier-prices-and-comparison",
         "docs/erp/requirements/ap02-5-bezugsquellen.md",
         "docs/erp/requirements/ap02-6-beschaffung.md",
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-016"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-016",
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR02_ACCEPTANCE.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -1848,9 +1873,10 @@
         "Gap or follow-up — Version agreement sets by effective period; define resolution and overlap behavior.",
         "Audit dependencies — BEZ-005, BEZ-007, PRE-014",
         "AP02 local review — Purchasing has immutable dated, exact net price revisions with currency and Inventory unit ratios. Stock-tracked orders now freeze the selected revision. Purchasing price comparison across units or currencies, full validity windows and tiers remain open.",
-        "AP02.5 pricing follow-up — Inclusive UTC start and optional end apply to one source, currency and purchase unit. Same-day revisions are ordered by version. Expiry never reactivates a superseded revision."
+        "AP02.5 pricing follow-up — Inclusive UTC start and optional end apply to one source, currency and purchase unit. Same-day revisions are ordered by version. Expiry never reactivates a superseded revision.",
+        "PR02 local acceptance — The history filters before pagination, respects inclusive dates, and retains superseded or expired revisions with their effective status."
       ],
-      "lastReviewedAt": "2026-12-03T16:53:35Z"
+      "lastReviewedAt": "2026-12-18T15:05:29Z"
     },
     {
       "requirementId": "BEZ-017",
@@ -1864,7 +1890,8 @@
         "docs/erp/requirements/ap02-5-bezugsquellen.md#tier-prices-and-comparison",
         "docs/erp/requirements/ap02-5-bezugsquellen.md",
         "docs/erp/requirements/ap02-6-beschaffung.md",
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-017"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-017",
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR02_ACCEPTANCE.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -1873,9 +1900,10 @@
         "Gap or follow-up — Store immutable revisions/receipt-unit cost linked to vendor and item with source conditions history.",
         "Audit dependencies — BEZ-005, BEZ-016, PRE-002",
         "AP02 local review — Purchasing has immutable dated, exact net price revisions with currency and Inventory unit ratios. Stock-tracked orders now freeze the selected revision. Purchasing price comparison across units or currencies, full validity windows and tiers remain open.",
-        "AP02.5 pricing follow-up — Immutable price history stores the base net, dates, each tier and quantity limits. The browser reopens the exact revision and issued order snapshots retain their applied price."
+        "AP02.5 pricing follow-up — Immutable price history stores the base net, dates, each tier and quantity limits. The browser reopens the exact revision and issued order snapshots retain their applied price.",
+        "PR02 local acceptance — Native historical purchase revisions and price list editions stay readable under cost access. Added publication identity and reasons leave old revisions intact."
       ],
-      "lastReviewedAt": "2026-12-03T16:53:35Z"
+      "lastReviewedAt": "2026-12-18T15:05:29Z"
     },
     {
       "requirementId": "BEZ-018",
@@ -1887,7 +1915,8 @@
       },
       "evidence": [
         "docs/erp/requirements/ap02-5-bezugsquellen.md#tier-prices-and-comparison",
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-018"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-018",
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR02_ACCEPTANCE.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -1895,9 +1924,10 @@
         "Observed — No comparable vendor quotes or ranking over price, unit, freight or availability.",
         "Gap or follow-up — Define ranking inputs, currency/date, minimum constraints and reason; avoid writing redundant price outputs.",
         "Audit dependencies — BEZ-002, BEZ-005, BEZ-012, LIE-025",
-        "AP02.5 pricing follow-up — Purchasing compares equal article base quantities by exact net total within the requested currency, after authorized unit conversion, validity and quantity checks. Supplier stock freshness is shown separately."
+        "AP02.5 pricing follow-up — Purchasing compares equal article base quantities by exact net total within the requested currency, after authorized unit conversion, validity and quantity checks. Supplier stock freshness is shown separately.",
+        "PR02 local acceptance — PR02 compares exact reference quantities in one currency, explains unavailable sources, and independently reports the lowest quotation and configured preference."
       ],
-      "lastReviewedAt": "2026-12-03T16:53:35Z"
+      "lastReviewedAt": "2026-12-18T15:05:29Z"
     },
     {
       "requirementId": "BEZ-019",
@@ -3107,7 +3137,8 @@
         "apps/web/src/modules/inventory/bundle-panel.tsx",
         "docs/erp/requirements/data-model.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#rel-005",
-        "apps/api/tests/inventory-article-master.integration.test.ts"
+        "apps/api/tests/inventory-article-master.integration.test.ts",
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR02_ACCEPTANCE.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -3116,9 +3147,10 @@
         "The Inventory integration test verifies incomplete results with explicitly missing component values. No complete source-backed cost or currency-mix case is available yet.",
         "Observed — Sales and Finance preserve supplied amounts; no cost source or BOM traversal computes a set cost.",
         "Gap or follow-up — Pick cost basis with currency/unit conversion, precision and snapshot rules for downstream documents.",
-        "Audit dependencies — REL-003, PRE-003, ARC-011"
+        "Audit dependencies — REL-003, PRE-003, ARC-011",
+        "PR02 local acceptance — PR02 provides quantity-specific Purchasing cost inputs with provenance. The component cost calculation across a bill of materials belongs to PR04."
       ],
-      "lastReviewedAt": "2026-12-03T06:36:19Z"
+      "lastReviewedAt": "2026-12-18T15:05:29Z"
     },
     {
       "requirementId": "REL-006",
@@ -7825,7 +7857,8 @@
       },
       "evidence": [
         "docs/erp/requirements/ap02-5-bezugsquellen.md#packaging-price-lists-and-rebates",
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-021"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-021",
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR02_ACCEPTANCE.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -7833,9 +7866,10 @@
         "Observed — No typed supplier buying price list or price-tier entity; Contracts document/terms and Sales transaction snapshots are unrelated.",
         "Gap or follow-up — Model price list, scoped supplier/item identity, currency/version/effective dates; link supplier import preview.",
         "Audit dependencies — BEZ-005, LIE-039, PRE-009",
-        "AP02.5 packaging and list follow-up — Supplier-specific price list editions publish atomic sets of scoped native price revisions. Prior editions link their exact price records. A new edition retains other source schedules, with same-currency edition history and optimistic publishing."
+        "AP02.5 packaging and list follow-up — Supplier-specific price list editions publish atomic sets of scoped native price revisions. Prior editions link their exact price records. A new edition retains other source schedules, with same-currency edition history and optimistic publishing.",
+        "PR02 local acceptance — Comparison and source price history link the original native edition. The atomic AP02 publication path and its existing role defaults remain available."
       ],
-      "lastReviewedAt": "2026-12-03T17:20:42Z"
+      "lastReviewedAt": "2026-12-18T15:05:29Z"
     },
     {
       "requirementId": "LIE-022",
@@ -7848,7 +7882,8 @@
       "evidence": [
         "docs/erp/requirements/ap02-5-bezugsquellen.md#packaging-price-lists-and-rebates",
         "docs/erp/requirements/ap02-5-bezugsquellen.md#tier-prices-and-comparison",
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-022"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-022",
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR02_ACCEPTANCE.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -7857,9 +7892,10 @@
         "Gap or follow-up — Define tier thresholds, overlap/rounding and priority against item price schedules.",
         "Audit dependencies — LIE-021, BEZ-007",
         "AP02.5 pricing follow-up — Quantity-dependent net prices are authoritative and tested. An independently configured percentage or rebate schedule and its precedence remain open.",
-        "AP02.5 packaging and list follow-up — An exact percentage quantity schedule applies to the revision's base net. A qualifying absolute net tier takes precedence. Quotes, comparisons and issued snapshots share one tested calculation with no stacking."
+        "AP02.5 packaging and list follow-up — An exact percentage quantity schedule applies to the revision's base net. A qualifying absolute net tier takes precedence. Quotes, comparisons and issued snapshots share one tested calculation with no stacking.",
+        "PR02 local acceptance — The quote identifies the applied native quantity discount or exact price tier. Purchasing retains its established precedence of an absolute tier over a discount tier."
       ],
-      "lastReviewedAt": "2026-12-03T17:20:42Z"
+      "lastReviewedAt": "2026-12-18T15:05:29Z"
     },
     {
       "requirementId": "LIE-023",
@@ -7893,7 +7929,8 @@
       },
       "evidence": [
         "docs/erp/requirements/ap02-4-konditionen.md#supplier-minimum-order-value-and-surcharge",
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-024"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-024",
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR02_ACCEPTANCE.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -7901,9 +7938,10 @@
         "Observed — No surcharge decision or line item linked to wholesale procurement minima.",
         "Gap or follow-up — Define surcharge calculation from order context; snapshot selected terms on order and handoff.",
         "Audit dependencies — LIE-023, LIE-043",
-        "AP02.4 purchase threshold follow-up — A fixed supplier-level surcharge applies once below the net minimum on warehouse and direct purchases. Separate fees do not count toward the threshold. Issued purchases retain the supplier version, minimum, applied surcharge, merchandise subtotal and final total."
+        "AP02.4 purchase threshold follow-up — A fixed supplier-level surcharge applies once below the net minimum on warehouse and direct purchases. Separate fees do not count toward the threshold. Issued purchases retain the supplier version, minimum, applied surcharge, merchandise subtotal and final total.",
+        "PR02 local acceptance — The calculation projection allocates the frozen per-order small-order surcharge by native net goods value without changing issued orders."
       ],
-      "lastReviewedAt": "2026-12-03T19:15:30Z"
+      "lastReviewedAt": "2026-12-18T15:05:29Z"
     },
     {
       "requirementId": "LIE-025",
@@ -7915,7 +7953,8 @@
       },
       "evidence": [
         "docs/erp/requirements/ap02-4-konditionen.md#supplier-freight-and-free-freight-threshold",
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-025"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-025",
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR02_ACCEPTANCE.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -7923,9 +7962,10 @@
         "Observed — Carrier booking cost records Logistics shipment cost. No rule for freight charged by supplier.",
         "Gap or follow-up — Model supplier inbound freight rule and settlement mapping separately from outgoing label cost.",
         "Audit dependencies — LIE-026, LIE-043",
-        "AP02.4 supplier freight follow-up — Purchasing configures one optional fixed net freight charge per supplier and purchase currency. A same-currency charge applies once on warehouse or direct order release and is retained in the issued order."
+        "AP02.4 supplier freight follow-up — Purchasing configures one optional fixed net freight charge per supplier and purchase currency. A same-currency charge applies once on warehouse or direct order release and is retained in the issued order.",
+        "PR02 local acceptance — Frozen freight is allocated once across issued lines by native net goods value. PR02 discloses the per-unit allocation and frozen line share."
       ],
-      "lastReviewedAt": "2026-12-03T20:16:13Z"
+      "lastReviewedAt": "2026-12-18T15:05:29Z"
     },
     {
       "requirementId": "LIE-026",
@@ -7937,7 +7977,8 @@
       },
       "evidence": [
         "docs/erp/requirements/ap02-4-konditionen.md#supplier-freight-and-free-freight-threshold",
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-026"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-026",
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR02_ACCEPTANCE.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -7945,9 +7986,10 @@
         "Observed — No procurement freight waiver threshold or ordering subtotal source.",
         "Gap or follow-up — Define eligible spend/currency/override; test boundary and invoice discrepancy handling.",
         "Audit dependencies — LIE-023, LIE-025",
-        "AP02.4 supplier freight follow-up — Purchasing can waive freight from an exact discounted goods subtotal in the purchase currency. At the threshold or above, the order snapshot records the waiver and zero freight. Other charges do not contribute to eligible spend."
+        "AP02.4 supplier freight follow-up — Purchasing can waive freight from an exact discounted goods subtotal in the purchase currency. At the threshold or above, the order snapshot records the waiver and zero freight. Other charges do not contribute to eligible spend.",
+        "PR02 local acceptance — PR02 uses the applied freight in the original order envelope, including the native exact threshold calculation."
       ],
-      "lastReviewedAt": "2026-12-03T20:16:13Z"
+      "lastReviewedAt": "2026-12-18T15:05:29Z"
     },
     {
       "requirementId": "LIE-027",
@@ -8049,7 +8091,8 @@
       },
       "evidence": [
         "docs/erp/requirements/ap02-4-konditionen.md#supplier-dropshipping-fees",
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-031"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-031",
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR02_ACCEPTANCE.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -8057,9 +8100,10 @@
         "Observed — Outgoing shipment fees and vendor contract costs do not calculate supplier dropship fees.",
         "Gap or follow-up — Define fee rules and snapshot on outsourced fulfillment/settlement.",
         "Audit dependencies — LIE-030, LIE-025",
-        "AP02.4 dropshipping fee follow-up — Purchasing owners configure one exact net fee per supplier and direct order. The buyer reviews the fee, and the release pins the supplier version, fee, goods subtotal and same-currency net total. Retried or historical releases preserve their recorded terms."
+        "AP02.4 dropshipping fee follow-up — Purchasing owners configure one exact net fee per supplier and direct order. The buyer reviews the fee, and the release pins the supplier version, fee, goods subtotal and same-currency net total. Retried or historical releases preserve their recorded terms.",
+        "PR02 local acceptance — The existing direct fulfillment snapshot owns the fee and remains independent of accepted warehouse receipts. Warehouse calculation cost does not assume a direct fee or an inventory receipt for direct fulfillment."
       ],
-      "lastReviewedAt": "2026-12-03T18:54:05Z"
+      "lastReviewedAt": "2026-12-18T15:05:29Z"
     },
     {
       "requirementId": "LIE-032",
@@ -8365,7 +8409,8 @@
       },
       "evidence": [
         "docs/erp/requirements/ap02-6-beschaffung.md",
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-045"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-045",
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR02_ACCEPTANCE.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -8373,9 +8418,10 @@
         "Observed — Inventory supports a receipt movement affecting onHand, but not a partial goods receipt against supplier/PO lines. Existing integration test verifies stock delta only.",
         "Gap or follow-up — Link receipt lines to supplier order, enforce remaining-quantity and retry rules, reuse Inventory movements under scoped contract.",
         "Audit dependencies — LIE-043, LIE-046, inventory",
-        "AP02 local review — Goods receipts attach to approved lines and real stock movements. Validated by exact partial receipt, replay, no duplicate and rollback cases."
+        "AP02 local review — Goods receipts attach to approved lines and real stock movements. Validated by exact partial receipt, replay, no duplicate and rollback cases.",
+        "PR02 local acceptance — Accepted stock receipts provide actual cost, based on the issued price evidence and the exact posted quantity."
       ],
-      "lastReviewedAt": "2026-12-03T12:08:41Z"
+      "lastReviewedAt": "2026-12-18T15:05:29Z"
     },
     {
       "requirementId": "LIE-046",
@@ -8409,7 +8455,8 @@
       },
       "evidence": [
         "docs/erp/requirements/ap02-6-beschaffung.md",
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-047"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-047",
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR02_ACCEPTANCE.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -8417,9 +8464,10 @@
         "Observed — Existing Logistics return goes from customer to original Sales parcel and updates Inventory. No supplier return movement is linked to purchase line/receipt.",
         "Gap or follow-up — Define outbound supplier RMA/return workflow, source receipt, credit and inventory reconciliation.",
         "Audit dependencies — LIE-045, LIE-048, logistics",
-        "AP02 local review — Scoped returns cite an original normal receipt line and withdraw from its real position, preserving reservations and rejecting over-return."
+        "AP02 local review — Scoped returns cite an original normal receipt line and withdraw from its real position, preserving reservations and rejecting over-return.",
+        "PR02 local acceptance — A linked posted supplier return withdraws quantity from its original retained cost cohort without rewriting the issue snapshot."
       ],
-      "lastReviewedAt": "2026-12-03T12:08:41Z"
+      "lastReviewedAt": "2026-12-18T15:05:29Z"
     },
     {
       "requirementId": "LIE-048",
@@ -8431,7 +8479,8 @@
       },
       "evidence": [
         "docs/erp/requirements/ap02-6-beschaffung.md",
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-048"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-048",
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR02_ACCEPTANCE.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -8439,9 +8488,10 @@
         "Observed — Customer parcel retry/return is not supplier replacement receipt and no procurement reference exists.",
         "Gap or follow-up — Represent replacement tied to approved supplier claim and receipt transaction with quantity/effect history.",
         "Audit dependencies — LIE-047",
-        "AP02 local review — Owner-approved replacements are capped by the return and accept independently bounded partial stock receipts."
+        "AP02 local review — Owner-approved replacements are capped by the return and accept independently bounded partial stock receipts.",
+        "PR02 local acceptance — A booked replacement restores its original retained receipt quantity and cost with separate historical evidence."
       ],
-      "lastReviewedAt": "2026-12-03T12:08:41Z"
+      "lastReviewedAt": "2026-12-18T15:05:29Z"
     },
     {
       "requirementId": "LIE-049",
@@ -8476,7 +8526,8 @@
       },
       "evidence": [
         "docs/erp/requirements/ap02-5-bezugsquellen.md#packaging-price-lists-and-rebates",
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-050"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-050",
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR02_ACCEPTANCE.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -8484,9 +8535,10 @@
         "Observed — A generic file can be uploaded/versioned and attached to approved supplier Contracts. It is not typed as a price-list document.",
         "Gap or follow-up — Design typed supplier-specific artifact references and relationship to executable price-list versions.",
         "Audit dependencies — LIE-021, LIE-049",
-        "AP02.5 packaging and list follow-up — Supplier-specific price list editions publish atomic sets of scoped native price revisions. Prior editions link their exact price records. A new edition retains other source schedules, with same-currency edition history and optimistic publishing."
+        "AP02.5 packaging and list follow-up — Supplier-specific price list editions publish atomic sets of scoped native price revisions. Prior editions link their exact price records. A new edition retains other source schedules, with same-currency edition history and optimistic publishing.",
+        "PR02 local acceptance — Date-aware price history shows the associated native published edition and preserves earlier edition contents."
       ],
-      "lastReviewedAt": "2026-12-03T17:20:42Z"
+      "lastReviewedAt": "2026-12-18T15:05:29Z"
     },
     {
       "requirementId": "LIE-051",
@@ -8566,7 +8618,8 @@
       },
       "evidence": [
         "docs/erp/requirements/ap02-8-partnerakte.md",
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-054"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-054",
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR02_ACCEPTANCE.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -8575,9 +8628,10 @@
         "Gap or follow-up — Compute from supplier item terms/received cost over explicit time periods, normalized by currency and unit.",
         "Audit dependencies — LIE-021, BEZ-017, PRE-017",
         "AP02 local review — Purchasing displays source price revision history. Supplier-level historical trends and comparable unit/currency summaries remain open.",
-        "AP02.8 closeout — AP02.5 immutable source prices are paged at supplier level and open exact native revisions. Currency, unit, conversion ratio and validity date stay visible."
+        "AP02.8 closeout — AP02.5 immutable source prices are paged at supplier level and open exact native revisions. Currency, unit, conversion ratio and validity date stay visible.",
+        "PR02 local acceptance — Supplier/source historical browsing exposes valid, historical and future native price states with scoped unit and currency filters."
       ],
-      "lastReviewedAt": "2026-12-03T14:55:41Z"
+      "lastReviewedAt": "2026-12-18T15:05:29Z"
     },
     {
       "requirementId": "LIE-055",

@@ -66,3 +66,77 @@
     min-inline-size: 9rem;
   }
 }
+
+.costPanel {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--space-3, 0.75rem);
+  padding-block-start: var(--space-3, 0.75rem);
+  border-block-start: 1px solid var(--border);
+}
+
+.costPanel :is(h4, h5, p) {
+  margin: 0;
+}
+
+.costGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-3, 0.75rem);
+}
+
+.costGrid > article {
+  display: grid;
+  align-content: start;
+  min-inline-size: 0;
+  gap: var(--space-2, 0.5rem);
+  padding: var(--space-3, 0.75rem);
+  border: 1px solid var(--border);
+  border-radius: 0.625rem;
+  overflow-wrap: anywhere;
+}
+
+.costDetails {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.costDetails summary {
+  cursor: pointer;
+  padding-block: var(--space-2, 0.5rem);
+}
+
+.costGrid a {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.costBreakdown,
+.costEditor,
+.costEditor label {
+  display: grid;
+  gap: var(--space-2, 0.5rem);
+}
+
+.costBreakdown {
+  margin: 0;
+}
+
+.costBreakdown dd {
+  margin-inline-start: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.costHistory {
+  display: grid;
+  gap: var(--space-2, 0.5rem);
+  padding-inline-start: 1.5rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .costPanel button,
+  .costDetails summary {
+    min-block-size: 44px;
+  }
+}

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   effectivePriceQuery,
+  purchasePriceUnit,
   purchaseQuantity,
   sourcePrice,
   sourceQuery,
@@ -19,11 +20,13 @@ export const priceComparisonQuery = sourceQuery.extend({
   quantity: purchaseQuantity,
   currency: effectivePriceQuery.shape.currency,
   asOf: effectivePriceQuery.shape.asOf,
+  referenceUnitCode: unitCode.optional(),
   dropshipCountry: dropshippingCountry.optional(),
 });
 
 export const comparisonFailure = z.enum([
   "no_current_price",
+  "currency_incompatible",
   "unit_incompatible",
   "quantity_unrepresentable",
   "minimum_order_quantity",
@@ -36,11 +39,28 @@ const quote = z.strictObject({
   orderQuantity: purchaseQuantity,
   unitNet: decimal,
   totalNet: decimal,
+  referenceUnitNet: decimal.optional(),
+  sourceVersion: sourcePrice.shape.sourceVersion.optional(),
+  priceList: z
+    .strictObject({
+      editionId: uuid,
+      code: z.string(),
+      name: z.string(),
+      revision: z.int().positive(),
+    })
+    .optional(),
   validFrom: effectivePriceQuery.shape.asOf,
   validUntil: effectivePriceQuery.shape.asOf.optional(),
   appliedTierMinimum: sourcePrice.shape.appliedTierMinimum,
   appliedDiscountBasisPoints: sourcePrice.shape.appliedDiscountBasisPoints,
   appliedDiscountMinimum: sourcePrice.shape.appliedDiscountMinimum,
+});
+
+const orderOption = z.strictObject({
+  unitCode,
+  minimumOrderQuantity: purchaseQuantity.optional(),
+  orderMultiple: purchaseQuantity.optional(),
+  unavailable: comparisonFailure.optional(),
 });
 
 const observation = z.strictObject({
@@ -60,6 +80,10 @@ const stock = z.discriminatedUnion("status", [
 
 export const priceComparisonView = z.strictObject({
   baseUnitCode: unitCode,
+  referenceUnitCode: unitCode.optional(),
+  referenceUnits: z.array(purchasePriceUnit).optional(),
+  preferredSourceId: uuid.nullable().optional(),
+  cheapestSourceId: uuid.nullable().optional(),
   quantity: purchaseQuantity,
   currency: effectivePriceQuery.shape.currency,
   asOf: effectivePriceQuery.shape.asOf,
@@ -74,6 +98,12 @@ export const priceComparisonView = z.strictObject({
       supplierId: uuid,
       supplierName: z.string(),
       supplierSku: z.string(),
+      preferred: z.boolean().optional(),
+      supplierLabel: z.string().nullable().optional(),
+      leadTimeDays: z.int().nonnegative().nullable().optional(),
+      packagingUnitCode: unitCode.nullable().optional(),
+      otherCurrencies: z.array(effectivePriceQuery.shape.currency).optional(),
+      options: z.array(orderOption).optional(),
       dropshippingApproval: dropshippingApprovalReference.optional(),
       quote: quote.nullable(),
       unavailable: z.array(comparisonFailure),

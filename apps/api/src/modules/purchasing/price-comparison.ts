@@ -35,11 +35,14 @@ type Source = Pick<
   | "supplierName"
   | "supplierSku"
   | "dropshippingApproval"
->;
-type SourceApprovalRow = Pick<
-  Source,
-  "sourceId" | "supplierId" | "supplierName" | "supplierSku"
-> & {
+> &
+  Required<
+    Pick<
+      Item,
+      "preferred" | "supplierLabel" | "leadTimeDays" | "packagingUnitCode"
+    >
+  >;
+type SourceApprovalRow = Omit<Source, "dropshippingApproval"> & {
   sourceVersion: number;
   supplierVersion: number;
   sourceEnabled: boolean;
@@ -47,7 +50,16 @@ type SourceApprovalRow = Pick<
   sourceCountries: string[];
   supplierCountries: string[];
 };
-type PriceRow = Parameters<typeof projectSourcePrice>[0] & { sourceId: string };
+type PriceRow = Parameters<typeof projectSourcePrice>[0] & {
+  sourceId: string;
+  editionId: string | null;
+  listCode: string | null;
+  listName: string | null;
+  listRevision: number | null;
+};
+type Unavailable = Item["unavailable"][number];
+type OrderOption = NonNullable<Item["options"]>[number];
+type ExactQuantity = { numerator: bigint; denominator: bigint };
 type Stock = {
   sourceId: string;
   quantity: Prisma.Decimal;
@@ -69,7 +81,9 @@ async function liveSources(
 ): Promise<Source[]> {
   const rows = await tx.$queryRaw<SourceApprovalRow[]>`
     SELECT source.id AS "sourceId", supplier.id AS "supplierId",
-      partner.name AS "supplierName", source."supplierSku",
+      partner.name AS "supplierName", source."supplierSku", source."supplierLabel",
+      source.preferred, source."packagingUnitCode",
+      COALESCE(source."leadTimeDays", supplier."defaultLeadTimeDays") AS "leadTimeDays",
       source.version AS "sourceVersion", supplier.version AS "supplierVersion",
       source."dropshipEnabled" AS "sourceEnabled", supplier."dropshipEnabled" AS "supplierEnabled",
       source."dropshipCountries" AS "sourceCountries", supplier."dropshipCountries" AS "supplierCountries"
@@ -92,8 +106,21 @@ async function liveSources(
       supplierSku,
       sourceVersion,
       supplierVersion,
+      supplierLabel,
+      leadTimeDays,
+      packagingUnitCode,
+      preferred,
     } = row;
-    const source = { sourceId, supplierId, supplierName, supplierSku };
+    const source = {
+      sourceId,
+      supplierId,
+      supplierName,
+      supplierSku,
+      supplierLabel,
+      leadTimeDays,
+      packagingUnitCode,
+      preferred,
+    };
     if (!dropshipCountry) return [source];
 
     // The SQL query only admits active sources and suppliers.
@@ -120,23 +147,36 @@ async function liveSources(
   });
 }
 
-function currentPrices(
-  tx: DbTx,
-  scope: Scope,
-  sources: Source[],
-  currency: string,
-  on: Date,
-) {
-  if (sources.length === 0) return [];
+/** Pick each latest started revision before filtering expiry. An expired replacement never revives older prices. */
+function currentPrices(tx: DbTx, scope: Scope, articleId: string, on: Date) {
   return tx.$queryRaw<PriceRow[]>`
-    SELECT DISTINCT ON (price."sourceId", price."unitCode") price.*
-    FROM "PurchasingSourcePrice" price
-    WHERE price."workspaceId" = ${scope.workspaceId}::uuid
-      AND price."projectId" = ${scope.projectId}::uuid
-      AND price."sourceId" = ANY(ARRAY[${Prisma.join(sources.map(({ sourceId }) => Prisma.sql`${sourceId}::uuid`))}])
-      AND price.currency = ${currency}
-      AND price."validFrom" <= ${on}::date
-    ORDER BY price."sourceId", price."unitCode", price."validFrom" DESC, price."sourceVersion" DESC
+    WITH latest AS (
+      SELECT DISTINCT ON (price."sourceId", price.currency, price."unitCode") price.*
+      FROM "PurchasingSupplierSource" source
+      JOIN "PurchasingSupplier" supplier
+        ON (supplier."workspaceId", supplier."projectId", supplier.id)
+          = (source."workspaceId", source."projectId", source."supplierId")
+      JOIN "PurchasingSourcePrice" price
+        ON (price."workspaceId", price."projectId", price."sourceId")
+          = (source."workspaceId", source."projectId", source.id)
+      WHERE source."workspaceId" = ${scope.workspaceId}::uuid
+        AND source."projectId" = ${scope.projectId}::uuid
+        AND source."articleId" = ${articleId}::uuid
+        AND source.active AND supplier.active
+        AND price."validFrom" <= ${on}::date
+      ORDER BY price."sourceId", price.currency, price."unitCode", price."validFrom" DESC, price."sourceVersion" DESC
+    )
+    SELECT latest.*, edition.id AS "editionId", edition.code AS "listCode",
+      edition.name AS "listName", edition.revision AS "listRevision"
+    FROM latest
+    LEFT JOIN "PurchasingPriceListEntry" entry
+      ON (entry."workspaceId", entry."projectId", entry."sourceId", entry."priceId")
+        = (latest."workspaceId", latest."projectId", latest."sourceId", latest.id)
+    LEFT JOIN "PurchasingPriceListEdition" edition
+      ON (edition."workspaceId", edition."projectId", edition."supplierId", edition.id)
+        = (entry."workspaceId", entry."projectId", entry."supplierId", entry."editionId")
+    WHERE latest."validUntil" IS NULL OR latest."validUntil" >= ${on}::date
+    ORDER BY latest."sourceId", latest.currency, latest."unitCode"
   `;
 }
 
@@ -171,7 +211,7 @@ async function currentStock(tx: DbTx, scope: Scope, sources: Source[]) {
 function stockView(
   row: Stock | undefined,
   baseUnitCode: string,
-  requested: bigint,
+  requested: ExactQuantity,
   now: Date,
 ): Item["stock"] {
   if (!row) return { status: "missing" };
@@ -188,8 +228,10 @@ function stockView(
   const coverage =
     row.baseUnitCode !== baseUnitCode
       ? "unknown"
-      : decimalToMicros(quantity) * BigInt(row.numerator) >=
-          requested * BigInt(row.denominator)
+      : decimalToMicros(quantity) *
+            BigInt(row.numerator) *
+            requested.denominator >=
+          requested.numerator * BigInt(row.denominator)
         ? "sufficient"
         : "insufficient";
   return { ...observation, status: "fresh", coverage };
@@ -203,17 +245,29 @@ function exactTotal(pico: bigint) {
     : digits.slice(0, -12);
 }
 
+/** Display uses six decimals, while totals and ranking retain exact pico-units. */
+function referenceUnitNet(total: bigint, referenceMicros: bigint) {
+  const quotient = total / referenceMicros;
+  const remaining = (total % referenceMicros) * 2n;
+  const increment =
+    remaining > referenceMicros ||
+    (remaining === referenceMicros && quotient % 2n === 1n);
+  return formatMicros(quotient + (increment ? 1n : 0n), 6);
+}
+
+type Quote = NonNullable<Item["quote"]>;
 type Candidate = {
-  quote: NonNullable<Item["quote"]>;
+  quote: Quote;
   total: bigint;
 };
 
 function candidate(
   row: PriceRow,
-  units: ReadonlyMap<string, PurchasePriceUnit>,
-  requested: bigint,
-): Candidate | Item["unavailable"][number] {
-  const unit = units.get(row.unitCode);
+  price: ReturnType<typeof projectSourcePrice>,
+  unit: PurchasePriceUnit | undefined,
+  requested: ExactQuantity,
+  referenceMicros: bigint,
+): Candidate | Unavailable {
   if (
     !unit ||
     unit.baseUnitCode !== row.baseUnitCode ||
@@ -221,33 +275,46 @@ function candidate(
     unit.denominator !== row.denominator
   )
     return "unit_incompatible";
-  const scaled = requested * BigInt(unit.denominator);
-  const orderUnitRatio = BigInt(unit.numerator);
-  if (scaled % orderUnitRatio !== 0n) return "quantity_unrepresentable";
-  const orderMicros = scaled / orderUnitRatio;
+  const orderNumerator = requested.numerator * BigInt(unit.denominator);
+  const orderDenominator = requested.denominator * BigInt(unit.numerator);
+  if (orderNumerator % orderDenominator !== 0n)
+    return "quantity_unrepresentable";
+  const orderMicros = orderNumerator / orderDenominator;
   const orderQuantity = formatMicros(orderMicros, 6);
   if (!purchaseQuantity.safeParse(orderQuantity).success)
     return "quantity_unrepresentable";
   try {
-    const price = resolvePriceQuantity(projectSourcePrice(row), orderQuantity);
-    const total = decimalToMicros(price.net) * orderMicros;
+    const effective = resolvePriceQuantity(price, orderQuantity);
+    const total = decimalToMicros(effective.net) * orderMicros;
+    const { editionId, listCode, listName, listRevision } = row;
+    const priceList =
+      editionId &&
+      listCode !== null &&
+      listName !== null &&
+      listRevision !== null
+        ? { editionId, code: listCode, name: listName, revision: listRevision }
+        : undefined;
     return {
       total,
       quote: {
-        priceId: price.id,
-        unitCode: price.unitCode,
+        priceId: effective.id,
+        sourceVersion: effective.sourceVersion,
+        unitCode: effective.unitCode,
         orderQuantity,
-        unitNet: price.net,
+        unitNet: effective.net,
         totalNet: exactTotal(total),
-        validFrom: price.validFrom,
-        ...(price.validUntil ? { validUntil: price.validUntil } : {}),
-        ...(price.appliedTierMinimum
-          ? { appliedTierMinimum: price.appliedTierMinimum }
-          : {}),
-        ...(price.appliedDiscountBasisPoints && price.appliedDiscountMinimum
+        referenceUnitNet: referenceUnitNet(total, referenceMicros),
+        validFrom: effective.validFrom,
+        ...(priceList && { priceList }),
+        ...(effective.validUntil && { validUntil: effective.validUntil }),
+        ...(effective.appliedTierMinimum && {
+          appliedTierMinimum: effective.appliedTierMinimum,
+        }),
+        ...(effective.appliedDiscountBasisPoints &&
+        effective.appliedDiscountMinimum
           ? {
-              appliedDiscountBasisPoints: price.appliedDiscountBasisPoints,
-              appliedDiscountMinimum: price.appliedDiscountMinimum,
+              appliedDiscountBasisPoints: effective.appliedDiscountBasisPoints,
+              appliedDiscountMinimum: effective.appliedDiscountMinimum,
             }
           : {}),
       },
@@ -265,20 +332,52 @@ function candidate(
 function lowestPrice(
   rows: PriceRow[],
   units: ReadonlyMap<string, PurchasePriceUnit>,
-  requested: bigint,
+  requested: ExactQuantity,
+  referenceMicros: bigint,
+  currency: string,
 ) {
   let best: Candidate | null = null;
-  const unavailable = new Set<Item["unavailable"][number]>();
+  const unavailable = new Set<Unavailable>();
+  const otherCurrencies = new Set<string>();
+  const options: OrderOption[] = [];
   for (const row of rows) {
-    const option = candidate(row, units, requested);
+    if (row.currency !== currency) {
+      otherCurrencies.add(row.currency);
+      continue;
+    }
+    const price = projectSourcePrice(row);
+    const option = candidate(
+      row,
+      price,
+      units.get(row.unitCode),
+      requested,
+      referenceMicros,
+    );
+    const { minOrderQuantity, orderMultiple } = price.conditions ?? {};
+    options.push({
+      unitCode: row.unitCode,
+      ...(minOrderQuantity && { minimumOrderQuantity: minOrderQuantity }),
+      ...(orderMultiple && { orderMultiple }),
+      ...(typeof option === "string" && { unavailable: option }),
+    });
     if (typeof option === "string") unavailable.add(option);
     else if (!best || option.total < best.total) best = option;
   }
-  if (rows.length === 0) unavailable.add("no_current_price");
-  return { best, unavailable: best ? [] : [...unavailable] };
+  if (options.length === 0)
+    unavailable.add(
+      otherCurrencies.size > 0 ? "currency_incompatible" : "no_current_price",
+    );
+  return {
+    best,
+    unavailable: best ? [] : [...unavailable],
+    options,
+    otherCurrencies: [...otherCurrencies],
+  };
 }
 
-export async function compareArticlePrices(
+type ComparisonInput = Omit<PriceComparisonQuery, "page" | "pageSize">;
+
+async function rankArticlePrices(
   tx: DbTx,
   scope: Scope,
   articleId: string,
@@ -286,15 +385,21 @@ export async function compareArticlePrices(
     currency,
     quantity,
     asOf,
-    page,
-    pageSize,
+    referenceUnitCode,
     dropshipCountry,
-  }: PriceComparisonQuery,
-): Promise<PriceComparisonView> {
+  }: ComparisonInput,
+) {
   const units = await purchasingPriceUnits(tx, scope, articleId);
   knownCurrency(currency);
   const baseUnitCode = units[0]!.baseUnitCode;
   const unitsByCode = new Map(units.map((unit) => [unit.unitCode, unit]));
+  const referenceUnit = unitsByCode.get(referenceUnitCode ?? baseUnitCode);
+  if (!referenceUnit) throw new DomainError("INVENTORY_UNIT_INCOMPATIBLE", 409);
+  const referenceMicros = decimalToMicros(quantity);
+  const requested = {
+    numerator: referenceMicros * BigInt(referenceUnit.numerator),
+    denominator: BigInt(referenceUnit.denominator),
+  };
   if (dropshipCountry) {
     const assessment = await assessProductOperation(tx, scope, {
       action: "order",
@@ -306,17 +411,15 @@ export async function compareArticlePrices(
       throw new DomainError("DROPSHIPPING_DESTINATION_BLOCKED", 409);
   }
   const sources = await liveSources(tx, scope, articleId, dropshipCountry);
-  const on = utcDay(asOf);
-  const priceRows = await currentPrices(tx, scope, sources, currency, on);
+  const priceRows = sources.length
+    ? await currentPrices(tx, scope, articleId, utcDay(asOf))
+    : [];
   const pricesBySource = new Map<string, PriceRow[]>();
   for (const row of priceRows) {
-    // A replacement may expire, but it never reactivates an older revision.
-    if (row.validUntil && row.validUntil < on) continue;
     const rows = pricesBySource.get(row.sourceId) ?? [];
     rows.push(row);
     pricesBySource.set(row.sourceId, rows);
   }
-  const requested = decimalToMicros(quantity);
   const ranked = sources
     .map((source) => ({
       ...source,
@@ -324,6 +427,8 @@ export async function compareArticlePrices(
         pricesBySource.get(source.sourceId) ?? [],
         unitsByCode,
         requested,
+        referenceMicros,
+        currency,
       ),
     }))
     .sort((left, right) => {
@@ -332,11 +437,71 @@ export async function compareArticlePrices(
       if (Boolean(left.best) !== Boolean(right.best)) return left.best ? -1 : 1;
       return left.sourceId.localeCompare(right.sourceId);
     });
+  return {
+    ranked,
+    baseUnitCode,
+    requested,
+    referenceUnitCode: referenceUnit.unitCode,
+    units,
+  };
+}
+
+/** Current catalog costs for authorized Purchasing readers. No stock or document writes. */
+export async function currentComparableCosts(
+  tx: DbTx,
+  scope: Scope,
+  articleId: string,
+  input: Omit<ComparisonInput, "dropshipCountry">,
+) {
+  const { ranked, referenceUnitCode } = await rankArticlePrices(
+    tx,
+    scope,
+    articleId,
+    input,
+  );
+  const preferred = ranked.find((source) => source.preferred);
+  const cheapest = ranked[0]?.best ? ranked[0] : undefined;
+  return {
+    referenceUnitCode,
+    preferred: preferred
+      ? {
+          sourceId: preferred.sourceId,
+          supplierId: preferred.supplierId,
+          supplierName: preferred.supplierName,
+          quote: preferred.best?.quote ?? null,
+          unavailable: preferred.unavailable,
+        }
+      : null,
+    cheapest: cheapest?.best
+      ? {
+          sourceId: cheapest.sourceId,
+          supplierId: cheapest.supplierId,
+          supplierName: cheapest.supplierName,
+          quote: cheapest.best.quote,
+        }
+      : null,
+  };
+}
+
+export async function compareArticlePrices(
+  tx: DbTx,
+  scope: Scope,
+  articleId: string,
+  { page, pageSize, ...input }: PriceComparisonQuery,
+): Promise<PriceComparisonView> {
+  const { currency, quantity, asOf, dropshipCountry } = input;
+  const { ranked, baseUnitCode, requested, referenceUnitCode, units } =
+    await rankArticlePrices(tx, scope, articleId, input);
   const window = ranked.slice((page - 1) * pageSize, page * pageSize);
   const stock = await currentStock(tx, scope, window);
   const now = new Date();
   return {
     baseUnitCode,
+    referenceUnitCode,
+    referenceUnits: units,
+    preferredSourceId:
+      ranked.find((source) => source.preferred)?.sourceId ?? null,
+    cheapestSourceId: ranked[0]?.best ? ranked[0].sourceId : null,
     currency,
     quantity,
     asOf,
@@ -345,8 +510,14 @@ export async function compareArticlePrices(
     page,
     pageSize,
     total: ranked.length,
-    items: window.map(({ best, ...row }) => ({
+    items: window.map(({ best, unavailable, ...row }) => ({
       ...row,
+      // Preserve the established reason enum for clients using implicit base units.
+      unavailable: input.referenceUnitCode
+        ? unavailable
+        : unavailable.map((reason) =>
+            reason === "currency_incompatible" ? "no_current_price" : reason,
+          ),
       quote: best?.quote ?? null,
       stock: stockView(stock.get(row.sourceId), baseUnitCode, requested, now),
     })),

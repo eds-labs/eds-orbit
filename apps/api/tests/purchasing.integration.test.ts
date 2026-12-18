@@ -23,6 +23,7 @@ import type {
 import type { PartnerProfileChoice } from "../../../packages/schemas/src/partner-profile-picker.ts";
 import type { PartnerLegacyResult } from "../../../packages/schemas/src/partner-numbering.ts";
 import type { PriceComparisonView } from "../../../packages/schemas/src/purchasing-comparison.ts";
+import type { PriceListEdition } from "../../../packages/schemas/src/purchasing-price-lists.ts";
 import type {
   SupplierImportApplication,
   SupplierImportBatch,
@@ -1755,6 +1756,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             sourceId: dollars.source.id,
             quote: null,
             unavailable: ["no_current_price"],
+            otherCurrencies: ["USD"],
             stock: { status: "missing" },
           },
         ],
@@ -1833,6 +1835,305 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       } finally {
         await success(request("PUT", "/modules/inventory", { enabled: true }));
       }
+    });
+
+    it("compares PR02 supplier tiers and reference units independently of source preference", async () => {
+      const article = await scoped(workspaceId, projectId, async (tx) => {
+        const context = { workspaceId, projectId };
+        const row = await tx.inventoryArticle.create({
+          data: {
+            ...context,
+            id: randomUUID(),
+            sku: "PR02-COMPARE",
+            name: "Synthetic PR02 comparison article",
+            unit: "piece",
+            lifecycle: "active",
+          },
+        });
+        await tx.inventoryUnit.create({
+          data: {
+            ...context,
+            code: "pr02-ten-carton",
+            label: "Synthetic ten-piece carton",
+            dimension: "package",
+          },
+        });
+        await tx.inventoryArticleUnit.create({
+          data: {
+            ...context,
+            articleId: row.id,
+            unitCode: "pr02-ten-carton",
+            roles: ["purchase"],
+            numerator: "10",
+            denominator: "1",
+          },
+        });
+        await tx.inventoryUnit.create({
+          data: {
+            ...context,
+            code: "pr02-third-piece",
+            label: "Synthetic third of a piece",
+            dimension: "count",
+            factorNumerator: "1",
+            factorDenominator: "3",
+          },
+        });
+        await tx.inventoryArticleUnit.create({
+          data: {
+            ...context,
+            articleId: row.id,
+            unitCode: "pr02-third-piece",
+            roles: ["purchase"],
+            numerator: "1",
+            denominator: "3",
+          },
+        });
+        return row;
+      });
+      async function register(label: string, leadTimeDays: number) {
+        const supplier = await success<Supplier>(
+          purchasing("POST", "/suppliers", {
+            partnerId: (await partner(`Synthetic PR02 ${label}`)).id,
+            defaultLeadTimeDays: leadTimeDays,
+          }),
+        );
+        const base = `/suppliers/${supplier.id}`;
+        const source = await success<SupplierSource>(
+          purchasing("POST", `${base}/sources`, {
+            articleId: article.id,
+            supplierSku: `PR02-${label}`,
+            supplierLabel: `Synthetic ${label} catalog label`,
+            ...(label === "A" && {
+              leadTimeDays: 2,
+              packagingUnitCode: "pr02-ten-carton",
+            }),
+          }),
+        );
+        const path = `${base}/sources/${source.id}`;
+        return { source, path, base };
+      }
+      const a = await register("A", 8);
+      const b = await register("B", 5);
+      const c = await register("C", 1);
+      const d = await register("CHF", 1);
+      const firstA = await success<SourcePrice>(
+        purchasing("POST", `${a.path}/prices`, {
+          version: a.source.version,
+          unitCode: "piece",
+          currency: "EUR",
+          net: "38.50",
+          validFrom: "2026-03-01",
+          conditions: { minOrderQuantity: "10", orderMultiple: "10" },
+        }),
+      );
+      const preferred = await success<SupplierSource>(
+        purchasing("PATCH", a.path, {
+          version: firstA.sourceVersion,
+          preference: { preferred: true, expectedPreferredId: null },
+        }),
+      );
+      const edition = await success<PriceListEdition>(
+        purchasing("POST", `${b.base}/price-lists`, {
+          requestId: randomUUID(),
+          code: "PR02-TERMS",
+          name: "Synthetic volume terms",
+          expectedRevision: null,
+          currency: "EUR",
+          validFrom: "2026-03-01",
+          entries: [
+            {
+              sourceId: b.source.id,
+              expectedSourceVersion: b.source.version,
+              unitCode: "piece",
+              net: "45",
+              conditions: {
+                minOrderQuantity: "50",
+                tiers: [{ minQuantity: "50", net: "36.80" }],
+              },
+            },
+          ],
+        }),
+      );
+      for (const [option, currency, net] of [
+        [c, "EUR", "41"],
+        [d, "CHF", "27"],
+      ] as const) {
+        await success<SourcePrice>(
+          purchasing("POST", `${option.path}/prices`, {
+            version: option.source.version,
+            unitCode: "piece",
+            currency,
+            net,
+            validFrom: "2026-03-01",
+          }),
+        );
+      }
+      const carton = await success<SourcePrice>(
+        purchasing("POST", `${a.path}/prices`, {
+          version: preferred.version,
+          unitCode: "pr02-ten-carton",
+          currency: "EUR",
+          net: "380",
+          validFrom: "2026-04-01",
+          validUntil: "2026-04-30",
+          conditions: { minOrderQuantity: "1", orderMultiple: "1" },
+        }),
+      );
+      const path = (quantity: string, asOf = "2026-03-15", extra = "") =>
+        `/articles/${article.id}/price-comparison?quantity=${quantity}&asOf=${asOf}&currency=EUR${extra}`;
+      const compare = (quantity: string, asOf?: string, extra?: string) =>
+        success<PriceComparisonView>(
+          purchasing("GET", path(quantity, asOf, extra)),
+        );
+      const twenty = await compare("20", undefined, "&referenceUnitCode=piece");
+      expect(twenty).toMatchObject({
+        baseUnitCode: "piece",
+        referenceUnitCode: "piece",
+        cheapestSourceId: a.source.id,
+        preferredSourceId: a.source.id,
+      });
+      expect(
+        twenty.items
+          .filter(({ quote }) => quote)
+          .map(({ sourceId }) => sourceId),
+      ).toEqual([a.source.id, c.source.id]);
+      expect(twenty.items[0]).toMatchObject({
+        preferred: true,
+        supplierLabel: "Synthetic A catalog label",
+        leadTimeDays: 2,
+        packagingUnitCode: "pr02-ten-carton",
+        quote: {
+          priceId: firstA.id,
+          referenceUnitNet: "38.500000",
+          totalNet: "770",
+        },
+        options: [
+          { minimumOrderQuantity: "10.000000", orderMultiple: "10.000000" },
+        ],
+      });
+      expect(
+        twenty.items.find(({ sourceId }) => sourceId === b.source.id),
+      ).toMatchObject({
+        leadTimeDays: 5,
+        quote: null,
+        unavailable: ["minimum_order_quantity"],
+        options: [
+          {
+            minimumOrderQuantity: "50.000000",
+            unavailable: "minimum_order_quantity",
+          },
+        ],
+      });
+      expect(
+        twenty.items.find(({ sourceId }) => sourceId === d.source.id),
+      ).toMatchObject({
+        quote: null,
+        unavailable: ["currency_incompatible"],
+        otherCurrencies: ["CHF"],
+      });
+      expect(
+        (await compare("49.999999")).items.find(
+          ({ sourceId }) => sourceId === b.source.id,
+        )?.quote,
+      ).toBeNull();
+      const fifty = await compare("50", undefined, "&pageSize=1");
+      expect(fifty).toMatchObject({
+        cheapestSourceId: b.source.id,
+        preferredSourceId: a.source.id,
+        items: [
+          {
+            sourceId: b.source.id,
+            preferred: false,
+            quote: {
+              referenceUnitNet: "36.800000",
+              totalNet: "1840",
+              sourceVersion: edition.entries[0]!.price.sourceVersion,
+              appliedTierMinimum: "50.000000",
+              priceList: {
+                editionId: edition.id,
+                code: edition.code,
+                name: edition.name,
+                revision: 1,
+              },
+            },
+          },
+        ],
+      });
+      expect(await compare("10", "2026-04-01", "&pageSize=1")).toMatchObject({
+        referenceUnitCode: "piece",
+        items: [
+          {
+            sourceId: a.source.id,
+            quote: {
+              priceId: carton.id,
+              unitCode: "pr02-ten-carton",
+              orderQuantity: "1.000000",
+              referenceUnitNet: "38.000000",
+              totalNet: "380",
+            },
+          },
+        ],
+      });
+      expect(
+        await compare(
+          "2",
+          "2026-04-30",
+          "&referenceUnitCode=pr02-ten-carton&pageSize=1",
+        ),
+      ).toMatchObject({
+        referenceUnitCode: "pr02-ten-carton",
+        items: [
+          {
+            quote: {
+              priceId: carton.id,
+              orderQuantity: "2.000000",
+              referenceUnitNet: "380.000000",
+              totalNet: "760",
+            },
+          },
+        ],
+      });
+      expect(
+        await compare(
+          "2",
+          "2026-05-01",
+          "&referenceUnitCode=pr02-ten-carton&pageSize=1",
+        ),
+      ).toMatchObject({
+        items: [{ quote: { priceId: firstA.id, totalNet: "770" } }],
+      });
+      const fractional = await compare(
+        "1",
+        "2026-04-15",
+        "&referenceUnitCode=pr02-third-piece",
+      );
+      expect(fractional.cheapestSourceId).toBeNull();
+      expect(
+        fractional.items.find(({ sourceId }) => sourceId === c.source.id),
+      ).toMatchObject({
+        quote: null,
+        unavailable: ["quantity_unrepresentable"],
+      });
+      await failure(
+        purchasing("GET", path("1", undefined, "&referenceUnitCode=unknown")),
+        409,
+        "INVENTORY_UNIT_INCOMPATIBLE",
+      );
+      await success(
+        purchasing("PATCH", b.path, {
+          version: edition.entries[0]!.price.sourceVersion,
+          active: false,
+        }),
+      );
+      expect((await compare("50")).cheapestSourceId).toBe(a.source.id);
+      expect(
+        (await compare("50")).items.some(
+          ({ sourceId }) => sourceId === b.source.id,
+        ),
+      ).toBe(false);
+      expect(
+        await success(purchasing("GET", `${b.base}/price-lists/${edition.id}`)),
+      ).toMatchObject({ id: edition.id, revision: 1 });
     });
 
     it("appends exact, independently scoped purchase prices with deterministic effective revisions", async () => {

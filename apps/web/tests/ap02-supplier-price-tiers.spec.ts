@@ -65,6 +65,9 @@ test("appends and reopens exact supplier price and discount tiers and order cond
   });
   await dialog.getByLabel("Net price", { exact: true }).fill("10");
   await dialog
+    .getByLabel("Revision reason", { exact: true })
+    .fill("Update contracted supplier tiers");
+  await dialog
     .getByRole("combobox", { name: "Currency", exact: true })
     .selectOption("EUR");
   await dialog
@@ -169,8 +172,11 @@ test("appends and reopens exact supplier price and discount tiers and order cond
     await historyTiers.scrollIntoViewIfNeeded();
     await expect(historyTiers).toBeInViewport();
     expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBe(width);
+      await page.evaluate(() => {
+        const { scrollWidth, clientWidth } = document.documentElement;
+        return scrollWidth <= clientWidth;
+      }),
+    ).toBe(true);
     if (width === 1440 || width === 390)
       await page.screenshot({
         path: testInfo.outputPath(`purchasing-price-tiers-${width}.png`),

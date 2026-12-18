@@ -1,6 +1,6 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { z } from "zod";
-import type { DbTx } from "../../../../../packages/db/src/index.ts";
+import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import {
   convert,
   decimalToMicros,
@@ -189,24 +189,95 @@ export async function priceOptions(
   };
 }
 
+type HistoryItem = z.output<typeof schemas.sourcePriceHistoryItem>;
+type HistoryRow = Parameters<typeof projectSourcePrice>[0] & {
+  status: HistoryItem["status"] | null;
+  publicationReason: string | null;
+  total: number;
+};
+
 export async function priceHistory(
   tx: DbTx,
   scope: Scope,
   supplierId: string,
   sourceId: string,
-  { page, pageSize }: z.output<typeof schemas.sourceQuery>,
+  { page, pageSize, asOf, currency, unitCode, status }: z.output<typeof schemas.sourcePriceHistoryQuery>,
 ) {
   const current = await sourceReference(tx, scope, supplierId, sourceId);
-  const where = { ...scopeWhere(scope), sourceId };
-  const rows = await tx.purchasingSourcePrice.findMany({
-    where,
-    orderBy: [{ validFrom: "desc" }, { sourceVersion: "desc" }],
-    skip: (page - 1) * pageSize,
-    take: pageSize,
-  });
+  if (currency) knownCurrency(currency);
+  const on = asOf ? date(asOf) : null;
+  const rows = await tx.$queryRaw<(HistoryRow | { id: null; total: number })[]>`
+    WITH ranked AS (
+      SELECT price.*, supplier.active AND ${current.active} AS "sourceActive",
+        row_number() OVER (
+          PARTITION BY price.currency, price."unitCode"
+          ORDER BY (price."validFrom" <= ${on}::date) DESC,
+            price."validFrom" DESC, price."sourceVersion" DESC
+        ) AS rank
+      FROM "PurchasingSourcePrice" price
+      JOIN "PurchasingSupplier" supplier
+        ON (supplier."workspaceId", supplier."projectId", supplier.id)
+          = (price."workspaceId", price."projectId", ${supplierId}::uuid)
+      WHERE price."workspaceId" = ${scope.workspaceId}::uuid
+        AND price."projectId" = ${scope.projectId}::uuid
+        AND price."sourceId" = ${sourceId}::uuid
+        ${currency ? Prisma.sql`AND price.currency = ${currency}` : Prisma.empty}
+        ${unitCode ? Prisma.sql`AND price."unitCode" = ${unitCode}` : Prisma.empty}
+    ), classified AS (
+      SELECT ranked.*,
+        CASE
+          WHEN ${on}::date IS NULL THEN NULL
+          WHEN "validFrom" > ${on}::date THEN 'future'
+          WHEN NOT "sourceActive" OR rank <> 1 OR "validUntil" < ${on}::date THEN 'historical'
+          ELSE 'current'
+        END AS status
+      FROM ranked
+    ), matching AS (
+      SELECT * FROM classified ${status ? Prisma.sql`WHERE status = ${status}` : Prisma.empty}
+    )
+    SELECT result.*, tally.total
+    FROM (SELECT count(*)::int AS total FROM matching) AS tally
+    LEFT JOIN LATERAL (
+      SELECT * FROM matching
+      ORDER BY "validFrom" DESC, "sourceVersion" DESC
+      LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}
+    ) AS result ON true
+    ORDER BY result."validFrom" DESC, result."sourceVersion" DESC
+  `;
+  const prices = rows.filter((row): row is HistoryRow => row.id !== null);
+  const ids = prices.map(({ id }) => id);
+  const [actors, editions] = asOf && ids.length ? await Promise.all([
+    tx.auditEvent.findMany({
+      where: {
+        ...scopeWhere(scope),
+        action: "purchasing.source.price_appended",
+        resourceId: { in: ids },
+      },
+      select: { resourceId: true, actorId: true },
+    }),
+    tx.$queryRaw<(NonNullable<HistoryItem["priceList"]> & { priceId: string })[]>`
+      SELECT entry."priceId", edition.id, edition.code, edition.name, edition.revision
+      FROM "PurchasingPriceListEntry" entry
+      JOIN "PurchasingPriceListEdition" edition
+        ON (edition."workspaceId", edition."projectId", edition."supplierId", edition.id)
+          = (entry."workspaceId", entry."projectId", entry."supplierId", entry."editionId")
+      WHERE entry."workspaceId" = ${scope.workspaceId}::uuid
+        AND entry."projectId" = ${scope.projectId}::uuid
+        AND entry."supplierId" = ${supplierId}::uuid
+        AND entry."priceId" IN (${Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`))})
+    `,
+  ]) : [[], []];
+  const actorByPrice = new Map(actors.map(({ resourceId, actorId }) => [resourceId, actorId]));
+  const editionByPrice = new Map(editions.map(({ priceId, ...edition }) => [priceId, edition]));
   return {
-    items: rows.map(projectSourcePrice),
-    total: await tx.purchasingSourcePrice.count({ where }),
+    items: prices.map((row): HistoryItem => ({
+      ...projectSourcePrice(row),
+      ...(row.status && { status: row.status }),
+      ...(asOf && row.publicationReason && { reason: row.publicationReason }),
+      actorId: actorByPrice.get(row.id),
+      priceList: editionByPrice.get(row.id),
+    })),
+    total: rows[0]?.total ?? 0,
     page,
     pageSize,
     sourceVersion: current.version,
@@ -240,9 +311,18 @@ async function latestStartedPrice(
   supplierId: string,
   sourceId: string,
   { currency, unitCode, asOf }: z.output<typeof schemas.effectivePriceQuery>,
+  requireActive = false,
 ) {
-  await sourceReference(tx, scope, supplierId, sourceId);
+  const source = await sourceReference(tx, scope, supplierId, sourceId);
   knownCurrency(currency);
+  if (requireActive) {
+    if (!source.active) return null;
+    const supplier = await tx.purchasingSupplier.findFirst({
+      where: { ...scopeWhere(scope), id: supplierId },
+      select: { active: true },
+    });
+    if (!supplier?.active) return null;
+  }
   const row = await tx.purchasingSourcePrice.findFirst({
     where: {
       ...scopeWhere(scope),
@@ -269,6 +349,7 @@ export async function effectivePrice(
     supplierId,
     sourceId,
     input,
+    true,
   );
   if (price?.validUntil && price.validUntil < input.asOf)
     return { price: null };
@@ -308,6 +389,31 @@ export async function appendPrice(
   input: z.output<typeof schemas.createSourcePrice>,
 ) {
   const current = await sourceReference(tx, scope, supplierId, sourceId);
+  const conditions = input.conditions && normalizedConditions(input.conditions);
+  const publicationRequestHash = input.requestId && createHash("sha256")
+    .update(JSON.stringify({
+      actor: scope.userId,
+      supplierId,
+      sourceId,
+      version: input.version,
+      currency: input.currency,
+      unitCode: input.unitCode,
+      net: normalizedDecimal(input.net),
+      validFrom: input.validFrom,
+      validUntil: input.validUntil,
+      conditions,
+      reason: input.reason,
+    })).digest("hex");
+  if (input.requestId) {
+    const existing = await tx.purchasingSourcePrice.findFirst({
+      where: { ...scopeWhere(scope), publicationRequestId: input.requestId },
+    });
+    if (existing) {
+      if (existing.publicationRequestHash !== publicationRequestHash)
+        throw new DomainError("PRICE_PUBLICATION_REQUEST_CONFLICT", 409);
+      return projectSourcePrice(existing);
+    }
+  }
   if (current.version !== input.version)
     throw new DomainError("VERSION_CONFLICT", 409);
   if (!current.active) throw new DomainError("SUPPLIER_SOURCE_INACTIVE", 409);
@@ -341,9 +447,9 @@ export async function appendPrice(
       netMicros: decimalToMicros(input.net),
       validFrom: date(input.validFrom),
       ...(input.validUntil && { validUntil: date(input.validUntil) }),
-      ...(input.conditions && {
-        conditions: normalizedConditions(input.conditions),
-      }),
+      ...(conditions && { conditions }),
+      ...(input.requestId && { publicationRequestId: input.requestId, publicationRequestHash }),
+      ...(input.reason && { publicationReason: input.reason }),
     },
   });
   await audit(tx, scope, "purchasing.source.price_appended", row.id, {

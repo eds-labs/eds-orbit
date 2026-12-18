@@ -29,7 +29,7 @@ const ADVANCE_TABLES = ["SalesAdvanceRequest", "FinanceAdvanceReceipt", "Finance
 const SALES_PROCESS_TABLES = ["SalesProcessProfileRevision", "SalesOrderProcessAssignment", "SalesDiscountApprovalRule"];
 const SALES_FOLLOWUP_TABLE = "SalesDeliveryFollowup";
 const OPERATIONS_TABLES = [...REPRESENTATIVES_TABLES, ...ADVANCE_TABLES, ...SALES_PROCESS_TABLES, SALES_FOLLOWUP_TABLE, "FinanceRefundIntent","FinanceRefundEvent","LogisticsReturnReplacement","LogisticsReturnDisposition","LogisticsReturnDispositionLine","LogisticsReturnLine","LogisticsReturnReceipt","LogisticsReturnReceiptLine","SalesInvoiceCorrection","SalesInvoiceAllocation","SalesInvoiceDraft","SalesInvoiceSourceFinding","SalesImmediateSale","SalesServiceProof","SalesDeliverySource","SalesOrderRevision","SalesOrderConfirmation","FinanceDocumentHandoff","FinanceShipment","FinanceTrackingEvent","FinanceReturnCase","CustomerPortalMember","CustomerPortalGrant","FinancePaymentNotice","FinanceIssuerRelease", "FinanceSaleOffer", "FinanceStockItem", "FinanceSaleOrder", "FinanceSaleLine", "FinanceStockMovement", "FinanceDelivery", "FinanceIssuedInvoice", "FinanceContract", "FinanceContractRevision", "FinanceSubscription", "FinanceLicenseSeat", "FinanceSubscriptionPeriod", "WorkHrGrant", "WorkEmployee", "WorkAttendance", "WorkTimeCorrection", "WorkAbsence", "WorkEquipment", "WorkEquipmentEvent", "WorkInstructionRevision", "WorkQualityCheck", "WorkQualityMeasure"];
-// AP02 records are populated by their contract-specific HTTP fixtures.
+// Purchasing and AP02 records are populated by their contract-specific HTTP fixtures.
 const AP02_TABLES = [
   "CrmPartnerNote", "CrmPartnerTaxIdentifiers",
   "FinancePaymentCondition", "FinancePartyNumber", "FinancePartyNumberCounter",
@@ -38,6 +38,7 @@ const AP02_TABLES = [
   "PurchasingSupplier", "PurchasingSupplierGroup", "PurchasingSupplierNumber", "PurchasingDeliveryTerm",
   "PurchasingSupplierSource", "PurchasingSourcePrice",
   "PurchasingPriceListEdition", "PurchasingPriceListEntry",
+  "PurchasingManualCostRevision",
   "PurchasingOrderDraft", "PurchasingOrderDraftLine",
   "PurchasingOrderNumber", "PurchasingOrder", "PurchasingOrderLine",
   "PurchasingReceipt", "PurchasingReceiptLine",
@@ -2977,6 +2978,7 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       PurchasingSourcePrice: [],
       PurchasingPriceListEdition: [],
       PurchasingPriceListEntry: [],
+      PurchasingManualCostRevision: [],
       LogisticsDirectFulfillment: ["cancelHash", "deliveryId", "dispatchHash", "quote", "releaseHash", "shipmentId", "state", "version"],
       PurchasingOrderDraft: [],
       PurchasingOrderDraftLine: [],

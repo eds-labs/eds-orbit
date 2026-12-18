@@ -336,7 +336,28 @@ export const sourcePrice = purchasePriceUnit.extend({
   appliedDiscountMinimum: purchaseQuantity.optional(),
   createdAt: z.iso.datetime(),
 });
-export const sourcePricePage = directoryPage(sourcePrice).extend({
+export const sourcePriceStatus = z.enum(["current", "historical", "future"]);
+export const sourcePriceHistoryQuery = sourceQuery.extend({
+  currency: currencyCode.optional(),
+  unitCode: unitCode.optional(),
+  asOf: priceDate.optional(),
+  status: sourcePriceStatus.optional(),
+}).refine(({ status, asOf }) => !status || Boolean(asOf), {
+  path: ["asOf"],
+  message: "A reference date is required when filtering by status",
+});
+export const sourcePriceHistoryItem = sourcePrice.extend({
+  status: sourcePriceStatus.optional(),
+  priceList: z.strictObject({
+    id: uuid,
+    code: z.string(),
+    name: z.string(),
+    revision: version,
+  }).optional(),
+  actorId: z.string().optional(),
+  reason: z.string().optional(),
+});
+export const sourcePricePage = directoryPage(sourcePriceHistoryItem).extend({
   sourceVersion: version,
 });
 export const effectiveSourcePrice = z.strictObject({
@@ -357,6 +378,8 @@ export const createSourcePrice = z
     validFrom: priceDate,
     validUntil: priceDate.optional(),
     conditions: sourcePriceConditions.optional(),
+    requestId: uuid.toLowerCase().optional(),
+    reason: text(300).refine((value) => !/\p{Cc}/u.test(value)).optional(),
   })
   .refine(
     ({ validFrom, validUntil }) =>
@@ -365,6 +388,10 @@ export const createSourcePrice = z
       path: ["validUntil"],
       message: "The end date must follow or equal the start date",
     },
-  );
+  )
+  .refine(({ requestId, reason }) => !requestId || Boolean(reason), {
+    path: ["reason"],
+    message: "A reason is required for a replayable publication",
+  });
 export type SourcePrice = z.output<typeof sourcePrice>;
 export type PurchasePriceUnit = z.output<typeof purchasePriceUnit>;

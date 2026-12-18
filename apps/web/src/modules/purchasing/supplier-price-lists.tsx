@@ -127,12 +127,20 @@ export function SupplierPriceLists({
   const scope = `${base}/suppliers/${supplierId}`;
   const path = `${scope}/price-lists`;
   const [page, setPage] = useState(1);
+  const [codeFilter, setCodeFilter] = useState("");
+  const [appliedCodeFilter, setAppliedCodeFilter] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editor, setEditor] = useState<{
     previous: PriceListEdition | null;
   } | null>(null);
   const editions = useScopedResource<PriceListEditionPage>(
-    visible ? `${path}?page=${page}&pageSize=${editionPageSize}` : null,
+    visible
+      ? `${path}?${new URLSearchParams({
+          page: String(page),
+          pageSize: String(editionPageSize),
+          ...(appliedCodeFilter && { code: appliedCodeFilter }),
+        })}`
+      : null,
   );
   const detail = useScopedResource<PriceListEdition>(
     visible && selectedId ? `${path}/${selectedId}` : null,
@@ -152,6 +160,30 @@ export function SupplierPriceLists({
           </Button>
         </div>
       )}
+      <form
+        className={styles.actions}
+        onSubmit={(event) => {
+          event.preventDefault();
+          setPage(1);
+          setSelectedId(null);
+          setAppliedCodeFilter(codeFilter.trim().toUpperCase());
+        }}
+      >
+        <label className={styles.field}>
+          <span className="field-label">
+            {L("Preislistencode filtern", "Filter by price list code")}
+          </span>
+          <Input
+            value={codeFilter}
+            maxLength={32}
+            pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,31}"
+            onChange={(event) => setCodeFilter(event.target.value)}
+          />
+        </label>
+        <Button type="submit" variant="outline">
+          {L("Preislisten filtern", "Filter price lists")}
+        </Button>
+      </form>
       {editions.error && (
         <Alert kind="error">{editionError(editions.error, locale)}</Alert>
       )}
@@ -206,6 +238,7 @@ export function SupplierPriceLists({
                   <li className={styles.sourceRow} key={row.id}>
                     <span>
                       {row.code} · {row.name} · {row.currency}
+                      {` · ${row.validFrom}${row.validUntil ? ` – ${row.validUntil}` : ""}`}
                     </span>
                     <Button
                       type="button"

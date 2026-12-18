@@ -810,6 +810,7 @@ function Workspace() {
             base={base}
             supplier={record}
             canWrite={canWrite && (!configurable || full)}
+            canReadPrices={canReadPurchasingDetails || (!access && canWrite)}
             studioEnabled={configurable}
           />
         );
