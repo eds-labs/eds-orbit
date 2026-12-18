@@ -1,3 +1,12 @@
+## AP08-UX.18 compact Sales draft workspaces (local)
+
+Full standard Order and Offer drafts put the heading, common conditions,
+save actions, positions and one calculated summary in the same workspace.
+Extended conditions preserve the grid position and keyboard focus. Published
+Studio layouts and Quick retain their own placements. The [local acceptance
+record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.18.md) includes
+matched 20- and 50-position measurements and real draft and lifecycle checks.
+
 ## AP08-UX.17 Orders filters and workspace context (local)
 
 Orders groups search, status and work-group filters above the native table at

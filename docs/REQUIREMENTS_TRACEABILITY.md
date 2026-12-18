@@ -1,5 +1,15 @@
 # Requirements traceability
 
+## AP08-UX.18 compact Sales draft workspaces (local)
+
+| Requirement | Implementation and verification |
+| --- | --- |
+| UX-006 and UX-007 | The standard full Order and Offer editors expose the common controls, save actions and one calculated summary above the positions. Matched 20- and 50-line fixtures verify the desktop space gain, phone editing and keyboard return from extended conditions. |
+| UX-015, SAL-002 and SAL-003 | Dirty guards, version conflicts, scoped customer defaults and existing native release and reservation remain covered. Compatible Studio publications and Quick editors retain their registered placements and actions. |
+
+See the [acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.18.md)
+and [Studio coverage](erp/requirements/orbit-erp-ap08-ux/studio-ap08-ux.18-coverage.json).
+
 ## AP08-UX.17 Orders filters and workspace context (local)
 
 | Requirement | Implementation and verification |
