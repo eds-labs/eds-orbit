@@ -159,13 +159,16 @@ test("publishes an exact formula revision and retains the price of an existing o
       name: "Pricing release",
       exact: true,
     });
-    await modal
-      .getByLabel("Release reason", { exact: true })
-      .fill("Verified supplier-independent partner conditions");
+    const reason = modal.getByLabel("Release reason", { exact: true });
+    const validate = modal.getByRole("button", {
+      name: "Validate selection",
+      exact: true,
+    });
+    await reason.fill("Verified supplier-independent partner conditions");
+    await reason.press("Tab");
+    await expect(validate).toBeFocused();
     const prepared = waitForPost(page, `${publication}/preview`);
-    await modal
-      .getByRole("button", { name: "Validate selection", exact: true })
-      .click();
+    await validate.press("Enter");
     await body(await prepared);
     await expect(
       modal.getByRole("button", {
