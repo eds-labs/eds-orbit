@@ -81,7 +81,7 @@ tested configurations.
 | Licensed workspace without Designer | 2 | Native Orders and the complete draft save, search, reload and reopen flow. |
 | Separate service sale fixture with Studio | 2 | Genuine one-time booking, lost response recovery, official reference and published/profiled/restore compatibility. |
 
-The [local gallery](../../../../../.runtime/ap08-ux19/index.html) contains
+The gallery in the acceptance worktree at `.runtime/ap08-ux19/index.html` contains
 34 matched before-and-after pairs made from the same upgraded record and
 UUID. The Orders list and full editor were captured at 1366 × 768,
 1440 × 900, 1920 × 1080 and 390 × 844 in light and dark. Quick was captured
