@@ -358,6 +358,7 @@ async function searchConsoleFacts(
   site: OutcomeSite,
   period: AnalyticsPeriod,
   proof: KeywordVisibilityProof | null,
+  searchTotals: "complete" | "observed",
 ) {
   const target = await verifiedSeoProperty(tx, scope, site.id, proof);
   const base: GscFact = {
@@ -414,10 +415,12 @@ async function searchConsoleFacts(
 
   const dates = coverage(period, new Set(daily.map(({ day }) => day)));
   const complete = !dates.missingDays.length;
-  const clicks = complete
+  const hasTotals =
+    complete || (searchTotals === "observed" && daily.length > 0);
+  const clicks = hasTotals
     ? daily.reduce((total, row) => total + row.clicks, 0)
     : null;
-  const impressions = complete
+  const impressions = hasTotals
     ? daily.reduce((total, row) => total + row.impressions, 0)
     : null;
   const parsed = snapshotPageRows.safeParse(page?.value);
@@ -627,6 +630,7 @@ export async function readSeoOutcomeAnalytics(
   raw: SeoOutcomeQuery,
   proof: KeywordVisibilityProof | null,
   now = new Date(),
+  searchTotals: "complete" | "observed" = "complete",
 ): Promise<SeoOutcomeAnalytics> {
   const input = seoOutcomeQuery.parse(raw);
   await requireSeoAccess(tx, scope, SEO_READ);
@@ -638,6 +642,7 @@ export async function readSeoOutcomeAnalytics(
     site,
     outcomePeriod(input, gscTimezone, now),
     proof,
+    searchTotals,
   );
   const { target, catalog, facts, mappings, period, changed } =
     await checkedOrganicSource(tx, scope, site, input, page, now);
@@ -645,7 +650,14 @@ export async function readSeoOutcomeAnalytics(
   const finalGoogle =
     google.facts.comparisonKey &&
     !(await verifiedSeoProperty(tx, scope, websiteId, proof))
-      ? await searchConsoleFacts(tx, scope, site, google.facts.period, null)
+      ? await searchConsoleFacts(
+          tx,
+          scope,
+          site,
+          google.facts.period,
+          null,
+          searchTotals,
+        )
       : google;
   return {
     websiteId,

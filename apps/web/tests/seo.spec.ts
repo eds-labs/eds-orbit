@@ -223,6 +223,23 @@ async function fixture(
           websites,
         },
       });
+    if (path === `${seo}/strategy/dashboard`)
+      return route.fulfill({
+        json: {
+          widgets: [
+            {
+              id: "organic-performance",
+              status: "limited",
+              value: 117,
+              unit: "clicks",
+              source: "Google Search Console",
+              asOf: "2026-12-16",
+              items: [{ label: "Impressions", value: 4815 }],
+              coverage: { importedDays: 27, expectedDays: 28 },
+            },
+          ],
+        },
+      });
     if (path === `${providerBase}/connect` && method === "POST")
       return route.fulfill({ json: { authorizeUrl: oauth } });
     if (path === `${providerBase}/connections/${connectionId}/properties`)
@@ -805,7 +822,21 @@ test("overview displays stored data and discloses missing coverage", async ({
   page,
 }) => {
   const { requests } = await fixture(page, "viewer");
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto(`${project}/seo`);
+  const organic = page.locator('[data-widget-id="seo.organic-performance"]');
+  await expect(organic.getByText(/117.*Klicks/)).toBeVisible();
+  await expect(organic.getByText("27 von 28 Tagen importiert")).toBeVisible();
+  expect(requests.some(({ path }) => path === `${seo}/reports/overview`)).toBe(
+    false,
+  );
+
+  await page
+    .getByText("Leistungsdaten werden geladen…", { exact: true })
+    .evaluate((element) => element.scrollIntoView({ block: "center" }));
+  await expect
+    .poll(() => requests.some(({ path }) => path === `${seo}/reports/overview`))
+    .toBe(true);
   await expect(
     page.getByRole("heading", { name: "Synchronisation" }),
   ).toBeVisible();

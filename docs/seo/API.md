@@ -80,6 +80,10 @@ Project-level endpoints are rooted at `/api/projects/:projectId/seo/strategy`.
 List routes accept an optional `websiteId`; a site's list also includes
 project-wide goals. The dashboard takes a website and a 7-, 28- or 90-day
 window. Responses expose missing readings as null and include source coverage.
+When only some daily Search Console rows are available, the organic performance
+widget returns totals for the imported days with `status: "limited"` and
+`coverage.importedDays` / `coverage.expectedDays`. Automated strategy reports
+require complete coverage for totals.
 
 | Path suffix | Methods | Access and result |
 | --- | --- | --- |

@@ -155,6 +155,7 @@ export const strategyRoutes: RoutesContribution = ({ app, auth }) => {
       actor,
       websiteId,
       Number(period),
+      { searchTotals: "observed" },
     );
     return { widgets };
   });
