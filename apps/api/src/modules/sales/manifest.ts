@@ -49,6 +49,8 @@ export const salesModule: ServerModule = {
     "SalesPriceListRevision",
     "SalesPriceRule",
     "SalesPriceRuleRevision",
+    "SalesPricingDraft",
+    "SalesPricingDraftRevision",
     "SalesCustomerNumber",
     "SalesCustomerGroup",
     "SalesTerritory",
