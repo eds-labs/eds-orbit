@@ -295,6 +295,7 @@ describe("ads accounts view (ADR 0025, A3)", () => {
   });
 
   it("lists every connection with its own buttons, a connection without accounts too", () => {
+    using clock = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-01T12:00:00Z"));
     const soon = new Date(Date.now() + 5 * 86_400_000).toISOString();
     answers["/ads/accounts"] = { accounts: [] };
     answers["/ads/connections"] = connections("ready", [
