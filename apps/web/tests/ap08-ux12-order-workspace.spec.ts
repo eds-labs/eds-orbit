@@ -288,6 +288,28 @@ test.describe("live order workspace", () => {
     const { drafts, draftList } = fixture();
     await page.setViewportSize({ width: 1440, height: 900 });
     const editor = await newDraft(page);
+    const contextToggle = page.getByRole("button", {
+      name: /^(?:Hide workspace context|Workspace context)$/,
+    });
+    const orderSections = page.getByRole("navigation", {
+      name: "Order sections",
+      exact: true,
+    });
+    await expect(contextToggle).toHaveAttribute("aria-expanded", "false");
+    await expect(orderSections).toBeHidden();
+    await expect(
+      page.getByRole("navigation", { name: "ERP navigation", exact: true }),
+    ).toHaveCount(1);
+    await contextToggle.press("Enter");
+    await expect(contextToggle).toHaveAttribute("aria-expanded", "true");
+    await expect(orderSections).toHaveCount(1);
+    await orderSections
+      .getByRole("link", { name: "Line items", exact: true })
+      .press("Enter");
+    await expect(page).toHaveURL(/#sales-order-lines$/);
+    await contextToggle.press("Enter");
+    await expect(orderSections).toBeHidden();
+
     await fillNewDraft(editor, "New integrated service");
     const save = responseAt(page, drafts, "POST");
     await editor
@@ -738,6 +760,55 @@ test.describe("live order workspace", () => {
       await expect(
         published.getByRole("button", { name: /save and close|save & close/i }),
       ).toBeVisible();
+
+      const lineIds = ["panel-draft-lines", "panel-draft-totals"];
+      await publish({
+        ...layout,
+        layoutType: "tree",
+        nodes: [
+          {
+            id: "acceptance-order-navigation",
+            kind: "navigation",
+            span: 12,
+            children: [
+              {
+                id: "acceptance-order-overview",
+                kind: "navItem",
+                title: "Order details",
+                isDefault: true,
+                span: 12,
+                children: layout.nodes.filter(
+                  ({ id }) => !lineIds.includes(id),
+                ),
+              },
+              {
+                id: "acceptance-order-positions",
+                kind: "navItem",
+                title: "Line items",
+                span: 12,
+                children: layout.nodes.filter(({ id }) => lineIds.includes(id)),
+              },
+            ],
+          },
+        ],
+      });
+      await page.goto(fixture().draftList);
+      await page.getByRole("link", { name: "New order", exact: true }).click();
+      const studioRail = page.getByRole("navigation", {
+        name: "Layout sections",
+        exact: true,
+      });
+      await expect(
+        page.getByRole("button", {
+          name: "Hide workspace context",
+          exact: true,
+        }),
+      ).toHaveAttribute("aria-expanded", "true");
+      await expect(studioRail).toHaveCount(1);
+      await studioRail
+        .getByRole("button", { name: "Line items", exact: true })
+        .press("Enter");
+      await expect(positionEditor(draft(page))).toBeVisible();
 
       // A publication can remain well-formed while omitting required draft fields.
       const incompatible = structuredClone(layout);

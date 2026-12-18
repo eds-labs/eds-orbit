@@ -90,6 +90,10 @@ including existing canonical links and draft transition guards.
 Article categories and record sections remain available through their native
 working context. Sales list filters use their native controls within the
 sidebar on wide screens and within the list workspace from 1020 px down.
+AP08-UX.17 moves the Orders filters into the list toolbar at every width and
+favorite state. The full standard order and offer editors expose a collapsed
+workspace context with optional section shortcuts. See the [AP08-UX.17
+extension](orbit-erp-ap08-ux/AP08-UX.17-19.md).
 This change covers the navigation portions of `UX-003` and `UX-006`.
 
 **Local regression.** On the isolated AP08 fixture, use

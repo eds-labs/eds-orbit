@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useWorkspace } from "@/components/workspace-context";
 import { useShell } from "@/platform/shell/shell-context";
 import {
@@ -11,6 +11,8 @@ import {
 import { StudioLayoutRuntime } from "@/platform/studio/layout-runtime";
 import { StudioProfilePicker } from "@/platform/studio/profile-runtime";
 import { useRecordTransition } from "@/platform/ui/record-transition";
+import { RecordWorkspace } from "@/platform/ui/record-workspace";
+import { walkStudioNodes } from "../../../../../packages/studio/src/layout";
 import { Alert, Button, Input, Loading } from "@/components/ui/primitives";
 import { ApiError, useResource } from "@/lib/api";
 import type { CustomerOfferDefaults } from "../../../../../packages/schemas/src/sales-customer-conditions";
@@ -250,6 +252,7 @@ function OfferEditorForm({
     preserveDraftOnHref: managed?.preserveDraftOnHref,
   });
   const quick = managed?.presentation === "quick";
+  const contextId = useId();
   const studioView = quick
     ? salesOfferQuickStudioView
     : salesOfferDetailStudioView;
@@ -275,6 +278,14 @@ function OfferEditorForm({
     studio.active?.source === "published" && activeLayout !== standardLayout
       ? JSON.stringify(activeLayout)
       : "standard";
+  const fullEditor = modern && !quick;
+  const integrated =
+    fullEditor &&
+    ![...walkStudioNodes(activeLayout.nodes)].some(
+      ({ node }) => node.kind === "navItem",
+    );
+  const detailsId = integrated ? `${contextId}-details` : undefined;
+  const linesId = integrated ? `${contextId}-lines` : undefined;
 
   const start = offer?.snapshot;
   const [validThrough, setValidThrough] = useWorkDraft(
@@ -825,7 +836,7 @@ function OfferEditorForm({
         }
       }}
     >
-      <fieldset className={styles.documentFields} disabled={saving}>
+      <fieldset id={detailsId} className={styles.documentFields} disabled={saving}>
         {studio.active && (
           <div className={styles.layoutTools}>
             <ErpStudioLayoutTools
@@ -1131,7 +1142,7 @@ function OfferEditorForm({
               );
             if (component.id !== salesOfferLineEditorId) return null;
             return (
-              <div className="work-stack min-w-0">
+              <div id={linesId} className="work-stack min-w-0">
                 <SalesPositionQuantityError
                   code={calculation.current?.errorCode}
                   locale={locale}
@@ -1245,7 +1256,7 @@ function OfferEditorForm({
     </ActionForm>
   );
 
-  return (
+  const editor = (
     <div
       ref={owner}
       data-offer-layout={quick ? "quick" : "detail"}
@@ -1310,6 +1321,26 @@ function OfferEditorForm({
       {transition.dialog}
     </div>
   );
+  return fullEditor ? (
+    <RecordWorkspace
+      collapseContextByDefault={integrated}
+      navigation={integrated && (
+        <nav
+          className={styles.offerContext}
+          aria-label={L("Angebotsbereiche", "Offer sections")}
+        >
+          <a className="text-link" href={`#${detailsId}`}>
+            {L("Kunde und Angebotsdaten", "Customer and offer details")}
+          </a>
+          <a className="text-link" href={`#${linesId}`}>
+            {L("Positionen", "Line items")}
+          </a>
+        </nav>
+      )}
+    >
+      {editor}
+    </RecordWorkspace>
+  ) : editor;
 }
 
 export function OfferRevisionPanel({

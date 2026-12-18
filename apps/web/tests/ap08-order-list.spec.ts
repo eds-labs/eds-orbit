@@ -60,16 +60,19 @@ test("pages real orders, finds a service beyond the first 100 and returns to sel
     await sortHeader.getByRole("button").click();
   }
   await expect(sortHeader).toHaveAttribute("aria-sort", "ascending");
-  await expect(
-    table(page).getByRole("button", { name: "AP08-ORDER-001", exact: true }),
-  ).toBeVisible();
-  const firstPage = await table(page)
-    .getByRole("button", { name: /^AP08-ORDER-/ })
-    .allTextContents();
-  expect(firstPage).toHaveLength(25);
-  expect(firstPage[0]).toBe("AP08-ORDER-001");
-  expect(firstPage[24]).toBe("AP08-ORDER-025");
+  const firstPage = Array.from({ length: 25 }, (_, index) =>
+    `AP08-ORDER-${String(index + 1).padStart(3, "0")}`,
+  );
+  const references = table(page).getByRole("link", { name: /^AP08-ORDER-/ });
+  await expect(references).toHaveText(firstPage);
+  const searched = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.pathname === fixture.orders &&
+      url.searchParams.get("q") === "Orders Customer" &&
+      response.ok();
+  });
   await submitSearch(page, "Orders Customer");
+  await searched;
   const next = page.getByRole("button", { name: "Next page", exact: true });
   const pageTwo = page.waitForResponse(
     (response) =>
@@ -107,15 +110,64 @@ test("pages real orders, finds a service beyond the first 100 and returns to sel
   ).toBeFocused();
 
   await expect(mark).toBeChecked();
-  const navigation = page.getByRole("navigation", { name: "Order status" });
-  await navigation.getByRole("button", { name: /^Closed/ }).click();
+  const filters = page.getByRole("region", {
+    name: "Order filters",
+    exact: true,
+  });
+  const status = filters.getByRole("group", {
+    name: "Order status",
+    exact: true,
+  });
+  await status.getByRole("button", { name: "Closed 42", exact: true }).click();
   await expect(
     page.getByText("1–25 of 42 orders", { exact: true }),
   ).toBeVisible();
-  await navigation.getByRole("button", { name: /^All orders/ }).click();
+  await status
+    .getByRole("button", { name: "All orders 126", exact: true })
+    .click();
   await expect(
     page.getByText("1–25 of 126 orders", { exact: true }),
   ).toBeVisible();
+
+  const groups = filters.getByRole("combobox", {
+    name: "More work groups",
+    exact: true,
+  });
+  const open = status.getByRole("button", { name: /^Open\b/ });
+  await open.press("Enter");
+  await groups.selectOption("partially_delivered");
+  const combined = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return (
+      url.pathname === fixture.orders &&
+      url.searchParams.get("q") === "AP08-ORDER-125" &&
+      url.searchParams.get("orderStatus") === "open" &&
+      url.searchParams.get("workGroup") === "partially_delivered" &&
+      response.ok()
+    );
+  });
+  await submitSearch(page, "AP08-ORDER-125");
+  expect(await (await combined).json()).toMatchObject({
+    total: 1,
+    counts: { all: 1, open: 1, closed: 0, draft: 0 },
+    groupCounts: { partially_delivered: 1 },
+  });
+  await expect(open).toHaveAttribute("aria-pressed", "true");
+  await expect(groups).toHaveValue("partially_delivered");
+  await expect(
+    table(page).getByRole("link", { name: /^AP08-ORDER-/ }),
+  ).toHaveText(["AP08-ORDER-125"]);
+  await filters
+    .getByRole("button", { name: "Clear filters", exact: true })
+    .click();
+  await expect(
+    filters.getByRole("searchbox", { name: searchName }),
+  ).toHaveValue("");
+  await expect(
+    status.getByRole("button", { name: "All orders 126", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(groups).toHaveValue("");
+  await expect(sortHeader).toHaveAttribute("aria-sort", "ascending");
 
   await submitSearch(page, "Isolated last-page service");
   await expect(
@@ -216,6 +268,12 @@ test("discovers, publishes and restores the Sales-only table layout", async ({
   );
   await filterDefault.fill("AP08-ORDER-126");
   await filterDefault.press("Tab");
+  await properties
+    .getByRole("checkbox", {
+      name: "Order work group",
+      exact: true,
+    })
+    .uncheck();
   await page.getByLabel("Layout name").fill("AP08 Orders acceptance layout");
   await page.getByRole("button", { name: "Save draft", exact: true }).click();
   await expect(page.getByText("Draft saved.")).toBeVisible();
@@ -235,6 +293,9 @@ test("discovers, publishes and restores the Sales-only table layout", async ({
     publication.layout.filters.find(({ id }: { id: string }) => id === "q")
       .value.value,
   ).toBe("AP08-ORDER-126");
+  expect(publication.layout.filters).toContainEqual(
+    expect.objectContaining({ id: "workGroup", visible: false }),
+  );
   expect(
     publication.layout.columns.find(
       ({ id }: { id: string }) => id === "orderNumber",
@@ -269,6 +330,20 @@ test("discovers, publishes and restores the Sales-only table layout", async ({
   ).toHaveCount(1);
   await expect(
     table(page).getByRole("button", { name: "AP08-ORDER-126" }),
+  ).toBeVisible();
+  const filters = page.getByRole("region", {
+    name: "Order filters",
+    exact: true,
+  });
+  const groups = filters.getByRole("group", {
+    name: "Order work groups",
+    exact: true,
+  });
+  await expect(groups).toBeHidden();
+  await filters.getByText("More filters", { exact: true }).press("Enter");
+  await expect(groups).toBeVisible();
+  await expect(
+    groups.getByRole("combobox", { name: "More work groups" }),
   ).toBeVisible();
   await page.goto(`${fixture.project}/studio/tables/${tableId}`);
   await page.getByRole("button", { name: "Versions", exact: true }).click();
@@ -340,6 +415,16 @@ test("clears rows and counts on failure and retries the authorized reader", asyn
   await expect(
     page.getByText("1–25 of 126 orders", { exact: true }),
   ).toHaveCount(0);
+  const statuses = page.getByRole("group", {
+    name: "Order status",
+    exact: true,
+  });
+  await expect(
+    statuses.getByRole("button", { name: "All orders", exact: true }),
+  ).toBeVisible();
+  await expect(
+    statuses.getByRole("button", { name: "All orders 0", exact: true }),
+  ).toHaveCount(0);
   await page.unroute(isOrders);
   await table(page)
     .getByRole("button", { name: "Try again", exact: true })
@@ -394,6 +479,19 @@ test("keeps the native worklist available with the reference or designer off", a
   await expect(
     table(page).getByRole("button", { name: /^AP08-ORDER-/ }),
   ).toHaveCount(25);
+  const filters = page.getByRole("region", {
+    name: "Order filters",
+    exact: true,
+  });
+  await expect(
+    filters.getByRole("searchbox", { name: searchName }),
+  ).toBeVisible();
+  await expect(
+    filters.getByRole("group", { name: "Order status", exact: true }),
+  ).toBeVisible();
+  await expect(
+    filters.getByRole("group", { name: "Order work groups", exact: true }),
+  ).toBeVisible();
   const designer = await page.request.get(
     `${fixture.api}/studio/tables/${tableId}`,
   );

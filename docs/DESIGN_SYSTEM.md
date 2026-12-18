@@ -46,9 +46,11 @@ areas. The **Orbit** button in the header opens the project navigation on demand
 At 900 px and below, **ERP menu** opens the same ERP tree in a left drawer over
 the workspace. The drawer closes on route selection, Escape or an outside click.
 Closing it returns focus to the opener. Working context such as article categories
-and record sections is available separately within the owning view. Sales list
-filters use the ERP sidebar above 1020 px and the list workspace at narrower
-widths. Outside ERP, project navigation uses its 760 px drawer breakpoint.
+and record sections is available separately within the owning view. The Orders
+list groups search, status and work-group filters above its table at all widths
+and for both favorite states. Standard full order and offer editors open with
+their section shortcuts collapsed. Other Sales lists retain their existing
+filter placement. Outside ERP, project navigation uses its 760 px drawer breakpoint.
 Existing local and legacy links keep their owning module and permission checks.
 
 A direct visit or navigation opens its area. Users can keep several areas open and close the current one until the next navigation. The compact flyout returns focus to its button on Escape. Desktop, drawer, mobile shortcuts, page titles and breadcrumbs use the same effective route projection. The local Knowledge navigation follows the active workspace variant.

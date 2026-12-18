@@ -26,18 +26,29 @@ import type { Locale } from "@/lib/i18n";
 import styles from "./record-workspace.module.css";
 
 /** A surrounding workspace can host a record's navigation in its own rail. */
-export const RecordNavigationSlot = createContext<{ host: HTMLElement | null } | null>(null);
+export const RecordNavigationSlot = createContext<{
+  host: HTMLElement | null;
+  setCompactContext?: (compact: boolean) => void;
+} | null>(null);
 
 export function RecordWorkspace({
   navigation,
   children,
   className,
+  collapseContextByDefault = false,
 }: {
   navigation: ReactNode;
   children: ReactNode;
   className?: string;
+  collapseContextByDefault?: boolean;
 }) {
   const slot = useContext(RecordNavigationSlot);
+  const setCompactContext = slot?.setCompactContext;
+  useLayoutEffect(() => {
+    if (!collapseContextByDefault || !setCompactContext) return;
+    setCompactContext(true);
+    return () => setCompactContext(false);
+  }, [collapseContextByDefault, setCompactContext]);
   if (slot)
     return (
       <>

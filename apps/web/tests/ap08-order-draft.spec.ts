@@ -214,7 +214,7 @@ test("creates, closes and reopens a direct order draft and keeps concurrent edit
   });
 
   await page.getByRole("link", { name: "Back to orders", exact: true }).click();
-  const status = page.getByRole("navigation", { name: "Order status" });
+  const status = page.getByRole("group", { name: "Order status" });
   await status.getByRole("button", { name: /^Draft/ }).click();
   const search = page.getByRole("searchbox", { name: "Search orders" });
   await search.fill(description);

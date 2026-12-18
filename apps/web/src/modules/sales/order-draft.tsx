@@ -1403,6 +1403,7 @@ function OrderDraftEditor({
       {notice && <p role="status">{notice}</p>}
       {integrated ? (
         <RecordWorkspace
+          collapseContextByDefault
           navigation={
             <nav
               className={styles.orderContext}

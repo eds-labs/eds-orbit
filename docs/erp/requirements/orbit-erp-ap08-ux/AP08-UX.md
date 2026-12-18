@@ -10,7 +10,7 @@
 
 **Fortsetzungsauftrag:** „Arbeite den nächsten offenen Teil-AP aus AP08-UX vollständig ab. Beachte den Status und die bisherigen Nachweise. Danach stoppen.“
 
-The [AP08-UX.11–.16 continuation](AP08-UX.11-16.md) extends the package after AP08-UX.10. Its tasks are tracked in the same [status file](STATUS.json).
+The [AP08-UX.11–.16 continuation](AP08-UX.11-16.md) extends the package after AP08-UX.10. The [AP08-UX.17–.19 continuation](AP08-UX.17-19.md) builds on the single ERP sidebar and AP08-UX.16. Both continuations use the same [status file](STATUS.json).
 
 ## Ausgangslage und Abgrenzung
 

@@ -194,3 +194,9 @@
     min-block-size: 44px;
   }
 }
+
+.offerContext {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+}
