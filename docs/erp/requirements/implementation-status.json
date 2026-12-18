@@ -12792,7 +12792,8 @@
         "docs/erp/requirements/navigation-dashboard-favorites.md#single-erp-sidebar-2026-12-18",
         "docs/erp/requirements/navigation-dashboard-favorites.md#local-verification",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ux-003",
-        "docs/plans/ORBIT_STUDIO_04.md#implementation-and-local-acceptance"
+        "docs/plans/ORBIT_STUDIO_04.md#implementation-and-local-acceptance",
+        "docs/erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.17.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -12802,9 +12803,10 @@
         "Observed — Inventory persists a personal layout and sort. Search, category/location and page are remembered only in article-navigation.ts tab memory.",
         "Gap or follow-up — Persist explicit named filters/views per user/list with safe schema evolution and independent sharing decisions.",
         "Audit dependencies — UX-001, CF-021",
-        "AP Studio 04 adds named personal views, personal defaults and registered filters on the reference tables. Role-level sharing follows a separate package."
+        "AP Studio 04 adds named personal views, personal defaults and registered filters on the reference tables. Role-level sharing follows a separate package.",
+        "AP08-UX.17 places native Orders filters above the table in both favorite states. Local acceptance covers combined filters, saved views, role gates and phone input."
       ],
-      "lastReviewedAt": "2026-12-18T10:23:41+01:00"
+      "lastReviewedAt": "2026-12-18T11:57:07+01:00"
     },
     {
       "requirementId": "UX-004",
@@ -12837,7 +12839,8 @@
       "evidence": [
         "docs/plans/ORBIT_STUDIO_05.md",
         "apps/web/tests/orbit-studio-quick.spec.ts",
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ux-005"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ux-005",
+        "docs/erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.17.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -12845,9 +12848,10 @@
         "AP Studio 05 adds a shared, accessible split workspace for the Inventory article and CRM partner directories.",
         "Observed — Inventory mounts RecordTabs inside the lower resizable pane. Master-data and categories share a versioned save with the full article.",
         "Gap or follow-up — Use the primitive in other ERP lists with their own categories of data, write paths and error handling.",
-        "Audit dependencies — UX-006, UX-018, UX-019"
+        "Audit dependencies — UX-006, UX-018, UX-019",
+        "AP08-UX.17 verifies the Sales order Quick pane and restoration of selected row, scroll, filter and sort after returning from the record."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-18T11:57:07+01:00"
     },
     {
       "requirementId": "UX-006",
@@ -12864,7 +12868,8 @@
         "apps/web/tests/orbit-studio-full.spec.ts",
         "apps/web/tests/orbit-studio-advanced.spec.ts",
         "docs/erp/requirements/navigation-dashboard-favorites.md#local-verification",
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ux-006"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ux-006",
+        "docs/erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.17.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -12875,9 +12880,10 @@
         "The shell ERP tree uses a responsive sidebar; native record sections and category controls are available in the owning workspace.",
         "Observed — The Inventory detail deep link uses ArticleSections in the context slot. The full view shares the quick form/draft and returns to list context.",
         "Gap or follow-up — Finish domain sections as their owner APIs land and roll the navigation/edit data pattern out to intended record types.",
-        "Audit dependencies — UX-004, UX-005, CF-018"
+        "Audit dependencies — UX-004, UX-005, CF-018",
+        "AP08-UX.17 verifies optional collapsed context on standard full Order and Offer editors and working published Studio section navigation."
       ],
-      "lastReviewedAt": "2026-12-18T10:23:41+01:00"
+      "lastReviewedAt": "2026-12-18T11:57:07+01:00"
     },
     {
       "requirementId": "UX-007",

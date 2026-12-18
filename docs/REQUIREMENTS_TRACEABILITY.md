@@ -1,5 +1,15 @@
 # Requirements traceability
 
+## AP08-UX.17 Orders filters and workspace context (local)
+
+| Requirement | Implementation and verification |
+| --- | --- |
+| UX-003 | The native Orders filter bar applies the existing server search, status and work group across the authorized list. Browser acceptance covers counts, reset, favorites, personal views and a restricted role. |
+| UX-005 and UX-006 | The position-first Quick pane restores selection, scroll and sorting after return. Standard full editors default to a collapsed context. Tests exercise keyboard section switching and published Studio navigation. |
+
+See the [acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.17.md)
+and [Studio coverage](erp/requirements/orbit-erp-ap08-ux/studio-ap08-ux.17-coverage.json).
+
 ## AP08-UX.16 Sales workflow acceptance (local)
 
 | Requirement | Implementation and verification |

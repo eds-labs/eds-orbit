@@ -1,3 +1,11 @@
+## AP08-UX.17 Orders filters and workspace context (local)
+
+Orders groups search, status and work-group filters above the native table at
+every width and in each favorite state. Standard full Order and Offer editors
+open with collapsed section navigation. Studio table preferences and published
+layout navigation use the existing registry and permissions. See the [local
+acceptance](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.17.md).
+
 ## Single ERP sidebar (2026-12-18, local)
 
 The ERP shell uses one navigation rail and an Orbit switcher in the header.
