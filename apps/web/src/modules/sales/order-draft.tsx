@@ -87,6 +87,8 @@ import {
   OrderDraftCustomerAddresses,
 } from "./order-draft-commercial";
 import type { Localize } from "./offer-suggestions";
+import { newOrderDraftTitle } from "./order-reference";
+import { OrderTechnicalDetails } from "./order-technical-details";
 import {
   OrderProcessActions,
   OrderProcessSelection,
@@ -667,10 +669,9 @@ function OrderDraftEditor({
     heldCustomerFields, applyCurrentDefaults, saved, baseline.customerId, locale,
     setValues, setBaseline, setNotice, setDefaultsAppliedFor]);
   const tabTitle =
+    saved?.draftReference ??
     saved?.reference ??
-    (directSale
-      ? L("Neuer Direktverkaufsentwurf", "New direct sale draft")
-      : L("Neuer Auftragsentwurf", "New order draft"));
+    newOrderDraftTitle(locale, directSale);
   const ordersHref = orderListResumeHref(hrefOf("sales-orders"), visit);
   const quickHref = saved
     ? hrefOf("sales-orders") +
@@ -1034,7 +1035,11 @@ function OrderDraftEditor({
         L("Entwurf gespeichert.", "Draft saved."),
         "",
       );
-      work.remember({ key: savedKey, title: result.reference, href });
+      work.remember({
+        key: savedKey,
+        title: result.draftReference ?? result.reference,
+        href,
+      });
       router.replace(href, { scroll: false });
     }
   }
@@ -1288,6 +1293,9 @@ function OrderDraftEditor({
         {L("Änderungen verwerfen", "Discard changes")}
       </Button>
       {!integrated && releaseAction}
+      {saved && (
+        <OrderTechnicalDetails id={saved.id} reference={saved.reference} />
+      )}
       {quick && saved && (
         <Button asChild size="sm" variant="outline">
           <AppLink href={tabHref}>

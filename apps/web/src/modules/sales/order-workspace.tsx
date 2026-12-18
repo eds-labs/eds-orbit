@@ -33,6 +33,7 @@ import { SALES_DELIVERY_BATCH_LIMIT } from "../../../../../packages/schemas/src/
 import { salesOrderQuickStudioView } from "../../../../../packages/studio/src/sales-order-record";
 import { OrderIndicator, OrderNet, Fulfillment } from "./order-indicators";
 import { OrderRecordContent } from "./order-record";
+import { orderListReference } from "./order-reference";
 import { DeliveryAssistantAction } from "./delivery-assistant";
 import { DeliveryBatchAction } from "./delivery-batch";
 import { ConsolidatedDeliveryAction } from "./consolidated-delivery";
@@ -924,7 +925,10 @@ function OrderWorklist({
     switch (id) {
       case "orderNumber":
       case "customerName": {
-        const text = row[id] ?? "—";
+        const text =
+          id === "orderNumber"
+            ? orderListReference(row)
+            : (row.customerName ?? "—");
         if (optionsById.get(id)?.format === "wrap") return text;
         return (
           <span className={styles.truncate} title={text}>
@@ -983,8 +987,8 @@ function OrderWorklist({
             <input
               type="checkbox"
               aria-label={L(
-                `Auftrag ${row.orderNumber} auswählen`,
-                `Select order ${row.orderNumber}`,
+                `Auftrag ${orderListReference(row)} auswählen`,
+                `Select order ${orderListReference(row)}`,
               )}
               checked={batchMarked.includes(row.id)}
               disabled={atSelectionLimit && !batchMarked.includes(row.id)}
@@ -1028,7 +1032,7 @@ function OrderWorklist({
                       prefetch={false}
                       data-order-number-link=""
                       className={styles.orderNumberLink}
-                      aria-label={row.orderNumber}
+                      aria-label={orderListReference(row)}
                       onClick={(event) => event.stopPropagation()}
                       onNavigate={(event) => {
                         event.preventDefault();
@@ -1131,7 +1135,7 @@ function OrderWorklist({
             }}
             onViewChange={changeSort}
             rowId={(row) => row.id}
-            rowLabel={(row) => row.orderNumber}
+            rowLabel={orderListReference}
             selectedId={active?.id ?? null}
             onSelect={(row) => {
               if (row.id === selectedId) return;
@@ -1411,7 +1415,7 @@ function OrderWorklist({
         kind="order"
         selection={
           active && {
-            reference: active.orderNumber,
+            reference: orderListReference(active),
             customerName: active.customerName,
           }
         }

@@ -305,7 +305,16 @@ function SalesHistory({
     history?.items.flatMap((row) => {
       const rowKind = row.kind ?? (kind === "all" ? undefined : kind);
       return rowKind && (financeRead || rowKind !== "correction")
-        ? [{ ...row, kind: rowKind }]
+        ? [
+            {
+              ...row,
+              kind: rowKind,
+              reference:
+                rowKind === "order" && row.state === "draft"
+                  ? (row.draftReference ?? row.reference)
+                  : row.reference,
+            },
+          ]
         : [];
     }) ?? [];
   const selected = rows.find(

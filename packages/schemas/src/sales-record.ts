@@ -1,4 +1,5 @@
 import { salesOrderListItem } from "./sales-order-list.ts";
+import { salesOrderDraftReference } from "./sales-order-reference.ts";
 import { z } from "zod";
 import { languageCode } from "./project-settings.ts";
 import { salesDiscountApprovalView } from "./sales-discount-approval.ts";
@@ -114,6 +115,7 @@ export const salesRecordView = z.object({
   stockReviewRequired: z.literal(true).optional(),
   ...salesRecordParams.shape,
   reference: z.string(),
+  draftReference: salesOrderDraftReference.optional(),
   customerName: z.string().optional(),
   createdAt: z.iso.datetime(),
   state: z.enum(["accepted", "open", "closed", "draft"]).optional(),

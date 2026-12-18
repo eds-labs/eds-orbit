@@ -172360,6 +172360,7 @@ export interface operations {
                             /** Format: uuid */
                             id: string;
                             orderNumber: string;
+                            draftReference?: string;
                             customerName: null | string;
                             /** Format: date-time */
                             createdAt: string;
@@ -172428,6 +172429,7 @@ export interface operations {
                             /** Format: uuid */
                             id: string;
                             orderNumber: string;
+                            draftReference?: string;
                             customerName: null | string;
                             /** Format: date-time */
                             createdAt: string;
@@ -173566,6 +173568,7 @@ export interface operations {
                             /** Format: uuid */
                             id: string;
                             reference: string;
+                            draftReference?: string;
                             /** Format: date-time */
                             createdAt: string;
                             state: null | string;
@@ -173622,6 +173625,7 @@ export interface operations {
                             /** Format: uuid */
                             id: string;
                             reference: string;
+                            draftReference?: string;
                             /** Format: date-time */
                             createdAt: string;
                             state: null | string;
@@ -173934,6 +173938,7 @@ export interface operations {
                         /** @enum {string} */
                         kind: "offer" | "order" | "delivery" | "invoice" | "confirmation";
                         reference: string;
+                        draftReference?: string;
                         customerName?: string;
                         /** Format: date-time */
                         createdAt: string;
@@ -174477,6 +174482,7 @@ export interface operations {
                         /** @enum {string} */
                         kind: "offer" | "order" | "delivery" | "invoice" | "confirmation";
                         reference: string;
+                        draftReference?: string;
                         customerName?: string;
                         /** Format: date-time */
                         createdAt: string;
@@ -177840,6 +177846,7 @@ export interface operations {
                         /** Format: uuid */
                         id: string;
                         reference: string;
+                        draftReference?: string;
                         /** @enum {string} */
                         status: "draft";
                         /** @enum {boolean} */
@@ -178056,6 +178063,7 @@ export interface operations {
                         /** Format: uuid */
                         id: string;
                         reference: string;
+                        draftReference?: string;
                         /** @enum {string} */
                         status: "draft";
                         /** @enum {boolean} */
@@ -178370,6 +178378,7 @@ export interface operations {
                         /** Format: uuid */
                         id: string;
                         reference: string;
+                        draftReference?: string;
                         /** @enum {string} */
                         status: "draft";
                         /** @enum {boolean} */
@@ -178586,6 +178595,7 @@ export interface operations {
                         /** Format: uuid */
                         id: string;
                         reference: string;
+                        draftReference?: string;
                         /** @enum {string} */
                         status: "draft";
                         /** @enum {boolean} */
@@ -178990,6 +179000,7 @@ export interface operations {
                         /** Format: uuid */
                         id: string;
                         reference: string;
+                        draftReference?: string;
                         /** @enum {string} */
                         status: "draft";
                         /** @enum {boolean} */
@@ -179206,6 +179217,7 @@ export interface operations {
                         /** Format: uuid */
                         id: string;
                         reference: string;
+                        draftReference?: string;
                         /** @enum {string} */
                         status: "draft";
                         /** @enum {boolean} */

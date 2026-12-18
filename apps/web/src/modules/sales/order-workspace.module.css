@@ -452,7 +452,7 @@
   }
 
   .orderNumberActions :global(.row-button) {
+    inline-size: 44px;
     min-block-size: 44px;
-    min-inline-size: 44px;
   }
 }

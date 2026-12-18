@@ -37,6 +37,7 @@ import {
   serviceProofOrderHref,
 } from "./invoice-record";
 import { OrderRecordContent } from "./order-record";
+import { newOrderDraftTitle } from "./order-reference";
 import { OrderConfirmationRecord } from "./order-confirmation-record";
 import { OrderDraftRoute } from "./order-draft";
 import { SalesWorkTabs } from "./work-tabs";
@@ -252,13 +253,6 @@ export function SalesRecordView() {
   const returnToOrders = Boolean(
     (createOrder || orderId) && search.get(salesOrdersResume) === "1",
   );
-  const newOrderHeading = directSale
-    ? locale === "de"
-      ? "Neuer Direktverkauf"
-      : "New direct sale"
-    : locale === "de"
-      ? "Neuer Auftrag"
-      : "New order";
   const autoEdit = Boolean(
     allowed && write && mode !== "review" && !search.has("procurementLine"),
   );
@@ -298,7 +292,7 @@ export function SalesRecordView() {
       <PageHead
         title={
           createOrder
-            ? newOrderHeading
+            ? newOrderDraftTitle(locale, directSale)
             : selected.success
               ? copy.kind[selected.data.kind]
               : copy.title

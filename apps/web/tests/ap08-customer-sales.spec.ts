@@ -10,6 +10,7 @@ import type {
   SalesInvoiceIssuePreview,
   SalesInvoiceIssueReceipt,
 } from "../../../packages/schemas/src/sales-invoice-issue";
+import type { SalesOrderDraftView } from "../../../packages/schemas/src/sales-order-draft";
 import type { SalesPartnerMetrics } from "../../../packages/schemas/src/sales-partner-history";
 import { walkStudioNodes } from "../../../packages/studio/src/layout";
 import type { StudioProfileView } from "../../../packages/studio/src/profile";
@@ -472,6 +473,55 @@ test("finds an order during a customer call and returns from the invoice to the 
     page.getByRole("combobox", { name: "Customer", exact: true }),
     customerId,
   );
+});
+
+test("finds an order draft by both references in customer history", async ({ page }) => {
+  await signIn(page);
+  const { api, customerId } = fixture();
+  const draft = await body<SalesOrderDraftView>(
+    await mutate(page, api + "/order-drafts", {
+      id: randomUUID(),
+      customerId,
+      currency: "EUR",
+      address: {
+        street: "Synthetic draft history",
+        postalCode: "10115",
+        city: "Berlin",
+        countryCode: "DE",
+      },
+      lines: [
+        {
+          id: randomUUID(),
+          description: "Synthetic draft reference history",
+          quantity: 1,
+          unit: "h",
+          unitNet: "30.00",
+          taxBasisPoints: 1900,
+        },
+      ],
+    }),
+  );
+  expect(draft.draftReference).toMatch(/^ENT-\d{4}-\d{6,}$/u);
+  await openCustomer(page, true);
+  const history = documents(page);
+  await history.getByRole("combobox", { name: "Document type" }).selectOption("order");
+  const order = history.getByRole("link", {
+    name: `Open order ${draft.draftReference}`,
+    exact: true,
+  });
+  for (const reference of [draft.reference, draft.draftReference!]) {
+    const searched = page.waitForResponse((response) =>
+      new URL(response.url()).searchParams.get("q") === reference && response.ok(),
+    );
+    await searchDocuments(page, reference);
+    await searched;
+    await expect(order).toBeVisible();
+  }
+  await order.click();
+  await expect(page.getByTestId("sales-order-draft").getByRole("heading", {
+    name: draft.draftReference,
+    exact: true,
+  })).toBeVisible();
 });
 
 test("enforces independent Sales, Finance and CRM rights in the customer record", async ({

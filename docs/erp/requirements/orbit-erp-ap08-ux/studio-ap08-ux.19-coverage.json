@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08-UX.19",
+  "module": "sales",
+  "flags": ["ORBIT_STUDIO_SALES_WORKSPACES", "ORBIT_STUDIO_PROFILES"],
+  "views": [
+    {
+      "viewKey": "sales.order.list",
+      "tableId": "sales.orders",
+      "columnId": "orderNumber",
+      "filterId": "q",
+      "standard": "Order reference displays the saved draft reference or the official order number. Search accepts the current reference and legacy draft keys.",
+      "published": "The existing protected reference column, server-backed sort, query binding, and personal column preferences use the same presentation."
+    },
+    {
+      "viewKey": "sales.order.detail",
+      "fieldId": "sales.order.orderNumber",
+      "standard": "Native draft and review titles read the saved reference. Read mode renders the reference in the registered field.",
+      "published": "Existing field placements receive the same reference under the existing Sales read permission. The native header and work tabs use the same domain reference."
+    },
+    {
+      "viewKey": "sales.order.quick",
+      "fieldId": "sales.order.orderNumber",
+      "standard": "Quick read, Quick edit and the minimized pane show the same order reference.",
+      "published": "Existing Quick field placements and native actions keep their view-specific layout."
+    },
+    {
+      "viewKey": "sales.customer.detail",
+      "componentId": "sales.customer.sales-history",
+      "standard": "Customer Sales history displays and finds order drafts by their short reference and still accepts the legacy search key.",
+      "published": "The existing native history component receives the same authorized projection."
+    },
+    {
+      "viewKey": "sales.customer.quick",
+      "componentId": "sales.customer.sales-history",
+      "standard": "Quick customer Sales history receives the same reference.",
+      "published": "Existing component placements keep their view-specific layout."
+    }
+  ],
+  "bindings": [
+    {
+      "id": "orderTechnicalDetails",
+      "status": "protected",
+      "reason": "The authorized native draft actions expose selectable technical ID and legacy key on demand, including with a published layout. Both stay out of primary presentation when a draft reference is available."
+    }
+  ],
+  "compatibility": "Uses existing view IDs, layout schemas, permission and entitlement rules. Record routes and work state continue to use the order UUID. Offer references keep their existing binding.",
+  "evidence": [
+    "apps/web/tests/ap08-order-draft.spec.ts",
+    "apps/web/tests/ap08-order-confirmation.spec.ts",
+    "apps/web/tests/ap08-immediate-sale.spec.ts",
+    "apps/web/tests/ap08-work-tabs.spec.ts",
+    "apps/web/tests/ap08-customer-sales.spec.ts",
+    "packages/studio/src/sales-order-record.test.ts",
+    "packages/studio/src/sales-order-list.test.ts"
+  ]
+}

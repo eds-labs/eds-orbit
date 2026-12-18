@@ -422425,6 +422425,10 @@
                           "orderNumber": {
                             "type": "string"
                           },
+                          "draftReference": {
+                            "type": "string",
+                            "pattern": "^ENT-[0-9]{4}-[0-9]{6,}$"
+                          },
                           "customerName": {
                             "type": [
                               "null",
@@ -422782,6 +422786,10 @@
                           },
                           "orderNumber": {
                             "type": "string"
+                          },
+                          "draftReference": {
+                            "type": "string",
+                            "pattern": "^ENT-[0-9]{4}-[0-9]{6,}$"
                           },
                           "customerName": {
                             "type": [
@@ -427574,6 +427582,10 @@
                           "reference": {
                             "type": "string"
                           },
+                          "draftReference": {
+                            "type": "string",
+                            "pattern": "^ENT-[0-9]{4}-[0-9]{6,}$"
+                          },
                           "createdAt": {
                             "type": "string",
                             "format": "date-time",
@@ -427814,6 +427826,10 @@
                           },
                           "reference": {
                             "type": "string"
+                          },
+                          "draftReference": {
+                            "type": "string",
+                            "pattern": "^ENT-[0-9]{4}-[0-9]{6,}$"
                           },
                           "createdAt": {
                             "type": "string",
@@ -428697,6 +428713,10 @@
                     },
                     "reference": {
                       "type": "string"
+                    },
+                    "draftReference": {
+                      "type": "string",
+                      "pattern": "^ENT-[0-9]{4}-[0-9]{6,}$"
                     },
                     "customerName": {
                       "type": "string"
@@ -431294,6 +431314,10 @@
                     },
                     "reference": {
                       "type": "string"
+                    },
+                    "draftReference": {
+                      "type": "string",
+                      "pattern": "^ENT-[0-9]{4}-[0-9]{6,}$"
                     },
                     "customerName": {
                       "type": "string"
@@ -442791,6 +442815,10 @@
                     "reference": {
                       "type": "string"
                     },
+                    "draftReference": {
+                      "type": "string",
+                      "pattern": "^ENT-[0-9]{4}-[0-9]{6,}$"
+                    },
                     "status": {
                       "type": "string",
                       "enum": [
@@ -443923,6 +443951,10 @@
                     },
                     "reference": {
                       "type": "string"
+                    },
+                    "draftReference": {
+                      "type": "string",
+                      "pattern": "^ENT-[0-9]{4}-[0-9]{6,}$"
                     },
                     "status": {
                       "type": "string",
@@ -445265,6 +445297,10 @@
                     "reference": {
                       "type": "string"
                     },
+                    "draftReference": {
+                      "type": "string",
+                      "pattern": "^ENT-[0-9]{4}-[0-9]{6,}$"
+                    },
                     "status": {
                       "type": "string",
                       "enum": [
@@ -446397,6 +446433,10 @@
                     },
                     "reference": {
                       "type": "string"
+                    },
+                    "draftReference": {
+                      "type": "string",
+                      "pattern": "^ENT-[0-9]{4}-[0-9]{6,}$"
                     },
                     "status": {
                       "type": "string",
@@ -448277,6 +448317,10 @@
                     "reference": {
                       "type": "string"
                     },
+                    "draftReference": {
+                      "type": "string",
+                      "pattern": "^ENT-[0-9]{4}-[0-9]{6,}$"
+                    },
                     "status": {
                       "type": "string",
                       "enum": [
@@ -449409,6 +449453,10 @@
                     },
                     "reference": {
                       "type": "string"
+                    },
+                    "draftReference": {
+                      "type": "string",
+                      "pattern": "^ENT-[0-9]{4}-[0-9]{6,}$"
                     },
                     "status": {
                       "type": "string",

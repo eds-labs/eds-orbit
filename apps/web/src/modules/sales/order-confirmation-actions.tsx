@@ -21,6 +21,7 @@ import {
   DiscountApprovalStatus,
 } from "./discount-approval";
 import { orderConfirmationHref } from "./order-confirmation-history";
+import { orderRecordReference } from "./order-reference";
 import { OrderProcessStatus } from "./order-process-profile";
 import { useSalesWork } from "./work-tabs";
 import { saleStockReferenceErrors } from "./offer-draft";
@@ -344,7 +345,7 @@ export function OrderConfirmationActions({
         >
           <form onSubmit={submit} className="work-stack">
             <p className="min-w-0 [overflow-wrap:anywhere]">
-              {record.reference} · {L("Revision", "Revision")}{" "}
+              {orderRecordReference(record)} · {L("Revision", "Revision")}{" "}
               {dialog === "release" ? record.revision : release?.revision}
             </p>
             {dialog === "release" ? (

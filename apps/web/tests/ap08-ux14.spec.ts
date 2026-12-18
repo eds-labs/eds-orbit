@@ -689,7 +689,7 @@ test("keeps Save available while editing 50 lines in the quick view", async ({
   await listSearch.fill(saved.reference);
   await listSearch.press("Enter");
   const listRow = page.getByRole("row").filter({
-    has: page.getByRole("link", { name: saved.reference, exact: true }),
+    has: page.getByRole("link", { name: saved.draftReference, exact: true }),
   });
   await listRow
     .getByRole("cell")

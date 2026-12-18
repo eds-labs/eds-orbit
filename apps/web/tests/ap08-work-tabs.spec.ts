@@ -259,7 +259,7 @@ test("keeps two order tabs independent through history and keyboard close, then 
     ).toBeLessThanOrEqual(width + 1);
     await expect(work(page)).toBeVisible();
     const closeTab = await work(page)
-      .getByRole("button", { name: /^Close DRAFT-/ })
+      .getByRole("button", { name: /^Close ENT-/ })
       .boundingBox();
     expect(closeTab!.x + closeTab!.width).toBeLessThanOrEqual(width + 1);
     if (mode === "studio" && (width === 390 || width === 2560))

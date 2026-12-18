@@ -147,6 +147,9 @@ test("creates, closes and reopens a direct order draft and keeps concurrent edit
   await page.setViewportSize({ width: 1536, height: 900 });
   await signIn(page);
   await newDraft(page);
+  await expect(
+    editor(page).getByRole("heading", { name: "New order draft", exact: true }),
+  ).toBeVisible();
   await editor(page)
     .getByRole("button", { name: "Save draft", exact: true })
     .click();
@@ -175,8 +178,9 @@ test("creates, closes and reopens a direct order draft and keeps concurrent edit
   const createdResponse = await creation;
   expect(createdResponse.status()).toBe(200);
   const created = (await createdResponse.json()) as SalesOrderDraftView;
+  expect(created.reference).toBe(`DRAFT-${created.id.toUpperCase()}`);
+  expect(created.draftReference).toMatch(/^ENT-\d{4}-\d{6,}$/u);
   expect(created).toMatchObject({
-    reference: /^DRAFT-/,
     version: 1,
     status: "draft",
     customerId: draftCustomer.id,
@@ -200,13 +204,30 @@ test("creates, closes and reopens a direct order draft and keeps concurrent edit
     ],
   });
   expect(created).not.toHaveProperty("offerId");
-  await expect(
-    editor(page).getByRole("heading", { name: created.reference, exact: true }),
-  ).toBeVisible();
+  const reference = created.draftReference!;
+  const heading = editor(page).getByRole("heading", { name: reference, exact: true });
+  const tabs = page.getByRole("navigation", { name: "Open sales documents" });
+  await expect(heading).toBeVisible();
+  await expect(tabs.getByRole("button", { name: reference, exact: true })).toBeVisible();
+  await expect(editor(page).getByText(created.reference)).toHaveCount(0);
+
+  const more = editor(page).getByRole("button", { name: "More actions", exact: true });
+  if (await more.isVisible()) await more.click();
+  await editor(page).getByRole("button", { name: "Technical details", exact: true }).click();
+  const technical = page.getByRole("dialog", { name: "Technical details", exact: true });
+  await expect(technical.getByText(created.id, { exact: true })).toBeVisible();
+  await expect(technical.getByText(created.reference, { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(technical).toHaveCount(0);
+  await expect.poll(() => new URL(page.url()).searchParams.get("id")).toBe(created.id);
+  await page.reload();
+  await expect(heading).toBeVisible();
   expect(
     await read(page, `${api}/finance/sales/records/order/${created.id}`),
   ).toMatchObject({
     state: "draft",
+    reference: created.reference,
+    draftReference: reference,
     revision: 1,
     draftAddress: created.address,
     promisedDeliveryOn,
@@ -219,15 +240,39 @@ test("creates, closes and reopens a direct order draft and keeps concurrent edit
   const status = page.getByRole("group", { name: "Order status" });
   await status.getByRole("button", { name: /^Draft/ }).click();
   const search = page.getByRole("searchbox", { name: "Search orders" });
-  await search.fill(description);
-  await search.press("Enter");
-  const row = page
-    .getByTestId("sales-orders-table")
-    .getByRole("button", { name: created.reference, exact: true });
+  const table = page.getByTestId("sales-orders-table");
+  const link = table.getByRole("link", { name: reference, exact: true });
+  for (const query of [reference, created.reference, description]) {
+    const result = page.waitForResponse((response) =>
+      new URL(response.url()).searchParams.get("q") === query && response.ok(),
+    );
+    await search.fill(query);
+    await search.press("Enter");
+    await result;
+    await expect(link).toHaveText(reference);
+  }
+
+  const visibleReference = link.locator("span").filter({ hasText: reference });
+  for (const width of [1366, 1440, 1920, 760, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(visibleReference).toBeVisible();
+    await expect.poll(
+      () => visibleReference.evaluate((element) => element.scrollWidth - element.clientWidth),
+      { message: `The order reference fits its column at ${width}px` },
+    ).toBeLessThanOrEqual(1);
+  }
+  await link.click({ trial: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await link.click();
+  await expect(heading).toBeVisible();
+  await page.setViewportSize({ width: 1536, height: 900 });
+  await page.getByRole("link", { name: "Back to orders", exact: true }).click();
+
+  const row = table.getByRole("button", { name: reference, exact: true });
   await row.click();
   const quick = page.getByTestId("sales-order-quick");
   await expect(
-    quick.getByRole("heading", { name: created.reference, exact: true }),
+    quick.getByRole("heading", { name: reference, exact: true }),
   ).toBeVisible();
   await expect(
     quick.getByRole("table", { name: "Order line items" }),
@@ -235,6 +280,10 @@ test("creates, closes and reopens a direct order draft and keeps concurrent edit
   await expect(
     quick.getByRole("tab", { name: "Documents", exact: true }),
   ).toHaveCount(0);
+  const pane = page.getByRole("region", { name: "Order quick view", exact: true });
+  await pane.getByRole("button", { name: "Collapse quick details" }).click();
+  await expect(pane.getByText(reference, { exact: false }).filter({ visible: true })).toBeVisible();
+  await pane.getByRole("button", { name: "Expand quick details" }).click();
   await page.getByRole("link", { name: "Open order", exact: true }).click();
   const form = editor(page);
   await expectSalesCustomer(
@@ -386,6 +435,7 @@ test("rejects a revoked editor's write and preserves the old offered-order recor
       await expect(viewer.getByTestId("sales-document-header")).toHaveCount(0);
       await expect(viewer.getByTestId("sales-orders-table")).toHaveCount(0);
       await expect(viewer.getByText(initial.reference)).toHaveCount(0);
+      await expect(viewer.getByText(initial.draftReference!)).toHaveCount(0);
     }
   } finally {
     await other.close();
@@ -475,6 +525,16 @@ test("uses a compatible published Studio edit layout and restores required contr
   await expect(
     editor(page).getByRole("button", { name: "Discard changes", exact: true }),
   ).toBeVisible();
+  const persisted = await apiDraft(page, "Studio published draft reference");
+  await page.goto(`${fixture().root}/record?kind=order&mode=edit&id=${persisted.id}`);
+  await expect(editor(page).getByRole("heading", {
+    name: persisted.draftReference,
+    exact: true,
+  })).toBeVisible();
+  await editor(page).getByRole("button", { name: "Technical details", exact: true }).click();
+  const technical = page.getByRole("dialog", { name: "Technical details", exact: true });
+  await expect(technical.getByText(persisted.id, { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
   await write(page, key + "/restore-standard", "POST", {
     expectedRevision: published.revision,
   });
@@ -573,8 +633,11 @@ test("keeps the native draft controls usable at 320 and 390 pixels", async ({
       editor(page).getByRole("button", { name: "Save draft", exact: true }),
     ).toBeVisible();
     await expect
-      .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
-      .toBe(width);
+      .poll(() => page.evaluate(() => {
+        const { scrollWidth, clientWidth } = document.documentElement;
+        return scrollWidth - clientWidth;
+      }))
+      .toBeLessThanOrEqual(1);
     if (mode === "studio")
       await page.screenshot({
         path: testInfo.outputPath(`direct-draft-${width}.png`),

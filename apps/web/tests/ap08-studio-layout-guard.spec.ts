@@ -65,7 +65,7 @@ test("uses one project profile picker and guards a Quick order draft before sele
   await search.press("Enter");
   await page
     .getByTestId("sales-orders-table")
-    .getByRole("button", { name: draft.reference, exact: true })
+    .getByRole("button", { name: draft.draftReference, exact: true })
     .click();
   const quick = page.getByRole("region", {
     name: "Order quick view",

@@ -223,7 +223,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       const { id: _requestId, ...editable } = input;
       expect(created).toMatchObject({
         ...editable,
-        reference: expect.stringMatching(/^DRAFT-/),
+        reference: `DRAFT-${created.id.toUpperCase()}`,
+        draftReference: `ENT-${created.createdAt.slice(0, 4)}-000001`,
         status: "draft",
         version: 1,
         customerName: "Synthetic Primary customer",
@@ -255,6 +256,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           offerId: null,
           draftPartnerId: expect.any(String),
           directFulfillment: false,
+          externalKey: created.reference,
+          draftReference: created.draftReference,
         },
         offerCount: 0,
         lineCount: 0,
@@ -305,6 +308,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         items: [
           {
             id: created.id,
+            orderNumber: created.reference,
+            draftReference: created.draftReference,
             customerName: created.customerName,
             orderStatus: "draft",
             releaseStatus: "not_released",
@@ -323,6 +328,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(record.statusCode, record.body).toBe(200);
       expect(record.json()).toMatchObject({
         state: "draft",
+        reference: created.reference,
+        draftReference: created.draftReference,
         revision: 1,
         draftAddress: created.address,
         currency: created.currency,
@@ -330,6 +337,39 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         lines: [{ ...created.lines[0], position: 1 }],
       });
       expect(record.json()).not.toHaveProperty("source");
+      for (const reference of [
+        created.draftReference!.toLowerCase(),
+        created.reference,
+      ]) {
+        const path = `/finance/sales/orders?q=${encodeURIComponent(reference)}`;
+        const [matching, siblingList, outsiderList, viewerList] = await Promise.all([
+          request("GET", path),
+          request("GET", path, undefined, { project: sibling }),
+          request("GET", path, undefined, { project: outsider }),
+          request("GET", path, undefined, { as: "viewer" }),
+        ]);
+        expect(matching.statusCode, matching.body).toBe(200);
+        expect(matching.json()).toMatchObject({
+          total: 1,
+          items: [{ id: created.id, draftReference: created.draftReference }],
+        });
+        expect(siblingList.statusCode, siblingList.body).toBe(200);
+        expect(siblingList.json()).toMatchObject({ total: 0, items: [] });
+        expect(outsiderList.statusCode).toBe(404);
+        expect(viewerList.statusCode).toBe(403);
+        const history = await request(
+          "GET",
+          `/finance/sales/partners/${partnerId}/history?kind=order&q=${encodeURIComponent(reference)}`,
+        );
+        expect(history.statusCode, history.body).toBe(200);
+        expect(history.json().items).toMatchObject([
+          {
+            id: created.id,
+            reference: created.reference,
+            draftReference: created.draftReference,
+          },
+        ]);
+      }
       const history = await request(
         "GET",
         `/finance/sales/partners/${partnerId}/history?kind=order`,
@@ -340,6 +380,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           {
             id: created.id,
             reference: created.reference,
+            draftReference: created.draftReference,
             createdAt: created.createdAt,
             state: "draft",
             revision: 1,
@@ -722,6 +763,24 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       });
       expect(conflict.statusCode).toBe(409);
       expect(conflict.body).toContain("RETRY_CONFLICT");
+      const distinct = await Promise.all([create(draft()), create(draft())]);
+      const number = (reference: string) => BigInt(reference.split("-").at(-1)!);
+      const firstNumber = number(first.draftReference!);
+      expect(
+        distinct.map(({ draftReference }) => number(draftReference!)),
+      ).toEqual(expect.arrayContaining([firstNumber + 1n, firstNumber + 2n]));
+      expect(new Set([first.id, ...distinct.map(({ id }) => id)]).size).toBe(3);
+
+      const sorted = await request(
+        "GET",
+        "/finance/sales/orders?orderStatus=draft&sort=orderNumber&direction=desc&pageSize=3",
+      );
+      expect(sorted.statusCode, sorted.body).toBe(200);
+      expect(
+        sorted.json().items.map(({ draftReference }: { draftReference: string }) =>
+          number(draftReference),
+        ),
+      ).toEqual([firstNumber + 2n, firstNumber + 1n, firstNumber]);
 
       const other = await request(
         "POST",
@@ -730,8 +789,23 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         { project: sibling },
       );
       expect(other.statusCode, other.body).toBe(200);
-      expect(other.json().id).not.toBe(first.id);
-      expect(other.json().customerId).toBe(siblingCustomer);
+      const siblingDraft = salesOrderDraftView.parse(other.json());
+      expect(siblingDraft.id).not.toBe(first.id);
+      expect(siblingDraft.customerId).toBe(siblingCustomer);
+      expect(siblingDraft.draftReference).toBe(
+        `ENT-${siblingDraft.createdAt.slice(0, 4)}-000001`,
+      );
+      const siblingSearch = await request(
+        "GET",
+        `/finance/sales/orders?q=${encodeURIComponent(siblingDraft.draftReference!)}`,
+        undefined,
+        { project: sibling },
+      );
+      expect(siblingSearch.statusCode, siblingSearch.body).toBe(200);
+      expect(siblingSearch.json()).toMatchObject({
+        total: 1,
+        items: [{ id: siblingDraft.id, draftReference: siblingDraft.draftReference }],
+      });
     });
 
     it("applies sparse compare-and-swap updates and preserves the winning snapshot", async () => {
@@ -760,6 +834,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(success).toMatchObject({
         version: 2,
         id: initial.id,
+        draftReference: initial.draftReference,
         customerId: initial.customerId,
         currency: initial.currency,
       });

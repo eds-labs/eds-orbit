@@ -56,6 +56,7 @@ import { pinOrderDraftPrices, type DraftOrderPricingLine } from "./order-draft-p
 const draftSelect = {
   id: true,
   externalKey: true,
+  draftReference: true,
   version: true,
   createdAt: true,
   draftSnapshot: true,
@@ -121,6 +122,7 @@ async function draftView(
     amounts: salesLineTotals({ currency: snapshot.currency, lines }),
     id: row.id,
     reference: row.externalKey,
+    ...(row.draftReference && { draftReference: row.draftReference }),
     status: "draft",
     version: row.version,
     createdAt: row.createdAt.toISOString(),
@@ -442,7 +444,9 @@ async function persistOrderDraft(
     version: created.version,
   });
   await auditPriceOverrides(tx, s, created.id, prepared.snapshot.lines);
-  return draftView(tx, s, created);
+  // INSERT RETURNING only reflects the row before the allocation trigger runs.
+  const persisted = created.draftReference ? created : await findDraft(tx, s, id);
+  return draftView(tx, s, persisted);
 }
 
 /** Persist an unreleased Sales document without offer, commercial number or operational lines. */

@@ -19,6 +19,7 @@ import {
 } from "../finance/contract.ts";
 import { DomainError } from "../../shared.ts";
 import { salesLineNet, salesLineTax } from "./line-amounts.ts";
+import { releasedOrderLegacyDraftReference } from "./order-reference.ts";
 import { salesInvoiceSettlement as projectSettlement } from "./settlement.ts";
 
 export {
@@ -27,12 +28,14 @@ export {
 } from "../../../../../packages/schemas/src/sales-partner-history.ts";
 
 const isoDay = z.iso.date();
+
 type HistoryItem = SalesPartnerHistory["items"][number];
 type HistoryRow = Pick<
   HistoryItem,
   "id" | "reference" | "state" | "revision"
 > & {
   kind: SalesPartnerDocumentKind;
+  draftReference: string | null;
   createdAt: Date;
   documentDate: string;
   financeId: string | null;
@@ -61,7 +64,8 @@ function partnerOrders(scope: Scope, partner: Partner) {
   return Prisma.sql`
     SELECT sale.id, sale."externalKey", sale."createdAt", sale.status,
            sale.version, sale."releaseVersion", sale."noChargeReplacement",
-           sale."draftSnapshot", offer."acceptedAt",
+           sale."draftSnapshot", sale."draftReference", sale."draftRequestId",
+           sale."offerId", offer."acceptedAt",
            COALESCE(sale."releaseSnapshot" ->> 'currency',
                     offer.snapshot ->> 'currency') AS currency
     FROM "FinanceSaleOrder" sale
@@ -220,7 +224,8 @@ export async function listPartnerHistory(
       SELECT 'offer' AS kind, offer.id, offer."externalKey" AS reference, offer."createdAt",
              ${offerState} AS state, offer.revision,
              ${calendarDate(Prisma.sql`offer."createdAt"`, timezone)} AS "documentDate",
-             NULL::uuid AS "financeId", NULL::text AS "documentTotal", NULL::uuid AS "originalInvoiceId"
+             NULL::uuid AS "financeId", NULL::text AS "documentTotal", NULL::uuid AS "originalInvoiceId",
+             NULL::text AS "draftReference"
       FROM "FinanceSaleOffer" offer
       WHERE offer."workspaceId" = ${scope.workspaceId}::uuid
         AND offer."projectId" = ${scope.projectId}::uuid
@@ -241,13 +246,16 @@ export async function listPartnerHistory(
                    AND revision."orderId" = sale.id
                ), sale."releaseVersion") END AS revision,
              ${calendarDate(Prisma.sql`sale."createdAt"`, timezone)} AS "documentDate",
-             NULL::uuid AS "financeId", NULL::text AS "documentTotal", NULL::uuid AS "originalInvoiceId"
+             NULL::uuid AS "financeId", NULL::text AS "documentTotal", NULL::uuid AS "originalInvoiceId",
+             CASE WHEN sale.status = 'draft' THEN sale."draftReference" END AS "draftReference"
       FROM partner_orders sale
       WHERE TRUE ${filterSearch(
         query.q,
         Prisma.sql`sale."externalKey"`,
         (q) => Prisma.sql`
-        (sale.status = 'draft' AND ${snapshotLinesMatch(q, Prisma.sql`sale."draftSnapshot" -> 'lines'`)})
+        ${matches(q, Prisma.sql`sale."draftReference"`)}
+        OR ${matches(q, releasedOrderLegacyDraftReference)}
+        OR (sale.status = 'draft' AND ${snapshotLinesMatch(q, Prisma.sql`sale."draftSnapshot" -> 'lines'`)})
         OR EXISTS (
           SELECT 1 FROM "FinanceSaleLine" line
           WHERE line."workspaceId" = ${scope.workspaceId}::uuid
@@ -264,7 +272,8 @@ export async function listPartnerHistory(
       SELECT 'delivery' AS kind, delivery.id, delivery."externalKey" AS reference, delivery."createdAt",
              ${detailed ? "posted" : null}::text AS state, NULL::int AS revision,
              to_char(delivery."deliveredOn", 'YYYY-MM-DD') AS "documentDate",
-             NULL::uuid AS "financeId", NULL::text AS "documentTotal", NULL::uuid AS "originalInvoiceId"
+             NULL::uuid AS "financeId", NULL::text AS "documentTotal", NULL::uuid AS "originalInvoiceId",
+             NULL::text AS "draftReference"
       FROM partner_deliveries delivery
       WHERE TRUE ${filterSearch(
         query.q,
@@ -305,7 +314,7 @@ export async function listPartnerHistory(
                   ELSE ${calendarDate(Prisma.sql`invoice."createdAt"`, timezone)}
              END AS "documentDate",
              invoice."invoiceId" AS "financeId", invoice.snapshot->>'total' AS "documentTotal",
-             NULL::uuid AS "originalInvoiceId"
+             NULL::uuid AS "originalInvoiceId", NULL::text AS "draftReference"
       FROM partner_invoices invoice
       WHERE TRUE ${filterSearch(query.q, Prisma.sql`invoice.number`, (q) =>
         snapshotLinesMatch(q, Prisma.sql`invoice.snapshot -> 'lines'`),
@@ -317,7 +326,8 @@ export async function listPartnerHistory(
       SELECT 'correction' AS kind, correction.id, correction.number AS reference, correction."createdAt",
              'issued' AS state, NULL::int AS revision,
              to_char(correction."issueDate", 'YYYY-MM-DD') AS "documentDate",
-             NULL::uuid AS "financeId", NULL::text AS "documentTotal", correction."originalInvoiceId"
+             NULL::uuid AS "financeId", NULL::text AS "documentTotal", correction."originalInvoiceId",
+             NULL::text AS "draftReference"
       FROM "SalesInvoiceCorrection" correction
       JOIN partner_invoices invoice ON invoice.id = correction."originalInvoiceId"
       WHERE correction."workspaceId" = ${scope.workspaceId}::uuid
@@ -363,6 +373,7 @@ export async function listPartnerHistory(
   const items = page.map(
     ({
       kind,
+      draftReference,
       financeId,
       documentTotal,
       documentDate,
@@ -371,6 +382,7 @@ export async function listPartnerHistory(
     }): HistoryItem => ({
       ...row,
       createdAt: row.createdAt.toISOString(),
+      ...(draftReference && { draftReference }),
       ...(detailed && {
         kind,
         documentDate: isoDay.safeParse(documentDate).data,

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { salesCurrencies } from "./sales-line.ts";
+import { salesOrderDraftReference } from "./sales-order-reference.ts";
 
 export const salesOrderStatuses = ["open", "closed", "draft"] as const;
 export const salesOrderWorkGroups = [
@@ -40,6 +41,7 @@ export const salesOrderListItem = z.object({
   immediateSale: z.literal(true).optional(),
   id: z.uuid(),
   orderNumber: z.string(),
+  draftReference: salesOrderDraftReference.optional(),
   customerName: z.string().nullable(),
   createdAt: z.iso.datetime(),
   orderStatus: z.enum(salesOrderStatuses),

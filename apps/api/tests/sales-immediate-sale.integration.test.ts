@@ -224,6 +224,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         line("Consultation", "1.5", "hour"),
       ]);
       expect(saved.immediateSale).toBe(true);
+      expect(saved.draftReference).toMatch(/^ENT-[0-9]{4}-[0-9]{6,}$/u);
+      const recordPath = `/records/order/${saved.id}`;
+      expect(await okay(call("GET", recordPath))).toMatchObject({
+        state: "draft",
+        reference: saved.reference,
+        draftReference: saved.draftReference,
+      });
       const path = orderPath(saved.id);
       expect(await okay(call("GET", path))).toMatchObject({
         orderId: saved.id,
@@ -248,6 +255,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(await okay(Promise.resolve(b))).toEqual(sale);
       expect(await okay(call("GET", path))).toEqual(sale);
       expect(sale.status).toBe("invoicing");
+      const bookedOrder = await okay(call("GET", recordPath));
+      expect(bookedOrder.reference).toBe(`ORD-${saved.id.toUpperCase()}`);
+      expect(bookedOrder).not.toHaveProperty("draftReference");
       expect(sale.deliveryId).toBeTruthy();
       expect((await stock()).onHand).toBe(initial.onHand - 2);
       expect((await stock()).reserved).toBe(initial.reserved);

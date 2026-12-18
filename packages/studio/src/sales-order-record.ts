@@ -109,6 +109,12 @@ const fields: readonly StudioField[] = (
     entity: "order",
     binding,
     label,
+    ...(binding === "orderNumber" && {
+      description: text(
+        "Entwurfsreferenz oder Auftragsnummer",
+        "Draft reference or order number",
+      ),
+    }),
     category: general,
     sample,
     dataType: "string",

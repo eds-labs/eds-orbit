@@ -349,7 +349,7 @@ test.describe("live order workspace", () => {
     await expect(sort).toHaveAttribute("aria-sort", "ascending");
     await commitSearch(page, created.reference);
     await orderTable(page)
-      .getByRole("link", { name: created.reference, exact: true })
+      .getByRole("link", { name: created.draftReference, exact: true })
       .click();
     await expect(editor.getByLabel("Description", { exact: true })).toHaveValue(
       "New integrated service",
@@ -369,11 +369,11 @@ test.describe("live order workspace", () => {
     ).toHaveValue(created.reference);
     await expect(sort).toHaveAttribute("aria-sort", "ascending");
     const opener = orderTable(page).getByRole("link", {
-      name: created.reference,
+      name: created.draftReference,
       exact: true,
     });
     const quickSelect = orderTable(page).getByRole("button", {
-      name: created.reference,
+      name: created.draftReference,
       exact: true,
     });
     await expect(
@@ -503,7 +503,7 @@ test.describe("live order workspace", () => {
     const search = page.getByRole("searchbox", { name: "Search orders" });
     const opener = (order: SalesOrderDraftView) =>
       orderTable(page).getByRole("link", {
-        name: order.reference,
+        name: order.draftReference,
         exact: true,
       });
     const tabs = page.getByRole("navigation", { name: "Open sales documents" });
@@ -530,7 +530,7 @@ test.describe("live order workspace", () => {
     expect(secondVisit).not.toBe(firstVisit);
 
     await tabs
-      .getByRole("button", { name: first.reference, exact: true })
+      .getByRole("button", { name: first.draftReference, exact: true })
       .click();
     await expect(
       draft(page).getByLabel("Description", { exact: true }),
@@ -551,7 +551,7 @@ test.describe("live order workspace", () => {
     await expect(search).toHaveValue(first.reference);
     await expect(opener(first)).toBeVisible();
     await expect(
-      tabs.getByRole("button", { name: second.reference, exact: true }),
+      tabs.getByRole("button", { name: second.draftReference, exact: true }),
     ).toBeVisible();
   });
 
@@ -664,7 +664,7 @@ test.describe("live order workspace", () => {
     );
     await commitSearch(page, created.reference);
     await orderTable(page)
-      .getByRole("link", { name: created.reference, exact: true })
+      .getByRole("link", { name: created.draftReference, exact: true })
       .click();
     const editor = draft(page);
     await expect(
