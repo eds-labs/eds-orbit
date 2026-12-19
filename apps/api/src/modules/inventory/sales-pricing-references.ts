@@ -10,6 +10,58 @@ export type PricingUnit = {
   numerator: string;
   denominator: string;
 };
+/** Article price histories are readable after the article is retired. */
+export async function assertArticlePricingReference(tx: DbTx, scope: Scope, id: string) {
+  await requireInventoryAccess(tx, scope);
+  const article = await tx.inventoryArticle.findFirst({
+    where: { workspaceId: scope.workspaceId, projectId: scope.projectId, id },
+    select: { id: true },
+  });
+  if (!article) throw new DomainError("NOT_FOUND", 404);
+}
+
+const variantGroupSelect = {
+  id: true,
+  code: true,
+  name: true,
+  baseUnitCode: true,
+  version: true,
+  active: true,
+} as const;
+
+export async function salesPricingVariantGroups(
+  tx: DbTx,
+  s: Scope,
+  groupIds: readonly string[],
+) {
+  if (!groupIds.length) return [];
+  await requireInventoryAccess(tx, s);
+  return tx.inventoryVariantGroup.findMany({
+    where: { workspaceId: s.workspaceId, projectId: s.projectId, id: { in: [...groupIds] } },
+    select: variantGroupSelect,
+  });
+}
+
+/** Retired variants retain their Inventory-owned identity for Sales history reads. */
+export async function readSalesPricingVariantGroup(
+  tx: DbTx,
+  s: Scope,
+  articleId: string,
+) {
+  await assertArticlePricingReference(tx, s, articleId);
+  const scope = { projectId: s.projectId, workspaceId: s.workspaceId };
+  const membership = await tx.inventoryVariant.findFirst({
+    where: { ...scope, articleId },
+    select: { groupId: true },
+  });
+  return membership ? tx.inventoryVariantGroup.findFirst({
+    where: { ...scope, id: membership.groupId },
+    select: variantGroupSelect,
+  }) : null;
+}
+
+export type PricingVariantGroup = Awaited<ReturnType<typeof salesPricingVariantGroups>>[number];
+
 export type PricingArticle = {
   id: string;
   version: number;
@@ -19,6 +71,7 @@ export type PricingArticle = {
   nativeUnit: string;
   units: PricingUnit[];
   taxClassId: string | null;
+  variantGroup?: PricingVariantGroup;
 };
 
 /** Resolves only eligible concrete articles; the caller must authorize its Sales operation separately. */
@@ -52,7 +105,7 @@ export async function salesPricingArticles(
     ),
   ];
   if (!ids.length) return references.map(() => null);
-  const [articles, assigned] = await Promise.all([
+  const [articles, assigned, variants] = await Promise.all([
     tx.inventoryArticle.findMany({
       where: { ...scope, id: { in: ids } },
       select: {
@@ -80,7 +133,18 @@ export async function salesPricingArticles(
         denominator: true,
       },
     }),
+    tx.inventoryVariant.findMany({
+      where: { ...scope, articleId: { in: ids } },
+      select: { articleId: true, groupId: true },
+    }),
   ]);
+  const groups = await salesPricingVariantGroups(
+    tx, s, [...new Set(variants.map(({ groupId }) => groupId))],
+  );
+  const byGroup = new Map(groups.map((group) => [group.id, group]));
+  const variantByArticle = new Map(
+    variants.map(({ articleId, groupId }) => [articleId, byGroup.get(groupId)]),
+  );
   const unitsByArticle = new Map<string, PricingUnit[]>();
   for (const { articleId, unitCode, numerator, denominator } of assigned) {
     const units = unitsByArticle.get(articleId) ?? [];
@@ -108,6 +172,7 @@ export async function salesPricingArticles(
       { code: baseUnit, numerator: "1", denominator: "1" },
       ...(unitsByArticle.get(article.id) ?? []),
     ];
+    const variantGroup = variantByArticle.get(article.id);
     const stockUnit = position?.unit;
     const nativeUnit =
       stockUnit && stockUnit !== article.unit
@@ -125,6 +190,7 @@ export async function salesPricingArticles(
           baseUnit,
           nativeUnit,
           units,
+          ...(variantGroup && { variantGroup }),
         }
       : null;
   });

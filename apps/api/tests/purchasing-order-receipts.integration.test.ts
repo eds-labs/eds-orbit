@@ -1,3 +1,4 @@
+import { readSelectedPurchaseCosts } from "../src/modules/purchasing/contract.ts";
 import { randomBytes, randomUUID } from "node:crypto";
 import {
   afterAll,
@@ -800,6 +801,43 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             },
           },
         },
+      });
+      const owner = accounts.get("owner")!;
+      const purchasingScope = {
+        workspaceId,
+        projectId: project,
+        userId: owner.id,
+        role: "owner" as const,
+      };
+      await scoped(workspaceId, project, async (tx) => {
+        const requested = [
+          { articleId: article.id, baseUnitCode: "piece", quantity: "2" },
+        ];
+        const selected = (
+          basis: "preferred" | "cheapest" | "lastActual" | "weightedAverage",
+          on: string,
+        ) =>
+          readSelectedPurchaseCosts(tx, purchasingScope, requested, {
+            currency: "EUR",
+            on,
+            basis,
+          }).then((view) => view.get(article.id));
+        expect(await selected("preferred", joined.asOf)).toMatchObject(
+          joined.preferred!,
+        );
+        expect(await selected("cheapest", joined.asOf)).toMatchObject(
+          joined.cheapest!,
+        );
+        expect(await selected("lastActual", costs.asOf)).toMatchObject({
+          net: "40.000000",
+          provenance:
+            costs.lastActual.status === "available"
+              ? costs.lastActual.provenance
+              : null,
+        });
+        expect(await selected("weightedAverage", costs.asOf)).toMatchObject(
+          costs.weightedAverage,
+        );
       });
       expect(costs.lastActual).toMatchObject({
         net: "40.000000",

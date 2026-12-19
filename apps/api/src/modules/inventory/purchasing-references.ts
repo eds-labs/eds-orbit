@@ -1,6 +1,9 @@
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
-import type { SourcePackagingUnit } from "../../../../../packages/schemas/src/purchasing.ts";
+import type {
+  PurchasePriceUnit,
+  SourcePackagingUnit,
+} from "../../../../../packages/schemas/src/purchasing.ts";
 import { DomainError } from "../../shared.ts";
 import { articleOperations } from "./article-policy.ts";
 import { requireInventoryAccess } from "./service.ts";
@@ -114,6 +117,67 @@ export async function purchasingPriceUnits(
         denominator,
       })),
   ];
+}
+
+/** Batch the same native purchase unit selection for calculation components. */
+export async function purchasingPriceUnitsBatch(
+  tx: DbTx,
+  scope: Scope,
+  articleIds: readonly string[],
+) {
+  if (!articleIds.length) return new Map<string, PurchasePriceUnit[]>();
+  await requireInventoryAccess(tx, scope);
+  const where = whereScope(scope);
+  const ids = [...new Set(articleIds)];
+  const [articles, assigned] = await Promise.all([
+    tx.inventoryArticle.findMany({
+      where: { ...where, id: { in: ids } },
+      select: {
+        id: true,
+        unit: true,
+        baseUnitCode: true,
+        articleType: true,
+        lifecycle: true,
+        purchasingEnabled: true,
+        salesEnabled: true,
+        stockMode: true,
+      },
+    }),
+    tx.inventoryArticleUnit.findMany({
+      where: { ...where, articleId: { in: ids }, roles: { has: "purchase" } },
+      orderBy: { unitCode: "asc" },
+      select: {
+        articleId: true,
+        unitCode: true,
+        numerator: true,
+        denominator: true,
+      },
+    }),
+  ]);
+  const result = new Map<string, PurchasePriceUnit[]>();
+  const bases = new Map<string, string>();
+  for (const article of articles) {
+    if (articleOperations(article).purchase) continue;
+    const baseUnitCode = effectiveBaseUnit(article);
+    if (!baseUnitCode) continue;
+    bases.set(article.id, baseUnitCode);
+    result.set(article.id, [
+      {
+        unitCode: baseUnitCode,
+        baseUnitCode,
+        numerator: "1",
+        denominator: "1",
+      },
+    ]);
+  }
+  for (const { articleId, unitCode, numerator, denominator } of assigned) {
+    const baseUnitCode = bases.get(articleId);
+    if (baseUnitCode)
+      result
+        .get(articleId)!
+        .push({ unitCode, baseUnitCode, numerator, denominator });
+  }
+  return result;
 }
 
 /** Current article-specific purchase packages and their exact Inventory ratios. */

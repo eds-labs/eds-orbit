@@ -31,6 +31,7 @@ const componentModes = {
   variants: "read-only",
   relations: "full-detail-only",
   supplierSources: "read-only",
+  pricingOverview: "read-only",
   safety: "full-detail-only",
   media: "read-only",
   documents: "read-only",
@@ -152,6 +153,7 @@ export function quickArticleStandardLayout(locale: "de" | "en"): StudioLayout {
           tab("commerce", label("Kaufmännische Daten", "Commercial data"), [
             component("eligibility"),
             component("supplierSources"),
+            component("pricingOverview"),
           ]),
           tab("stock", label("Lager", "Stock"), [
             component("stockOverview"),

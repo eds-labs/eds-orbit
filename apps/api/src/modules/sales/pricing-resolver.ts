@@ -10,6 +10,10 @@ import type {
   SalesPricingDraftRevision as PublishedRule,
   SalesPricingDraftValue,
 } from "../../../../../packages/schemas/src/sales-pricing-drafts.ts";
+import type {
+  SalesVariantDecisionEvidence,
+  SalesVariantPricePolicyRevision,
+} from "../../../../../packages/schemas/src/sales-variant-pricing.ts";
 import { salesPositiveDecimal } from "../../../../../packages/schemas/src/sales-pricing.ts";
 import type { PricingArticle, PricingUnit } from "../inventory/contract.ts";
 import { CURRENCY_DECIMALS, type Currency } from "../finance/contract.ts";
@@ -36,6 +40,7 @@ export type CandidateRules = {
   lists: List[];
   customer: PricingCustomer | null;
   published?: readonly PublishedRule[];
+  variantPolicies?: readonly SalesVariantPricePolicyRevision[];
 };
 
 export type QuoteProblem = {
@@ -194,7 +199,7 @@ function eligibleChannel(value: NativePrice, channelId: string | undefined) {
 }
 
 export function fixedPriceAmount(
-  base: Exclude<ReturnType<typeof pickFixedPrice>, "conflict" | undefined>,
+  base: Pick<Exclude<ReturnType<typeof pickFixedPrice>, "conflict" | undefined>, "value" | "ratio">,
   quantity: Fraction,
 ) {
   const tier = reached(
@@ -255,6 +260,8 @@ export type ListPriceCandidates = {
   fixed: Fixed | "conflict" | undefined;
   formulas: ListFormula[];
   hasRules: boolean;
+  blocked?: string;
+  missingReference?: string;
 };
 
 type ListPriceStep = { list: List; formula: ListFormula };
@@ -304,6 +311,8 @@ export function resolveListPrice(
         reason: "SALES_PRICE_CURRENCY_MISMATCH",
         managed: true,
       };
+    if (node.blocked)
+      return { status: "invalid", managed: true, reason: node.blocked };
     if (node.fixed === "conflict")
       return {
         status: "conflict",
@@ -349,6 +358,8 @@ export function resolveListPrice(
         managed: true,
       };
     const formula = node.formulas[0];
+    if (!formula && node.missingReference)
+      return { status: "invalid", managed: true, reason: node.missingReference };
     if (!formula)
       return {
         status: "missing",
@@ -433,6 +444,30 @@ function pickMatrix(
   };
 }
 
+export function rulesForVariantPolicy(
+  article: PricingArticle,
+  rows: Rule[],
+  policy: SalesVariantPricePolicyRevision | undefined,
+): { rows: Rule[]; blocked?: string; missingReference?: string } {
+  const local = rows.filter(({ variantGroupId }) => !variantGroupId);
+  if (!policy) return { rows: local };
+  if (policy.mode === "exclude") {
+    return {
+      rows: [],
+      ...(policy.kind === "price" && { blocked: "SALES_VARIANT_PRICE_EXCLUDED" }),
+    };
+  }
+  if (policy.mode === "override")
+    return { rows: local, missingReference: "SALES_VARIANT_PRICE_OVERRIDE_MISSING" };
+  const group = article.variantGroup;
+  if (!group?.active || group.baseUnitCode !== article.baseUnit)
+    return { rows: [], blocked: "SALES_VARIANT_GROUP_UNAVAILABLE" };
+  return {
+    rows: rows.filter(({ variantGroupId }) => variantGroupId === group.id),
+    missingReference: "SALES_VARIANT_PRICE_SOURCE_UNAVAILABLE",
+  };
+}
+
 export function resolvePrice(
   context: CandidateRules & { article: PricingArticle },
   request: {
@@ -444,9 +479,19 @@ export function resolvePrice(
     manualUnitNet?: string;
     useNativeUnit?: boolean;
     channelId?: string;
+    listId?: string;
   },
 ) {
-  const { article, customer, published = [] } = context;
+  const { article, customer, published = [], variantPolicies = [] } = context;
+  const variantGroup = article.variantGroup;
+  const listPolicies = new Map(variantPolicies.filter(({ kind }) => kind === "price")
+    .map((policy) => [policy.listId!, policy]));
+  const floorPolicy = variantPolicies.find(({ kind }) => kind === "floor");
+  const retailPolicy = variantPolicies.find(({ kind }) => kind === "retail");
+  const appliedPolicies = new Map<string, SalesVariantPricePolicyRevision>();
+  const recordPolicy = (policy: SalesVariantPricePolicyRevision | undefined) => {
+    if (policy) appliedPolicies.set(policy.id, policy);
+  };
   const { currency, on } = request;
   const decimals = CURRENCY_DECIMALS[currency];
   const unit = article.units.find(
@@ -456,7 +501,9 @@ export function resolvePrice(
     (rule) =>
       rule.currency === currency &&
       active(rule, on) &&
-      (rule.articleId === null || rule.articleId === article.id),
+      (rule.variantGroupId
+        ? rule.variantGroupId === variantGroup?.id
+        : rule.articleId === null || rule.articleId === article.id),
   );
   const lists = currentOn(context.lists, (row) => row.listId, on).filter(
     (list) => list.currency === currency && active(list, on),
@@ -490,27 +537,35 @@ export function resolvePrice(
   );
   const activeFormula = (listId: string | null | undefined) =>
     Boolean(listId && formulas.some(({ value }) => value.listId === listId));
-  const floorRules = rules.filter(
-    (rule) => rule.value.kind === "floor" && rule.scope === "standard",
-  );
+  const floorSelection = rulesForVariantPolicy(article, rules.filter(({ value, scope }) =>
+    value.kind === "floor" && scope === "standard",
+  ), floorPolicy);
+  const floorRules = floorSelection.rows;
   const exclusive = (rule: Rule | undefined) =>
     rule?.value.kind === "assignment" && rule.value.exclusive;
   let managed =
     floorRules.length > 0 ||
+    Boolean(floorPolicy) ||
+    variantPolicies.some(({ kind, listId }) => kind === "price" && (
+      request.listId === listId ||
+      (customerList !== "conflict" && customerList?.listId === listId) ||
+      (groupList !== "conflict" && groupList?.listId === listId) ||
+      standardLists.some((list) => list.listId === listId)
+    )) ||
     (customerList !== "conflict" && exclusive(customerList)) ||
     (groupList !== "conflict" && exclusive(groupList)) ||
     (customerList !== "conflict" && activeFormula(customerList?.listId)) ||
     (groupList !== "conflict" && activeFormula(groupList?.listId)) ||
     standardLists.some(({ listId }) => activeFormula(listId)) ||
     priceRules.some(
-      (rule) =>
+      (rule) => !rule.variantGroupId && (
         belongs(rule) ||
         rule.scope === "standard" ||
         (rule.listId !== null &&
           ((customerList !== "conflict" &&
             rule.listId === customerList?.listId) ||
             (groupList !== "conflict" && rule.listId === groupList?.listId) ||
-            byId.get(rule.listId)?.standard)),
+            byId.get(rule.listId)?.standard))),
     );
   if (!unit || (request.useNativeUnit && unit.code !== article.nativeUnit))
     return {
@@ -537,11 +592,15 @@ export function resolvePrice(
     formulaByList.set(formula.value.listId, rows);
   }
   for (const list of lists) {
-    const rows = rulesByList.get(list.listId) ?? [];
+    const policy = listPolicies.get(list.listId);
+    const selection = rulesForVariantPolicy(article, rulesByList.get(list.listId) ?? [], policy);
+    const { rows, blocked, missingReference } = selection;
     listCandidates.set(list.listId, {
       list,
       fixed: pick(rows),
-      formulas: formulaByList.get(list.listId) ?? [],
+      formulas: policy?.mode === "override" ? [] : (formulaByList.get(list.listId) ?? []),
+      blocked,
+      missingReference,
       hasRules: rows.some(
         ({ value }) =>
           value.kind === "price" && eligibleChannel(value, request.channelId),
@@ -551,51 +610,64 @@ export function resolvePrice(
 
   const pickList = (listId?: string | null) => {
     if (!listId || !byId.has(listId)) return undefined;
+    recordPolicy(listPolicies.get(listId));
     const found = resolveListPrice(listId, quantity, currency, listCandidates);
-    if (found.status === "resolved") return found;
+    if (found.status === "resolved") {
+      for (const step of found.steps) recordPolicy(listPolicies.get(step.list.listId));
+      recordPolicy(listPolicies.get(found.leaf.listId));
+      return found;
+    }
     if (found.status === "conflict") return conflict(found.reason);
     if (found.status === "invalid") return missing(found.reason, true);
     return undefined;
   };
-  const initial = pick(
-    priceRules.filter((rule) => rule.scope === "customer" && belongs(rule)),
-  );
-  let base = initial;
+  let base: ReturnType<typeof pick>;
   let listResult: Extract<ListQuote, { status: "resolved" }> | undefined;
   let assignment: Rule | undefined;
-  if (!base) {
-    if (customerList === "conflict") return conflict("CUSTOMER_LIST_CONFLICT");
-    const match = pickList(customerList?.listId);
+  if (request.listId) {
+    if (!byId.has(request.listId)) return missing("SALES_PRICE_LIST_NOT_AVAILABLE", true);
+    const match = pickList(request.listId);
     if (match && match.status !== "resolved") return match;
     listResult = match;
     base = match?.fixed;
-    assignment = base ? customerList : undefined;
-    if (!base && exclusive(customerList))
-      return missing("EXCLUSIVE_PRICE_LIST_NO_MATCH", true);
-  }
-  if (!base)
+  } else {
     base = pick(
-      priceRules.filter((rule) => rule.scope === "group" && belongs(rule)),
+      priceRules.filter((rule) => rule.scope === "customer" && belongs(rule)),
     );
-  if (!base) {
-    if (groupList === "conflict") return conflict("GROUP_LIST_CONFLICT");
-    const match = pickList(groupList?.listId);
-    if (match && match.status !== "resolved") return match;
-    listResult = match;
-    base = match?.fixed;
-    assignment = base ? groupList : undefined;
-    if (!base && exclusive(groupList))
-      return missing("EXCLUSIVE_PRICE_LIST_NO_MATCH", true);
+    if (!base) {
+      if (customerList === "conflict") return conflict("CUSTOMER_LIST_CONFLICT");
+      const match = pickList(customerList?.listId);
+      if (match && match.status !== "resolved") return match;
+      listResult = match;
+      base = match?.fixed;
+      assignment = base ? customerList : undefined;
+      if (!base && exclusive(customerList))
+        return missing("EXCLUSIVE_PRICE_LIST_NO_MATCH", true);
+    }
+    if (!base)
+      base = pick(
+        priceRules.filter((rule) => rule.scope === "group" && belongs(rule)),
+      );
+    if (!base) {
+      if (groupList === "conflict") return conflict("GROUP_LIST_CONFLICT");
+      const match = pickList(groupList?.listId);
+      if (match && match.status !== "resolved") return match;
+      listResult = match;
+      base = match?.fixed;
+      assignment = base ? groupList : undefined;
+      if (!base && exclusive(groupList))
+        return missing("EXCLUSIVE_PRICE_LIST_NO_MATCH", true);
+    }
+    if (!base) {
+      if (standardLists.length > 1) return conflict("STANDARD_LIST_CONFLICT");
+      const match = pickList(standardLists[0]?.listId);
+      if (match && match.status !== "resolved") return match;
+      listResult = match;
+      base = match?.fixed;
+    }
+    if (!base)
+      base = pick(priceRules.filter((rule) => rule.scope === "standard"));
   }
-  if (!base) {
-    if (standardLists.length > 1) return conflict("STANDARD_LIST_CONFLICT");
-    const match = pickList(standardLists[0]?.listId);
-    if (match && match.status !== "resolved") return match;
-    listResult = match;
-    base = match?.fixed;
-  }
-  if (!base)
-    base = pick(priceRules.filter((rule) => rule.scope === "standard"));
   if (base === "conflict") return conflict("PRICE_RULE_CONFLICT");
 
   managed = managed || Boolean(base);
@@ -683,6 +755,9 @@ export function resolvePrice(
 
   const unitNet = roundPrice(exactUnitNet, decimals);
   if (unitNet <= 0n) return missing("NON_POSITIVE_SALE_PRICE", managed);
+  if (floorSelection.blocked || (floorSelection.missingReference && !floorRules.length))
+    return missing(floorSelection.blocked ?? floorSelection.missingReference!, true);
+  recordPolicy(floorPolicy);
   const floors = floorRules.flatMap((rule) => {
     if (rule.value.kind !== "floor") return [];
     const ratio = conversion(rule, article, unit, rule.value.convert);
@@ -722,8 +797,30 @@ export function resolvePrice(
           ]
         : [],
   );
+  const retail = rulesForVariantPolicy(article, rules.filter(({ value, scope }) =>
+    value.kind === "retail" && scope === "standard",
+  ), retailPolicy);
+  const retailCandidates = retail.rows.flatMap((rule) => {
+    if (rule.value.kind !== "retail") return [];
+    const ratio = conversion(rule, article, unit, rule.value.convert);
+    if (!ratio) return [];
+    const net = roundPrice(multiplyFractions([decimalToMicros(rule.value.net), 1n], ratio), decimals);
+    return withinNativeRange(net, decimals) ? [{ rule, net: formatMicros(net, decimals) }] : [];
+  });
+  const selectedRetail = select(retailCandidates, ({ rule }) => [
+    rule.unitCode === unit.code ? 1 : 0,
+    rule.priority,
+  ]);
+  if (selectedRetail && selectedRetail !== "conflict") recordPolicy(retailPolicy);
+  const variant = variantGroup && appliedPolicies.size ? {
+    groupId: variantGroup.id,
+    groupVersion: variantGroup.version,
+    decisions: [...appliedPolicies.values()].map(({ id, version, listId, kind, mode }) => ({
+      id, version, listId, kind, mode,
+    })),
+  } satisfies SalesVariantDecisionEvidence : undefined;
   const version2 = Boolean(
-    derivation?.length || matrix || stacked || request.channelId,
+    derivation?.length || matrix || stacked || request.channelId || variant,
   );
   if (version2 && !withinNativeRange(unitNet, decimals))
     return missing("SALES_PRICE_OUT_OF_RANGE", managed);
@@ -749,6 +846,7 @@ export function resolvePrice(
     floor?.rule,
     discountRule,
     matrixValidity,
+    ...[...appliedPolicies.values()].map(({ validFrom }) => ({ validFrom, validUntil: null })),
   ]);
   const taxBasisPoints = request.manualTaxBasisPoints ?? null;
   const totals = addTax(unitNet, quantity, decimals, taxBasisPoints);
@@ -763,6 +861,9 @@ export function resolvePrice(
     taxBasisPoints,
     ...(referenceNet && { referenceNet }),
     ...(validity && { validity }),
+    ...(selectedRetail && selectedRetail !== "conflict" && {
+      retailNet: { net: selectedRetail.net, source: revision(selectedRetail.rule)! },
+    }),
     snapshot: {
       policy: version2 ? "orbit-sales-pricing-v2" : "orbit-sales-pricing-v1",
       articleId: article.id,
@@ -792,6 +893,7 @@ export function resolvePrice(
           listResult?.leaf ??
           (base?.rule.listId ? byId.get(base.rule.listId) : undefined),
       ),
+      ...(request.listId && { requestedListId: request.listId }),
       assignment: revision(assignment),
       assignmentScope: assignment?.scope ?? null,
       tier: tier?.minimum ?? null,
@@ -803,6 +905,7 @@ export function resolvePrice(
       exactBasis: exactBasis.map((part) => part.toString()),
       exactFinal: exactUnitNet.map((part) => part.toString()),
       ...(derivation?.length && { derivation }),
+      ...(variant && { variant }),
       ...(matrix && { matrix }),
       ...(stacked && { stacked: true as const }),
       ...(request.channelId && { channelId: request.channelId }),

@@ -113,6 +113,11 @@
       "integration": "Source reads require purchasing.read and the Purchasing licence. Price comparison and cost-basis reads additionally require purchasing.prices.read. The manual cost revision and source preference actions stay in the full workspace."
     },
     {
+      "id": "inventory.article.pricing-overview",
+      "mode": "read-only",
+      "integration": "The native standard sales quote requires scoped Sales pricing access. Editing prices and publishing reviewed revisions remain full workspace actions."
+    },
+    {
       "id": "inventory.article.safety",
       "mode": "full-detail-only",
       "integration": "Eigenständige Sicherheits-, Rückruf- und Transporteingriffe bleiben in der Vollansicht."
@@ -151,8 +156,8 @@
     },
     {
       "id": "article-sales-prices",
-      "mode": "unavailable",
-      "integration": "Kein eigener Verkaufspreisbaustein in der vorhandenen Artikelvollansicht. Die kaufmännische Karte zeigt fachliche Verfügbarkeit und autorisierte Bezugsquellen."
+      "mode": "full-detail-only",
+      "integration": "The full native pricing workspace owns Sales and Purchasing price revisions, calculation proposals and publication."
     }
   ],
   "secondReference": {

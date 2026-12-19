@@ -6,6 +6,7 @@ import {
   salesPriceCurrency,
   salesPriceDay,
 } from "../../../../../packages/schemas/src/sales-pricing.ts";
+import { salesVariantDecisionEvidence } from "../../../../../packages/schemas/src/sales-variant-pricing.ts";
 import { actorScope } from "../../platform/tenancy/member-scope.ts";
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
 import { authorize } from "../../platform/tenancy/permissions.ts";
@@ -19,6 +20,7 @@ import { requireModule } from "./gate.ts";
 import { READ } from "./permissions.ts";
 import { assertSalesPriceChannels } from "./pricing-channel.ts";
 import { loadPublishedPricing } from "./pricing-publication-store.ts";
+import { loadVariantPricePolicies } from "./variant-price-policy.ts";
 import {
   hasPricingPolicy,
   loadPricingCandidateBatch,
@@ -50,6 +52,7 @@ export const priceQuoteInput = priceQuoteFields.refine(
 );
 
 const internalInput = priceQuoteInput.safeExtend({
+  listId: uuid.optional(),
   manualUnitNet: z
     .string()
     .max(507)
@@ -63,6 +66,7 @@ export type SalePriceInput = {
   itemId?: string;
   partnerId?: string;
   channelId?: string;
+  listId?: string;
   unit?: string;
   quantity: string;
   currency: string;
@@ -120,15 +124,22 @@ export async function quoteSalePrices(
   const available = inputs.flatMap((input, index) => {
     const article = articles[index];
     return article
-      ? [{ input: { ...input, articleId: article.id }, index }]
+      ? [{
+          input: { ...input, articleId: article.id, variantGroupId: article.variantGroup?.id },
+          index,
+        }]
       : [];
   });
-  const candidates = await loadPricingCandidateBatch(
-    tx,
-    s,
-    available.map(({ input }) => input),
-    formulas,
-  );
+  const [candidates, variantPolicies] = await Promise.all([
+    loadPricingCandidateBatch(tx, s, available.map(({ input }) => input), formulas),
+    loadVariantPricePolicies(tx, s, available.flatMap(({ input, index }) => input.variantGroupId
+      ? [{
+          articleId: input.articleId, variantGroupId: input.variantGroupId,
+          currency: input.currency, on: input.on, position: index,
+        }]
+      : [],
+    )),
+  ]);
   const byIndex = new Map(
     available.map(({ index }, position) => [index, candidates[position]!]),
   );
@@ -154,7 +165,10 @@ export async function quoteSalePrices(
           reason: "ARTICLE_UNAVAILABLE",
         };
       }
-      const result = resolvePrice({ ...byIndex.get(index)!, article, published }, input);
+      const result = resolvePrice({
+        ...byIndex.get(index)!, article, published,
+        variantPolicies: variantPolicies.get(index) ?? [],
+      }, input);
       if (result.status !== "resolved") return result;
       const fingerprint = hash({
         projectId: s.projectId,
@@ -197,6 +211,7 @@ const publicPriceQuoteEvidence = z.strictObject({
   exactBasis: z.array(z.string()).length(2),
   exactFinal: z.array(z.string()).length(2),
   channelId: uuid.optional(),
+  variant: salesVariantDecisionEvidence.optional(),
   derivation: z.array(z.strictObject({ listId: uuid, list: quoteRevision, formula: quoteRevision })).optional(),
   matrix: z.strictObject({ rule: quoteRevision, customerMembership: quoteRevision, articleMembership: quoteRevision }).optional(),
   quantityDiscount: z.strictObject({ minimum: z.string(), basisPoints: z.int() }).nullable(),
@@ -216,6 +231,7 @@ export const publicPriceQuote = z.discriminatedUnion("status", [
     taxBasisPoints: z.number().nullable(),
     source: z.enum(["price_book", "manual"]),
     referenceNet: z.strictObject({ unit: z.string(), net: z.string() }).optional(),
+    retailNet: z.strictObject({ net: z.string(), source: quoteRevision }).optional(),
     validity: z.strictObject({ validFrom: salesPriceDay, validUntil: salesPriceDay.nullable() }).optional(),
     evidence: publicPriceQuoteEvidence.optional(),
   }),
@@ -249,6 +265,7 @@ export function projectPriceQuote(
     exactFinal: snapshot.exactFinal,
     quantityDiscount: snapshot.quantityDiscount,
     ...("channelId" in snapshot && { channelId: snapshot.channelId }),
+    ...("variant" in snapshot && { variant: snapshot.variant }),
     ...("derivation" in snapshot && { derivation: snapshot.derivation }),
     ...("matrix" in snapshot && { matrix: snapshot.matrix }),
     ...("stacked" in snapshot && { stacked: snapshot.stacked }),
@@ -266,6 +283,7 @@ export function projectPriceQuote(
     source: snapshot.source,
     ...(result.referenceNet && { referenceNet: result.referenceNet }),
     ...(includeEvidence && result.validity && { validity: result.validity }),
+    ...(includeEvidence && result.retailNet && { retailNet: result.retailNet }),
     ...(evidence && { evidence }),
   };
 }

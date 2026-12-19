@@ -18,3 +18,8 @@ export {
   type SalesProcurementOption,
   type SalesProcurementReference,
 } from "./sales-procurement.ts";
+
+export {
+  readSelectedPurchaseCosts,
+  type SelectedPurchaseCost,
+} from "./cost-basis.ts";

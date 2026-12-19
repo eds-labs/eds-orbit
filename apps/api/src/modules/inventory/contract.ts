@@ -25,6 +25,7 @@ export {
   bundleUsage,
   allocateSetComposition,
   resolveSetComposition,
+  readSetCompositionForCalculation,
   validateSetComposition,
   resolveSetForOffer,
   setAvailabilityContract,
@@ -41,6 +42,7 @@ export {
   purchasingArticleSearch,
   purchasingPackagingUnits,
   purchasingPriceUnits,
+  purchasingPriceUnitsBatch,
   requirePurchasableArticle,
 } from "./purchasing-references.ts";
 export { purchasingImportArticles } from "./purchasing-import-references.ts";
@@ -72,7 +74,11 @@ export {
 
 export {
   requireSalesPricingUnit,
+  assertArticlePricingReference,
   salesPricingArticles,
+  salesPricingVariantGroups,
+  readSalesPricingVariantGroup,
+  type PricingVariantGroup,
   salesPricingStockArticles,
   type PricingArticle,
   type PricingUnit,

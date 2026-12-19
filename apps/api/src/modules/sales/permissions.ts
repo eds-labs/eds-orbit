@@ -31,7 +31,15 @@ export const PRICING_APPROVE = {
   ...permission("sales.pricing.approve", "Publish Sales prices and approve exact overrides", ["owner"]),
   sensitive: true,
 };
+export const CALCULATION_READ = {
+  ...permission("sales.calculation.read", "Read article profitability and calculation previews", ["owner"]),
+  sensitive: true,
+};
+export const CALCULATION_MANAGE = {
+  ...permission("sales.calculation.manage", "Manage article minimum margin policies", ["owner"]),
+  sensitive: true,
+};
 export const permissions = [
   READ, WRITE, SETTINGS, PRICING_READ, PRICING_WRITE, CONDITIONS_READ,
-  CONDITIONS_WRITE, PRICING_APPROVE,
+  CONDITIONS_WRITE, PRICING_APPROVE, CALCULATION_READ, CALCULATION_MANAGE,
 ];

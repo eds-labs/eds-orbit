@@ -92,6 +92,15 @@ import { fullArticleStudioComponentIds as componentIds, type FullArticleStudioCo
 import { studioFieldVisible, validateStudioLayout, type StudioComplexComponent, type StudioView } from "../../../../../packages/studio/src/layout.ts";
 import { findStudioComponent, findStudioField, visibleStudioNode } from "@/platform/studio/layout-navigation";
 import { studioNodeReachable, useStudioNavigation } from "@/platform/studio/layout-runtime";
+import {
+  ArticlePricing,
+  articlePricingSections,
+  isPricingSection,
+  visibleArticlePricingSections,
+  type PricingSection,
+} from "./article-pricing";
+import { ArticlePriceQuote } from "./article-pricing-sales";
+import { defaultPricingContext, pricePath, type PricingCapabilities } from "./article-pricing-context";
 import { ArticleStockOverview } from "./article-stock-overview";
 import { articleHref } from "./article-navigation";
 import { ArticleClassificationFields } from "./classification-fields";
@@ -1245,6 +1254,7 @@ const fullSections = [
   { id: "release", label: { de: "Freigaben", en: "Permissions" } },
   { id: "commercial", label: { de: "Kaufmännische Angaben", en: "Commercial information" } },
   { id: "internal", label: { de: "Interne Informationen", en: "Internal information" } },
+  { label: { de: "Preise & Kalkulation", en: "Prices & calculation" }, children: articlePricingSections },
   { id: "identifiers", label: { de: "Kennungen", en: "Identifiers" } },
   { id: "units", label: { de: "Mengeneinheiten", en: "Units of measure" } },
   {
@@ -1270,6 +1280,7 @@ const fullSections = [
   { id: "safety", label: { de: "Produktsicherheit", en: "Product safety" } },
 ] as const;
 type FullArticleSection =
+  | PricingSection
   | "master"
   | "content"
   | "media"
@@ -1297,19 +1308,23 @@ function ArticleSections({
   bundle,
   component,
   showSources,
+  pricingSections,
 }: {
   active: FullArticleSection;
   locale: Locale;
   bundle: boolean;
   component: boolean;
   showSources: boolean;
+  pricingSections: readonly PricingSection[];
   onChange: (section: FullArticleSection, moveFocus: boolean) => void;
 }) {
   const title = locale === "de" ? "Artikelbereiche" : "Article sections";
   const selector = useId();
-  const sections = fullSections.filter((section) => (
-    !("id" in section) || (section.id !== "bom" || bundle) && (section.id !== "bomUsage" || component) && (section.id !== "sources" || showSources)
-  ));
+  const visibleChild = (id: FullArticleSection) =>
+    (id !== "booking" || !bundle) && (!isPricingSection(id) || pricingSections.includes(id));
+  const sections = fullSections.filter((section) => "id" in section
+    ? (section.id !== "bom" || bundle) && (section.id !== "bomUsage" || component) && (section.id !== "sources" || showSources)
+    : section.children.some(({ id }) => visibleChild(id)));
   const positionsLabel = (label: string) => bundle
     ? locale === "de" ? "Setverfügbarkeit" : "Bundle availability"
     : label;
@@ -1340,7 +1355,7 @@ function ArticleSections({
                     {section.label[locale]}
                   </span>
                   <ul>
-                    {section.children.filter(({ id }) => !bundle || id !== "booking").map(({ id, label }) => (
+                    {section.children.filter(({ id }) => visibleChild(id)).map(({ id, label }) => (
                       <li key={id}>{sectionLink(id, id === "positions" ? positionsLabel(label[locale]) : label[locale])}</li>
                     ))}
                   </ul>
@@ -1369,7 +1384,7 @@ function ArticleSections({
               </option>
             ) : (
               <optgroup key={section.label.en} label={section.label[locale]}>
-                {section.children.filter(({ id }) => !bundle || id !== "booking").map(({ id, label }) => (
+                {section.children.filter(({ id }) => visibleChild(id)).map(({ id, label }) => (
                   <option key={id} value={id}>
                     {id === "positions" ? positionsLabel(label[locale]) : label[locale]}
                   </option>
@@ -1456,7 +1471,12 @@ export function ArticleDetails({
   const full = navigation?.kind === "full";
   const { features, modules } = useShell();
   const purchasing = modules.find(({ id }) => id === "purchasing");
+  const sales = modules.find(({ id }) => id === "sales");
   const articleId = detail?.id;
+  const priceAccess = useInventoryQuery<PricingCapabilities>(
+    articleId && sales?.access && moduleUsable(sales)
+      ? `${pricePath(projectId)}/articles/${articleId}/capabilities` : null,
+  );
   const fullStudioEnabled = full && features?.studioArticleFull === true;
   const quickWorkspace = navigation?.kind === "quick" ? navigation.workspace : undefined;
   const quickStudioEnabled = Boolean(quickWorkspace && features?.studioQuickEdit);
@@ -1489,6 +1509,11 @@ export function ArticleDetails({
   const activeStudioLayout = validatedLayout?.ok ? validatedLayout.layout : null;
   const showSources = Boolean(purchasing && purchasing.access && moduleUsable(purchasing));
   const purchasingWrite = purchasing?.access === "owner" || purchasing?.access === "editor";
+  const canReadPurchase = showSources && purchasingWrite;
+  const pricingAccess = priceAccess.fresh;
+  const pricingSections = visibleArticlePricingSections(pricingAccess, canReadPurchase);
+  const pricingSectionIds = pricingSections.map(({ id }) => id);
+  const showPricing = pricingSections.length > 0;
   const visible = useDocumentVisible();
   const bundle = detail?.master.articleType === "bundle";
   const component = detail?.master.articleType === "stock" || detail?.master.articleType === "packaging";
@@ -1501,6 +1526,7 @@ export function ArticleDetails({
   const [visitedStudioArticleId, setVisitedStudioArticleId] = useState<string | null>(null);
   const [visitedNativeVariantId, setVisitedNativeVariantId] = useState<string | null>(null);
   const [visitedNativePositionsId, setVisitedNativePositionsId] = useState<string | null>(null);
+  const [visitedPricingArticle, setVisitedPricingArticle] = useState<string | null>(null);
   const mode = write ? "edit" : "view";
   const values = useMemo(() => ({
     [articleTypeSourceId]: draft.master.articleType,
@@ -1518,6 +1544,7 @@ export function ArticleDetails({
       case componentIds.bundleAvailability: return bundle;
       case componentIds.bundleUsage: return component;
       case componentIds.supplierSources: return showSources;
+      case componentIds.pricingOverview: return pricingAccess?.sales === true;
       default: return registration.permission === "inventory.read";
     }
   }
@@ -1527,7 +1554,8 @@ export function ArticleDetails({
     conditionValues: values,
     canRead: (field: { readPermission: string }) => field.readPermission === "inventory.read",
     canReadComponent,
-    hasComponentLicense: (key: string) => key === "module:purchasing" && showSources,
+    hasComponentLicense: (key: string) =>
+      (key === "module:purchasing" && showSources) || (key === "module:sales" && pricingAccess?.sales === true),
   } as const;
 
   const field = draft.issue && "field" in draft.issue ? draft.issue.field : null;
@@ -1567,6 +1595,10 @@ export function ArticleDetails({
 
   const [handledIssue, setHandledIssue] = useState<ArticleDraft["issue"]>(null);
   const params = useSearchParams();
+  const pricingParam = params.get("articleSection");
+  const linkedPricing = isPricingSection(pricingParam) && pricingSectionIds.includes(pricingParam) ? pricingParam : null;
+  const [handledPricingLink, setHandledPricingLink] = useState(false);
+  const needsLinkedPricing = Boolean(full && linkedPricing && !handledPricingLink);
   const sectionParam = params.get("safetyPane");
   const sectionFromLink =
     sectionParam === "restrictions" || sectionParam === "recalls" || sectionParam === "transport"
@@ -1580,7 +1612,7 @@ export function ArticleDetails({
     sequence: number;
   } | null>(null);
   const localRegulatory = regulatoryNavigation?.articleId === articleId ? regulatoryNavigation : null;
-  const fullLayout = fullStudioEnabled && nativeWorkspace !== articleId && !sectionFromLink && !safetyOrderLineId
+  const fullLayout = fullStudioEnabled && nativeWorkspace !== articleId && !sectionFromLink && !safetyOrderLineId && !needsLinkedPricing
     ? layoutForFields : null;
   const nativeOnlyQuickDraft = quickStudioEnabled && (bundleDraft.dirty || relationDraft.dirty || safetyDraft.dirty || privateDraftControls?.dirty);
   const quickLayout = quickStudioEnabled && nativeWorkspace !== articleId && !sectionFromLink && !safetyOrderLineId && !nativeOnlyQuickDraft
@@ -1606,7 +1638,7 @@ export function ArticleDetails({
         ? "relations"
         : bundleDraft.dirty || bundleDraft.error
           ? "bom"
-          : full ? "master" : stockOverview ? "positions" : "overview";
+          : needsLinkedPricing && linkedPricing ? linkedPricing : full ? "master" : stockOverview ? "positions" : "overview";
   useEffect(() => {
     if (!articleId || tab?.articleId === articleId) return;
     if (safetyDraft.dirty || safetyOrderLineId || sectionFromLink) setTab({ articleId, tab: "safety" });
@@ -1633,7 +1665,7 @@ export function ArticleDetails({
   const shouldFocus = field && draft.issue !== handledIssue;
   const active = shouldFocus
     ? tabForField(field, full, masterField)
-    : selectedTab === "sources" && !showSources
+    : (selectedTab === "sources" && !showSources) || (isPricingSection(selectedTab) && !pricingSectionIds.includes(selectedTab))
       ? full ? "master" : "overview"
       : selectedTab;
   useEffect(() => {
@@ -1691,6 +1723,9 @@ export function ArticleDetails({
     { id: "variants", label: L("Varianten", "Variants") },
     { id: "relations", label: L("Beziehungen", "Relationships") },
     { id: "sources", label: L("Bezugsquellen", "Supplier sources") },
+    ...pricingSections
+      .filter(({ id }) => full || id === "pricing-overview")
+      .map(({ id, label }) => ({ id, label: full ? label[locale] : L("Preise & Kalkulation", "Prices & calculation") })),
     { id: "safety", label: L("Produktsicherheit", "Product safety") },
   ];
   const visibleTabs = tabs.filter(({ id }) =>
@@ -1728,6 +1763,8 @@ export function ArticleDetails({
   if (retainNative && active === "variants" && visitedNativeVariantId !== detail.id) {
     setVisitedNativeVariantId(detail.id);
   }
+  const pricingActive = isPricingSection(active) ? active : null;
+  if (pricingActive && visitedPricingArticle !== detail.id) setVisitedPricingArticle(detail.id);
   const keepNativePositions = retainNative && !bundle && (active === "positions" || visitedNativePositionsId === articleId);
   if (retainNative && !bundle && active === "positions" && visitedNativePositionsId !== detail.id) {
     setVisitedNativePositionsId(detail.id);
@@ -1742,6 +1779,12 @@ export function ArticleDetails({
       if (workspaceLayout) setNativeWorkspace(articleId);
       setTab({ articleId, tab: nativeTab });
     }
+    if (full) requestAnimationFrame(() => sectionHeading.current?.focus());
+  }
+  function showPricingWorkspace() {
+    setHandledPricingLink(true);
+    setNativeWorkspace(detail!.id);
+    setTab({ articleId: detail!.id, tab: "pricing-overview" });
     if (full) requestAnimationFrame(() => sectionHeading.current?.focus());
   }
   function openRegulatory(pane: "restrictions" | "recalls", recallId: string | null) {
@@ -1849,10 +1892,14 @@ export function ArticleDetails({
         locale={locale} contentLocale={relationLocale} location={location} locations={locations}
         write={write && detail.master.lifecycle !== "archived"} />
     ),
-    supplierSources: (controlId = id) => visible ? (
+    pricingOverview: () => pricingAccess?.sales && visible ? (
+      <ArticlePriceQuote projectId={projectId} articleId={detail.id} locale={locale}
+        context={defaultPricingContext(detail)} revision={detail.version} />
+    ) : null,
+    supplierSources: (controlId = id, readOnly = false) => visible ? (
       <ArticleSources key={detail.id} articleId={detail.id} projectId={projectId} locale={locale}
-        canWrite={purchasingWrite && !detail.master.eligibility.purchase && !quickReadOnlyComponent(controlId)}
-        canReadPrices={purchasingWrite} allowManualEdit={!quickReadOnlyComponent(controlId)}
+        canWrite={purchasingWrite && !readOnly && !detail.master.eligibility.purchase && !quickReadOnlyComponent(controlId)}
+        canReadPrices={purchasingWrite} allowManualEdit={!readOnly && !quickReadOnlyComponent(controlId)}
         baseUnitCode={detail.baseUnitCode} articleUnits={detail.units} />
     ) : null,
     safety: () => (
@@ -1964,6 +2011,13 @@ export function ArticleDetails({
       {active === "bomUsage" && component && panels.bundleUsage()}
       {active === "relations" && panels.relations()}
       {active === "sources" && showSources && panels.supplierSources()}
+      {showPricing && visitedPricingArticle === detail.id && (
+        <Activity mode={pricingActive ? "visible" : "hidden"}>
+          <ArticlePricing key={detail.id} article={detail} projectId={projectId} locale={locale}
+            active={pricingActive ?? "pricing-overview"} capabilities={pricingAccess} quick={!full}
+            purchasing={canReadPurchase ? () => panels.supplierSources(id, !full) : undefined} />
+        </Activity>
+      )}
       {active === "safety" && panels.safety()}
       {retainNative
         ? keepNativeVariant && <Activity mode={active === "variants" ? "visible" : "hidden"}>{panels.variants()}</Activity>
@@ -2049,7 +2103,12 @@ export function ArticleDetails({
             bundle={bundle}
             component={component}
             showSources={showSources}
+            pricingSections={pricingSectionIds}
             onChange={(next, moveFocus) => {
+              if (needsLinkedPricing) {
+                setHandledPricingLink(true);
+                setNativeWorkspace(detail.id);
+              }
               setTab({ articleId: detail.id, tab: next });
               if (moveFocus)
                 requestAnimationFrame(() => sectionHeading.current?.focus());
@@ -2068,6 +2127,7 @@ export function ArticleDetails({
             <div className={styles.actions}>
               {editLayout}
               {profileControls}
+              {fullLayout && showPricing && <Button type="button" size="sm" variant="outline" onClick={showPricingWorkspace}>{L("Preise & Kalkulation", "Prices & calculation")}</Button>}
               {fullLayout ? (
                 <Button type="button" variant="outline" size="sm" onClick={() => setNativeWorkspace(detail.id)}>
                   {L("Standardbereiche öffnen", "Open standard sections")}
@@ -2107,6 +2167,7 @@ export function ArticleDetails({
           {navigation?.action}
           {editLayout}
           {profileControls}
+          {quickLayout && showPricing && <Button type="button" size="sm" variant="outline" onClick={showPricingWorkspace}>{L("Preise & Kalkulation", "Prices & calculation")}</Button>}
           {quickLayout ? (
             <Button type="button" variant="outline" size="sm" onClick={() => setNativeWorkspace(detail.id)}>
               {L("Standardbereiche öffnen", "Open standard sections")}

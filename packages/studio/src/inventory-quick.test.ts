@@ -96,6 +96,13 @@ describe("quick workspaces", () => {
       }
     }
     expect(
+      components.find(({ id }) => id === fullArticleStudioComponentIds.pricingOverview),
+    ).toMatchObject({
+      state: "none",
+      permission: "sales.pricing.read",
+      license: "module:sales",
+    });
+    expect(
       components.find(
         ({ id }) => id === fullArticleStudioComponentIds.supplierSources,
       ),

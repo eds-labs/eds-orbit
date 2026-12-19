@@ -68,10 +68,11 @@ export function PricingWorkspace() {
   const articleId = id("articleId");
   const customerId = id("customerId");
   const groupId = id("groupId");
+  const section = search.get("pricingView") === "drafts" ? "drafts" : undefined;
   return (
     <ScopedPricing
       key={project.id + search.toString()}
-      {...{ articleId, customerId, groupId }}
+      {...{ articleId, customerId, groupId, section }}
     />
   );
 }
@@ -80,20 +81,22 @@ function ScopedPricing({
   articleId,
   customerId,
   groupId,
+  section,
 }: {
   articleId?: string;
   customerId?: string;
   groupId?: string;
+  section?: "drafts";
 }) {
   const { project, locale } = useWorkspace();
   const { owner, write } = useFinanceAccess();
   const L: L10n = (de, en) => (locale === "de" ? de : en);
   const [mode, setMode] = useState<Mode>(
-    owner && (customerId || groupId)
+    section ?? (owner && (customerId || groupId)
       ? "conditions"
       : articleId
         ? "article"
-        : "lists",
+        : "lists"),
   );
   const [query, setQuery] = useState("");
   const [currency, setCurrency] = useState("");

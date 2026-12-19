@@ -1,0 +1,192 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { Alert, Button, Input } from "@/components/ui/primitives";
+import {
+  PricingCurrencySelect,
+  PricingField as Field,
+  PricingReferenceChooser,
+  pricingControl,
+} from "@/components/erp/sales-pricing-editors";
+import { salesPositiveDecimal, type SalesPriceListRevision } from "../../../../../packages/schemas/src/sales-pricing";
+import type { Locale } from "@/lib/i18n";
+import type { ArticleDetail } from "./api";
+
+export type PricingLocale = (de: string, en: string) => string;
+
+export type PricingContext = {
+  on: string;
+  quantity: string;
+  currency: SalesPriceListRevision["currency"];
+  unit?: string;
+  partnerId?: string;
+  channelId?: string;
+  manualTaxBasisPoints?: number;
+};
+
+export type PricingCapabilities = {
+  sales: boolean;
+  conditions: boolean;
+  prepare: boolean;
+  approve: boolean;
+  calculation: boolean;
+};
+
+export type PricingQuote =
+  | { status: "unresolved" | "conflict" | "not_available" | "approval_required"; reason: string }
+  | {
+      status: "resolved";
+      fingerprint: string;
+      unit: string;
+      unitNet: string;
+      unitGross: string | null;
+      source: "price_book" | "manual";
+      referenceNet?: { unit: string; net: string };
+      validity?: { validFrom: string; validUntil: string | null };
+      evidence?: {
+        rule: { id: string; version: number } | null;
+        list: { id: string; version: number } | null;
+        discount: { id: string; version: number } | null;
+        floor: { id: string; version: number } | null;
+        tier: string | null;
+        derivation?: { listId: string; formula: { version: number } }[];
+        matrix?: { rule: { version: number } };
+        quantityDiscount?: { minimum: string; basisPoints: number } | null;
+      };
+    };
+
+export const pricePath = (projectId: string) => `/projects/${encodeURIComponent(projectId)}/sales/pricing`;
+
+export function articleSaleUnits(article: Pick<ArticleDetail, "unit" | "baseUnitCode" | "units">) {
+  return [...new Set([
+    article.baseUnitCode ?? article.unit,
+    ...article.units.filter(({ roles }) => roles.includes("sale")).map(({ unitCode }) => unitCode),
+  ])];
+}
+
+export function defaultPricingContext(article: ArticleDetail): PricingContext {
+  return {
+    on: new Date().toISOString().slice(0, 10),
+    currency: "EUR",
+    quantity: "1",
+    unit: articleSaleUnits(article)[0],
+  };
+}
+
+export function parsePricingTax(input: string) {
+  const clean = input.trim().replace(",", ".");
+  if (clean === "") return undefined;
+  if (!/^\d{1,3}(?:\.\d{1,2})?$/.test(clean)) return null;
+  const [whole, fraction = ""] = clean.split(".");
+  const points = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+  return points <= 10_000 ? points : null;
+}
+
+function customerRef(row: { partnerId?: string; name?: string; partnerName?: string; displayName?: string; number?: string | number }) {
+  const name = row.name ?? row.partnerName ?? row.displayName;
+  return row.partnerId && name ? { id: row.partnerId, name, ...(row.number && { code: String(row.number) }) } : null;
+}
+
+export function ArticlePricingContext({
+  article,
+  projectId,
+  value,
+  locale,
+  onConfirm,
+  customer = false,
+  busy = false,
+}: {
+  article: ArticleDetail;
+  projectId: string;
+  value: PricingContext;
+  locale: Locale;
+  onConfirm: (value: PricingContext) => void;
+  customer?: boolean;
+  busy?: boolean;
+}) {
+  const L: PricingLocale = (de, en) => locale === "de" ? de : en;
+  const [draft, setDraft] = useState(value);
+  const [tax, setTax] = useState(value.manualTaxBasisPoints === undefined ? "" : String(value.manualTaxBasisPoints / 100));
+  const [invalid, setInvalid] = useState(false);
+  const units = articleSaleUnits(article);
+  const changed = JSON.stringify(draft) !== JSON.stringify(value) ||
+    parsePricingTax(tax) !== value.manualTaxBasisPoints;
+  const update = (patch: Partial<PricingContext>) => {
+    setDraft((current) => ({ ...current, ...patch }));
+    setInvalid(false);
+  };
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    const quantity = salesPositiveDecimal.safeParse(draft.quantity.replace(",", "."));
+    const basis = parsePricingTax(tax);
+    if (!quantity.success || basis === null) {
+      setInvalid(true);
+      return;
+    }
+    const next = {
+      ...draft,
+      quantity: quantity.data,
+      unit: units.includes(draft.unit ?? "") ? draft.unit : units[0],
+      manualTaxBasisPoints: basis,
+    };
+    setDraft(next);
+    onConfirm(next);
+  }
+
+  return (
+    <form className="work-stack" onSubmit={submit}>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Field name={L("Stichtag", "Price date")}><Input type="date" required value={draft.on} onChange={(event) => update({ on: event.target.value })} /></Field>
+        <Field name={L("Menge", "Quantity")}><Input inputMode="decimal" required maxLength={26} value={draft.quantity} onChange={(event) => update({ quantity: event.target.value })} /></Field>
+        <Field name={L("Verkaufseinheit", "Sales unit")}>
+          <select className={pricingControl} value={draft.unit ?? ""} onChange={(event) => update({ unit: event.target.value })}>
+            {units.map((unit) => <option key={unit}>{unit}</option>)}
+          </select>
+        </Field>
+        <Field name={L("Währung", "Currency")}><PricingCurrencySelect value={draft.currency} onChange={(currency) => update({ currency })} /></Field>
+        <Field name={L("Steuersatz für Vorschau (%)", "Tax rate for preview (%)")}>
+          <Input inputMode="decimal" maxLength={6} value={tax} onChange={(event) => { setTax(event.target.value); setInvalid(false); }} />
+        </Field>
+        {customer && (
+          <Field name={L("Commerce-Kanal-ID (optional)", "Commerce channel ID (optional)")}>
+            <Input value={draft.channelId ?? ""} maxLength={36} onChange={(event) => update({ channelId: event.target.value.trim() || undefined })} />
+          </Field>
+        )}
+      </div>
+      {customer && (
+        <PricingReferenceChooser
+          L={L}
+          name={L("Kunde (optional)", "Customer (optional)")}
+          path={`/projects/${encodeURIComponent(projectId)}/sales/customers`}
+          params={{ active: "true" }}
+          toRef={customerRef}
+          value={draft.partnerId ?? ""}
+          onChange={(partnerId) => update({ partnerId: partnerId || undefined })}
+        />
+      )}
+      {invalid && <Alert kind="error">{L("Menge oder Steuersatz ist ungültig.", "Enter a valid quantity and tax rate.")}</Alert>}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="submit" disabled={busy}>{L("Preisvorschau aktualisieren", "Refresh price preview")}</Button>
+        {changed && <small role="status">{L("Die Ergebnisse zeigen den zuletzt bestätigten Kontext.", "Results use the last confirmed context.")}</small>}
+      </div>
+    </form>
+  );
+}
+
+export function QuoteAmount({ quote, currency, L }: { quote: PricingQuote; currency: string; L: PricingLocale }) {
+  if (quote.status !== "resolved") {
+    const status = quote.status === "conflict" ? L("Preisregeln stehen im Konflikt", "Conflicting price rules")
+      : quote.status === "approval_required" ? L("Preis erfordert Freigabe", "Price requires approval")
+      : L("Preis nicht verfügbar", "Price unavailable");
+    return <span>{status} <small>({quote.reason})</small></span>;
+  }
+  return (
+    <span>
+      <strong>{quote.unitNet} {currency}</strong> / {quote.unit} {L("netto", "net")}
+      <br />
+      {quote.unitGross === null ? L("Brutto ohne Steuerkontext nicht verfügbar", "Gross unavailable without tax context") : `${quote.unitGross} ${currency} ${L("brutto", "gross")}`}
+      {quote.referenceNet && <><br />{quote.referenceNet.net} {currency} / {quote.referenceNet.unit} {L("netto", "net")}</>}
+    </span>
+  );
+}

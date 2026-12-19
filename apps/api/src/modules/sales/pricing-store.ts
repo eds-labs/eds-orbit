@@ -18,7 +18,8 @@ import {
 } from "../../../../../packages/schemas/src/sales-pricing.ts";
 import { audit, DomainError } from "../../shared.ts";
 import { partnerIdentityProjection } from "../crm/contract.ts";
-import { salesPricingArticles } from "../inventory/contract.ts";
+import { salesPricingArticles, salesPricingVariantGroups } from "../inventory/contract.ts";
+import { lockPriceRulePolicies, type MarginRevision } from "./article-margin-policy.ts";
 import { assertSalesPriceChannels } from "./pricing-channel.ts";
 
 const tenant = ({ workspaceId, projectId }: Scope) => ({
@@ -107,6 +108,7 @@ function ruleView(row: ResolvedRuleRow): SalesPriceRuleRevision {
     ...(options?.channelId && { archived: options.channelActive !== true }),
     ruleId: row.ruleId,
     articleId: row.articleId,
+    ...(row.variantGroupId && { variantGroupId: row.variantGroupId }),
     listId: row.listId,
     currency: row.currency,
     unitCode: row.unitCode,
@@ -168,7 +170,7 @@ function pagination(query: {
 
 const listSelect = Prisma.sql`h.code, h.currency, h.standard, r.*`;
 const ruleSelect = Prisma.sql`h.kind, h.scope, h.currency, h."articleId", h."unitCode",
-    h."customerId", h."groupId", h."listId", r.*`;
+    h."customerId", h."groupId", h."listId", h."variantGroupId", r.*`;
 const listScope = (s: Scope) =>
   Prisma.sql`h."workspaceId" = ${s.workspaceId}::uuid AND h."projectId" = ${s.projectId}::uuid`;
 const ruleScope = listScope;
@@ -279,6 +281,7 @@ export async function listPriceRules(
     ${effectiveRules(on)} WHERE ${ruleScope(s)} AND ${ruleAccess(conditions)}
     ${byString(query.kind, Prisma.sql`h.kind`)}
     ${byString(query.articleId, Prisma.sql`h."articleId"`, true)}
+    ${byString(query.variantGroupId, Prisma.sql`h."variantGroupId"`, true)}
     ${byString(query.customerId, Prisma.sql`h."customerId"`, true)}
     ${byString(query.groupId, Prisma.sql`h."groupId"`, true)}
     ${byString(query.listId, Prisma.sql`h."listId"`, true)}
@@ -321,6 +324,20 @@ export async function listPriceRules(
         throw error;
     }
   }
+  const variantGroupIds = [...new Set(rows.flatMap(({ variantGroupId }) =>
+    variantGroupId ? [variantGroupId] : [],
+  ))];
+  const variantGroupLabels = new Map<string, { sku: string; name: string }>();
+  if (variantGroupIds.length) {
+    try {
+      const groups = await salesPricingVariantGroups(tx, s, variantGroupIds);
+      for (const { id, code, name } of groups)
+        variantGroupLabels.set(id, { sku: code, name });
+    } catch (error) {
+      if (!(error instanceof DomainError) || ![403, 404].includes(error.status))
+        throw error;
+    }
+  }
   const assignedListIds = [
     ...new Set(
       rows.flatMap(({ kind, listId }) =>
@@ -343,7 +360,11 @@ export async function listPriceRules(
   return {
     items: rows.map((row) => ({
       ...ruleView(row),
-      article: row.articleId ? (byArticle.get(row.articleId) ?? null) : null,
+      article: row.articleId
+        ? (byArticle.get(row.articleId) ?? null)
+        : row.variantGroupId
+          ? (variantGroupLabels.get(row.variantGroupId) ?? null)
+          : null,
       ...(row.kind === "assignment" && row.listId
         ? { list: byList.get(row.listId) ?? null }
         : {}),
@@ -351,6 +372,52 @@ export async function listPriceRules(
     total: count!.count,
     page,
     pageSize,
+  };
+}
+
+/** Project every native revision for one concrete article before paging. */
+export async function articlePriceRuleHistory(
+  tx: DbTx,
+  s: Scope,
+  articleId: string,
+  query: { page?: number; pageSize?: number; listId?: string; currency?: string; on?: string },
+  conditions: boolean,
+) {
+  const { page, pageSize, offset } = pagination(query);
+  const on = query.on ?? today();
+  const from = Prisma.sql`
+    FROM "SalesPriceRule" h
+    JOIN "SalesPriceRuleRevision" r
+      ON (r."workspaceId", r."projectId", r."ruleId") = (h."workspaceId", h."projectId", h.id)
+    LEFT JOIN "SalesPriceList" list
+      ON (list."workspaceId", list."projectId", list.id) = (h."workspaceId", h."projectId", h."listId")
+    WHERE ${ruleScope(s)} AND h."articleId" = ${articleId}::uuid AND ${ruleAccess(conditions)}
+    ${byString(query.currency, Prisma.sql`h.currency`)}
+    ${byString(query.listId, Prisma.sql`h."listId"`, true)}
+  `;
+  type HistoryRow = ResolvedRuleRow & {
+    listCode: string | null;
+    historyStatus: "current" | "future" | "historical" | "archived";
+  };
+  const rows = await tx.$queryRaw<HistoryRow[]>`
+    SELECT ${ruleSelect}, list.code AS "listCode",
+      CASE
+        WHEN ${ruleArchived} THEN 'archived'
+        WHEN r."validFrom" > ${on}::date THEN 'future'
+        WHEN (r."validUntil" IS NULL OR r."validUntil" >= ${on}::date)
+          AND r.version = MAX(r.version) FILTER (WHERE r."validFrom" <= ${on}::date) OVER (PARTITION BY h.id)
+          THEN 'current'
+        ELSE 'historical'
+      END AS "historyStatus"
+    ${from} ORDER BY r."recordedAt" DESC, r.id
+    LIMIT ${pageSize} OFFSET ${offset}`;
+  const [count] = await tx.$queryRaw<{ count: number }[]>`
+    SELECT COUNT(*)::int AS count ${from}`;
+  return {
+    items: rows.map((row) => ({
+      ...ruleView(row), listCode: row.listCode, historyStatus: row.historyStatus,
+    })),
+    total: count!.count, page, pageSize,
   };
 }
 
@@ -511,6 +578,7 @@ function identity(input: SalesPriceRuleInput) {
     scope: input.scope,
     currency: input.currency,
     articleId: input.articleId,
+    ...(input.variantGroupId && { variantGroupId: input.variantGroupId }),
     unitCode: input.unitCode,
     customerId: input.customerId,
     groupId: input.groupId,
@@ -519,7 +587,7 @@ function identity(input: SalesPriceRuleInput) {
 }
 
 function validateRuleShape(input: SalesPriceRuleInput, conditions: boolean) {
-  const { scope, articleId, unitCode, customerId, groupId, listId, value } =
+  const { scope, articleId, variantGroupId, unitCode, customerId, groupId, listId, value } =
     input;
   if (conditions !== condition(scope)) throw notFound();
   if (
@@ -529,16 +597,19 @@ function validateRuleShape(input: SalesPriceRuleInput, conditions: boolean) {
     throw invalid();
   if ((scope === "list" || value.kind === "assignment") !== Boolean(listId))
     throw invalid();
+  if (variantGroupId && (articleId || conditions ||
+      !["price", "retail", "floor"].includes(value.kind)))
+    throw invalid();
   switch (value.kind) {
     case "assignment":
       if (!conditions || articleId || unitCode) throw invalid();
       break;
     case "floor":
     case "retail":
-      if (scope !== "standard" || !articleId || !unitCode) throw invalid();
+      if (scope !== "standard" || (!articleId && !variantGroupId) || !unitCode) throw invalid();
       break;
     case "price":
-      if (scope === "standard" || !articleId || !unitCode) throw invalid();
+      if (scope === "standard" || (!articleId && !variantGroupId) || !unitCode) throw invalid();
       if (value.combineQuantityDiscount && !value.combinable) throw invalid();
       break;
     case "discount":
@@ -559,7 +630,7 @@ async function validateActiveReferences(
   article?: Awaited<ReturnType<typeof salesPricingArticles>>[number],
 ) {
   const where = tenant(s);
-  const { listId, customerId, groupId, articleId, unitCode, value } = input;
+  const { listId, customerId, groupId, articleId, variantGroupId, unitCode, value } = input;
   if (value.kind === "price" && value.channelId)
     await assertSalesPriceChannels(tx, s, [value.channelId]);
   if (listId) {
@@ -584,6 +655,13 @@ async function validateActiveReferences(
     }))
   )
     throw notFound();
+  if (variantGroupId) {
+    const [group] = await salesPricingVariantGroups(tx, s, [variantGroupId]);
+    if (!group || !group.active) throw notFound();
+    if (group.baseUnitCode !== unitCode)
+      throw invalid("SALES_PRICE_UNIT_NOT_AVAILABLE");
+    return { baseUnit: unitCode, numerator: "1", denominator: "1" };
+  }
   if (!articleId) return null;
   const ref =
     article === undefined
@@ -698,22 +776,34 @@ async function savePriceRule(
   return ruleView({ ...head, ...row });
 }
 
+type ReviewedCalculation = {
+  command: unknown;
+  revalidate: (
+    policy: MarginRevision | null,
+    preview: Awaited<ReturnType<typeof previewPriceRule>>,
+  ) => Promise<void>;
+  recorded: (revision: SalesPriceRuleRevision) => Promise<void>;
+};
+
 export async function publishPriceRule(
   tx: DbTx,
   s: Scope,
   input: SalesPriceRuleInput,
   conditions: boolean,
+  calculation?: ReviewedCalculation,
 ) {
-  const inputHash = hash(input);
+  const inputHash = hash(calculation ? { input, command: calculation.command } : input);
   const replay = await replayPriceRule(tx, s, input, conditions, inputHash);
   if (replay) return replay;
-  return savePriceRule(
-    tx,
-    s,
-    input,
-    await previewPriceRule(tx, s, input, conditions),
-    inputHash,
-  );
+  const policies = await lockPriceRulePolicies(tx, s, [input]);
+  const policy = policies.get(`${input.articleId}:${input.currency}`) ?? null;
+  if (!calculation && policy && policy.mode !== "off")
+    throw new DomainError("SALES_MARGIN_REVIEW_REQUIRED", 409);
+  const preview = await previewPriceRule(tx, s, input, conditions);
+  if (calculation) await calculation.revalidate(policy, preview);
+  const revision = await savePriceRule(tx, s, input, preview, inputHash);
+  if (calculation) await calculation.recorded(revision);
+  return revision;
 }
 
 export async function previewPriceRules(
@@ -780,6 +870,9 @@ export async function publishPriceRules(
   if (items.every((item) => item !== null)) return { items };
   if (items.some((item) => item !== null))
     throw new DomainError("RETRY_CONFLICT", 409);
+  const policies = await lockPriceRulePolicies(tx, s, inputs);
+  if ([...policies.values()].some((policy) => policy && policy.mode !== "off"))
+    throw new DomainError("SALES_MARGIN_REVIEW_REQUIRED", 409);
   const fresh = await previewPriceRules(tx, s, inputs, conditions);
   if (fresh.previewHash !== previewHash) throw stale();
   const created = [];
@@ -798,11 +891,13 @@ export async function publishPriceRules(
 
 type CandidateInput = {
   articleId: string;
+  variantGroupId?: string | undefined;
   currency: SalesPriceRuleRevision["currency"];
   on: string;
   customerId?: string | undefined;
   partnerId?: string | undefined;
   channelId?: string;
+  listId?: string;
 };
 type CandidateCustomer = {
   id: string;
@@ -885,11 +980,12 @@ export async function loadPricingCandidateBatch(
   const ruleRows = await tx.$queryRaw<Lookup<ResolvedRuleRow>[]>`
     SELECT q.position, selected.*
     FROM jsonb_to_recordset(${JSON.stringify(requests)}::jsonb)
-      AS q(position integer, "articleId" uuid, currency text, "on" date, "customerId" uuid, "groupId" uuid, "channelId" text)
+      AS q(position integer, "articleId" uuid, "variantGroupId" uuid, currency text, "on" date, "customerId" uuid, "groupId" uuid, "channelId" text)
     CROSS JOIN LATERAL (
       SELECT ${ruleSelect} ${effectiveRules(Prisma.sql`q."on"`)}
       WHERE ${ruleScope(s)} AND h.currency = q.currency
-        AND (h."articleId" = q."articleId" OR (h."articleId" IS NULL AND h.scope IN ('customer', 'group')))
+        AND (h."articleId" = q."articleId" OR h."variantGroupId" = q."variantGroupId"
+          OR (h."articleId" IS NULL AND h."variantGroupId" IS NULL AND h.scope IN ('customer', 'group')))
         AND (h.scope IN ('standard', 'list') OR h."customerId" = q."customerId" OR h."groupId" = q."groupId")
         AND (r."resolverOptions" ->> 'channelId' IS NULL OR r."resolverOptions" ->> 'channelId' = q."channelId")
         ${validRule(Prisma.sql`q."on"`)}
@@ -909,6 +1005,7 @@ export async function loadPricingCandidateBatch(
     listIds: [
       ...new Set(
         [
+          ...(input.listId ? [input.listId] : []),
           ...rules[position]!.flatMap(({ listId }) => (listId ? [listId] : [])),
           ...references.filter(({ validFrom, validUntil }) => validFrom <= input.on && (!validUntil || input.on <= validUntil))
             .flatMap(({ listId, referenceListId }) => [listId, referenceListId]),
@@ -942,11 +1039,12 @@ export async function loadFixedListPrices(
   list: SalesPriceListRevision,
   articleId: string,
   on: string,
+  variantGroupId?: string,
 ) {
   const rows = await tx.$queryRaw<ResolvedRuleRow[]>`
     SELECT ${ruleSelect} ${effectiveRules(on)}
     WHERE ${ruleScope(s)} AND h.scope = 'list' AND h.kind = 'price'
-      AND h."listId" = ${list.listId}::uuid AND h."articleId" = ${articleId}::uuid
+      AND h."listId" = ${list.listId}::uuid AND (h."articleId" = ${articleId}::uuid OR h."variantGroupId" = ${variantGroupId ?? null}::uuid)
       AND h.currency = ${list.currency} AND r."resolverOptions" ->> 'channelId' IS NULL ${validRule(on)}
     LIMIT 201
   `;
@@ -978,6 +1076,12 @@ export async function hasPricingPolicy(
         ${byString(currency, Prisma.sql`h.currency`)}
         AND (r."resolverOptions" ->> 'channelId' IS NULL OR r."resolverOptions" ->> 'channelId' = ${channelId ?? null})
         ${validRule(today())}
+    ) OR EXISTS (
+      SELECT 1 FROM "SalesVariantPricePolicyRevision" p
+      WHERE p."workspaceId" = ${s.workspaceId}::uuid AND p."projectId" = ${s.projectId}::uuid
+        AND p."articleId" = ${articleId}::uuid AND p.kind IN ('price','floor')
+        AND p."validFrom" <= ${today()}::date
+        ${byString(currency, Prisma.sql`p.currency`)}
     ) AS present
   `;
   return row!.present;

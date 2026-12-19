@@ -68,6 +68,12 @@ describe("full article Studio registry", () => {
       preview: "synthetic",
       modes: ["edit"],
     });
+    expect(get("pricingOverview")).toMatchObject({
+      state: "none",
+      permission: "sales.pricing.read",
+      license: "module:sales",
+      preview: "synthetic",
+    });
     expect(get("supplierSources")).toMatchObject({
       permission: "purchasing.read",
       license: expect.any(String),

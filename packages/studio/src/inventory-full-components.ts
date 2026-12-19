@@ -24,6 +24,7 @@ export const fullArticleStudioComponentIds = {
   variants: "inventory.article.variants",
   relations: "inventory.article.relations",
   supplierSources: "inventory.article.supplier-sources",
+  pricingOverview: "inventory.article.pricing-overview",
   safety: "inventory.article.safety",
   media: "inventory.article.media",
   documents: "inventory.article.documents",
@@ -267,6 +268,18 @@ export const fullArticleStudioComponents: readonly StudioComplexComponent[] = [
     permission: "purchasing.read",
     license: "module:purchasing",
     dataNeeds: ["purchasing.articleSources", "purchasing.priceComparison", "purchasing.costBasis"],
+  }),
+  articleComponent("pricingOverview", {
+    label: text("Standard-Verkaufspreis", "Standard sales price"),
+    description: text(
+      "Zeigt die autorisierte native Preisvorschau. Preisrevisionen bleiben im Fachbereich.",
+      "Displays the authorized native price quote. Price revisions stay in the native workspace.",
+    ),
+    category: "information",
+    state: "none",
+    permission: "sales.pricing.read",
+    license: "module:sales",
+    dataNeeds: ["sales.articlePriceQuote"],
   }),
   articleComponent("safety", {
     label: text(

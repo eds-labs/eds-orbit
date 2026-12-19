@@ -70,6 +70,8 @@ const PROJECT_TABLES = [
   "SalesPricingPublication",
   "SalesPricingPublicationEntry",
   "SalesOfferPriceEvidence",
+  "SalesArticleMarginRevision",
+  "SalesVariantPricePolicyRevision",
   "AgentRun",
   "AgentSpan",
   // Agent work orders (ADR 0021).
@@ -387,6 +389,8 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     SalesPricingPublication: [true, true, false, false],
     SalesPricingPublicationEntry: [true, true, false, false],
     SalesOfferPriceEvidence: [true, true, false, false],
+    SalesArticleMarginRevision: [true, true, false, false],
+    SalesVariantPricePolicyRevision: [true, true, false, false],
     FinanceDeliveryBatch: [true, true, false, false],
     ProjectCompanyData: [true, true, true, false],
     BusinessPartnerAddress: [true, true, false, true],
@@ -2395,6 +2399,20 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       archived: false, amountMicros: 12_000_000n, details: {}, baseUnit: "piece",
       numerator: "1", denominator: "1", recordedBy: s.userId, ...request(),
     } });
+    await tx.salesArticleMarginRevision.create({ data: {
+      ...row(), articleId: article.id, currency: "EUR", version: 1,
+      mode: "warn", minimumMarginBasisPoints: 2000, costBasis: "manual",
+      reason: "Synthetic policy", recordedBy: s.userId, ...request(),
+    } });
+    const salesVariant = await tx.inventoryVariant.findFirstOrThrow({
+      where: { projectId: s.projectId, workspaceId: s.workspaceId, articleId: article.id },
+    });
+    await tx.salesVariantPricePolicyRevision.create({ data: {
+      ...row(), articleId: article.id, variantGroupId: salesVariant.groupId,
+      currency: "EUR", kind: "price", listId: salesList.id, version: 1,
+      mode: "inherit", validFrom, reason: "Synthetic policy",
+      recordedBy: s.userId, ...request(),
+    } });
     const salesDraftGroup = {
       kind: "customerDiscountGroup",
       code: "RLS",
@@ -2994,6 +3012,8 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       SalesPricingPublication: [],
       SalesPricingPublicationEntry: [],
       SalesOfferPriceEvidence: [],
+      SalesArticleMarginRevision: [],
+      SalesVariantPricePolicyRevision: [],
       SalesCustomerProfile: [
         "active", "assignedEmployeeUserId", "customerSince", "defaultBusinessType", "defaultCurrency", "defaultPaymentMethodId", "defaultPaymentTermId", "deliveryTerms", "dispatchInstructions",
         "groupId", "industry", "legacyNumber", "legalForm", "registryAuthority", "registryCountry", "registryNumber", "territoryId", "version", "website",

@@ -16,12 +16,21 @@ import {
   sourcePrice,
   type PurchasePriceUnit,
 } from "../../../../../packages/schemas/src/purchasing.ts";
-import { can } from "../../platform/tenancy/permissions.ts";
+import { assertModuleEnabled } from "../../platform/modules/enforcement.ts";
+import { actorScope } from "../../platform/tenancy/member-scope.ts";
+import { moduleScope } from "../../platform/tenancy/module-roles.ts";
+import { authorize, can } from "../../platform/tenancy/permissions.ts";
 import { audit, DomainError, hash } from "../../shared.ts";
-import { purchasingPriceUnits } from "../inventory/contract.ts";
+import {
+  purchasingPriceUnits,
+  purchasingPriceUnitsBatch,
+} from "../inventory/contract.ts";
 import { sumPurchaseGoodsNet } from "./order-minimum.ts";
-import { COST_WRITE } from "./permissions.ts";
-import { currentComparableCosts } from "./price-comparison.ts";
+import { COST_WRITE, PRICE_READ } from "./permissions.ts";
+import {
+  currentComparableCosts,
+  currentComparableCostsBatch,
+} from "./price-comparison.ts";
 import { knownCurrency } from "./prices.ts";
 
 const microsPerUnit = 1_000_000n;
@@ -81,18 +90,19 @@ type RetainedReceipt = {
   retainedBaseQuantity: bigint;
 };
 
+type ReceiptWindow = { from: Date; limit: number };
+
 /** The latest receipt and bounded moving window use the same receipt ledger projection. */
-function readRetainedReceipts(
-  tx: DbTx,
+function retainedReceiptsQuery(
   scope: Scope,
-  articleId: string,
+  articleId: Prisma.Sql,
   currency: string | null,
   before: Date,
-  baseUnitCode: string,
-  window?: { from: Date; limit: number },
+  baseUnitCode: Prisma.Sql,
+  window?: ReceiptWindow,
 ) {
   const { workspaceId, projectId } = scope;
-  return tx.$queryRaw<RetainedReceipt[]>`
+  return Prisma.sql`
     SELECT issued.id AS "orderId", receipt.id AS "receiptId", posting.id AS "receiptLineId",
       ordered.id AS "orderLineId", draft_line."supplierSourceId" AS "sourceId",
       draft_line."priceSnapshot", draft.currency, receipt."receivedAt" AS "occurredAt",
@@ -135,7 +145,7 @@ function readRetainedReceipts(
         AND returned."returnedAt" < ${before}
     ) adjustment
     WHERE ordered."workspaceId" = ${workspaceId}::uuid AND ordered."projectId" = ${projectId}::uuid
-      AND ordered."articleId" = ${articleId}::uuid
+      AND ordered."articleId" = ${articleId}
       ${currency === null ? Prisma.empty : Prisma.sql`AND draft.currency = ${currency}`}
       AND receipt."receivedAt" < ${before}
       ${window ? Prisma.sql`AND receipt."receivedAt" >= ${window.from}` : Prisma.empty}
@@ -144,6 +154,65 @@ function readRetainedReceipts(
       receipt."receivedAt" DESC, receipt.id DESC, posting.id DESC
     LIMIT ${window?.limit ?? 1}
   `;
+}
+
+function readRetainedReceipts(
+  tx: DbTx,
+  scope: Scope,
+  articleId: string,
+  currency: string | null,
+  before: Date,
+  baseUnitCode: string,
+  window?: ReceiptWindow,
+) {
+  return tx.$queryRaw<RetainedReceipt[]>(
+    retainedReceiptsQuery(
+      scope,
+      Prisma.sql`${articleId}::uuid`,
+      currency,
+      before,
+      Prisma.sql`${baseUnitCode}`,
+      window,
+    ),
+  );
+}
+
+type BaseRequest = {
+  articleId: string;
+  quantity: string;
+  baseUnitCode: string;
+};
+
+async function readRetainedReceiptBatch(
+  tx: DbTx,
+  scope: Scope,
+  requests: readonly BaseRequest[],
+  currency: string | null,
+  before: Date,
+  window?: ReceiptWindow,
+) {
+  if (!requests.length) return new Map<string, RetainedReceipt[]>();
+  const entries = requests.map(
+    ({ articleId, baseUnitCode }) =>
+      Prisma.sql`(${articleId}::uuid, ${baseUnitCode}::text)`,
+  );
+  const result = await tx.$queryRaw<
+    (RetainedReceipt & { articleId: string })[]
+  >`
+    SELECT requested."articleId", receipt.*
+    FROM (VALUES ${Prisma.join(entries)}) AS requested ("articleId", "baseUnitCode")
+    CROSS JOIN LATERAL (
+      ${retainedReceiptsQuery(scope, Prisma.sql`requested."articleId"`, currency, before, Prisma.sql`requested."baseUnitCode"`, window)}
+    ) AS receipt
+    ORDER BY requested."articleId", receipt."occurredAt" DESC, receipt."receiptId" DESC, receipt."receiptLineId" DESC
+  `;
+  const rows = new Map<string, RetainedReceipt[]>();
+  for (const { articleId, ...receipt } of result) {
+    const group = rows.get(articleId) ?? [];
+    group.push(receipt);
+    rows.set(articleId, group);
+  }
+  return rows;
 }
 
 function normalizeReceipt(row: RetainedReceipt, baseUnitCode: string) {
@@ -384,6 +453,19 @@ function manualBasis(row: ManualRow | null, unit: PurchasePriceUnit) {
 type CurrentCosts = Awaited<ReturnType<typeof currentComparableCosts>>;
 type CurrentBasis = NonNullable<PurchaseCostBasis["preferred"]>;
 
+export type PurchaseCalculationBasis =
+  "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+
+type LastActual = Omit<
+  Extract<PurchaseCostBasis["lastActual"], { status: "available" }>,
+  "landed"
+>;
+export type SelectedPurchaseCost =
+  | LastActual
+  | PurchaseCostBasis["manual"]
+  | PurchaseCostBasis["weightedAverage"]
+  | CurrentBasis;
+
 function currentBasis(
   candidate: CurrentCosts["preferred"] | CurrentCosts["cheapest"],
   missing: "no_preferred_source" | "no_comparable_source",
@@ -405,6 +487,185 @@ function currentBasis(
   };
 }
 
+function receiptBasis(
+  normalized: CostedReceipt,
+  unit: PurchasePriceUnit,
+): LastActual {
+  return {
+    status: "available",
+    net: receiptNet(normalized, unit),
+    provenance: {
+      sourceId: normalized.row.sourceId,
+      priceId: normalized.price.id,
+      receiptId: normalized.row.receiptId,
+      receiptLineId: normalized.row.receiptLineId,
+      orderId: normalized.row.orderId,
+      occurredAt: normalized.row.occurredAt.toISOString(),
+      retainedBaseQuantity: normalized.stock.toString(),
+    },
+  };
+}
+
+function basisDates(asOf: string) {
+  const before = new Date(date(asOf).getTime() + dayMillis);
+  const from = new Date(
+    Math.max(
+      date("0001-01-01").getTime(),
+      before.getTime() - weightedHistoryDays * dayMillis,
+    ),
+  );
+  return { before, from };
+}
+
+async function currentManualCosts(
+  tx: DbTx,
+  scope: Scope,
+  articleIds: readonly string[],
+  currency: string,
+  on: string,
+) {
+  if (!articleIds.length) return [];
+  return tx.$queryRaw<ManualRow[]>`
+    SELECT picked.*
+    FROM (VALUES ${Prisma.join(articleIds.map((id) => Prisma.sql`(${id}::uuid)`))}) AS requested("articleId")
+    CROSS JOIN LATERAL (
+      SELECT revision.*
+      FROM "PurchasingManualCostRevision" revision
+      WHERE revision."workspaceId" = ${scope.workspaceId}::uuid AND revision."projectId" = ${scope.projectId}::uuid
+        AND revision."articleId" = requested."articleId" AND revision.currency = ${currency}
+        AND revision."effectiveOn" <= ${on}::date
+      ORDER BY revision."effectiveOn" DESC, revision.version DESC
+      LIMIT 1
+    ) AS picked
+  `;
+}
+
+/** Read the selected PR02 basis for all requested concrete base units. */
+export async function readSelectedPurchaseCosts(
+  tx: DbTx,
+  scope: Scope,
+  requests: readonly BaseRequest[],
+  {
+    currency,
+    on,
+    basis,
+  }: { currency: string; on: string; basis: PurchaseCalculationBasis },
+): Promise<Map<string, SelectedPurchaseCost>> {
+  if (requests.length > 100)
+    throw new DomainError("SALES_CALCULATION_COMPONENT_LIMIT", 422);
+  const actor = await actorScope(
+    scope.workspaceId,
+    scope.projectId,
+    scope.userId,
+  );
+  if (!actor) throw new DomainError("NOT_FOUND", 404);
+  const purchasing = moduleScope(actor, "purchasing");
+  authorize(purchasing, PRICE_READ);
+  await assertModuleEnabled(tx, purchasing, "purchasing");
+  knownCurrency(currency);
+  const unitsById = await purchasingPriceUnitsBatch(
+    tx,
+    purchasing,
+    requests.map(({ articleId }) => articleId),
+  );
+  const eligible = requests.flatMap((request) => {
+    const units = unitsById.get(request.articleId);
+    return units?.[0]?.baseUnitCode === request.baseUnitCode
+      ? [{ ...request, units, base: units[0] }]
+      : [];
+  });
+  const result = new Map<string, SelectedPurchaseCost>(
+    requests.map(({ articleId }) => [
+      articleId,
+      unavailable("incompatible_unit"),
+    ]),
+  );
+
+  if (basis === "preferred" || basis === "cheapest") {
+    const current = await currentComparableCostsBatch(
+      tx,
+      purchasing,
+      eligible,
+      currency,
+      on,
+    );
+    for (const [articleId, costs] of current)
+      result.set(
+        articleId,
+        currentBasis(
+          costs[basis],
+          basis === "preferred"
+            ? "no_preferred_source"
+            : "no_comparable_source",
+        ),
+      );
+    return result;
+  }
+
+  if (basis === "manual") {
+    const manual = new Map(
+      (
+        await currentManualCosts(
+          tx,
+          purchasing,
+          eligible.map(({ articleId }) => articleId),
+          currency,
+          on,
+        )
+      ).map((row) => [row.articleId, row]),
+    );
+    for (const { articleId, base } of eligible)
+      result.set(articleId, manualBasis(manual.get(articleId) ?? null, base));
+    return result;
+  }
+
+  const { before, from } = basisDates(on);
+  const window =
+    basis === "weightedAverage"
+      ? { from, limit: weightedHistoryLimit + 1 }
+      : undefined;
+  const receipts = await readRetainedReceiptBatch(
+    tx,
+    purchasing,
+    eligible,
+    currency,
+    before,
+    window,
+  );
+  const missing = eligible.filter(({ articleId }) => !receipts.has(articleId));
+  const alternatives = await readRetainedReceiptBatch(
+    tx,
+    purchasing,
+    missing,
+    null,
+    before,
+    window,
+  );
+  for (const { articleId, base } of eligible) {
+    const rows = receipts.get(articleId);
+    if (!rows?.length) {
+      const otherCurrency = alternatives
+        .get(articleId)
+        ?.some((row) => row.currency !== currency);
+      result.set(
+        articleId,
+        unavailable(otherCurrency ? "currency_mismatch" : "no_history"),
+      );
+      continue;
+    }
+    if (basis === "weightedAverage") {
+      result.set(articleId, averageBasis(rows, base, day(from), on));
+      continue;
+    }
+    const normalized = normalizeReceipt(rows[0]!, base.baseUnitCode);
+    result.set(
+      articleId,
+      "status" in normalized ? normalized : receiptBasis(normalized, base),
+    );
+  }
+  return result;
+}
+
 export async function readPurchaseCostBasis(
   tx: DbTx,
   scope: Scope,
@@ -415,13 +676,7 @@ export async function readPurchaseCostBasis(
   knownCurrency(currency);
   const unit = await costUnit(tx, scope, articleId, input.unitCode);
   // Native purchase price days and historical receipt reporting use UTC date bounds.
-  const before = new Date(date(asOf).getTime() + dayMillis);
-  const from = new Date(
-    Math.max(
-      date("0001-01-01").getTime(),
-      before.getTime() - weightedHistoryDays * dayMillis,
-    ),
-  );
+  const { before, from } = basisDates(asOf);
   const manualWhere = { ...tenant(scope), articleId, currency };
   const [[latest], weighted, manual, version, current] = await Promise.all([
     readRetainedReceipts(
@@ -479,17 +734,7 @@ export async function readPurchaseCostBasis(
     "status" in normalized
       ? normalized
       : {
-          status: "available" as const,
-          net: receiptNet(normalized, unit),
-          provenance: {
-            sourceId: normalized.row.sourceId,
-            priceId: normalized.price.id,
-            receiptId: normalized.row.receiptId,
-            receiptLineId: normalized.row.receiptLineId,
-            orderId: normalized.row.orderId,
-            occurredAt: normalized.row.occurredAt.toISOString(),
-            retainedBaseQuantity: normalized.stock.toString(),
-          },
+          ...receiptBasis(normalized, unit),
           landed: await allocatedLandedCost(tx, scope, normalized, unit),
         };
   return {

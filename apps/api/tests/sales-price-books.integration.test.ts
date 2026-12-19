@@ -7,6 +7,12 @@ import type {
   SalesPriceRuleInput,
   SalesPriceRuleRevision,
 } from "../../../packages/schemas/src/sales-pricing.ts";
+import type {
+  OrderDraftPricePreviewView,
+  SalesOrderDraftInput,
+  SalesOrderDraftView,
+} from "../../../packages/schemas/src/sales-order-draft.ts";
+import type { SalesVariantPolicyInput } from "../../../packages/schemas/src/sales-variant-pricing.ts";
 import { makeAuth } from "../src/auth.ts";
 import { loadPricingCandidates } from "../src/modules/sales/pricing-store.ts";
 import { buildServer } from "../src/server.ts";
@@ -24,6 +30,7 @@ describe.skipIf(
   let workspaceId: string;
   let projectId: string;
   let separateProject: string;
+  let variantProject: string;
   const accounts = new Map<User, { id: string; cookie: string }>();
 
   function call(
@@ -35,6 +42,7 @@ describe.skipIf(
   ) {
     return app.inject({
       method,
+      ...(project === variantProject && { remoteAddress: "198.18.96.101" }),
       url: `/api/projects/${project}${path}`,
       headers: {
         origin: process.env.APP_ORIGIN!,
@@ -66,6 +74,7 @@ describe.skipIf(
       ORBIT_MODULE_ROLES: "true",
       ORBIT_INVENTORY: "true",
       ORBIT_SALES: "true",
+      ORBIT_PURCHASING: "true",
       ORBIT_ENTITLEMENT_MODE: "internal",
       EXECUTION_MODE: "test",
       ENABLE_EXTERNAL_WRITES: "false",
@@ -136,6 +145,7 @@ describe.skipIf(
     }
     projectId = await project("AP03 pricing");
     separateProject = await project("Other pricing scope");
+    variantProject = await project("Synthetic PR04 variant prices");
   });
 
   afterAll(async () => {
@@ -704,6 +714,129 @@ describe.skipIf(
     ).toMatchObject({ status: "conflict", reason: "CUSTOMER_LIST_CONFLICT" });
   });
 
+  it("inherits native group prices per list, overrides and restores them while pinning historical draft values", async () => {
+    const send = <T>(route: string, value: object) =>
+      success<T>(call("POST", route, value, "owner", variantProject));
+    const taxonomy = await send<{ id: string }>("/inventory/attribute-groups", {
+      code: "PR04_PRICE", name: "Synthetic inherited price attributes",
+    });
+    const axis = await send<{ id: string }>("/inventory/attributes", {
+      code: "PR04_AXIS", name: "Synthetic PR04 price axis",
+      groupId: taxonomy.id, kind: "single", variantAxis: true,
+    });
+    const options = [];
+    for (const code of ["A", "B"])
+      options.push(await send<{ id: string }>(`/inventory/attributes/${axis.id}/options`, { code, name: code }));
+    const { group } = await send<{ group: { id: string; version: number } }>("/inventory/variant-groups", {
+      code: "PR04_PRICE_VARIANTS", name: "Synthetic inherited variants",
+      baseUnitCode: "piece", axisIds: [axis.id],
+    });
+    const { variants } = await send<{ variants: { articleId: string; sku: string }[] }>(
+      `/inventory/variant-groups/${group.id}/apply`, {
+        version: group.version, activate: true,
+        variants: options.map(({ id }, index) => ({ sku: `PR04-CONCRETE-${index}`, optionIds: [id] })),
+      },
+    );
+    const a = variants.find(({ sku }) => sku.endsWith("-0"))!.articleId;
+    const b = variants.find(({ sku }) => sku.endsWith("-1"))!.articleId;
+    const list = listInput("EUR");
+    await send(`${path}/lists/publish`, list);
+    const parentRule = { ...ruleInput(a, list, "100"), articleId: null, variantGroupId: group.id };
+    await send(`${path}/rules/publish`, parentRule);
+    await send(`${path}/rules/publish`, {
+      ...ruleInput(a, list, "125"), scope: "standard", listId: null,
+      articleId: null, variantGroupId: group.id,
+      value: { kind: "retail", net: "125", convert: false },
+    });
+    await send(`${path}/rules/publish`, ruleInput(b, list, "95"));
+    const policyPath = `${path}/articles/${a}/variant-policy`;
+    const policyInput: SalesVariantPolicyInput = {
+      listId: list.listId, currency: list.currency, kind: "price", mode: "inherit",
+      expectedVersion: null, requestId: randomUUID(), validFrom: "2026-01-01",
+      reason: "Synthetic inheritance selection",
+    };
+    const quote = (articleId = a, on = "2026-06-01", user: User = "owner") =>
+      success<Record<string, unknown>>(call("POST", `${path}/quote`, {
+        articleId, on, quantity: "1", currency: list.currency,
+      }, user, variantProject));
+    expect(await quote()).toMatchObject({ status: "unresolved", reason: "PRICE_NOT_CONFIGURED" });
+    await failure(call("POST", policyPath, policyInput, "editor", variantProject), 403);
+    await failure(call("POST", policyPath, policyInput, "owner", separateProject), 404);
+    await failure(call("POST", `${path}/rules/publish`, { ...parentRule, requestId: randomUUID() }, "owner", separateProject), 404);
+    const inherit = await send<{ id: string; version: number }>(policyPath, policyInput);
+    expect(await send(policyPath, policyInput)).toEqual(inherit);
+    await failure(call("POST", policyPath, { ...policyInput, requestId: randomUUID() }, "owner", variantProject), 409, "VERSION_CONFLICT");
+    await send(policyPath, { ...policyInput, requestId: randomUUID(), kind: "retail", listId: null });
+    const initial = await quote();
+    expect(initial).toMatchObject({
+      status: "resolved", unitNet: "100.00", retailNet: { net: "125.00" },
+      evidence: { variant: { groupId: group.id, decisions: expect.arrayContaining([
+        expect.objectContaining({ id: inherit.id, version: 1, mode: "inherit" }),
+      ]) } },
+    });
+    expect(await quote(a, "2026-06-01", "editor")).not.toHaveProperty("evidence");
+    expect(await quote(b)).toMatchObject({ unitNet: "95.00" });
+
+    const customer = await send<{ id: string }>("/sales/customers", { partnerName: "Synthetic inherited price buyer" });
+    const drafts = "/finance/sales/order-drafts";
+    const line = {
+      id: randomUUID(), articleId: a, unit: "piece", unitCode: "piece", quantity: "2",
+      description: "Synthetic variant price snapshot", taxBasisPoints: 1900, unitNet: "100.00",
+    };
+    const draft: SalesOrderDraftInput = {
+      id: randomUUID(), customerId: customer.id, currency: "EUR", lines: [line],
+      address: { street: "Synthetic Street", countryCode: "DE", postalCode: "10115", city: "Berlin" },
+    };
+    const preview = await send<OrderDraftPricePreviewView>(`${drafts}/price-preview`, {
+      customerId: customer.id, currency: "EUR", lines: [{
+        id: line.id, articleId: a, unitCode: "piece", quantity: "2", taxBasisPoints: 1900,
+      }],
+    });
+    const priced = preview.lines[0]!;
+    if (priced.status !== "resolved") throw new Error("Expected inherited native draft price");
+    const saved = await send<SalesOrderDraftView>(drafts, {
+      ...draft, lines: [{ ...line, pricing: { fingerprint: priced.fingerprint } }],
+    });
+
+    await failure(call("POST", policyPath, {
+      ...policyInput, requestId: randomUUID(), currency: "GBP",
+    }, "owner", variantProject), 422, "SALES_PRICE_CURRENCY_MISMATCH");
+    async function change(mode: SalesVariantPolicyInput["mode"], expectedVersion: number) {
+      return send(policyPath, { ...policyInput, mode, expectedVersion, requestId: randomUUID() });
+    }
+    await change("override", 1);
+    expect(await quote()).toMatchObject({
+      status: "unresolved", reason: "SALES_VARIANT_PRICE_OVERRIDE_MISSING",
+    });
+    await send(`${path}/rules/publish`, ruleInput(a, list, "80"));
+    expect(await quote()).toMatchObject({ unitNet: "80.00" });
+    await change("reset", 2);
+    expect(await quote()).toMatchObject({ unitNet: "100.00" });
+    if (parentRule.value.kind !== "price") throw new Error("Expected parent price fixture");
+    await send(`${path}/rules/publish`, {
+      ...parentRule, requestId: randomUUID(), expectedVersion: 1,
+      validFrom: "2026-08-01", value: { ...parentRule.value, net: "110" },
+    });
+    expect(await quote()).toMatchObject({ unitNet: "100.00" });
+    const updated = await quote(a, "2026-08-01");
+    expect(updated).toMatchObject({ unitNet: "110.00" });
+    expect(updated.fingerprint).not.toEqual(initial.fingerprint);
+    const historic = await success<SalesOrderDraftView>(call("GET", `${drafts}/${saved.id}`, undefined, "owner", variantProject));
+    expect(historic.lines[0]).toMatchObject({ unitNet: "100.00", appliedPrice: { fingerprint: priced.fingerprint } });
+    await change("exclude", 3);
+    expect(await quote()).toMatchObject({ status: "unresolved", reason: "SALES_VARIANT_PRICE_EXCLUDED" });
+    expect(await quote(b)).toMatchObject({ unitNet: "95.00" });
+    const variantDetailPath = `/inventory/articles/${a}`;
+    const detail = await success<{ version: number }>(call("GET", variantDetailPath, undefined, "owner", variantProject));
+    await send(`${variantDetailPath}/lifecycle`, { target: "archived", version: detail.version });
+    expect(await quote()).toMatchObject({ status: "not_available" });
+
+    expect(await success(call("GET", `${policyPath}?kind=price&currency=EUR&listId=${list.listId}`, undefined, "owner", variantProject))).toMatchObject({
+      effective: { mode: "exclude", version: 4 },
+      recent: [{ mode: "exclude" }, { mode: "inherit" }, { mode: "override" }, { mode: "inherit" }],
+    });
+  }, 45_000);
+
   it("applies only a verified Commerce channel within the applicable Sales scope and keeps v1 readers neutral", async () => {
     const channelId = randomUUID();
     const otherChannel = randomUUID();
@@ -788,4 +921,120 @@ describe.skipIf(
       await success(call("POST", `${path}/rules/bulk-publish`, payload)),
     ).toEqual(result);
   });
+
+  it("uses the reviewed article calculation to publish the same native price revision", async () => {
+    vi.stubEnv("ORBIT_INTERNAL_PURCHASING_WORKSPACE_ID", workspaceId);
+    await scoped(workspaceId, separateProject, (tx) => tx.projectModule.create({
+      data: { workspaceId, projectId: separateProject, moduleId: "purchasing", moduleVersion: "1.0.0", enabled: true },
+    }));
+    const item = await article(separateProject);
+    const list = listInput("EUR");
+    const endpoint = `${path}/articles/${item.id}`;
+    const policyPath = `${endpoint}/calculation/policy`;
+    const calcPath = `${endpoint}/calculation/preview`;
+    const publishPath = `${endpoint}/calculation/publish`;
+    const reviewPath = `${endpoint}/calculation/publication/preview`;
+    const costPath = `/purchasing/articles/${item.id}/cost-basis/manual`;
+    const post = (url: string, value: object, user: User = "owner") =>
+      call("POST", url, value, user, separateProject);
+    const get = (url: string, user: User = "owner") =>
+      call("GET", url, undefined, user, separateProject);
+    const context = { on: "2026-07-01", unit: "piece", quantity: "1", currency: "EUR" };
+    const manualCost = {
+      currency: "EUR", unitCode: "piece", reason: "Synthetic approved cost",
+      effectiveOn: validFrom,
+    };
+    await success(post(`${path}/lists/publish`, list));
+    const native = ruleInput(item.id, list, "100");
+    await success(post(`${path}/rules/publish`, native));
+    await success(post(costPath, { ...manualCost, expectedVersion: 0, requestId: randomUUID(), net: "40" }));
+    expect(await success(get(`${endpoint}/capabilities`))).toMatchObject({
+      sales: true, conditions: true, calculation: true, approve: true,
+    });
+    expect(await success(get(`${endpoint}/capabilities`, "editor"))).toMatchObject({
+      sales: true, conditions: false, calculation: false, approve: false,
+    });
+    await failure(post(calcPath, { ...context, costBasis: "manual" }, "editor"), 403);
+    await failure(call("GET", `${endpoint}/history`, undefined, "owner", projectId), 404, "NOT_FOUND");
+    await failure(get(`${endpoint}/history?scope=conditions`, "editor"), 403);
+    expect(await success(post(`${endpoint}/lists`, context, "editor"))).toMatchObject({
+      total: 1, items: [{ list: { listId: list.listId }, quote: { status: "resolved", unitNet: "100.00" } }],
+    });
+
+    const policy = {
+      currency: "EUR", minimumMarginBasisPoints: 2000, costBasis: "manual",
+      expectedVersion: null, requestId: randomUUID(), mode: "block",
+      reason: "Synthetic article margin floor",
+    };
+    const releasedPolicy = await success(post(policyPath, policy));
+    expect(releasedPolicy).toMatchObject({ version: 1, mode: "block" });
+    expect(await success(post(policyPath, policy))).toEqual(releasedPolicy);
+    await failure(post(policyPath, { ...policy, requestId: randomUUID() }), 409, "VERSION_CONFLICT");
+    const { value } = native;
+    if (value.kind !== "price") throw Error("Expected native fixed price");
+    const lowered = {
+      ...native, expectedVersion: 1, requestId: randomUUID(), validFrom: context.on,
+      value: { ...value, net: "50" },
+    };
+    await failure(post(`${path}/rules/publish`, lowered), 409, "SALES_MARGIN_REVIEW_REQUIRED");
+    const calc = { ...context, costBasis: "manual", strategy: { kind: "targetMargin", basisPoints: 2000 } };
+    const preview = await success<{ fingerprint: string }>(post(calcPath, calc));
+    expect(preview).toMatchObject({
+      proposal: { status: "ready", net: "50.00" },
+      marginPolicy: { outcome: "pass", version: 1 },
+    });
+    const firstDraft = { calculation: calc, calculationFingerprint: preview.fingerprint, rule: lowered };
+    const exactReview = await success<{ fingerprint: string }>(post(reviewPath, firstDraft));
+    expect(exactReview).toMatchObject({ outcome: "ready", terms: [{ kind: "base", net: "50" }] });
+    await failure(post(publishPath, {
+      ...firstDraft, rule: { ...lowered, priority: 1 }, fingerprint: exactReview.fingerprint,
+      reason: "Unreviewed priority",
+    }), 409, "SALES_CALCULATION_VERSION_CONFLICT");
+    const publication = {
+      ...firstDraft, fingerprint: exactReview.fingerprint,
+      reason: "Synthetic approved target margin",
+    };
+    const revised = await success<SalesPriceRuleRevision>(post(publishPath, publication));
+    expect(revised).toMatchObject({ ruleId: native.ruleId, version: 2, value: { net: "50.000000" } });
+    expect(await success(post(publishPath, publication))).toEqual(revised);
+    expect(await success(get(`${endpoint}/history?on=${context.on}`))).toMatchObject({
+      total: 2,
+      items: [
+        { version: 2, historyStatus: "current", listCode: list.code },
+        { version: 1, historyStatus: "historical", listCode: list.code },
+      ],
+    });
+    expect(await success(post(`${endpoint}/lists`, context))).toMatchObject({
+      items: [{ quote: { unitNet: "50.00" } }],
+    });
+    const next = { ...lowered, expectedVersion: 2, requestId: randomUUID() };
+    const unsafeTier = { ...next, value: { ...lowered.value, tiers: [{ minimum: "10", net: "45" }] } };
+    const tierDraft = { calculation: calc, rule: unsafeTier };
+    const tierReview = await success<{ fingerprint: string }>(post(reviewPath, tierDraft));
+    expect(tierReview).toMatchObject({
+      outcome: "blocked",
+      terms: [{ kind: "base", status: "ready" }, { kind: "breakpoint", quantity: "10", status: "blocked", net: "45.00" }],
+    });
+    await failure(post(publishPath, { ...tierDraft, fingerprint: tierReview.fingerprint,
+      reason: "Synthetic proposal with a below-margin tier" }), 409, "SALES_MARGIN_PUBLICATION_BLOCKED");
+    const nextDraft = { calculation: calc, rule: next };
+    const beforeCost = await success<{ fingerprint: string }>(post(reviewPath, nextDraft));
+    await success(post(costPath, { ...manualCost, expectedVersion: 1, requestId: randomUUID(), net: "44" }));
+    await failure(post(publishPath, { ...nextDraft, fingerprint: beforeCost.fingerprint, reason: publication.reason }),
+      409, "SALES_CALCULATION_VERSION_CONFLICT");
+    const discounted = { ...calc, strategy: { kind: "manual", net: "50.00" } };
+    const discountedDraft = { calculation: discounted, rule: next };
+    const blocked = await success<{ fingerprint: string }>(post(reviewPath, discountedDraft));
+    expect(blocked).toMatchObject({ outcome: "blocked" });
+    await failure(post(publishPath, { ...discountedDraft, fingerprint: blocked.fingerprint, reason: publication.reason }),
+      409, "SALES_MARGIN_PUBLICATION_BLOCKED");
+    await success(post(policyPath, { ...policy, expectedVersion: 1, requestId: randomUUID(), mode: "warn" }));
+    const warning = await success<{ fingerprint: string }>(post(reviewPath, discountedDraft));
+    expect(warning).toMatchObject({ outcome: "warning" });
+    const warningPublication = { ...discountedDraft, fingerprint: warning.fingerprint, reason: publication.reason };
+    await failure(post(publishPath, warningPublication), 409, "SALES_MARGIN_WARNING_CONFIRMATION_REQUIRED");
+    expect(await success(post(publishPath, { ...warningPublication, acceptWarning: true })))
+      .toMatchObject({ ruleId: native.ruleId, version: 3 });
+  }, 60_000);
+
 });

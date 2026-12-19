@@ -7136,6 +7136,7 @@ model SalesPriceRule {
   scope       String
   currency    String
   articleId   String? @db.Uuid
+  variantGroupId String? @db.Uuid
   unitCode    String?
   customerId  String? @db.Uuid
   groupId     String? @db.Uuid
@@ -7172,6 +7173,29 @@ model SalesPriceRuleRevision {
   recordedAt   DateTime @default(now()) @db.Timestamptz(3)
 
   @@unique([projectId, ruleId, version])
+  @@unique([projectId, requestId])
+}
+
+/// A concrete variant's append-only decision about its group's native Sales rules.
+model SalesVariantPricePolicyRevision {
+  id             String   @id @db.Uuid
+  workspaceId    String   @db.Uuid
+  projectId      String   @db.Uuid
+  articleId      String   @db.Uuid
+  variantGroupId String   @db.Uuid
+  listId         String?  @db.Uuid
+  kind           String
+  currency       String
+  mode           String
+  version        Int
+  validFrom      DateTime @db.Date
+  requestId      String   @db.Uuid
+  requestHash    String
+  recordedBy     String
+  recordedAt     DateTime @default(now()) @db.Timestamptz(3)
+  reason         String
+
+  @@unique([projectId, articleId, currency, kind, listId, version], map: "SalesVariantPricePolicyRevision_projectId_articleId_curren_key")
   @@unique([projectId, requestId])
 }
 
@@ -7266,4 +7290,24 @@ model SalesOfferPriceEvidence {
   evidence    Json
 
   @@id([projectId, offerId])
+}
+
+model SalesArticleMarginRevision {
+  id                       String   @id @db.Uuid
+  workspaceId              String   @db.Uuid
+  projectId                String   @db.Uuid
+  articleId                String   @db.Uuid
+  currency                 String
+  version                  Int
+  mode                     String
+  minimumMarginBasisPoints Int
+  costBasis                String
+  reason                   String
+  requestId                String   @db.Uuid
+  requestHash              String
+  recordedBy               String
+  recordedAt               DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([projectId, articleId, currency, version], map: "sales_article_margin_revision_version_key")
+  @@unique([projectId, requestId])
 }

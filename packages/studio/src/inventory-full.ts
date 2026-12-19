@@ -79,7 +79,7 @@ function tab(
   };
 }
 
-/** Delivered layout revision 1. Stable node IDs are also used by native deep links. */
+/** Delivered layout revision 2. Stable node IDs are also used by native deep links. */
 export function fullArticleStandardLayout(locale: "de" | "en"): StudioLayout {
   const label = (de: string, en: string) => (locale === "de" ? de : en);
   const masterTabs: StudioContainerNode = {
@@ -191,6 +191,9 @@ export function fullArticleStandardLayout(locale: "de" | "en"): StudioLayout {
               ),
             ],
           ),
+          entry("article-price-summary", label("Preisübersicht", "Price overview"), "sales", [
+            component("pricingOverview"),
+          ]),
           entry(
             "sources",
             label("Lieferanten und Beschaffung", "Suppliers and purchasing"),

@@ -1,3 +1,5 @@
+import { articleCalculationRoutes } from "./article-calculation-routes.ts";
+import { articlePriceRoutes } from "./article-price-routes.ts";
 import { representativeInvoiceSource } from "./representative-invoice-source.ts";
 import { representativeEventOrders } from "./representative-events.ts";
 import { salesCustomerChanges } from "./partner-master-changes.ts";
@@ -10,6 +12,7 @@ import { assertSalesMilestoneOrderReference } from "./service-proofs.ts";
 import { customerTerritoryRoutes } from "./customer-territories.ts";
 import { priceQuoteRoutes } from "./price-quote-routes.ts";
 import { pricingRoutes } from "./pricing-routes.ts";
+import { variantPriceRoutes } from "./variant-price-routes.ts";
 import { pricingDraftRoutes } from "./pricing-draft-routes.ts";
 import { pricingPublicationRoutes } from "./pricing-publication-routes.ts";
 import { pricingDraftPreviewRoute } from "./pricing-draft-preview-route.ts";
@@ -63,10 +66,13 @@ export const salesContributions: ModuleContributions = {
     customerMasterRoutes(context);
     customerTerritoryRoutes(context);
     pricingRoutes(context);
+    variantPriceRoutes(context);
     pricingDraftRoutes(context);
     pricingPublicationRoutes(context);
     pricingDraftPreviewRoute(context);
     priceQuoteRoutes(context);
+    articlePriceRoutes(context);
+    articleCalculationRoutes(context);
   },
   businessPartnerExtension: {
     ...salesCustomerPartnerExtension,

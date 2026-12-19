@@ -15374,6 +15374,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/sales/pricing/articles/{id}/variant-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/sales/pricing/articles/:id/variant-policy */
+        get: operations["GET__api_projects__projectId_sales_pricing_articles__id_variant_policy"];
+        put?: never;
+        /** /api/projects/:projectId/sales/pricing/articles/:id/variant-policy */
+        post: operations["POST__api_projects__projectId_sales_pricing_articles__id_variant_policy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/sales/pricing/drafts": {
         parameters: {
             query?: never;
@@ -15489,6 +15507,126 @@ export interface paths {
         put?: never;
         /** /api/projects/:projectId/sales/pricing/quote/batch */
         post: operations["POST__api_projects__projectId_sales_pricing_quote_batch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/sales/pricing/articles/{id}/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/sales/pricing/articles/:id/capabilities */
+        get: operations["GET__api_projects__projectId_sales_pricing_articles__id_capabilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/sales/pricing/articles/{id}/lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/sales/pricing/articles/:id/lists */
+        post: operations["POST__api_projects__projectId_sales_pricing_articles__id_lists"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/sales/pricing/articles/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/sales/pricing/articles/:id/history */
+        get: operations["GET__api_projects__projectId_sales_pricing_articles__id_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/sales/pricing/articles/{id}/calculation/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/sales/pricing/articles/:id/calculation/preview */
+        post: operations["POST__api_projects__projectId_sales_pricing_articles__id_calculation_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/sales/pricing/articles/{id}/calculation/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/sales/pricing/articles/:id/calculation/policy */
+        get: operations["GET__api_projects__projectId_sales_pricing_articles__id_calculation_policy"];
+        put?: never;
+        /** /api/projects/:projectId/sales/pricing/articles/:id/calculation/policy */
+        post: operations["POST__api_projects__projectId_sales_pricing_articles__id_calculation_policy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/sales/pricing/articles/{id}/calculation/publication/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/sales/pricing/articles/:id/calculation/publication/preview */
+        post: operations["POST__api_projects__projectId_sales_pricing_articles__id_calculation_publication_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/sales/pricing/articles/{id}/calculation/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/sales/pricing/articles/:id/calculation/publish */
+        post: operations["POST__api_projects__projectId_sales_pricing_articles__id_calculation_publish"];
         delete?: never;
         options?: never;
         head?: never;
@@ -203322,6 +203460,7 @@ export interface operations {
                 pageSize?: string;
                 kind?: "price" | "retail" | "floor" | "discount" | "assignment";
                 articleId?: string;
+                variantGroupId?: string;
                 customerId?: string;
                 groupId?: string;
                 listId?: string;
@@ -203357,6 +203496,8 @@ export interface operations {
                             /** @enum {string} */
                             currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                             articleId: string | null;
+                            /** Format: uuid */
+                            variantGroupId?: string;
                             unitCode: string | null;
                             customerId: string | null;
                             groupId: string | null;
@@ -203455,6 +203596,8 @@ export interface operations {
                             /** @enum {string} */
                             currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                             articleId: string | null;
+                            /** Format: uuid */
+                            variantGroupId?: string;
                             unitCode: string | null;
                             customerId: string | null;
                             groupId: string | null;
@@ -203654,6 +203797,8 @@ export interface operations {
                             /** @enum {string} */
                             currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                             articleId: string | null;
+                            /** Format: uuid */
+                            variantGroupId?: string;
                             unitCode: string | null;
                             customerId: string | null;
                             groupId: string | null;
@@ -203752,6 +203897,8 @@ export interface operations {
                             /** @enum {string} */
                             currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                             articleId: string | null;
+                            /** Format: uuid */
+                            variantGroupId?: string;
                             unitCode: string | null;
                             customerId: string | null;
                             groupId: string | null;
@@ -203937,6 +204084,8 @@ export interface operations {
                     /** @enum {string} */
                     currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                     articleId: string | null;
+                    /** Format: uuid */
+                    variantGroupId?: string;
                     unitCode: string | null;
                     customerId: string | null;
                     groupId: string | null;
@@ -204013,6 +204162,8 @@ export interface operations {
                             /** @enum {string} */
                             currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                             articleId: string | null;
+                            /** Format: uuid */
+                            variantGroupId?: string;
                             unitCode: string | null;
                             customerId: string | null;
                             groupId: string | null;
@@ -204089,6 +204240,8 @@ export interface operations {
                             /** @enum {string} */
                             currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                             articleId: string | null;
+                            /** Format: uuid */
+                            variantGroupId?: string;
                             unitCode: string | null;
                             customerId: string | null;
                             groupId: string | null;
@@ -204167,6 +204320,8 @@ export interface operations {
                             /** @enum {string} */
                             currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                             articleId: string | null;
+                            /** Format: uuid */
+                            variantGroupId?: string;
                             unitCode: string | null;
                             customerId: string | null;
                             groupId: string | null;
@@ -204243,6 +204398,8 @@ export interface operations {
                             /** @enum {string} */
                             currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                             articleId: string | null;
+                            /** Format: uuid */
+                            variantGroupId?: string;
                             unitCode: string | null;
                             customerId: string | null;
                             groupId: string | null;
@@ -204411,6 +204568,8 @@ export interface operations {
                     /** @enum {string} */
                     currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                     articleId: string | null;
+                    /** Format: uuid */
+                    variantGroupId?: string;
                     unitCode: string | null;
                     customerId: string | null;
                     groupId: string | null;
@@ -204486,6 +204645,8 @@ export interface operations {
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         articleId: string | null;
+                        /** Format: uuid */
+                        variantGroupId?: string;
                         unitCode: string | null;
                         customerId: string | null;
                         groupId: string | null;
@@ -204570,6 +204731,8 @@ export interface operations {
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         articleId: string | null;
+                        /** Format: uuid */
+                        variantGroupId?: string;
                         unitCode: string | null;
                         customerId: string | null;
                         groupId: string | null;
@@ -204746,6 +204909,8 @@ export interface operations {
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         articleId: string | null;
+                        /** Format: uuid */
+                        variantGroupId?: string;
                         unitCode: string | null;
                         customerId: string | null;
                         groupId: string | null;
@@ -204824,6 +204989,8 @@ export interface operations {
                                 /** @enum {string} */
                                 currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                                 articleId: string | null;
+                                /** Format: uuid */
+                                variantGroupId?: string;
                                 unitCode: string | null;
                                 customerId: string | null;
                                 groupId: string | null;
@@ -204900,6 +205067,8 @@ export interface operations {
                                 /** @enum {string} */
                                 currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                                 articleId: string | null;
+                                /** Format: uuid */
+                                variantGroupId?: string;
                                 unitCode: string | null;
                                 customerId: string | null;
                                 groupId: string | null;
@@ -204981,6 +205150,8 @@ export interface operations {
                                 /** @enum {string} */
                                 currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                                 articleId: string | null;
+                                /** Format: uuid */
+                                variantGroupId?: string;
                                 unitCode: string | null;
                                 customerId: string | null;
                                 groupId: string | null;
@@ -205057,6 +205228,8 @@ export interface operations {
                                 /** @enum {string} */
                                 currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                                 articleId: string | null;
+                                /** Format: uuid */
+                                variantGroupId?: string;
                                 unitCode: string | null;
                                 customerId: string | null;
                                 groupId: string | null;
@@ -205228,6 +205401,8 @@ export interface operations {
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         articleId: string | null;
+                        /** Format: uuid */
+                        variantGroupId?: string;
                         unitCode: string | null;
                         customerId: string | null;
                         groupId: string | null;
@@ -205306,6 +205481,8 @@ export interface operations {
                             /** @enum {string} */
                             currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                             articleId: string | null;
+                            /** Format: uuid */
+                            variantGroupId?: string;
                             unitCode: string | null;
                             customerId: string | null;
                             groupId: string | null;
@@ -205392,6 +205569,8 @@ export interface operations {
                             /** @enum {string} */
                             currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                             articleId: string | null;
+                            /** Format: uuid */
+                            variantGroupId?: string;
                             unitCode: string | null;
                             customerId: string | null;
                             groupId: string | null;
@@ -205865,6 +206044,7 @@ export interface operations {
                 pageSize?: string;
                 kind?: "price" | "retail" | "floor" | "discount" | "assignment";
                 articleId?: string;
+                variantGroupId?: string;
                 customerId?: string;
                 groupId?: string;
                 listId?: string;
@@ -205900,6 +206080,8 @@ export interface operations {
                             /** @enum {string} */
                             currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                             articleId: string | null;
+                            /** Format: uuid */
+                            variantGroupId?: string;
                             unitCode: string | null;
                             customerId: string | null;
                             groupId: string | null;
@@ -205998,6 +206180,8 @@ export interface operations {
                             /** @enum {string} */
                             currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                             articleId: string | null;
+                            /** Format: uuid */
+                            variantGroupId?: string;
                             unitCode: string | null;
                             customerId: string | null;
                             groupId: string | null;
@@ -206197,6 +206381,8 @@ export interface operations {
                             /** @enum {string} */
                             currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                             articleId: string | null;
+                            /** Format: uuid */
+                            variantGroupId?: string;
                             unitCode: string | null;
                             customerId: string | null;
                             groupId: string | null;
@@ -206295,6 +206481,8 @@ export interface operations {
                             /** @enum {string} */
                             currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                             articleId: string | null;
+                            /** Format: uuid */
+                            variantGroupId?: string;
                             unitCode: string | null;
                             customerId: string | null;
                             groupId: string | null;
@@ -206480,6 +206668,8 @@ export interface operations {
                     /** @enum {string} */
                     currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                     articleId: string | null;
+                    /** Format: uuid */
+                    variantGroupId?: string;
                     unitCode: string | null;
                     customerId: string | null;
                     groupId: string | null;
@@ -206556,6 +206746,8 @@ export interface operations {
                             /** @enum {string} */
                             currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                             articleId: string | null;
+                            /** Format: uuid */
+                            variantGroupId?: string;
                             unitCode: string | null;
                             customerId: string | null;
                             groupId: string | null;
@@ -206632,6 +206824,8 @@ export interface operations {
                             /** @enum {string} */
                             currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                             articleId: string | null;
+                            /** Format: uuid */
+                            variantGroupId?: string;
                             unitCode: string | null;
                             customerId: string | null;
                             groupId: string | null;
@@ -206710,6 +206904,8 @@ export interface operations {
                             /** @enum {string} */
                             currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                             articleId: string | null;
+                            /** Format: uuid */
+                            variantGroupId?: string;
                             unitCode: string | null;
                             customerId: string | null;
                             groupId: string | null;
@@ -206786,6 +206982,8 @@ export interface operations {
                             /** @enum {string} */
                             currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                             articleId: string | null;
+                            /** Format: uuid */
+                            variantGroupId?: string;
                             unitCode: string | null;
                             customerId: string | null;
                             groupId: string | null;
@@ -206954,6 +207152,8 @@ export interface operations {
                     /** @enum {string} */
                     currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                     articleId: string | null;
+                    /** Format: uuid */
+                    variantGroupId?: string;
                     unitCode: string | null;
                     customerId: string | null;
                     groupId: string | null;
@@ -207029,6 +207229,8 @@ export interface operations {
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         articleId: string | null;
+                        /** Format: uuid */
+                        variantGroupId?: string;
                         unitCode: string | null;
                         customerId: string | null;
                         groupId: string | null;
@@ -207113,6 +207315,8 @@ export interface operations {
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         articleId: string | null;
+                        /** Format: uuid */
+                        variantGroupId?: string;
                         unitCode: string | null;
                         customerId: string | null;
                         groupId: string | null;
@@ -207289,6 +207493,8 @@ export interface operations {
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         articleId: string | null;
+                        /** Format: uuid */
+                        variantGroupId?: string;
                         unitCode: string | null;
                         customerId: string | null;
                         groupId: string | null;
@@ -207367,6 +207573,8 @@ export interface operations {
                                 /** @enum {string} */
                                 currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                                 articleId: string | null;
+                                /** Format: uuid */
+                                variantGroupId?: string;
                                 unitCode: string | null;
                                 customerId: string | null;
                                 groupId: string | null;
@@ -207443,6 +207651,8 @@ export interface operations {
                                 /** @enum {string} */
                                 currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                                 articleId: string | null;
+                                /** Format: uuid */
+                                variantGroupId?: string;
                                 unitCode: string | null;
                                 customerId: string | null;
                                 groupId: string | null;
@@ -207524,6 +207734,8 @@ export interface operations {
                                 /** @enum {string} */
                                 currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                                 articleId: string | null;
+                                /** Format: uuid */
+                                variantGroupId?: string;
                                 unitCode: string | null;
                                 customerId: string | null;
                                 groupId: string | null;
@@ -207600,6 +207812,8 @@ export interface operations {
                                 /** @enum {string} */
                                 currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                                 articleId: string | null;
+                                /** Format: uuid */
+                                variantGroupId?: string;
                                 unitCode: string | null;
                                 customerId: string | null;
                                 groupId: string | null;
@@ -207771,6 +207985,8 @@ export interface operations {
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         articleId: string | null;
+                        /** Format: uuid */
+                        variantGroupId?: string;
                         unitCode: string | null;
                         customerId: string | null;
                         groupId: string | null;
@@ -207849,6 +208065,8 @@ export interface operations {
                             /** @enum {string} */
                             currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                             articleId: string | null;
+                            /** Format: uuid */
+                            variantGroupId?: string;
                             unitCode: string | null;
                             customerId: string | null;
                             groupId: string | null;
@@ -207935,6 +208153,8 @@ export interface operations {
                             /** @enum {string} */
                             currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                             articleId: string | null;
+                            /** Format: uuid */
+                            variantGroupId?: string;
                             unitCode: string | null;
                             customerId: string | null;
                             groupId: string | null;
@@ -208003,6 +208223,423 @@ export interface operations {
                                 denominator: string;
                             } | null;
                         }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_sales_pricing_articles__id_variant_policy: {
+        parameters: {
+            query: {
+                listId?: string;
+                kind: "price" | "retail" | "floor";
+                currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                on?: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        group: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            baseUnitCode: string;
+                            version: number;
+                            active: boolean;
+                        } | null;
+                        latest: {
+                            listId: string | null;
+                            /** @enum {string} */
+                            kind: "price" | "retail" | "floor";
+                            /** @enum {string} */
+                            currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            mode: "inherit" | "override" | "exclude";
+                            /** Format: date */
+                            validFrom: string;
+                            version: number;
+                            /** Format: date-time */
+                            recordedAt: string;
+                            recordedBy: string;
+                            reason: string;
+                        } | null;
+                        effective: {
+                            listId: string | null;
+                            /** @enum {string} */
+                            kind: "price" | "retail" | "floor";
+                            /** @enum {string} */
+                            currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            mode: "inherit" | "override" | "exclude";
+                            /** Format: date */
+                            validFrom: string;
+                            version: number;
+                            /** Format: date-time */
+                            recordedAt: string;
+                            recordedBy: string;
+                            reason: string;
+                        } | null;
+                        recent: {
+                            listId: string | null;
+                            /** @enum {string} */
+                            kind: "price" | "retail" | "floor";
+                            /** @enum {string} */
+                            currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            mode: "inherit" | "override" | "exclude";
+                            /** Format: date */
+                            validFrom: string;
+                            version: number;
+                            /** Format: date-time */
+                            recordedAt: string;
+                            recordedBy: string;
+                            reason: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        group: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            baseUnitCode: string;
+                            version: number;
+                            active: boolean;
+                        } | null;
+                        latest: {
+                            listId: string | null;
+                            /** @enum {string} */
+                            kind: "price" | "retail" | "floor";
+                            /** @enum {string} */
+                            currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            mode: "inherit" | "override" | "exclude";
+                            /** Format: date */
+                            validFrom: string;
+                            version: number;
+                            /** Format: date-time */
+                            recordedAt: string;
+                            recordedBy: string;
+                            reason: string;
+                        } | null;
+                        effective: {
+                            listId: string | null;
+                            /** @enum {string} */
+                            kind: "price" | "retail" | "floor";
+                            /** @enum {string} */
+                            currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            mode: "inherit" | "override" | "exclude";
+                            /** Format: date */
+                            validFrom: string;
+                            version: number;
+                            /** Format: date-time */
+                            recordedAt: string;
+                            recordedBy: string;
+                            reason: string;
+                        } | null;
+                        recent: {
+                            listId: string | null;
+                            /** @enum {string} */
+                            kind: "price" | "retail" | "floor";
+                            /** @enum {string} */
+                            currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            mode: "inherit" | "override" | "exclude";
+                            /** Format: date */
+                            validFrom: string;
+                            version: number;
+                            /** Format: date-time */
+                            recordedAt: string;
+                            recordedBy: string;
+                            reason: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_sales_pricing_articles__id_variant_policy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    listId: string | null;
+                    /** @enum {string} */
+                    kind: "price" | "retail" | "floor";
+                    /** @enum {string} */
+                    currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                    expectedVersion: number | null;
+                    /** Format: uuid */
+                    requestId: string;
+                    /** @enum {string} */
+                    mode: "inherit" | "override" | "exclude" | "reset";
+                    /** Format: date */
+                    validFrom: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        listId: string | null;
+                        /** @enum {string} */
+                        kind: "price" | "retail" | "floor";
+                        /** @enum {string} */
+                        currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        mode: "inherit" | "override" | "exclude";
+                        /** Format: date */
+                        validFrom: string;
+                        version: number;
+                        /** Format: date-time */
+                        recordedAt: string;
+                        recordedBy: string;
+                        reason: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        listId: string | null;
+                        /** @enum {string} */
+                        kind: "price" | "retail" | "floor";
+                        /** @enum {string} */
+                        currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        mode: "inherit" | "override" | "exclude";
+                        /** Format: date */
+                        validFrom: string;
+                        version: number;
+                        /** Format: date-time */
+                        recordedAt: string;
+                        recordedBy: string;
+                        reason: string;
                     };
                 };
             };
@@ -209780,6 +210417,14 @@ export interface operations {
                             unit: string;
                             net: string;
                         };
+                        retailNet?: {
+                            net: string;
+                            source: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                            };
+                        };
                         validity?: {
                             /** Format: date */
                             validFrom: string;
@@ -209818,6 +210463,21 @@ export interface operations {
                             exactFinal: string[];
                             /** Format: uuid */
                             channelId?: string;
+                            variant?: {
+                                /** Format: uuid */
+                                groupId: string;
+                                groupVersion: number;
+                                decisions: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    version: number;
+                                    listId: string | null;
+                                    /** @enum {string} */
+                                    kind: "price" | "retail" | "floor";
+                                    /** @enum {string} */
+                                    mode: "inherit" | "override" | "exclude";
+                                }[];
+                            };
                             derivation?: {
                                 /** Format: uuid */
                                 listId: string;
@@ -209886,6 +210546,14 @@ export interface operations {
                             unit: string;
                             net: string;
                         };
+                        retailNet?: {
+                            net: string;
+                            source: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                            };
+                        };
                         validity?: {
                             /** Format: date */
                             validFrom: string;
@@ -209924,6 +210592,21 @@ export interface operations {
                             exactFinal: string[];
                             /** Format: uuid */
                             channelId?: string;
+                            variant?: {
+                                /** Format: uuid */
+                                groupId: string;
+                                groupVersion: number;
+                                decisions: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    version: number;
+                                    listId: string | null;
+                                    /** @enum {string} */
+                                    kind: "price" | "retail" | "floor";
+                                    /** @enum {string} */
+                                    mode: "inherit" | "override" | "exclude";
+                                }[];
+                            };
                             derivation?: {
                                 /** Format: uuid */
                                 listId: string;
@@ -210112,6 +210795,14 @@ export interface operations {
                                 unit: string;
                                 net: string;
                             };
+                            retailNet?: {
+                                net: string;
+                                source: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    version: number;
+                                };
+                            };
                             validity?: {
                                 /** Format: date */
                                 validFrom: string;
@@ -210150,6 +210841,21 @@ export interface operations {
                                 exactFinal: string[];
                                 /** Format: uuid */
                                 channelId?: string;
+                                variant?: {
+                                    /** Format: uuid */
+                                    groupId: string;
+                                    groupVersion: number;
+                                    decisions: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        version: number;
+                                        listId: string | null;
+                                        /** @enum {string} */
+                                        kind: "price" | "retail" | "floor";
+                                        /** @enum {string} */
+                                        mode: "inherit" | "override" | "exclude";
+                                    }[];
+                                };
                                 derivation?: {
                                     /** Format: uuid */
                                     listId: string;
@@ -210220,6 +210926,14 @@ export interface operations {
                                 unit: string;
                                 net: string;
                             };
+                            retailNet?: {
+                                net: string;
+                                source: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    version: number;
+                                };
+                            };
                             validity?: {
                                 /** Format: date */
                                 validFrom: string;
@@ -210258,6 +210972,21 @@ export interface operations {
                                 exactFinal: string[];
                                 /** Format: uuid */
                                 channelId?: string;
+                                variant?: {
+                                    /** Format: uuid */
+                                    groupId: string;
+                                    groupVersion: number;
+                                    decisions: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        version: number;
+                                        listId: string | null;
+                                        /** @enum {string} */
+                                        kind: "price" | "retail" | "floor";
+                                        /** @enum {string} */
+                                        mode: "inherit" | "override" | "exclude";
+                                    }[];
+                                };
                                 derivation?: {
                                     /** Format: uuid */
                                     listId: string;
@@ -210301,6 +211030,2429 @@ export interface operations {
                             status: "unresolved" | "conflict" | "not_available" | "approval_required";
                             reason: string;
                         })[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_sales_pricing_articles__id_capabilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        sales: boolean;
+                        conditions: boolean;
+                        prepare: boolean;
+                        approve: boolean;
+                        calculation: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        sales: boolean;
+                        conditions: boolean;
+                        prepare: boolean;
+                        approve: boolean;
+                        calculation: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_sales_pricing_articles__id_lists: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                    /** Format: date */
+                    on: string;
+                    quantity: string;
+                    unit?: string;
+                    /** Format: uuid */
+                    channelId?: string;
+                    manualTaxBasisPoints?: number;
+                    /** @default 1 */
+                    page?: number;
+                    /** @default 10 */
+                    pageSize?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        page: number;
+                        pageSize: number;
+                        total: number;
+                        items: {
+                            list: {
+                                /** Format: uuid */
+                                listId: string;
+                                code: string;
+                                name: string;
+                                /** @enum {string} */
+                                currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                                standard: boolean;
+                                /** Format: date */
+                                validFrom: string;
+                                validUntil: string | null;
+                                archived: boolean;
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                recordedBy: string;
+                                /** Format: date-time */
+                                recordedAt: string;
+                            };
+                            quote: {
+                                /** @enum {string} */
+                                status: "resolved";
+                                fingerprint: string;
+                                unit: string;
+                                unitNet: string;
+                                unitGross: string | null;
+                                lineNet: string;
+                                lineTax: string | null;
+                                lineGross: string | null;
+                                taxBasisPoints: number | null;
+                                /** @enum {string} */
+                                source: "price_book" | "manual";
+                                referenceNet?: {
+                                    unit: string;
+                                    net: string;
+                                };
+                                retailNet?: {
+                                    net: string;
+                                    source: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        version: number;
+                                    };
+                                };
+                                validity?: {
+                                    /** Format: date */
+                                    validFrom: string;
+                                    validUntil: string | null;
+                                };
+                                evidence?: {
+                                    /** @enum {string} */
+                                    policy: "orbit-sales-pricing-v1" | "orbit-sales-pricing-v2";
+                                    rule: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        version: number;
+                                    } | null;
+                                    list: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        version: number;
+                                    } | null;
+                                    assignment: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        version: number;
+                                    } | null;
+                                    discount: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        version: number;
+                                    } | null;
+                                    floor: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        version: number;
+                                    } | null;
+                                    tier: string | null;
+                                    exactBasis: string[];
+                                    exactFinal: string[];
+                                    /** Format: uuid */
+                                    channelId?: string;
+                                    variant?: {
+                                        /** Format: uuid */
+                                        groupId: string;
+                                        groupVersion: number;
+                                        decisions: {
+                                            /** Format: uuid */
+                                            id: string;
+                                            version: number;
+                                            listId: string | null;
+                                            /** @enum {string} */
+                                            kind: "price" | "retail" | "floor";
+                                            /** @enum {string} */
+                                            mode: "inherit" | "override" | "exclude";
+                                        }[];
+                                    };
+                                    derivation?: {
+                                        /** Format: uuid */
+                                        listId: string;
+                                        list: {
+                                            /** Format: uuid */
+                                            id: string;
+                                            version: number;
+                                        };
+                                        formula: {
+                                            /** Format: uuid */
+                                            id: string;
+                                            version: number;
+                                        };
+                                    }[];
+                                    matrix?: {
+                                        rule: {
+                                            /** Format: uuid */
+                                            id: string;
+                                            version: number;
+                                        };
+                                        customerMembership: {
+                                            /** Format: uuid */
+                                            id: string;
+                                            version: number;
+                                        };
+                                        articleMembership: {
+                                            /** Format: uuid */
+                                            id: string;
+                                            version: number;
+                                        };
+                                    };
+                                    quantityDiscount: {
+                                        minimum: string;
+                                        basisPoints: number;
+                                    } | null;
+                                    /** @enum {boolean} */
+                                    stacked?: true;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                status: "unresolved" | "conflict" | "not_available" | "approval_required";
+                                reason: string;
+                            };
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        page: number;
+                        pageSize: number;
+                        total: number;
+                        items: {
+                            list: {
+                                /** Format: uuid */
+                                listId: string;
+                                code: string;
+                                name: string;
+                                /** @enum {string} */
+                                currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                                standard: boolean;
+                                /** Format: date */
+                                validFrom: string;
+                                validUntil: string | null;
+                                archived: boolean;
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                recordedBy: string;
+                                /** Format: date-time */
+                                recordedAt: string;
+                            };
+                            quote: {
+                                /** @enum {string} */
+                                status: "resolved";
+                                fingerprint: string;
+                                unit: string;
+                                unitNet: string;
+                                unitGross: string | null;
+                                lineNet: string;
+                                lineTax: string | null;
+                                lineGross: string | null;
+                                taxBasisPoints: number | null;
+                                /** @enum {string} */
+                                source: "price_book" | "manual";
+                                referenceNet?: {
+                                    unit: string;
+                                    net: string;
+                                };
+                                retailNet?: {
+                                    net: string;
+                                    source: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        version: number;
+                                    };
+                                };
+                                validity?: {
+                                    /** Format: date */
+                                    validFrom: string;
+                                    validUntil: string | null;
+                                };
+                                evidence?: {
+                                    /** @enum {string} */
+                                    policy: "orbit-sales-pricing-v1" | "orbit-sales-pricing-v2";
+                                    rule: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        version: number;
+                                    } | null;
+                                    list: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        version: number;
+                                    } | null;
+                                    assignment: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        version: number;
+                                    } | null;
+                                    discount: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        version: number;
+                                    } | null;
+                                    floor: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        version: number;
+                                    } | null;
+                                    tier: string | null;
+                                    exactBasis: string[];
+                                    exactFinal: string[];
+                                    /** Format: uuid */
+                                    channelId?: string;
+                                    variant?: {
+                                        /** Format: uuid */
+                                        groupId: string;
+                                        groupVersion: number;
+                                        decisions: {
+                                            /** Format: uuid */
+                                            id: string;
+                                            version: number;
+                                            listId: string | null;
+                                            /** @enum {string} */
+                                            kind: "price" | "retail" | "floor";
+                                            /** @enum {string} */
+                                            mode: "inherit" | "override" | "exclude";
+                                        }[];
+                                    };
+                                    derivation?: {
+                                        /** Format: uuid */
+                                        listId: string;
+                                        list: {
+                                            /** Format: uuid */
+                                            id: string;
+                                            version: number;
+                                        };
+                                        formula: {
+                                            /** Format: uuid */
+                                            id: string;
+                                            version: number;
+                                        };
+                                    }[];
+                                    matrix?: {
+                                        rule: {
+                                            /** Format: uuid */
+                                            id: string;
+                                            version: number;
+                                        };
+                                        customerMembership: {
+                                            /** Format: uuid */
+                                            id: string;
+                                            version: number;
+                                        };
+                                        articleMembership: {
+                                            /** Format: uuid */
+                                            id: string;
+                                            version: number;
+                                        };
+                                    };
+                                    quantityDiscount: {
+                                        minimum: string;
+                                        basisPoints: number;
+                                    } | null;
+                                    /** @enum {boolean} */
+                                    stacked?: true;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                status: "unresolved" | "conflict" | "not_available" | "approval_required";
+                                reason: string;
+                            };
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_sales_pricing_articles__id_history: {
+        parameters: {
+            query?: {
+                currency?: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                listId?: string;
+                scope?: "rules" | "conditions";
+                on?: string;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        page: number;
+                        pageSize: number;
+                        total: number;
+                        items: {
+                            /** Format: uuid */
+                            ruleId: string;
+                            /** @enum {string} */
+                            scope: "list" | "customer" | "group" | "standard";
+                            /** @enum {string} */
+                            currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                            articleId: string | null;
+                            /** Format: uuid */
+                            variantGroupId?: string;
+                            unitCode: string | null;
+                            customerId: string | null;
+                            groupId: string | null;
+                            listId: string | null;
+                            /** Format: date */
+                            validFrom: string;
+                            validUntil: string | null;
+                            archived: boolean;
+                            priority: number;
+                            value: {
+                                /** @enum {string} */
+                                kind: "price";
+                                net: string;
+                                tiers?: {
+                                    minimum: string;
+                                    net: string;
+                                }[];
+                                quantityDiscounts?: {
+                                    minimum: string;
+                                    basisPoints: number;
+                                }[];
+                                campaign: boolean;
+                                combinable: boolean;
+                                convert: boolean;
+                                /** Format: uuid */
+                                channelId?: string;
+                                combineQuantityDiscount?: boolean;
+                            } | {
+                                /** @enum {string} */
+                                kind: "retail";
+                                net: string;
+                                convert: boolean;
+                            } | {
+                                /** @enum {string} */
+                                kind: "floor";
+                                net: string;
+                                convert: boolean;
+                            } | {
+                                /** @enum {string} */
+                                kind: "discount";
+                                discount: {
+                                    /** @enum {string} */
+                                    type: "percent";
+                                    basisPoints: number;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "fixed";
+                                    net: string;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                kind: "assignment";
+                                exclusive: boolean;
+                            };
+                            /** Format: uuid */
+                            id: string;
+                            version: number;
+                            recordedBy: string;
+                            /** Format: date-time */
+                            recordedAt: string;
+                            /** @enum {string} */
+                            kind: "price" | "retail" | "floor" | "discount" | "assignment";
+                            unit: {
+                                baseUnit: string;
+                                numerator: string;
+                                denominator: string;
+                            } | null;
+                            /** @enum {string} */
+                            historyStatus: "current" | "future" | "historical" | "archived";
+                            listCode: null | string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        page: number;
+                        pageSize: number;
+                        total: number;
+                        items: {
+                            /** Format: uuid */
+                            ruleId: string;
+                            /** @enum {string} */
+                            scope: "list" | "customer" | "group" | "standard";
+                            /** @enum {string} */
+                            currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                            articleId: string | null;
+                            /** Format: uuid */
+                            variantGroupId?: string;
+                            unitCode: string | null;
+                            customerId: string | null;
+                            groupId: string | null;
+                            listId: string | null;
+                            /** Format: date */
+                            validFrom: string;
+                            validUntil: string | null;
+                            archived: boolean;
+                            priority: number;
+                            value: {
+                                /** @enum {string} */
+                                kind: "price";
+                                net: string;
+                                tiers?: {
+                                    minimum: string;
+                                    net: string;
+                                }[];
+                                quantityDiscounts?: {
+                                    minimum: string;
+                                    basisPoints: number;
+                                }[];
+                                campaign: boolean;
+                                combinable: boolean;
+                                convert: boolean;
+                                /** Format: uuid */
+                                channelId?: string;
+                                combineQuantityDiscount?: boolean;
+                            } | {
+                                /** @enum {string} */
+                                kind: "retail";
+                                net: string;
+                                convert: boolean;
+                            } | {
+                                /** @enum {string} */
+                                kind: "floor";
+                                net: string;
+                                convert: boolean;
+                            } | {
+                                /** @enum {string} */
+                                kind: "discount";
+                                discount: {
+                                    /** @enum {string} */
+                                    type: "percent";
+                                    basisPoints: number;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "fixed";
+                                    net: string;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                kind: "assignment";
+                                exclusive: boolean;
+                            };
+                            /** Format: uuid */
+                            id: string;
+                            version: number;
+                            recordedBy: string;
+                            /** Format: date-time */
+                            recordedAt: string;
+                            /** @enum {string} */
+                            kind: "price" | "retail" | "floor" | "discount" | "assignment";
+                            unit: {
+                                baseUnit: string;
+                                numerator: string;
+                                denominator: string;
+                            } | null;
+                            /** @enum {string} */
+                            historyStatus: "current" | "future" | "historical" | "archived";
+                            listCode: null | string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_sales_pricing_articles__id_calculation_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                    /** Format: date */
+                    on: string;
+                    quantity: string;
+                    unit?: string;
+                    /** Format: uuid */
+                    partnerId?: string;
+                    /** Format: uuid */
+                    channelId?: string;
+                    manualTaxBasisPoints?: number;
+                    /** @enum {string} */
+                    costBasis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                    strategy?: {
+                        /** @enum {string} */
+                        kind: "manual";
+                        net: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "targetMargin";
+                        basisPoints: number;
+                    } | {
+                        /** @enum {string} */
+                        kind: "markup";
+                        basisPoints: number;
+                    } | {
+                        /** @enum {string} */
+                        kind: "componentSales";
+                    };
+                    /** @enum {string} */
+                    rounding?: "90" | "99" | "none";
+                    variableCostNet?: string;
+                    additionalSetCostNet?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        articleId: string;
+                        context: {
+                            /** @enum {string} */
+                            currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                            /** Format: date */
+                            on: string;
+                            quantity: string;
+                            unit: string;
+                        };
+                        quote: {
+                            /** @enum {string} */
+                            status: "resolved";
+                            fingerprint: string;
+                        } | {
+                            /** @enum {string} */
+                            status: "unresolved" | "conflict" | "not_available" | "approval_required";
+                            reason: string;
+                        };
+                        sale: {
+                            net: null | string;
+                            gross: null | string;
+                            referenceNet: {
+                                unit: string;
+                                net: string;
+                            } | null;
+                            tax: {
+                                classId: string | null;
+                                /** @enum {string} */
+                                source: "manual";
+                                basisPoints: number;
+                            } | null;
+                        };
+                        cost: {
+                            /** @enum {string} */
+                            status: "available";
+                            net: string;
+                            /** @enum {string} */
+                            basis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                            provenance?: {
+                                /** Format: uuid */
+                                sourceId: string;
+                                /** Format: uuid */
+                                supplierId: string;
+                                supplierName: string;
+                                quote: {
+                                    /** Format: uuid */
+                                    priceId: string;
+                                    unitCode: string;
+                                    orderQuantity: string;
+                                    unitNet: string;
+                                    totalNet: string;
+                                    referenceUnitNet?: string;
+                                    sourceVersion?: number;
+                                    priceList?: {
+                                        /** Format: uuid */
+                                        editionId: string;
+                                        code: string;
+                                        name: string;
+                                        revision: number;
+                                    };
+                                    /** Format: date */
+                                    validFrom: string;
+                                    /** Format: date */
+                                    validUntil?: string;
+                                    appliedTierMinimum?: string;
+                                    appliedDiscountBasisPoints?: number;
+                                    appliedDiscountMinimum?: string;
+                                };
+                            } | {
+                                /** Format: uuid */
+                                sourceId: string;
+                                /** Format: uuid */
+                                priceId: string;
+                                /** Format: uuid */
+                                receiptId: string;
+                                /** Format: uuid */
+                                receiptLineId: string;
+                                /** Format: uuid */
+                                orderId: string;
+                                /** Format: date-time */
+                                occurredAt: string;
+                                retainedBaseQuantity: string;
+                            } | {
+                                /** Format: date */
+                                from: string;
+                                /** Format: date */
+                                through: string;
+                                eventCount: number;
+                                baseQuantity: string;
+                            } | {
+                                /** Format: uuid */
+                                revisionId: string;
+                                /** Format: uuid */
+                                articleId: string;
+                                currency: string;
+                                unitCode: string;
+                                /** Format: date */
+                                effectiveOn: string;
+                                version: number;
+                                net: string | null;
+                                reason: string;
+                                /** Format: date-time */
+                                recordedAt: string;
+                                recordedBy: string;
+                            };
+                        } | {
+                            /** @enum {string} */
+                            status: "unavailable";
+                            /** @enum {string} */
+                            basis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                            reason: string;
+                        };
+                        metrics: {
+                            /** @enum {string} */
+                            priceSource: "current" | "proposal";
+                            grossProfitNet: null | string;
+                            marginPercent: null | string;
+                            markupPercent: null | string;
+                            contributionNet: null | string;
+                        };
+                        set: {
+                            versionId: string | null;
+                            version: number | null;
+                            additionalNet: string;
+                            componentSalesNet: string | null;
+                            components: {
+                                /** Format: uuid */
+                                articleId: string;
+                                sku: string;
+                                name: string;
+                                quantityPerSet: number;
+                                baseUnitCode: string;
+                                cost: {
+                                    /** @enum {string} */
+                                    status: "available";
+                                    net: string;
+                                    /** @enum {string} */
+                                    basis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                    provenance?: {
+                                        /** Format: uuid */
+                                        sourceId: string;
+                                        /** Format: uuid */
+                                        supplierId: string;
+                                        supplierName: string;
+                                        quote: {
+                                            /** Format: uuid */
+                                            priceId: string;
+                                            unitCode: string;
+                                            orderQuantity: string;
+                                            unitNet: string;
+                                            totalNet: string;
+                                            referenceUnitNet?: string;
+                                            sourceVersion?: number;
+                                            priceList?: {
+                                                /** Format: uuid */
+                                                editionId: string;
+                                                code: string;
+                                                name: string;
+                                                revision: number;
+                                            };
+                                            /** Format: date */
+                                            validFrom: string;
+                                            /** Format: date */
+                                            validUntil?: string;
+                                            appliedTierMinimum?: string;
+                                            appliedDiscountBasisPoints?: number;
+                                            appliedDiscountMinimum?: string;
+                                        };
+                                    } | {
+                                        /** Format: uuid */
+                                        sourceId: string;
+                                        /** Format: uuid */
+                                        priceId: string;
+                                        /** Format: uuid */
+                                        receiptId: string;
+                                        /** Format: uuid */
+                                        receiptLineId: string;
+                                        /** Format: uuid */
+                                        orderId: string;
+                                        /** Format: date-time */
+                                        occurredAt: string;
+                                        retainedBaseQuantity: string;
+                                    } | {
+                                        /** Format: date */
+                                        from: string;
+                                        /** Format: date */
+                                        through: string;
+                                        eventCount: number;
+                                        baseQuantity: string;
+                                    } | {
+                                        /** Format: uuid */
+                                        revisionId: string;
+                                        /** Format: uuid */
+                                        articleId: string;
+                                        currency: string;
+                                        unitCode: string;
+                                        /** Format: date */
+                                        effectiveOn: string;
+                                        version: number;
+                                        net: string | null;
+                                        reason: string;
+                                        /** Format: date-time */
+                                        recordedAt: string;
+                                        recordedBy: string;
+                                    };
+                                } | {
+                                    /** @enum {string} */
+                                    status: "unavailable";
+                                    /** @enum {string} */
+                                    basis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                    reason: string;
+                                };
+                                lineCostNet: string | null;
+                            }[];
+                        } | null;
+                        proposal: ({
+                            /** @enum {string} */
+                            status: "ready" | "blocked";
+                            unroundedNet: string;
+                            net: string;
+                            roundingDeltaNet: string;
+                            reason?: string;
+                        } | {
+                            /** @enum {string} */
+                            status: "unavailable";
+                            reason: string;
+                        }) | null;
+                        fingerprint: string;
+                        marginPolicy?: {
+                            version: number;
+                            /** @enum {string} */
+                            costBasis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                            minimumMarginBasisPoints: number;
+                            /** @enum {string} */
+                            mode: "off" | "warn" | "block";
+                            /** @enum {string} */
+                            outcome: "pass" | "warning" | "blocked" | "unavailable" | "off";
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        articleId: string;
+                        context: {
+                            /** @enum {string} */
+                            currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                            /** Format: date */
+                            on: string;
+                            quantity: string;
+                            unit: string;
+                        };
+                        quote: {
+                            /** @enum {string} */
+                            status: "resolved";
+                            fingerprint: string;
+                        } | {
+                            /** @enum {string} */
+                            status: "unresolved" | "conflict" | "not_available" | "approval_required";
+                            reason: string;
+                        };
+                        sale: {
+                            net: null | string;
+                            gross: null | string;
+                            referenceNet: {
+                                unit: string;
+                                net: string;
+                            } | null;
+                            tax: {
+                                classId: string | null;
+                                /** @enum {string} */
+                                source: "manual";
+                                basisPoints: number;
+                            } | null;
+                        };
+                        cost: {
+                            /** @enum {string} */
+                            status: "available";
+                            net: string;
+                            /** @enum {string} */
+                            basis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                            provenance?: {
+                                /** Format: uuid */
+                                sourceId: string;
+                                /** Format: uuid */
+                                supplierId: string;
+                                supplierName: string;
+                                quote: {
+                                    /** Format: uuid */
+                                    priceId: string;
+                                    unitCode: string;
+                                    orderQuantity: string;
+                                    unitNet: string;
+                                    totalNet: string;
+                                    referenceUnitNet?: string;
+                                    sourceVersion?: number;
+                                    priceList?: {
+                                        /** Format: uuid */
+                                        editionId: string;
+                                        code: string;
+                                        name: string;
+                                        revision: number;
+                                    };
+                                    /** Format: date */
+                                    validFrom: string;
+                                    /** Format: date */
+                                    validUntil?: string;
+                                    appliedTierMinimum?: string;
+                                    appliedDiscountBasisPoints?: number;
+                                    appliedDiscountMinimum?: string;
+                                };
+                            } | {
+                                /** Format: uuid */
+                                sourceId: string;
+                                /** Format: uuid */
+                                priceId: string;
+                                /** Format: uuid */
+                                receiptId: string;
+                                /** Format: uuid */
+                                receiptLineId: string;
+                                /** Format: uuid */
+                                orderId: string;
+                                /** Format: date-time */
+                                occurredAt: string;
+                                retainedBaseQuantity: string;
+                            } | {
+                                /** Format: date */
+                                from: string;
+                                /** Format: date */
+                                through: string;
+                                eventCount: number;
+                                baseQuantity: string;
+                            } | {
+                                /** Format: uuid */
+                                revisionId: string;
+                                /** Format: uuid */
+                                articleId: string;
+                                currency: string;
+                                unitCode: string;
+                                /** Format: date */
+                                effectiveOn: string;
+                                version: number;
+                                net: string | null;
+                                reason: string;
+                                /** Format: date-time */
+                                recordedAt: string;
+                                recordedBy: string;
+                            };
+                        } | {
+                            /** @enum {string} */
+                            status: "unavailable";
+                            /** @enum {string} */
+                            basis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                            reason: string;
+                        };
+                        metrics: {
+                            /** @enum {string} */
+                            priceSource: "current" | "proposal";
+                            grossProfitNet: null | string;
+                            marginPercent: null | string;
+                            markupPercent: null | string;
+                            contributionNet: null | string;
+                        };
+                        set: {
+                            versionId: string | null;
+                            version: number | null;
+                            additionalNet: string;
+                            componentSalesNet: string | null;
+                            components: {
+                                /** Format: uuid */
+                                articleId: string;
+                                sku: string;
+                                name: string;
+                                quantityPerSet: number;
+                                baseUnitCode: string;
+                                cost: {
+                                    /** @enum {string} */
+                                    status: "available";
+                                    net: string;
+                                    /** @enum {string} */
+                                    basis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                    provenance?: {
+                                        /** Format: uuid */
+                                        sourceId: string;
+                                        /** Format: uuid */
+                                        supplierId: string;
+                                        supplierName: string;
+                                        quote: {
+                                            /** Format: uuid */
+                                            priceId: string;
+                                            unitCode: string;
+                                            orderQuantity: string;
+                                            unitNet: string;
+                                            totalNet: string;
+                                            referenceUnitNet?: string;
+                                            sourceVersion?: number;
+                                            priceList?: {
+                                                /** Format: uuid */
+                                                editionId: string;
+                                                code: string;
+                                                name: string;
+                                                revision: number;
+                                            };
+                                            /** Format: date */
+                                            validFrom: string;
+                                            /** Format: date */
+                                            validUntil?: string;
+                                            appliedTierMinimum?: string;
+                                            appliedDiscountBasisPoints?: number;
+                                            appliedDiscountMinimum?: string;
+                                        };
+                                    } | {
+                                        /** Format: uuid */
+                                        sourceId: string;
+                                        /** Format: uuid */
+                                        priceId: string;
+                                        /** Format: uuid */
+                                        receiptId: string;
+                                        /** Format: uuid */
+                                        receiptLineId: string;
+                                        /** Format: uuid */
+                                        orderId: string;
+                                        /** Format: date-time */
+                                        occurredAt: string;
+                                        retainedBaseQuantity: string;
+                                    } | {
+                                        /** Format: date */
+                                        from: string;
+                                        /** Format: date */
+                                        through: string;
+                                        eventCount: number;
+                                        baseQuantity: string;
+                                    } | {
+                                        /** Format: uuid */
+                                        revisionId: string;
+                                        /** Format: uuid */
+                                        articleId: string;
+                                        currency: string;
+                                        unitCode: string;
+                                        /** Format: date */
+                                        effectiveOn: string;
+                                        version: number;
+                                        net: string | null;
+                                        reason: string;
+                                        /** Format: date-time */
+                                        recordedAt: string;
+                                        recordedBy: string;
+                                    };
+                                } | {
+                                    /** @enum {string} */
+                                    status: "unavailable";
+                                    /** @enum {string} */
+                                    basis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                    reason: string;
+                                };
+                                lineCostNet: string | null;
+                            }[];
+                        } | null;
+                        proposal: ({
+                            /** @enum {string} */
+                            status: "ready" | "blocked";
+                            unroundedNet: string;
+                            net: string;
+                            roundingDeltaNet: string;
+                            reason?: string;
+                        } | {
+                            /** @enum {string} */
+                            status: "unavailable";
+                            reason: string;
+                        }) | null;
+                        fingerprint: string;
+                        marginPolicy?: {
+                            version: number;
+                            /** @enum {string} */
+                            costBasis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                            minimumMarginBasisPoints: number;
+                            /** @enum {string} */
+                            mode: "off" | "warn" | "block";
+                            /** @enum {string} */
+                            outcome: "pass" | "warning" | "blocked" | "unavailable" | "off";
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_sales_pricing_articles__id_calculation_policy: {
+        parameters: {
+            query: {
+                currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        policy: {
+                            /** @enum {string} */
+                            currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                            /** @enum {string} */
+                            mode: "off" | "warn" | "block";
+                            minimumMarginBasisPoints: number;
+                            /** @enum {string} */
+                            costBasis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                            reason: string;
+                            version: number;
+                            recordedBy: string;
+                            /** Format: date-time */
+                            recordedAt: string;
+                        } | null;
+                        canManage: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        policy: {
+                            /** @enum {string} */
+                            currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                            /** @enum {string} */
+                            mode: "off" | "warn" | "block";
+                            minimumMarginBasisPoints: number;
+                            /** @enum {string} */
+                            costBasis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                            reason: string;
+                            version: number;
+                            recordedBy: string;
+                            /** Format: date-time */
+                            recordedAt: string;
+                        } | null;
+                        canManage: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_sales_pricing_articles__id_calculation_policy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                    /** @enum {string} */
+                    mode: "off" | "warn" | "block";
+                    minimumMarginBasisPoints: number;
+                    /** @enum {string} */
+                    costBasis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                    reason: string;
+                    expectedVersion: number | null;
+                    /** Format: uuid */
+                    requestId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                        /** @enum {string} */
+                        mode: "off" | "warn" | "block";
+                        minimumMarginBasisPoints: number;
+                        /** @enum {string} */
+                        costBasis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                        reason: string;
+                        version: number;
+                        recordedBy: string;
+                        /** Format: date-time */
+                        recordedAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                        /** @enum {string} */
+                        mode: "off" | "warn" | "block";
+                        minimumMarginBasisPoints: number;
+                        /** @enum {string} */
+                        costBasis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                        reason: string;
+                        version: number;
+                        recordedBy: string;
+                        /** Format: date-time */
+                        recordedAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_sales_pricing_articles__id_calculation_publication_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    calculation: {
+                        /** @enum {string} */
+                        currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                        /** Format: date */
+                        on: string;
+                        quantity: string;
+                        unit?: string;
+                        /** Format: uuid */
+                        partnerId?: string;
+                        /** Format: uuid */
+                        channelId?: string;
+                        manualTaxBasisPoints?: number;
+                        /** @enum {string} */
+                        costBasis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                        strategy?: {
+                            /** @enum {string} */
+                            kind: "manual";
+                            net: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "targetMargin";
+                            basisPoints: number;
+                        } | {
+                            /** @enum {string} */
+                            kind: "markup";
+                            basisPoints: number;
+                        } | {
+                            /** @enum {string} */
+                            kind: "componentSales";
+                        };
+                        /** @enum {string} */
+                        rounding?: "90" | "99" | "none";
+                        variableCostNet?: string;
+                        additionalSetCostNet?: string;
+                    };
+                    rule: {
+                        /** Format: uuid */
+                        ruleId: string;
+                        /** @enum {string} */
+                        scope: "list" | "customer" | "group" | "standard";
+                        /** @enum {string} */
+                        currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                        articleId: string | null;
+                        /** Format: uuid */
+                        variantGroupId?: string;
+                        unitCode: string | null;
+                        customerId: string | null;
+                        groupId: string | null;
+                        listId: string | null;
+                        /** Format: date */
+                        validFrom: string;
+                        validUntil: string | null;
+                        archived: boolean;
+                        priority: number;
+                        value: {
+                            /** @enum {string} */
+                            kind: "price";
+                            net: string;
+                            tiers?: {
+                                minimum: string;
+                                net: string;
+                            }[];
+                            quantityDiscounts?: {
+                                minimum: string;
+                                basisPoints: number;
+                            }[];
+                            campaign: boolean;
+                            combinable: boolean;
+                            convert: boolean;
+                            /** Format: uuid */
+                            channelId?: string;
+                            combineQuantityDiscount?: boolean;
+                        } | {
+                            /** @enum {string} */
+                            kind: "retail";
+                            net: string;
+                            convert: boolean;
+                        } | {
+                            /** @enum {string} */
+                            kind: "floor";
+                            net: string;
+                            convert: boolean;
+                        } | {
+                            /** @enum {string} */
+                            kind: "discount";
+                            discount: {
+                                /** @enum {string} */
+                                type: "percent";
+                                basisPoints: number;
+                            } | {
+                                /** @enum {string} */
+                                type: "fixed";
+                                net: string;
+                            };
+                        } | {
+                            /** @enum {string} */
+                            kind: "assignment";
+                            exclusive: boolean;
+                        };
+                        expectedVersion: number | null;
+                        /** Format: uuid */
+                        requestId: string;
+                    };
+                    calculationFingerprint?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        fingerprint: string;
+                        /** @enum {string} */
+                        outcome: "ready" | "warning" | "blocked";
+                        terms: {
+                            /** @enum {string} */
+                            kind: "base" | "breakpoint";
+                            quantity: string;
+                            net: string;
+                            /** @enum {string} */
+                            status: "ready" | "warning" | "blocked";
+                            reason?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        fingerprint: string;
+                        /** @enum {string} */
+                        outcome: "ready" | "warning" | "blocked";
+                        terms: {
+                            /** @enum {string} */
+                            kind: "base" | "breakpoint";
+                            quantity: string;
+                            net: string;
+                            /** @enum {string} */
+                            status: "ready" | "warning" | "blocked";
+                            reason?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_sales_pricing_articles__id_calculation_publish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    calculation: {
+                        /** @enum {string} */
+                        currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                        /** Format: date */
+                        on: string;
+                        quantity: string;
+                        unit?: string;
+                        /** Format: uuid */
+                        partnerId?: string;
+                        /** Format: uuid */
+                        channelId?: string;
+                        manualTaxBasisPoints?: number;
+                        /** @enum {string} */
+                        costBasis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                        strategy?: {
+                            /** @enum {string} */
+                            kind: "manual";
+                            net: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "targetMargin";
+                            basisPoints: number;
+                        } | {
+                            /** @enum {string} */
+                            kind: "markup";
+                            basisPoints: number;
+                        } | {
+                            /** @enum {string} */
+                            kind: "componentSales";
+                        };
+                        /** @enum {string} */
+                        rounding?: "90" | "99" | "none";
+                        variableCostNet?: string;
+                        additionalSetCostNet?: string;
+                    };
+                    rule: {
+                        /** Format: uuid */
+                        ruleId: string;
+                        /** @enum {string} */
+                        scope: "list" | "customer" | "group" | "standard";
+                        /** @enum {string} */
+                        currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                        articleId: string | null;
+                        /** Format: uuid */
+                        variantGroupId?: string;
+                        unitCode: string | null;
+                        customerId: string | null;
+                        groupId: string | null;
+                        listId: string | null;
+                        /** Format: date */
+                        validFrom: string;
+                        validUntil: string | null;
+                        archived: boolean;
+                        priority: number;
+                        value: {
+                            /** @enum {string} */
+                            kind: "price";
+                            net: string;
+                            tiers?: {
+                                minimum: string;
+                                net: string;
+                            }[];
+                            quantityDiscounts?: {
+                                minimum: string;
+                                basisPoints: number;
+                            }[];
+                            campaign: boolean;
+                            combinable: boolean;
+                            convert: boolean;
+                            /** Format: uuid */
+                            channelId?: string;
+                            combineQuantityDiscount?: boolean;
+                        } | {
+                            /** @enum {string} */
+                            kind: "retail";
+                            net: string;
+                            convert: boolean;
+                        } | {
+                            /** @enum {string} */
+                            kind: "floor";
+                            net: string;
+                            convert: boolean;
+                        } | {
+                            /** @enum {string} */
+                            kind: "discount";
+                            discount: {
+                                /** @enum {string} */
+                                type: "percent";
+                                basisPoints: number;
+                            } | {
+                                /** @enum {string} */
+                                type: "fixed";
+                                net: string;
+                            };
+                        } | {
+                            /** @enum {string} */
+                            kind: "assignment";
+                            exclusive: boolean;
+                        };
+                        expectedVersion: number | null;
+                        /** Format: uuid */
+                        requestId: string;
+                    };
+                    calculationFingerprint?: string;
+                    fingerprint: string;
+                    reason: string;
+                    /** @enum {boolean} */
+                    acceptWarning?: true;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        ruleId: string;
+                        /** @enum {string} */
+                        scope: "list" | "customer" | "group" | "standard";
+                        /** @enum {string} */
+                        currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                        articleId: string | null;
+                        /** Format: uuid */
+                        variantGroupId?: string;
+                        unitCode: string | null;
+                        customerId: string | null;
+                        groupId: string | null;
+                        listId: string | null;
+                        /** Format: date */
+                        validFrom: string;
+                        validUntil: string | null;
+                        archived: boolean;
+                        priority: number;
+                        value: {
+                            /** @enum {string} */
+                            kind: "price";
+                            net: string;
+                            tiers?: {
+                                minimum: string;
+                                net: string;
+                            }[];
+                            quantityDiscounts?: {
+                                minimum: string;
+                                basisPoints: number;
+                            }[];
+                            campaign: boolean;
+                            combinable: boolean;
+                            convert: boolean;
+                            /** Format: uuid */
+                            channelId?: string;
+                            combineQuantityDiscount?: boolean;
+                        } | {
+                            /** @enum {string} */
+                            kind: "retail";
+                            net: string;
+                            convert: boolean;
+                        } | {
+                            /** @enum {string} */
+                            kind: "floor";
+                            net: string;
+                            convert: boolean;
+                        } | {
+                            /** @enum {string} */
+                            kind: "discount";
+                            discount: {
+                                /** @enum {string} */
+                                type: "percent";
+                                basisPoints: number;
+                            } | {
+                                /** @enum {string} */
+                                type: "fixed";
+                                net: string;
+                            };
+                        } | {
+                            /** @enum {string} */
+                            kind: "assignment";
+                            exclusive: boolean;
+                        };
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                        recordedBy: string;
+                        /** Format: date-time */
+                        recordedAt: string;
+                        /** @enum {string} */
+                        kind: "price" | "retail" | "floor" | "discount" | "assignment";
+                        unit: {
+                            baseUnit: string;
+                            numerator: string;
+                            denominator: string;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        ruleId: string;
+                        /** @enum {string} */
+                        scope: "list" | "customer" | "group" | "standard";
+                        /** @enum {string} */
+                        currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                        articleId: string | null;
+                        /** Format: uuid */
+                        variantGroupId?: string;
+                        unitCode: string | null;
+                        customerId: string | null;
+                        groupId: string | null;
+                        listId: string | null;
+                        /** Format: date */
+                        validFrom: string;
+                        validUntil: string | null;
+                        archived: boolean;
+                        priority: number;
+                        value: {
+                            /** @enum {string} */
+                            kind: "price";
+                            net: string;
+                            tiers?: {
+                                minimum: string;
+                                net: string;
+                            }[];
+                            quantityDiscounts?: {
+                                minimum: string;
+                                basisPoints: number;
+                            }[];
+                            campaign: boolean;
+                            combinable: boolean;
+                            convert: boolean;
+                            /** Format: uuid */
+                            channelId?: string;
+                            combineQuantityDiscount?: boolean;
+                        } | {
+                            /** @enum {string} */
+                            kind: "retail";
+                            net: string;
+                            convert: boolean;
+                        } | {
+                            /** @enum {string} */
+                            kind: "floor";
+                            net: string;
+                            convert: boolean;
+                        } | {
+                            /** @enum {string} */
+                            kind: "discount";
+                            discount: {
+                                /** @enum {string} */
+                                type: "percent";
+                                basisPoints: number;
+                            } | {
+                                /** @enum {string} */
+                                type: "fixed";
+                                net: string;
+                            };
+                        } | {
+                            /** @enum {string} */
+                            kind: "assignment";
+                            exclusive: boolean;
+                        };
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                        recordedBy: string;
+                        /** Format: date-time */
+                        recordedAt: string;
+                        /** @enum {string} */
+                        kind: "price" | "retail" | "floor" | "discount" | "assignment";
+                        unit: {
+                            baseUnit: string;
+                            numerator: string;
+                            denominator: string;
+                        } | null;
                     };
                 };
             };

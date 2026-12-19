@@ -79,7 +79,15 @@ export async function activeBundleVersion(
   scope: Scope,
   articleId: string,
 ) {
-  const day = await projectDay(tx, scope);
+  return bundleVersionOn(tx, scope, articleId, await projectDay(tx, scope));
+}
+
+async function bundleVersionOn(
+  tx: DbTx,
+  scope: Scope,
+  articleId: string,
+  day: string,
+) {
   const latest = await tx.inventorySetVersion.findFirst({
     where: {
       ...whereScope(scope),
@@ -475,6 +483,42 @@ export async function resolveSetComposition(
       } = componentView(row, component);
       return fields;
     }),
+  };
+}
+
+/** Cost the dated bill of materials without consulting or reserving warehouse positions. */
+export async function readSetCompositionForCalculation(
+  tx: DbTx,
+  scope: Scope,
+  articleId: string,
+  on: string,
+): Promise<{ composition: SetComposition | null } | null> {
+  await requireInventoryAccess(tx, scope);
+  const article = await tx.inventoryArticle.findFirst({
+    where: { ...whereScope(scope), id: articleId },
+    select: { articleType: true },
+  });
+  if (article?.articleType !== "bundle") return null;
+  const version = await bundleVersionOn(tx, scope, articleId, on);
+  if (!version) return { composition: null };
+  const rows = await componentsFor(tx, scope, [version.id]);
+  const articles = await componentArticles(tx, scope, rows.map(({ articleId }) => articleId));
+  return {
+    composition: {
+      articleId,
+      versionId: version.id,
+      version: version.version,
+      components: rows.map((row) => {
+        const component = articles.get(row.articleId);
+        return {
+          articleId: row.articleId,
+          sku: component?.sku ?? "",
+          name: component?.name ?? "",
+          baseUnitCode: row.baseUnitCode,
+          quantityPerSet: row.quantityPerSet,
+        };
+      }),
+    },
   };
 }
 

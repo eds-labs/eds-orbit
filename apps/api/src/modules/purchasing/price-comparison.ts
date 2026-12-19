@@ -43,6 +43,7 @@ type Source = Pick<
     >
   >;
 type SourceApprovalRow = Omit<Source, "dropshippingApproval"> & {
+  articleId: string;
   sourceVersion: number;
   supplierVersion: number;
   sourceEnabled: boolean;
@@ -52,6 +53,7 @@ type SourceApprovalRow = Omit<Source, "dropshippingApproval"> & {
 };
 type PriceRow = Parameters<typeof projectSourcePrice>[0] & {
   sourceId: string;
+  articleId: string;
   editionId: string | null;
   listCode: string | null;
   listName: string | null;
@@ -76,11 +78,12 @@ const utcDay = (day: string) => new Date(`${day}T00:00:00.000Z`);
 async function liveSources(
   tx: DbTx,
   scope: Scope,
-  articleId: string,
+  articleIds: readonly string[],
   dropshipCountry?: string,
-): Promise<Source[]> {
+): Promise<(Source & { articleId: string })[]> {
+  if (!articleIds.length) return [];
   const rows = await tx.$queryRaw<SourceApprovalRow[]>`
-    SELECT source.id AS "sourceId", supplier.id AS "supplierId",
+    SELECT source.id AS "sourceId", source."articleId", supplier.id AS "supplierId",
       partner.name AS "supplierName", source."supplierSku", source."supplierLabel",
       source.preferred, source."packagingUnitCode",
       COALESCE(source."leadTimeDays", supplier."defaultLeadTimeDays") AS "leadTimeDays",
@@ -94,13 +97,14 @@ async function liveSources(
     JOIN (${partnerIdentityProjection(scope)}) partner ON partner.id = supplier."partnerId"
     WHERE source."workspaceId" = ${scope.workspaceId}::uuid
       AND source."projectId" = ${scope.projectId}::uuid
-      AND source."articleId" = ${articleId}::uuid
+      AND source."articleId" IN (${Prisma.join(articleIds.map((id) => Prisma.sql`${id}::uuid`))})
       AND source.active AND supplier.active
     ORDER BY source.id
   `;
   return rows.flatMap((row) => {
     const {
       sourceId,
+      articleId,
       supplierId,
       supplierName,
       supplierSku,
@@ -113,6 +117,7 @@ async function liveSources(
     } = row;
     const source = {
       sourceId,
+      articleId,
       supplierId,
       supplierName,
       supplierSku,
@@ -148,10 +153,15 @@ async function liveSources(
 }
 
 /** Pick each latest started revision before filtering expiry. An expired replacement never revives older prices. */
-function currentPrices(tx: DbTx, scope: Scope, articleId: string, on: Date) {
+function currentPrices(
+  tx: DbTx,
+  scope: Scope,
+  articleIds: readonly string[],
+  on: Date,
+) {
   return tx.$queryRaw<PriceRow[]>`
     WITH latest AS (
-      SELECT DISTINCT ON (price."sourceId", price.currency, price."unitCode") price.*
+      SELECT DISTINCT ON (price."sourceId", price.currency, price."unitCode") price.*, source."articleId"
       FROM "PurchasingSupplierSource" source
       JOIN "PurchasingSupplier" supplier
         ON (supplier."workspaceId", supplier."projectId", supplier.id)
@@ -161,7 +171,7 @@ function currentPrices(tx: DbTx, scope: Scope, articleId: string, on: Date) {
           = (source."workspaceId", source."projectId", source.id)
       WHERE source."workspaceId" = ${scope.workspaceId}::uuid
         AND source."projectId" = ${scope.projectId}::uuid
-        AND source."articleId" = ${articleId}::uuid
+        AND source."articleId" IN (${Prisma.join(articleIds.map((id) => Prisma.sql`${id}::uuid`))})
         AND source.active AND supplier.active
         AND price."validFrom" <= ${on}::date
       ORDER BY price."sourceId", price.currency, price."unitCode", price."validFrom" DESC, price."sourceVersion" DESC
@@ -410,17 +420,43 @@ async function rankArticlePrices(
     if (assessment.decision !== "allowed")
       throw new DomainError("DROPSHIPPING_DESTINATION_BLOCKED", 409);
   }
-  const sources = await liveSources(tx, scope, articleId, dropshipCountry);
+  const sources = (
+    await liveSources(tx, scope, [articleId], dropshipCountry)
+  ).map(({ articleId: _articleId, ...source }) => source);
   const priceRows = sources.length
-    ? await currentPrices(tx, scope, articleId, utcDay(asOf))
+    ? await currentPrices(tx, scope, [articleId], utcDay(asOf))
     : [];
+  return {
+    ranked: rankSources(
+      sources,
+      priceRows,
+      unitsByCode,
+      requested,
+      referenceMicros,
+      currency,
+    ),
+    baseUnitCode,
+    requested,
+    referenceUnitCode: referenceUnit.unitCode,
+    units,
+  };
+}
+
+function rankSources(
+  sources: Source[],
+  priceRows: PriceRow[],
+  unitsByCode: ReadonlyMap<string, PurchasePriceUnit>,
+  requested: ExactQuantity,
+  referenceMicros: bigint,
+  currency: string,
+) {
   const pricesBySource = new Map<string, PriceRow[]>();
   for (const row of priceRows) {
     const rows = pricesBySource.get(row.sourceId) ?? [];
     rows.push(row);
     pricesBySource.set(row.sourceId, rows);
   }
-  const ranked = sources
+  return sources
     .map((source) => ({
       ...source,
       ...lowestPrice(
@@ -437,13 +473,6 @@ async function rankArticlePrices(
       if (Boolean(left.best) !== Boolean(right.best)) return left.best ? -1 : 1;
       return left.sourceId.localeCompare(right.sourceId);
     });
-  return {
-    ranked,
-    baseUnitCode,
-    requested,
-    referenceUnitCode: referenceUnit.unitCode,
-    units,
-  };
 }
 
 /** Current catalog costs for authorized Purchasing readers. No stock or document writes. */
@@ -459,10 +488,13 @@ export async function currentComparableCosts(
     articleId,
     input,
   );
+  return { referenceUnitCode, ...comparableCosts(ranked) };
+}
+
+function comparableCosts(ranked: ReturnType<typeof rankSources>) {
   const preferred = ranked.find((source) => source.preferred);
   const cheapest = ranked[0]?.best ? ranked[0] : undefined;
   return {
-    referenceUnitCode,
     preferred: preferred
       ? {
           sourceId: preferred.sourceId,
@@ -481,6 +513,54 @@ export async function currentComparableCosts(
         }
       : null,
   };
+}
+
+/** Resolve current native catalog costs at each requested base quantity in one read batch. */
+export async function currentComparableCostsBatch(
+  tx: DbTx,
+  scope: Scope,
+  requests: readonly {
+    articleId: string;
+    units: PurchasePriceUnit[];
+    quantity: string;
+  }[],
+  currency: string,
+  on: string,
+) {
+  if (!requests.length)
+    return new Map<string, ReturnType<typeof comparableCosts>>();
+  knownCurrency(currency);
+  const ids = requests.map(({ articleId }) => articleId);
+  const [sourceRows, prices] = await Promise.all([
+    liveSources(tx, scope, ids),
+    currentPrices(tx, scope, ids, utcDay(on)),
+  ]);
+  const sourcesByArticle = new Map<string, Source[]>();
+  for (const { articleId, ...row } of sourceRows) {
+    const rows = sourcesByArticle.get(articleId) ?? [];
+    rows.push(row);
+    sourcesByArticle.set(articleId, rows);
+  }
+  const pricesByArticle = new Map<string, PriceRow[]>();
+  for (const row of prices) {
+    const rows = pricesByArticle.get(row.articleId) ?? [];
+    rows.push(row);
+    pricesByArticle.set(row.articleId, rows);
+  }
+  return new Map(
+    requests.map(({ articleId, units, quantity }) => {
+      const referenceMicros = decimalToMicros(quantity);
+      const ranked = rankSources(
+        sourcesByArticle.get(articleId) ?? [],
+        pricesByArticle.get(articleId) ?? [],
+        new Map(units.map((unit) => [unit.unitCode, unit])),
+        { numerator: referenceMicros, denominator: 1n },
+        referenceMicros,
+        currency,
+      );
+      return [articleId, comparableCosts(ranked)];
+    }),
+  );
 }
 
 export async function compareArticlePrices(

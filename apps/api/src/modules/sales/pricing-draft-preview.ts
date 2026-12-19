@@ -32,10 +32,13 @@ import {
   applyPricingDiscount,
   pickFixedPrice,
   resolveListPrice,
+  rulesForVariantPolicy,
   type ListFormula,
   type ListPriceCandidates,
 } from "./pricing-resolver.ts";
 import { listAt, loadFixedListPrices } from "./pricing-store.ts";
+import { loadVariantPricePolicies } from "./variant-price-policy.ts";
+import type { SalesVariantPricePolicyRevision } from "../../../../../packages/schemas/src/sales-variant-pricing.ts";
 
 const common = {
   draftId: z.uuid().toLowerCase().optional(),
@@ -115,18 +118,34 @@ async function derive(
   const candidates = new Map<string, ListPriceCandidates>();
   let listId = value.listId;
   let currency: Result["currency"] | undefined;
+  const variantPolicies = new Map<string, SalesVariantPricePolicyRevision>();
   for (let depth = 0; depth <= MAX_PRICING_DRAFT_DERIVATION_DEPTH; depth += 1) {
     if (candidates.has(listId)) break;
     const list = await listAt(tx, s, listId, on);
     if (!list) break;
-    currency ??= list.currency;
+    if (!currency) {
+      currency = list.currency;
+      if (article.variantGroup) {
+        const effective = await loadVariantPricePolicies(tx, s, [{
+          articleId,
+          variantGroupId: article.variantGroup.id,
+          currency,
+          on,
+          position: 0,
+        }]);
+        for (const policy of effective.get(0) ?? [])
+          if (policy.kind === "price") variantPolicies.set(policy.listId!, policy);
+      }
+    }
     const fixedOptions =
       list.currency === currency
-        ? await loadFixedListPrices(tx, s, list, articleId, on)
+        ? await loadFixedListPrices(tx, s, list, articleId, on, article.variantGroup?.id)
         : [];
-    const fixed = pickFixedPrice(fixedOptions, article, unit);
+    const policy = variantPolicies.get(listId);
+    const selection = rulesForVariantPolicy(article, fixedOptions, policy);
+    const fixed = pickFixedPrice(selection.rows, article, unit);
     let formulas: ListFormula[] = [];
-    if (!fixed && list.currency === currency) {
+    if (!fixed && !selection.blocked && policy?.mode !== "override" && list.currency === currency) {
       formulas =
         depth === 0
           ? active(value, on)
@@ -149,7 +168,9 @@ async function derive(
       list,
       fixed,
       formulas,
-      hasRules: fixedOptions.length > 0,
+      blocked: selection.blocked,
+      missingReference: selection.missingReference,
+      hasRules: selection.rows.length > 0,
     });
     if (formulas.length !== 1) break;
     listId = formulas[0]!.value.referenceListId;
@@ -163,12 +184,18 @@ async function derive(
   );
   if (resolved.status === "conflict") throw conflict(resolved.reason);
   if (resolved.status !== "resolved") throw unavailable(resolved.reason);
+  const policyRevision = (listId: string) => {
+    const policy = variantPolicies.get(listId);
+    return policy ? [{ id: policy.id, version: policy.version }] : [];
+  };
   const revisions = resolved.steps.flatMap(({ list, formula }) => [
     { id: list.id, version: list.version },
+    ...policyRevision(list.listId),
     ...(formula.revision ? [formula.revision] : []),
   ]);
   revisions.push(
     { id: resolved.leaf.id, version: resolved.leaf.version },
+    ...policyRevision(resolved.leaf.listId),
     { id: resolved.fixed.rule.id, version: resolved.fixed.rule.version },
   );
   return result(
