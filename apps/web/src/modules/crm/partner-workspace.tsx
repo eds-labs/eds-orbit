@@ -809,6 +809,7 @@ function ScopedWorkspace({
   const studioNavigation = useStudioNavigation({
     layout: studioDraft ? contactLayout : null,
     locale,
+    viewKey: partnerContactStudioView.key,
     conditionValues,
     conditionSources: partnerContactStudioView.conditionSources,
     errorFieldId: activeStudioErrorFieldId,
@@ -1008,6 +1009,7 @@ function ScopedWorkspace({
   const fullStudioNavigation = useStudioNavigation({
     layout: full && partner ? partnerLayout : null,
     locale,
+    viewKey: partnerStudioView.key,
     canOpen: (node) => studioNodeReachable(node, partnerLayoutAccess),
     conditionValues: partnerPresentationValues,
     conditionSources: partnerStudioView.conditionSources,

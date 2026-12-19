@@ -36,6 +36,7 @@ import {
   type StudioNode,
   type StudioView,
 } from "../../../../../packages/studio/src/layout.ts";
+import { studioPlacementTitle } from "../../../../../packages/studio/src/layout-titles.ts";
 import type { Locale } from "@/lib/i18n";
 import styles from "./layout-grid.module.css";
 
@@ -254,6 +255,7 @@ function NavigationTree({
   errorEntry,
   active,
   locale,
+  viewKey,
 }: {
   nodes: readonly StudioNode[];
   entries: Set<string>;
@@ -264,6 +266,7 @@ function NavigationTree({
   errorEntry?: string;
   active: boolean;
   locale: Locale;
+  viewKey: string;
 }) {
   const errorLabel = locale === "de" ? "Eingaben prüfen" : "Check inputs";
 
@@ -280,7 +283,7 @@ function NavigationTree({
       if (node.kind === "navHeading")
         return (
           <li key={node.id} className={styles.railHeading}>
-            {node.title}
+            {studioPlacementTitle(viewKey, node, locale)}
           </li>
         );
       if (!("children" in node)) return [];
@@ -300,7 +303,7 @@ function NavigationTree({
         ).some(({ id }) => id === selection);
         return (
           <li key={node.id}>
-            <NavigationGroup title={node.title} containsActive={containsActive}>
+            <NavigationGroup title={studioPlacementTitle(viewKey, node, locale)} containsActive={containsActive}>
               {subtree}
             </NavigationGroup>
           </li>
@@ -318,7 +321,7 @@ function NavigationTree({
             onClick={() => select(node.id)}
           >
             <StudioNodeIcon name={node.icon} />
-            <span>{node.title}</span>
+            <span>{studioPlacementTitle(viewKey, node, locale)}</span>
             {node.id === errorEntry && (
               <span className={styles.railError} title={errorLabel}>
                 <span className="sr-only">{errorLabel}</span>!
@@ -340,6 +343,7 @@ function NavigationTree({
 
 export type StudioNavigationState = {
   entry: NavigationItem | undefined;
+  entryTitle: string | undefined;
   entries: readonly NavigationItem[];
   selectionId: string | null;
   selectEntry: (id: string) => void;
@@ -353,6 +357,7 @@ export type StudioNavigationState = {
 export function useStudioNavigation({
   layout,
   locale,
+  viewKey,
   conditionValues,
   conditionSources,
   active = true,
@@ -365,6 +370,7 @@ export function useStudioNavigation({
 }: {
   layout: StudioLayout | null;
   locale: Locale;
+  viewKey: string;
   conditionValues?: StudioValues;
   conditionSources?: readonly StudioConditionSource[];
   active?: boolean;
@@ -467,6 +473,7 @@ export function useStudioNavigation({
           errorEntry={errorEntry}
           active={active}
           locale={locale}
+          viewKey={viewKey}
         />
       </div>
       <label className={styles.railMobile}>
@@ -483,7 +490,7 @@ export function useStudioNavigation({
           )}
           {entries.map((item) => (
             <option key={item.id} value={item.id}>
-              {item.title}
+              {studioPlacementTitle(viewKey, item, locale)}
             </option>
           ))}
         </select>
@@ -492,6 +499,7 @@ export function useStudioNavigation({
   ) : null;
   return {
     entry,
+    entryTitle: entry && studioPlacementTitle(viewKey, entry, locale),
     entries,
     selectionId: selection,
     selectEntry,

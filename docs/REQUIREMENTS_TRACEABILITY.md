@@ -1,5 +1,13 @@
 # Requirements traceability
 
+## Studio layout title localization (local)
+
+| Requirement | Local contract |
+| --- | --- |
+| CF-018, UX-006 | The form runtime and editor resolve delivered titles by locale for the same saved layout. Current custom titles remain fixed. Browser coverage includes published CRM and Inventory layouts, the mobile rail, language switching in the editor and draft continuity. |
+
+See the [localization and compatibility rules](ORBIT_STUDIO.md#how-layout-titles-follow-the-interface-language).
+
 ## Studio layout updates (local)
 
 | Requirement | Local contract |

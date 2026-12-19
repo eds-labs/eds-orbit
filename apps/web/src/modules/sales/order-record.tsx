@@ -651,6 +651,7 @@ function OrderLayout({
   const navigation = useStudioNavigation({
     layout,
     locale,
+    viewKey: access.view.key,
     conditionValues: access.conditionValues,
     conditionSources: view.conditionSources,
     canOpen: (node) => studioNodeReachable(node, access),

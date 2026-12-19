@@ -25,6 +25,7 @@ import {
   type StudioAccess,
   type StudioNavigationState,
 } from "./layout-navigation";
+import { studioPlacementTitle } from "../../../../../packages/studio/src/layout-titles.ts";
 import grid from "./layout-grid.module.css";
 
 export { studioNodeReachable, useStudioNavigation } from "./layout-navigation";
@@ -110,6 +111,7 @@ function renderNodes(
       return [];
     let content: ReactNode;
     const appearance = "appearance" in node ? node.appearance : undefined;
+    const title = studioPlacementTitle(options.view.key, node, options.locale ?? "en");
     switch (node.kind) {
       case "field": {
         const field = options.view.fields.find(({ id }) => id === node.fieldId);
@@ -148,10 +150,10 @@ function renderNodes(
         const german = options.locale === "de";
         content = (
           <RecordTabs
-            label={node.title ?? (german ? "Formularregister" : "Form tabs")}
+            label={title ?? (german ? "Formularregister" : "Form tabs")}
             tabs={visible.map((child) => ({
               id: child.id,
-              label: (child.kind === "tab" ? child.title : child.id) ?? "",
+              label: studioPlacementTitle(options.view.key, child, options.locale ?? "en") ?? "",
               icon:
                 child.kind === "tab" ? (
                   <>
@@ -187,7 +189,7 @@ function renderNodes(
         break;
       }
       case "heading":
-        content = <h3 className={grid.heading}>{node.title}</h3>;
+        content = <h3 className={grid.heading}>{title}</h3>;
         break;
       case "divider":
         content = <hr className={grid.divider} />;
@@ -214,7 +216,7 @@ function renderNodes(
               className={grid.group}
               data-border={appearance?.border === false ? "none" : undefined}
             >
-              {node.title && <legend>{node.title}</legend>}
+              {title && <legend>{title}</legend>}
               {nested}
             </fieldset>
           );
@@ -224,7 +226,7 @@ function renderNodes(
               className={grid.section}
               data-border={appearance?.border === false ? "none" : undefined}
             >
-              {node.title && <h3 className={grid.heading}>{node.title}</h3>}
+              {title && <h3 className={grid.heading}>{title}</h3>}
               {nested}
             </section>
           );
@@ -235,14 +237,14 @@ function renderNodes(
               open={appearance?.initiallyCollapsed === false || undefined}
               data-border={appearance?.border === false ? "none" : undefined}
             >
-              <summary>{node.title ?? "Details"}</summary>
+              <summary>{title ?? "Details"}</summary>
               {nested}
             </details>
           );
         else
           content = (
             <>
-              {node.title && <h3 className={grid.heading}>{node.title}</h3>}
+              {title && <h3 className={grid.heading}>{title}</h3>}
               {nested}
             </>
           );
@@ -280,6 +282,7 @@ export function StudioLayoutRuntime({
   const localNavigation = useStudioNavigation({
     layout: options.navigation ? null : layout,
     locale: options.locale ?? "en",
+    viewKey: options.view.key,
     conditionValues: options.conditionValues,
     conditionSources: options.view.conditionSources,
     canOpen: (node) => studioNodeReachable(node, options),

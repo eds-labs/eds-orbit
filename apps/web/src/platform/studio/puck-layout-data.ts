@@ -9,8 +9,11 @@ import {
   type StudioNodeKind,
   type StudioSpan,
   type StudioVisibility,
+  type StudioTitleSource,
   type StudioView,
 } from "../../../../../packages/studio/src/layout";
+import { studioPlacementTitle } from "../../../../../packages/studio/src/layout-titles.ts";
+import type { Locale } from "@/lib/i18n";
 import type { StudioDetail } from "./api";
 
 export const puckRootZone = "root:default-zone";
@@ -85,10 +88,26 @@ export function advancedKind(kind: StudioNodeKind): boolean {
   ].includes(kind);
 }
 
+export type PuckTitle = { text: string; source?: StudioTitleSource };
+
+export function puckDisplayTitle(
+  viewKey: string | undefined,
+  kind: StudioNodeKind,
+  id: string,
+  value: PuckTitle | undefined,
+  locale: Locale,
+) {
+  return studioPlacementTitle(
+    viewKey,
+    { id, kind, title: value?.text, titleSource: value?.source },
+    locale,
+  );
+}
+
 type PuckProps = {
   id: string;
   span: StudioSpan;
-  title?: string;
+  title?: PuckTitle;
   description?: string;
   label?: string;
   helpText?: string;
@@ -129,7 +148,9 @@ export function encodePlacement(node: StudioNode): ComponentData {
     type: puckType(node.kind),
     props: {
       ...placement,
-      ...("title" in node ? { title: node.title ?? "" } : {}),
+      ...("title" in node
+        ? { title: { text: node.title ?? "", source: node.titleSource } }
+        : {}),
       ...("description" in node && node.description
         ? { description: node.description }
         : {}),
@@ -239,12 +260,14 @@ export function fromPuckData(
     return {
       ...placement,
       kind: component.kind,
-      ...(title?.trim() ? { title: title.trim() } : {}),
+      ...(title?.text.trim()
+        ? { title: title.text.trim(), ...(title.source ? { titleSource: title.source } : {}) }
+        : {}),
       ...(structure && description?.trim()
         ? { description: description.trim() }
         : {}),
       ...((component.kind === "heading" || component.kind === "navHeading") &&
-      !title?.trim()
+      !title?.text.trim()
         ? { title: "" }
         : {}),
       ...(component.container ? { children: (items ?? []).map(decode) } : {}),

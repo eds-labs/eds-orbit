@@ -33,6 +33,7 @@ describe("Orbit's Puck adapter", () => {
         kind: "group",
         span: 12,
         title: "Main <details>",
+        titleSource: "custom",
         children: [
           {
             id: "sku",

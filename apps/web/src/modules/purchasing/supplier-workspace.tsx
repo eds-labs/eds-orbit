@@ -776,6 +776,7 @@ function Workspace() {
   const studioNavigation = useStudioNavigation({
     layout: activeStudioLayout,
     locale,
+    viewKey: studioView.key,
     conditionValues: studioConditionValues,
     conditionSources: studioView.conditionSources,
     errorFieldId: errorField ? `purchasing.supplier.${errorField}` : undefined,

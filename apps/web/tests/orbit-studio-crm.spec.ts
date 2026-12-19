@@ -158,7 +158,22 @@ test("published CRM contact trees and tabs share one draft and reveal a preferre
   await page
     .getByLabel("Display name", { exact: true })
     .fill("Studio contact updated");
-  await page.getByRole("tab", { name: "Organization", exact: true }).click();
+
+  const german = page.getByRole("button", { name: "DE", exact: true });
+  const english = page.getByRole("button", { name: "EN", exact: true });
+  await german.click();
+  const germanRail = page.getByRole("navigation", { name: "Layoutbereiche", exact: true });
+  await expect(germanRail.getByText("Kontaktbereiche", { exact: true })).toBeVisible();
+  await expect(germanRail.getByRole("button", { name: "Contact record", exact: true })).toHaveAttribute("aria-current", "location");
+  await expect(germanRail.getByRole("button", { name: "Contact methods", exact: true })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Identifikation", exact: true })).toHaveAttribute("aria-selected", "true");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(germanRail.getByRole("combobox", { name: "Layoutbereiche", exact: true })).toBeVisible();
+  await expect(germanRail.getByRole("option", { name: "Contact record", exact: true })).toHaveCount(1);
+  await page.setViewportSize({ width: 1536, height: 1000 });
+  await page.getByRole("tab", { name: "Organisation", exact: true }).click();
+  await english.click();
+  await expect(page.getByRole("tab", { name: "Organization", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByLabel("Department", { exact: true })).toHaveCount(0);
   await page.getByLabel("Job title", { exact: true }).fill("Support engineer");
   await page

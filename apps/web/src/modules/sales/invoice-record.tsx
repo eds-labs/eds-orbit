@@ -419,6 +419,7 @@ function InvoiceLayout({
   const navigation = useStudioNavigation({
     layout,
     locale,
+    viewKey: access.view.key,
     canOpen: (node) => studioNodeReachable(node, access),
     syncUrl: !quick && !correctionRequested,
   });

@@ -1721,6 +1721,7 @@ export function ArticleDetails({
   }, [articleId, draft.issue, field, full, workspaceLayout, id, loadingFullLayout, masterField, pilotLayout, reachableError, shouldFocus]);
   const studioNavigation = useStudioNavigation({
     layout: extendedStudio ? activeStudioLayout : pilotLayout, locale, active: Boolean(workspaceLayout) || active === "master", conditionValues: values,
+    viewKey: registeredView.key,
     conditionSources: registeredView.conditionSources,
     errorFieldId,
     errorComponentId,
@@ -2144,7 +2145,7 @@ export function ArticleDetails({
 
   if (full) {
     const section = active === "overview" ? "master" : active;
-    const label = fullLayout ? studioNavigation.entry?.title ?? L("Artikeldetails", "Article details") :
+    const label = fullLayout ? studioNavigation.entryTitle ?? L("Artikeldetails", "Article details") :
       section === "master"
         ? L("Grunddaten und Kennungen", "Basic information and identifiers")
         : section === "identifiers"

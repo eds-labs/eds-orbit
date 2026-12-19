@@ -667,6 +667,27 @@ Use the policy to allow or restrict column visibility, order, width, pinning, fi
 
 Keep existing stable IDs. AP04's original project table preference and named views remain under their original keys. An active profile uses the same storage and optimistic revision contract with a distinct table/profile key. If layout context changes, stale writes conflict. Personal forms track their validated basis and use a conservative rebase. Unresolved changes remain saved privately and the effective display uses the current permitted base. Reset returns the current basis. Devices still own the AP05 split preferences.
 
+### How layout titles follow the interface language
+
+Studio resolves delivered navigation, group, tab and heading titles in the
+current interface language. The same lookup serves the record rail, mobile
+selector, editor canvas, outline and preview. Registered components use their
+bilingual registry labels. A language switch leaves the saved layout, draft,
+profile revision and active section or tab IDs intact.
+
+For an older saved layout, Studio recognizes a known delivered title by its
+view, placement ID, compatible node kind and exact German or English caption.
+Other captions are displayed as saved. An old caption identical to the
+delivered caption is treated as standard because older layouts did not record
+the author's intent. Editing a title in Studio now records it as custom, even
+if the entered text matches a delivered title. Newly inserted default headings
+and navigation nodes retain their component title source.
+
+When registering another localized form, include its delivered layout factory
+in the [Studio title catalog](../packages/studio/src/layout-titles.ts).
+Keep stable placement IDs and any legacy title pairs needed for released
+layouts.
+
 ### How to update a published layout
 
 Open the existing layout in Orbit Studio and choose **Update layout**. Review

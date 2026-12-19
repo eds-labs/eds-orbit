@@ -52,6 +52,7 @@ import {
   fromPuckData,
   puckChildAllowed,
   puckChildrenSlot,
+  puckDisplayTitle,
   puckHierarchyValid,
   puckKind,
   puckLayoutType,
@@ -305,6 +306,8 @@ type Placement = {
 
 function collectPlacements(
   nodes: Data["content"],
+  viewKey: string,
+  locale: Locale,
   parents: string[] = [],
 ): Placement[] {
   return nodes.flatMap(({ type, props }, index) => {
@@ -312,7 +315,7 @@ function collectPlacements(
     const placement: Placement = {
       id: props.id,
       type,
-      label: props.title,
+      label: puckDisplayTitle(viewKey, puckKind(type), props.id, props.title, locale),
       childCount: children?.length ?? null,
       depth: parents.length + 1,
       zone: parents.length
@@ -323,7 +326,7 @@ function collectPlacements(
       parents,
     };
     return children
-      ? [placement, ...collectPlacements(children, [...parents, props.id])]
+      ? [placement, ...collectPlacements(children, viewKey, locale, [...parents, props.id])]
       : [placement];
   });
 }
@@ -406,7 +409,7 @@ export function StudioPuckLibrary({
   const [placement, setPlacement] = useState("");
   const [fieldType, setFieldType] = useState("");
   const q = query.trim().toLocaleLowerCase(locale);
-  const placements = collectPlacements(data.content);
+  const placements = collectPlacements(data.content, detail.view.key, locale);
   const used = new Set(placements.map((item) => item.type));
   const layoutType = puckLayoutType(data);
   const limits = studioLayoutBounds(
@@ -689,7 +692,7 @@ export function StudioPuckInspector({
   const selected = useStudioPuck((store) => store.selectedItem);
   const dispatch = useStudioPuck((store) => store.dispatch);
   const config = useStudioPuck((store) => store.config);
-  const placements = collectPlacements(data);
+  const placements = collectPlacements(data, detail.view.key, locale);
   const current = placements.find(({ id }) => id === selected?.props.id);
   if (!selected || !current) {
     return (
@@ -1222,7 +1225,7 @@ export function StudioPuckOutline({
             <option value="">
               {de ? "Komponente auswählen" : "Choose component"}
             </option>
-            {collectPlacements(data.content).map((placement) => (
+            {collectPlacements(data.content, detail.view.key, locale).map((placement) => (
               <option value={placement.id} key={placement.id}>
                 {`${"— ".repeat(placement.depth - 1)}${placement.label || config.components[placement.type]?.label || placement.type}`}
               </option>

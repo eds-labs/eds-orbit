@@ -12767,7 +12767,9 @@
         "packages/studio/src/layout.test.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#cf-018",
         "docs/ORBIT_STUDIO.md#how-to-update-a-published-layout",
-        "apps/web/tests/orbit-studio-layout-updates.spec.ts"
+        "apps/web/tests/orbit-studio-layout-updates.spec.ts",
+        "docs/ORBIT_STUDIO.md#how-layout-titles-follow-the-interface-language",
+        "apps/web/tests/orbit-studio-crm.spec.ts"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -12779,9 +12781,10 @@
         "Further coverage — Extend the layout and permission contracts to user-defined fields and other supported ERP views.",
         "Audit dependencies — CF-001, CF-016, CF-019, UX-006",
         "PR06 — The Inventory pricing form and table use the existing Studio registration, role visibility and profile contracts.",
-        "Studio checks the versioned additive article pricing update through project and profile drafts, retained personal adjustments, and existing publication authority."
+        "Studio checks the versioned additive article pricing update through project and profile drafts, retained personal adjustments, and existing publication authority.",
+        "Studio localizes delivered layout captions on display and preserves custom captions, active placement IDs and existing draft contents during language changes."
       ],
-      "lastReviewedAt": "2026-12-19T11:40:41Z"
+      "lastReviewedAt": "2026-12-19T11:55:28Z"
     },
     {
       "requirementId": "CF-019",
@@ -13051,7 +13054,9 @@
         "docs/plans/ORBIT_STUDIO_03.md#unified-article-navigation-verification",
         "apps/web/tests/pr04-article-pricing.spec.ts",
         "docs/ORBIT_STUDIO.md#how-to-update-a-published-layout",
-        "apps/web/tests/orbit-studio-layout-updates.spec.ts"
+        "apps/web/tests/orbit-studio-layout-updates.spec.ts",
+        "docs/ORBIT_STUDIO.md#how-layout-titles-follow-the-interface-language",
+        "apps/web/tests/orbit-studio-crm.spec.ts"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -13068,9 +13073,10 @@
         "AP08-UX.19 verifies the draft reference in full and Quick, Work-Tabs and published Studio layouts. Technical details remain available through the native actions.",
         "PR06 — The Inventory full and Quick price surfaces share native Sales revisions and the record transition contract.",
         "The full Inventory article uses one Studio section rail. Browser checks cover preserved article drafts, pricing context, deep links, mobile navigation and technical fallback.",
-        "Studio checks the versioned additive article pricing update through project and profile drafts, retained personal adjustments, and existing publication authority."
+        "Studio checks the versioned additive article pricing update through project and profile drafts, retained personal adjustments, and existing publication authority.",
+        "Studio localizes delivered layout captions on display and preserves custom captions, active placement IDs and existing draft contents during language changes."
       ],
-      "lastReviewedAt": "2026-12-19T11:40:41Z"
+      "lastReviewedAt": "2026-12-19T11:55:28Z"
     },
     {
       "requirementId": "UX-007",

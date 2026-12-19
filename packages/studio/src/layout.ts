@@ -132,9 +132,12 @@ export type StudioRegisteredNode = Placement & {
   componentId: string;
   props?: Record<string, StudioPropertyValue>;
 };
+export type StudioTitleSource = "custom" | "component";
+
 export type StudioContainerNode = Placement & {
   kind: StudioContainerKind;
   title?: string;
+  titleSource?: StudioTitleSource;
   description?: string;
   icon?: StudioIcon;
   isDefault?: boolean;
@@ -145,7 +148,7 @@ export type StudioNode =
   | StudioFieldNode
   | StudioRegisteredNode
   | StudioContainerNode
-  | (Placement & { kind: "heading" | "navHeading"; title: string })
+  | (Placement & { kind: "heading" | "navHeading"; title: string; titleSource?: StudioTitleSource })
   | (Placement & { kind: "divider" | "navDivider" })
   | (Placement & { kind: "space"; size?: (typeof sizes)[number] });
 export type StudioNodeKind = StudioNode["kind"];
@@ -329,6 +332,7 @@ const placement = {
   span: z.union(studioSpans.map((span) => z.literal(span))),
 };
 const title = z.string().trim().min(1).max(studioLayoutLimits.label);
+const titleSource = z.enum(["custom", "component"]).optional();
 const help = z.string().trim().max(studioLayoutLimits.helpText);
 const nodeList = z.array(z.unknown()).max(maximumLimits.nodes);
 const fields = {
@@ -356,15 +360,17 @@ const legacyNode = z.discriminatedUnion("kind", [
     ...placement,
     kind: z.enum(legacyContainerKinds),
     title: title.optional(),
+    titleSource,
     children: nodeList,
   }),
-  z.strictObject({ ...placement, kind: z.literal("heading"), title }),
+  z.strictObject({ ...placement, kind: z.literal("heading"), title, titleSource }),
   z.strictObject({ ...placement, kind: z.literal("divider") }),
 ]);
 const ruled = { ...placement, rule: z.unknown().optional() };
 const titled = {
   ...ruled,
   title: title.optional(),
+  titleSource,
   description: help.optional(),
 };
 const shaped = { ...titled, children: nodeList };
@@ -412,7 +418,7 @@ const advancedNode = z.discriminatedUnion("kind", [
     kind: z.enum(["navigation", "navGroup", "tabs", "tabContent"]),
   }),
   z.strictObject({ ...choice, kind: z.enum(["navItem", "tab"]) }),
-  z.strictObject({ ...ruled, kind: z.enum(["heading", "navHeading"]), title }),
+  z.strictObject({ ...ruled, kind: z.enum(["heading", "navHeading"]), title, titleSource }),
   z.strictObject({ ...ruled, kind: z.enum(["divider", "navDivider"]) }),
   z.strictObject({
     ...ruled,

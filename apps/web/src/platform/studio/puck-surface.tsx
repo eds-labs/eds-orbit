@@ -202,6 +202,7 @@ export function StudioPuckEditor({
       "edit",
       {
         definition: detail.definition,
+        viewKey: detail.view.key,
         version,
         layoutType: structure,
       },
@@ -336,8 +337,10 @@ export function StudioPuckPreview({
   sample?: StudioPreviewContext;
 }) {
   const config = useMemo(
-    () => studioPuckConfig(detail.fields, detail.components, locale, mode),
-    [detail.fields, detail.components, locale, mode],
+    () => studioPuckConfig(detail.fields, detail.components, locale, mode, {
+      viewKey: detail.view.key, definition: detail.definition, version: 1, layoutType: null,
+    }),
+    [detail.fields, detail.components, detail.view.key, detail.definition, locale, mode],
   );
   if (layout.schemaVersion === 1)
     return <Render config={config} data={toPuckData(layout)} />;

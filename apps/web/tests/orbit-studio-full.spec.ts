@@ -420,6 +420,13 @@ test("publishes the full designer and keeps native article panels and draft stat
     .frameLocator("iframe")
     .getByTestId("dropzone:root:default-zone");
   await expect(canvas).toBeVisible();
+  const masterCanvas = canvas.locator('[data-puck-component="master"]');
+  await expect(masterCanvas.getByRole("heading", { name: /^Master data/ }).first()).toBeVisible();
+  await page.getByRole("button", { name: "DE", exact: true }).click();
+  await expect(masterCanvas.getByRole("heading", { name: /^Stammdaten/ }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Entwurf speichern", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Save draft", exact: true })).toBeDisabled();
   await screenshot(page, "studio-full-workbench");
 
   const search = library.getByLabel("Find fields and components");
@@ -444,6 +451,14 @@ test("publishes the full designer and keeps native article panels and draft stat
     name: "Layout outline",
     exact: true,
   });
+  await outline.getByLabel("Select outline component").selectOption("master");
+  const titleField = page.getByRole("textbox", { name: "Title", exact: true });
+  await expect(titleField).toHaveValue("Master data");
+  await titleField.fill("Stammdaten");
+  await expect(masterCanvas.getByRole("heading", { name: /^Stammdaten/ }).first()).toBeVisible();
+  await page.getByRole("button", { name: "undo", exact: true }).click();
+  await expect(masterCanvas.getByRole("heading", { name: /^Master data/ }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Outline", exact: true }).click();
   await outline
     .getByLabel("Select outline component")
     .selectOption("field-name");
@@ -536,6 +551,13 @@ test("publishes the full designer and keeps native article panels and draft stat
   await form
     .getByLabel("Name", { exact: true })
     .fill("Studio article changed from two sections");
+  await page.getByRole("button", { name: "DE", exact: true }).click();
+  const germanRail = page.getByRole("navigation", { name: "Layoutbereiche", exact: true });
+  await expect(germanRail.getByRole("button", { name: "Stammdaten", exact: true })).toHaveAttribute("aria-current", "location");
+  await expect(germanRail.getByText("Lager und Logistik", { exact: true })).toBeVisible();
+  await expect(form.getByRole("tab", { name: "Allgemein", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(form.getByLabel("Bezeichnung", { exact: true })).toHaveValue("Studio article changed from two sections");
+  await page.getByRole("button", { name: "EN", exact: true }).click();
   await expect(rail).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Article sections", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^(Open standard sections|Return to article layout)$/ })).toHaveCount(0);

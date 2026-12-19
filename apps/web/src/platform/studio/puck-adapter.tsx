@@ -1,7 +1,14 @@
 "use client";
 
 import { cloneElement, isValidElement } from "react";
-import type { Config, DefaultRootRenderProps, Fields } from "@puckeditor/core";
+import {
+  createUsePuck,
+  type Config,
+  type CustomField,
+  type DefaultRootRenderProps,
+  type Fields,
+} from "@puckeditor/core";
+import { Input } from "@/components/ui/primitives";
 import type { Locale } from "@/lib/i18n";
 import {
   studioFieldVisible,
@@ -12,6 +19,7 @@ import {
   type StudioField,
   type StudioLayout,
   type StudioLayoutType,
+  type StudioNodeKind,
   type StudioMode,
   type StudioSpan,
 } from "../../../../../packages/studio/src/layout";
@@ -20,12 +28,15 @@ import {
   advancedKind,
   puckChildAllowed,
   puckChildrenSlot,
+  puckDisplayTitle,
   puckType,
+  type PuckTitle,
 } from "./puck-layout-data";
 import {
   checkboxField,
   choiceField,
   conditionField,
+  Property,
   textField,
 } from "./puck-properties";
 import { StudioNodeIcon } from "./layout-navigation";
@@ -77,12 +88,43 @@ function visibilityField(field: StudioField, locale: Locale) {
   );
 }
 
+const useTitlePuck = createUsePuck();
+
+function titleField(
+  viewKey: string | undefined,
+  kind: StudioNodeKind,
+  locale: Locale,
+): CustomField<PuckTitle> {
+  const label = locale === "de" ? "Titel" : "Title";
+  return {
+    type: "custom",
+    label,
+    render: function TitleControl({ value, onChange, readOnly }) {
+      const id = useTitlePuck((store) => store.selectedItem?.props.id) ?? "";
+      return (
+        <Property label={label}>
+          {(inputId) => (
+            <Input
+              id={inputId}
+              value={puckDisplayTitle(viewKey, kind, id, value, locale) ?? ""}
+              onChange={(event) => onChange({ text: event.target.value, source: "custom" })}
+              maxLength={studioLayoutLimits.label}
+              readOnly={readOnly}
+            />
+          )}
+        </Property>
+      );
+    },
+  };
+}
+
 export function studioPuckConfig(
   fields: StudioDetail["fields"],
   components: readonly StudioComponentDefinition[],
   locale: Locale,
   mode: StudioMode,
   presentation?: {
+    viewKey?: string;
     definition: StudioDetail["definition"];
     version: StudioLayout["schemaVersion"];
     layoutType: StudioLayoutType | null;
@@ -198,7 +240,13 @@ export function studioPuckConfig(
     )
       continue;
     const label = component.label[locale];
-    const title = textField(de ? "Titel" : "Title", studioLayoutLimits.label);
+    const title = titleField(presentation?.viewKey, component.kind, locale);
+    const displayTitle = (id: string, value: PuckTitle | undefined) =>
+      puckDisplayTitle(presentation?.viewKey, component.kind, id, value, locale)?.trim();
+    const componentTitle = {
+      text: component.label.en,
+      source: "component",
+    } satisfies PuckTitle;
     const span = widthField(locale);
     const type = puckType(component.kind);
     const titledNavigator = [
@@ -270,10 +318,11 @@ export function studioPuckConfig(
         },
         defaultProps: {
           span: component.defaultSpan,
-          title: titledNavigator ? label : "",
+          title: titledNavigator ? componentTitle : { text: "" },
           [puckChildrenSlot]: [],
         },
         render: ({
+          id,
           span,
           title,
           description,
@@ -283,6 +332,7 @@ export function studioPuckConfig(
           items: Slot,
           puck,
         }) => {
+          const renderedTitle = displayTitle(id, title);
           const content = (
             <div className={grid.container}>
               <Slot
@@ -309,8 +359,8 @@ export function studioPuckConfig(
                 className={`${grid.item} ${grid.group}`}
                 data-span={span}
               >
-                {(title?.trim() || puck.isEditing) && (
-                  <legend>{title?.trim() || label}</legend>
+                {(renderedTitle || puck.isEditing) && (
+                  <legend>{renderedTitle || label}</legend>
                 )}
                 {content}
               </fieldset>
@@ -324,12 +374,12 @@ export function studioPuckConfig(
               data-span={span}
               data-studio-canvas-kind={structural ? component.kind : undefined}
             >
-              {(title?.trim() ||
+              {(renderedTitle ||
                 (puck.isEditing &&
                   (structural || component.kind === "section"))) && (
                 <h3 className={grid.heading}>
                   {icon && <StudioNodeIcon name={icon} />}
-                  {title?.trim() || label}
+                  {renderedTitle || label}
                   {isDefault && (
                     <small className={styles.canvasDefault}>
                       {de ? "Standard" : "Default"}
@@ -353,15 +403,15 @@ export function studioPuckConfig(
         label,
         inline: true,
         permissions: { duplicate: false },
-        defaultProps: { title: label, span: component.defaultSpan },
+        defaultProps: { title: componentTitle, span: component.defaultSpan },
         fields: { span, title, ...ruleProperty },
-        render: ({ span, title, puck }) => (
+        render: ({ id, span, title, puck }) => (
           <h3
             className={`${grid.item} ${grid.heading}`}
             data-span={span}
             ref={puck.dragRef}
           >
-            {title}
+            {displayTitle(id, title)}
           </h3>
         ),
       };

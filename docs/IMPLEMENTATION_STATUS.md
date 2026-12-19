@@ -1,3 +1,15 @@
+## Studio layout title localization (local)
+
+Studio renders known standard navigation, group and tab titles in the current
+interface language, including saved layout revisions and profiles. The
+designer keeps title edits as fixed captions and projects default labels for
+the canvas, outline and preview. See [layout title compatibility](ORBIT_STUDIO.md#how-layout-titles-follow-the-interface-language).
+
+Local verification on 2026-12-19 covered 297 Studio unit and integration
+tests and four Chromium scenarios. The browser exercised live language
+changes in the record and editor, mobile navigation, a fixed title edit,
+draft continuity and the existing profile and layout update workflows.
+
 ## Versioned Studio layout updates (local)
 
 Studio can add newly released pricing components to a project or profile

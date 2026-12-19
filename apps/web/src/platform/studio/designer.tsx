@@ -219,7 +219,8 @@ export function StudioDesigner({
   const [personal, setPersonal] = useState(initialPersonal);
   const [editorRegistry, setEditorRegistry] = useState(initial);
   const [layout, setLayout] = useState(() => editorLayout(initial));
-  const [name, setName] = useState(() => editorName(initial, locale));
+  const [nameOverride, setNameOverride] = useState<string | null>(null);
+  const name = nameOverride ?? editorName(detail, locale);
   const [mount, setMount] = useState(0);
   const [preview, setPreview] = useState(false);
   const [previewMode, setPreviewMode] = useState<StudioMode>(
@@ -276,7 +277,7 @@ export function StudioDesigner({
   function applyDetail(updated: StudioDetail, resetEditor: boolean) {
     setDetail(updated);
     setLayout(editorLayout(updated));
-    setName(editorName(updated, locale));
+    setNameOverride(null);
     if (resetEditor) {
       setEditorRegistry(updated);
       setMount((key) => key + 1);
@@ -548,7 +549,7 @@ export function StudioDesigner({
                 id={nameId}
                 value={name}
                 onChange={(event) => {
-                  setName(event.target.value);
+                  setNameOverride(event.target.value);
                   if (!conflict) clearNotice();
                 }}
                 maxLength={120}

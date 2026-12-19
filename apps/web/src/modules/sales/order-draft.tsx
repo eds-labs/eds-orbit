@@ -989,6 +989,7 @@ function OrderDraftEditor({
   const navigation = useStudioNavigation({
     layout,
     locale,
+    viewKey: access.view.key,
     conditionSources: view.conditionSources,
     canOpen: (node) => studioNodeReachable(node, access),
     syncUrl: false,

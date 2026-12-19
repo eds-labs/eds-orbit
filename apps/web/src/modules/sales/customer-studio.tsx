@@ -170,6 +170,7 @@ export function useCustomerStudio({
   const navigation = useStudioNavigation({
     layout,
     locale,
+    viewKey: access.view.key,
     errorFieldId: issue?.fieldId,
     conditionSources: view.conditionSources,
     conditionValues: access.conditionValues,

@@ -166,6 +166,7 @@ export function changeStudioLayoutType(
   // Leave everything else in place until the editor explicitly simplifies it.
   function unadorned(node: StudioContainerNode) {
     return (
+      node.titleSource !== "custom" &&
       !node.rule &&
       !node.icon &&
       !node.appearance &&
