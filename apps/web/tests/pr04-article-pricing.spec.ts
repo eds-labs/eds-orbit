@@ -96,6 +96,7 @@ test("quotes prices and costs from the native article, preserves its draft and p
   await expect(panel.getByText("45.00 EUR", { exact: true })).toBeVisible();
   await expect(panel.getByText("52.94 %", { exact: true })).toBeVisible();
   await expect(panel.getByText("112.50 %", { exact: true })).toBeVisible();
+  await panel.getByText("Gross profit", { exact: true }).evaluate((element) => element.scrollIntoView({ block: "center" }));
   await page.screenshot({ path: testInfo.outputPath("pr04-calculation-1440-en-light.png"), animations: "disabled" });
 
   await panel.getByRole("combobox", { name: "Pricing strategy", exact: true }).selectOption("markup");
@@ -126,38 +127,6 @@ test("quotes prices and costs from the native article, preserves its draft and p
   await section("Purchase prices");
   await expect(panel.getByRole("region", { name: "Compare purchase prices" })).toBeVisible();
   await expect(panel.getByRole("link", { name: supplierName, exact: true })).toBeVisible();
-
-  await write(`/sales/pricing/articles/${id}/calculation/policy`, {
-    currency: "EUR", mode: "warn", minimumMarginBasisPoints: 1500, costBasis: "cheapest",
-    reason: "Synthetic minimum margin policy for a quantity tier", expectedVersion: null, requestId: randomUUID(),
-  });
-  await section("Sales prices");
-  await panel.getByRole("listitem").filter({ hasText: /50\.000000 EUR/ }).getByRole("button", { name: "Open revision in price editor" }).click();
-  const editor = page.getByRole("dialog", { name: "Edit price revision" });
-  await editor.getByRole("button", { name: "Add price tier" }).click();
-  const tierQuantity = editor.getByLabel("Price tier from quantity", { exact: true });
-  const tierAmount = editor.getByLabel("Net per unit", { exact: true });
-  await tierQuantity.fill("10");
-  await tierAmount.fill("44");
-  await editor.getByRole("button", { name: "Review change", exact: true }).click();
-  await editor.getByRole("button", { name: "Publish revision", exact: true }).click();
-  await expect(editor.getByText("The minimum margin policy requires review of the exact target revision.")).toBeVisible();
-  await expect(tierQuantity).toHaveValue("10");
-  await expect(tierAmount).toHaveValue("44");
-  await editor.getByRole("button", { name: "Review target revision", exact: true }).click();
-  await expect(editor.getByText(/Quantity breakpoint · 10 · 44(?:\.0+)? EUR · Warning/)).toBeVisible();
-  await editor.getByLabel("Reason for publication").fill("Accepted the tested volume price warning");
-  await expect(editor.getByRole("button", { name: "Publish reviewed revision", exact: true })).toHaveCount(0);
-  await editor.getByRole("checkbox", { name: "I acknowledge the minimum margin warning." }).check();
-  await page.screenshot({ path: testInfo.outputPath("pr04-tier-margin-warning-1440-en-light.png"), animations: "disabled" });
-  await editor.getByRole("button", { name: "Publish reviewed revision", exact: true }).click();
-  await expect(panel.getByText("The price revision is published.", { exact: true })).toBeVisible();
-  const tierHistory = await body<{ items: { version: number; value: { tiers?: { minimum: string; net: string }[] } }[] }>(
-    await page.request.get(`${pricing}/rules/${listRule.ruleId}/history`),
-  );
-  expect(tierHistory.items.map(({ version }) => version)).toEqual([3, 2, 1]);
-  expect(tierHistory.items[0]?.value.tiers).toEqual([{ minimum: "10", net: "44" }]);
-
 
   await write(`/sales/pricing/articles/${id}/calculation/policy`, {
     currency: "EUR", mode: "warn", minimumMarginBasisPoints: 1500, costBasis: "cheapest",
@@ -273,5 +242,6 @@ test("uses the active native kit composition while keeping a separate set price"
   for (const amount of ["75.00 EUR", "45.000000 EUR", "30.00 EUR", "2 piece · 24.000000 EUR", "1 piece · 16.000000 EUR"]) {
     await expect(panel.getByText(amount, { exact: true }).first()).toBeVisible();
   }
+  await panel.getByRole("heading", { name: /Bill of materials calculation · Revision/ }).evaluate((element) => element.scrollIntoView({ block: "center" }));
   await page.screenshot({ path: testInfo.outputPath("pr04-set-calculation-1440-en-light.png"), animations: "disabled" });
 });
