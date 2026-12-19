@@ -118,6 +118,11 @@
       "integration": "The Sales quote, active revision and native fixed-price editor are scoped to the article. The transition guard protects the independent pricing draft. Review and publish keep their Sales permissions."
     },
     {
+      "id": "inventory.article.pricing-purchase",
+      "mode": "full-detail-only",
+      "integration": "Uses the native purchase-price comparison and source editor with Purchasing authorization."
+    },
+    {
       "id": "inventory.article.pricing-sales",
       "mode": "full-detail-only",
       "integration": "Lists, tiers and variant actions use the existing Sales editors. Rule and list revisions have independent review and publish authorization."

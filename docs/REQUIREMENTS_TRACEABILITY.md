@@ -29,6 +29,7 @@ for executed checks and limits.
 | Requirement | Implementation and evidence |
 | --- | --- |
 | PRE-001–004, PRE-017–018 | The article workspace combines native scoped price and cost projections, VAT context, dated revision history and base-unit amounts. |
+| UX-006, UX-015 | The full article has one Studio section rail. The pricing browser flow verifies shared preview and calculation context. The Studio browser flow covers profile placement, direct links, layout recovery and module-scoped pricing access. |
 | PRE-005–006, MER-015 | Retail reference values, floors and list prices use the native pricing rules and explicit child inheritance, own value or exclusion. |
 | PRE-007–008, PRE-021 | The calculation separates net gross profit, margin, markup and contribution. A proposal with a reviewed native target and price terms can be published by an authorized user. |
 | REL-005 | A set quotes each component from the selected Purchasing basis, using the effective native BOM. Missing components leave total cost unavailable. |

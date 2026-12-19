@@ -80,6 +80,7 @@ type Localize = (de: string, en: string) => string;
 type ArticleTab = "overview" | FullArticleSection;
 
 import Link from "next/link";
+import { withArticleStudioNavigation, articlePricingComponentIds } from "./article-studio-navigation";
 import { ArticleGeneralFields } from "./article-studio-fields";
 import { studioDetailPath } from "@/platform/studio/api";
 import { studioViewHref } from "@/platform/studio/paths";
@@ -89,11 +90,12 @@ import {
 import { fullArticleStandardLayout, fullArticleStudioView } from "../../../../../packages/studio/src/inventory-full.ts";
 import { quickArticleStandardLayout, quickArticleStudioView } from "../../../../../packages/studio/src/inventory-quick.ts";
 import { fullArticleStudioComponentIds as componentIds, type FullArticleStudioComponent } from "../../../../../packages/studio/src/inventory-full-components.ts";
-import { studioFieldVisible, validateStudioLayout, type StudioComplexComponent, type StudioView } from "../../../../../packages/studio/src/layout.ts";
+import { studioFieldVisible, validateStudioLayout, type StudioComplexComponent, type StudioNode, type StudioView } from "../../../../../packages/studio/src/layout.ts";
 import { findStudioComponent, findStudioField, visibleStudioNode } from "@/platform/studio/layout-navigation";
 import { studioNodeReachable, useStudioNavigation } from "@/platform/studio/layout-runtime";
 import {
   ArticlePricing,
+  ArticlePricingWorkspace,
   articlePricingSections,
   isPricingSection,
   visibleArticlePricingSections,
@@ -1511,9 +1513,13 @@ export function ArticleDetails({
       ? fullStudioEnabled ? fullArticleStandardLayout(locale)
         : quickStudioEnabled ? quickArticleStandardLayout(locale) : null
       : null;
-    return validateStudioLayout(registeredView, standardLayout ?? studioLayout.data.layout);
+    const validated = validateStudioLayout(registeredView, standardLayout ?? studioLayout.data.layout);
+    return fullStudioEnabled && validated.ok
+      ? { ...validated, layout: withArticleStudioNavigation(validated.layout, locale) }
+      : validated;
   }, [studioLayout.data, fullStudioEnabled, quickStudioEnabled, locale, registeredView]);
   const activeStudioLayout = validatedLayout?.ok ? validatedLayout.layout : null;
+  const loadingFullLayout = fullStudioEnabled && studioLayout.loading && !activeStudioLayout;
   const showSources = Boolean(purchasing && purchasing.access && moduleUsable(purchasing));
   const purchasingWrite = purchasing?.access === "owner" || purchasing?.access === "editor";
   const canReadPurchase = showSources && purchasingWrite;
@@ -1530,6 +1536,7 @@ export function ArticleDetails({
   const pricingSections = visibleArticlePricingSections(pricingAccess, canReadPurchase);
   const pricingSectionIds = pricingSections.map(({ id }) => id);
   const showPricing = pricingSections.length > 0;
+  const showPricingOverview = pricingSectionIds.includes("pricing-overview");
   const visible = useDocumentVisible();
   const bundle = detail?.master.articleType === "bundle";
   const component = detail?.master.articleType === "stock" || detail?.master.articleType === "packaging";
@@ -1540,6 +1547,7 @@ export function ArticleDetails({
   const [savedId, setSavedId] = useState<string | null>(null);
   const [nativeWorkspace, setNativeWorkspace] = useState<string | null>(null);
   const [visitedStudioArticleId, setVisitedStudioArticleId] = useState<string | null>(null);
+  const [visitedNativeArticleId, setVisitedNativeArticleId] = useState<string | null>(null);
   const [visitedNativeVariantId, setVisitedNativeVariantId] = useState<string | null>(null);
   const [visitedNativePositionsId, setVisitedNativePositionsId] = useState<string | null>(null);
   const [visitedPricingArticle, setVisitedPricingArticle] = useState<string | null>(null);
@@ -1560,11 +1568,12 @@ export function ArticleDetails({
       case componentIds.bundleAvailability: return bundle;
       case componentIds.bundleUsage: return component;
       case componentIds.supplierSources: return showSources;
-      case componentIds.pricingOverview:
-      case componentIds.pricingSales: return pricingAccess?.sales === true;
-      case componentIds.pricingConditions: return pricingAccess?.conditions === true;
-      case componentIds.pricingCalculation: return pricingAccess?.calculation === true;
-      case componentIds.pricingHistory: return pricingAccess?.sales === true || canReadPurchase;
+      case componentIds.pricingOverview: return full ? showPricingOverview : pricingAccess?.sales === true;
+      case componentIds.pricingSales: return pricingSectionIds.includes("pricing-sales");
+      case componentIds.pricingPurchase: return pricingSectionIds.includes("pricing-purchase");
+      case componentIds.pricingConditions: return pricingSectionIds.includes("pricing-conditions");
+      case componentIds.pricingCalculation: return pricingSectionIds.includes("pricing-calculation");
+      case componentIds.pricingHistory: return pricingSectionIds.includes("pricing-history");
       default: return registration.permission === "inventory.read";
     }
   }
@@ -1587,20 +1596,15 @@ export function ArticleDetails({
   ) : undefined;
   const errorFieldId = errorField?.id;
   const errorComponentId = extendedStudio ? studioComponentForIssue(field) : undefined;
-  const targetPath = (layout: typeof activeStudioLayout, componentId: string) => {
-    if (!layout) return null;
-    const path = findStudioComponent(layout.nodes, componentId);
-    if (!path) return null;
-    const target = path.at(-1);
-    return target && studioNodeReachable(target, studioAccess) &&
-      path.every((node) => visibleStudioNode(node, values, registeredView.conditionSources)) ? path : null;
-  };
+  function reachableStudioPath(path: StudioNode[] | null) {
+    const target = path?.at(-1);
+    return Boolean(path && target && studioNodeReachable(target, studioAccess) &&
+      path.every((node) => visibleStudioNode(node, values, registeredView.conditionSources)));
+  }
   const errorPath = activeStudioLayout && (errorFieldId
     ? findStudioField(activeStudioLayout.nodes, errorFieldId)
-    : errorComponentId ? targetPath(activeStudioLayout, errorComponentId) : null);
-  const errorTarget = errorPath?.at(-1);
-  const reachableError = errorPath && errorTarget && studioNodeReachable(errorTarget, studioAccess) &&
-    errorPath.every((node) => visibleStudioNode(node, values, registeredView.conditionSources));
+    : errorComponentId ? findStudioComponent(activeStudioLayout.nodes, errorComponentId) : null);
+  const reachableError = reachableStudioPath(errorPath);
   // Repair a staged value through the original authorized editor when the layout omits its control.
   const requiresNativeRepair = Boolean(activeStudioLayout && (extendedStudio ? field : errorField) && !reachableError);
   useEffect(() => {
@@ -1617,8 +1621,8 @@ export function ArticleDetails({
   const params = useSearchParams();
   const pricingParam = params.get("articleSection");
   const linkedPricing = isPricingSection(pricingParam) && pricingSectionIds.includes(pricingParam) ? pricingParam : null;
-  const [handledPricingLink, setHandledPricingLink] = useState(false);
-  const needsLinkedPricing = Boolean(full && linkedPricing && !handledPricingLink);
+  const hasStudioLink = params.has("studioSection");
+  const handledStudioLink = useRef<string | null>(null);
   const sectionParam = params.get("safetyPane");
   const sectionFromLink =
     sectionParam === "restrictions" || sectionParam === "recalls" || sectionParam === "transport"
@@ -1632,7 +1636,13 @@ export function ArticleDetails({
     sequence: number;
   } | null>(null);
   const localRegulatory = regulatoryNavigation?.articleId === articleId ? regulatoryNavigation : null;
-  const fullLayout = fullStudioEnabled && nativeWorkspace !== articleId && !sectionFromLink && !safetyOrderLineId && !needsLinkedPricing
+  const linkedTab = sectionFromLink || safetyOrderLineId ? "safety" : linkedPricing;
+  const linkedComponent = linkedTab === "safety" ? componentIds.safety
+    : linkedTab ? articlePricingComponentIds[linkedTab] : undefined;
+  const needsLegacyLink = !hasStudioLink && Boolean(linkedComponent);
+  const reachableLink = needsLegacyLink && linkedComponent && activeStudioLayout
+    ? reachableStudioPath(findStudioComponent(activeStudioLayout.nodes, linkedComponent)) : false;
+  const fullLayout = fullStudioEnabled && nativeWorkspace !== articleId && (!needsLegacyLink || reachableLink)
     ? layoutForFields : null;
   const nativeOnlyQuickDraft = quickStudioEnabled && (bundleDraft.dirty || relationDraft.dirty || safetyDraft.dirty || privateDraftControls?.dirty);
   const quickLayout = quickStudioEnabled && nativeWorkspace !== articleId && !sectionFromLink && !safetyOrderLineId && !nativeOnlyQuickDraft
@@ -1658,7 +1668,7 @@ export function ArticleDetails({
         ? "relations"
         : bundleDraft.dirty || bundleDraft.error
           ? "bom"
-          : needsLinkedPricing && linkedPricing ? linkedPricing : full ? "master" : stockOverview ? "positions" : "overview";
+          : full && linkedPricing ? linkedPricing : full ? "master" : stockOverview ? "positions" : "overview";
   useEffect(() => {
     if (!articleId || tab?.articleId === articleId) return;
     if (safetyDraft.dirty || safetyOrderLineId || sectionFromLink) setTab({ articleId, tab: "safety" });
@@ -1689,7 +1699,7 @@ export function ArticleDetails({
       ? full ? "master" : "overview"
       : selectedTab;
   useEffect(() => {
-    if (!articleId || !field || !shouldFocus) return;
+    if (!articleId || !field || !shouldFocus || loadingFullLayout) return;
     setTab({ articleId, tab: tabForField(field, full, masterField) });
     setHandledIssue(draft.issue);
     if ((workspaceLayout || pilotLayout) && reachableError) return;
@@ -1708,16 +1718,28 @@ export function ArticleDetails({
       if (element && !element.matches(":disabled")) element.focus();
       else if (field === "master") document.getElementById(id + "-master")?.focus();
     });
-  }, [articleId, draft.issue, field, full, workspaceLayout, id, masterField, pilotLayout, reachableError, shouldFocus]);
+  }, [articleId, draft.issue, field, full, workspaceLayout, id, loadingFullLayout, masterField, pilotLayout, reachableError, shouldFocus]);
   const studioNavigation = useStudioNavigation({
     layout: extendedStudio ? activeStudioLayout : pilotLayout, locale, active: Boolean(workspaceLayout) || active === "master", conditionValues: values,
     conditionSources: registeredView.conditionSources,
     errorFieldId,
     errorComponentId,
-    onActivate: () => { if (articleId && !fullLayout) setTab({ articleId, tab: "master" }); },
+    onActivate: () => { if (articleId && !extendedStudio) setTab({ articleId, tab: "master" }); },
     canOpen: (node) => studioNodeReachable(node, studioAccess),
     syncUrl: !quickStudioEnabled,
   });
+  useEffect(() => {
+    if (!needsLegacyLink) {
+      handledStudioLink.current = null;
+      return;
+    }
+    if (!full || loadingFullLayout || !linkedComponent || !linkedTab || !articleId) return;
+    const linkKey = [articleId, linkedComponent, sectionFromLink, recallFromLink, safetyOrderLineId].join(":");
+    if (handledStudioLink.current === linkKey) return;
+    handledStudioLink.current = linkKey;
+    if (fullLayout) studioNavigation.activateComponent(linkedComponent);
+    else setTab({ articleId, tab: linkedTab });
+  }, [needsLegacyLink, full, loadingFullLayout, fullLayout, linkedComponent, linkedTab, articleId, sectionFromLink, recallFromLink, safetyOrderLineId, studioNavigation]);
   const quickNavigation = quickStudioEnabled ? {
     ...studioNavigation,
     tabFromLink: studioNavigation.tabFromLink ?? (preferredTab || null),
@@ -1779,12 +1801,14 @@ export function ArticleDetails({
   );
   if (!detail) return feedback;
   const retainNative = Boolean(privateDraftControls);
+  const showNative = !fullLayout && !loadingFullLayout;
+  if (full && showNative && visitedNativeArticleId !== detail.id) setVisitedNativeArticleId(detail.id);
   const keepNativeVariant = retainNative && (active === "variants" || visitedNativeVariantId === articleId);
   if (retainNative && active === "variants" && visitedNativeVariantId !== detail.id) {
     setVisitedNativeVariantId(detail.id);
   }
   const pricingActive = isPricingSection(active) ? active : null;
-  if (pricingActive && visitedPricingArticle !== detail.id) setVisitedPricingArticle(detail.id);
+  if (pricingActive && !workspaceLayout && visitedPricingArticle !== detail.id) setVisitedPricingArticle(detail.id);
   const keepNativePositions = retainNative && !bundle && (active === "positions" || visitedNativePositionsId === articleId);
   if (retainNative && !bundle && active === "positions" && visitedNativePositionsId !== detail.id) {
     setVisitedNativePositionsId(detail.id);
@@ -1793,18 +1817,12 @@ export function ArticleDetails({
   const showMaster = active === "master" || active === "release" || active === "commercial" || active === "internal";
   function goToComponent(componentId: string, nativeTab: ArticleTab) {
     if (!articleId) return;
-    if (workspaceLayout && targetPath(workspaceLayout, componentId)) {
+    if (workspaceLayout && reachableStudioPath(findStudioComponent(workspaceLayout.nodes, componentId))) {
       studioNavigation.activateComponent(componentId);
     } else {
       if (workspaceLayout) setNativeWorkspace(articleId);
       setTab({ articleId, tab: nativeTab });
     }
-    if (full) requestAnimationFrame(() => sectionHeading.current?.focus());
-  }
-  function showPricingWorkspace() {
-    setHandledPricingLink(true);
-    setNativeWorkspace(detail!.id);
-    setTab({ articleId: detail!.id, tab: "pricing-overview" });
     if (full) requestAnimationFrame(() => sectionHeading.current?.focus());
   }
   function openRegulatory(pane: "restrictions" | "recalls", recallId: string | null) {
@@ -1853,7 +1871,7 @@ export function ArticleDetails({
   const pricingPanel = (section: PricingSection): ReactNode => visible && pricingSectionIds.includes(section) ? (
     <ArticlePricing key={detail.id} article={detail} projectId={projectId} locale={locale}
       active={section} capabilities={pricingAccess}
-      purchasing={canReadPurchase && section !== "pricing-overview" ? () => panels.supplierSources(studioId) : undefined} />
+      purchasing={canReadPurchase ? () => panels.supplierSources(studioId) : undefined} />
   ) : null;
   function closeFixedPrice() {
     fixedEditor?.refresh();
@@ -1939,6 +1957,7 @@ export function ArticleDetails({
     ),
     pricingOverview: () => full ? pricingPanel("pricing-overview") : quickSales(),
     pricingSales: () => pricingPanel("pricing-sales"),
+    pricingPurchase: () => pricingPanel("pricing-purchase"),
     pricingConditions: () => pricingPanel("pricing-conditions"),
     pricingCalculation: () => pricingPanel("pricing-calculation"),
     pricingHistory: () => pricingPanel("pricing-history"),
@@ -1958,8 +1977,12 @@ export function ArticleDetails({
         recallId={localRegulatory ? localRegulatory.recallId : recallFromLink} recallWrite={write} onRecallChanged={restrictions.refresh}
         onShowArticleSection={(section) => {
           if (section === "master") {
-            if (fullLayout) studioNavigation.activateError("erp.article.name");
-            else setTab({ articleId: detail.id, tab: "master" });
+            if (fullLayout && reachableStudioPath(findStudioField(fullLayout.nodes, "erp.article.name"))) {
+              studioNavigation.activateError("erp.article.name");
+            } else {
+              if (fullLayout) setNativeWorkspace(detail.id);
+              setTab({ articleId: detail.id, tab: "master" });
+            }
             if (full) requestAnimationFrame(() => sectionHeading.current?.focus());
           } else {
             goToComponent(section === "media" ? componentIds.media : componentIds.documents,
@@ -2110,11 +2133,12 @@ export function ArticleDetails({
   const body = (
     <>
       {studioBody}
-      {fullStudioEnabled && studioLayout.loading && !activeStudioLayout ? (
+      {loadingFullLayout ? (
         <Loading label={L("Artikellayout wird geladen …", "Loading article layout…")} />
       ) : retainNative ? (
-        <Activity mode={fullLayout ? "hidden" : "visible"}>{nativeBody}</Activity>
-      ) : !fullLayout && nativeBody}
+        (showNative || visitedNativeArticleId === detail.id) &&
+        <Activity mode={showNative ? "visible" : "hidden"}>{nativeBody}</Activity>
+      ) : showNative && nativeBody}
     </>
   );
 
@@ -2142,12 +2166,12 @@ export function ArticleDetails({
                         : section === "content"
                       ? L("Beschreibungen und Texte", "Descriptions and text")
                       : tabs.find(({ id }) => id === section)?.label;
-    return (
+    const workspace = (
       <RecordWorkspace
         navigation={
           <>
           {(fullLayout || !fullStudioEnabled) && studioNavigation.rail}
-          {!fullLayout && <ArticleSections
+          {showNative && <ArticleSections
             active={section}
             locale={locale}
             bundle={bundle}
@@ -2155,10 +2179,6 @@ export function ArticleDetails({
             showSources={showSources}
             pricingSections={pricingSectionIds}
             onChange={(next, moveFocus) => {
-              if (needsLinkedPricing) {
-                setHandledPricingLink(true);
-                setNativeWorkspace(detail.id);
-              }
               setTab({ articleId: detail.id, tab: next });
               if (moveFocus)
                 requestAnimationFrame(() => sectionHeading.current?.focus());
@@ -2177,14 +2197,9 @@ export function ArticleDetails({
             <div className={styles.actions}>
               {editLayout}
               {profileControls}
-              {fullLayout && showPricing && <Button type="button" size="sm" variant="outline" onClick={showPricingWorkspace}>{L("Preise & Kalkulation", "Prices & calculation")}</Button>}
-              {fullLayout ? (
-                <Button type="button" variant="outline" size="sm" onClick={() => setNativeWorkspace(detail.id)}>
-                  {L("Standardbereiche öffnen", "Open standard sections")}
-                </Button>
-              ) : activeStudioLayout && !requiresNativeRepair && !sectionFromLink && !safetyOrderLineId && (
+              {!fullLayout && activeStudioLayout && !requiresNativeRepair && (!needsLegacyLink || reachableLink) && (
                 <Button type="button" variant="outline" size="sm" onClick={() => setNativeWorkspace(null)}>
-                  {L("Zum Artikellayout", "Return to article layout")}
+                  {L("Artikellayout wiederherstellen", "Restore article layout")}
                 </Button>
               )}
             </div>
@@ -2207,6 +2222,7 @@ export function ArticleDetails({
         </section>
       </RecordWorkspace>
     );
+    return <ArticlePricingWorkspace key={detail.id} article={detail}>{workspace}</ArticlePricingWorkspace>;
   }
 
   if (quickStudioEnabled) {
@@ -2218,7 +2234,10 @@ export function ArticleDetails({
           {navigation?.action}
           {editLayout}
           {profileControls}
-          {quickLayout && showPricing && <Button type="button" size="sm" variant="outline" onClick={showPricingWorkspace}>{L("Standardpreise öffnen", "Open standard prices")}</Button>}
+          {quickLayout && showPricing && <Button type="button" size="sm" variant="outline" onClick={() => {
+            setNativeWorkspace(detail.id);
+            setTab({ articleId: detail.id, tab: "pricing-overview" });
+          }}>{L("Standardpreise öffnen", "Open standard prices")}</Button>}
           {quickLayout ? (
             <Button type="button" variant="outline" size="sm" onClick={() => setNativeWorkspace(detail.id)}>
               {L("Standardbereiche öffnen", "Open standard sections")}

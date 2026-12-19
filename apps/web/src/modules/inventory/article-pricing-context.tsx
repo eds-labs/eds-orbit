@@ -108,6 +108,13 @@ export function ArticlePricingContext({
   const [draft, setDraft] = useState(value);
   const [tax, setTax] = useState(value.manualTaxBasisPoints === undefined ? "" : String(value.manualTaxBasisPoints / 100));
   const [invalid, setInvalid] = useState(false);
+  const [confirmed, setConfirmed] = useState(value);
+  if (confirmed !== value) {
+    setConfirmed(value);
+    setDraft(value);
+    setTax(value.manualTaxBasisPoints === undefined ? "" : String(value.manualTaxBasisPoints / 100));
+    setInvalid(false);
+  }
   const units = articleSaleUnits(article);
   const changed = JSON.stringify(draft) !== JSON.stringify(value) ||
     parsePricingTax(tax) !== value.manualTaxBasisPoints;

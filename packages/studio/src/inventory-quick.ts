@@ -32,6 +32,7 @@ const componentModes = {
   relations: "full-detail-only",
   supplierSources: "read-only",
   pricingOverview: "native-action",
+  pricingPurchase: "full-detail-only",
   pricingSales: "full-detail-only",
   pricingConditions: "full-detail-only",
   pricingCalculation: "full-detail-only",
@@ -71,7 +72,17 @@ const quickComponents: readonly StudioComplexComponent[] =
           }
         : {};
     return [
-      { ...component, ...presentation, views: [quickArticleStudioViewKey] },
+      {
+        ...component,
+        ...presentation,
+        ...(component.id === componentIds.pricingOverview && {
+          label: { de: "Standard-Verkaufspreis", en: "Standard sales price" },
+          permission: "sales.pricing.read",
+          license: "module:sales",
+          dataNeeds: ["sales.articlePriceQuote"],
+        }),
+        views: [quickArticleStudioViewKey],
+      },
     ];
   });
 

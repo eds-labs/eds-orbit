@@ -79,7 +79,31 @@ function tab(
   };
 }
 
-/** Delivered layout revision 3. Stable node IDs are also used by native deep links. */
+export function articlePricingGroup(locale: "de" | "en"): StudioContainerNode {
+  const label = (de: string, en: string) => (locale === "de" ? de : en);
+  return group("pricing-group", label("Preise und Kalkulation", "Prices and calculation"), [
+    entry("article-price-summary", label("Preisübersicht", "Price overview"), "sales", [
+      component("pricingOverview"),
+    ]),
+    entry("pricing-sales", label("Verkaufspreislisten und Staffeln", "Sales price lists and tiers"), "sales", [
+      component("pricingSales"),
+    ]),
+    entry("pricing-purchase", label("Einkaufspreise", "Purchase prices"), "sales", [
+      component("pricingPurchase"),
+    ]),
+    entry("pricing-conditions", label("Kundenkonditionen", "Customer conditions"), "sales", [
+      component("pricingConditions"),
+    ]),
+    entry("pricing-calculation", label("Kalkulation", "Calculation"), "sales", [
+      component("pricingCalculation"),
+    ]),
+    entry("pricing-history", label("Preishistorie", "Price history"), "sales", [
+      component("pricingHistory"),
+    ]),
+  ]);
+}
+
+/** Delivered layout revision 4. Stable node IDs are also used by native deep links. */
 export function fullArticleStandardLayout(locale: "de" | "en"): StudioLayout {
   const label = (de: string, en: string) => (locale === "de" ? de : en);
   const masterTabs: StudioContainerNode = {
@@ -191,29 +215,13 @@ export function fullArticleStandardLayout(locale: "de" | "en"): StudioLayout {
               ),
             ],
           ),
-          entry("article-price-summary", label("Preisübersicht", "Price overview"), "sales", [
-            component("pricingOverview"),
-          ]),
           entry(
             "sources",
             label("Lieferanten und Beschaffung", "Suppliers and purchasing"),
             "sales",
             [component("supplierSources")],
           ),
-          group("pricing-group", label("Preise und Kalkulation", "Prices and calculation"), [
-            entry("pricing-sales", label("Verkaufspreislisten und Staffeln", "Sales price lists and tiers"), "sales", [
-              component("pricingSales"),
-            ]),
-            entry("pricing-conditions", label("Kundenkonditionen", "Customer conditions"), "sales", [
-              component("pricingConditions"),
-            ]),
-            entry("pricing-calculation", label("Kalkulation", "Calculation"), "sales", [
-              component("pricingCalculation"),
-            ]),
-            entry("pricing-history", label("Preishistorie", "Price history"), "sales", [
-              component("pricingHistory"),
-            ]),
-          ]),
+          articlePricingGroup(locale),
           entry("variants", label("Varianten", "Variants"), "details", [
             component("variants"),
           ]),

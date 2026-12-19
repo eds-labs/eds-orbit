@@ -76,16 +76,11 @@ test("publishes, overrides, restores and excludes a variant group price in the n
   };
   await send(`${pricing}/lists/publish`, list);
   await page.goto(`/p/${projectId}/inventory/articles/${articleId}`);
-  const nativeSection = page
-    .getByRole("navigation", { name: "Article sections", exact: true })
-    .getByRole("button", { name: "Sales prices", exact: true });
-  const studioAction = page.getByRole("button", {
-    name: "Prices & calculation",
-    exact: true,
-  });
-  await expect(nativeSection.or(studioAction).first()).toBeVisible();
-  if (await studioAction.isVisible()) await studioAction.click();
-  await nativeSection.click();
+  const rail = page.getByRole("navigation", { name: /^(Layout|Article) sections$/ });
+  await expect(rail).toBeVisible();
+  const pricingGroup = rail.locator("summary").filter({ hasText: "Prices and calculation" });
+  if (await pricingGroup.isVisible()) await pricingGroup.click();
+  await rail.getByRole("button", { name: /^Sales prices$|^Sales price lists and tiers$/ }).click();
   const panel = page.getByRole("region", {
     name: "Variant pricing",
     exact: true,

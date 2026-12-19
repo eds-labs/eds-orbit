@@ -1,3 +1,16 @@
+## Unified Studio article navigation (local)
+
+The full article uses one Studio rail for Inventory, Purchasing and Sales.
+Pricing destinations share the confirmed article price context. Older profiles
+retain their saved placement and receive missing registered destinations at runtime.
+Legacy pricing and safety links resolve by registered component. Native recovery
+covers disabled or unusable layouts, unreachable direct links and validation.
+See the [Studio runtime contract](ORBIT_STUDIO.md#article-pricing-in-full-and-quick-layouts).
+
+Local verification on 2026-12-19 covered 265 Inventory and Studio tests,
+70 API integration tests and 12 Chromium scenarios, including profiles and
+the expanded catalog. Lint, typecheck, build and ERP catalog validation passed.
+
 ## AP08-UX.19 stable Sales order draft references (local)
 
 Order drafts receive a persistent project and UTC-year reference on the

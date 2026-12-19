@@ -20,11 +20,11 @@ function setup(page: Page) {
   };
 }
 
-async function nativeRail(page: Page) {
-  const open = page.getByRole("button", { name: "Open standard sections", exact: true });
-  const rail = page.getByRole("navigation", { name: "Article sections", exact: true });
-  await expect(rail.or(open).first()).toBeVisible();
-  if (await open.isVisible()) await open.click();
+async function articleRail(page: Page) {
+  const rail = page.getByRole("navigation", { name: /^(Layout|Article) sections$/ });
+  await expect(rail).toBeVisible();
+  const pricingGroup = rail.locator("summary").filter({ hasText: "Prices and calculation" });
+  if (await pricingGroup.isVisible()) await pricingGroup.click();
   return rail;
 }
 
@@ -74,11 +74,11 @@ test("quotes prices and costs from the native article, preserves its draft and p
   } satisfies SalesPriceRuleInput);
 
   await page.goto(article(id));
-  const rail = await nativeRail(page);
-  const section = async (label: string) => rail.getByRole("button", { name: label, exact: true }).click();
-  const panel = page.getByTestId("article-pricing");
+  const rail = await articleRail(page);
+  const section = async (name: string | RegExp) => rail.getByRole("button", { name, exact: true }).click();
+  const panel = page.getByTestId("article-pricing").filter({ visible: true });
   const field = (label: string) => panel.getByLabel(label, { exact: true });
-  await page.getByLabel("Name", { exact: true }).fill("Unsaved article name from another section");
+  await page.getByRole("textbox", { name: "Name", exact: true }).fill("Unsaved article name from another section");
   await section("Price overview");
   await expect(panel.getByText("100.00 EUR", { exact: true }).first()).toBeVisible();
   await expect(panel.getByText("Gross unavailable without tax context")).toBeVisible();
@@ -132,7 +132,7 @@ test("quotes prices and costs from the native article, preserves its draft and p
     currency: "EUR", mode: "warn", minimumMarginBasisPoints: 1500, costBasis: "cheapest",
     reason: "Synthetic minimum margin policy for a quantity tier", expectedVersion: null, requestId: randomUUID(),
   });
-  await section("Sales prices");
+  await section(/^Sales prices$|^Sales price lists and tiers$/);
   await panel.getByRole("listitem").filter({ hasText: /50\.000000 EUR/ }).getByRole("button", { name: "Open revision in price editor" }).click();
   const editor = page.getByRole("dialog", { name: "Edit price revision" });
   await editor.getByRole("button", { name: "Add price tier" }).click();
@@ -159,8 +159,8 @@ test("quotes prices and costs from the native article, preserves its draft and p
   expect(tierHistory.items.map(({ version }) => version)).toEqual([3, 2, 1]);
   expect(tierHistory.items[0]?.value.tiers).toEqual([{ minimum: "10", net: "44" }]);
 
-  await section("General");
-  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Unsaved article name from another section");
+  await section(/^General$|^Master data$/);
+  await expect(page.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("Unsaved article name from another section");
 
   const returned = await body<{ name: string }>(await page.request.get(`${api}/inventory/articles/${id}`));
   expect(returned.name).toBe(name);
@@ -232,9 +232,9 @@ test("uses the active native kit composition while keeping a separate set price"
     value: { kind: "price", net: "75", combinable: false, campaign: false, convert: false },
   } satisfies SalesPriceRuleInput);
   await page.goto(article(set.id));
-  const rail = await nativeRail(page);
+  const rail = await articleRail(page);
   await rail.getByRole("button", { name: "Calculation", exact: true }).click();
-  const panel = page.getByTestId("article-pricing");
+  const panel = page.getByTestId("article-pricing").filter({ visible: true });
   await panel.getByRole("combobox", { name: "Calculation cost basis" }).selectOption("cheapest");
   await panel.getByLabel("Additional set costs net (optional)").fill("5");
   await panel.getByRole("button", { name: "Review calculation" }).click();

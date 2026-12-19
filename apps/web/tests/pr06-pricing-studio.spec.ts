@@ -114,11 +114,13 @@ test("Studio shows authorized prices and Quick edit uses the native price revisi
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
   await expect(page.locator("[data-full-article-studio]")).toBeVisible();
   const rail = page.getByRole("navigation", { name: "Layout sections", exact: true });
+  await expect(page.getByRole("navigation", { name: "Article sections", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^(Open standard sections|Prices & calculation)$/ })).toHaveCount(0);
+  await rail.getByText("Prices and calculation", { exact: true }).click();
   const overview = rail.getByRole("button", { name: "Price overview", exact: true });
   await overview.click();
   const summary = page.getByRole("region", { name: "Price overview", exact: true });
   await expect(summary.getByRole("strong").filter({ hasText: /^120\.00 EUR$/ })).toBeVisible();
-  await rail.locator("summary").filter({ hasText: "Prices and calculation" }).click();
   for (const [label, child] of [
     ["Sales price lists and tiers", "Open central price management"],
     ["Customer conditions", "Customer price preview"],
@@ -129,6 +131,17 @@ test("Studio shows authorized prices and Quick edit uses the native price revisi
     const section = page.getByRole("region", { name: label, exact: true });
     await expect(section.getByText(child, { exact: true }).first()).toBeVisible();
   }
+
+  await page.goto(root + `/inventory/articles/${id}?articleSection=pricing-purchase`);
+  await expect(page.getByRole("region", { name: "Compare purchase prices", exact: true })).toBeVisible();
+  await expect(rail.getByRole("button", { name: "Purchase prices", exact: true })).toHaveAttribute("aria-current", "location");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileSections = rail.getByRole("combobox", { name: "Layout sections", exact: true });
+  await expect(mobileSections).toHaveValue("pricing-purchase");
+  await mobileSections.selectOption("master");
+  await expect(page.getByRole("textbox", { name: "Name", exact: true })).toHaveValue(name);
+  await page.setViewportSize({ width: 1440, height: 900 });
 
   await page.getByRole("link", { name: "Edit layout", exact: true }).click();
   await expect(page).toHaveURL(/\/studio\/inventory\.article\.detail/);

@@ -70,8 +70,16 @@ describe("full article Studio registry", () => {
     });
     expect(get("pricingOverview")).toMatchObject({
       state: "none",
+      permission: "inventory.read",
+      preview: "synthetic",
+    });
+    expect(get("pricingSales")).toMatchObject({
       permission: "sales.pricing.read",
       license: "module:sales",
+    });
+    expect(get("pricingPurchase")).toMatchObject({
+      permission: "purchasing.read",
+      license: "module:purchasing",
       preview: "synthetic",
     });
     expect(get("supplierSources")).toMatchObject({

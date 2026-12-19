@@ -614,7 +614,22 @@ Pass the list, selected record content and accessible labels to `MasterDetailWor
 
 ### Article pricing in full and quick layouts
 
-The full article registry adds native Sales lists and tiers, Customer Conditions, Calculation and Price History to the existing price overview and supplier sources. Standard layouts place these views in the pricing navigation. Published and personal layouts retain their placements. Use the existing standard sections when a profile omits a price editor.
+The full article uses one Studio rail. **Prices and calculation** groups the
+price overview, Sales lists and tiers, purchase prices, customer conditions,
+calculation and price history. Supplier sources remain available to authorized
+Purchasing readers. Each price destination applies the capability of its owning
+module before mounting. Confirmed price context, calculation basis and revision
+refresh are shared across price sections for the open record.
+
+Published and personal layouts keep their stored IDs, rules and placements.
+The runtime supplies unplaced registered components in the same rail. Price
+components join the pricing group and other functions appear under **More
+article sections**. Form and tabs profiles retain their original content as the default
+destination. The runtime additions are independent of saved layout revisions.
+Legacy `articleSection` and safety links resolve to the permitted component and
+its tab in the current layout. The authorized native workspace is the fallback
+when full Studio is disabled, the layout is unusable, or a required link or
+draft correction cannot reach its component.
 
 Quick edit opens the **Prices** tab for authorized Sales or Purchasing data. **Edit fixed price** opens the current article's simple fixed Sales rule with its native version and review operation. Sales pricing writers can review it and approvers can publish it. Scheduled successors, inherited or derived prices, campaigns and tiers use the full price editors. The separate Quick pricing draft participates in the record transition guard and must be published or discarded through its own flow. Purchasing price readers see preferred and accepted costs. Studio permissions, profile placement and synthetic Puck previews do not authorize any pricing requests.
 

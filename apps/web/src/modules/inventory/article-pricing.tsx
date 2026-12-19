@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, useState, type ReactNode } from "react";
+import { Activity, createContext, useContext, useState, type ReactNode } from "react";
 import { Alert, Button, Input } from "@/components/ui/primitives";
 import { PricingCurrencySelect, PricingField as Field } from "@/components/erp/sales-pricing-editors";
 import type { Locale } from "@/lib/i18n";
@@ -47,6 +47,20 @@ export function visibleArticlePricingSections(capabilities: PricingCapabilities 
 
 const noSales: PricingCapabilities = { sales: false, conditions: false, prepare: false, approve: false, calculation: false };
 
+function useArticlePricingState(article: ArticleDetail) {
+  const [context, setContext] = useState(() => defaultPricingContext(article));
+  const [revision, setRevision] = useState(0);
+  const [basis, setBasis] = useState<ArticleCalculationCostBasis>("preferred");
+  return { context, setContext, revision, setRevision, basis, setBasis };
+}
+
+const PricingWorkspaceContext = createContext<ReturnType<typeof useArticlePricingState> | null>(null);
+
+export function ArticlePricingWorkspace({ article, children }: { article: ArticleDetail; children: ReactNode }) {
+  const state = useArticlePricingState(article);
+  return <PricingWorkspaceContext.Provider value={state}>{children}</PricingWorkspaceContext.Provider>;
+}
+
 export function ArticlePricing({
   article, projectId, locale, active, capabilities, purchasing, quick = false,
 }: {
@@ -54,9 +68,9 @@ export function ArticlePricing({
   capabilities: PricingCapabilities | null; purchasing?: () => ReactNode; quick?: boolean;
 }) {
   const L: PricingLocale = (de, en) => locale === "de" ? de : en;
-  const [context, setContext] = useState(() => defaultPricingContext(article));
-  const [revision, setRevision] = useState(0);
-  const [basis, setBasis] = useState<ArticleCalculationCostBasis>("preferred");
+  const workspace = useContext(PricingWorkspaceContext);
+  if (!workspace) throw new Error("Article pricing requires its record workspace");
+  const { context, setContext, revision, setRevision, basis, setBasis } = workspace;
   const [history, setHistory] = useState<"sales" | "conditions" | "purchase">("sales");
   const [visited, setVisited] = useState<PricingSection[]>([]);
   if (!visited.includes(active)) setVisited((current) => [...current, active]);

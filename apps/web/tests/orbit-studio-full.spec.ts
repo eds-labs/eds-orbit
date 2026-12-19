@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
-import { fullArticleStudioViewKey } from "../../../packages/studio/src/inventory-full.ts";
+import { fullArticleStandardLayout, fullArticleStudioViewKey } from "../../../packages/studio/src/inventory-full.ts";
 import { fullArticleStudioComponentIds } from "../../../packages/studio/src/inventory-full-components.ts";
 
 test.skip(
@@ -281,6 +281,100 @@ test("keeps the existing full article workspace available with the feature off",
   );
 });
 
+test("resolves legacy safety links in a customized layout and recovers from an invalid layout", async ({ page }) => {
+  test.skip(process.env.E2E_STUDIO !== "full");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const fixture = await inventoryFixture(page);
+  const { id } = await json<Article>(page, "POST", fixture.inventory + "/articles", {
+    sku: "STUDIO03-LINK-" + Date.now(),
+    name: "Synthetic linked article",
+    baseUnitCode: "piece",
+  });
+
+  const published = fullArticleStandardLayout("en");
+  const navigation = published.nodes[0];
+  if (navigation?.kind !== "navigation") throw new Error("Missing delivered article navigation");
+  const safety = navigation.children.find(({ id }) => id === "safety");
+  if (safety?.kind !== "navItem") throw new Error("Missing delivered safety entry");
+  safety.id = "profile-safety";
+  safety.title = "Safety for this profile";
+
+  let layout: unknown = published;
+  await page.route((url) => url.pathname === fixture.studio + "/active", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), source: "published", layout } });
+  });
+
+  await page.goto(fixture.article(id) + "?safetyPane=restrictions");
+  const rail = page.getByRole("navigation", { name: "Layout sections", exact: true });
+  await expect(rail.getByRole("button", { name: "Safety for this profile", exact: true })).toHaveAttribute("aria-current", "location");
+  await expect(page.getByRole("tab", { name: "Country rules", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("navigation", { name: "Article sections", exact: true })).toHaveCount(0);
+  await rail.getByRole("button", { name: "Master data", exact: true }).press("Enter");
+  await expect(page.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("Synthetic linked article");
+
+  layout = { schemaVersion: 999, nodes: [] };
+  await page.goto(fixture.article(id));
+  await expect(page.getByRole("navigation", { name: "Article sections", exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("Synthetic linked article");
+  await expect(rail).toHaveCount(0);
+});
+
+test("gates article pricing separately from Inventory editing and supplier reads", async ({ page, browser }) => {
+  const roleSeed = resolve(".runtime/business-sidebar-browser.json");
+  test.skip(process.env.E2E_STUDIO !== "full" || !existsSync(roleSeed));
+  const fixture = await inventoryFixture(page);
+  const { id } = await json<Article>(page, "POST", fixture.inventory + "/articles", {
+    sku: "STUDIO03-READ-" + Date.now(),
+    name: "Synthetic restricted pricing article",
+    baseUnitCode: "piece",
+  });
+  const { viewer } = JSON.parse(await readFile(roleSeed, "utf8")) as {
+    viewer: { userId: string; email: string; password: string };
+  };
+  const roles = (purchasing: "viewer" | "editor") =>
+    json(page, "PUT", fixture.projectApi + "/members/" + viewer.userId, {
+      role: "viewer", moduleRoles: { inventory: "editor", sales: "none", purchasing },
+    });
+
+  await roles("viewer");
+  const limited = await browser.newContext({
+    baseURL: new URL(page.url()).origin, viewport: { width: 1440, height: 900 },
+  });
+  try {
+    const operator = await limited.newPage();
+    await signIn(operator, viewer);
+    const reads = { sales: [] as string[], purchase: [] as string[] };
+    operator.on("request", (request) => {
+      const path = new URL(request.url()).pathname;
+      if (path.includes("/sales/pricing/")) reads.sales.push(path);
+      if (/\/(cost-basis|price-comparison)$/.test(path)) reads.purchase.push(path);
+    });
+
+    await operator.goto(fixture.article(id) + "?articleSection=pricing-purchase");
+    const rail = operator.getByRole("navigation", { name: "Layout sections", exact: true });
+    await expect(rail).toBeVisible();
+    await expect(rail.getByText("Prices and calculation", { exact: true })).toHaveCount(0);
+    await rail.getByRole("button", { name: "Suppliers and purchasing", exact: true }).click();
+    await expect(operator.getByRole("region", { name: "Compare purchase prices", exact: true })).toHaveCount(0);
+    expect(reads.purchase).toEqual([]);
+
+    await roles("editor");
+    await operator.goto(fixture.article(id) + "?articleSection=pricing-overview");
+    await expect(rail.getByRole("button", { name: "Price overview", exact: true })).toHaveAttribute("aria-current", "location");
+    await expect(operator.getByRole("region", { name: "Compare purchase prices", exact: true })).toBeVisible();
+    await expect(rail.getByRole("button", { name: "Purchase prices", exact: true })).toBeVisible();
+    await expect(rail.getByRole("button", { name: "Calculation", exact: true })).toHaveCount(0);
+    await expect(rail.getByRole("button", { name: "Sales price lists and tiers", exact: true })).toHaveCount(0);
+    expect(reads.sales).toEqual([]);
+  } finally {
+    await limited.close();
+    await json(page, "PUT", fixture.projectApi + "/members/" + viewer.userId, {
+      role: "viewer", moduleRoles: { inventory: null, purchasing: null },
+    });
+  }
+});
+
 test("publishes the full designer and keeps native article panels and draft state", async ({
   page,
 }) => {
@@ -442,21 +536,9 @@ test("publishes the full designer and keeps native article panels and draft stat
   await form
     .getByLabel("Name", { exact: true })
     .fill("Studio article changed from two sections");
-  await page
-    .getByRole("button", { name: "Open standard sections", exact: true })
-    .click();
-  await expect(
-    page.getByRole("navigation", { name: "Article sections", exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("textbox", { name: "Name", exact: true }),
-  ).toHaveValue("Studio article changed from two sections");
-  await page
-    .getByRole("button", { name: "Return to article layout", exact: true })
-    .click();
-  await expect(form.getByLabel("Name", { exact: true })).toHaveValue(
-    "Studio article changed from two sections",
-  );
+  await expect(rail).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Article sections", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^(Open standard sections|Return to article layout)$/ })).toHaveCount(0);
   const tabStart = performance.now();
   await form
     .getByRole("tab", { name: "Origin and customs", exact: true })

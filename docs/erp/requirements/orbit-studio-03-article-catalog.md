@@ -65,7 +65,16 @@ SKU und Basiseinheit sind in der Vollansicht lesbar. Ihre Eingabe bleibt im nati
 | **Bilder und Produktvideos** `inventory.article.media` | Bilder, Produktvideos, Rollen, Primärbild, Vorschaubild und Reihenfolge, Titel, Alternativtext, Beschreibung, Sprache und dekoratives Bild, Geerbte Medien, Variantenoptionen, Bildpräferenz und Ausschluss, Sichtbarkeit, blockierte Zuordnung, externer Verweis und freigegebene Version. | Bestehende Medienzuordnungen und Dateiaktionen mit separaten Revisionen. Keine Datei oder vertrauliche URL wird Bestandteil der Layoutkonfiguration. |
 | **Dokumente, Versionen und Datenblatt** `inventory.article.documents` | Dokumentart, Zuordnung, Version, Freigabe und Sichtbarkeit, Dokumenttitel, Sprache, Versionsbezeichnung, Ausstellungsdatum, Gültigkeit, Aussteller und Änderungsnotiz, Download, Freigabestatus, Sicherheitsprüfung und geschützte Auslieferung, Quellen, Sprache und Ziel für vorhandenes PDF-Datenblatt. | Abgetrennte Datei- und Versionsoperationen. Datenblatt wird erst durch die vorhandene bewusste Fachaktion erstellt. |
 
-An der Artikelnavigation stehen `Standardbereiche öffnen` und `Zum Artikellayout` zur Verfügung. Benötigt ein bereits geänderter Wert ein ausgeblendetes Bedienelement, leitet der Artikel in den vorhandenen berechtigten Standardbereich. Direkte Einstiege in Länderregeln, Rückrufe oder Transportdaten und der Auftragskontext der Sicherheitsprüfung verwenden die nativen Fachpfade. Beim ersten Besuch wird der jeweilige Studio-Bereich geladen. Bereits besuchte Bereiche behalten ihren lokalen Zustand, solange der Artikel geöffnet bleibt. Inaktive Effekte können beim Wiederanzeigen erneut lesen.
+The article has one Studio section navigation in the full workspace. The
+pricing group includes overview, sales prices, purchase prices, customer
+conditions, calculation and history. Each destination retains its native
+authorization and action boundary. The runtime supplements missing registered
+placements and preserves existing stored profile configurations. Direct links
+to pricing, country rules, recalls, transport and order-line safety open the
+registered destination when reachable. The native editor remains the automatic
+fallback for an unavailable layout or an unreachable required action or
+validation control. Sections load on first visit. Visited panels retain local
+state for the open record. Paused effects may read again when a panel reopens.
 
 Zugriff auf Lieferantenbezugsquellen setzt ein aktives, zugängliches Purchasing voraus. Der Vergleich zieht zusätzlich `purchasing.prices.read` und den Inventory-Lesezugriff heran. Das native Panel zeigt den Vergleich nur im freigegebenen Einkaufskontext und lädt Preisangaben erst nach einer Vergleichsanfrage. Medien, Dokumente, Länderregeln, Rückrufe und Prüfprofile behalten ihre abgestuften Rechte. Der Artikelwechsel oder ein Layoutwechsel ersetzt keine Fachaktion.
 

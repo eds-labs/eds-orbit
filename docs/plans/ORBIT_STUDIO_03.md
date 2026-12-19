@@ -77,14 +77,48 @@ production dependency was needed.
    Studio opens the right panel. Reopen the article and verify a separately
    entered identifier or note kept its value. Inspect existing variants, stock,
    media and documents with the test fixtures.
-5. Use **Open standard sections** to repair fields or execute a protected
-   action in its existing workflow. Exercise restore and the full-flag-off
-   case. Verify that pilot publications still load under the earlier view.
+5. Open Sales and purchase prices, conditions, calculation and history from
+   the same rail. Verify a legacy pricing or safety link after moving its
+   component. Trigger an unreachable validation target to exercise the
+   authorized native recovery editor. Exercise the full-flag-off case and
+   verify that pilot publications still load under the earlier view.
 
 For Studio 04, introduce declarative column registries for approved tables.
 Keep table queries, filters, sorting, page authorization and actions with their
 existing owning module. Use separate versioned column IDs and test authorized
 exports independently from visible table columns.
+
+## Unified article navigation verification
+
+The former header action opened a second, native article navigation even
+though the full Studio registry already contained price components. The same
+mode change was used for pricing deep links. The full view now resolves
+destinations through the active Studio profile and keeps the separate native
+route for technical recovery. Price panels share the record's confirmed
+preview context, calculation basis and revision refresh.
+
+Use the Studio-enabled synthetic browser fixture for
+`orbit-studio-full.spec.ts`, `pr04-article-pricing.spec.ts`,
+`pr04-variant-prices.spec.ts` and `pr06-pricing-studio.spec.ts`. The two
+pricing modules must be enabled and entitled in the fixture project. The
+checks exercise shared pricing context and revisions, the article draft,
+variant pricing, purchase-only access, legacy links, the mobile selector and
+fallback when a resolved layout fails validation. Run the full article test
+with `E2E_STUDIO=off` for the native entry. The runtime compatibility tests in
+`article-studio-navigation.test.tsx` cover localized destinations, existing
+custom placement, node ID collisions and legacy form layouts.
+
+A layout ID or deep-link parameter is presentation input. Inventory access,
+owning-module capabilities, scoped price queries and revision checks remain
+the authority for data and commands. The browser test checks that an
+Inventory editor with Purchasing viewer access can open supplier sources
+while the price group and price requests remain gated.
+
+Set `ORBIT_STUDIO_ARTICLE_FULL=false` to restore the previous native or pilot
+workspace if rollback is needed. The layout histories are independent. If a
+layout containing the new purchase-price component has been published and
+the application build is rolled back, restore a layout revision supported by
+that build before re-enabling the full workspace.
 
 ## Local performance and browser evidence
 
