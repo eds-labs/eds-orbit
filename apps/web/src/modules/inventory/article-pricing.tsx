@@ -69,6 +69,7 @@ type PriceDraftState = { dirty: boolean; saving: boolean };
 
 export type ArticlePriceDraftControls = {
   reset: number;
+  busy?: boolean;
   onState: (state: PriceDraftState) => void;
   onPurchaseState?: (state: PriceDraftState) => void;
 };

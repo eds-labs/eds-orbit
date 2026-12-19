@@ -109,13 +109,13 @@
     },
     {
       "id": "inventory.article.supplier-sources",
-      "mode": "read-only",
-      "integration": "Source reads require purchasing.read and the Purchasing licence. The compact preferred and last accepted costs require purchasing.prices.read. Full comparison, manual cost revision and source preference actions stay in the full workspace."
+      "mode": "native-action",
+      "integration": "Source reads require purchasing.read and the Purchasing licence. Preferred and last accepted costs and source price revisions require purchasing.prices.read. The compact source and purchase price editors retain native permissions, validity, request IDs and expected revisions. Full comparison, manual cost and detailed price list management remain in their native workspaces."
     },
     {
       "id": "inventory.article.pricing-overview",
       "mode": "native-action",
-      "integration": "The Sales quote, active revision and native fixed-price editor are scoped to the article. The transition guard protects the independent pricing draft. Review and publish keep their Sales permissions."
+      "integration": "The scoped Sales quote and native editor create or revise a simple net price on the active standard list. The record transition guard protects the independent pricing draft. Review and publish keep their Sales permissions. Campaigns, tiers and derived prices retain their advanced workspace."
     },
     {
       "id": "inventory.article.pricing-purchase",

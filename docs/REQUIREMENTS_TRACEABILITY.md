@@ -16,6 +16,17 @@ See the [localization and compatibility rules](ORBIT_STUDIO.md#how-layout-titles
 
 See the [layout update workflow](ORBIT_STUDIO.md#how-to-update-a-published-layout).
 
+## ERP PR07 Article pricing workflows and Studio acceptance (local)
+
+| Requirements | Implemented behavior |
+| --- | --- |
+| CF-018, UX-006 | Unified article navigation, versioned updates to existing Studio layouts, and central localization of standard titles across the record runtime and editors. |
+| PRE-004, PRE-009, PRE-017, UX-015 | Quick edit reviews and publishes simple fixed net Sales prices with native authorization and revisions. Advanced and scheduled prices retain their full editors. |
+| BEZ-017, PRE-001, PRE-017 | Quick edit can link or register a supplier and publish an authorized source-price revision with its validity, reason and existing conditions. |
+
+[PR07 browser acceptance](erp/Orbit_ERP_Preismanagement/PR/PR07_ACCEPTANCE.md)
+links the repeatable tests and records the local release boundary.
+
 ## ERP PR06 Pricing across Studio, MCP and Commerce (local)
 
 | Requirement | Local contract |

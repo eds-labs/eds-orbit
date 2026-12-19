@@ -649,7 +649,18 @@ its tab in the current layout. The authorized native workspace is the fallback
 when full Studio is disabled, the layout is unusable, or a required link or
 draft correction cannot reach its component.
 
-Quick edit opens the **Prices** tab for authorized Sales or Purchasing data. **Edit fixed price** opens the current article's simple fixed Sales rule with its native version and review operation. Sales pricing writers can review it and approvers can publish it. Scheduled successors, inherited or derived prices, campaigns and tiers use the full price editors. The separate Quick pricing draft participates in the record transition guard and must be published or discarded through its own flow. Purchasing price readers see preferred and accepted costs. Studio permissions, profile placement and synthetic Puck previews do not authorize any pricing requests.
+The Quick **Prices** tab shows the current Sales quote and lets authorized
+Sales users enter or revise the simple net price on the active standard list.
+Review and publication use the native Sales actions and separate permissions.
+Scheduled successors, inherited or derived prices, campaigns and tiers remain
+available in the full workspace. Purchasing price readers see preferred and
+accepted costs. Purchasing writers can link or register a supplier, enter its
+supplier item number and create or revise a source price without leaving
+Quick edit. The record transition guard covers the independent Sales and
+Purchasing drafts. Both publish through their owning price service.
+Existing Quick layout component IDs still apply. The native price tab is
+available if the layout omits a price component or Quick Studio is disabled.
+[PR07 browser acceptance](erp/Orbit_ERP_Preismanagement/PR/PR07_ACCEPTANCE.md).
 
 ### How to place a Studio table in a quick view
 

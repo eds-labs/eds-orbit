@@ -74,10 +74,10 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-async function render(approve = true) {
+async function render(approve = true, revision = 0) {
   await act(() => root.render(
     <ArticleDirectSalesPrices {...{ article, projectId, onChanged, onDraftStateChange, onTaxConfirmed }}
-      locale="en" revision={0}
+      locale="en" revision={revision}
       context={{ on: "2045-01-01", currency: "EUR", quantity: "100", unit: "box", partnerId: ruleId }}
       capabilities={{ sales: true, prepare: true, approve, conditions: true, calculation: true }} />,
   ));
@@ -168,6 +168,24 @@ describe("direct article sales price editing", () => {
     expect(field("Standard selling price (net)").value).toBe("60");
     expect(field("Standard selling price (net)").readOnly).toBe(true);
     expect(form("Standard selling price").textContent).toContain("A revision is scheduled");
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it("keeps a draft discardable when its price list is retired", async () => {
+    await render();
+    await change("Standard selling price (net)", "72");
+    await change("Additional list price (net)", "29");
+    api.mockResolvedValue(page([]));
+    await render(true, 1);
+    expect(field("Standard selling price (net)").value).toBe("72");
+    expect(field("Additional list price (net)").value).toBe("29");
+    expect(button("Review change", form("Standard selling price"))?.disabled).toBe(true);
+    expect(button("Review change", form("Additional selling price"))?.disabled).toBe(true);
+    await act(() => button("Discard change", form("Standard selling price"))!.click());
+    await act(() => button("Discard change", form("Additional selling price"))!.click());
+    expect(onDraftStateChange).toHaveBeenLastCalledWith({ dirty: false, saving: false });
+    expect(form("Standard selling price")).toBeNull();
+    expect(form("Additional selling price")).toBeNull();
     expect(post).not.toHaveBeenCalled();
   });
 

@@ -142,6 +142,16 @@ export function findStudioTab(nodes: readonly StudioNode[], tabId: string) {
   );
 }
 
+export function findStudioDisclosure(
+  nodes: readonly StudioNode[],
+  disclosureId: string,
+) {
+  return findStudioPath(
+    nodes,
+    (node) => node.kind === "collapse" && node.id === disclosureId,
+  );
+}
+
 export function studioTabsOnPath(path: readonly StudioNode[] | null) {
   const tabs: Record<string, string> = {};
   for (const [index, node] of path?.entries() ?? []) {
@@ -351,6 +361,7 @@ export type StudioNavigationState = {
   activateComponent: (componentId: string) => void;
   rail: ReactNode;
   tabFromLink: string | null;
+  disclosureFromLink: string | null;
   setLinkedTab: (id: string) => void;
 };
 
@@ -386,7 +397,8 @@ export function useStudioNavigation({
   const [request, setRequest] = useState<{
     entry: string | null;
     tab: string | null;
-  }>({ entry: null, tab: null });
+    disclosure: string | null;
+  }>({ entry: null, tab: null, disclosure: null });
   const entries = useMemo(
     () => collectEntries(nodes, values, canOpen, conditionSources),
     [nodes, values, canOpen, conditionSources],
@@ -412,6 +424,7 @@ export function useStudioNavigation({
       setRequest({
         entry: query.get("studioSection"),
         tab: query.get("studioTab"),
+        disclosure: query.get("studioDisclosure"),
       });
     }
     read();
@@ -420,14 +433,20 @@ export function useStudioNavigation({
   }, [syncUrl, fallbackKnown]);
 
   const update = useCallback(
-    (nextEntry: string | null, nextTab: string | null) => {
-      setRequest({ entry: nextEntry, tab: nextTab });
+    (
+      nextEntry: string | null,
+      nextTab: string | null,
+      disclosure: string | null = null,
+    ) => {
+      setRequest({ entry: nextEntry, tab: nextTab, disclosure });
       if (!syncUrl) return;
       const url = new URL(window.location.href);
       if (nextEntry) url.searchParams.set("studioSection", nextEntry);
       else url.searchParams.delete("studioSection");
       if (nextTab) url.searchParams.set("studioTab", nextTab);
       else url.searchParams.delete("studioTab");
+      if (disclosure) url.searchParams.set("studioDisclosure", disclosure);
+      else url.searchParams.delete("studioDisclosure");
       window.history.replaceState(window.history.state, "", url);
     },
     [syncUrl],
@@ -438,16 +457,15 @@ export function useStudioNavigation({
       if (!path) return;
       const entryId = path.findLast((node) => node.kind === "navItem")?.id;
       const tabId = path.findLast((node) => node.kind === "tab")?.id;
+      const disclosureId = path.findLast((node) => node.kind === "collapse")?.id;
       if (entryId && !entries.some(({ id }) => id === entryId)) return;
-      if (entryId || tabId) {
-        const currentEntry = request.entry;
-        const currentTab = request.tab;
-        if (
-          currentEntry !== (entryId ?? null) ||
-          currentTab !== (tabId ?? null)
-        )
-          update(entryId ?? null, tabId ?? null);
-      }
+      if (
+        (entryId || tabId || disclosureId) &&
+        (request.entry !== (entryId ?? null) ||
+          request.tab !== (tabId ?? null) ||
+          request.disclosure !== (disclosureId ?? null))
+      )
+        update(entryId ?? null, tabId ?? null, disclosureId ?? null);
     },
     [entries, request, update],
   );
@@ -508,6 +526,7 @@ export function useStudioNavigation({
       activatePath(findStudioComponent(nodes, componentId)),
     rail,
     tabFromLink: request.tab,
+    disclosureFromLink: request.disclosure,
     setLinkedTab: (id) => update(selection, id),
   };
 }

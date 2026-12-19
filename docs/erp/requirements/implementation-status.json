@@ -1032,6 +1032,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR07_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR04_ARTICLE_PRICE_ENTRY.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR04_ACCEPTANCE.md",
@@ -1047,9 +1048,10 @@
         "PR02 local acceptance — Purchasing resolves the explicitly preferred eligible native quote separately from the cheapest comparable quote. A manually confirmed calculation cost retains its unit, currency, actor, reason and revision independently of the catalog price.",
         "PR04 projects the current preferred and cheapest native Purchasing sources at the selected context through the article workspace.",
         "PR06 — The authorized Article table projects the effective preferred purchase price from the native source.",
-        "The article price overview displays the authorized current native cost basis alongside gross profit and margin."
+        "The article price overview displays the authorized current native cost basis alongside gross profit and margin.",
+        "PR07 keeps the authorized preferred source cost visible in the Quick price tab and refreshes it after native price or source changes."
       ],
-      "lastReviewedAt": "2026-12-19T09:56:34Z"
+      "lastReviewedAt": "2026-12-19T12:40:28Z"
     },
     {
       "requirementId": "PRE-002",
@@ -1112,6 +1114,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR07_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR04_ARTICLE_PRICE_ENTRY.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR04_ACCEPTANCE.md",
@@ -1123,9 +1126,10 @@
         "Audit dependencies — KUN-030, PRE-023",
         "PR04 calculates article net and gross via the Sales quote. Gross uses an explicit authorized preview tax rate and remains unavailable without it.",
         "PR06 — Studio and Quick read the native price service. Table gross uses an authorized explicit tax basis, and missing tax leaves gross unknown.",
-        "Direct article Sales entry accepts net or gross with an explicit tax basis and publishes the canonical net amount by native revision."
+        "Direct article Sales entry accepts net or gross with an explicit tax basis and publishes the canonical net amount by native revision.",
+        "PR07 Quick supports direct standard net price entry and revision within the authorized article list workspace."
       ],
-      "lastReviewedAt": "2026-12-19T09:56:34Z"
+      "lastReviewedAt": "2026-12-19T12:40:28Z"
     },
     {
       "requirementId": "PRE-005",
@@ -1434,6 +1438,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR07_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR04_ARTICLE_PRICE_ENTRY.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR05_ACCEPTANCE.md",
@@ -1455,9 +1460,10 @@
         "PR04 shows article price revision history and Purchasing source history under their separate permissions and keeps date-effective status and actor provenance.",
         "PR05 separates the retained native price history from approved batch receipts and their actor, reason and progress. Completed rows retain their native revision references.",
         "PR06 — Studio and MCP expose scoped history. A reviewed offer and a supplier issue retain their native effective prices after publication of later revisions.",
-        "Direct price entry preserves native Sales and Purchasing revisions and exposes advanced history separately."
+        "Direct price entry preserves native Sales and Purchasing revisions and exposes advanced history separately.",
+        "PR07 Quick publishes through native Sales and supplier price revision actions. Browser coverage verifies prior versions and stale-draft handling."
       ],
-      "lastReviewedAt": "2026-12-19T09:56:34Z"
+      "lastReviewedAt": "2026-12-19T12:40:28Z"
     },
     {
       "requirementId": "PRE-018",
@@ -1994,6 +2000,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR07_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR04_ARTICLE_PRICE_ENTRY.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR05_ACCEPTANCE.md",
         "apps/api/tests/purchasing-price-lists.integration.test.ts",
@@ -2013,9 +2020,10 @@
         "AP02.5 pricing follow-up — Immutable price history stores the base net, dates, each tier and quantity limits. The browser reopens the exact revision and issued order snapshots retain their applied price.",
         "PR02 local acceptance — Native historical purchase revisions and price list editions stay readable under cost access. Added publication identity and reasons leave old revisions intact.",
         "PR05 filters scoped Purchasing source history before pagination and keeps its native edition and publication references.",
-        "The article can link suppliers and create or update a supplier-specific purchase price through the native source revision action, with a reason and concurrency checks."
+        "The article can link suppliers and create or update a supplier-specific purchase price through the native source revision action, with a reason and concurrency checks.",
+        "PR07 adds the versioned supplier price editor and authorized source linking to the Article Quick price tab."
       ],
-      "lastReviewedAt": "2026-12-19T08:40:44Z"
+      "lastReviewedAt": "2026-12-19T12:40:28Z"
     },
     {
       "requirementId": "BEZ-018",
@@ -12772,6 +12780,7 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR07_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/plans/ORBIT_STUDIO_05.md",
         "apps/web/tests/orbit-studio-quick.spec.ts",
@@ -12798,9 +12807,10 @@
         "Audit dependencies — CF-001, CF-016, CF-019, UX-006",
         "PR06 — The Inventory pricing form and table use the existing Studio registration, role visibility and profile contracts.",
         "Studio checks the versioned additive article pricing update through project and profile drafts, retained personal adjustments, and existing publication authority.",
-        "Studio localizes delivered layout captions on display and preserves custom captions, active placement IDs and existing draft contents during language changes."
+        "Studio localizes delivered layout captions on display and preserves custom captions, active placement IDs and existing draft contents during language changes.",
+        "PR07 verifies versioned Studio layout additions across project, organization template, role and user profiles and central translation of standard titles."
       ],
-      "lastReviewedAt": "2026-12-19T11:55:28Z"
+      "lastReviewedAt": "2026-12-19T12:40:28Z"
     },
     {
       "requirementId": "CF-019",
@@ -13056,6 +13066,7 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR07_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/erp/requirements/navigation-dashboard-favorites.md#single-erp-sidebar-2026-12-18",
         "docs/plans/ORBIT_STUDIO_05.md",
@@ -13090,9 +13101,10 @@
         "PR06 — The Inventory full and Quick price surfaces share native Sales revisions and the record transition contract.",
         "The full Inventory article uses one Studio section rail. Browser checks cover preserved article drafts, pricing context, deep links, mobile navigation and technical fallback.",
         "Studio checks the versioned additive article pricing update through project and profile drafts, retained personal adjustments, and existing publication authority.",
-        "Studio localizes delivered layout captions on display and preserves custom captions, active placement IDs and existing draft contents during language changes."
+        "Studio localizes delivered layout captions on display and preserves custom captions, active placement IDs and existing draft contents during language changes.",
+        "PR07 integrates native price and supplier actions directly in the Article Quick price tab and tests layout, draft and responsive continuity."
       ],
-      "lastReviewedAt": "2026-12-19T11:55:28Z"
+      "lastReviewedAt": "2026-12-19T12:40:28Z"
     },
     {
       "requirementId": "UX-007",
@@ -13294,6 +13306,7 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR07_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR05_ACCEPTANCE.md",
         "apps/web/tests/pr05-sales-pricing.spec.ts",
@@ -13324,9 +13337,10 @@
         "PR05 checks separate pricing prepare, approval and publish actions, tenant-scoped data and restricted cost proposals. The ERP-wide permissions requirement remains partial.",
         "PR06 — PR06 verifies pricing rights in Studio, API and OAuth tools. Scope, module and license protection apply before restricted data is loaded.",
         "The scoped browser check exercises supplier reads without pricing access and purchase-only pricing without Sales access in the unified Studio rail.",
-        "Studio checks the versioned additive article pricing update through project and profile drafts, retained personal adjustments, and existing publication authority."
+        "Studio checks the versioned additive article pricing update through project and profile drafts, retained personal adjustments, and existing publication authority.",
+        "PR07 browser tests confirm module-scoped read, review, approval and write capabilities in Full and Quick pricing."
       ],
-      "lastReviewedAt": "2026-12-19T11:40:41Z"
+      "lastReviewedAt": "2026-12-19T12:40:28Z"
     },
     {
       "requirementId": "UX-016",

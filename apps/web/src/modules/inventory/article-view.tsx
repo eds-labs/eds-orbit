@@ -239,7 +239,11 @@ function ArticlePage({
             locale={locale}
             onChanged={detail.refresh}
             onStudioVariantState={setVariantDraft}
-            pricingDraftControls={{ reset: privateReset, onState: setSalesPriceDraft, onPurchaseState: setPurchasePriceDraft }}
+            pricingDraftControls={{
+              reset: privateReset,
+              busy: Boolean(salesPriceDraft?.dirty || salesPriceDraft?.saving || purchasePriceDraft?.dirty || purchasePriceDraft?.saving),
+              onState: setSalesPriceDraft, onPurchaseState: setPurchasePriceDraft,
+            }}
             privateDraftControls={quickEnabled ? {
               reset: privateReset,
               dirty: privateDirty || privateSaving,

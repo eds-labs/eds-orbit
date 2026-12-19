@@ -70,31 +70,30 @@ test("Studio shows authorized prices and Quick edit uses the native price revisi
   await expect(quick.getByText("100.00 EUR", { exact: true })).toBeVisible();
   await expect(quick.getByRole("heading", { name: "Preferred purchase price", exact: true })).toBeVisible();
   await expect(quick.getByText(/^40\.000000 EUR \/ piece/)).toBeVisible();
-  const edit = quick.getByRole("button", { name: "Edit fixed price", exact: true });
-  const editor = page.getByRole("dialog", { name: "Edit fixed price", exact: true });
-  const net = editor.getByLabel("Net unit price", { exact: true });
-  await edit.click();
+  const editor = quick.getByRole("form", { name: "Standard selling price", exact: true });
+  const net = editor.getByLabel("Standard selling price (net)", { exact: true });
+  await expect(net).toBeEditable();
   await expect(editor.getByRole("button", { name: "Add price tier" })).toHaveCount(0);
   await net.fill("120");
-  await editor.getByRole("link", { name: "Open full price editing", exact: true }).click();
+  await quick.getByRole("link", { name: "Open price lists and tiers", exact: true }).click();
   const transition = page.getByRole("dialog", { name: "Unsaved changes", exact: true });
   await expect(transition.getByRole("button", { name: "Save and continue", exact: true })).toBeDisabled();
   await transition.getByRole("button", { name: "Keep editing", exact: true }).click();
   await expect(net).toHaveValue("120");
 
   await editor.getByRole("button", { name: "Review change", exact: true }).click();
-  await expect(editor.getByText(/Reviewed revision 2/)).toBeVisible();
+  await expect(editor.getByText("Price revision reviewed.", { exact: true })).toBeVisible();
   await write(base + "/rules/publish", {
     ...initial, requestId: randomUUID(), expectedVersion: 1, value: { ...initial.value, net: "110" },
   });
-  await editor.getByRole("button", { name: "Publish revision", exact: true }).click();
-  await expect(editor.getByText("The fixed price changed. Close this dialog and review the current revision.")).toBeVisible();
-  await editor.getByRole("button", { name: "Close", exact: true }).click();
+  await editor.getByRole("button", { name: "Publish price revision", exact: true }).click();
+  await expect(editor.getByText("The price changed while you were editing.", { exact: true })).toBeVisible();
+  await editor.getByRole("button", { name: "Discard change", exact: true }).click();
   await expect(quick.getByText("110.00 EUR", { exact: true })).toBeVisible();
-  await edit.click();
+  await expect(net).toBeEditable();
   await net.fill("120");
   await editor.getByRole("button", { name: "Review change", exact: true }).click();
-  await editor.getByRole("button", { name: "Publish revision", exact: true }).click();
+  await editor.getByRole("button", { name: "Publish price revision", exact: true }).click();
   await expect(quick.getByText("120.00 EUR", { exact: true })).toBeVisible();
   await expect(quick.getByText("Price revision 3", { exact: true })).toBeVisible();
 

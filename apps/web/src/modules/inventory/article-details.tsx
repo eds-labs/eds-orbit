@@ -102,12 +102,10 @@ import {
   type PricingSection,
   type ArticlePriceDraftControls,
 } from "./article-pricing";
-import { PriceRuleEditor } from "@/components/erp/sales-pricing-editors";
 import { ArticlePriceQuick, ArticlePurchaseQuick } from "./article-pricing-quick";
-import type { SalesPriceRuleRevision } from "../../../../../packages/schemas/src/sales-pricing";
 import { pricePath, type PricingCapabilities } from "./article-pricing-context";
 import { ArticleStockOverview } from "./article-stock-overview";
-import { articleHref } from "./article-navigation";
+import { articleHref, rememberArticleVisit } from "./article-navigation";
 import { ArticleClassificationFields } from "./classification-fields";
 import { ArticleAttributes } from "./article-attributes";
 import { ArticleStudioMediaResources, MediaPanel } from "./media-panel";
@@ -1522,15 +1520,6 @@ export function ArticleDetails({
   const purchasingWrite = purchasing?.access === "owner" || purchasing?.access === "editor";
   const canReadPurchase = showSources && purchasingWrite;
   const pricingAccess = priceAccess.fresh;
-  const [fixedPrice, setFixedPrice] = useState<{
-    articleId: string;
-    reset: number | undefined;
-    rule: SalesPriceRuleRevision;
-    refresh: () => void;
-  }>();
-  const editFixed = !full && pricingAccess?.prepare && detail?.master.lifecycle !== "archived";
-  const fixedEditor = editFixed && fixedPrice?.articleId === articleId && fixedPrice?.reset === pricingDraftControls?.reset
-    ? fixedPrice : undefined;
   const pricingSections = visibleArticlePricingSections(pricingAccess, canReadPurchase);
   const pricingSectionIds = pricingSections.map(({ id }) => id);
   const showPricing = pricingSections.length > 0;
@@ -1859,14 +1848,24 @@ export function ArticleDetails({
   const stockNotice = stockRestriction && write && (
     <Alert kind="info">{articleMasterMessage(stockRestriction, locale)}</Alert>
   );
-  const quickSales = () => pricingAccess?.sales && visible ? (
-    <ArticlePriceQuick key={detail.id} projectId={projectId} articleId={detail.id} locale={locale}
-      canPrepare={Boolean(editFixed)} purchaseUnavailable={Boolean(purchasing && purchasing.access !== "none" && !moduleUsable(purchasing))}
-      onEdit={(rule, refresh) => setFixedPrice({ articleId: detail.id, reset: pricingDraftControls?.reset, rule, refresh })} />
-  ) : null;
-  const quickPurchase = () => canReadPurchase && visible ? (
-    <ArticlePurchaseQuick key={detail.id} projectId={projectId} articleId={detail.id} locale={locale} />
-  ) : null;
+  const quickPriceKey = `${detail.id}:${pricingDraftControls?.reset ?? 0}`;
+  const rememberQuickArticle = () => rememberArticleVisit(scopeKey, detail.id);
+  const priceDraftBusy = pricingDraftControls?.busy === true;
+  function showPricePanel(render: () => ReactNode) {
+    if (!visible && !priceDraftBusy) return null;
+    return <Activity mode={visible ? "visible" : "hidden"}>{render()}</Activity>;
+  }
+  const quickSales = () => pricingAccess?.sales ? showPricePanel(() => (
+    <ArticlePriceQuick key={`sales:${quickPriceKey}`} projectId={projectId} article={detail} locale={locale}
+      capabilities={pricingAccess} draftControls={pricingDraftControls} onChanged={onChanged} onNavigateToDetails={rememberQuickArticle}
+      purchaseUnavailable={Boolean(purchasing && purchasing.access !== "none" && !moduleUsable(purchasing))} />
+  )) : null;
+  const quickPurchase = () => showSources ? showPricePanel(() => (
+    <ArticlePurchaseQuick key={`purchase:${quickPriceKey}`} projectId={projectId} article={detail} locale={locale}
+      canReadPrices={canReadPurchase} onChanged={onChanged} onNavigateToDetails={rememberQuickArticle}
+      canWrite={purchasingWrite && detail.master.lifecycle !== "archived" && !detail.master.eligibility.purchase}
+      onDraftStateChange={pricingDraftControls?.onPurchaseState} />
+  )) : null;
   const pricingArticle = detail;
   function renderPricing(section: PricingSection, controlId: string): ReactNode {
     return (
@@ -1877,20 +1876,8 @@ export function ArticleDetails({
           panels.supplierSources(controlId, false, { compact, onPricingChanged }) : undefined} />
     );
   }
-  const pricingPanel = (section: PricingSection): ReactNode => visible && pricingSectionIds.includes(section)
-    ? renderPricing(section, studioId) : null;
-  function closeFixedPrice() {
-    fixedEditor?.refresh();
-    setFixedPrice(undefined);
-    pricingDraftControls?.onState({ dirty: false, saving: false });
-  }
-  const quickPriceDialog = fixedEditor && (
-    <PriceRuleEditor key={fixedEditor.rule.id} endpoint={`${pricePath(projectId)}/rules`} conditions={false} fixedOnly
-      list={null} selected={fixedEditor.rule} owner={pricingAccess?.approve === true} L={L}
-      onDraftStateChange={pricingDraftControls?.onState} onClose={closeFixedPrice} onPublish={closeFixedPrice}
-      fullEditorLink={<Link href={`${articleHref(projectId, detail.id)}?articleSection=pricing-sales`}
-        onNavigate={quickWorkspace?.rememberArticle}>{L("Vollständige Preisbearbeitung öffnen", "Open full price editing")}</Link>} />
-  );
+  const pricingPanel = (section: PricingSection): ReactNode => pricingSectionIds.includes(section)
+    ? showPricePanel(() => renderPricing(section, studioId)) : null;
   const panels = {
     overview: () => <Overview article={detail} location={location} locale={locale} L={L} showStock={!fullLayout} />,
     stockOverview: () => <ArticleStockOverview article={detail} location={location} locale={locale} />,
@@ -1970,9 +1957,9 @@ export function ArticleDetails({
     supplierSources: (controlId = id, readOnly = false, priceOptions?: {
       compact: boolean;
       onPricingChanged: () => void;
-    }) => quickReadOnlyComponent(controlId) && canReadPurchase
+    }) => quickReadOnlyComponent(controlId)
       ? quickPurchase()
-      : visible ? (
+      : (visible || (priceOptions?.compact && priceDraftBusy)) ? (
       <ArticleSources key={priceOptions?.compact ? `${detail.id}:${pricingDraftControls?.reset ?? 0}` : detail.id}
         articleId={detail.id} projectId={projectId} locale={locale}
         canWrite={purchasingWrite && !readOnly && !detail.master.eligibility.purchase && !quickReadOnlyComponent(controlId)}
@@ -2235,24 +2222,27 @@ export function ArticleDetails({
   }
 
   if (quickStudioEnabled) {
+    const missingQuickPrice = quickLayout && (
+      (pricingAccess?.sales === true && !reachableStudioPath(findStudioComponent(quickLayout.nodes, componentIds.pricingOverview))) ||
+      (canReadPurchase && !reachableStudioPath(findStudioComponent(quickLayout.nodes, componentIds.supplierSources)))
+    );
     return (
       <div className={styles.stack}>
         {feedback}
-        {quickPriceDialog}
         <div className={styles.actions}>
           {navigation?.action}
           {editLayout}
           {profileControls}
-          {quickLayout && showPricing && <Button type="button" size="sm" variant="outline" onClick={() => {
+          {missingQuickPrice && <Button type="button" size="sm" variant="outline" disabled={pricingDraftControls?.busy} onClick={() => {
             setNativeWorkspace(detail.id);
             setTab({ articleId: detail.id, tab: "pricing-overview" });
           }}>{L("Standardpreise öffnen", "Open standard prices")}</Button>}
           {quickLayout ? (
-            <Button type="button" variant="outline" size="sm" onClick={() => setNativeWorkspace(detail.id)}>
+            <Button type="button" variant="outline" size="sm" disabled={pricingDraftControls?.busy} onClick={() => setNativeWorkspace(detail.id)}>
               {L("Standardbereiche öffnen", "Open standard sections")}
             </Button>
           ) : activeStudioLayout && !requiresNativeRepair && !nativeOnlyQuickDraft && !sectionFromLink && !safetyOrderLineId && (
-            <Button type="button" variant="outline" size="sm" onClick={() => setNativeWorkspace(null)}>
+            <Button type="button" variant="outline" size="sm" disabled={pricingDraftControls?.busy} onClick={() => setNativeWorkspace(null)}>
               {L("Zum Schnellbearbeitungslayout", "Return to quick edit layout")}
             </Button>
           )}
@@ -2280,7 +2270,6 @@ export function ArticleDetails({
   return (
     <>
       {feedback}
-      {quickPriceDialog}
       <ResizableRecordPane
         title={
           <div className={styles.quickIdentity}>

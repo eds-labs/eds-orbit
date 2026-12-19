@@ -36,12 +36,11 @@ type DirectPriceData = {
 type DraftState = { dirty: boolean; saving: boolean };
 type FixedSlot = {
   current?: SalesPriceRuleRevision;
-  unavailable?: "scheduled" | "ambiguous";
+  unavailable?: "scheduled" | "ambiguous" | "complex" | "listChanged";
   previousIds?: string[];
 };
 type SalesPriceDraft = { basis: "net" | "gross"; text: string; versionKey: string; requestId: string };
 
-const idleDraft: DraftState = { dirty: false, saving: false };
 const today = () => new Date().toISOString().slice(0, 10);
 
 async function pricePages<T>(path: string, signal: AbortSignal) {
@@ -323,6 +322,12 @@ function DirectPriceForm({
       {unavailable === "ambiguous" && (
         <small>{L("Für diesen Preis gibt es mehrere aktive Regeln. Öffne zur Bearbeitung die erweiterten Preisregeln.", "Multiple active rules apply to this price. Open advanced price rules to edit them.")}</small>
       )}
+      {unavailable === "listChanged" && (
+        <Alert kind="warning">{L("Die Preisliste ist für diese Eingabe nicht mehr verfügbar. Verwirf den Entwurf und prüfe die aktive Liste.", "This price list is no longer available for this edit. Discard the draft and check the active list.")}</Alert>
+      )}
+      {unavailable === "complex" && (
+        <small>{L("Dieser Preis wird über die erweiterten Preisregeln gepflegt.", "Manage this price in the advanced price rules.")}</small>
+      )}
       {stale && <Alert kind="warning">{L("Die aktuelle Preisrevision hat sich geändert. Verwirf den Entwurf und prüfe den aktuellen Preis.", "The current price revision has changed. Discard the draft and check the current price.")}</Alert>}
       {error && <Alert kind="error">{error}</Alert>}
       {dirty && (
@@ -353,12 +358,18 @@ function DirectPriceForm({
 }
 
 export function ArticleDirectSalesPrices({
-  article, projectId, locale, context, capabilities, revision, onChanged, onDraftStateChange, onTaxConfirmed,
+  article, projectId, locale, context, capabilities, revision, onChanged, onDraftStateChange, onTaxConfirmed, quick,
 }: {
   article: ArticleDetail; projectId: string; locale: Locale; context: PricingContext;
   capabilities: PricingCapabilities; revision: number; onChanged: () => void;
   onDraftStateChange?: (draft: DraftState) => void;
   onTaxConfirmed?: (basisPoints: number) => void;
+  quick?: {
+    // The native Quick quote identifies the simple revision it permits editing.
+    editableRevisionId: string | null | undefined;
+    loading: boolean;
+    refreshQuote: () => void;
+  };
 }) {
   const L: PricingLocale = (de, en) => locale === "de" ? de : en;
   const unit = articleSaleUnits(article)[0]!;
@@ -372,7 +383,8 @@ export function ArticleDirectSalesPrices({
   const [settled, setSettled] = useState<{ key: string; error?: Error }>();
   const [selection, setSelection] = useState("");
   const [notice, setNotice] = useState(false);
-  const [additionalDraft, setAdditionalDraft] = useState(idleDraft);
+  const [standardDraftList, setStandardDraftList] = useState<SalesPriceListRevision>();
+  const [additionalDraftList, setAdditionalDraftList] = useState<SalesPriceListRevision>();
   const drafts = useRef(new Map<string, DraftState>());
 
   useEffect(() => {
@@ -395,7 +407,6 @@ export function ArticleDirectSalesPrices({
   function updateDraft(kind: string, state: DraftState) {
     if (state.dirty || state.saving) drafts.current.set(kind, state);
     else drafts.current.delete(kind);
-    if (kind === "additional") setAdditionalDraft(state);
     const all = [...drafts.current.values()];
     onDraftStateChange?.({
       dirty: all.some((draft) => draft.dirty),
@@ -410,13 +421,22 @@ export function ArticleDirectSalesPrices({
   const standards = data?.lists.filter((list) => list.standard) ?? [];
   const standard = standards.length === 1 ? standards[0] : undefined;
   const additional = data?.lists.filter((list) => !list.standard) ?? [];
-  const selected = additional.find((list) => list.listId === selection) ?? additional[0];
+  const activeAdditional = additional.find((list) => list.listId === selection) ?? additional[0];
+  const selected = additionalDraftList ?? activeAdditional;
+  const standardTarget = standardDraftList ?? standard;
+  const standardSlot = standardTarget && data ? fixedSlot(data, "price", standardTarget.listId, on) : undefined;
+  const quickMismatch = quick && standardSlot && (standardSlot.current?.id ?? null) !== quick.editableRevisionId;
+  const standardChanged = standardTarget?.listId !== standard?.listId;
+  const additionalChanged = selected && !additional.some(({ listId }) => listId === selected.listId);
   const shared = {
     articleId: article.id, projectId, locale, unit, currency, on,
-    refreshPending: loading || Boolean(error),
+    refreshPending: loading || Boolean(error) || quick?.loading === true,
     capabilities: article.master.lifecycle === "archived"
       ? { ...capabilities, prepare: false, approve: false } : capabilities,
-    onConflict: () => setRetry((value) => value + 1),
+    onConflict: () => {
+      setRetry((value) => value + 1);
+      quick?.refreshQuote();
+    },
     onPublished: (tax?: number) => {
       setNotice(true);
       if (tax !== undefined) onTaxConfirmed?.(tax);
@@ -426,48 +446,61 @@ export function ArticleDirectSalesPrices({
 
   return (
     <section className="work-stack" aria-label={L("Direkte Verkaufspreise", "Direct sales prices")}>
-      <div className={styles.rowHeader}>
-        <strong>{L("Verkaufspreise", "Sales prices")}</strong>
-        <span>{currency} / {unit}</span>
-      </div>
+      {!quick && (
+        <div className={styles.rowHeader}>
+          <strong>{L("Verkaufspreise", "Sales prices")}</strong>
+          <span>{currency} / {unit}</span>
+        </div>
+      )}
       {notice && <Alert kind="success">{L("Die Preisrevision ist freigegeben.", "The price revision is published.")}</Alert>}
       {loading && !data && <Loading label={L("Verkaufspreise werden geladen …", "Loading selling prices…")} />}
       {error && <InventoryRequestError {...{ error, locale }} retry={() => setRetry((value) => value + 1)} />}
       {data && (
         <>
-          {standard ? (
-            <DirectPriceForm {...shared} key={key + standard.listId} kind="price" listId={standard.listId}
+          {standardTarget && standardSlot ? (
+            <DirectPriceForm {...shared} key={key + standardTarget.listId} kind="price" listId={standardTarget.listId}
               title={L("Standard-VK", "Standard selling price")} netLabel={L("Standard-VK netto", "Standard selling price (net)")}
-              gross explicitTax={context.manualTaxBasisPoints} slot={fixedSlot(data, "price", standard.listId, on)}
-              onDraftChange={(state) => updateDraft("standard", state)} />
+              gross={!quick} explicitTax={context.manualTaxBasisPoints}
+              slot={{
+                ...standardSlot,
+                unavailable: standardChanged ? "listChanged" : standardSlot.unavailable ?? (quickMismatch ? "complex" : undefined),
+              }}
+              onDraftChange={(state) => {
+                setStandardDraftList(state.dirty || state.saving ? standardTarget : undefined);
+                updateDraft("standard", state);
+              }} />
           ) : (
             <Alert>{standards.length > 1
               ? L("Für diese Währung gibt es mehrere Standardpreislisten. Prüfe die erweiterten Preisregeln.", "Multiple default price lists exist for this currency. Check advanced price rules.")
               : L("Für diese Währung gibt es keine aktive Standardpreisliste.", "There is no active default price list for this currency.")}</Alert>
           )}
-          {selected && (
+          {!quick && selected && (
             <div className="work-stack">
               <Field name={L("Weitere Verkaufspreisliste", "Additional sales price list")}>
                 <select className={pricingControl} value={selected.listId}
-                  disabled={loading || additionalDraft.dirty || additionalDraft.saving}
+                  disabled={loading || Boolean(additionalDraftList)}
                   onChange={(event) => setSelection(event.target.value)}>
+                  {additionalChanged && <option value={selected.listId}>{selected.code} · {selected.name}</option>}
                   {additional.map((list) => <option key={list.listId} value={list.listId}>{list.code} · {list.name}</option>)}
                 </select>
               </Field>
               <DirectPriceForm {...shared} key={key + selected.listId} kind="price" listId={selected.listId}
                 title={L("Weiterer Verkaufspreis", "Additional selling price")} netLabel={L("Weiterer Verkaufspreis netto", "Additional list price (net)")}
-                slot={fixedSlot(data, "price", selected.listId, on)}
-                onDraftChange={(state) => updateDraft("additional", state)} />
+                slot={additionalChanged ? { unavailable: "listChanged" } : fixedSlot(data, "price", selected.listId, on)}
+                onDraftChange={(state) => {
+                  setAdditionalDraftList(state.dirty || state.saving ? selected : undefined);
+                  updateDraft("additional", state);
+                }} />
             </div>
           )}
-          <div className="grid gap-3 md:grid-cols-2">
+          {!quick && <div className="grid gap-3 md:grid-cols-2">
             <DirectPriceForm {...shared} key={key + "retail"} kind="retail"
               title={L("UVP", "Recommended retail price")} netLabel={L("UVP netto", "Recommended retail price (net)")}
               slot={fixedSlot(data, "retail", null, on)} onDraftChange={(state) => updateDraft("retail", state)} />
             <DirectPriceForm {...shared} key={key + "floor"} kind="floor"
               title={L("Mindest-VK", "Minimum selling price")} netLabel={L("Mindest-VK netto", "Minimum selling price (net)")}
               slot={fixedSlot(data, "floor", null, on)} onDraftChange={(state) => updateDraft("floor", state)} />
-          </div>
+          </div>}
         </>
       )}
     </section>

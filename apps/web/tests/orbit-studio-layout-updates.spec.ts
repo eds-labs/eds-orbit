@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import type { StudioLayout } from "../../../packages/studio/src/layout.ts";
 import { walkStudioNodes } from "../../../packages/studio/src/layout.ts";
@@ -40,23 +41,47 @@ async function call<T>(
   method: string,
   url: string,
   data?: object,
+  expectedStatus = 200,
 ): Promise<T> {
   const response = await page.request.fetch(url, {
     method,
     ...(data ? { data, headers: { origin: new URL(page.url()).origin } } : {}),
   });
   expect(response.status(), `${method} ${url}: ${await response.text()}`).toBe(
-    200,
+    expectedStatus,
   );
   return response.json();
 }
 
+async function isolatedProject(page: Page, workspaceId: string) {
+  const suffix = randomUUID().slice(0, 8);
+  const { id } = await call<{ id: string }>(
+    page,
+    "POST",
+    "/api/projects",
+    {
+      name: "Synthetic Studio layout update " + suffix,
+      workspaceId,
+    },
+    201,
+  );
+  for (const module of ["inventory", "purchasing"]) {
+    await call(page, "PUT", `/api/projects/${id}/modules/${module}`, {
+      enabled: true,
+    });
+  }
+  return { id, suffix };
+}
+
 async function setup(page: Page) {
-  const { projectId, userId } = JSON.parse(readFileSync(SEED, "utf8")) as {
-    projectId: string;
+  const { workspaceId, userId } = JSON.parse(readFileSync(SEED, "utf8")) as {
+    workspaceId: string;
     userId: string;
   };
   await signIn(page);
+  // A fresh project lets these publication checks run beside the delivered
+  // layout acceptance and prevents older default profiles changing the result.
+  const { id: projectId, suffix } = await isolatedProject(page, workspaceId);
   const api = `/api/projects/${projectId}/studio`;
   const layoutPath = `${api}/views/${viewKey}`;
   const head = await call<StudioDetail>(page, "GET", layoutPath);
@@ -77,6 +102,8 @@ async function setup(page: Page) {
     published,
     projectId,
     userId,
+    workspaceId,
+    suffix,
     editor: `/p/${projectId}/studio/${viewKey}`,
   };
 }
@@ -209,7 +236,8 @@ type Profile = {
 test("updates pinned role and user profiles and an organization template copy", async ({
   page,
 }) => {
-  const { api, published, projectId, userId, layoutPath } = await setup(page);
+  const { api, published, projectId, userId, layoutPath, workspaceId, suffix } =
+    await setup(page);
   const profiles = api + "/profiles";
   const assignments = { userIds: [userId], roles: [{ role: "editor" }] };
   const created = await call<Profile>(page, "POST", profiles, {
@@ -242,7 +270,7 @@ test("updates pinned role and user profiles and an organization template copy", 
     {
       profileId: pinned.id,
       revision: pinned.published?.revision,
-      name: "Existing organization template",
+      name: "Existing organization template " + suffix,
     },
   );
   const organization = await call<Profile>(
@@ -327,13 +355,16 @@ test("updates pinned role and user profiles and an organization template copy", 
         {
           profileId: profile.id,
           revision: current.published?.revision,
-          name: "Updated organization template",
+          name: "Updated organization template " + suffix,
         },
       );
+      const target = await isolatedProject(page, workspaceId);
+      const targetApi = `/api/projects/${target.id}`;
+      const targetProfiles = targetApi + "/studio/profiles";
       const copy = await call<Profile>(
         page,
         "POST",
-        `${profiles}/templates/${successor.id}/apply`,
+        `${targetProfiles}/templates/${successor.id}/apply`,
         {},
       );
       const copied = copy.draft?.document.views[0];
@@ -342,6 +373,53 @@ test("updates pinned role and user profiles and an organization template copy", 
       expect(
         purchasePlacements(copied.configuration as StudioLayout),
       ).toHaveLength(1);
+      await call<Profile>(
+        page,
+        "POST",
+        `${targetProfiles}/${copy.id}/publish`,
+        {
+          expectedRevision: copy.revision,
+        },
+      );
+      const { id: articleId } = await call<{ id: string }>(
+        page,
+        "POST",
+        targetApi + "/inventory/articles",
+        {
+          sku: "PR07-TEMPLATE-" + target.suffix,
+          name: "Synthetic article with an organization template",
+          baseUnitCode: "piece",
+          activate: true,
+        },
+      );
+      await page.goto(
+        `/p/${target.id}/inventory/articles/${articleId}?articleSection=pricing-purchase`,
+      );
+      await expect(
+        page.getByLabel("Layout source", { exact: true }),
+      ).toContainText("Organization template");
+      await expect(
+        page
+          .getByRole("navigation", { name: "Layout sections", exact: true })
+          .getByRole("button", { name: "Article details", exact: true }),
+      ).toHaveAttribute("aria-current", "location");
+      const addSupplier = page.getByRole("button", {
+        name: "Add supplier",
+        exact: true,
+      });
+      await expect(addSupplier).toBeVisible();
+      await page.reload();
+      await expect(addSupplier).toBeVisible();
+      const disclosure = page
+        .locator("details")
+        .filter({
+          has: page.getByText("Add supplier", { exact: true }),
+        })
+        .locator(":scope > summary");
+      await disclosure.click();
+      await expect(addSupplier).toBeHidden();
+      await disclosure.click();
+      await expect(addSupplier).toBeVisible();
     }
   }
 

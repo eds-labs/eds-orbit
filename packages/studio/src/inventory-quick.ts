@@ -30,7 +30,7 @@ const componentModes = {
   bundleUsage: "read-only",
   variants: "read-only",
   relations: "full-detail-only",
-  supplierSources: "read-only",
+  supplierSources: "native-action",
   pricingOverview: "native-action",
   pricingPurchase: "full-detail-only",
   pricingSales: "full-detail-only",
@@ -56,13 +56,7 @@ const quickComponents: readonly StudioComplexComponent[] =
     )?.mode;
     if (mode !== "shared-draft" && mode !== "read-only" && mode !== "native-action") return [];
     const presentation =
-      mode === "native-action" ? {
-        state: "own" as const,
-        description: {
-          de: "Zeigt die gültige Preisrevision mit einem versionierten Editor für einfache Festpreise.",
-          en: "Shows the current price revision with a versioned editor for simple fixed prices.",
-        },
-      } : mode === "read-only" && component.state !== "none"
+      mode === "native-action" ? { state: "own" as const } : mode === "read-only" && component.state !== "none"
         ? {
             state: "none" as const,
             description: {
@@ -79,7 +73,18 @@ const quickComponents: readonly StudioComplexComponent[] =
           label: { de: "Standard-Verkaufspreis", en: "Standard sales price" },
           permission: "sales.pricing.read",
           license: "module:sales",
-          dataNeeds: ["sales.articlePriceQuote"],
+          dataNeeds: ["sales.articlePriceQuote", "sales.articlePriceLists", "sales.articlePriceHistory"],
+          description: {
+            de: "Zeigt den aktuellen VK und erlaubt die versionierte Pflege einfacher Standardpreise.",
+            en: "Shows the current price and supports versioned edits for simple standard prices.",
+          },
+        }),
+        ...(component.id === componentIds.supplierSources && {
+          dataNeeds: ["purchasing.articleSources", "purchasing.costBasis", "purchasing.sourcePrices"],
+          description: {
+            de: "Ordnet Lieferanten zu und veröffentlicht berechtigte EK-Preisrevisionen.",
+            en: "Links suppliers and publishes authorized purchase price revisions.",
+          },
         }),
         views: [quickArticleStudioViewKey],
       },

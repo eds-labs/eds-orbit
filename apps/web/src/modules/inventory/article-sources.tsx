@@ -58,6 +58,7 @@ export function ArticleSources({
   baseUnitCode,
   articleUnits,
   compact = false,
+  quick = false,
   onPricingChanged,
   onDraftStateChange,
 }: {
@@ -70,6 +71,7 @@ export function ArticleSources({
   baseUnitCode: string | null;
   articleUnits: readonly ArticleUnit[];
   compact?: boolean;
+  quick?: boolean;
   onPricingChanged?: () => void;
   onDraftStateChange?: (state: PurchaseDraftState) => void;
 }) {
@@ -162,7 +164,7 @@ export function ArticleSources({
   }
 
   const data = compact ? sources.data : sources.fresh;
-  const comparison = canReadPrices && !sources.error && (
+  const comparison = !quick && canReadPrices && !sources.error && (
     <ArticlePriceComparison
       {...{ articleId, projectId, baseUnitCode, locale, allowManualEdit }}
       sourcesRevision={sourcesRevision}
@@ -228,7 +230,7 @@ export function ArticleSources({
                       {row.supplierSku}
                       {row.supplierLabel && ` · ${row.supplierLabel}`}
                     </span>
-                    {leadTime !== null && (
+                    {!quick && leadTime !== null && (
                       <span>
                         {de ? "Lieferzeit" : "Lead time"}: {leadTime}{" "}
                         {de ? "Kalendertage" : "calendar days"}
@@ -238,7 +240,7 @@ export function ArticleSources({
                             : " · Supplier default")}
                       </span>
                     )}
-                    {row.packagingUnitCode && (
+                    {!quick && row.packagingUnitCode && (
                       <span>
                         {de ? "Verpackungseinheit" : "Packaging unit"}:{" "}
                         {row.packagingUnit
@@ -246,8 +248,8 @@ export function ArticleSources({
                           : `${row.packagingUnitCode} · ${de ? "Nicht verfügbar" : "Unavailable"}`}
                       </span>
                     )}
-                    {dropshipping && <span>{dropshipping}</span>}
-                    {row.productUrl && (
+                    {!quick && dropshipping && <span>{dropshipping}</span>}
+                    {!quick && row.productUrl && (
                       <a
                         href={row.productUrl}
                         target="_blank"

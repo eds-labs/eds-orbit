@@ -276,6 +276,7 @@ function ArticleWorkspace({
   const [mpnInput, setMpnInput] = useState(context.mpn ?? "");
   const [search, setSearch] = useState(context.q);
   const explicitSearch = useRef<string | null>(null);
+  const searchEdited = useRef(false);
   const [notice, setNotice] = useState<
     "missing" | "created" | "category" | null
   >(null);
@@ -328,15 +329,18 @@ function ArticleWorkspace({
   useEffect(() => {
     if (!studio.ready || !tableDefaultsPending || !tableDefaults) return;
     if (!firstTableDefaults.current || !firstTableContext.current) {
+      const q = firstTableDefaults.current && searchEdited.current
+        ? trimInventoryCode(search)
+        : tableDefaults.q;
       explicitSearch.current = null;
       selectedAtCreation.current = null;
-      setSearch(tableDefaults.q);
+      setSearch(q);
       setMpnInput(tableDefaults.mpn ?? "");
-      setContext((previous) => ({ ...tableDefaults, selectedId: previous.selectedId }));
+      setContext((previous) => ({ ...tableDefaults, q, selectedId: previous.selectedId }));
     }
     firstTableDefaults.current = false;
     setAppliedTableDefaults(articleTableQueryKey);
-  }, [studio.ready, articleTableQueryKey, tableDefaults, tableDefaultsPending]);
+  }, [studio.ready, articleTableQueryKey, tableDefaults, tableDefaultsPending, search]);
 
   const studioColumnsById = useMemo(
     () => new Map(studio.columns.map((column) => [column.id, column])),
@@ -471,8 +475,12 @@ function ArticleWorkspace({
   const [privateStock, setPrivateStock] = useState<{ articleId: string; state: VariantChildDraftState } | null>(null);
   const [privateReset, setPrivateReset] = useState(0);
   const [privatePrice, setPrivatePrice] = useState<{ articleId: string; state: VariantChildDraftState } | null>(null);
+  const [privatePurchasePrice, setPrivatePurchasePrice] = useState<{ articleId: string; state: VariantChildDraftState } | null>(null);
   const onPriceState = useCallback((state: VariantChildDraftState) => {
     if (selectedId) setPrivatePrice({ articleId: selectedId, state });
+  }, [selectedId]);
+  const onPurchasePriceState = useCallback((state: VariantChildDraftState) => {
+    if (selectedId) setPrivatePurchasePrice({ articleId: selectedId, state });
   }, [selectedId]);
   const onVariantState = useCallback((state: VariantChildDraftState) => {
     if (selectedId) setPrivateVariant({ articleId: selectedId, state });
@@ -484,8 +492,11 @@ function ArticleWorkspace({
   const variant = quickEnabled && privateVariant?.articleId === selectedId ? privateVariant?.state : undefined;
   const stock = quickEnabled && privateStock?.articleId === selectedId ? privateStock?.state : undefined;
   const price = privatePrice?.articleId === selectedId ? privatePrice?.state : undefined;
-  const privateDirty = Boolean(variant?.dirty || stock?.dirty || booking.dirty || price?.dirty);
-  const privateSaving = Boolean(variant?.saving || stock?.saving || booking.saving || price?.saving);
+  const purchasePrice = privatePurchasePrice?.articleId === selectedId ? privatePurchasePrice?.state : undefined;
+  const priceDirty = Boolean(price?.dirty || purchasePrice?.dirty);
+  const priceSaving = Boolean(price?.saving || purchasePrice?.saving);
+  const privateDirty = Boolean(variant?.dirty || stock?.dirty || booking.dirty || priceDirty);
+  const privateSaving = Boolean(variant?.saving || stock?.saving || booking.saving || priceSaving);
   const dirty = draft.dirty || bundleDraft.dirty || relationDraft.dirty || safetyDraft.dirty || privateDirty;
   const saving = draft.saving || bundleDraft.saving || relationDraft.saving || safetyDraft.saving || privateSaving;
   const selectedArticlePath = article ? articleHref(projectId, article.id) : undefined;
@@ -510,6 +521,7 @@ function ArticleWorkspace({
         setPrivateVariant(null);
         setPrivateStock(null);
         setPrivatePrice(null);
+        setPrivatePurchasePrice(null);
         setPrivateReset((current) => current + 1);
       }
     },
@@ -1247,6 +1259,7 @@ function ArticleWorkspace({
                   value={search}
                   onChange={(event) => {
                     const value = event.currentTarget.value;
+                    searchEdited.current = true;
                     explicitSearch.current =
                       dirty || saving
                         ? trimInventoryCode(value)
@@ -1620,7 +1633,10 @@ function ArticleWorkspace({
               onVariantState,
               onStockState,
             } : undefined}
-            pricingDraftControls={{ reset: privateReset, onState: onPriceState }}
+            pricingDraftControls={{
+              reset: privateReset, busy: priceDirty || priceSaving,
+              onState: onPriceState, onPurchaseState: onPurchasePriceState,
+            }}
             navigation={
               article && selectedArticleHref
                 ? {

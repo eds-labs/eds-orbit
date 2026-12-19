@@ -14,6 +14,7 @@ import {
 } from "../../../../../packages/studio/src/layout.ts";
 import {
   findStudioComponent,
+  findStudioDisclosure,
   findStudioField,
   findStudioTab,
   isNavigationNode,
@@ -55,6 +56,7 @@ type RenderOptions = RuntimeOptions & {
   navigationState: StudioNavigationState;
   selections: Readonly<Record<string, string>>;
   linkedTabs: Readonly<Record<string, string>>;
+  linkedDisclosures: ReadonlySet<string>;
   selectTab: (container: string, tab: string) => void;
   errorTabs: ReadonlySet<string>;
 };
@@ -234,7 +236,11 @@ function renderNodes(
           content = (
             <details
               className={grid.group}
-              open={appearance?.initiallyCollapsed === false || undefined}
+              open={
+                options.linkedDisclosures.has(node.id) ||
+                appearance?.initiallyCollapsed === false ||
+                undefined
+              }
               data-border={appearance?.border === false ? "none" : undefined}
             >
               <summary>{title ?? "Details"}</summary>
@@ -375,6 +381,9 @@ export function StudioLayoutRuntime({
     if (document.activeElement === input) pendingFocus.current = null;
   });
 
+  const disclosurePath = navigationState.disclosureFromLink
+    ? findStudioDisclosure(layout.nodes, navigationState.disclosureFromLink)
+    : null;
   const renderOptions: RenderOptions = {
     ...options,
     navigationState,
@@ -383,6 +392,9 @@ export function StudioLayoutRuntime({
       navigationState.tabFromLink
         ? findStudioTab(layout.nodes, navigationState.tabFromLink)
         : null,
+    ),
+    linkedDisclosures: new Set(
+      disclosurePath?.flatMap(({ kind, id }) => kind === "collapse" ? [id] : []),
     ),
     errorTabs,
     selectTab: (container, tab) => {

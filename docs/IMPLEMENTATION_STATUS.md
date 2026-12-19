@@ -72,6 +72,15 @@ retains scoped favorites and authorized routes, and native record contexts
 remain available within their views. See the [implementation and browser
 scenario](erp/requirements/navigation-dashboard-favorites.md#single-erp-sidebar-2026-12-18).
 
+## ERP PR07 Article navigation, pricing and Quick edit (local)
+
+Full Article Studio integrates all article pricing destinations. Existing
+layout profiles support versioned additions and central default-title
+localization. The full article and Quick edit publish governed Sales and
+Purchasing changes from the current record. The
+[PR07 browser acceptance](erp/Orbit_ERP_Preismanagement/PR/PR07_ACCEPTANCE.md)
+records the tested layouts, languages, permissions and responsive flows.
+
 ## ERP PR06 Studio pricing and controlled integrations (local)
 
 The Inventory article and Quick views use the native Sales and Purchasing price
