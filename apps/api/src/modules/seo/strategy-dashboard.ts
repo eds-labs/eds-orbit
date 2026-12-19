@@ -2,13 +2,14 @@ import { advancedSeoMetrics } from "./advanced-contract.ts";
 import { rankStrategyMetrics } from "./strategy-contract.ts";
 import { researchEvidenceDays, seoLicense } from "./seo-licensing.ts";
 import { z } from "zod";
-import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
+import { scopedRead, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
 import { can } from "../../platform/tenancy/permissions.ts";
 import { requireSeoAccess } from "./gate.ts";
 import {
   DEFAULT_SEO_PROVIDER,
+  currentSeoActor,
   latestSuccessfulSeoSync,
   seoSite,
   seoTenant,
@@ -21,7 +22,7 @@ import {
 } from "./keyword-visibility.ts";
 import { SEO_MANAGE, SEO_READ } from "./permissions.ts";
 import { strategyPeriod, type StrategyQuality } from "./strategy-evidence.ts";
-import { loadSeoOutcomeAnalytics } from "./strategy-analytics.ts";
+import { readSeoOutcomeAnalytics } from "./strategy-analytics.ts";
 
 const tracksPayload = z.object({
   previousObservedAt: z.iso.datetime().nullable(),
@@ -55,6 +56,12 @@ type Widget = {
   source: string;
   asOf: string | null;
   items: StrategyWidgetItem[];
+  coverage?: { importedDays: number; expectedDays: number };
+  emptyReason?:
+    | "rank_comparison_missing"
+    | "competitors_missing"
+    | "competitor_comparison_missing"
+    | "conversion_counts_missing";
 };
 function widget(
   id: string,
@@ -65,6 +72,8 @@ function widget(
     asOf?: string | null;
     items?: StrategyWidgetItem[];
     status?: StrategyQuality;
+    coverage?: Widget["coverage"];
+    emptyReason?: Widget["emptyReason"];
   } = {},
 ): Widget {
   return {
@@ -75,6 +84,8 @@ function widget(
     unit: options.unit ?? "count",
     asOf: options.asOf ?? null,
     items: options.items ?? [],
+    ...(options.coverage && { coverage: options.coverage }),
+    ...(options.emptyReason && { emptyReason: options.emptyReason }),
   };
 }
 
@@ -325,6 +336,10 @@ export async function savedStrategyWidgets(
             : "unavailable",
           asOf: ranks[0]?.observedAt.toISOString(),
           items: changes.filter(({ value }) => value !== 0).slice(0, 8),
+          emptyReason:
+            professional && !changes.length
+              ? "rank_comparison_missing"
+              : undefined,
         },
       ),
       widget(
@@ -333,6 +348,12 @@ export async function savedStrategyWidgets(
         "DataForSEO rank tracking",
         {
           asOf: ranks[0]?.observedAt.toISOString(),
+          emptyReason:
+            professional && !comparedCompetitors
+              ? competitors.length
+                ? "competitor_comparison_missing"
+                : "competitors_missing"
+              : undefined,
           items: [...competitorChanges.entries()]
             .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
             .slice(0, 8)
@@ -430,21 +451,44 @@ export async function loadStrategyDashboard(
   scope: Scope,
   websiteId: string,
   days: number,
-  at = new Date(),
+  {
+    at = new Date(),
+    searchTotals = "complete",
+  }: {
+    at?: Date;
+    searchTotals?: "complete" | "observed";
+  } = {},
 ) {
   const period = strategyPeriod(days, at);
   const previousPeriod = {
     startDate: shiftSeoDay(period.startDate, -days),
     endDate: shiftSeoDay(period.endDate, -days),
   };
-  const [proof, outcome, previous] = await Promise.all([
-    prepareSeoPropertyProof(scope, websiteId),
-    loadSeoOutcomeAnalytics(scope, websiteId, period),
-    loadSeoOutcomeAnalytics(scope, websiteId, previousPeriod),
+  // Share the live property check for this request only. Each read still checks
+  // the current actor, binding and credential before returning GSC evidence.
+  const actor = await currentSeoActor(scope);
+  const proof = await prepareSeoPropertyProof(actor, websiteId);
+  const current = await currentSeoActor(scope);
+  const [saved, outcome, previous] = await Promise.all([
+    scopedRead(current.workspaceId, current.projectId, (tx) =>
+      savedStrategyWidgets(tx, current, websiteId, days, at, proof),
+    ),
+    scopedRead(current.workspaceId, current.projectId, (tx) =>
+      readSeoOutcomeAnalytics(
+        tx,
+        current,
+        websiteId,
+        period,
+        proof,
+        at,
+        searchTotals,
+      ),
+    ),
+    scopedRead(current.workspaceId, current.projectId, (tx) =>
+      // Only the analytics conversion count is used from the previous period.
+      readSeoOutcomeAnalytics(tx, current, websiteId, previousPeriod, null, at),
+    ),
   ]);
-  const saved = await scoped(scope.workspaceId, scope.projectId, (tx) =>
-    savedStrategyWidgets(tx, scope, websiteId, days, at, proof),
-  );
   const { searchConsole, analytics, goals } = outcome;
   const organic = widget(
     "organic-performance",
@@ -459,7 +503,19 @@ export async function loadStrategyDashboard(
             ? "ready"
             : "limited",
       asOf: searchConsole.dataThrough,
-      items: [{ label: "Impressions", value: searchConsole.impressions }],
+      items:
+        searchConsole.impressions === null
+          ? []
+          : [{ label: "Impressions", value: searchConsole.impressions }],
+      coverage:
+        searchConsole.state === "partial" &&
+        searchConsole.clicks !== null &&
+        searchConsole.coverage
+          ? {
+              importedDays: searchConsole.coverage.importedDays,
+              expectedDays: searchConsole.coverage.expectedDays,
+            }
+          : undefined,
     },
   );
   const complete = ["complete", "no_traffic"].includes(analytics.state);
@@ -497,6 +553,12 @@ export async function loadStrategyDashboard(
             ? "ready"
             : "limited",
       asOf: analytics.dataThrough,
+      emptyReason:
+        analytics.source &&
+        analytics.conversions === null &&
+        ["partial", "complete", "no_traffic"].includes(analytics.state)
+          ? "conversion_counts_missing"
+          : undefined,
       items: [
         ...comparison,
         ...goals.slice(0, 8).map((goal) => ({

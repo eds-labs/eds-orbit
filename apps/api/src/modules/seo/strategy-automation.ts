@@ -365,7 +365,7 @@ async function generateReport(scope: Scope, row: Automation, slot: Date) {
     scope,
     row.websiteId,
     kind === "daily_summary" ? 7 : 28,
-    slot,
+    { at: slot },
   );
   let items: StrategyWidgetItem[] = [];
   let quality = "ready";
