@@ -1,4 +1,4 @@
-# PR07.7 article pricing contracts
+# PR07.7 article pricing UX
 
 The article pricing workspace uses the Sales resolver for effective prices and the existing revision endpoints to review and publish fixed prices, suggested retail prices, and floors. Customer group rows use the same group rules and list assignments as Sales. Customer-specific prices and discount-matrix effects remain tied to an individual customer context.
 
@@ -48,3 +48,18 @@ Risk is high because the workspace edits commercial data scoped to a project. We
 The review covered project and module authorization, archived or scheduled revisions, stale version checks, concurrent standard-list setup, and supplier price publication rollback. The two migrations were exercised in the isolated local database with the application and authentication roles.
 
 Deploy the two forward migrations through the regular release workflow before starting the updated application. An application rollback can retain the nullable tax-class field and existing native price revisions. If the previous column policy must also be restored, revert the deployment grant reconciliation and apply a forward REVOKE for the two supplier SKU column grants.
+
+## Verification
+
+The local runs used Node 24.18.0, the isolated worktree database and synthetic articles, groups, suppliers and users.
+
+| Check | Result |
+| --- | --- |
+| Lint, import boundaries, typecheck and optimized build | Passed |
+| Fixed-price form, supplier editor, Studio titles and ERP navigation component tests | 35 passed |
+| Sales resolver, calculation, article master, Purchasing and RLS tests | 96 passed. The optional Inventory benchmark was skipped. |
+| Chromium on the optimized application with Studio | 11 passed. Coverage includes first setup, two customer groups, 19% synthetic VAT, gross profit and margin, variant overrides, competing revisions, price drafts across navigation, supplier assignment, and published or personalized layouts. |
+| Chromium on the optimized application with Studio disabled | 1 passed. First setup, group prices and full details work in the native views. |
+| ERP navigation and favorites in Chromium | 5 passed. Includes role and license gates, German and English captions, stable bookmarks and persisted favorites. |
+
+The browser pricing run used widths down to 320 px. See the [PR07 fixture instructions](PR07_ACCEPTANCE.md#running-the-local-acceptance) and enable `E2E_PR07_7=1` for `apps/web/tests/pr07-7-pricing-overview.spec.ts`. The complete repository suite is run by the sharded GitHub jobs.

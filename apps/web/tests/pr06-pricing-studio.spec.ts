@@ -113,7 +113,7 @@ test("Studio shows authorized prices and Quick edit uses the native price revisi
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await quick.getByRole("link", { name: "Open article details", exact: true }).click();
-  await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name, exact: true, level: 1 })).toBeVisible();
   await expect(page.locator("[data-full-article-studio]")).toBeVisible();
   const rail = page.getByRole("navigation", { name: "Layout sections", exact: true });
   await expect(page.getByRole("navigation", { name: "Article sections", exact: true })).toHaveCount(0);
