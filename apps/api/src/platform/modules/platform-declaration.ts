@@ -127,6 +127,7 @@ export const platformDeclaration: PlatformDeclaration = {
   ],
   tables: [
     "_prisma_migrations",
+    "PricingChangeSet",
     "user",
     "session",
     "account",
