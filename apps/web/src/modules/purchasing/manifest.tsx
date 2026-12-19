@@ -4,6 +4,7 @@ import { ShoppingBasket } from "lucide-react";
 import type { WebModule } from "@/platform/shell/types";
 import { SupplierWorkspace } from "./supplier-workspace";
 import { PurchasingDirectFulfillment } from "./direct-fulfillment";
+import { PurchasingPriceWorkspace } from "./purchasing-price-workspace";
 import { PurchaseOrderWorkspace } from "./purchase-order-workspace";
 
 export const purchasingWeb: WebModule = {
@@ -33,6 +34,13 @@ export const purchasingWeb: WebModule = {
       component: PurchaseOrderWorkspace,
       navKey: "purchasing-suppliers",
       title: { en: "Purchase orders", de: "Bestellungen" },
+    },
+    {
+      key: "purchasing-price-lists",
+      path: "price-lists",
+      component: PurchasingPriceWorkspace,
+      navKey: "purchasing-suppliers",
+      title: { en: "Purchase price lists", de: "Einkaufspreislisten" },
     },
     {
       key: "purchasing-direct-fulfillment",

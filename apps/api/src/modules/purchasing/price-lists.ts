@@ -167,6 +167,7 @@ export async function publishPriceList(
   scope: Scope,
   supplierId: string,
   input: PublishPriceListEdition,
+  reason?: string,
 ): Promise<PriceListEdition> {
   const { active } = await requireSupplier(tx, scope, supplierId);
   const where = scopeWhere(scope);
@@ -226,6 +227,7 @@ export async function publishPriceList(
       unitCode: row.unitCode,
       net: row.net,
       conditions: row.conditions,
+      reason,
     });
     entries.push({
       ...where,

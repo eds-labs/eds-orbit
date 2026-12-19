@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { authDb, scoped } from "../../../packages/db/src/index.ts";
 import type {
   SalesPriceListInput,
@@ -16,6 +16,7 @@ import type { SalesVariantPolicyInput } from "../../../packages/schemas/src/sale
 import { makeAuth } from "../src/auth.ts";
 import { loadPricingCandidates } from "../src/modules/sales/pricing-store.ts";
 import { buildServer } from "../src/server.ts";
+import { readPriceCsv, writePriceCsv } from "../src/platform/price-changes/contract.ts";
 import * as contributions from "../src/platform/modules/contributions.ts";
 
 const users = ["owner", "editor", "viewer"] as const;
@@ -32,6 +33,8 @@ describe.skipIf(
   let separateProject: string;
   let variantProject: string;
   const accounts = new Map<User, { id: string; cookie: string }>();
+  let scenario = 0;
+  beforeEach(() => { scenario++; });
 
   function call(
     method: "GET" | "POST" | "PUT",
@@ -42,7 +45,7 @@ describe.skipIf(
   ) {
     return app.inject({
       method,
-      ...(project === variantProject && { remoteAddress: "198.18.96.101" }),
+      remoteAddress: `198.18.95.${scenario + 10}`,
       url: `/api/projects/${project}${path}`,
       headers: {
         origin: process.env.APP_ORIGIN!,
@@ -236,6 +239,108 @@ describe.skipIf(
       }),
     );
   }
+
+  it("filters authorized Sales subjects and statuses before paging", async () => {
+    const list = listInput("EUR", false);
+    await success(call("POST", `${path}/lists/publish`, list));
+    const { id } = await article();
+    const { id: other } = await article();
+    const first = ruleInput(id, list, "40");
+    const second = ruleInput(other, list, "60");
+    await success(call("POST", `${path}/rules/publish`, first));
+    await success(call("POST", `${path}/rules/publish`, second));
+    const future = {
+      ...first,
+      validFrom: "2026-03-01",
+      expectedVersion: 1,
+      requestId: randomUUID(),
+    };
+    await success(call("POST", `${path}/rules/publish`, future));
+
+    const categoryId = randomUUID();
+    await scoped(workspaceId, projectId, async (tx) => {
+      const tenant = { projectId, workspaceId };
+      await tx.inventoryCategory.create({
+        data: {
+          ...tenant,
+          id: categoryId,
+          name: "Synthetic category for pricing filter",
+        },
+      });
+      const child = await tx.inventoryCategory.create({
+        data: {
+          ...tenant,
+          id: randomUUID(),
+          parentId: categoryId,
+          name: "Synthetic subcategory",
+        },
+      });
+      await tx.inventoryArticleCategory.create({
+        data: { ...tenant, articleId: id, categoryId: child.id },
+      });
+    });
+
+    const currentQuery = `listId=${list.listId}&on=2026-02-01&status=current&categoryId=${categoryId}&pageSize=1`;
+    const current = await success<{
+      items: SalesPriceRuleRevision[];
+      total: number;
+    }>(call("GET", `${path}/rules?${currentQuery}`, undefined, "editor"));
+    expect(current).toMatchObject({
+      total: 1,
+      items: [{ ruleId: first.ruleId, version: 1 }],
+    });
+    const futureRules = await success<{
+      items: SalesPriceRuleRevision[];
+      total: number;
+    }>(
+      call(
+        "GET",
+        `${path}/rules?${currentQuery.replace("status=current", "status=future")}`,
+      ),
+    );
+    expect(futureRules).toMatchObject({
+      total: 1,
+      items: [{ ruleId: first.ruleId, version: 2 }],
+    });
+    expect(
+      await success(
+        call(
+          "GET",
+          `${path}/rules?${currentQuery}`,
+          undefined,
+          "owner",
+          separateProject,
+        ),
+      ),
+    ).toMatchObject({ total: 0, items: [] });
+    expect(
+      await success(call("GET", `${path}/rules?${currentQuery}&q=unknown-sku`)),
+    ).toMatchObject({ total: 0, items: [] });
+    expect(
+      await success(call("GET", `${path}/rules?${currentQuery}&unitCode=box`)),
+    ).toMatchObject({ total: 0, items: [] });
+    await failure(
+      call(
+        "GET",
+        `${path}/rules?${currentQuery}&discountGroupId=${randomUUID()}`,
+        undefined,
+        "editor",
+      ),
+      403,
+    );
+    await failure(
+      call("GET", `${path}/rules?${currentQuery}&channelId=${randomUUID()}`),
+      404,
+      "SALES_PRICE_CHANNEL_UNAVAILABLE",
+    );
+    await failure(
+      call(
+        "GET",
+        `${path}/rules?${currentQuery}&recordedFrom=2026-03-05&recordedUntil=2026-03-04`,
+      ),
+      422,
+    );
+  });
 
   it("preserves separate currencies, price precision, replay and archived history", async () => {
     const eur = listInput("EUR");
@@ -1037,4 +1142,276 @@ describe.skipIf(
       .toMatchObject({ ruleId: native.ruleId, version: 3 });
   }, 60_000);
 
+
+  const changes = `${path}/price-changes`;
+
+  async function changePreview(input: object, user: User = "owner") {
+    return success<import("../../../packages/schemas/src/price-changes.ts").PriceChangePreview>(
+      call("POST", `${changes}/preview`, { input }, user),
+    );
+  }
+
+  async function changeDetail(id: string) {
+    return success<import("../../../packages/schemas/src/price-changes.ts").PriceChangeDetail>(call("GET", `${changes}/${id}`));
+  }
+
+  async function stage(input: object, user: User = "owner") {
+    const preview = await changePreview(input, user);
+    expect(preview.stageable, JSON.stringify(preview)).toBe(true);
+    const command = { input, fingerprint: preview.fingerprint, requestId: randomUUID(), reason: "Synthetic exact price review" };
+    const draft = await success<{ id: string; version: number; fingerprint: string; phase: string }>(
+      call("POST", `${changes}/stage`, command, user),
+    );
+    expect(await success(call("POST", `${changes}/stage`, command, user))).toEqual(draft);
+    return draft;
+  }
+
+  async function approve(draft: { id: string; fingerprint: string }) {
+    return success(call("POST", `${changes}/${draft.id}/decision`, {
+      fingerprint: draft.fingerprint, decision: "approve", reason: "Reviewed the exact local draft",
+    }));
+  }
+
+  async function addRule(book: SalesPriceListInput, amount = "100") {
+    const { id } = await article();
+    return success<SalesPriceRuleRevision>(call("POST", `${path}/rules/publish`, ruleInput(id, book, amount)));
+  }
+
+  const bulk = (ids: string[], operation: object) => ({
+    kind: "bulk", scope: "rules", selection: { ruleIds: ids }, operation, on: "2026-12-19",
+  });
+
+  it("governs a frozen query selection, separates roles, and appends exactly three Sales revisions", async () => {
+    const book = listInput("EUR", false);
+    await success(call("POST", `${path}/lists/publish`, book));
+    const first = await addRule(book, "10.11");
+    const second = await addRule(book, "20");
+    const third = await addRule(book, "80");
+    const input = {
+      kind: "bulk", scope: "rules", selection: { query: { listId: book.listId, archived: "false" } },
+      operation: { kind: "percent", basisPoints: 1000 }, on: "2026-12-19",
+    };
+    const before = await changePreview(input, "editor");
+    expect(before.rows.map((row) => row.after).sort()).toEqual(["11.12", "22.00", "88.00"]);
+    const draft = await stage(input, "editor");
+    expect(draft.phase).toBe("pending");
+    await failure(call("GET", `${changes}/${draft.id}`, undefined, "viewer"), 403);
+    await failure(call("GET", `${changes}/${draft.id}`, undefined, "owner", separateProject), 404);
+    await failure(call("POST", `${changes}/${draft.id}/decision`, {
+      fingerprint: draft.fingerprint, decision: "approve", reason: "Synthetic unauthorized approver",
+    }, "editor"), 403);
+    const appendedAfterStage = await addRule(book, "50");
+    await approve(draft);
+    const command = { requestId: randomUUID(), fingerprint: draft.fingerprint, expectedVersion: draft.version };
+    await failure(call("POST", `${changes}/${draft.id}/run`, command, "editor"), 403);
+    const concurrent = await Promise.all([
+      success(call("POST", `${changes}/${draft.id}/run`, command)),
+      success(call("POST", `${changes}/${draft.id}/run`, command)),
+    ]);
+    expect(concurrent[0]).toEqual(concurrent[1]);
+    expect(concurrent[0]).toMatchObject({ phase: "completed", cursor: 3, total: 3 });
+    await failure(call("POST", `${changes}/${draft.id}/run`, { ...command, acceptWarnings: true }), 409, "RETRY_CONFLICT");
+    const stored = await changeDetail(draft.id);
+    expect(stored.results).toHaveLength(3);
+    for (const [rule, expected] of [[first, "11.120000"], [second, "22.000000"], [third, "88.000000"]] as const) {
+      expect(await success(call("GET", `${path}/rules/${rule.ruleId}/history`))).toMatchObject({
+        items: [{ version: 2, value: { net: expected } }, { id: rule.id, version: 1 }],
+      });
+    }
+    expect(await success(call("GET", `${path}/rules/${appendedAfterStage.ruleId}/history`))).toMatchObject({ total: 1 });
+  });
+
+  it("blocks native floors and stale approval or commit before writing any live price", async () => {
+    const book = listInput("EUR", false);
+    await success(call("POST", `${path}/lists/publish`, book));
+    const sale = await addRule(book);
+    const floor = {
+      ...ruleInput(sale.articleId!, book, "70"), scope: "standard", listId: null,
+      value: { kind: "floor", net: "70", convert: false },
+    } satisfies SalesPriceRuleInput;
+    await success(call("POST", `${path}/rules/publish`, floor));
+    const rejected = await changePreview(bulk([sale.ruleId], { kind: "adjustment", net: "-35" }));
+    expect(rejected).toMatchObject({ stageable: false, rows: [{ status: "blocked", after: "65.00" }] });
+    const input = bulk([sale.ruleId], { kind: "absolute", net: "95" });
+    const draft = await stage(input);
+    await approve(draft);
+    const concurrent = { ...ruleInput(sale.articleId!, book, "105"), ruleId: sale.ruleId, expectedVersion: 1 };
+    const revision = await success<SalesPriceRuleRevision>(call("POST", `${path}/rules/publish`, concurrent));
+    expect(await success(call("POST", `${changes}/${draft.id}/run`, {
+      requestId: randomUUID(), expectedVersion: draft.version, fingerprint: draft.fingerprint,
+    }))).toMatchObject({ phase: "blocked", cursor: 0, total: 1 });
+    expect(await success(call("GET", `${path}/rules/${sale.ruleId}/history`))).toMatchObject({
+      total: 2, items: [{ id: revision.id, value: { net: "105.000000" } }, { id: sale.id }],
+    });
+  });
+
+  it("round-trips bounded Sales list and rule CSV, preserving tiers and rejecting invalid rows", async () => {
+    const book = { ...listInput("EUR", false), name: "=2+2, Café" };
+    await success(call("POST", `${path}/lists/publish`, book));
+    const { id } = await article();
+    const rule = ruleInput(id, book, "120");
+    rule.value = {
+      kind: "price", net: "120", campaign: true, combinable: true, convert: false,
+      tiers: [{ minimum: "10", net: "109.9" }],
+      quantityDiscounts: [{ minimum: "20", basisPoints: 500 }],
+    };
+    rule.validUntil = "2027-01-31";
+    await success(call("POST", `${path}/rules/publish`, rule));
+    const exportPath = `${path}/price-change-export`;
+    const { csv } = await success<{ csv: string }>(call("POST", exportPath, {
+      scope: "rules", selection: { ruleIds: [rule.ruleId] },
+    }));
+    expect(csv).toContain('"\'=2+2, Café"');
+    expect((await changePreview({ kind: "csv", document: csv })).rows.map((entry) => entry.status)).toEqual(["unchanged", "unchanged"]);
+    const edited = csv.replace('"120.000000"', '"121.25"');
+    const changed = await stage({ kind: "csv", document: edited });
+    await approve(changed);
+    await success(call("POST", `${changes}/${changed.id}/run`, {
+      requestId: randomUUID(), fingerprint: changed.fingerprint, expectedVersion: changed.version,
+    }));
+    expect(await success(call("GET", `${path}/rules/${rule.ruleId}/history`))).toMatchObject({ items: [{
+      version: 2, validUntil: "2027-01-31",
+      value: { net: "121.250000", tiers: [{ minimum: "10", net: "109.9" }], quantityDiscounts: [{ minimum: "20", basisPoints: 500 }] },
+    }, { version: 1 }] });
+    expect((await changePreview({ kind: "csv", document: edited })).rows.map(({ status }) => status)).toEqual(["unchanged", "unchanged"]);
+    const encodedFormula = csv.replace('"\'=2+2, Café"', '"=2+2, Café"');
+    expect(await changePreview({ kind: "csv", document: encodedFormula })).toMatchObject({
+      stageable: false, errors: expect.arrayContaining([expect.objectContaining({ code: "PRICE_CSV_FORMULA_TEXT" })]),
+    });
+    const badScope = csv.replace(id, randomUUID());
+    expect(await changePreview({ kind: "csv", document: badScope })).toMatchObject({
+      stageable: false, errors: expect.arrayContaining([expect.objectContaining({ code: "PRICE_CSV_UNKNOWN_ARTICLE" })]),
+    });
+    const invalidAmount = csv.replace('"120.000000"', '"120,00"');
+    expect(await changePreview({ kind: "csv", document: invalidAmount })).toMatchObject({
+      stageable: false, errors: expect.arrayContaining([expect.objectContaining({ code: "PRICE_CSV_INVALID_ROW" })]),
+    });
+    const duplicate = csv + csv.trimEnd().split("\r\n").at(-1) + "\r\n";
+    expect(await changePreview({ kind: "csv", document: duplicate })).toMatchObject({ stageable: false });
+    await failure(call("POST", exportPath, { scope: "conditions", selection: { query: {} } }, "editor"), 403);
+  });
+
+  it("commits bounded chunks with idempotent resume and an explicit pause", async () => {
+    const book = listInput("CHF", false);
+    await success(call("POST", `${path}/lists/publish`, book));
+    const selected = [];
+    for (const size of [20, 6]) {
+      const entries = [];
+      for (let index = 0; index < size; index++) {
+        const { id } = await article();
+        entries.push(ruleInput(id, book, "100"));
+      }
+      const { previewHash } = await success<{ previewHash: string }>(
+        call("POST", `${path}/rules/bulk-preview`, { entries }),
+      );
+      await success(call("POST", `${path}/rules/bulk-publish`, { entries, previewHash }));
+      selected.push(...entries);
+    }
+    const input = bulk(selected.map(({ ruleId }) => ruleId), { kind: "percent", basisPoints: 1000 });
+    const draft = await stage(input);
+    await approve(draft);
+    const batch = { requestId: randomUUID(), fingerprint: draft.fingerprint, expectedVersion: draft.version };
+    const first = await success<{ version: number }>(call("POST", `${changes}/${draft.id}/run`, batch));
+    expect(first).toMatchObject({ total: 26, cursor: 25, phase: "partial" });
+    const paused = await success<{ version: number }>(call("POST", `${changes}/${draft.id}/pause`, {
+      expectedVersion: first.version, reason: "Explicit stop between native transactions",
+    }));
+    expect(paused).toMatchObject({ cursor: 25, phase: "paused" });
+    expect(await success(call("POST", `${changes}/${draft.id}/run`, batch))).toEqual(first);
+    const continued = { ...batch, expectedVersion: paused.version, requestId: randomUUID() };
+    expect(await success(call("POST", `${changes}/${draft.id}/run`, continued))).toMatchObject({
+      phase: "completed", cursor: 26, total: 26,
+    });
+    expect((await changeDetail(draft.id)).results).toHaveLength(26);
+  });
+
+  it("requires explicit warning acknowledgment for a margin-governed bulk revision", async () => {
+    vi.stubEnv("ORBIT_INTERNAL_PURCHASING_WORKSPACE_ID", workspaceId);
+    await scoped(workspaceId, projectId, (tx) => tx.projectModule.upsert({
+      where: { workspaceId_projectId_moduleId: { workspaceId, projectId, moduleId: "purchasing" } },
+      create: { workspaceId, projectId, moduleId: "purchasing", enabled: true, moduleVersion: "1.0.0" },
+      update: { enabled: true },
+    }));
+    const book = listInput("EUR", false);
+    await success(call("POST", `${path}/lists/publish`, book));
+    const sale = await addRule(book);
+    const endpoint = `${path}/articles/${sale.articleId}/calculation`;
+    await success(call("POST", `/purchasing/articles/${sale.articleId}/cost-basis/manual`, {
+      requestId: randomUUID(), expectedVersion: 0, currency: "EUR", unitCode: "piece",
+      effectiveOn: validFrom, net: "40", reason: "Synthetic approved purchase cost",
+    }));
+    await success(call("POST", `${endpoint}/policy`, {
+      currency: "EUR", mode: "warn", minimumMarginBasisPoints: 2500, costBasis: "manual",
+      expectedVersion: null, requestId: randomUUID(), reason: "Synthetic minimum margin policy",
+    }));
+    const input = bulk([sale.ruleId], { kind: "absolute", net: "50" });
+    expect(await changePreview(input)).toMatchObject({ stageable: true, rows: [{ status: "warning", after: "50.00" }] });
+    const draft = await stage(input);
+    await approve(draft);
+    const run = { expectedVersion: draft.version, fingerprint: draft.fingerprint, requestId: randomUUID() };
+    await failure(call("POST", `${changes}/${draft.id}/run`, run), 409, "PRICE_CHANGE_WARNING_CONFIRMATION_REQUIRED");
+    expect(await success(call("POST", `${changes}/${draft.id}/run`, { ...run, acceptWarnings: true }))).toMatchObject({
+      phase: "completed", cursor: 1,
+    });
+    expect(await changeDetail(draft.id)).toMatchObject({
+      phase: "completed", results: [{ version: 2 }],
+    });
+    await scoped(workspaceId, projectId, (tx) => tx.projectModule.update({
+      where: { workspaceId_projectId_moduleId: { workspaceId, projectId, moduleId: "purchasing" } },
+      data: { enabled: false },
+    }));
+    try {
+      await failure(call("GET", `${changes}/${draft.id}`), 404);
+    } finally {
+      await scoped(workspaceId, projectId, (tx) => tx.projectModule.update({
+        where: { workspaceId_projectId_moduleId: { workspaceId, projectId, moduleId: "purchasing" } },
+        data: { enabled: true },
+      }));
+    }
+  });
+
+  it("reviews a new CSV list and its rows together, then archives and restores a native rule", async () => {
+    const source = listInput("EUR", false);
+    await success(call("POST", `${path}/lists/publish`, source));
+    const recorded = await addRule(source, "29.87");
+    const { csv } = await success<{ csv: string }>(call("POST", `${path}/price-change-export`, {
+      scope: "rules", selection: { ruleIds: [recorded.ruleId] },
+    }));
+    const [header, list, rule] = readPriceCsv(csv);
+    const target = randomUUID();
+    const ruleId = randomUUID();
+    const code = `CSV-${randomUUID().slice(0, 8).toUpperCase()}`;
+    function replace(row: string[], key: string, value: string) {
+      row[header!.indexOf(key)] = value;
+    }
+    replace(list!, "id", target);
+    replace(list!, "list_code", code);
+    replace(list!, "expected_version", "");
+    replace(rule!, "list_id", target);
+    replace(rule!, "list_code", code);
+    replace(rule!, "id", ruleId);
+    replace(rule!, "expected_version", "");
+    const input = { kind: "csv", document: writePriceCsv([header!, rule!, list!]) };
+    const draft = await stage(input);
+    await failure(call("GET", `${path}/lists/${target}/history`), 404);
+    await approve(draft);
+    await success(call("POST", `${changes}/${draft.id}/run`, {
+      expectedVersion: draft.version, fingerprint: draft.fingerprint, requestId: randomUUID(),
+    }));
+    expect(await success(call("GET", `${path}/rules/${ruleId}/history`))).toMatchObject({
+      total: 1, items: [{ ruleId, listId: target, version: 1, value: { net: "29.870000" } }],
+    });
+    for (const [kind, archived] of [["archive", true], ["restore", false]] as const) {
+      const command = await stage(bulk([ruleId], { kind }));
+      await approve(command);
+      await success(call("POST", `${changes}/${command.id}/run`, {
+        expectedVersion: command.version, fingerprint: command.fingerprint, requestId: randomUUID(),
+      }));
+      const history = await success<{ total: number; items: SalesPriceRuleRevision[] }>(
+        call("GET", `${path}/rules/${ruleId}/history`),
+      );
+      expect(history.total).toBe(archived ? 2 : 3);
+      expect(history.items[0]).toMatchObject({ archived, version: archived ? 2 : 3, value: { net: "29.870000" } });
+    }
+  });
 });

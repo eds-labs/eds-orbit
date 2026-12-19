@@ -82,7 +82,7 @@ function normalizedDecimal(value: string) {
   return formatMicros(decimalToMicros(value), 6);
 }
 
-function normalizedConditions({
+export function normalizedConditions({
   minOrderQuantity,
   orderMultiple,
   tiers,

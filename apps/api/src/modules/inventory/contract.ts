@@ -39,6 +39,7 @@ export {
 } from "./regulatory-operations.ts";
 export {
   purchasingArticleReferences,
+  purchasingPriceCatalogArticles,
   purchasingArticleSearch,
   purchasingPackagingUnits,
   purchasingPriceUnits,
@@ -76,7 +77,9 @@ export {
   requireSalesPricingUnit,
   assertArticlePricingReference,
   salesPricingArticles,
+  salesPricingSubjectFilter,
   salesPricingVariantGroups,
+  salesPricingVariantMemberIds,
   readSalesPricingVariantGroup,
   type PricingVariantGroup,
   salesPricingStockArticles,

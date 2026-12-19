@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useWorkspace } from "@/components/workspace-context";
+import { PriceChangeWorkflow } from "@/components/erp/price-change-workflow";
 import {
   Alert,
   Button,
@@ -25,9 +26,16 @@ import {
   type SalesPriceListRevision,
   type SalesPriceRuleRevision,
 } from "../../../../../packages/schemas/src/sales-pricing";
+import { priceChangeLimit } from "../../../../../packages/schemas/src/price-changes";
 import { useFinanceAccess } from "./access";
+import { PricingBulkTools, type PricingSelection } from "./pricing-bulk-tools";
+import { PricingFilters } from "./pricing-filters";
+import { SalesCostProposals } from "./sales-cost-proposals";
 import { PriceListDerivations, PricingDraftWorkspace } from "./pricing-drafts";
-import { PricingPublicationPanel, usePricingPublication } from "./pricing-publication";
+import {
+  PricingPublicationPanel,
+  usePricingPublication,
+} from "./pricing-publication";
 import {
   PriceListEditor,
   PriceRuleEditor,
@@ -38,7 +46,11 @@ import {
 type L10n = (de: string, en: string) => string;
 type Page<T> = { items: T[]; total: number; page: number; pageSize: number };
 type Tab = "details" | "history";
-type Mode = "lists" | "article" | "conditions" | "drafts";
+type BrowseMode = "lists" | "article" | "conditions";
+type Mode = BrowseMode | "drafts" | "changes" | "cost-proposals";
+const isBrowseMode = (mode: Mode): mode is BrowseMode =>
+  mode === "lists" || mode === "article" || mode === "conditions";
+const bulkSelectionLimit = priceChangeLimit;
 type Rule = SalesPriceRuleRevision & {
   article?: { sku: string; name: string } | null;
 };
@@ -92,13 +104,21 @@ function ScopedPricing({
   const { owner, write } = useFinanceAccess();
   const L: L10n = (de, en) => (locale === "de" ? de : en);
   const [mode, setMode] = useState<Mode>(
-    section ?? (owner && (customerId || groupId)
-      ? "conditions"
-      : articleId
-        ? "article"
-        : "lists"),
+    section ??
+      (owner && (customerId || groupId)
+        ? "conditions"
+        : articleId
+          ? "article"
+          : "lists"),
   );
   const [query, setQuery] = useState("");
+  const [extendedFilters, setExtendedFilters] = useState<
+    Record<string, string>
+  >({});
+  const [selection, setSelection] = useState<PricingSelection | null>(null);
+  const [selectionCount, setSelectionCount] = useState(0);
+  const [bulkInput, setBulkInput] = useState<unknown>(null);
+  const [returnMode, setReturnMode] = useState<BrowseMode | null>(null);
   const [currency, setCurrency] = useState("");
   const [kind, setKind] = useState("");
   const [on, setOn] = useState("");
@@ -126,7 +146,7 @@ function ScopedPricing({
   const [preferenceError, setPreferenceError] = useState(false);
   const preferenceQueue = useRef(Promise.resolve());
   const preference = useResource<{ preference: TableView<Column> | null }>(
-    mode === "drafts" ? null : preferencePath,
+    isBrowseMode(mode) ? preferencePath : null,
   );
   const view =
     localViews[rulesEndpoint] ??
@@ -155,8 +175,18 @@ function ScopedPricing({
   const listPath = mode === "lists" ? `${base}/lists?${listParams}` : null;
   const lists = useResource<Page<SalesPriceListRevision>>(listPath);
   const books = lists.path === listPath ? (lists.data?.items ?? []) : [];
+  const pinnedListPath =
+    mode === "lists" && listId && !books.some((book) => book.listId === listId)
+      ? `${base}/lists?listId=${encodeURIComponent(listId)}`
+      : null;
+  const pinnedLists = useResource<Page<SalesPriceListRevision>>(pinnedListPath);
+  const pinnedList =
+    pinnedLists.path === pinnedListPath ? pinnedLists.data?.items[0] : null;
+  const selectableLists = pinnedList ? [pinnedList, ...books] : books;
   const selectedList =
-    books.find((book) => book.listId === listId) ?? books[0] ?? null;
+    selectableLists.find((book) => book.listId === listId) ??
+    (listId ? null : selectableLists[0]) ??
+    null;
   const subject = conditionMode
     ? customerId
       ? { scope: "customer" as const, id: customerId }
@@ -166,6 +196,7 @@ function ScopedPricing({
     : undefined;
 
   const rulesParams = new URLSearchParams({
+    ...extendedFilters,
     page: String(rulePage),
     pageSize: "25",
     sort: view.sort.id,
@@ -183,7 +214,7 @@ function ScopedPricing({
   if (kind) rulesParams.set("kind", kind);
   if (on) rulesParams.set("on", on);
   const rulePath =
-    mode !== "drafts" && (mode !== "lists" || selectedList)
+    isBrowseMode(mode) && (mode !== "lists" || selectedList)
       ? `${rulesEndpoint}?${rulesParams}`
       : null;
   const rules = useResource<Page<Rule>>(rulePath);
@@ -197,6 +228,36 @@ function ScopedPricing({
           : null;
   const history = useResource<Page<Rule | SalesPriceListRevision>>(historyPath);
   const currentRules = rules.path === rulePath ? (rules.data?.items ?? []) : [];
+  const stableTotal =
+    rules.path === rulePath && !rules.loading ? (rules.data?.total ?? 0) : 0;
+  const bulkScope = conditionMode ? "conditions" : "rules";
+  const filterQuery = Object.fromEntries(
+    [...rulesParams].filter(([key]) => key !== "page" && key !== "pageSize"),
+  );
+  const selectedIds = new Set(
+    selection && "ruleIds" in selection ? selection.ruleIds : [],
+  );
+  const frozenQuery = selection && "query" in selection;
+  function selectForBulk(ruleId: string, checked: boolean) {
+    const ids = new Set(selectedIds);
+    if (checked && ids.size < bulkSelectionLimit) ids.add(ruleId);
+    if (!checked) ids.delete(ruleId);
+    setSelection(ids.size ? { ruleIds: [...ids] } : null);
+    setSelectionCount(ids.size);
+  }
+  function selectSearch() {
+    setSelection({ query: filterQuery });
+    setSelectionCount(stableTotal);
+  }
+  function clearSelection() {
+    setSelection(null);
+    setSelectionCount(0);
+  }
+  function openChange(input: unknown) {
+    if (isBrowseMode(mode)) setReturnMode(mode);
+    setBulkInput(input);
+    setMode("changes");
+  }
 
   function clearRecord() {
     setActiveRule(null);
@@ -206,13 +267,23 @@ function ScopedPricing({
     setRulePage(1);
   }
   function changeMode(next: Mode) {
+    if (next === mode) return;
     setMode(next);
     setKind("");
+    setExtendedFilters({});
+    clearSelection();
     clearRecord();
   }
   function selectBook(id: string) {
-    setListId(id);
+    setListId(id || null);
     clearRecord();
+  }
+  function selectReference(id: string) {
+    setMode("lists");
+    setQuery("");
+    setListPage(1);
+    setExtendedFilters({});
+    selectBook(id);
   }
   function selectRule(rule: Rule) {
     setActiveRule(rule);
@@ -235,7 +306,7 @@ function ScopedPricing({
     ? (ruleArticle ?? priceKindLabel(activeRule.kind, L))
     : selectedList?.name;
   const canEdit =
-    mode !== "drafts" &&
+    isBrowseMode(mode) &&
     write &&
     (mode !== "lists" || selectedList) &&
     (!conditionMode || owner);
@@ -326,30 +397,47 @@ function ScopedPricing({
           {history.path === historyPath && history.data && (
             <>
               <ul className="grid gap-3">
-                {history.data.items.map((row) => (
-                  <li key={row.id} className="rounded border border-border p-3">
-                    <strong>
-                      {L("Version", "Revision")} {row.version}
-                    </strong>{" "}
-                    ·{" "}
-                    {row.archived
-                      ? L("Archiviert", "Archived")
-                      : L("Freigegeben", "Published")}
-                    <p>
-                      {"value" in row
-                        ? (pricingValueText(row.value) ??
-                          priceKindLabel(row.kind, L))
-                        : row.name}{" "}
-                      · {row.currency} · {range(row)}
-                    </p>
-                    <p className="text-sm">
-                      {new Intl.DateTimeFormat(locale, {
-                        dateStyle: "medium",
-                        timeStyle: "short",
-                      }).format(new Date(row.recordedAt))}
-                    </p>
-                  </li>
-                ))}
+                {history.data.items.map((row, index, revisions) => {
+                  const previous = revisions[index + 1];
+                  return (
+                    <li
+                      key={row.id}
+                      className="rounded border border-border p-3"
+                    >
+                      <strong>
+                        {L("Version", "Revision")} {row.version}
+                      </strong>{" "}
+                      ·{" "}
+                      {row.archived
+                        ? L("Archiviert", "Archived")
+                        : L("Freigegeben", "Published")}
+                      <p>
+                        {"value" in row
+                          ? (pricingValueText(row.value) ??
+                            priceKindLabel(row.kind, L))
+                          : row.name}{" "}
+                        · {row.currency} · {range(row)}
+                      </p>
+                      {previous && (
+                        <p className="text-sm text-muted-foreground">
+                          {L("Vorherige Revision", "Previous revision")}{" "}
+                          {previous.version} ·{" "}
+                          {"value" in previous
+                            ? pricingValueText(previous.value)
+                            : previous.name}
+                        </p>
+                      )}
+                      <p className="break-all text-sm">
+                        {L("Bearbeitet durch", "Recorded by")} {row.recordedBy}{" "}
+                        ·{" "}
+                        {new Intl.DateTimeFormat(locale, {
+                          dateStyle: "medium",
+                          timeStyle: "short",
+                        }).format(new Date(row.recordedAt))}
+                      </p>
+                    </li>
+                  );
+                })}
               </ul>
               <Pager L={L} data={history.data} update={setHistoryPage} />
             </>
@@ -400,6 +488,15 @@ function ScopedPricing({
                         [
                           "conditions",
                           L("Kundenkonditionen", "Customer conditions"),
+                        ],
+                      ]
+                    : []),
+                  ["changes", L("Preisänderungen", "Price changes")],
+                  ...(owner
+                    ? [
+                        [
+                          "cost-proposals",
+                          L("EK-Preisvorschläge", "Cost price proposals"),
                         ],
                       ]
                     : []),
@@ -470,7 +567,7 @@ function ScopedPricing({
                     <option value="">
                       {L("Keine Preisliste", "No price list")}
                     </option>
-                    {books.map((book) => (
+                    {selectableLists.map((book) => (
                       <option key={book.listId} value={book.listId}>
                         {book.code} · {book.name} · {book.currency}
                       </option>
@@ -480,6 +577,11 @@ function ScopedPricing({
                 {lists.errorPath === listPath && lists.error && (
                   <Alert kind="error">{lists.error.message}</Alert>
                 )}
+                {pinnedListPath &&
+                  pinnedLists.errorPath === pinnedListPath &&
+                  pinnedLists.error && (
+                    <Alert kind="error">{pinnedLists.error.message}</Alert>
+                  )}
                 <Pager
                   L={L}
                   data={lists.path === listPath ? lists.data : null}
@@ -525,14 +627,63 @@ function ScopedPricing({
         )}
       </PageHead>
       {notice && <Alert>{notice}</Alert>}
-      <PricingPublicationPanel publication={publication} L={L} />
-      {mode === "drafts" ? (
-        <PricingDraftWorkspace write={write} conditions={owner} publication={publication} L={L} />
+      {(isBrowseMode(mode) || mode === "drafts") && (
+        <PricingPublicationPanel publication={publication} L={L} />
+      )}
+      {mode === "changes" ? (
+        <section className="grid gap-3">
+          {returnMode && (
+            <div>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setMode(returnMode);
+                  setReturnMode(null);
+                }}
+              >
+                {L("Zurück zu Preisen", "Back to prices")}
+              </Button>
+            </div>
+          )}
+          <PriceChangeWorkflow
+            projectId={project.id}
+            base="/sales/pricing/price-changes"
+            input={bulkInput}
+            locale={locale}
+            canPrepare={write}
+            canApprove={owner}
+            canPublish={owner}
+            onPublished={() => {
+              rules.refresh();
+              history.refresh();
+            }}
+          />
+        </section>
+      ) : mode === "cost-proposals" && owner ? (
+        <SalesCostProposals
+          projectId={project.id}
+          locale={locale}
+          onSelect={openChange}
+        />
+      ) : mode === "drafts" ? (
+        <PricingDraftWorkspace
+          write={write}
+          conditions={owner}
+          publication={publication}
+          L={L}
+        />
       ) : full && hasDetail ? (
         <section className="mt-4 grid gap-4">
           {detail}
           {tab === "details" && !activeRule && selectedList && (
-            <PriceListDerivations list={selectedList} write={write} publication={publication} L={L} />
+            <PriceListDerivations
+              list={selectedList}
+              write={write}
+              publication={publication}
+              L={L}
+              onSelectReference={selectReference}
+            />
           )}
         </section>
       ) : (
@@ -593,9 +744,95 @@ function ScopedPricing({
           </div>
           {mode === "lists" && selectedList && (
             <div className="mb-4">
-              <PriceListDerivations list={selectedList} write={write} publication={publication} L={L} />
+              <PriceListDerivations
+                list={selectedList}
+                write={write}
+                publication={publication}
+                L={L}
+                onSelectReference={selectReference}
+              />
             </div>
           )}
+          <PricingFilters
+            key={mode}
+            projectId={project.id}
+            locale={locale}
+            L={L}
+            conditions={conditionMode}
+            canReadConditions={owner}
+            subjectFixed={Boolean(subject)}
+            listFixed={mode === "lists"}
+            applied={extendedFilters}
+            onApply={(next) => {
+              setExtendedFilters(next);
+              clearRecord();
+            }}
+          />
+          {rulePath && (
+            <>
+              <div
+                className="my-3 flex flex-wrap items-center gap-2"
+                aria-label={L("Preisauswahl", "Price selection")}
+              >
+                <span role="status">
+                  {frozenQuery
+                    ? L(
+                        `Filterauswahl: ${selectionCount} Regeln`,
+                        `Filter selection: ${selectionCount} rules`,
+                      )
+                    : L(
+                        `${selectionCount} Regeln ausgewählt`,
+                        `${selectionCount} rules selected`,
+                      )}
+                </span>
+                <Button
+                  variant="outline"
+                  type="button"
+                  onClick={selectSearch}
+                  disabled={
+                    stableTotal === 0 || stableTotal > bulkSelectionLimit
+                  }
+                >
+                  {L(
+                    "Gefiltertes Ergebnis auswählen",
+                    "Select filtered results",
+                  )}
+                </Button>
+                {selection && (
+                  <Button
+                    variant="ghost"
+                    type="button"
+                    onClick={clearSelection}
+                  >
+                    {L("Auswahl aufheben", "Clear selection")}
+                  </Button>
+                )}
+                {stableTotal > bulkSelectionLimit && (
+                  <span className="text-sm text-muted-foreground">
+                    {L(
+                      "Filter neu eingrenzen oder einzelne Regeln auswählen.",
+                      "Narrow the filter or select individual rules.",
+                    )}
+                  </span>
+                )}
+              </div>
+            </>
+          )}
+          <PricingBulkTools
+            projectId={project.id}
+            scope={bulkScope}
+            L={L}
+            canPrepare={write}
+            canCalculate={owner}
+            selection={selection}
+            selectedCount={selectionCount}
+            selectedList={selectedList}
+            currentQuery={filterQuery}
+            exportAvailable={
+              Boolean(rulePath) && stableTotal <= bulkSelectionLimit
+            }
+            onInput={openChange}
+          />
           {rulePath && rules.loading && <Loading />}
           {rules.errorPath === rulePath && rules.error && (
             <Alert kind="error">{rules.error.message}</Alert>
@@ -629,6 +866,36 @@ function ScopedPricing({
                     row.article
                       ? `${row.article.sku} · ${row.article.name}`
                       : priceKindLabel(row.kind, L),
+                  renderPrimary: (row, value, open) => (
+                    <div className="flex min-w-0 items-center gap-2">
+                      <input
+                        type="checkbox"
+                        className="mx-1 size-4 shrink-0"
+                        aria-label={L(
+                          `Regel für ${row.article?.sku ?? row.kind} auswählen`,
+                          `Select rule for ${row.article?.sku ?? row.kind}`,
+                        )}
+                        checked={Boolean(
+                          selectedIds.has(row.ruleId) ||
+                          (frozenQuery &&
+                            JSON.stringify(selection.query) ===
+                              JSON.stringify(filterQuery)),
+                        )}
+                        disabled={Boolean(
+                          frozenQuery ||
+                          (!selectedIds.has(row.ruleId) &&
+                            selectedIds.size >= bulkSelectionLimit),
+                        )}
+                        onClick={(event) => event.stopPropagation()}
+                        onKeyDown={(event) => event.stopPropagation()}
+                        onChange={(event) =>
+                          selectForBulk(row.ruleId, event.target.checked)
+                        }
+                      />
+                      <span className="min-w-0 break-words">{value}</span>
+                      {open}
+                    </div>
+                  ),
                 },
                 {
                   id: "amount",
@@ -664,6 +931,11 @@ function ScopedPricing({
               defaults={defaultView}
               onViewChange={changeView}
               rowId={(row) => row.ruleId}
+              rowLabel={(row) =>
+                row.article
+                  ? `${row.article.sku} · ${row.article.name}`
+                  : priceKindLabel(row.kind, L)
+              }
               selectedId={activeRule?.ruleId ?? null}
               onSelect={selectRule}
               locale={locale}

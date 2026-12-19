@@ -1,9 +1,77 @@
-import type { DbTx } from "../../../../../packages/db/src/index.ts";
+import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { DomainError } from "../../shared.ts";
 import { articleOperations } from "./article-policy.ts";
 import { requireInventoryAccess } from "./service.ts";
 import { effectiveBaseUnit, readUnit } from "./units.ts";
+
+/** A predicate over the owning Inventory projections, correlated to a scoped price subject. */
+export async function salesPricingSubjectFilter(
+  tx: DbTx,
+  s: Scope,
+  references: { articleId: Prisma.Sql; variantGroupId: Prisma.Sql },
+  filter: {
+    q?: string | undefined;
+    categoryId?: string | undefined;
+    itemGroupId?: string | undefined;
+  },
+) {
+  const { q, categoryId, itemGroupId } = filter;
+  if (!q && !categoryId && !itemGroupId) return Prisma.empty;
+  await requireInventoryAccess(tx, s);
+  const scope = (workspace: Prisma.Sql, project: Prisma.Sql) =>
+    Prisma.sql`${workspace} = ${s.workspaceId}::uuid AND ${project} = ${s.projectId}::uuid`;
+  const categoryMatch = categoryId
+    ? Prisma.sql`AND EXISTS (
+        WITH RECURSIVE selected(id) AS (
+          SELECT category.id FROM "InventoryCategory" category
+          WHERE ${scope(Prisma.sql`category."workspaceId"`, Prisma.sql`category."projectId"`)}
+            AND category.id = ${categoryId}::uuid
+          UNION
+          SELECT child.id FROM "InventoryCategory" child
+          JOIN selected ON child."parentId" = selected.id
+          WHERE ${scope(Prisma.sql`child."workspaceId"`, Prisma.sql`child."projectId"`)}
+        )
+        SELECT 1 FROM "InventoryEffectiveArticleCategory" category
+        JOIN selected ON category."categoryId" = selected.id
+        WHERE (category."workspaceId", category."projectId", category."articleId") =
+          (article."workspaceId", article."projectId", article.id)
+      )`
+    : Prisma.empty;
+  const itemGroupMatch = itemGroupId
+    ? Prisma.sql`AND EXISTS (
+        SELECT 1 FROM "InventoryEffectiveArticleMaster" master
+        WHERE (master."workspaceId", master."projectId", master."articleId") =
+          (article."workspaceId", article."projectId", article.id)
+          AND master."itemGroupId" = ${itemGroupId}::uuid
+      )`
+    : Prisma.empty;
+  const search = q
+    ? Prisma.sql`AND (
+        strpos(lower(article.sku), lower(${q})) > 0
+        OR strpos(lower(article.name), lower(${q})) > 0
+      )`
+    : Prisma.empty;
+  const templateSearch =
+    q && !categoryId && !itemGroupId
+      ? Prisma.sql`OR EXISTS (
+        SELECT 1 FROM "InventoryVariantGroup" variant
+        WHERE ${scope(Prisma.sql`variant."workspaceId"`, Prisma.sql`variant."projectId"`)}
+          AND variant.id = ${references.variantGroupId}
+          AND (strpos(lower(variant.code), lower(${q})) > 0
+            OR strpos(lower(variant.name), lower(${q})) > 0)
+      )`
+      : Prisma.empty;
+  return Prisma.sql`AND (
+      EXISTS (
+        SELECT 1 FROM "InventoryArticle" article
+        WHERE ${scope(Prisma.sql`article."workspaceId"`, Prisma.sql`article."projectId"`)}
+          AND article.id = ${references.articleId}
+          ${search} ${categoryMatch} ${itemGroupMatch}
+      )
+      ${templateSearch}
+    )`;
+}
 
 export type PricingUnit = {
   code: string;
@@ -11,7 +79,11 @@ export type PricingUnit = {
   denominator: string;
 };
 /** Article price histories are readable after the article is retired. */
-export async function assertArticlePricingReference(tx: DbTx, scope: Scope, id: string) {
+export async function assertArticlePricingReference(
+  tx: DbTx,
+  scope: Scope,
+  id: string,
+) {
   await requireInventoryAccess(tx, scope);
   const article = await tx.inventoryArticle.findFirst({
     where: { workspaceId: scope.workspaceId, projectId: scope.projectId, id },
@@ -37,7 +109,11 @@ export async function salesPricingVariantGroups(
   if (!groupIds.length) return [];
   await requireInventoryAccess(tx, s);
   return tx.inventoryVariantGroup.findMany({
-    where: { workspaceId: s.workspaceId, projectId: s.projectId, id: { in: [...groupIds] } },
+    where: {
+      workspaceId: s.workspaceId,
+      projectId: s.projectId,
+      id: { in: [...groupIds] },
+    },
     select: variantGroupSelect,
   });
 }
@@ -54,13 +130,36 @@ export async function readSalesPricingVariantGroup(
     where: { ...scope, articleId },
     select: { groupId: true },
   });
-  return membership ? tx.inventoryVariantGroup.findFirst({
-    where: { ...scope, id: membership.groupId },
-    select: variantGroupSelect,
-  }) : null;
+  return membership
+    ? tx.inventoryVariantGroup.findFirst({
+        where: { ...scope, id: membership.groupId },
+        select: variantGroupSelect,
+      })
+    : null;
 }
 
-export type PricingVariantGroup = Awaited<ReturnType<typeof salesPricingVariantGroups>>[number];
+/** Bounded Inventory-owned member IDs for reviewing a Sales template change. */
+export async function salesPricingVariantMemberIds(
+  tx: DbTx,
+  s: Scope,
+  groupId: string,
+  maximum: number,
+) {
+  await requireInventoryAccess(tx, s);
+  const rows = await tx.inventoryVariant.findMany({
+    where: { workspaceId: s.workspaceId, projectId: s.projectId, groupId },
+    select: { articleId: true },
+    orderBy: { articleId: "asc" },
+    take: maximum + 1,
+  });
+  if (rows.length > maximum)
+    throw new DomainError("PRICE_CHANGE_VARIANT_GROUP_LIMIT", 422);
+  return rows.map(({ articleId }) => articleId);
+}
+
+export type PricingVariantGroup = Awaited<
+  ReturnType<typeof salesPricingVariantGroups>
+>[number];
 
 export type PricingArticle = {
   id: string;
@@ -138,9 +237,9 @@ export async function salesPricingArticles(
       select: { articleId: true, groupId: true },
     }),
   ]);
-  const groups = await salesPricingVariantGroups(
-    tx, s, [...new Set(variants.map(({ groupId }) => groupId))],
-  );
+  const groups = await salesPricingVariantGroups(tx, s, [
+    ...new Set(variants.map(({ groupId }) => groupId)),
+  ]);
   const byGroup = new Map(groups.map((group) => [group.id, group]));
   const variantByArticle = new Map(
     variants.map(({ articleId, groupId }) => [articleId, byGroup.get(groupId)]),

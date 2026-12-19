@@ -7311,3 +7311,69 @@ model SalesArticleMarginRevision {
   @@unique([projectId, articleId, currency, version], map: "sales_article_margin_revision_version_key")
   @@unique([projectId, requestId])
 }
+
+model PricingChangeSet {
+  id          String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  owner       String
+  createdBy   String
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  reason      String
+  requestId   String   @db.Uuid
+  requestHash String
+  fingerprint String
+  actionId    String   @db.Uuid
+  selection   Json
+  commands    Json
+  reviews     Json
+  version     Int      @default(1)
+  cursor      Int      @default(0)
+  phase       String   @default("staged")
+  results     Json     @default("[]")
+  runs        Json     @default("[]")
+
+  @@unique([projectId, owner, requestId])
+  @@index([projectId, owner, createdAt(sort: Desc), id(sort: Desc)])
+}
+
+model SalesCostWatch {
+  id            String    @id @db.Uuid
+  workspaceId   String    @db.Uuid
+  projectId     String    @db.Uuid
+  articleId     String    @db.Uuid
+  listId        String    @db.Uuid
+  currency      String
+  unit          String
+  version       Int
+  enabled       Boolean
+  configuration Json
+  configuredBy  String
+  reason        String
+  configuredAt  DateTime  @default(now()) @db.Timestamptz(6)
+  requestId     String    @db.Uuid
+  requestHash   String
+  baseline      Json?
+  lastCheckedAt DateTime? @db.Timestamptz(6)
+  lastIssue     String?
+  nextCheckAt   DateTime? @db.Timestamptz(6)
+
+  @@unique([workspaceId, projectId, id], map: "sales_cost_watch_scope_key")
+  @@unique([projectId, articleId, listId, currency, unit], map: "sales_cost_watch_target_key")
+  @@unique([projectId, requestId], map: "sales_cost_watch_request_key")
+  @@index([projectId, nextCheckAt, id], map: "sales_cost_watch_schedule_idx")
+}
+
+model SalesCostProposal {
+  id           String   @id @db.Uuid
+  workspaceId  String   @db.Uuid
+  projectId    String   @db.Uuid
+  watchId      String   @db.Uuid
+  watchVersion Int
+  changeKey    String
+  snapshot     Json
+  recordedAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([projectId, watchId, changeKey], map: "sales_cost_proposal_change_key")
+  @@index([projectId, watchId, recordedAt(sort: Desc), id], map: "sales_cost_proposal_history_idx")
+}

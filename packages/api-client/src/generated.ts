@@ -12696,6 +12696,193 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/purchasing/price-changes/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/purchasing/price-changes/capabilities */
+        get: operations["GET__api_projects__projectId_purchasing_price_changes_capabilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/purchasing/price-changes/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/purchasing/price-changes/catalog */
+        get: operations["GET__api_projects__projectId_purchasing_price_changes_catalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/purchasing/price-changes/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/purchasing/price-changes/export */
+        post: operations["POST__api_projects__projectId_purchasing_price_changes_export"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/purchasing/price-changes/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/purchasing/price-changes/template */
+        get: operations["GET__api_projects__projectId_purchasing_price_changes_template"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/purchasing/price-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/purchasing/price-changes */
+        get: operations["GET__api_projects__projectId_purchasing_price_changes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/purchasing/price-changes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/purchasing/price-changes/:id */
+        get: operations["GET__api_projects__projectId_purchasing_price_changes__id"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/purchasing/price-changes/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/purchasing/price-changes/preview */
+        post: operations["POST__api_projects__projectId_purchasing_price_changes_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/purchasing/price-changes/stage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/purchasing/price-changes/stage */
+        post: operations["POST__api_projects__projectId_purchasing_price_changes_stage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/purchasing/price-changes/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/purchasing/price-changes/:id/decision */
+        post: operations["POST__api_projects__projectId_purchasing_price_changes__id_decision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/purchasing/price-changes/{id}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/purchasing/price-changes/:id/run */
+        post: operations["POST__api_projects__projectId_purchasing_price_changes__id_run"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/purchasing/price-changes/{id}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/purchasing/price-changes/:id/pause */
+        post: operations["POST__api_projects__projectId_purchasing_price_changes__id_pause"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/quality/members": {
         parameters: {
             query?: never;
@@ -15627,6 +15814,194 @@ export interface paths {
         put?: never;
         /** /api/projects/:projectId/sales/pricing/articles/:id/calculation/publish */
         post: operations["POST__api_projects__projectId_sales_pricing_articles__id_calculation_publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/sales/pricing/price-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/sales/pricing/price-changes */
+        get: operations["GET__api_projects__projectId_sales_pricing_price_changes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/sales/pricing/price-changes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/sales/pricing/price-changes/:id */
+        get: operations["GET__api_projects__projectId_sales_pricing_price_changes__id"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/sales/pricing/price-changes/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/sales/pricing/price-changes/preview */
+        post: operations["POST__api_projects__projectId_sales_pricing_price_changes_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/sales/pricing/price-changes/stage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/sales/pricing/price-changes/stage */
+        post: operations["POST__api_projects__projectId_sales_pricing_price_changes_stage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/sales/pricing/price-changes/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/sales/pricing/price-changes/:id/decision */
+        post: operations["POST__api_projects__projectId_sales_pricing_price_changes__id_decision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/sales/pricing/price-changes/{id}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/sales/pricing/price-changes/:id/run */
+        post: operations["POST__api_projects__projectId_sales_pricing_price_changes__id_run"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/sales/pricing/price-changes/{id}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/sales/pricing/price-changes/:id/pause */
+        post: operations["POST__api_projects__projectId_sales_pricing_price_changes__id_pause"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/sales/pricing/price-change-export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/sales/pricing/price-change-export */
+        post: operations["POST__api_projects__projectId_sales_pricing_price_change_export"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/sales/pricing/cost-proposals/watches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/sales/pricing/cost-proposals/watches */
+        get: operations["GET__api_projects__projectId_sales_pricing_cost_proposals_watches"];
+        put?: never;
+        /** /api/projects/:projectId/sales/pricing/cost-proposals/watches */
+        post: operations["POST__api_projects__projectId_sales_pricing_cost_proposals_watches"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/sales/pricing/cost-proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/sales/pricing/cost-proposals */
+        get: operations["GET__api_projects__projectId_sales_pricing_cost_proposals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/sales/pricing/cost-proposals/watches/{id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/sales/pricing/cost-proposals/watches/:id/check */
+        post: operations["POST__api_projects__projectId_sales_pricing_cost_proposals_watches__id_check"];
         delete?: never;
         options?: never;
         head?: never;
@@ -171056,6 +171431,2168 @@ export interface operations {
             };
         };
     };
+    GET__api_projects__projectId_purchasing_price_changes_capabilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        prepare: boolean;
+                        approve: boolean;
+                        publish: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        prepare: boolean;
+                        approve: boolean;
+                        publish: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_purchasing_price_changes_catalog: {
+        parameters: {
+            query: {
+                asOf: string;
+                q?: string;
+                articleId?: string;
+                categoryId?: string;
+                itemGroupId?: string;
+                supplierId?: string;
+                listCode?: string;
+                currency?: string;
+                unitCode?: string;
+                status?: "current" | "historical" | "future" | "archived";
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            supplierId: string;
+                            supplierName: string;
+                            /** Format: uuid */
+                            sourceId: string;
+                            sourceVersion: number;
+                            /** Format: uuid */
+                            articleId: string;
+                            articleName: string;
+                            sku: string;
+                            supplierSku: string;
+                            itemGroupId: string | null;
+                            /** @enum {string} */
+                            status: "current" | "historical" | "future" | "archived";
+                            price: {
+                                unitCode: string;
+                                baseUnitCode: string;
+                                numerator: string;
+                                denominator: string;
+                                /** Format: uuid */
+                                id: string;
+                                sourceVersion: number;
+                                currency: string;
+                                net: string;
+                                /** Format: date */
+                                validFrom: string;
+                                /** Format: date */
+                                validUntil?: string;
+                                conditions?: {
+                                    minOrderQuantity?: string;
+                                    orderMultiple?: string;
+                                    tiers?: {
+                                        minQuantity: string;
+                                        net: string;
+                                    }[];
+                                    discountTiers?: {
+                                        minQuantity: string;
+                                        basisPoints: number;
+                                    }[];
+                                };
+                                appliedTierMinimum?: string;
+                                appliedDiscountBasisPoints?: number;
+                                appliedDiscountMinimum?: string;
+                                /** Format: date-time */
+                                createdAt: string;
+                                priceList?: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    code: string;
+                                    name: string;
+                                    revision: number;
+                                };
+                                actorId?: string;
+                                reason?: string;
+                            };
+                        }[];
+                        total: number;
+                        page: number;
+                        pageSize: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            supplierId: string;
+                            supplierName: string;
+                            /** Format: uuid */
+                            sourceId: string;
+                            sourceVersion: number;
+                            /** Format: uuid */
+                            articleId: string;
+                            articleName: string;
+                            sku: string;
+                            supplierSku: string;
+                            itemGroupId: string | null;
+                            /** @enum {string} */
+                            status: "current" | "historical" | "future" | "archived";
+                            price: {
+                                unitCode: string;
+                                baseUnitCode: string;
+                                numerator: string;
+                                denominator: string;
+                                /** Format: uuid */
+                                id: string;
+                                sourceVersion: number;
+                                currency: string;
+                                net: string;
+                                /** Format: date */
+                                validFrom: string;
+                                /** Format: date */
+                                validUntil?: string;
+                                conditions?: {
+                                    minOrderQuantity?: string;
+                                    orderMultiple?: string;
+                                    tiers?: {
+                                        minQuantity: string;
+                                        net: string;
+                                    }[];
+                                    discountTiers?: {
+                                        minQuantity: string;
+                                        basisPoints: number;
+                                    }[];
+                                };
+                                appliedTierMinimum?: string;
+                                appliedDiscountBasisPoints?: number;
+                                appliedDiscountMinimum?: string;
+                                /** Format: date-time */
+                                createdAt: string;
+                                priceList?: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    code: string;
+                                    name: string;
+                                    revision: number;
+                                };
+                                actorId?: string;
+                                reason?: string;
+                            };
+                        }[];
+                        total: number;
+                        page: number;
+                        pageSize: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_purchasing_price_changes_export: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    selection: {
+                        /** @enum {string} */
+                        kind: "ids";
+                        /** Format: date */
+                        asOf: string;
+                        ids: string[];
+                    } | {
+                        /** @enum {string} */
+                        kind: "query";
+                        query: {
+                            /** Format: date */
+                            asOf: string;
+                            q?: string;
+                            /** Format: uuid */
+                            articleId?: string;
+                            /** Format: uuid */
+                            categoryId?: string;
+                            /** Format: uuid */
+                            itemGroupId?: string;
+                            /** Format: uuid */
+                            supplierId?: string;
+                            listCode?: string;
+                            currency?: string;
+                            unitCode?: string;
+                            /** @enum {string} */
+                            status?: "current" | "historical" | "future" | "archived";
+                        };
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        csv: string;
+                        rows: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        csv: string;
+                        rows: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_purchasing_price_changes_template: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        csv: string;
+                        rows: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        csv: string;
+                        rows: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_purchasing_price_changes: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            fingerprint: string;
+                            version: number;
+                            /** @enum {string} */
+                            phase: "pending" | "approved" | "rejected" | "expired" | "paused" | "partial" | "blocked" | "completed";
+                            reason: string;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            total: number;
+                            cursor: number;
+                            error?: string;
+                            decision?: {
+                                actor: string;
+                                reason: string;
+                                /** Format: date-time */
+                                at: string;
+                            };
+                        }[];
+                        total: number;
+                        page: number;
+                        pageSize: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            fingerprint: string;
+                            version: number;
+                            /** @enum {string} */
+                            phase: "pending" | "approved" | "rejected" | "expired" | "paused" | "partial" | "blocked" | "completed";
+                            reason: string;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            total: number;
+                            cursor: number;
+                            error?: string;
+                            decision?: {
+                                actor: string;
+                                reason: string;
+                                /** Format: date-time */
+                                at: string;
+                            };
+                        }[];
+                        total: number;
+                        page: number;
+                        pageSize: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_purchasing_price_changes__id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        fingerprint: string;
+                        version: number;
+                        /** @enum {string} */
+                        phase: "pending" | "approved" | "rejected" | "expired" | "paused" | "partial" | "blocked" | "completed";
+                        reason: string;
+                        createdBy: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        total: number;
+                        cursor: number;
+                        error?: string;
+                        decision?: {
+                            actor: string;
+                            reason: string;
+                            /** Format: date-time */
+                            at: string;
+                        };
+                        selection: unknown;
+                        rows: {
+                            label: string;
+                            before: null | string;
+                            after: null | string;
+                            currency: null | string;
+                            unit: null | string;
+                            key: string;
+                            /** @enum {string} */
+                            status: "ready" | "warning" | "blocked" | "unchanged";
+                            reason?: string;
+                            lines?: {
+                                label: string;
+                                before: null | string;
+                                after: null | string;
+                                currency: null | string;
+                                unit: null | string;
+                            }[];
+                            evidence: unknown;
+                        }[];
+                        results: {
+                            key: string;
+                            id: string;
+                            version: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        fingerprint: string;
+                        version: number;
+                        /** @enum {string} */
+                        phase: "pending" | "approved" | "rejected" | "expired" | "paused" | "partial" | "blocked" | "completed";
+                        reason: string;
+                        createdBy: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        total: number;
+                        cursor: number;
+                        error?: string;
+                        decision?: {
+                            actor: string;
+                            reason: string;
+                            /** Format: date-time */
+                            at: string;
+                        };
+                        selection: unknown;
+                        rows: {
+                            label: string;
+                            before: null | string;
+                            after: null | string;
+                            currency: null | string;
+                            unit: null | string;
+                            key: string;
+                            /** @enum {string} */
+                            status: "ready" | "warning" | "blocked" | "unchanged";
+                            reason?: string;
+                            lines?: {
+                                label: string;
+                                before: null | string;
+                                after: null | string;
+                                currency: null | string;
+                                unit: null | string;
+                            }[];
+                            evidence: unknown;
+                        }[];
+                        results: {
+                            key: string;
+                            id: string;
+                            version: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_purchasing_price_changes_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    input: {
+                        /** @enum {string} */
+                        kind: "bulk";
+                        selection: {
+                            /** @enum {string} */
+                            kind: "ids";
+                            /** Format: date */
+                            asOf: string;
+                            ids: string[];
+                        } | {
+                            /** @enum {string} */
+                            kind: "query";
+                            query: {
+                                /** Format: date */
+                                asOf: string;
+                                q?: string;
+                                /** Format: uuid */
+                                articleId?: string;
+                                /** Format: uuid */
+                                categoryId?: string;
+                                /** Format: uuid */
+                                itemGroupId?: string;
+                                /** Format: uuid */
+                                supplierId?: string;
+                                listCode?: string;
+                                currency?: string;
+                                unitCode?: string;
+                                /** @enum {string} */
+                                status?: "current" | "historical" | "future" | "archived";
+                            };
+                        };
+                        operation: {
+                            amount: {
+                                /** @enum {string} */
+                                kind: "keep";
+                            } | {
+                                /** @enum {string} */
+                                kind: "fixed";
+                                net: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "percent";
+                                basisPoints: number;
+                            } | {
+                                /** @enum {string} */
+                                kind: "adjust";
+                                net: string;
+                                subtract: boolean;
+                            };
+                            /** Format: date */
+                            validFrom?: string;
+                            validUntil?: string | null;
+                            conditions?: {
+                                minOrderQuantity?: string;
+                                orderMultiple?: string;
+                                tiers?: {
+                                    minQuantity: string;
+                                    net: string;
+                                }[];
+                                discountTiers?: {
+                                    minQuantity: string;
+                                    basisPoints: number;
+                                }[];
+                            } | null;
+                            /**
+                             * @default native
+                             * @enum {string}
+                             */
+                            rounding?: "native" | "currency" | "end90" | "end99";
+                            edition?: {
+                                code: string;
+                                name: string;
+                            };
+                        };
+                    } | {
+                        /** @enum {string} */
+                        kind: "csv";
+                        csv: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        selection: unknown;
+                        fingerprint: string;
+                        rows: {
+                            label: string;
+                            before: null | string;
+                            after: null | string;
+                            currency: null | string;
+                            unit: null | string;
+                            key: string;
+                            /** @enum {string} */
+                            status: "ready" | "warning" | "blocked" | "unchanged";
+                            reason?: string;
+                            lines?: {
+                                label: string;
+                                before: null | string;
+                                after: null | string;
+                                currency: null | string;
+                                unit: null | string;
+                            }[];
+                            evidence: unknown;
+                        }[];
+                        errors: {
+                            row: number;
+                            code: string;
+                        }[];
+                        stageable: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        selection: unknown;
+                        fingerprint: string;
+                        rows: {
+                            label: string;
+                            before: null | string;
+                            after: null | string;
+                            currency: null | string;
+                            unit: null | string;
+                            key: string;
+                            /** @enum {string} */
+                            status: "ready" | "warning" | "blocked" | "unchanged";
+                            reason?: string;
+                            lines?: {
+                                label: string;
+                                before: null | string;
+                                after: null | string;
+                                currency: null | string;
+                                unit: null | string;
+                            }[];
+                            evidence: unknown;
+                        }[];
+                        errors: {
+                            row: number;
+                            code: string;
+                        }[];
+                        stageable: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_purchasing_price_changes_stage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    input: {
+                        /** @enum {string} */
+                        kind: "bulk";
+                        selection: {
+                            /** @enum {string} */
+                            kind: "ids";
+                            /** Format: date */
+                            asOf: string;
+                            ids: string[];
+                        } | {
+                            /** @enum {string} */
+                            kind: "query";
+                            query: {
+                                /** Format: date */
+                                asOf: string;
+                                q?: string;
+                                /** Format: uuid */
+                                articleId?: string;
+                                /** Format: uuid */
+                                categoryId?: string;
+                                /** Format: uuid */
+                                itemGroupId?: string;
+                                /** Format: uuid */
+                                supplierId?: string;
+                                listCode?: string;
+                                currency?: string;
+                                unitCode?: string;
+                                /** @enum {string} */
+                                status?: "current" | "historical" | "future" | "archived";
+                            };
+                        };
+                        operation: {
+                            amount: {
+                                /** @enum {string} */
+                                kind: "keep";
+                            } | {
+                                /** @enum {string} */
+                                kind: "fixed";
+                                net: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "percent";
+                                basisPoints: number;
+                            } | {
+                                /** @enum {string} */
+                                kind: "adjust";
+                                net: string;
+                                subtract: boolean;
+                            };
+                            /** Format: date */
+                            validFrom?: string;
+                            validUntil?: string | null;
+                            conditions?: {
+                                minOrderQuantity?: string;
+                                orderMultiple?: string;
+                                tiers?: {
+                                    minQuantity: string;
+                                    net: string;
+                                }[];
+                                discountTiers?: {
+                                    minQuantity: string;
+                                    basisPoints: number;
+                                }[];
+                            } | null;
+                            /**
+                             * @default native
+                             * @enum {string}
+                             */
+                            rounding?: "native" | "currency" | "end90" | "end99";
+                            edition?: {
+                                code: string;
+                                name: string;
+                            };
+                        };
+                    } | {
+                        /** @enum {string} */
+                        kind: "csv";
+                        csv: string;
+                    };
+                    fingerprint: string;
+                    /** Format: uuid */
+                    requestId: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        fingerprint: string;
+                        version: number;
+                        /** @enum {string} */
+                        phase: "pending" | "approved" | "rejected" | "expired" | "paused" | "partial" | "blocked" | "completed";
+                        reason: string;
+                        createdBy: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        total: number;
+                        cursor: number;
+                        error?: string;
+                        decision?: {
+                            actor: string;
+                            reason: string;
+                            /** Format: date-time */
+                            at: string;
+                        };
+                        selection: unknown;
+                        rows: {
+                            label: string;
+                            before: null | string;
+                            after: null | string;
+                            currency: null | string;
+                            unit: null | string;
+                            key: string;
+                            /** @enum {string} */
+                            status: "ready" | "warning" | "blocked" | "unchanged";
+                            reason?: string;
+                            lines?: {
+                                label: string;
+                                before: null | string;
+                                after: null | string;
+                                currency: null | string;
+                                unit: null | string;
+                            }[];
+                            evidence: unknown;
+                        }[];
+                        results: {
+                            key: string;
+                            id: string;
+                            version: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        fingerprint: string;
+                        version: number;
+                        /** @enum {string} */
+                        phase: "pending" | "approved" | "rejected" | "expired" | "paused" | "partial" | "blocked" | "completed";
+                        reason: string;
+                        createdBy: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        total: number;
+                        cursor: number;
+                        error?: string;
+                        decision?: {
+                            actor: string;
+                            reason: string;
+                            /** Format: date-time */
+                            at: string;
+                        };
+                        selection: unknown;
+                        rows: {
+                            label: string;
+                            before: null | string;
+                            after: null | string;
+                            currency: null | string;
+                            unit: null | string;
+                            key: string;
+                            /** @enum {string} */
+                            status: "ready" | "warning" | "blocked" | "unchanged";
+                            reason?: string;
+                            lines?: {
+                                label: string;
+                                before: null | string;
+                                after: null | string;
+                                currency: null | string;
+                                unit: null | string;
+                            }[];
+                            evidence: unknown;
+                        }[];
+                        results: {
+                            key: string;
+                            id: string;
+                            version: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_purchasing_price_changes__id_decision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    fingerprint: string;
+                    /** @enum {string} */
+                    decision: "approve" | "reject";
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        fingerprint: string;
+                        version: number;
+                        /** @enum {string} */
+                        phase: "pending" | "approved" | "rejected" | "expired" | "paused" | "partial" | "blocked" | "completed";
+                        reason: string;
+                        createdBy: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        total: number;
+                        cursor: number;
+                        error?: string;
+                        decision?: {
+                            actor: string;
+                            reason: string;
+                            /** Format: date-time */
+                            at: string;
+                        };
+                        selection: unknown;
+                        rows: {
+                            label: string;
+                            before: null | string;
+                            after: null | string;
+                            currency: null | string;
+                            unit: null | string;
+                            key: string;
+                            /** @enum {string} */
+                            status: "ready" | "warning" | "blocked" | "unchanged";
+                            reason?: string;
+                            lines?: {
+                                label: string;
+                                before: null | string;
+                                after: null | string;
+                                currency: null | string;
+                                unit: null | string;
+                            }[];
+                            evidence: unknown;
+                        }[];
+                        results: {
+                            key: string;
+                            id: string;
+                            version: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        fingerprint: string;
+                        version: number;
+                        /** @enum {string} */
+                        phase: "pending" | "approved" | "rejected" | "expired" | "paused" | "partial" | "blocked" | "completed";
+                        reason: string;
+                        createdBy: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        total: number;
+                        cursor: number;
+                        error?: string;
+                        decision?: {
+                            actor: string;
+                            reason: string;
+                            /** Format: date-time */
+                            at: string;
+                        };
+                        selection: unknown;
+                        rows: {
+                            label: string;
+                            before: null | string;
+                            after: null | string;
+                            currency: null | string;
+                            unit: null | string;
+                            key: string;
+                            /** @enum {string} */
+                            status: "ready" | "warning" | "blocked" | "unchanged";
+                            reason?: string;
+                            lines?: {
+                                label: string;
+                                before: null | string;
+                                after: null | string;
+                                currency: null | string;
+                                unit: null | string;
+                            }[];
+                            evidence: unknown;
+                        }[];
+                        results: {
+                            key: string;
+                            id: string;
+                            version: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_purchasing_price_changes__id_run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    fingerprint: string;
+                    expectedVersion: number;
+                    /** Format: uuid */
+                    requestId: string;
+                    acceptWarnings?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        fingerprint: string;
+                        version: number;
+                        /** @enum {string} */
+                        phase: "pending" | "approved" | "rejected" | "expired" | "paused" | "partial" | "blocked" | "completed";
+                        reason: string;
+                        createdBy: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        total: number;
+                        cursor: number;
+                        error?: string;
+                        decision?: {
+                            actor: string;
+                            reason: string;
+                            /** Format: date-time */
+                            at: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        fingerprint: string;
+                        version: number;
+                        /** @enum {string} */
+                        phase: "pending" | "approved" | "rejected" | "expired" | "paused" | "partial" | "blocked" | "completed";
+                        reason: string;
+                        createdBy: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        total: number;
+                        cursor: number;
+                        error?: string;
+                        decision?: {
+                            actor: string;
+                            reason: string;
+                            /** Format: date-time */
+                            at: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_purchasing_price_changes__id_pause: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedVersion: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        fingerprint: string;
+                        version: number;
+                        /** @enum {string} */
+                        phase: "pending" | "approved" | "rejected" | "expired" | "paused" | "partial" | "blocked" | "completed";
+                        reason: string;
+                        createdBy: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        total: number;
+                        cursor: number;
+                        error?: string;
+                        decision?: {
+                            actor: string;
+                            reason: string;
+                            /** Format: date-time */
+                            at: string;
+                        };
+                        selection: unknown;
+                        rows: {
+                            label: string;
+                            before: null | string;
+                            after: null | string;
+                            currency: null | string;
+                            unit: null | string;
+                            key: string;
+                            /** @enum {string} */
+                            status: "ready" | "warning" | "blocked" | "unchanged";
+                            reason?: string;
+                            lines?: {
+                                label: string;
+                                before: null | string;
+                                after: null | string;
+                                currency: null | string;
+                                unit: null | string;
+                            }[];
+                            evidence: unknown;
+                        }[];
+                        results: {
+                            key: string;
+                            id: string;
+                            version: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        fingerprint: string;
+                        version: number;
+                        /** @enum {string} */
+                        phase: "pending" | "approved" | "rejected" | "expired" | "paused" | "partial" | "blocked" | "completed";
+                        reason: string;
+                        createdBy: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        total: number;
+                        cursor: number;
+                        error?: string;
+                        decision?: {
+                            actor: string;
+                            reason: string;
+                            /** Format: date-time */
+                            at: string;
+                        };
+                        selection: unknown;
+                        rows: {
+                            label: string;
+                            before: null | string;
+                            after: null | string;
+                            currency: null | string;
+                            unit: null | string;
+                            key: string;
+                            /** @enum {string} */
+                            status: "ready" | "warning" | "blocked" | "unchanged";
+                            reason?: string;
+                            lines?: {
+                                label: string;
+                                before: null | string;
+                                after: null | string;
+                                currency: null | string;
+                                unit: null | string;
+                            }[];
+                            evidence: unknown;
+                        }[];
+                        results: {
+                            key: string;
+                            id: string;
+                            version: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
     GET__api_projects__projectId_quality_members: {
         parameters: {
             query?: never;
@@ -202445,6 +204982,7 @@ export interface operations {
             query?: {
                 page?: string;
                 pageSize?: string;
+                listId?: string;
                 q?: string;
                 currency?: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                 on?: string;
@@ -203458,6 +205996,15 @@ export interface operations {
             query?: {
                 page?: string;
                 pageSize?: string;
+                q?: string;
+                categoryId?: string;
+                itemGroupId?: string;
+                discountGroupId?: string;
+                channelId?: string;
+                unitCode?: string;
+                status?: "current" | "future" | "historical" | "archived";
+                recordedFrom?: string;
+                recordedUntil?: string;
                 kind?: "price" | "retail" | "floor" | "discount" | "assignment";
                 articleId?: string;
                 variantGroupId?: string;
@@ -206042,6 +208589,15 @@ export interface operations {
             query?: {
                 page?: string;
                 pageSize?: string;
+                q?: string;
+                categoryId?: string;
+                itemGroupId?: string;
+                discountGroupId?: string;
+                channelId?: string;
+                unitCode?: string;
+                status?: "current" | "future" | "historical" | "archived";
+                recordedFrom?: string;
+                recordedUntil?: string;
                 kind?: "price" | "retail" | "floor" | "discount" | "assignment";
                 articleId?: string;
                 variantGroupId?: string;
@@ -213452,6 +216008,3902 @@ export interface operations {
                             baseUnit: string;
                             numerator: string;
                             denominator: string;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_sales_pricing_price_changes: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            fingerprint: string;
+                            version: number;
+                            /** @enum {string} */
+                            phase: "pending" | "approved" | "rejected" | "expired" | "paused" | "partial" | "blocked" | "completed";
+                            reason: string;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            total: number;
+                            cursor: number;
+                            error?: string;
+                            decision?: {
+                                actor: string;
+                                reason: string;
+                                /** Format: date-time */
+                                at: string;
+                            };
+                        }[];
+                        total: number;
+                        page: number;
+                        pageSize: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            fingerprint: string;
+                            version: number;
+                            /** @enum {string} */
+                            phase: "pending" | "approved" | "rejected" | "expired" | "paused" | "partial" | "blocked" | "completed";
+                            reason: string;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            total: number;
+                            cursor: number;
+                            error?: string;
+                            decision?: {
+                                actor: string;
+                                reason: string;
+                                /** Format: date-time */
+                                at: string;
+                            };
+                        }[];
+                        total: number;
+                        page: number;
+                        pageSize: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_sales_pricing_price_changes__id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        fingerprint: string;
+                        version: number;
+                        /** @enum {string} */
+                        phase: "pending" | "approved" | "rejected" | "expired" | "paused" | "partial" | "blocked" | "completed";
+                        reason: string;
+                        createdBy: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        total: number;
+                        cursor: number;
+                        error?: string;
+                        decision?: {
+                            actor: string;
+                            reason: string;
+                            /** Format: date-time */
+                            at: string;
+                        };
+                        selection: unknown;
+                        rows: {
+                            label: string;
+                            before: null | string;
+                            after: null | string;
+                            currency: null | string;
+                            unit: null | string;
+                            key: string;
+                            /** @enum {string} */
+                            status: "ready" | "warning" | "blocked" | "unchanged";
+                            reason?: string;
+                            lines?: {
+                                label: string;
+                                before: null | string;
+                                after: null | string;
+                                currency: null | string;
+                                unit: null | string;
+                            }[];
+                            evidence: unknown;
+                        }[];
+                        results: {
+                            key: string;
+                            id: string;
+                            version: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        fingerprint: string;
+                        version: number;
+                        /** @enum {string} */
+                        phase: "pending" | "approved" | "rejected" | "expired" | "paused" | "partial" | "blocked" | "completed";
+                        reason: string;
+                        createdBy: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        total: number;
+                        cursor: number;
+                        error?: string;
+                        decision?: {
+                            actor: string;
+                            reason: string;
+                            /** Format: date-time */
+                            at: string;
+                        };
+                        selection: unknown;
+                        rows: {
+                            label: string;
+                            before: null | string;
+                            after: null | string;
+                            currency: null | string;
+                            unit: null | string;
+                            key: string;
+                            /** @enum {string} */
+                            status: "ready" | "warning" | "blocked" | "unchanged";
+                            reason?: string;
+                            lines?: {
+                                label: string;
+                                before: null | string;
+                                after: null | string;
+                                currency: null | string;
+                                unit: null | string;
+                            }[];
+                            evidence: unknown;
+                        }[];
+                        results: {
+                            key: string;
+                            id: string;
+                            version: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_sales_pricing_price_changes_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    input: {
+                        /** @enum {string} */
+                        kind: "bulk";
+                        /** @enum {string} */
+                        scope: "rules" | "conditions";
+                        selection: {
+                            ruleIds: string[];
+                        } | {
+                            query: {
+                                page?: string;
+                                pageSize?: string;
+                                q?: string;
+                                /** Format: uuid */
+                                categoryId?: string;
+                                /** Format: uuid */
+                                itemGroupId?: string;
+                                /** Format: uuid */
+                                discountGroupId?: string;
+                                /** Format: uuid */
+                                channelId?: string;
+                                unitCode?: string;
+                                /** @enum {string} */
+                                status?: "current" | "future" | "historical" | "archived";
+                                /** Format: date */
+                                recordedFrom?: string;
+                                /** Format: date */
+                                recordedUntil?: string;
+                                /** @enum {string} */
+                                kind?: "price" | "retail" | "floor" | "discount" | "assignment";
+                                /** Format: uuid */
+                                articleId?: string;
+                                /** Format: uuid */
+                                variantGroupId?: string;
+                                /** Format: uuid */
+                                customerId?: string;
+                                /** Format: uuid */
+                                groupId?: string;
+                                /** Format: uuid */
+                                listId?: string;
+                                /** @enum {string} */
+                                currency?: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                                /** Format: date */
+                                on?: string;
+                                /** @enum {string} */
+                                archived?: "true" | "false";
+                                /** @enum {string} */
+                                sort?: "kind" | "amount" | "unit" | "currency" | "validFrom" | "version";
+                                /** @enum {string} */
+                                order?: "asc" | "desc";
+                            };
+                        };
+                        operation: {
+                            /** @enum {string} */
+                            kind: "absolute";
+                            net: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "percent";
+                            basisPoints: number;
+                        } | {
+                            /** @enum {string} */
+                            kind: "adjustment";
+                            net: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "target";
+                            /** @enum {string} */
+                            strategy: "targetMargin" | "markup";
+                            basisPoints: number;
+                            quantity: string;
+                            /** @enum {string} */
+                            costBasis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                            /** @enum {string} */
+                            rounding?: "90" | "99" | "none";
+                            /** Format: date */
+                            on?: string;
+                            additionalSetCostNet?: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "round";
+                            /** @enum {string} */
+                            rounding?: "90" | "99" | "none";
+                        } | {
+                            /** @enum {string} */
+                            kind: "validity";
+                            /** Format: date */
+                            validFrom: string;
+                            validUntil: string | null;
+                        } | {
+                            /** @enum {string} */
+                            kind: "terms";
+                            tiers?: {
+                                minimum: string;
+                                net: string;
+                            }[];
+                            quantityDiscounts?: {
+                                minimum: string;
+                                basisPoints: number;
+                            }[];
+                        } | {
+                            /** @enum {string} */
+                            kind: "assign";
+                            /** Format: uuid */
+                            listId?: string;
+                            /** Format: uuid */
+                            groupId?: string;
+                            /** Format: uuid */
+                            customerId?: string;
+                            exclusive?: boolean;
+                        } | {
+                            /** @enum {string} */
+                            kind: "archive";
+                        } | {
+                            /** @enum {string} */
+                            kind: "restore";
+                            version?: number;
+                        };
+                        /** Format: date */
+                        on?: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "override";
+                        /** Format: uuid */
+                        articleId: string;
+                        /** Format: uuid */
+                        listId: string;
+                        unit: string;
+                        /** @enum {string} */
+                        currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                        /** Format: date */
+                        on: string;
+                        quantity: string;
+                        operation: {
+                            /** @enum {string} */
+                            kind: "absolute";
+                            net: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "percent";
+                            basisPoints: number;
+                        } | {
+                            /** @enum {string} */
+                            kind: "adjustment";
+                            net: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "target";
+                            /** @enum {string} */
+                            strategy: "targetMargin" | "markup";
+                            basisPoints: number;
+                            quantity: string;
+                            /** @enum {string} */
+                            costBasis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                            /** @enum {string} */
+                            rounding?: "90" | "99" | "none";
+                            /** Format: date */
+                            on?: string;
+                            additionalSetCostNet?: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "round";
+                            /** @enum {string} */
+                            rounding?: "90" | "99" | "none";
+                        };
+                    } | {
+                        /** @enum {string} */
+                        kind: "csv";
+                        document: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        selection: unknown;
+                        fingerprint: string;
+                        rows: {
+                            label: string;
+                            before: null | string;
+                            after: null | string;
+                            currency: null | string;
+                            unit: null | string;
+                            key: string;
+                            /** @enum {string} */
+                            status: "ready" | "warning" | "blocked" | "unchanged";
+                            reason?: string;
+                            lines?: {
+                                label: string;
+                                before: null | string;
+                                after: null | string;
+                                currency: null | string;
+                                unit: null | string;
+                            }[];
+                            evidence: unknown;
+                        }[];
+                        errors: {
+                            row: number;
+                            code: string;
+                        }[];
+                        stageable: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        selection: unknown;
+                        fingerprint: string;
+                        rows: {
+                            label: string;
+                            before: null | string;
+                            after: null | string;
+                            currency: null | string;
+                            unit: null | string;
+                            key: string;
+                            /** @enum {string} */
+                            status: "ready" | "warning" | "blocked" | "unchanged";
+                            reason?: string;
+                            lines?: {
+                                label: string;
+                                before: null | string;
+                                after: null | string;
+                                currency: null | string;
+                                unit: null | string;
+                            }[];
+                            evidence: unknown;
+                        }[];
+                        errors: {
+                            row: number;
+                            code: string;
+                        }[];
+                        stageable: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_sales_pricing_price_changes_stage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    input: {
+                        /** @enum {string} */
+                        kind: "bulk";
+                        /** @enum {string} */
+                        scope: "rules" | "conditions";
+                        selection: {
+                            ruleIds: string[];
+                        } | {
+                            query: {
+                                page?: string;
+                                pageSize?: string;
+                                q?: string;
+                                /** Format: uuid */
+                                categoryId?: string;
+                                /** Format: uuid */
+                                itemGroupId?: string;
+                                /** Format: uuid */
+                                discountGroupId?: string;
+                                /** Format: uuid */
+                                channelId?: string;
+                                unitCode?: string;
+                                /** @enum {string} */
+                                status?: "current" | "future" | "historical" | "archived";
+                                /** Format: date */
+                                recordedFrom?: string;
+                                /** Format: date */
+                                recordedUntil?: string;
+                                /** @enum {string} */
+                                kind?: "price" | "retail" | "floor" | "discount" | "assignment";
+                                /** Format: uuid */
+                                articleId?: string;
+                                /** Format: uuid */
+                                variantGroupId?: string;
+                                /** Format: uuid */
+                                customerId?: string;
+                                /** Format: uuid */
+                                groupId?: string;
+                                /** Format: uuid */
+                                listId?: string;
+                                /** @enum {string} */
+                                currency?: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                                /** Format: date */
+                                on?: string;
+                                /** @enum {string} */
+                                archived?: "true" | "false";
+                                /** @enum {string} */
+                                sort?: "kind" | "amount" | "unit" | "currency" | "validFrom" | "version";
+                                /** @enum {string} */
+                                order?: "asc" | "desc";
+                            };
+                        };
+                        operation: {
+                            /** @enum {string} */
+                            kind: "absolute";
+                            net: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "percent";
+                            basisPoints: number;
+                        } | {
+                            /** @enum {string} */
+                            kind: "adjustment";
+                            net: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "target";
+                            /** @enum {string} */
+                            strategy: "targetMargin" | "markup";
+                            basisPoints: number;
+                            quantity: string;
+                            /** @enum {string} */
+                            costBasis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                            /** @enum {string} */
+                            rounding?: "90" | "99" | "none";
+                            /** Format: date */
+                            on?: string;
+                            additionalSetCostNet?: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "round";
+                            /** @enum {string} */
+                            rounding?: "90" | "99" | "none";
+                        } | {
+                            /** @enum {string} */
+                            kind: "validity";
+                            /** Format: date */
+                            validFrom: string;
+                            validUntil: string | null;
+                        } | {
+                            /** @enum {string} */
+                            kind: "terms";
+                            tiers?: {
+                                minimum: string;
+                                net: string;
+                            }[];
+                            quantityDiscounts?: {
+                                minimum: string;
+                                basisPoints: number;
+                            }[];
+                        } | {
+                            /** @enum {string} */
+                            kind: "assign";
+                            /** Format: uuid */
+                            listId?: string;
+                            /** Format: uuid */
+                            groupId?: string;
+                            /** Format: uuid */
+                            customerId?: string;
+                            exclusive?: boolean;
+                        } | {
+                            /** @enum {string} */
+                            kind: "archive";
+                        } | {
+                            /** @enum {string} */
+                            kind: "restore";
+                            version?: number;
+                        };
+                        /** Format: date */
+                        on?: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "override";
+                        /** Format: uuid */
+                        articleId: string;
+                        /** Format: uuid */
+                        listId: string;
+                        unit: string;
+                        /** @enum {string} */
+                        currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                        /** Format: date */
+                        on: string;
+                        quantity: string;
+                        operation: {
+                            /** @enum {string} */
+                            kind: "absolute";
+                            net: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "percent";
+                            basisPoints: number;
+                        } | {
+                            /** @enum {string} */
+                            kind: "adjustment";
+                            net: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "target";
+                            /** @enum {string} */
+                            strategy: "targetMargin" | "markup";
+                            basisPoints: number;
+                            quantity: string;
+                            /** @enum {string} */
+                            costBasis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                            /** @enum {string} */
+                            rounding?: "90" | "99" | "none";
+                            /** Format: date */
+                            on?: string;
+                            additionalSetCostNet?: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "round";
+                            /** @enum {string} */
+                            rounding?: "90" | "99" | "none";
+                        };
+                    } | {
+                        /** @enum {string} */
+                        kind: "csv";
+                        document: string;
+                    };
+                    fingerprint: string;
+                    /** Format: uuid */
+                    requestId: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        fingerprint: string;
+                        version: number;
+                        /** @enum {string} */
+                        phase: "pending" | "approved" | "rejected" | "expired" | "paused" | "partial" | "blocked" | "completed";
+                        reason: string;
+                        createdBy: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        total: number;
+                        cursor: number;
+                        error?: string;
+                        decision?: {
+                            actor: string;
+                            reason: string;
+                            /** Format: date-time */
+                            at: string;
+                        };
+                        selection: unknown;
+                        rows: {
+                            label: string;
+                            before: null | string;
+                            after: null | string;
+                            currency: null | string;
+                            unit: null | string;
+                            key: string;
+                            /** @enum {string} */
+                            status: "ready" | "warning" | "blocked" | "unchanged";
+                            reason?: string;
+                            lines?: {
+                                label: string;
+                                before: null | string;
+                                after: null | string;
+                                currency: null | string;
+                                unit: null | string;
+                            }[];
+                            evidence: unknown;
+                        }[];
+                        results: {
+                            key: string;
+                            id: string;
+                            version: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        fingerprint: string;
+                        version: number;
+                        /** @enum {string} */
+                        phase: "pending" | "approved" | "rejected" | "expired" | "paused" | "partial" | "blocked" | "completed";
+                        reason: string;
+                        createdBy: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        total: number;
+                        cursor: number;
+                        error?: string;
+                        decision?: {
+                            actor: string;
+                            reason: string;
+                            /** Format: date-time */
+                            at: string;
+                        };
+                        selection: unknown;
+                        rows: {
+                            label: string;
+                            before: null | string;
+                            after: null | string;
+                            currency: null | string;
+                            unit: null | string;
+                            key: string;
+                            /** @enum {string} */
+                            status: "ready" | "warning" | "blocked" | "unchanged";
+                            reason?: string;
+                            lines?: {
+                                label: string;
+                                before: null | string;
+                                after: null | string;
+                                currency: null | string;
+                                unit: null | string;
+                            }[];
+                            evidence: unknown;
+                        }[];
+                        results: {
+                            key: string;
+                            id: string;
+                            version: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_sales_pricing_price_changes__id_decision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    fingerprint: string;
+                    /** @enum {string} */
+                    decision: "approve" | "reject";
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        fingerprint: string;
+                        version: number;
+                        /** @enum {string} */
+                        phase: "pending" | "approved" | "rejected" | "expired" | "paused" | "partial" | "blocked" | "completed";
+                        reason: string;
+                        createdBy: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        total: number;
+                        cursor: number;
+                        error?: string;
+                        decision?: {
+                            actor: string;
+                            reason: string;
+                            /** Format: date-time */
+                            at: string;
+                        };
+                        selection: unknown;
+                        rows: {
+                            label: string;
+                            before: null | string;
+                            after: null | string;
+                            currency: null | string;
+                            unit: null | string;
+                            key: string;
+                            /** @enum {string} */
+                            status: "ready" | "warning" | "blocked" | "unchanged";
+                            reason?: string;
+                            lines?: {
+                                label: string;
+                                before: null | string;
+                                after: null | string;
+                                currency: null | string;
+                                unit: null | string;
+                            }[];
+                            evidence: unknown;
+                        }[];
+                        results: {
+                            key: string;
+                            id: string;
+                            version: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        fingerprint: string;
+                        version: number;
+                        /** @enum {string} */
+                        phase: "pending" | "approved" | "rejected" | "expired" | "paused" | "partial" | "blocked" | "completed";
+                        reason: string;
+                        createdBy: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        total: number;
+                        cursor: number;
+                        error?: string;
+                        decision?: {
+                            actor: string;
+                            reason: string;
+                            /** Format: date-time */
+                            at: string;
+                        };
+                        selection: unknown;
+                        rows: {
+                            label: string;
+                            before: null | string;
+                            after: null | string;
+                            currency: null | string;
+                            unit: null | string;
+                            key: string;
+                            /** @enum {string} */
+                            status: "ready" | "warning" | "blocked" | "unchanged";
+                            reason?: string;
+                            lines?: {
+                                label: string;
+                                before: null | string;
+                                after: null | string;
+                                currency: null | string;
+                                unit: null | string;
+                            }[];
+                            evidence: unknown;
+                        }[];
+                        results: {
+                            key: string;
+                            id: string;
+                            version: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_sales_pricing_price_changes__id_run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    fingerprint: string;
+                    expectedVersion: number;
+                    /** Format: uuid */
+                    requestId: string;
+                    acceptWarnings?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        fingerprint: string;
+                        version: number;
+                        /** @enum {string} */
+                        phase: "pending" | "approved" | "rejected" | "expired" | "paused" | "partial" | "blocked" | "completed";
+                        reason: string;
+                        createdBy: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        total: number;
+                        cursor: number;
+                        error?: string;
+                        decision?: {
+                            actor: string;
+                            reason: string;
+                            /** Format: date-time */
+                            at: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        fingerprint: string;
+                        version: number;
+                        /** @enum {string} */
+                        phase: "pending" | "approved" | "rejected" | "expired" | "paused" | "partial" | "blocked" | "completed";
+                        reason: string;
+                        createdBy: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        total: number;
+                        cursor: number;
+                        error?: string;
+                        decision?: {
+                            actor: string;
+                            reason: string;
+                            /** Format: date-time */
+                            at: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_sales_pricing_price_changes__id_pause: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedVersion: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        fingerprint: string;
+                        version: number;
+                        /** @enum {string} */
+                        phase: "pending" | "approved" | "rejected" | "expired" | "paused" | "partial" | "blocked" | "completed";
+                        reason: string;
+                        createdBy: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        total: number;
+                        cursor: number;
+                        error?: string;
+                        decision?: {
+                            actor: string;
+                            reason: string;
+                            /** Format: date-time */
+                            at: string;
+                        };
+                        selection: unknown;
+                        rows: {
+                            label: string;
+                            before: null | string;
+                            after: null | string;
+                            currency: null | string;
+                            unit: null | string;
+                            key: string;
+                            /** @enum {string} */
+                            status: "ready" | "warning" | "blocked" | "unchanged";
+                            reason?: string;
+                            lines?: {
+                                label: string;
+                                before: null | string;
+                                after: null | string;
+                                currency: null | string;
+                                unit: null | string;
+                            }[];
+                            evidence: unknown;
+                        }[];
+                        results: {
+                            key: string;
+                            id: string;
+                            version: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        fingerprint: string;
+                        version: number;
+                        /** @enum {string} */
+                        phase: "pending" | "approved" | "rejected" | "expired" | "paused" | "partial" | "blocked" | "completed";
+                        reason: string;
+                        createdBy: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        total: number;
+                        cursor: number;
+                        error?: string;
+                        decision?: {
+                            actor: string;
+                            reason: string;
+                            /** Format: date-time */
+                            at: string;
+                        };
+                        selection: unknown;
+                        rows: {
+                            label: string;
+                            before: null | string;
+                            after: null | string;
+                            currency: null | string;
+                            unit: null | string;
+                            key: string;
+                            /** @enum {string} */
+                            status: "ready" | "warning" | "blocked" | "unchanged";
+                            reason?: string;
+                            lines?: {
+                                label: string;
+                                before: null | string;
+                                after: null | string;
+                                currency: null | string;
+                                unit: null | string;
+                            }[];
+                            evidence: unknown;
+                        }[];
+                        results: {
+                            key: string;
+                            id: string;
+                            version: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_sales_pricing_price_change_export: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    scope: "rules" | "conditions";
+                    selection?: {
+                        ruleIds: string[];
+                    } | {
+                        query: {
+                            page?: string;
+                            pageSize?: string;
+                            q?: string;
+                            /** Format: uuid */
+                            categoryId?: string;
+                            /** Format: uuid */
+                            itemGroupId?: string;
+                            /** Format: uuid */
+                            discountGroupId?: string;
+                            /** Format: uuid */
+                            channelId?: string;
+                            unitCode?: string;
+                            /** @enum {string} */
+                            status?: "current" | "future" | "historical" | "archived";
+                            /** Format: date */
+                            recordedFrom?: string;
+                            /** Format: date */
+                            recordedUntil?: string;
+                            /** @enum {string} */
+                            kind?: "price" | "retail" | "floor" | "discount" | "assignment";
+                            /** Format: uuid */
+                            articleId?: string;
+                            /** Format: uuid */
+                            variantGroupId?: string;
+                            /** Format: uuid */
+                            customerId?: string;
+                            /** Format: uuid */
+                            groupId?: string;
+                            /** Format: uuid */
+                            listId?: string;
+                            /** @enum {string} */
+                            currency?: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                            /** Format: date */
+                            on?: string;
+                            /** @enum {string} */
+                            archived?: "true" | "false";
+                            /** @enum {string} */
+                            sort?: "kind" | "amount" | "unit" | "currency" | "validFrom" | "version";
+                            /** @enum {string} */
+                            order?: "asc" | "desc";
+                        };
+                    };
+                    listIds?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        filename: string;
+                        csv: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        filename: string;
+                        csv: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_sales_pricing_cost_proposals_watches: {
+        parameters: {
+            query?: {
+                articleId?: string;
+                page?: number;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            articleId: string;
+                            /** Format: uuid */
+                            listId: string;
+                            /** @enum {string} */
+                            currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                            unit: string;
+                            /** Format: uuid */
+                            id: string;
+                            articleLabel?: string;
+                            listCode?: string;
+                            version: number;
+                            settings: {
+                                quantity: string;
+                                /** @enum {string} */
+                                costBasis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                strategy: {
+                                    /** @enum {string} */
+                                    kind: "targetMargin";
+                                    basisPoints: number;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "markup";
+                                    basisPoints: number;
+                                };
+                                /** @enum {string} */
+                                rounding: "90" | "99" | "none";
+                                additionalSetCostNet?: string;
+                            };
+                            enabled: boolean;
+                            reason: string;
+                            configuredBy: string;
+                            /** Format: date-time */
+                            configuredAt: string;
+                            lastCheckedAt: string | null;
+                            lastIssue: null | string;
+                            nextCheckAt: string | null;
+                        }[];
+                        hasNextPage: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            articleId: string;
+                            /** Format: uuid */
+                            listId: string;
+                            /** @enum {string} */
+                            currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                            unit: string;
+                            /** Format: uuid */
+                            id: string;
+                            articleLabel?: string;
+                            listCode?: string;
+                            version: number;
+                            settings: {
+                                quantity: string;
+                                /** @enum {string} */
+                                costBasis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                strategy: {
+                                    /** @enum {string} */
+                                    kind: "targetMargin";
+                                    basisPoints: number;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "markup";
+                                    basisPoints: number;
+                                };
+                                /** @enum {string} */
+                                rounding: "90" | "99" | "none";
+                                additionalSetCostNet?: string;
+                            };
+                            enabled: boolean;
+                            reason: string;
+                            configuredBy: string;
+                            /** Format: date-time */
+                            configuredAt: string;
+                            lastCheckedAt: string | null;
+                            lastIssue: null | string;
+                            nextCheckAt: string | null;
+                        }[];
+                        hasNextPage: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_sales_pricing_cost_proposals_watches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    articleId: string;
+                    /** Format: uuid */
+                    listId: string;
+                    /** @enum {string} */
+                    currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                    unit: string;
+                    settings: {
+                        quantity: string;
+                        /** @enum {string} */
+                        costBasis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                        strategy: {
+                            /** @enum {string} */
+                            kind: "targetMargin";
+                            basisPoints: number;
+                        } | {
+                            /** @enum {string} */
+                            kind: "markup";
+                            basisPoints: number;
+                        };
+                        /** @enum {string} */
+                        rounding: "90" | "99" | "none";
+                        additionalSetCostNet?: string;
+                    };
+                    enabled: boolean;
+                    expectedVersion: number | null;
+                    /** Format: uuid */
+                    requestId: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        articleId: string;
+                        /** Format: uuid */
+                        listId: string;
+                        /** @enum {string} */
+                        currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                        unit: string;
+                        /** Format: uuid */
+                        id: string;
+                        articleLabel?: string;
+                        listCode?: string;
+                        version: number;
+                        settings: {
+                            quantity: string;
+                            /** @enum {string} */
+                            costBasis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                            strategy: {
+                                /** @enum {string} */
+                                kind: "targetMargin";
+                                basisPoints: number;
+                            } | {
+                                /** @enum {string} */
+                                kind: "markup";
+                                basisPoints: number;
+                            };
+                            /** @enum {string} */
+                            rounding: "90" | "99" | "none";
+                            additionalSetCostNet?: string;
+                        };
+                        enabled: boolean;
+                        reason: string;
+                        configuredBy: string;
+                        /** Format: date-time */
+                        configuredAt: string;
+                        lastCheckedAt: string | null;
+                        lastIssue: null | string;
+                        nextCheckAt: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        articleId: string;
+                        /** Format: uuid */
+                        listId: string;
+                        /** @enum {string} */
+                        currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                        unit: string;
+                        /** Format: uuid */
+                        id: string;
+                        articleLabel?: string;
+                        listCode?: string;
+                        version: number;
+                        settings: {
+                            quantity: string;
+                            /** @enum {string} */
+                            costBasis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                            strategy: {
+                                /** @enum {string} */
+                                kind: "targetMargin";
+                                basisPoints: number;
+                            } | {
+                                /** @enum {string} */
+                                kind: "markup";
+                                basisPoints: number;
+                            };
+                            /** @enum {string} */
+                            rounding: "90" | "99" | "none";
+                            additionalSetCostNet?: string;
+                        };
+                        enabled: boolean;
+                        reason: string;
+                        configuredBy: string;
+                        /** Format: date-time */
+                        configuredAt: string;
+                        lastCheckedAt: string | null;
+                        lastIssue: null | string;
+                        nextCheckAt: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_sales_pricing_cost_proposals: {
+        parameters: {
+            query: {
+                page?: number;
+                watchId: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            articleId: string;
+                            /** Format: uuid */
+                            listId: string;
+                            /** @enum {string} */
+                            currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                            unit: string;
+                            /** Format: date */
+                            on: string;
+                            settings: {
+                                quantity: string;
+                                /** @enum {string} */
+                                costBasis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                strategy: {
+                                    /** @enum {string} */
+                                    kind: "targetMargin";
+                                    basisPoints: number;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "markup";
+                                    basisPoints: number;
+                                };
+                                /** @enum {string} */
+                                rounding: "90" | "99" | "none";
+                                additionalSetCostNet?: string;
+                            };
+                            previousCost: {
+                                /** @enum {string} */
+                                status: "available";
+                                net: string;
+                                /** @enum {string} */
+                                basis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                provenance?: {
+                                    /** Format: uuid */
+                                    sourceId: string;
+                                    /** Format: uuid */
+                                    supplierId: string;
+                                    supplierName: string;
+                                    quote: {
+                                        /** Format: uuid */
+                                        priceId: string;
+                                        unitCode: string;
+                                        orderQuantity: string;
+                                        unitNet: string;
+                                        totalNet: string;
+                                        referenceUnitNet?: string;
+                                        sourceVersion?: number;
+                                        priceList?: {
+                                            /** Format: uuid */
+                                            editionId: string;
+                                            code: string;
+                                            name: string;
+                                            revision: number;
+                                        };
+                                        /** Format: date */
+                                        validFrom: string;
+                                        /** Format: date */
+                                        validUntil?: string;
+                                        appliedTierMinimum?: string;
+                                        appliedDiscountBasisPoints?: number;
+                                        appliedDiscountMinimum?: string;
+                                    };
+                                } | {
+                                    /** Format: uuid */
+                                    sourceId: string;
+                                    /** Format: uuid */
+                                    priceId: string;
+                                    /** Format: uuid */
+                                    receiptId: string;
+                                    /** Format: uuid */
+                                    receiptLineId: string;
+                                    /** Format: uuid */
+                                    orderId: string;
+                                    /** Format: date-time */
+                                    occurredAt: string;
+                                    retainedBaseQuantity: string;
+                                } | {
+                                    /** Format: date */
+                                    from: string;
+                                    /** Format: date */
+                                    through: string;
+                                    eventCount: number;
+                                    baseQuantity: string;
+                                } | {
+                                    /** Format: uuid */
+                                    revisionId: string;
+                                    /** Format: uuid */
+                                    articleId: string;
+                                    currency: string;
+                                    unitCode: string;
+                                    /** Format: date */
+                                    effectiveOn: string;
+                                    version: number;
+                                    net: string | null;
+                                    reason: string;
+                                    /** Format: date-time */
+                                    recordedAt: string;
+                                    recordedBy: string;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                status: "unavailable";
+                                /** @enum {string} */
+                                basis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                reason: string;
+                            };
+                            cost: {
+                                /** @enum {string} */
+                                status: "available";
+                                net: string;
+                                /** @enum {string} */
+                                basis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                provenance?: {
+                                    /** Format: uuid */
+                                    sourceId: string;
+                                    /** Format: uuid */
+                                    supplierId: string;
+                                    supplierName: string;
+                                    quote: {
+                                        /** Format: uuid */
+                                        priceId: string;
+                                        unitCode: string;
+                                        orderQuantity: string;
+                                        unitNet: string;
+                                        totalNet: string;
+                                        referenceUnitNet?: string;
+                                        sourceVersion?: number;
+                                        priceList?: {
+                                            /** Format: uuid */
+                                            editionId: string;
+                                            code: string;
+                                            name: string;
+                                            revision: number;
+                                        };
+                                        /** Format: date */
+                                        validFrom: string;
+                                        /** Format: date */
+                                        validUntil?: string;
+                                        appliedTierMinimum?: string;
+                                        appliedDiscountBasisPoints?: number;
+                                        appliedDiscountMinimum?: string;
+                                    };
+                                } | {
+                                    /** Format: uuid */
+                                    sourceId: string;
+                                    /** Format: uuid */
+                                    priceId: string;
+                                    /** Format: uuid */
+                                    receiptId: string;
+                                    /** Format: uuid */
+                                    receiptLineId: string;
+                                    /** Format: uuid */
+                                    orderId: string;
+                                    /** Format: date-time */
+                                    occurredAt: string;
+                                    retainedBaseQuantity: string;
+                                } | {
+                                    /** Format: date */
+                                    from: string;
+                                    /** Format: date */
+                                    through: string;
+                                    eventCount: number;
+                                    baseQuantity: string;
+                                } | {
+                                    /** Format: uuid */
+                                    revisionId: string;
+                                    /** Format: uuid */
+                                    articleId: string;
+                                    currency: string;
+                                    unitCode: string;
+                                    /** Format: date */
+                                    effectiveOn: string;
+                                    version: number;
+                                    net: string | null;
+                                    reason: string;
+                                    /** Format: date-time */
+                                    recordedAt: string;
+                                    recordedBy: string;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                status: "unavailable";
+                                /** @enum {string} */
+                                basis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                reason: string;
+                            };
+                            previousNet: string | null;
+                            deltaNet: string | null;
+                            /** @enum {string} */
+                            source: "own" | "inherited" | "derived" | "missing";
+                            sourceRuleId: string | null;
+                            sourceRuleVersion: number | null;
+                            sourceQuoteFingerprint: null | string;
+                            calculationFingerprint: string;
+                            set: {
+                                versionId: string | null;
+                                version: number | null;
+                                additionalNet: string;
+                                componentSalesNet: string | null;
+                                components: {
+                                    /** Format: uuid */
+                                    articleId: string;
+                                    sku: string;
+                                    name: string;
+                                    quantityPerSet: number;
+                                    baseUnitCode: string;
+                                    cost: {
+                                        /** @enum {string} */
+                                        status: "available";
+                                        net: string;
+                                        /** @enum {string} */
+                                        basis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                        provenance?: {
+                                            /** Format: uuid */
+                                            sourceId: string;
+                                            /** Format: uuid */
+                                            supplierId: string;
+                                            supplierName: string;
+                                            quote: {
+                                                /** Format: uuid */
+                                                priceId: string;
+                                                unitCode: string;
+                                                orderQuantity: string;
+                                                unitNet: string;
+                                                totalNet: string;
+                                                referenceUnitNet?: string;
+                                                sourceVersion?: number;
+                                                priceList?: {
+                                                    /** Format: uuid */
+                                                    editionId: string;
+                                                    code: string;
+                                                    name: string;
+                                                    revision: number;
+                                                };
+                                                /** Format: date */
+                                                validFrom: string;
+                                                /** Format: date */
+                                                validUntil?: string;
+                                                appliedTierMinimum?: string;
+                                                appliedDiscountBasisPoints?: number;
+                                                appliedDiscountMinimum?: string;
+                                            };
+                                        } | {
+                                            /** Format: uuid */
+                                            sourceId: string;
+                                            /** Format: uuid */
+                                            priceId: string;
+                                            /** Format: uuid */
+                                            receiptId: string;
+                                            /** Format: uuid */
+                                            receiptLineId: string;
+                                            /** Format: uuid */
+                                            orderId: string;
+                                            /** Format: date-time */
+                                            occurredAt: string;
+                                            retainedBaseQuantity: string;
+                                        } | {
+                                            /** Format: date */
+                                            from: string;
+                                            /** Format: date */
+                                            through: string;
+                                            eventCount: number;
+                                            baseQuantity: string;
+                                        } | {
+                                            /** Format: uuid */
+                                            revisionId: string;
+                                            /** Format: uuid */
+                                            articleId: string;
+                                            currency: string;
+                                            unitCode: string;
+                                            /** Format: date */
+                                            effectiveOn: string;
+                                            version: number;
+                                            net: string | null;
+                                            reason: string;
+                                            /** Format: date-time */
+                                            recordedAt: string;
+                                            recordedBy: string;
+                                        };
+                                    } | {
+                                        /** @enum {string} */
+                                        status: "unavailable";
+                                        /** @enum {string} */
+                                        basis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                        reason: string;
+                                    };
+                                    lineCostNet: string | null;
+                                }[];
+                            } | null;
+                            proposal: ({
+                                /** @enum {string} */
+                                status: "ready" | "blocked";
+                                unroundedNet: string;
+                                net: string;
+                                roundingDeltaNet: string;
+                                reason?: string;
+                            } | {
+                                /** @enum {string} */
+                                status: "unavailable";
+                                reason: string;
+                            }) | null;
+                            marginPolicy?: {
+                                version: number;
+                                /** @enum {string} */
+                                costBasis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                minimumMarginBasisPoints: number;
+                                /** @enum {string} */
+                                mode: "off" | "warn" | "block";
+                                /** @enum {string} */
+                                outcome: "pass" | "warning" | "blocked" | "unavailable" | "off";
+                            };
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            watchId: string;
+                            watchVersion: number;
+                            /** Format: date-time */
+                            recordedAt: string;
+                        }[];
+                        hasNextPage: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            articleId: string;
+                            /** Format: uuid */
+                            listId: string;
+                            /** @enum {string} */
+                            currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                            unit: string;
+                            /** Format: date */
+                            on: string;
+                            settings: {
+                                quantity: string;
+                                /** @enum {string} */
+                                costBasis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                strategy: {
+                                    /** @enum {string} */
+                                    kind: "targetMargin";
+                                    basisPoints: number;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "markup";
+                                    basisPoints: number;
+                                };
+                                /** @enum {string} */
+                                rounding: "90" | "99" | "none";
+                                additionalSetCostNet?: string;
+                            };
+                            previousCost: {
+                                /** @enum {string} */
+                                status: "available";
+                                net: string;
+                                /** @enum {string} */
+                                basis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                provenance?: {
+                                    /** Format: uuid */
+                                    sourceId: string;
+                                    /** Format: uuid */
+                                    supplierId: string;
+                                    supplierName: string;
+                                    quote: {
+                                        /** Format: uuid */
+                                        priceId: string;
+                                        unitCode: string;
+                                        orderQuantity: string;
+                                        unitNet: string;
+                                        totalNet: string;
+                                        referenceUnitNet?: string;
+                                        sourceVersion?: number;
+                                        priceList?: {
+                                            /** Format: uuid */
+                                            editionId: string;
+                                            code: string;
+                                            name: string;
+                                            revision: number;
+                                        };
+                                        /** Format: date */
+                                        validFrom: string;
+                                        /** Format: date */
+                                        validUntil?: string;
+                                        appliedTierMinimum?: string;
+                                        appliedDiscountBasisPoints?: number;
+                                        appliedDiscountMinimum?: string;
+                                    };
+                                } | {
+                                    /** Format: uuid */
+                                    sourceId: string;
+                                    /** Format: uuid */
+                                    priceId: string;
+                                    /** Format: uuid */
+                                    receiptId: string;
+                                    /** Format: uuid */
+                                    receiptLineId: string;
+                                    /** Format: uuid */
+                                    orderId: string;
+                                    /** Format: date-time */
+                                    occurredAt: string;
+                                    retainedBaseQuantity: string;
+                                } | {
+                                    /** Format: date */
+                                    from: string;
+                                    /** Format: date */
+                                    through: string;
+                                    eventCount: number;
+                                    baseQuantity: string;
+                                } | {
+                                    /** Format: uuid */
+                                    revisionId: string;
+                                    /** Format: uuid */
+                                    articleId: string;
+                                    currency: string;
+                                    unitCode: string;
+                                    /** Format: date */
+                                    effectiveOn: string;
+                                    version: number;
+                                    net: string | null;
+                                    reason: string;
+                                    /** Format: date-time */
+                                    recordedAt: string;
+                                    recordedBy: string;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                status: "unavailable";
+                                /** @enum {string} */
+                                basis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                reason: string;
+                            };
+                            cost: {
+                                /** @enum {string} */
+                                status: "available";
+                                net: string;
+                                /** @enum {string} */
+                                basis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                provenance?: {
+                                    /** Format: uuid */
+                                    sourceId: string;
+                                    /** Format: uuid */
+                                    supplierId: string;
+                                    supplierName: string;
+                                    quote: {
+                                        /** Format: uuid */
+                                        priceId: string;
+                                        unitCode: string;
+                                        orderQuantity: string;
+                                        unitNet: string;
+                                        totalNet: string;
+                                        referenceUnitNet?: string;
+                                        sourceVersion?: number;
+                                        priceList?: {
+                                            /** Format: uuid */
+                                            editionId: string;
+                                            code: string;
+                                            name: string;
+                                            revision: number;
+                                        };
+                                        /** Format: date */
+                                        validFrom: string;
+                                        /** Format: date */
+                                        validUntil?: string;
+                                        appliedTierMinimum?: string;
+                                        appliedDiscountBasisPoints?: number;
+                                        appliedDiscountMinimum?: string;
+                                    };
+                                } | {
+                                    /** Format: uuid */
+                                    sourceId: string;
+                                    /** Format: uuid */
+                                    priceId: string;
+                                    /** Format: uuid */
+                                    receiptId: string;
+                                    /** Format: uuid */
+                                    receiptLineId: string;
+                                    /** Format: uuid */
+                                    orderId: string;
+                                    /** Format: date-time */
+                                    occurredAt: string;
+                                    retainedBaseQuantity: string;
+                                } | {
+                                    /** Format: date */
+                                    from: string;
+                                    /** Format: date */
+                                    through: string;
+                                    eventCount: number;
+                                    baseQuantity: string;
+                                } | {
+                                    /** Format: uuid */
+                                    revisionId: string;
+                                    /** Format: uuid */
+                                    articleId: string;
+                                    currency: string;
+                                    unitCode: string;
+                                    /** Format: date */
+                                    effectiveOn: string;
+                                    version: number;
+                                    net: string | null;
+                                    reason: string;
+                                    /** Format: date-time */
+                                    recordedAt: string;
+                                    recordedBy: string;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                status: "unavailable";
+                                /** @enum {string} */
+                                basis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                reason: string;
+                            };
+                            previousNet: string | null;
+                            deltaNet: string | null;
+                            /** @enum {string} */
+                            source: "own" | "inherited" | "derived" | "missing";
+                            sourceRuleId: string | null;
+                            sourceRuleVersion: number | null;
+                            sourceQuoteFingerprint: null | string;
+                            calculationFingerprint: string;
+                            set: {
+                                versionId: string | null;
+                                version: number | null;
+                                additionalNet: string;
+                                componentSalesNet: string | null;
+                                components: {
+                                    /** Format: uuid */
+                                    articleId: string;
+                                    sku: string;
+                                    name: string;
+                                    quantityPerSet: number;
+                                    baseUnitCode: string;
+                                    cost: {
+                                        /** @enum {string} */
+                                        status: "available";
+                                        net: string;
+                                        /** @enum {string} */
+                                        basis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                        provenance?: {
+                                            /** Format: uuid */
+                                            sourceId: string;
+                                            /** Format: uuid */
+                                            supplierId: string;
+                                            supplierName: string;
+                                            quote: {
+                                                /** Format: uuid */
+                                                priceId: string;
+                                                unitCode: string;
+                                                orderQuantity: string;
+                                                unitNet: string;
+                                                totalNet: string;
+                                                referenceUnitNet?: string;
+                                                sourceVersion?: number;
+                                                priceList?: {
+                                                    /** Format: uuid */
+                                                    editionId: string;
+                                                    code: string;
+                                                    name: string;
+                                                    revision: number;
+                                                };
+                                                /** Format: date */
+                                                validFrom: string;
+                                                /** Format: date */
+                                                validUntil?: string;
+                                                appliedTierMinimum?: string;
+                                                appliedDiscountBasisPoints?: number;
+                                                appliedDiscountMinimum?: string;
+                                            };
+                                        } | {
+                                            /** Format: uuid */
+                                            sourceId: string;
+                                            /** Format: uuid */
+                                            priceId: string;
+                                            /** Format: uuid */
+                                            receiptId: string;
+                                            /** Format: uuid */
+                                            receiptLineId: string;
+                                            /** Format: uuid */
+                                            orderId: string;
+                                            /** Format: date-time */
+                                            occurredAt: string;
+                                            retainedBaseQuantity: string;
+                                        } | {
+                                            /** Format: date */
+                                            from: string;
+                                            /** Format: date */
+                                            through: string;
+                                            eventCount: number;
+                                            baseQuantity: string;
+                                        } | {
+                                            /** Format: uuid */
+                                            revisionId: string;
+                                            /** Format: uuid */
+                                            articleId: string;
+                                            currency: string;
+                                            unitCode: string;
+                                            /** Format: date */
+                                            effectiveOn: string;
+                                            version: number;
+                                            net: string | null;
+                                            reason: string;
+                                            /** Format: date-time */
+                                            recordedAt: string;
+                                            recordedBy: string;
+                                        };
+                                    } | {
+                                        /** @enum {string} */
+                                        status: "unavailable";
+                                        /** @enum {string} */
+                                        basis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                        reason: string;
+                                    };
+                                    lineCostNet: string | null;
+                                }[];
+                            } | null;
+                            proposal: ({
+                                /** @enum {string} */
+                                status: "ready" | "blocked";
+                                unroundedNet: string;
+                                net: string;
+                                roundingDeltaNet: string;
+                                reason?: string;
+                            } | {
+                                /** @enum {string} */
+                                status: "unavailable";
+                                reason: string;
+                            }) | null;
+                            marginPolicy?: {
+                                version: number;
+                                /** @enum {string} */
+                                costBasis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                minimumMarginBasisPoints: number;
+                                /** @enum {string} */
+                                mode: "off" | "warn" | "block";
+                                /** @enum {string} */
+                                outcome: "pass" | "warning" | "blocked" | "unavailable" | "off";
+                            };
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            watchId: string;
+                            watchVersion: number;
+                            /** Format: date-time */
+                            recordedAt: string;
+                        }[];
+                        hasNextPage: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_sales_pricing_cost_proposals_watches__id_check: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        watch: {
+                            /** Format: uuid */
+                            articleId: string;
+                            /** Format: uuid */
+                            listId: string;
+                            /** @enum {string} */
+                            currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                            unit: string;
+                            /** Format: uuid */
+                            id: string;
+                            articleLabel?: string;
+                            listCode?: string;
+                            version: number;
+                            settings: {
+                                quantity: string;
+                                /** @enum {string} */
+                                costBasis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                strategy: {
+                                    /** @enum {string} */
+                                    kind: "targetMargin";
+                                    basisPoints: number;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "markup";
+                                    basisPoints: number;
+                                };
+                                /** @enum {string} */
+                                rounding: "90" | "99" | "none";
+                                additionalSetCostNet?: string;
+                            };
+                            enabled: boolean;
+                            reason: string;
+                            configuredBy: string;
+                            /** Format: date-time */
+                            configuredAt: string;
+                            lastCheckedAt: string | null;
+                            lastIssue: null | string;
+                            nextCheckAt: string | null;
+                        };
+                        proposal: {
+                            /** Format: uuid */
+                            articleId: string;
+                            /** Format: uuid */
+                            listId: string;
+                            /** @enum {string} */
+                            currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                            unit: string;
+                            /** Format: date */
+                            on: string;
+                            settings: {
+                                quantity: string;
+                                /** @enum {string} */
+                                costBasis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                strategy: {
+                                    /** @enum {string} */
+                                    kind: "targetMargin";
+                                    basisPoints: number;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "markup";
+                                    basisPoints: number;
+                                };
+                                /** @enum {string} */
+                                rounding: "90" | "99" | "none";
+                                additionalSetCostNet?: string;
+                            };
+                            previousCost: {
+                                /** @enum {string} */
+                                status: "available";
+                                net: string;
+                                /** @enum {string} */
+                                basis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                provenance?: {
+                                    /** Format: uuid */
+                                    sourceId: string;
+                                    /** Format: uuid */
+                                    supplierId: string;
+                                    supplierName: string;
+                                    quote: {
+                                        /** Format: uuid */
+                                        priceId: string;
+                                        unitCode: string;
+                                        orderQuantity: string;
+                                        unitNet: string;
+                                        totalNet: string;
+                                        referenceUnitNet?: string;
+                                        sourceVersion?: number;
+                                        priceList?: {
+                                            /** Format: uuid */
+                                            editionId: string;
+                                            code: string;
+                                            name: string;
+                                            revision: number;
+                                        };
+                                        /** Format: date */
+                                        validFrom: string;
+                                        /** Format: date */
+                                        validUntil?: string;
+                                        appliedTierMinimum?: string;
+                                        appliedDiscountBasisPoints?: number;
+                                        appliedDiscountMinimum?: string;
+                                    };
+                                } | {
+                                    /** Format: uuid */
+                                    sourceId: string;
+                                    /** Format: uuid */
+                                    priceId: string;
+                                    /** Format: uuid */
+                                    receiptId: string;
+                                    /** Format: uuid */
+                                    receiptLineId: string;
+                                    /** Format: uuid */
+                                    orderId: string;
+                                    /** Format: date-time */
+                                    occurredAt: string;
+                                    retainedBaseQuantity: string;
+                                } | {
+                                    /** Format: date */
+                                    from: string;
+                                    /** Format: date */
+                                    through: string;
+                                    eventCount: number;
+                                    baseQuantity: string;
+                                } | {
+                                    /** Format: uuid */
+                                    revisionId: string;
+                                    /** Format: uuid */
+                                    articleId: string;
+                                    currency: string;
+                                    unitCode: string;
+                                    /** Format: date */
+                                    effectiveOn: string;
+                                    version: number;
+                                    net: string | null;
+                                    reason: string;
+                                    /** Format: date-time */
+                                    recordedAt: string;
+                                    recordedBy: string;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                status: "unavailable";
+                                /** @enum {string} */
+                                basis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                reason: string;
+                            };
+                            cost: {
+                                /** @enum {string} */
+                                status: "available";
+                                net: string;
+                                /** @enum {string} */
+                                basis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                provenance?: {
+                                    /** Format: uuid */
+                                    sourceId: string;
+                                    /** Format: uuid */
+                                    supplierId: string;
+                                    supplierName: string;
+                                    quote: {
+                                        /** Format: uuid */
+                                        priceId: string;
+                                        unitCode: string;
+                                        orderQuantity: string;
+                                        unitNet: string;
+                                        totalNet: string;
+                                        referenceUnitNet?: string;
+                                        sourceVersion?: number;
+                                        priceList?: {
+                                            /** Format: uuid */
+                                            editionId: string;
+                                            code: string;
+                                            name: string;
+                                            revision: number;
+                                        };
+                                        /** Format: date */
+                                        validFrom: string;
+                                        /** Format: date */
+                                        validUntil?: string;
+                                        appliedTierMinimum?: string;
+                                        appliedDiscountBasisPoints?: number;
+                                        appliedDiscountMinimum?: string;
+                                    };
+                                } | {
+                                    /** Format: uuid */
+                                    sourceId: string;
+                                    /** Format: uuid */
+                                    priceId: string;
+                                    /** Format: uuid */
+                                    receiptId: string;
+                                    /** Format: uuid */
+                                    receiptLineId: string;
+                                    /** Format: uuid */
+                                    orderId: string;
+                                    /** Format: date-time */
+                                    occurredAt: string;
+                                    retainedBaseQuantity: string;
+                                } | {
+                                    /** Format: date */
+                                    from: string;
+                                    /** Format: date */
+                                    through: string;
+                                    eventCount: number;
+                                    baseQuantity: string;
+                                } | {
+                                    /** Format: uuid */
+                                    revisionId: string;
+                                    /** Format: uuid */
+                                    articleId: string;
+                                    currency: string;
+                                    unitCode: string;
+                                    /** Format: date */
+                                    effectiveOn: string;
+                                    version: number;
+                                    net: string | null;
+                                    reason: string;
+                                    /** Format: date-time */
+                                    recordedAt: string;
+                                    recordedBy: string;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                status: "unavailable";
+                                /** @enum {string} */
+                                basis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                reason: string;
+                            };
+                            previousNet: string | null;
+                            deltaNet: string | null;
+                            /** @enum {string} */
+                            source: "own" | "inherited" | "derived" | "missing";
+                            sourceRuleId: string | null;
+                            sourceRuleVersion: number | null;
+                            sourceQuoteFingerprint: string | null;
+                            calculationFingerprint: string;
+                            set: {
+                                versionId: string | null;
+                                version: number | null;
+                                additionalNet: string;
+                                componentSalesNet: string | null;
+                                components: {
+                                    /** Format: uuid */
+                                    articleId: string;
+                                    sku: string;
+                                    name: string;
+                                    quantityPerSet: number;
+                                    baseUnitCode: string;
+                                    cost: {
+                                        /** @enum {string} */
+                                        status: "available";
+                                        net: string;
+                                        /** @enum {string} */
+                                        basis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                        provenance?: {
+                                            /** Format: uuid */
+                                            sourceId: string;
+                                            /** Format: uuid */
+                                            supplierId: string;
+                                            supplierName: string;
+                                            quote: {
+                                                /** Format: uuid */
+                                                priceId: string;
+                                                unitCode: string;
+                                                orderQuantity: string;
+                                                unitNet: string;
+                                                totalNet: string;
+                                                referenceUnitNet?: string;
+                                                sourceVersion?: number;
+                                                priceList?: {
+                                                    /** Format: uuid */
+                                                    editionId: string;
+                                                    code: string;
+                                                    name: string;
+                                                    revision: number;
+                                                };
+                                                /** Format: date */
+                                                validFrom: string;
+                                                /** Format: date */
+                                                validUntil?: string;
+                                                appliedTierMinimum?: string;
+                                                appliedDiscountBasisPoints?: number;
+                                                appliedDiscountMinimum?: string;
+                                            };
+                                        } | {
+                                            /** Format: uuid */
+                                            sourceId: string;
+                                            /** Format: uuid */
+                                            priceId: string;
+                                            /** Format: uuid */
+                                            receiptId: string;
+                                            /** Format: uuid */
+                                            receiptLineId: string;
+                                            /** Format: uuid */
+                                            orderId: string;
+                                            /** Format: date-time */
+                                            occurredAt: string;
+                                            retainedBaseQuantity: string;
+                                        } | {
+                                            /** Format: date */
+                                            from: string;
+                                            /** Format: date */
+                                            through: string;
+                                            eventCount: number;
+                                            baseQuantity: string;
+                                        } | {
+                                            /** Format: uuid */
+                                            revisionId: string;
+                                            /** Format: uuid */
+                                            articleId: string;
+                                            currency: string;
+                                            unitCode: string;
+                                            /** Format: date */
+                                            effectiveOn: string;
+                                            version: number;
+                                            net: string | null;
+                                            reason: string;
+                                            /** Format: date-time */
+                                            recordedAt: string;
+                                            recordedBy: string;
+                                        };
+                                    } | {
+                                        /** @enum {string} */
+                                        status: "unavailable";
+                                        /** @enum {string} */
+                                        basis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                        reason: string;
+                                    };
+                                    lineCostNet: string | null;
+                                }[];
+                            } | null;
+                            proposal: ({
+                                /** @enum {string} */
+                                status: "ready" | "blocked";
+                                unroundedNet: string;
+                                net: string;
+                                roundingDeltaNet: string;
+                                reason?: string;
+                            } | {
+                                /** @enum {string} */
+                                status: "unavailable";
+                                reason: string;
+                            }) | null;
+                            marginPolicy?: {
+                                version: number;
+                                /** @enum {string} */
+                                costBasis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                minimumMarginBasisPoints: number;
+                                /** @enum {string} */
+                                mode: "off" | "warn" | "block";
+                                /** @enum {string} */
+                                outcome: "pass" | "warning" | "blocked" | "unavailable" | "off";
+                            };
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            watchId: string;
+                            watchVersion: number;
+                            /** Format: date-time */
+                            recordedAt: string;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        watch: {
+                            /** Format: uuid */
+                            articleId: string;
+                            /** Format: uuid */
+                            listId: string;
+                            /** @enum {string} */
+                            currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                            unit: string;
+                            /** Format: uuid */
+                            id: string;
+                            articleLabel?: string;
+                            listCode?: string;
+                            version: number;
+                            settings: {
+                                quantity: string;
+                                /** @enum {string} */
+                                costBasis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                strategy: {
+                                    /** @enum {string} */
+                                    kind: "targetMargin";
+                                    basisPoints: number;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "markup";
+                                    basisPoints: number;
+                                };
+                                /** @enum {string} */
+                                rounding: "90" | "99" | "none";
+                                additionalSetCostNet?: string;
+                            };
+                            enabled: boolean;
+                            reason: string;
+                            configuredBy: string;
+                            /** Format: date-time */
+                            configuredAt: string;
+                            lastCheckedAt: string | null;
+                            lastIssue: null | string;
+                            nextCheckAt: string | null;
+                        };
+                        proposal: {
+                            /** Format: uuid */
+                            articleId: string;
+                            /** Format: uuid */
+                            listId: string;
+                            /** @enum {string} */
+                            currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                            unit: string;
+                            /** Format: date */
+                            on: string;
+                            settings: {
+                                quantity: string;
+                                /** @enum {string} */
+                                costBasis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                strategy: {
+                                    /** @enum {string} */
+                                    kind: "targetMargin";
+                                    basisPoints: number;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "markup";
+                                    basisPoints: number;
+                                };
+                                /** @enum {string} */
+                                rounding: "90" | "99" | "none";
+                                additionalSetCostNet?: string;
+                            };
+                            previousCost: {
+                                /** @enum {string} */
+                                status: "available";
+                                net: string;
+                                /** @enum {string} */
+                                basis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                provenance?: {
+                                    /** Format: uuid */
+                                    sourceId: string;
+                                    /** Format: uuid */
+                                    supplierId: string;
+                                    supplierName: string;
+                                    quote: {
+                                        /** Format: uuid */
+                                        priceId: string;
+                                        unitCode: string;
+                                        orderQuantity: string;
+                                        unitNet: string;
+                                        totalNet: string;
+                                        referenceUnitNet?: string;
+                                        sourceVersion?: number;
+                                        priceList?: {
+                                            /** Format: uuid */
+                                            editionId: string;
+                                            code: string;
+                                            name: string;
+                                            revision: number;
+                                        };
+                                        /** Format: date */
+                                        validFrom: string;
+                                        /** Format: date */
+                                        validUntil?: string;
+                                        appliedTierMinimum?: string;
+                                        appliedDiscountBasisPoints?: number;
+                                        appliedDiscountMinimum?: string;
+                                    };
+                                } | {
+                                    /** Format: uuid */
+                                    sourceId: string;
+                                    /** Format: uuid */
+                                    priceId: string;
+                                    /** Format: uuid */
+                                    receiptId: string;
+                                    /** Format: uuid */
+                                    receiptLineId: string;
+                                    /** Format: uuid */
+                                    orderId: string;
+                                    /** Format: date-time */
+                                    occurredAt: string;
+                                    retainedBaseQuantity: string;
+                                } | {
+                                    /** Format: date */
+                                    from: string;
+                                    /** Format: date */
+                                    through: string;
+                                    eventCount: number;
+                                    baseQuantity: string;
+                                } | {
+                                    /** Format: uuid */
+                                    revisionId: string;
+                                    /** Format: uuid */
+                                    articleId: string;
+                                    currency: string;
+                                    unitCode: string;
+                                    /** Format: date */
+                                    effectiveOn: string;
+                                    version: number;
+                                    net: string | null;
+                                    reason: string;
+                                    /** Format: date-time */
+                                    recordedAt: string;
+                                    recordedBy: string;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                status: "unavailable";
+                                /** @enum {string} */
+                                basis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                reason: string;
+                            };
+                            cost: {
+                                /** @enum {string} */
+                                status: "available";
+                                net: string;
+                                /** @enum {string} */
+                                basis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                provenance?: {
+                                    /** Format: uuid */
+                                    sourceId: string;
+                                    /** Format: uuid */
+                                    supplierId: string;
+                                    supplierName: string;
+                                    quote: {
+                                        /** Format: uuid */
+                                        priceId: string;
+                                        unitCode: string;
+                                        orderQuantity: string;
+                                        unitNet: string;
+                                        totalNet: string;
+                                        referenceUnitNet?: string;
+                                        sourceVersion?: number;
+                                        priceList?: {
+                                            /** Format: uuid */
+                                            editionId: string;
+                                            code: string;
+                                            name: string;
+                                            revision: number;
+                                        };
+                                        /** Format: date */
+                                        validFrom: string;
+                                        /** Format: date */
+                                        validUntil?: string;
+                                        appliedTierMinimum?: string;
+                                        appliedDiscountBasisPoints?: number;
+                                        appliedDiscountMinimum?: string;
+                                    };
+                                } | {
+                                    /** Format: uuid */
+                                    sourceId: string;
+                                    /** Format: uuid */
+                                    priceId: string;
+                                    /** Format: uuid */
+                                    receiptId: string;
+                                    /** Format: uuid */
+                                    receiptLineId: string;
+                                    /** Format: uuid */
+                                    orderId: string;
+                                    /** Format: date-time */
+                                    occurredAt: string;
+                                    retainedBaseQuantity: string;
+                                } | {
+                                    /** Format: date */
+                                    from: string;
+                                    /** Format: date */
+                                    through: string;
+                                    eventCount: number;
+                                    baseQuantity: string;
+                                } | {
+                                    /** Format: uuid */
+                                    revisionId: string;
+                                    /** Format: uuid */
+                                    articleId: string;
+                                    currency: string;
+                                    unitCode: string;
+                                    /** Format: date */
+                                    effectiveOn: string;
+                                    version: number;
+                                    net: string | null;
+                                    reason: string;
+                                    /** Format: date-time */
+                                    recordedAt: string;
+                                    recordedBy: string;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                status: "unavailable";
+                                /** @enum {string} */
+                                basis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                reason: string;
+                            };
+                            previousNet: string | null;
+                            deltaNet: string | null;
+                            /** @enum {string} */
+                            source: "own" | "inherited" | "derived" | "missing";
+                            sourceRuleId: string | null;
+                            sourceRuleVersion: number | null;
+                            sourceQuoteFingerprint: string | null;
+                            calculationFingerprint: string;
+                            set: {
+                                versionId: string | null;
+                                version: number | null;
+                                additionalNet: string;
+                                componentSalesNet: string | null;
+                                components: {
+                                    /** Format: uuid */
+                                    articleId: string;
+                                    sku: string;
+                                    name: string;
+                                    quantityPerSet: number;
+                                    baseUnitCode: string;
+                                    cost: {
+                                        /** @enum {string} */
+                                        status: "available";
+                                        net: string;
+                                        /** @enum {string} */
+                                        basis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                        provenance?: {
+                                            /** Format: uuid */
+                                            sourceId: string;
+                                            /** Format: uuid */
+                                            supplierId: string;
+                                            supplierName: string;
+                                            quote: {
+                                                /** Format: uuid */
+                                                priceId: string;
+                                                unitCode: string;
+                                                orderQuantity: string;
+                                                unitNet: string;
+                                                totalNet: string;
+                                                referenceUnitNet?: string;
+                                                sourceVersion?: number;
+                                                priceList?: {
+                                                    /** Format: uuid */
+                                                    editionId: string;
+                                                    code: string;
+                                                    name: string;
+                                                    revision: number;
+                                                };
+                                                /** Format: date */
+                                                validFrom: string;
+                                                /** Format: date */
+                                                validUntil?: string;
+                                                appliedTierMinimum?: string;
+                                                appliedDiscountBasisPoints?: number;
+                                                appliedDiscountMinimum?: string;
+                                            };
+                                        } | {
+                                            /** Format: uuid */
+                                            sourceId: string;
+                                            /** Format: uuid */
+                                            priceId: string;
+                                            /** Format: uuid */
+                                            receiptId: string;
+                                            /** Format: uuid */
+                                            receiptLineId: string;
+                                            /** Format: uuid */
+                                            orderId: string;
+                                            /** Format: date-time */
+                                            occurredAt: string;
+                                            retainedBaseQuantity: string;
+                                        } | {
+                                            /** Format: date */
+                                            from: string;
+                                            /** Format: date */
+                                            through: string;
+                                            eventCount: number;
+                                            baseQuantity: string;
+                                        } | {
+                                            /** Format: uuid */
+                                            revisionId: string;
+                                            /** Format: uuid */
+                                            articleId: string;
+                                            currency: string;
+                                            unitCode: string;
+                                            /** Format: date */
+                                            effectiveOn: string;
+                                            version: number;
+                                            net: string | null;
+                                            reason: string;
+                                            /** Format: date-time */
+                                            recordedAt: string;
+                                            recordedBy: string;
+                                        };
+                                    } | {
+                                        /** @enum {string} */
+                                        status: "unavailable";
+                                        /** @enum {string} */
+                                        basis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                        reason: string;
+                                    };
+                                    lineCostNet: string | null;
+                                }[];
+                            } | null;
+                            proposal: ({
+                                /** @enum {string} */
+                                status: "ready" | "blocked";
+                                unroundedNet: string;
+                                net: string;
+                                roundingDeltaNet: string;
+                                reason?: string;
+                            } | {
+                                /** @enum {string} */
+                                status: "unavailable";
+                                reason: string;
+                            }) | null;
+                            marginPolicy?: {
+                                version: number;
+                                /** @enum {string} */
+                                costBasis: "preferred" | "cheapest" | "lastActual" | "weightedAverage" | "manual";
+                                minimumMarginBasisPoints: number;
+                                /** @enum {string} */
+                                mode: "off" | "warn" | "block";
+                                /** @enum {string} */
+                                outcome: "pass" | "warning" | "blocked" | "unavailable" | "off";
+                            };
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            watchId: string;
+                            watchVersion: number;
+                            /** Format: date-time */
+                            recordedAt: string;
                         } | null;
                     };
                 };

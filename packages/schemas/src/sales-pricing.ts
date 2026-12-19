@@ -190,6 +190,7 @@ const pagination = {
 const search = z.string().trim().min(1).max(120).optional();
 export const salesPriceListQuery = z.strictObject({
   ...pagination,
+  listId: uuid.optional(),
   q: search,
   currency: salesPriceCurrency.optional(),
   on: salesPriceDay.optional(),
@@ -204,8 +205,23 @@ export const salesPriceRuleColumn = z.enum([
   "validFrom",
   "version",
 ]);
+export const salesPriceRuleStatus = z.enum([
+  "current",
+  "future",
+  "historical",
+  "archived",
+]);
 export const salesPriceRuleQuery = z.strictObject({
   ...pagination,
+  q: search,
+  categoryId: uuid.optional(),
+  itemGroupId: uuid.optional(),
+  discountGroupId: uuid.optional(),
+  channelId: uuid.optional(),
+  unitCode: unitCode.optional(),
+  status: salesPriceRuleStatus.optional(),
+  recordedFrom: salesPriceDay.optional(),
+  recordedUntil: salesPriceDay.optional(),
   kind: salesPriceRuleKind.optional(),
   articleId: uuid.optional(),
   variantGroupId: uuid.optional(),

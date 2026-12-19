@@ -5,15 +5,21 @@ import { purchaseReceiptOrigin } from "./order-receipts.ts";
 import { PRICE_READ } from "./permissions.ts";
 import { supplierReturnOrigin } from "./supplier-returns.ts";
 import { routes } from "./routes.ts";
+import { priceChangeAction, registerPriceChanges } from "../../platform/price-changes/contract.ts";
+import { purchasingPriceChangeAdapter } from "./price-change-adapter.ts";
+import { purchasingPriceCatalogRoutes } from "./price-change-routes.ts";
 import { supplierFeedJob, supplierFeedScheduler } from "./supplier-feed-job.ts";
 import { supplierNumberingRoutes } from "./supplier-numbering-routes.ts";
 import { purchasingPartnerExtension } from "./suppliers.ts";
 
 export const purchasingContributions: ModuleContributions = {
   unavailableCode: "PURCHASING_DISABLED",
+  actionTypes: { "purchasing.price_changes": priceChangeAction(purchasingPriceChangeAdapter) },
   routes(context) {
     routes(context);
     supplierNumberingRoutes(context);
+    purchasingPriceCatalogRoutes(context);
+    registerPriceChanges(context, purchasingPriceChangeAdapter);
   },
   files: { readPermission: PRICE_READ },
   jobs: [supplierFeedJob],

@@ -112,11 +112,13 @@ export function PriceListDerivations({
   write,
   publication,
   L,
+  onSelectReference,
 }: {
   list: SalesPriceListRevision;
   write: boolean;
   publication: PricingPublication;
   L: PricingLocalize;
+  onSelectReference?: (listId: string) => void;
 }) {
   return (
     <DraftSection
@@ -125,6 +127,7 @@ export function PriceListDerivations({
       write={write}
       list={list}
       publication={publication}
+      {...(onSelectReference && { onSelectReference })}
       L={L}
     />
   );
@@ -158,6 +161,7 @@ function DraftSection({
   subject,
   canArchive = true,
   publication,
+  onSelectReference,
 }: {
   kind: SalesPricingDraftKind;
   write: boolean;
@@ -166,6 +170,7 @@ function DraftSection({
   subject?: PricingDraftSubject;
   canArchive?: boolean;
   publication?: PricingPublication;
+  onSelectReference?: (listId: string) => void;
 }) {
   const { project, locale } = useWorkspace();
   const base = `/projects/${project.id}`;
@@ -331,6 +336,20 @@ function DraftSection({
                     list={list}
                   />
                   <div className="flex flex-wrap gap-2">
+                    {onSelectReference &&
+                      row.value.kind === "derivation" &&
+                      activeVersion === row.version && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => {
+                            if (row.value.kind === "derivation")
+                              onSelectReference(row.value.referenceListId);
+                          }}
+                        >
+                          {L("Referenzliste öffnen", "Open reference list")}
+                        </Button>
+                      )}
                     {canQueue &&
                       !row.archived &&
                       activeVersion !== row.version && (

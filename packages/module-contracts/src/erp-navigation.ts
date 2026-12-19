@@ -183,6 +183,14 @@ export const erpTargets: readonly ErpTarget[] = [
     }),
   ),
   target({
+    id: "purchase-price-lists",
+    area: "purchasing",
+    routeKey: "purchasing-price-lists",
+    icon: "purchase",
+    label: { en: "Price lists", de: "Preislisten" },
+    requirements: [...orders, ...read("inventory")],
+  }),
+  target({
     id: "dropshipping-orders",
     area: "purchasing",
     routeKey: "purchasing-direct-fulfillment",

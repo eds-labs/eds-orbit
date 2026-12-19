@@ -22,7 +22,10 @@ import { documentOutputRoutes } from "./document-output-routes.ts";
 import { xrechnungRoutes } from "./xrechnung-routes.ts";
 import { recurringOrderRoutes } from "./recurring-order-routes.ts";
 import { salesMilestoneBillingRoutes } from "./milestone-billing-routes.ts";
-import { recurringOrderScheduler } from "./recurring-orders.ts";
+import { salesPricingScheduler } from "./cost-proposal-scheduler.ts";
+import { salesCostProposalRoutes } from "./cost-proposal-routes.ts";
+import { salesPriceChangeAdapter, salesPriceChangeRoutes } from "./price-change-adapter.ts";
+import { priceChangeAction, priceChangeActionType } from "../../platform/price-changes/contract.ts";
 import { resolveSalesEmailAttachment } from "./document-dispatch.ts";
 import { salesReadTools } from "./mcp-tools.ts";
 import { salesMcpProposals } from "./mcp-proposals.ts";
@@ -38,7 +41,7 @@ import {
 export const salesContributions: ModuleContributions = {
   salesAdvanceRequest,
   salesMilestoneOrderReference: assertSalesMilestoneOrderReference,
-  scheduler: recurringOrderScheduler,
+  scheduler: salesPricingScheduler,
   representativeInvoiceSource,
   representativeEventOrders,
   unavailableCode: "SALES_DISABLED",
@@ -50,6 +53,7 @@ export const salesContributions: ModuleContributions = {
       salesMcpProposals.map(({ actionType, action }) => [actionType, action]),
     ),
     [SALES_DISCOUNT_APPROVAL_ACTION]: salesDiscountApprovalAction,
+    [priceChangeActionType("sales")]: priceChangeAction(salesPriceChangeAdapter),
   },
   assistant: {
     features: () => ["sales"],
@@ -73,6 +77,8 @@ export const salesContributions: ModuleContributions = {
     priceQuoteRoutes(context);
     articlePriceRoutes(context);
     articleCalculationRoutes(context);
+    salesPriceChangeRoutes(context);
+    salesCostProposalRoutes(context);
   },
   businessPartnerExtension: {
     ...salesCustomerPartnerExtension,

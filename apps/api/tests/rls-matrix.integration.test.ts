@@ -72,6 +72,9 @@ const PROJECT_TABLES = [
   "SalesOfferPriceEvidence",
   "SalesArticleMarginRevision",
   "SalesVariantPricePolicyRevision",
+  "PricingChangeSet",
+  "SalesCostWatch",
+  "SalesCostProposal",
   "AgentRun",
   "AgentSpan",
   // Agent work orders (ADR 0021).
@@ -391,6 +394,9 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     SalesOfferPriceEvidence: [true, true, false, false],
     SalesArticleMarginRevision: [true, true, false, false],
     SalesVariantPricePolicyRevision: [true, true, false, false],
+    PricingChangeSet: [true, true, false, false],
+    SalesCostWatch: [true, true, false, false],
+    SalesCostProposal: [true, true, false, false],
     FinanceDeliveryBatch: [true, true, false, false],
     ProjectCompanyData: [true, true, true, false],
     BusinessPartnerAddress: [true, true, false, true],
@@ -2413,6 +2419,18 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       mode: "inherit", validFrom, reason: "Synthetic policy",
       recordedBy: s.userId, ...request(),
     } });
+    await tx.pricingChangeSet.create({ data: {
+      ...row(), owner: "sales", createdBy: s.userId, reason: "Synthetic approved change",
+      actionId: randomUUID(), selection: {}, commands: [{}], reviews: [{}],
+      fingerprint: "a".repeat(64), ...request(),
+    } });
+    const salesCostWatch = await tx.salesCostWatch.create({ data: {
+      ...row(), articleId: article.id, listId: salesList.id, currency: "EUR", unit: "piece", version: 1,
+      enabled: false, configuration: {}, configuredBy: s.userId, reason: "Synthetic cost watch", ...request(),
+    } });
+    await tx.salesCostProposal.create({ data: {
+      ...row(), watchId: salesCostWatch.id, watchVersion: 1, changeKey: "b".repeat(64), snapshot: {},
+    } });
     const salesDraftGroup = {
       kind: "customerDiscountGroup",
       code: "RLS",
@@ -3014,6 +3032,9 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       SalesOfferPriceEvidence: [],
       SalesArticleMarginRevision: [],
       SalesVariantPricePolicyRevision: [],
+      PricingChangeSet: ["cursor", "phase", "results", "runs", "version"],
+      SalesCostWatch: ["baseline", "configuration", "configuredAt", "configuredBy", "enabled", "lastCheckedAt", "lastIssue", "nextCheckAt", "reason", "requestHash", "requestId", "version"],
+      SalesCostProposal: [],
       SalesCustomerProfile: [
         "active", "assignedEmployeeUserId", "customerSince", "defaultBusinessType", "defaultCurrency", "defaultPaymentMethodId", "defaultPaymentTermId", "deliveryTerms", "dispatchInstructions",
         "groupId", "industry", "legacyNumber", "legalForm", "registryAuthority", "registryCountry", "registryNumber", "territoryId", "version", "website",

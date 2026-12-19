@@ -16,10 +16,12 @@ import {
   salesPriceRuleQuery,
   type SalesPriceRuleRevision,
 } from "../../../../../packages/schemas/src/sales-pricing.ts";
+import { authorize } from "../../platform/tenancy/permissions.ts";
 import { audit, DomainError } from "../../shared.ts";
 import { partnerIdentityProjection } from "../crm/contract.ts";
-import { salesPricingArticles, salesPricingVariantGroups } from "../inventory/contract.ts";
+import { salesPricingArticles, salesPricingSubjectFilter, salesPricingVariantGroups } from "../inventory/contract.ts";
 import { lockPriceRulePolicies, type MarginRevision } from "./article-margin-policy.ts";
+import { CONDITIONS_READ } from "./permissions.ts";
 import { assertSalesPriceChannels } from "./pricing-channel.ts";
 
 const tenant = ({ workspaceId, projectId }: Scope) => ({
@@ -221,7 +223,7 @@ const ruleAccess = (conditions: boolean) =>
     ? Prisma.sql`h.scope IN ('customer', 'group')`
     : Prisma.sql`h.scope IN ('list', 'standard')`;
 
-async function currentRule(
+export async function currentRule(
   tx: DbTx,
   s: Scope,
   ruleId: string,
@@ -249,6 +251,7 @@ export async function listPriceLists(
   const { on, q } = query;
   const from = Prisma.sql`
     ${effectiveLists(on)} WHERE ${listScope(s)}
+    ${byString(query.listId, Prisma.sql`h.id`, true)}
     ${byString(query.currency, Prisma.sql`h.currency`)}
     ${on ? valid(on) : Prisma.empty}
     ${q ? Prisma.sql`AND (strpos(lower(h.code), lower(${q})) > 0 OR strpos(lower(r.name), lower(${q})) > 0)` : Prisma.empty}
@@ -269,6 +272,35 @@ export async function listPriceLists(
   return { items: rows.map(listView), total: count!.count, page, pageSize };
 }
 
+
+function priceRuleStatus(on: string) {
+  return Prisma.sql`(CASE
+    WHEN ${ruleArchived} THEN 'archived'
+    WHEN r."validFrom" > ${on}::date THEN 'future'
+    WHEN r."validUntil" < ${on}::date THEN 'historical'
+    ELSE 'current'
+  END)`;
+}
+
+function discountGroupFilter(groupId: string, conditions: boolean) {
+  const kind = conditions ? "customerDiscountMembership" : "articleDiscountMembership";
+  const member = conditions ? Prisma.sql`d."customerId" = h."customerId"` : Prisma.sql`d."articleId" = h."articleId"`;
+  return Prisma.sql`AND EXISTS (
+    SELECT 1 FROM "SalesPricingDraft" d
+    CROSS JOIN LATERAL (
+      SELECT e."revisionId", e.active FROM "SalesPricingPublicationEntry" e
+      WHERE (e."workspaceId", e."projectId", e."draftId") = (d."workspaceId", d."projectId", d.id)
+      ORDER BY e."publicationVersion" DESC LIMIT 1
+    ) pin
+    JOIN "SalesPricingDraftRevision" revision
+      ON (revision."workspaceId", revision."projectId", revision."draftId", revision.id)
+       = (d."workspaceId", d."projectId", d.id, pin."revisionId")
+    WHERE (d."workspaceId", d."projectId") = (h."workspaceId", h."projectId")
+      AND d.kind = ${kind} AND ${member} AND pin.active AND NOT revision.archived
+      AND revision."groupId" = ${groupId}::uuid
+  )`;
+}
+
 export async function listPriceRules(
   tx: DbTx,
   s: Scope,
@@ -276,9 +308,22 @@ export async function listPriceRules(
   conditions: boolean,
 ) {
   const { page, pageSize, offset } = pagination(query);
-  const { on, archived } = query;
+  const { on, archived, status, channelId, discountGroupId, recordedFrom, recordedUntil } = query;
+  if (discountGroupId) authorize(s, CONDITIONS_READ);
+  if (channelId) await assertSalesPriceChannels(tx, s, [channelId]);
+  if (recordedFrom && recordedUntil && recordedFrom > recordedUntil)
+    throw invalid("SALES_PRICE_HISTORY_INTERVAL_INVALID");
+  const inventory = await salesPricingSubjectFilter(tx, s, {
+    articleId: Prisma.sql`h."articleId"`,
+    variantGroupId: Prisma.sql`h."variantGroupId"`,
+  }, query);
+  // Current and expired status reflect the latest revision at the selected date.
+  // Scheduled and archived filters inspect the latest authored revision.
+  const day = on ?? today();
+  const effectiveOn = status === "current" || status === "historical"
+    ? day : status ? undefined : on;
   const from = Prisma.sql`
-    ${effectiveRules(on)} WHERE ${ruleScope(s)} AND ${ruleAccess(conditions)}
+    ${effectiveRules(effectiveOn)} WHERE ${ruleScope(s)} AND ${ruleAccess(conditions)}
     ${byString(query.kind, Prisma.sql`h.kind`)}
     ${byString(query.articleId, Prisma.sql`h."articleId"`, true)}
     ${byString(query.variantGroupId, Prisma.sql`h."variantGroupId"`, true)}
@@ -287,7 +332,14 @@ export async function listPriceRules(
     ${byString(query.listId, Prisma.sql`h."listId"`, true)}
     ${byString(query.currency, Prisma.sql`h.currency`)}
     ${archived === undefined ? Prisma.empty : Prisma.sql`AND ${ruleArchived} = ${archived === "true"}`}
-    ${on ? Prisma.sql`AND (r."validUntil" IS NULL OR r."validUntil" >= ${on}::date)` : Prisma.empty}
+    ${status ? Prisma.sql`AND ${priceRuleStatus(day)} = ${status}` : Prisma.empty}
+    ${on && !status ? Prisma.sql`AND (r."validUntil" IS NULL OR r."validUntil" >= ${on}::date)` : Prisma.empty}
+    ${byString(query.unitCode, Prisma.sql`h."unitCode"`)}
+    ${byString(channelId, Prisma.sql`r."resolverOptions"->>'channelId'`)}
+    ${discountGroupId ? discountGroupFilter(discountGroupId, conditions) : Prisma.empty}
+    ${recordedFrom ? Prisma.sql`AND r."recordedAt" >= (${recordedFrom}::date::timestamp AT TIME ZONE 'UTC')` : Prisma.empty}
+    ${recordedUntil ? Prisma.sql`AND r."recordedAt" < ((${recordedUntil}::date + 1)::timestamp AT TIME ZONE 'UTC')` : Prisma.empty}
+    ${inventory}
   `;
   const order = query.order === "asc" ? Prisma.sql`ASC` : Prisma.sql`DESC`;
   const sorts = {
@@ -628,13 +680,18 @@ async function validateActiveReferences(
   s: Scope,
   input: SalesPriceRuleInput,
   article?: Awaited<ReturnType<typeof salesPricingArticles>>[number],
+  plannedList?: SalesPriceListInput,
 ) {
   const where = tenant(s);
   const { listId, customerId, groupId, articleId, variantGroupId, unitCode, value } = input;
   if (value.kind === "price" && value.channelId)
     await assertSalesPriceChannels(tx, s, [value.channelId]);
   if (listId) {
-    const list = await listAt(tx, s, listId, input.validFrom);
+    const list = plannedList?.listId === listId &&
+      !plannedList.archived && plannedList.validFrom <= input.validFrom &&
+      (!plannedList.validUntil || input.validFrom <= plannedList.validUntil)
+      ? plannedList
+      : await listAt(tx, s, listId, input.validFrom);
     if (!list) throw notFound();
     if (list.currency !== input.currency)
       throw invalid("SALES_PRICE_CURRENCY_MISMATCH");
@@ -684,6 +741,7 @@ export async function previewPriceRule(
   input: SalesPriceRuleInput,
   conditions: boolean,
   article?: Awaited<ReturnType<typeof salesPricingArticles>>[number],
+  plannedList?: SalesPriceListInput,
 ) {
   validateRuleShape(input, conditions);
   const { expectedVersion, requestId: _requestId, ...candidate } = input;
@@ -704,7 +762,7 @@ export async function previewPriceRule(
   if (input.archived && !before) throw invalid("SALES_PRICE_NOT_PUBLISHED");
   const unit = input.archived
     ? before!.unit
-    : await validateActiveReferences(tx, s, input, article);
+    : await validateActiveReferences(tx, s, input, article, plannedList);
   return { before, candidate, unit };
 }
 

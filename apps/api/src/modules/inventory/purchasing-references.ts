@@ -1,4 +1,4 @@
-import type { DbTx } from "../../../../../packages/db/src/index.ts";
+import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import type {
   PurchasePriceUnit,
@@ -253,4 +253,26 @@ export async function purchasingPackagingUnits(
     result.set(articleId, items);
   }
   return result;
+}
+
+/** Scoped article identities for the Purchasing price catalog's paginated join. */
+export async function purchasingPriceCatalogArticles(
+  tx: DbTx,
+  scope: Scope,
+  filters: { categoryId?: string; itemGroupId?: string } = {},
+) {
+  await requireInventoryAccess(tx, scope);
+  return Prisma.sql`
+    SELECT article.id, article.sku, article.name, article."itemGroupId", article.lifecycle
+    FROM "InventoryArticle" article
+    WHERE article."workspaceId" = ${scope.workspaceId}::uuid
+      AND article."projectId" = ${scope.projectId}::uuid
+      ${filters.itemGroupId ? Prisma.sql`AND article."itemGroupId" = ${filters.itemGroupId}::uuid` : Prisma.empty}
+      ${filters.categoryId ? Prisma.sql`AND EXISTS (
+        SELECT 1 FROM "InventoryArticleCategory" category
+        WHERE (category."workspaceId", category."projectId", category."articleId")
+          = (article."workspaceId", article."projectId", article.id)
+          AND category."categoryId" = ${filters.categoryId}::uuid
+      )` : Prisma.empty}
+  `;
 }

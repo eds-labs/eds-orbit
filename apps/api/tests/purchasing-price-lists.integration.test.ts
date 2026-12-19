@@ -1,11 +1,16 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { authDb, scoped } from "../../../packages/db/src/index.ts";
 import type {
   PriceListEdition,
   PriceListEditionPage,
   PublishPriceListEdition,
 } from "../../../packages/schemas/src/purchasing-price-lists.ts";
+import type {
+  PriceChangeDetail,
+  PriceChangePreview,
+  PriceChangeSummary,
+} from "../../../packages/schemas/src/price-changes.ts";
 import type { SourcePrice, sourcePricePage } from "../../../packages/schemas/src/purchasing.ts";
 import type { z } from "zod";
 import { makeAuth } from "../src/auth.ts";
@@ -23,6 +28,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
     let projectId: string;
     let siblingProject: string;
     const accounts = new Map<string, { id: string; cookie: string }>();
+    let scenarioIp = 0;
+    beforeEach(() => { scenarioIp++; });
 
     function request(
       method: "GET" | "PATCH" | "POST" | "PUT",
@@ -33,6 +40,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
     ) {
       return app.inject({
         method,
+        remoteAddress: `198.18.74.${scenarioIp}`,
         url: `/api/projects/${project}${path}`,
         headers: {
           origin: process.env.APP_ORIGIN!,
@@ -229,6 +237,144 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         entries,
       };
     }
+
+    const changes = "/purchasing/price-changes";
+
+    it("filters, stages and publishes three scoped source price increases with replay", async () => {
+      const supplier = await vendor("bulk purchase");
+      const entries = await Promise.all(["PX-1", "PX-2", "PX-3"].map(supplier.entry));
+      const initial = await success<PriceListEdition>(request("POST", supplier.list, publication(
+        entries.map(({ articleId: _articleId, ...entry }, index) => ({ ...entry, net: String((index + 1) * 10) })),
+      )));
+      const query = { q: "PX-", asOf: "2026-03-10", status: "current", listCode: "CATALOG" };
+      const catalog = changes + "/catalog?" + new URLSearchParams({ ...query, pageSize: "2" });
+      expect(await success(request("GET", catalog, undefined, "editor"))).toMatchObject({
+        total: 3, items: [{ price: { priceList: { id: initial.id } } }, { price: { priceList: { id: initial.id } } }],
+      });
+      await failure(request("GET", catalog, undefined, "viewer"), 403);
+      await failure(request("GET", catalog, undefined, "anonymous"), 401);
+      const input = {
+        kind: "bulk",
+        selection: { kind: "query", query },
+        operation: { amount: { kind: "percent", basisPoints: 1000 }, rounding: "currency" },
+      };
+      const submitted = await success<PriceChangePreview>(request("POST", changes + "/preview", { input }, "editor"));
+      expect(submitted).toMatchObject({ stageable: true, errors: [] });
+      expect(submitted.rows.map(({ after }) => after).sort()).toEqual(["11.000000", "22.000000", "33.000000"]);
+      const stage = { input, fingerprint: submitted.fingerprint, requestId: randomUUID(), reason: "Synthetic approved purchase bulk" };
+      const staged = await success<PriceChangeDetail>(request("POST", changes + "/stage", stage, "editor"));
+      expect((await success<PriceChangeDetail>(request("POST", changes + "/stage", stage, "editor"))).id).toBe(staged.id);
+      const decision = { fingerprint: staged.fingerprint, decision: "approve", reason: "Reviewed EUR prices" };
+      await failure(request("POST", `${changes}/${staged.id}/decision`, decision, "editor"), 403);
+      await failure(request("GET", `${changes}/${staged.id}`, undefined, "owner", siblingProject), 404);
+      const approved = await success<PriceChangeDetail>(request("POST", `${changes}/${staged.id}/decision`, decision));
+      const run = { fingerprint: approved.fingerprint, expectedVersion: approved.version, requestId: randomUUID() };
+      await failure(request("POST", `${changes}/${staged.id}/run`, run, "editor"), 403);
+      const completed = await success<PriceChangeSummary>(request("POST", `${changes}/${staged.id}/run`, run));
+      expect(completed).toMatchObject({ phase: "completed", cursor: 3 });
+      expect(await success(request("POST", `${changes}/${staged.id}/run`, run))).toEqual(completed);
+      for (const [index, item] of entries.entries()) {
+        expect(await success(request("GET", `${supplier.base}/sources/${item.sourceId}/prices?asOf=2026-03-10`))).toMatchObject({
+          total: 2,
+          items: [
+            { net: `${(index + 1) * 11}.000000`, reason: stage.reason },
+            { net: `${(index + 1) * 10}.000000`, id: initial.entries[index]!.price.id },
+          ],
+        });
+      }
+    });
+
+    it("keeps a staged edition atomic when a native source revision wins the race", async () => {
+      const supplier = await vendor("stale bulk");
+      const entries = await Promise.all(["PX-STALE-1", "PX-STALE-2"].map(supplier.entry));
+      const initial = await success<PriceListEdition>(request("POST", supplier.list, publication(
+        entries.map(({ articleId: _articleId, ...entry }) => entry),
+      )));
+      const input = {
+        kind: "bulk",
+        selection: { kind: "ids", asOf: "2026-03-10", ids: initial.entries.map(({ price }) => price.id) },
+        operation: {
+          amount: { kind: "fixed", net: "12" },
+          edition: { code: initial.code, name: initial.name },
+        },
+      };
+      const preview = await success<PriceChangePreview>(request("POST", changes + "/preview", { input }, "editor"));
+      const staged = await success<PriceChangeDetail>(request("POST", changes + "/stage", {
+        input, fingerprint: preview.fingerprint, requestId: randomUUID(), reason: "Synthetic concurrent edition",
+      }, "editor"));
+      const target = `${changes}/${staged.id}`;
+      const approved = await success<PriceChangeDetail>(request("POST", target + "/decision", {
+        fingerprint: staged.fingerprint, decision: "approve", reason: "Compared with synthetic agreement",
+      }));
+      const [first, second] = initial.entries;
+      const winning = `${supplier.base}/sources/${second!.sourceId}/prices`;
+      await success(request("POST", winning, {
+        version: second!.price.sourceVersion, currency: "EUR", net: "13", unitCode: "piece", validFrom: "2026-03-01",
+      }));
+      const run = { fingerprint: approved.fingerprint, expectedVersion: approved.version, requestId: randomUUID() };
+      const blocked = await success<PriceChangeSummary>(request("POST", target + "/run", run));
+      expect(blocked).toMatchObject({ phase: "blocked", error: "PRICE_CHANGE_STALE", cursor: 0 });
+      expect(await success(request("POST", target + "/run", run))).toEqual(blocked);
+      const unchanged = `${supplier.base}/sources/${first!.sourceId}/prices`;
+      expect(await success(request("GET", unchanged))).toMatchObject({ total: 1, items: [{ id: first!.price.id }] });
+      expect(await success(request("GET", winning))).toMatchObject({ total: 2, items: [{ net: "13.000000" }, { id: second!.price.id }] });
+      expect(await success(request("GET", supplier.list))).toMatchObject({ total: 1, items: [{ id: initial.id }] });
+    });
+
+    it("roundtrips exact supplier edition CSV with protected text and rejects stale or unscoped imports", async () => {
+      const supplier = await vendor("CSV roundtrip");
+      const { articleId: _articleId, ...entry } = await supplier.entry("=2+3");
+      const native = await success<PriceListEdition>(request("POST", supplier.list, {
+        ...publication([{ ...entry, conditions: {
+          tiers: [{ minQuantity: "4", net: "8.123456" }],
+          discountTiers: [{ minQuantity: "9", basisPoints: 250 }],
+        } }]),
+        name: "+Article, supplier",
+      }));
+      const ids = native.entries.map(({ price }) => price.id);
+      const selection = { kind: "ids", asOf: "2026-06-01", ids };
+      await failure(request("POST", changes + "/export", { selection }, "viewer"), 403);
+      await failure(request("POST", changes + "/export", { selection }, "owner", siblingProject), 404);
+      const exported = await success<{ csv: string; rows: number }>(request("POST", changes + "/export", { selection }));
+      expect(exported).toMatchObject({ rows: 1 });
+      expect(exported.csv).toContain('"text:=2+3"');
+      expect(exported.csv).toContain('"text:+Article, supplier"');
+      expect(exported.csv).not.toContain('"=2+3"');
+      const preview = (csv: string, project = projectId) => success<PriceChangePreview>(request(
+        "POST", changes + "/preview", { input: { kind: "csv", csv } }, "editor", project,
+      ));
+      const same = await preview(exported.csv);
+      expect(same.rows).toMatchObject([{ status: "unchanged", lines: [{ before: "9.123456", after: "9.123456" }] }]);
+      const invalid = await preview(exported.csv.replace('"9.123456"', '"=1+2"'));
+      expect(invalid).toMatchObject({ errors: [{ row: 2, code: "PRICE_CSV_ROW_INVALID" }], stageable: false });
+      const sibling = await preview(exported.csv, siblingProject);
+      expect(sibling).toMatchObject({ rows: [{ status: "blocked", before: null, after: null }], stageable: false });
+      expect(JSON.stringify(sibling.rows)).not.toContain("9.123456");
+
+      const csv = exported.csv.replace('"9.123456"', '"11.111111"');
+      const previewed = await preview(csv);
+      const input = { kind: "csv", csv };
+      const staged = await success<PriceChangeDetail>(request("POST", changes + "/stage", {
+        input, fingerprint: previewed.fingerprint, requestId: randomUUID(), reason: "Adjusted base price from supplier file",
+      }, "editor"));
+      const target = `${changes}/${staged.id}`;
+      const approved = await success<PriceChangeDetail>(request("POST", target + "/decision", {
+        fingerprint: staged.fingerprint, decision: "approve", reason: "Checked file, tiers and dates",
+      }));
+      const applied = await success<PriceChangeSummary>(request("POST", target + "/run", {
+        fingerprint: approved.fingerprint, expectedVersion: approved.version, requestId: randomUUID(),
+      }));
+      expect(applied.phase).toBe("completed");
+      const editions = await success<PriceListEditionPage>(request("GET", supplier.list + "?code=CATALOG"));
+      expect(editions.items.map(({ revision }) => revision)).toEqual([2, 1]);
+      const current = await success<PriceListEdition>(request("GET", supplier.list + "/" + editions.items[0]!.id));
+      expect(current.entries[0]!.price).toMatchObject({
+        net: "11.111111", validFrom: native.validFrom, validUntil: native.validUntil,
+        conditions: native.entries[0]!.price.conditions,
+      });
+      const stale = await preview(csv);
+      expect(stale.rows).toMatchObject([{ status: "blocked", reason: "PRICE_LIST_REVISION_CONFLICT" }]);
+    });
 
     it("filters native price history before paging and retains edition and publication evidence", async () => {
       const supplier = await vendor("filtered history");
