@@ -6,6 +6,8 @@ Alle wesentlichen Änderungen am Codex Project Framework werden in dieser Datei 
 
 ### Added
 
+- Orbit ERP pricing PR01–PR06 adds revisioned Sales lists and conditions, supplier prices and cost bases, native document pricing, article calculations, approved bulk price changes, Studio integration, scoped MCP tools and Commerce delivery. Existing document decisions retain their historical values.
+
 - Orbit ERP AP08 v2.0 adds native Sales order, fulfilment, invoicing, return and approval workflows with Orbit Studio integration. Commerce order import and cross-channel reservation are deferred pending the AP06 provider contracts.
 
 - Reproducible Knowledge evaluation runs, owner-only case and source diagnostics, and provider-free MCP reads.
