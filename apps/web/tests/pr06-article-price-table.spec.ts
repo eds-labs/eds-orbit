@@ -49,7 +49,7 @@ test("persists optional pricing columns and compares only visible page values", 
   await page.goto(path);
   await searchFixtures();
   const preference = `${api}/studio/tables/inventory.article.list/preferences`;
-  const current = await body<{ revision: number; context?: string; preferences: { quick: null; views: []; activeId: null; defaultId: null } }>(
+  const current = await body<{ revision: number; context?: string }>(
     await page.request.get(preference),
   );
   await body(await mutate(page, preference, {
@@ -87,6 +87,7 @@ test("persists optional pricing columns and compares only visible page values", 
   await expect(page.getByText("1–3 of 3", { exact: true })).toBeVisible();
   await page.getByLabel("Price filter on this page").selectOption("all");
   await expect(articles.getByRole("row")).toHaveCount(4);
+  await page.screenshot({ path: testInfo.outputPath("pr06-table-price-comparison.png"), animations: "disabled" });
 
   await page.reload();
   await searchFixtures();
@@ -98,10 +99,18 @@ test("persists optional pricing columns and compares only visible page values", 
   await expect(articles.getByText("Price list archived", { exact: true })).toHaveCount(3);
 
   for (const width of [1440, 390, 320]) {
-    await page.setViewportSize({ width, height: 900 });
+    await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
     await page.emulateMedia({ colorScheme: width === 1440 ? "light" : "dark" });
     await expect(page.locator("summary").filter({ hasText: "Compare prices on this page" })).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath(`pr06-table-prices-${width}.png`), animations: "disabled" });
   }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => localStorage.setItem("orbit.locale", "de"));
+  await page.goto(path);
+  const germanSearch = page.getByLabel("Artikel suchen", { exact: true });
+  await germanSearch.fill(prefix);
+  await germanSearch.press("Enter");
+  await expect(page.getByRole("cell", { name: "Preisliste archiviert", exact: true }).first()).toBeVisible();
+  await expect(page.locator("summary").filter({ hasText: "Preise dieser Seite vergleichen" })).toBeVisible();
 });

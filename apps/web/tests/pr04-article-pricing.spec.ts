@@ -30,16 +30,16 @@ async function nativeRail(page: Page) {
 
 async function standardList(page: Page, workspace: ReturnType<typeof setup>, suffix: string) {
   const { pricing, write } = workspace;
-  const lists = await body<{ items: { listId: string; standard: boolean }[] }>(
+  const lists = await body<{ items: { listId: string; standard: boolean; validFrom: string }[] }>(
     await page.request.get(`${pricing}/lists?currency=EUR&pageSize=50&on=${new Date().toISOString().slice(0, 10)}`),
   );
   const defaultList = lists.items.find(({ standard }) => standard);
-  if (defaultList) return defaultList.listId;
+  if (defaultList) return defaultList;
   const listId = randomUUID();
   await write("/sales/pricing/lists/publish", {
     ...valid, listId, requestId: randomUUID(), expectedVersion: null, code: `ECON-${suffix}`, name: `Synthetic calculation ${suffix}`, currency: "EUR", standard: true,
   });
-  return listId;
+  return { listId, validFrom: valid.validFrom };
 }
 
 test("quotes prices and costs from the native article, preserves its draft and publishes one reviewed revision", async ({ page }, testInfo) => {
@@ -60,9 +60,9 @@ test("quotes prices and costs from the native article, preserves its draft and p
   await write(`${supplierPath}/${source.id}/prices`, { version: source.version, unitCode: "piece", net: "40", currency: "EUR", validFrom: valid.validFrom });
   const customerName = `Synthetic calculation buyer ${suffix}`;
   const customer = await write<{ id: string; partnerId: string }>("/sales/customers", { partnerName: customerName });
-  const listId = await standardList(page, workspace, suffix);
+  const { listId, validFrom } = await standardList(page, workspace, suffix);
   const standardPrice = {
-    ...valid, ruleId: randomUUID(), requestId: randomUUID(), expectedVersion: null,
+    ...valid, validFrom, ruleId: randomUUID(), requestId: randomUUID(), expectedVersion: null,
     scope: "list", articleId: id, currency: "EUR", unitCode: "piece",
     listId, customerId: null, groupId: null, priority: 0,
     value: { kind: "price", net: "100", combinable: true, campaign: false, convert: false },
@@ -224,9 +224,9 @@ test("uses the active native kit composition while keeping a separate set price"
   }, "PUT"));
   await write(bom + "/activate", { version: draft.versions[0]!.revision });
   await write(`/inventory/articles/${set.id}/lifecycle`, { target: "active", version: set.version });
-  const listId = await standardList(page, workspace, suffix);
+  const { listId, validFrom } = await standardList(page, workspace, suffix);
   await write("/sales/pricing/rules/publish", {
-    ...valid, ruleId: randomUUID(), requestId: randomUUID(), expectedVersion: null,
+    ...valid, validFrom, ruleId: randomUUID(), requestId: randomUUID(), expectedVersion: null,
     scope: "list", articleId: set.id, currency: "EUR", unitCode: "piece",
     listId, customerId: null, groupId: null, priority: 0,
     value: { kind: "price", net: "75", combinable: false, campaign: false, convert: false },

@@ -149,9 +149,13 @@ test("checks purchase cost changes and presents one proposal without editing the
   await expect(
     detail.getByText(/Proposed sales price 62\.50 EUR/),
   ).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
-    390,
-  );
+  const phone = await page.evaluate(() => ({
+    viewport: window.innerWidth,
+    client: document.documentElement.clientWidth,
+    scroll: document.documentElement.scrollWidth,
+  }));
+  expect(phone.viewport).toBe(390);
+  expect(phone.scroll).toBe(phone.client);
   await page
     .getByText(/Proposed sales price 62\.50 EUR/)
     .scrollIntoViewIfNeeded();
@@ -165,7 +169,7 @@ test("checks purchase cost changes and presents one proposal without editing the
 test("keeps cost proposals out of a Sales editor's pricing workspace and API", async ({
   page,
 }) => {
-  const roleSeed = ".runtime/pr05/editor.json";
+  const roleSeed = process.env.E2E_PR05_EDITOR_SEED ?? ".runtime/pr05/editor.json";
   test.skip(
     !existsSync(roleSeed),
     "requires the isolated pricing editor account",

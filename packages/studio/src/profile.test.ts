@@ -206,6 +206,24 @@ describe("Studio profile contracts", () => {
     }
   });
 
+  it("keeps the portable Inventory profiles publishable without pricing modules", () => {
+    const inventoryOnly = projectStudioTableDefinition(
+      articleListTable,
+      ({ permission, requiresPermissions }) =>
+        (!permission || permission.startsWith("inventory.")) &&
+        (requiresPermissions ?? []).every((key) => key.startsWith("inventory.")),
+    );
+    expect(inventoryOnly).not.toBeNull();
+    for (const role of ["sales", "purchasing", "warehouse"] as const) {
+      const view = studioReferenceProfile(role, "en").views.find(({ viewKey }) => viewKey === articleListTable.viewKey);
+      expect(view).toMatchObject({ kind: "table", source: "configuration" });
+      if (view?.source !== "configuration" || !inventoryOnly)
+        throw new Error("Missing Inventory table reference profile");
+      expect(validateStudioTableLayout(inventoryOnly, view.configuration, "publish"))
+        .toMatchObject({ ok: true });
+    }
+  });
+
   it("sets role-specific Orders priorities without changing project assignments or filtering out records", () => {
     const priorities = {
       sales: { section: "overview", column: "customerName" },

@@ -241,9 +241,9 @@ test("filters and reviews purchase prices with native history and protects CSV r
       () =>
         page.evaluate(() => ({
           width: window.innerWidth,
-          measured: document.documentElement.scrollWidth,
+          overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
           visibleOverflow:
-            document.documentElement.scrollWidth <= window.innerWidth
+            document.documentElement.scrollWidth <= document.documentElement.clientWidth
               ? []
               : [...document.querySelectorAll<HTMLElement>("body *")]
                   .filter((element) => {
@@ -255,7 +255,7 @@ test("filters and reviews purchase prices with native history and protects CSV r
                     const rect = element.getBoundingClientRect();
                     return (
                       rect.width > 0 &&
-                      (rect.right + window.scrollX > window.innerWidth + 1 ||
+                      (rect.right + window.scrollX > document.documentElement.clientWidth + 1 ||
                         (element.scrollWidth - element.clientWidth > 4 &&
                           getComputedStyle(element).overflowX === "visible"))
                     );
@@ -275,7 +275,7 @@ test("filters and reviews purchase prices with native history and protects CSV r
         })),
       { timeout: 3000 },
     )
-    .toEqual({ width: 390, measured: 390, visibleOverflow: [] });
+    .toEqual({ width: 390, overflow: 0, visibleOverflow: [] });
   await workflow.getByRole("alert").scrollIntoViewIfNeeded();
   await page.screenshot({
     path: testInfo.outputPath("pr05-purchasing-csv-390.png"),

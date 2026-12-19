@@ -392,8 +392,8 @@ describe.skipIf(!enabled)(
         await sales.moveStock(tx, s, row.id, {
           externalKey: randomUUID(),
           kind: "receipt",
-          delta: 30,
-          reason: "Synthetic F02 receipt",
+          delta: 20,
+          reason: "Synthetic opening stock",
         });
         return row;
       });
@@ -485,6 +485,13 @@ describe.skipIf(!enabled)(
       });
       const retainedPurchase = await api("GET", `/purchasing/orders/${issued.id}`);
       expect(retainedPurchase.lines).toEqual(issued.lines);
+      await api("POST", `/purchasing/orders/${issued.id}/receipts`, {
+        requestId: randomUUID(),
+        lines: [{ orderLineId: issued.lines[0].id, stockPositionId: item.id, quantity: "10" }],
+      });
+      expect(await run((tx) =>
+        tx.financeStockItem.findUniqueOrThrow({ where: { id: item.id } }),
+      )).toMatchObject({ onHand: 30 });
 
       const listId = randomUUID();
       await api("POST", "/sales/pricing/lists/publish", {
@@ -663,10 +670,11 @@ describe.skipIf(!enabled)(
           select: { delta: true, reservedDelta: true },
         }),
       );
-      expect(movements).toHaveLength(4);
+      expect(movements).toHaveLength(5);
       expect(movements).toEqual(
         expect.arrayContaining([
-          { delta: 30, reservedDelta: 0 },
+          { delta: 20, reservedDelta: 0 },
+          { delta: 10, reservedDelta: 0 },
           { delta: 0, reservedDelta: 15 },
           { delta: -5, reservedDelta: -5 },
           { delta: -10, reservedDelta: -10 },

@@ -98,7 +98,7 @@ test("Studio shows authorized prices and Quick edit uses the native price revisi
   await expect(quick.getByText("Price revision 3", { exact: true })).toBeVisible();
 
   for (const width of [1440, 390, 320]) {
-    await page.setViewportSize({ width, height: 900 });
+    await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
     await page.emulateMedia({ colorScheme: width === 1440 ? "light" : "dark" });
     await expect(prices).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
