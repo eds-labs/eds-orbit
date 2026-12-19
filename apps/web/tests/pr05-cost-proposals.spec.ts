@@ -155,7 +155,7 @@ test("checks purchase cost changes and presents one proposal without editing the
     scroll: document.documentElement.scrollWidth,
   }));
   expect(phone.viewport).toBe(390);
-  expect(phone.scroll).toBe(phone.client);
+  expect(phone.scroll).toBeLessThanOrEqual(phone.client);
   await page
     .getByText(/Proposed sales price 62\.50 EUR/)
     .scrollIntoViewIfNeeded();

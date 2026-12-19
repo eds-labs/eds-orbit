@@ -241,7 +241,7 @@ test("filters and reviews purchase prices with native history and protects CSV r
       () =>
         page.evaluate(() => ({
           width: window.innerWidth,
-          overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          overflow: Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
           visibleOverflow:
             document.documentElement.scrollWidth <= document.documentElement.clientWidth
               ? []

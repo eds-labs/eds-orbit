@@ -139,17 +139,17 @@ test("publishes, overrides, restores and excludes a variant group price in the n
     await expect
       .poll(
         async () => {
-          const result = await send<{
-            items: { list: { listId: string }; quote: unknown }[];
-          }>(`${pricing}/articles/${articleId}/lists`, {
-            currency: "EUR",
-            on: day,
-            unit: "piece",
-            quantity: "1",
-            pageSize: 20,
-          });
-          return result.items.find((row) => row.list.listId === list.listId)
-            ?.quote;
+          const pageSize = 20;
+          for (let page = 1; page <= 1_000; page++) {
+            const result = await send<{
+              items: { list: { listId: string }; quote: unknown }[];
+              total: number;
+            }>(`${pricing}/articles/${articleId}/lists`, {
+              currency: "EUR", on: day, unit: "piece", quantity: "1", page, pageSize,
+            });
+            const matching = result.items.find((row) => row.list.listId === list.listId);
+            if (matching || page * pageSize >= result.total) return matching?.quote;
+          }
         },
         { timeout: 15_000 },
       )

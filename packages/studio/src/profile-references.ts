@@ -46,15 +46,6 @@ import {
 import { articleListTable, partnerListTable } from "./table-references.ts";
 import { projectStudioTableDefinition, type StudioTableDefinition } from "./table.ts";
 
-const articleReferenceTable = projectStudioTableDefinition(
-  articleListTable,
-  ({ permission, requiresPermissions }) =>
-    (!permission || permission.startsWith("inventory.")) &&
-    (requiresPermissions ?? []).every((key) => key.startsWith("inventory.")),
-);
-if (!articleReferenceTable)
-  throw new Error("The Inventory reference layout must retain every protected column");
-
 const references = {
   sales: {
     names: { de: "Vertrieb", en: "Sales" },
@@ -422,6 +413,15 @@ export function studioReferenceProfile(
   ): StudioProfileView {
     return { viewKey, kind: "form", source: "configuration", configuration };
   }
+
+  const articleReferenceTable = projectStudioTableDefinition(
+    articleListTable,
+    ({ permission, requiresPermissions }) =>
+      (!permission || permission.startsWith("inventory.")) &&
+      (requiresPermissions ?? []).every((key) => key.startsWith("inventory.")),
+  );
+  if (!articleReferenceTable)
+    throw new Error("The Inventory reference layout must retain every protected column");
 
   const views: StudioProfileView[] = [
     table(articleReferenceTable, reference.columns, caption("Artikel", "Article")),
