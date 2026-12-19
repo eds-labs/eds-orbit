@@ -81,6 +81,7 @@ test("publishes, overrides, restores and excludes a variant group price in the n
   const pricingGroup = rail.locator("summary").filter({ hasText: "Prices and calculation" });
   if (await pricingGroup.isVisible()) await pricingGroup.click();
   await rail.getByRole("button", { name: /^Sales prices$|^Sales price lists and tiers$/ }).click();
+  await page.getByText("Advanced price rules and tiers", { exact: true }).click();
   const panel = page.getByRole("region", {
     name: "Variant pricing",
     exact: true,

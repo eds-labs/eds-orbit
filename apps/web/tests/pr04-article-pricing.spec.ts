@@ -82,11 +82,16 @@ test("quotes prices and costs from the native article, preserves its draft and p
   await section("Price overview");
   await expect(panel.getByText("100.00 EUR", { exact: true }).first()).toBeVisible();
   await expect(panel.getByText("Gross unavailable without tax context")).toBeVisible();
+  await panel.getByText("Preview parameters", { exact: true }).click();
   await field("Tax rate for preview (%)").fill("19");
   await panel.getByRole("button", { name: "Refresh price preview" }).click();
   await expect(panel.getByText(/119\.00 EUR gross/)).toBeVisible();
 
   await section("Customer conditions");
+  const customerParameters = panel.getByText("Preview parameters", { exact: true });
+  if (!await panel.getByRole("combobox", { name: "Customer (optional)", exact: true }).isVisible()) {
+    await customerParameters.click();
+  }
   await panel.getByRole("combobox", { name: "Customer (optional)", exact: true }).selectOption(customer.partnerId);
   await panel.getByRole("button", { name: "Refresh price preview" }).click();
   await expect(panel.getByText("85.00 EUR", { exact: true }).first()).toBeVisible();
@@ -125,6 +130,7 @@ test("quotes prices and costs from the native article, preserves its draft and p
   await panel.getByRole("button", { name: "Purchase prices", exact: true }).click();
   await expect(panel.getByText(/40\.000000 EUR/).first()).toBeVisible();
   await section("Purchase prices");
+  await panel.getByText("Advanced purchase price comparison", { exact: true }).click();
   await expect(panel.getByRole("region", { name: "Compare purchase prices" })).toBeVisible();
   await expect(panel.getByRole("link", { name: supplierName, exact: true })).toBeVisible();
 
@@ -133,6 +139,7 @@ test("quotes prices and costs from the native article, preserves its draft and p
     reason: "Synthetic minimum margin policy for a quantity tier", expectedVersion: null, requestId: randomUUID(),
   });
   await section(/^Sales prices$|^Sales price lists and tiers$/);
+  await panel.getByText("Advanced price rules and tiers", { exact: true }).click();
   await panel.getByRole("listitem").filter({ hasText: /50\.000000 EUR/ }).getByRole("button", { name: "Open revision in price editor" }).click();
   const editor = page.getByRole("dialog", { name: "Edit price revision" });
   await editor.getByRole("button", { name: "Add price tier" }).click();
@@ -244,4 +251,107 @@ test("uses the active native kit composition while keeping a separate set price"
   }
   await panel.getByRole("heading", { name: /Bill of materials calculation · Revision/ }).evaluate((element) => element.scrollIntoView({ block: "center" }));
   await page.screenshot({ path: testInfo.outputPath("pr04-set-calculation-1440-en-light.png"), animations: "disabled" });
+});
+
+test("edits direct selling prices and publishes native revisions from the article", async ({ page }) => {
+  test.setTimeout(150_000);
+  const workspace = setup(page);
+  const { api, pricing, write, article } = workspace;
+  const suffix = randomUUID().slice(0, 7).toUpperCase();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  const { id } = await write<{ id: string }>("/inventory/articles", {
+    sku: `DIRECT-${suffix}`, name: `Synthetic direct prices ${suffix}`, baseUnitCode: "piece", activate: true,
+  });
+  const standard = await standardList(page, workspace, suffix);
+  const additionalId = randomUUID();
+  await write("/sales/pricing/lists/publish", {
+    ...valid, listId: additionalId, requestId: randomUUID(), expectedVersion: null,
+    code: `DIRECT-${suffix}`, name: `Synthetic price list ${suffix}`, currency: "EUR", standard: false,
+  });
+  const supplier = await write<{ id: string }>("/purchasing/suppliers", { partnerName: `Synthetic direct cost ${suffix}` });
+  const supplierPath = `/purchasing/suppliers/${supplier.id}/sources`;
+  const source = await write<{ id: string; version: number }>(supplierPath, {
+    articleId: id, supplierSku: `COST-${suffix}`,
+  });
+  const preferred = await body<{ version: number }>(await page.request.patch(`${api}${supplierPath}/${source.id}`, {
+    headers: { origin: new URL(page.url()).origin },
+    data: { version: source.version, preference: { preferred: true, expectedPreferredId: null } },
+  }));
+  await write(`${supplierPath}/${source.id}/prices`, {
+    version: preferred.version, unitCode: "piece", net: "40", currency: "EUR", validFrom: valid.validFrom,
+  });
+
+  await page.goto(article(id));
+  const rail = await articleRail(page);
+  const overview = rail.getByRole("button", { name: "Price overview", exact: true });
+  const sales = rail.getByRole("button", { name: /^Sales prices$|^Sales price lists and tiers$/ });
+  await overview.click();
+  const panel = page.getByTestId("article-pricing").filter({ visible: true });
+  await panel.getByRole("button", { name: "Open sales prices", exact: true }).click();
+  await expect(sales).toHaveAttribute("aria-current", /^(location|true)$/);
+  const direct = panel.getByRole("region", { name: "Direct sales prices" });
+  await expect(panel.getByText("Open central price management", { exact: true })).toBeHidden();
+  await expect(panel.getByLabel("Tax rate for preview (%)")).toBeHidden();
+
+  async function publish(formName: string, field: string, amount: string) {
+    const form = direct.getByRole("form", { name: formName, exact: true });
+    const input = form.getByLabel(field, { exact: true });
+    await expect(input).toBeEditable();
+    await input.fill(amount);
+    await form.getByRole("button", { name: "Review change" }).click();
+    await form.getByRole("button", { name: "Publish price revision", exact: true }).click();
+    await expect(form.getByRole("button", { name: "Review change" })).toBeHidden();
+  }
+
+  const standardForm = direct.getByRole("form", { name: "Standard selling price", exact: true });
+  const standardNet = standardForm.getByLabel("Standard selling price (net)", { exact: true });
+  const standardGross = standardForm.getByLabel("Standard selling price (gross)", { exact: true });
+  await expect(standardGross).not.toBeEditable();
+  await publish("Standard selling price", "Standard selling price (net)", "100");
+  await expect(standardNet).toHaveValue(/^100(?:\.0+)?$/);
+  await standardForm.getByLabel("VAT rate (%)", { exact: true }).fill("19");
+  await expect(standardGross).toHaveValue("119.00");
+  await publish("Standard selling price", "Standard selling price (gross)", "142.80");
+  await expect(standardNet).toHaveValue(/^120(?:\.0+)?$/);
+
+  await direct.getByRole("combobox", { name: "Additional sales price list", exact: true }).selectOption(additionalId);
+  await publish("Additional selling price", "Additional list price (net)", "110");
+  await publish("Recommended retail price", "Recommended retail price (net)", "150");
+  await publish("Minimum selling price", "Minimum selling price (net)", "80");
+
+  const { items } = await body<{ items: { ruleId: string; listId: string | null; version: number; value: {kind: string; net: string} }[] }>(
+    await page.request.get(`${pricing}/rules?articleId=${id}&currency=EUR&unitCode=piece`),
+  );
+  expect(items.map(({ listId, version, value }) => [listId, version, value.kind, value.net])).toEqual(expect.arrayContaining([
+    [standard.listId, 2, "price", "120.000000"],
+    [additionalId, 1, "price", "110.000000"],
+    [null, 1, "retail", "150.000000"],
+    [null, 1, "floor", "80.000000"],
+  ]));
+  expect(items).toHaveLength(4);
+
+  await overview.click();
+  await expect(panel.getByText("80.00 EUR", { exact: true }).last()).toBeVisible();
+  await expect(panel.getByText("66.67 %", { exact: true })).toBeVisible();
+  await expect(panel.getByText(/142\.80 EUR gross/)).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(panel.getByText("66.67 %", { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await sales.click();
+  await standardNet.fill("999");
+  await overview.click();
+  await expect(panel.getByText(/142\.80 EUR gross/)).toBeVisible();
+  await panel.getByText("Preview parameters", { exact: true }).click();
+  await expect(panel.getByRole("button", { name: "Refresh price preview" })).toBeDisabled();
+  await page.getByRole("link", { name: "Back to article list", exact: true }).click();
+  const transition = page.getByRole("dialog", { name: "Unsaved changes" });
+  await expect(transition).toBeVisible();
+  await expect(transition.getByRole("button", { name: "Save and continue" })).toBeDisabled();
+  await transition.getByRole("button", { name: "Keep editing", exact: true }).click();
+  await sales.click();
+  await expect(standardNet).toHaveValue("999");
+  await standardForm.getByRole("button", { name: "Discard change" }).click();
+  await expect(standardNet).toHaveValue(/^120(?:\.0+)?$/);
 });

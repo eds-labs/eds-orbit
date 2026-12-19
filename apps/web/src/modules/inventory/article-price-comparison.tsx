@@ -110,6 +110,7 @@ export function ArticlePriceComparison({
   allowManualEdit,
   sourcesRevision,
   articleUnits,
+  onCostBasisChanged,
 }: {
   articleId: string;
   projectId: string;
@@ -118,6 +119,7 @@ export function ArticlePriceComparison({
   allowManualEdit: boolean;
   sourcesRevision: number;
   articleUnits: readonly ArticleUnit[];
+  onCostBasisChanged?: () => void;
 }) {
   const de = locale === "de";
   const heading = useId();
@@ -590,6 +592,8 @@ export function ArticlePriceComparison({
           asOf={submitted.asOf}
           unitCode={submitted.referenceUnitCode}
           allowManualEdit={allowManualEdit}
+          onChanged={onCostBasisChanged}
+          sourcesRevision={sourcesRevision}
         />
       )}
     </section>

@@ -68,9 +68,10 @@ export function PricingPager({ page, total, onPage, L }: { page: number; total: 
 }
 
 export function ArticlePriceQuote({
-  projectId, articleId, locale, context, revision, conditions = false,
+  projectId, articleId, locale, context, revision, conditions = false, edit,
 }: {
-  projectId: string; articleId: string; locale: Locale; context: PricingContext; revision: number; conditions?: boolean;
+  projectId: string; articleId: string; locale: Locale; context: PricingContext; revision: number;
+  conditions?: boolean; edit?: () => void;
 }) {
   const L: PricingLocale = (de, en) => locale === "de" ? de : en;
   const [retry, setRetry] = useState(0);
@@ -86,16 +87,26 @@ export function ArticlePriceQuote({
       {quote.loading && <Loading label={L("Preis wird ermittelt …", "Resolving price…")} />}
       {quote.error && <InventoryRequestError error={quote.error} locale={locale} retry={() => setRetry((current) => current + 1)} />}
       {result && <p aria-live="polite"><QuoteAmount quote={result} currency={context.currency} L={L} /></p>}
+      {edit && (
+        <div>
+          <Button type="button" size="sm" variant="outline" onClick={edit}>
+            {L("Verkaufspreise öffnen", "Open sales prices")}
+          </Button>
+        </div>
+      )}
       {result?.status === "resolved" && (
-        <dl className={styles.facts}>
-          {result.validity && <div><dt>{L("Gültig", "Valid")}</dt><dd>{result.validity.validFrom} – {result.validity.validUntil ?? L("offen", "open")}</dd></div>}
-          {result.evidence?.rule && <div><dt>{L("Preisrevision", "Price revision")}</dt><dd>{result.evidence.rule.version}</dd></div>}
-          {result.evidence?.tier && <div><dt>{L("Staffel ab", "Tier from")}</dt><dd>{result.evidence.tier}</dd></div>}
-          {result.evidence?.derivation?.length ? <div><dt>{L("Listenformel", "List formula")}</dt><dd>{result.evidence.derivation.map(({ formula }) => formula.version).join(" → ")}</dd></div> : null}
-          {conditions && result.evidence?.discount && <div><dt>{L("Rabattrevision", "Discount revision")}</dt><dd>{result.evidence.discount.version}</dd></div>}
-          {conditions && result.evidence?.matrix && <div><dt>{L("Rabattmatrix", "Discount matrix")}</dt><dd>{L("Revision", "Revision")} {result.evidence.matrix.rule.version}</dd></div>}
-          {conditions && result.evidence?.quantityDiscount && <div><dt>{L("Mengenrabatt ab", "Quantity discount from")}</dt><dd>{result.evidence.quantityDiscount.minimum}</dd></div>}
-        </dl>
+        <details className={styles.quoteDetails}>
+          <summary>{L("Preisdetails", "Price details")}</summary>
+          <dl className={styles.facts}>
+            {result.validity && <div><dt>{L("Gültig", "Valid")}</dt><dd>{result.validity.validFrom} – {result.validity.validUntil ?? L("offen", "open")}</dd></div>}
+            {result.evidence?.rule && <div><dt>{L("Preisrevision", "Price revision")}</dt><dd>{result.evidence.rule.version}</dd></div>}
+            {result.evidence?.tier && <div><dt>{L("Staffel ab", "Tier from")}</dt><dd>{result.evidence.tier}</dd></div>}
+            {result.evidence?.derivation?.length ? <div><dt>{L("Listenformel", "List formula")}</dt><dd>{result.evidence.derivation.map(({ formula }) => formula.version).join(" → ")}</dd></div> : null}
+            {conditions && result.evidence?.discount && <div><dt>{L("Rabattrevision", "Discount revision")}</dt><dd>{result.evidence.discount.version}</dd></div>}
+            {conditions && result.evidence?.matrix && <div><dt>{L("Rabattmatrix", "Discount matrix")}</dt><dd>{L("Revision", "Revision")} {result.evidence.matrix.rule.version}</dd></div>}
+            {conditions && result.evidence?.quantityDiscount && <div><dt>{L("Mengenrabatt ab", "Quantity discount from")}</dt><dd>{result.evidence.quantityDiscount.minimum}</dd></div>}
+          </dl>
+        </details>
       )}
     </div>
   );
@@ -243,7 +254,7 @@ export function ArticleSalesPrices({
   );
 }
 
-export function ArticleSalesConditions({
+export function ArticleSalesConditionRules({
   article, projectId, locale, context, capabilities, revision, onChanged,
 }: {
   article: ArticleDetail; projectId: string; locale: Locale; context: PricingContext;
@@ -252,20 +263,15 @@ export function ArticleSalesConditions({
   const L: PricingLocale = (de, en) => locale === "de" ? de : en;
   const [editor, setEditor] = useState<SalesPriceRuleRevision | "new">();
   return (
-    <div className="work-stack">
-      <ArticlePriceQuote projectId={projectId} articleId={article.id} locale={locale} context={context} revision={revision} conditions />
-      {capabilities.conditions && (
-        <>
-          <div className={styles.rowHeader}>
-            <Link href={`/p/${projectId}/sales/pricing?articleId=${article.id}&pricingView=drafts`}>{L("Rabattgruppen und Matrix öffnen", "Open discount groups and matrix")}</Link>
-            {capabilities.approve && <Button type="button" size="sm" variant="outline" onClick={() => setEditor("new")}>{L("Kondition anlegen", "Create condition")}</Button>}
-          </div>
-          <ArticleRuleHistory {...{ projectId, locale, revision }} articleId={article.id} currency={context.currency} on={context.on} scope="conditions" canPrepare={capabilities.approve} onChange={setEditor} />
-          {editor && (
-            <PriceRuleEditor endpoint={`${pricePath(projectId)}/conditions`} conditions lockedArticle={{ id: article.id, label: `${article.sku} · ${article.name}` }} initialCurrency={context.currency} list={null} selected={editor === "new" ? null : editor} owner={capabilities.approve} L={L} onClose={() => setEditor(undefined)} onPublish={() => { setEditor(undefined); onChanged(); }} />
-          )}
-        </>
+    <>
+      <div className={styles.rowHeader}>
+        <Link href={`/p/${projectId}/sales/pricing?articleId=${article.id}&pricingView=drafts`}>{L("Rabattgruppen und Matrix öffnen", "Open discount groups and matrix")}</Link>
+        {capabilities.approve && <Button type="button" size="sm" variant="outline" onClick={() => setEditor("new")}>{L("Kondition anlegen", "Create condition")}</Button>}
+      </div>
+      <ArticleRuleHistory {...{ projectId, locale, revision }} articleId={article.id} currency={context.currency} on={context.on} scope="conditions" canPrepare={capabilities.approve} onChange={setEditor} />
+      {editor && (
+        <PriceRuleEditor endpoint={`${pricePath(projectId)}/conditions`} conditions lockedArticle={{ id: article.id, label: `${article.sku} · ${article.name}` }} initialCurrency={context.currency} list={null} selected={editor === "new" ? null : editor} owner={capabilities.approve} L={L} onClose={() => setEditor(undefined)} onPublish={() => { setEditor(undefined); onChanged(); }} />
       )}
-    </div>
+    </>
   );
 }

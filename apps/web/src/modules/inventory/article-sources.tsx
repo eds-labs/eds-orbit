@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import Link from "next/link";
+import { RegisterSupplierDialog } from "@/components/erp/register-supplier-dialog";
 import {
   Alert,
   Badge,
@@ -14,15 +15,38 @@ import { patch } from "@/lib/api";
 import { packagingConversion } from "@/lib/purchasing-unit";
 import { sourceDropshippingSummary } from "@/lib/purchasing-dropshipping";
 import type { Locale } from "@/lib/i18n";
-import type { ArticleSourcingPage } from "../../../../../packages/schemas/src/purchasing";
+import type {
+  ArticleSourcingPage,
+  SupplierSource,
+} from "../../../../../packages/schemas/src/purchasing";
 import type { ArticleUnit } from "./api";
 import { ArticlePriceComparison } from "./article-price-comparison";
+import {
+  ArticlePurchasePriceDialog,
+  ArticleSupplierSourceDialog,
+  articlePurchaseError,
+  type PurchaseDraftState,
+} from "./article-purchase-editor";
 import { InventoryRequestError } from "./inventory-request-error";
 import { useInventoryQuery } from "./use-inventory-query";
 import styles from "./article-details.module.css";
 
 type Source = ArticleSourcingPage["items"][number];
+type SupplierChoice = { id: string; name: string };
+type Editor =
+  | { kind: "supplier" }
+  | { kind: "source"; supplier: SupplierChoice }
+  | { kind: "price"; row: Source };
 const pageSize = 10;
+const cleanDraft: PurchaseDraftState = { dirty: false, saving: false };
+
+function supplierLink(projectId: string, supplierId: string) {
+  const query = new URLSearchParams({
+    supplier: supplierId,
+    section: "sources",
+  });
+  return `/p/${encodeURIComponent(projectId)}/purchasing?${query}`;
+}
 
 export function ArticleSources({
   articleId,
@@ -33,6 +57,9 @@ export function ArticleSources({
   allowManualEdit,
   baseUnitCode,
   articleUnits,
+  compact = false,
+  onPricingChanged,
+  onDraftStateChange,
 }: {
   articleId: string;
   projectId: string;
@@ -42,6 +69,9 @@ export function ArticleSources({
   allowManualEdit: boolean;
   baseUnitCode: string | null;
   articleUnits: readonly ArticleUnit[];
+  compact?: boolean;
+  onPricingChanged?: () => void;
+  onDraftStateChange?: (state: PurchaseDraftState) => void;
 }) {
   const de = locale === "de";
   const [page, setPage] = useState(1);
@@ -52,10 +82,63 @@ export function ArticleSources({
   } | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
+  const [editor, setEditor] = useState<Editor | null>(null);
+  const [draft, setDraft] = useState(cleanDraft);
+  const [sourceAdded, setSourceAdded] = useState(false);
   const base = `/projects/${encodeURIComponent(projectId)}/purchasing`;
   const sources = useInventoryQuery<ArticleSourcingPage>(
     `${base}/articles/${encodeURIComponent(articleId)}/sources?page=${page}&pageSize=${pageSize}`,
   );
+  const reportDraft = useEffectEvent((state: PurchaseDraftState) => {
+    onDraftStateChange?.(state);
+  });
+  const dirty = Boolean(replacement) || draft.dirty;
+  const saving = pending || draft.saving;
+  useEffect(() => {
+    if (compact) reportDraft({ dirty, saving });
+  }, [compact, dirty, saving]);
+  const updateDraft = useCallback((next: PurchaseDraftState) => {
+    setDraft((current) =>
+      current.dirty === next.dirty && current.saving === next.saving
+        ? current
+        : next,
+    );
+  }, []);
+
+  function changeEditor(next: Editor | null) {
+    setEditor(next);
+    setDraft(
+      next?.kind === "source" ? { dirty: true, saving: false } : cleanDraft,
+    );
+    if (next?.kind === "supplier") setSourceAdded(false);
+  }
+
+  function selectSupplier(id: string, name: string) {
+    changeEditor({ kind: "source", supplier: { id, name } });
+  }
+
+  function refreshPricing() {
+    sources.refresh();
+    setSourcesRevision((revision) => revision + 1);
+    onPricingChanged?.();
+  }
+
+  function sourceCreated(record: SupplierSource, supplier: SupplierChoice) {
+    setPage(1);
+    setSourceAdded(true);
+    refreshPricing();
+    if (canReadPrices) {
+      changeEditor({
+        kind: "price",
+        row: {
+          ...record,
+          supplierName: supplier.name,
+          supplierActive: true,
+          supplierLeadTimeDays: null,
+        },
+      });
+    } else changeEditor(null);
+  }
 
   async function savePreference() {
     if (!replacement || pending || !canWrite) return;
@@ -67,6 +150,7 @@ export function ArticleSources({
         version: row.version,
         preference: { preferred: true, expectedPreferredId: previous },
       });
+      onPricingChanged?.();
     } catch {
       setError(true);
     } finally {
@@ -77,15 +161,32 @@ export function ArticleSources({
     }
   }
 
-  const data = sources.fresh;
+  const data = compact ? sources.data : sources.fresh;
+  const comparison = canReadPrices && !sources.error && (
+    <ArticlePriceComparison
+      {...{ articleId, projectId, baseUnitCode, locale, allowManualEdit }}
+      sourcesRevision={sourcesRevision}
+      articleUnits={articleUnits}
+      onCostBasisChanged={onPricingChanged}
+    />
+  );
   return (
     <div className={styles.stack}>
-      {canReadPrices && !sources.error && (
-        <ArticlePriceComparison
-          {...{ articleId, projectId, baseUnitCode, locale, allowManualEdit }}
-          sourcesRevision={sourcesRevision}
-          articleUnits={articleUnits}
-        />
+      {compact && canWrite && !sources.error && (
+        <div className="work-actions">
+          <Button
+            type="button"
+            onClick={() => changeEditor({ kind: "supplier" })}
+          >
+            {de ? "Lieferant hinzufügen" : "Add supplier"}
+          </Button>
+        </div>
+      )}
+      {!compact && comparison}
+      {sourceAdded && (
+        <Alert kind="success">
+          {de ? "Bezugsquelle hinzugefügt." : "Supplier source added."}
+        </Alert>
       )}
       {error && (
         <Alert kind="error">
@@ -118,11 +219,7 @@ export function ArticleSources({
                 row.dropshipping,
                 locale,
               );
-              const query = new URLSearchParams({
-                supplier: row.supplierId,
-                section: "sources",
-              });
-              const supplierHref = `/p/${encodeURIComponent(projectId)}/purchasing?${query}`;
+              const supplierHref = supplierLink(projectId, row.supplierId);
               return (
                 <li key={row.id} className={styles.sourcingRow}>
                   <div className={styles.sourcingIdentity}>
@@ -163,6 +260,22 @@ export function ArticleSources({
                     )}
                   </div>
                   <div className="work-actions">
+                    {compact && canReadPrices && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => changeEditor({ kind: "price", row })}
+                      >
+                        {canWrite && row.active && row.supplierActive
+                          ? de
+                            ? "EK-Preise bearbeiten"
+                            : "Edit purchase prices"
+                          : de
+                            ? "EK-Preise anzeigen"
+                            : "View purchase prices"}
+                      </Button>
+                    )}
                     {row.preferred && (
                       <Badge tone="success">
                         {de ? "Bevorzugt" : "Preferred"}
@@ -179,6 +292,7 @@ export function ArticleSources({
                           type="button"
                           size="sm"
                           variant="outline"
+                          disabled={sources.loading}
                           onClick={() =>
                             setReplacement({
                               row,
@@ -225,6 +339,51 @@ export function ArticleSources({
             </div>
           )}
         </>
+      )}
+      {compact && comparison && (
+        <details>
+          <summary>
+            {de
+              ? "Erweiterter Einkaufspreisvergleich"
+              : "Advanced purchase price comparison"}
+          </summary>
+          {comparison}
+        </details>
+      )}
+      {editor?.kind === "supplier" && canWrite && (
+        <RegisterSupplierDialog
+          base={base}
+          locale={locale}
+          selecting
+          formatError={articlePurchaseError}
+          onClose={() => changeEditor(null)}
+          onCreated={({ id, name }) => selectSupplier(id, name)}
+          onOpen={selectSupplier}
+          onDraftStateChange={updateDraft}
+        />
+      )}
+      {editor?.kind === "source" && (
+        <ArticleSupplierSourceDialog
+          {...{ articleId, base, locale, canWrite }}
+          supplier={editor.supplier}
+          onClose={() => changeEditor(null)}
+          onCreated={(record) => sourceCreated(record, editor.supplier)}
+          onExistingSource={refreshPricing}
+          onDraftStateChange={updateDraft}
+        />
+      )}
+      {editor?.kind === "price" && canReadPrices && (
+        <ArticlePurchasePriceDialog
+          path={`${base}/suppliers/${editor.row.supplierId}/sources/${editor.row.id}`}
+          source={editor.row}
+          supplierName={editor.row.supplierName}
+          supplierHref={supplierLink(projectId, editor.row.supplierId)}
+          locale={locale}
+          canWrite={canWrite && editor.row.active && editor.row.supplierActive}
+          onClose={() => changeEditor(null)}
+          onPublished={refreshPricing}
+          onDraftStateChange={updateDraft}
+        />
       )}
       {replacement && (
         <Modal

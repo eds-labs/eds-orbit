@@ -144,9 +144,11 @@ function ArticlePage({
   const [nativeVariantDraft, setNativeVariantDraft] = useState<VariantChildDraftState>();
   const [nativeStockDraft, setNativeStockDraft] = useState<VariantChildDraftState>();
   const [studioStockDraft, setStudioStockDraft] = useState<VariantChildDraftState>();
+  const [salesPriceDraft, setSalesPriceDraft] = useState<VariantChildDraftState>();
+  const [purchasePriceDraft, setPurchasePriceDraft] = useState<VariantChildDraftState>();
   const [privateReset, setPrivateReset] = useState(0);
   const booking = useArticleBookingTransition(scopeKey, quickEnabled ? articleId : null);
-  const independentDrafts = [variantDraft, nativeVariantDraft, nativeStockDraft, studioStockDraft];
+  const independentDrafts = [variantDraft, nativeVariantDraft, nativeStockDraft, studioStockDraft, salesPriceDraft, purchasePriceDraft];
   const privateDirty = independentDrafts.some((state) => state?.dirty) || booking.dirty;
   const privateSaving = independentDrafts.some((state) => state?.saving) || booking.saving;
   const transition = useRecordTransition({
@@ -173,12 +175,14 @@ function ArticlePage({
       bundleDraft.discard();
       relationDraft.discard();
       safetyDraft.discard();
-      if (quickEnabled && privateDirty) {
-        booking.discard();
+      if (privateDirty) {
+        if (quickEnabled) booking.discard();
         setVariantDraft({ dirty: false, saving: false });
         setNativeVariantDraft(undefined);
         setNativeStockDraft(undefined);
         setStudioStockDraft(undefined);
+        setSalesPriceDraft(undefined);
+        setPurchasePriceDraft(undefined);
         setPrivateReset((current) => current + 1);
       }
     },
@@ -235,6 +239,7 @@ function ArticlePage({
             locale={locale}
             onChanged={detail.refresh}
             onStudioVariantState={setVariantDraft}
+            pricingDraftControls={{ reset: privateReset, onState: setSalesPriceDraft, onPurchaseState: setPurchasePriceDraft }}
             privateDraftControls={quickEnabled ? {
               reset: privateReset,
               dirty: privateDirty || privateSaving,

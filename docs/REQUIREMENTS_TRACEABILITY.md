@@ -50,6 +50,10 @@ for executed checks and limits.
 | PRE-007–008, PRE-021 | The calculation separates net gross profit, margin, markup and contribution. A proposal with a reviewed native target and price terms can be published by an authorized user. |
 | REL-005 | A set quotes each component from the selected Purchasing basis, using the effective native BOM. Missing components leave total cost unavailable. |
 
+[Direct article pricing](erp/Orbit_ERP_Preismanagement/PR/PR04_ARTICLE_PRICE_ENTRY.md)
+covers PRE-001, PRE-004–006, PRE-008–009, PRE-017 and BEZ-017 through native
+Sales and Purchasing revisions and the existing module capabilities.
+
 The [PR04 acceptance record](erp/Orbit_ERP_Preismanagement/PR/PR04_ACCEPTANCE.md)
 links the pricing and permissions contracts to the database and browser checks.
 

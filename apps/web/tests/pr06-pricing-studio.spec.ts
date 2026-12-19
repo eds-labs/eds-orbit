@@ -129,10 +129,14 @@ test("Studio shows authorized prices and Quick edit uses the native price revisi
   ]) {
     await rail.getByRole("button", { name: label, exact: true }).click();
     const section = page.getByRole("region", { name: label, exact: true });
+    if (label === "Sales price lists and tiers") {
+      await section.getByText("Advanced price rules and tiers", { exact: true }).click();
+    }
     await expect(section.getByText(child, { exact: true }).first()).toBeVisible();
   }
 
   await page.goto(root + `/inventory/articles/${id}?articleSection=pricing-purchase`);
+  await page.getByText("Advanced purchase price comparison", { exact: true }).click();
   await expect(page.getByRole("region", { name: "Compare purchase prices", exact: true })).toBeVisible();
   await expect(rail.getByRole("button", { name: "Purchase prices", exact: true })).toHaveAttribute("aria-current", "location");
 

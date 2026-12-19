@@ -1032,6 +1032,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR04_ARTICLE_PRICE_ENTRY.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR04_ACCEPTANCE.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-001",
@@ -1045,7 +1046,8 @@
         "Audit dependencies — BEZ-005, PRE-023",
         "PR02 local acceptance — Purchasing resolves the explicitly preferred eligible native quote separately from the cheapest comparable quote. A manually confirmed calculation cost retains its unit, currency, actor, reason and revision independently of the catalog price.",
         "PR04 projects the current preferred and cheapest native Purchasing sources at the selected context through the article workspace.",
-        "PR06 — The authorized Article table projects the effective preferred purchase price from the native source."
+        "PR06 — The authorized Article table projects the effective preferred purchase price from the native source.",
+        "The article price overview displays the authorized current native cost basis alongside gross profit and margin."
       ],
       "lastReviewedAt": "2026-12-19T09:56:34Z"
     },
@@ -1110,6 +1112,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR04_ARTICLE_PRICE_ENTRY.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR04_ACCEPTANCE.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-004"
@@ -1119,7 +1122,8 @@
       "notes": [
         "Audit dependencies — KUN-030, PRE-023",
         "PR04 calculates article net and gross via the Sales quote. Gross uses an explicit authorized preview tax rate and remains unavailable without it.",
-        "PR06 — Studio and Quick read the native price service. Table gross uses an authorized explicit tax basis, and missing tax leaves gross unknown."
+        "PR06 — Studio and Quick read the native price service. Table gross uses an authorized explicit tax basis, and missing tax leaves gross unknown.",
+        "Direct article Sales entry accepts net or gross with an explicit tax basis and publishes the canonical net amount by native revision."
       ],
       "lastReviewedAt": "2026-12-19T09:56:34Z"
     },
@@ -1132,6 +1136,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR04_ARTICLE_PRICE_ENTRY.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR04_ACCEPTANCE.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-005"
@@ -1141,7 +1146,8 @@
       "notes": [
         "Audit dependencies — PRE-004, PRE-009",
         "PR04 shows the native reference retail value with its own currency and revision and applies explicit variant inheritance where configured.",
-        "PR06 — The authorized Article table and full pricing layout expose the native retail reference."
+        "PR06 — The authorized Article table and full pricing layout expose the native retail reference.",
+        "Direct article Sales entry reviews and publishes the existing recommended retail price rule."
       ],
       "lastReviewedAt": "2026-12-19T09:56:34Z"
     },
@@ -1154,6 +1160,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR04_ARTICLE_PRICE_ENTRY.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR04_ACCEPTANCE.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-006"
@@ -1163,7 +1170,8 @@
       "notes": [
         "Audit dependencies — PRE-004, PRE-023",
         "PR04 uses the native price floor in calculation previews and at reviewed pricing breakpoints. Native authorized document override and historical prices retain their own contract.",
-        "PR06 — The authorized Article table displays the native applicable price floor. Native approval still governs prices below the floor."
+        "PR06 — The authorized Article table displays the native applicable price floor. Native approval still governs prices below the floor.",
+        "Direct article Sales entry reviews and publishes the existing minimum selling price rule."
       ],
       "lastReviewedAt": "2026-12-19T09:56:34Z"
     },
@@ -1201,6 +1209,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR04_ARTICLE_PRICE_ENTRY.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR05_ACCEPTANCE.md",
         "apps/api/tests/sales-price-books.integration.test.ts",
@@ -1214,7 +1223,8 @@
         "Audit dependencies — PRE-003, PRE-004",
         "PR04 shows gross profit and margin using a selected native cost basis. Contribution requires explicit variable cost input. The reviewed fixed-price publication can apply a versioned margin warning or block.",
         "PR05 carries the native margin outcome into price-change review and requires acknowledgment where the configured policy allows a warning.",
-        "PR06 — The authorized table exposes native calculation cost, gross profit and margin; contribution requires the applicable variable cost evidence."
+        "PR06 — The authorized table exposes native calculation cost, gross profit and margin; contribution requires the applicable variable cost evidence.",
+        "The compact article overview shows native gross profit and margin, with the selected cost basis and other calculation details available on demand."
       ],
       "lastReviewedAt": "2026-12-19T09:56:34Z"
     },
@@ -1227,6 +1237,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR04_ARTICLE_PRICE_ENTRY.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR05_ACCEPTANCE.md",
         "apps/api/tests/sales-price-books.integration.test.ts",
@@ -1242,7 +1253,8 @@
         "Audit dependencies — PRE-023",
         "PR03 activates exact list derivations in the native Sales resolver. A fixed price on the target article takes priority and reference revisions follow the requested date.",
         "PR05 adds filtered Sales list and rule selection, bounded CSV interchange and governed bulk publication using the native price revisions.",
-        "PR06 — Studio and the article table use native list revisions. The dedicated MCP and v1 delivery scopes expose bounded authorized list data."
+        "PR06 — Studio and the article table use native list revisions. The dedicated MCP and v1 delivery scopes expose bounded authorized list data.",
+        "Direct article Sales entry edits prices for the standard and additional native lists while preserving existing rule terms."
       ],
       "lastReviewedAt": "2026-12-19T09:56:34Z"
     },
@@ -1422,6 +1434,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR04_ARTICLE_PRICE_ENTRY.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR05_ACCEPTANCE.md",
         "apps/api/tests/sales-price-books.integration.test.ts",
@@ -1441,7 +1454,8 @@
         "PR03 records every publication version, actor, reason and exact set of native draft revision pointers and preserves prior releases for audit.",
         "PR04 shows article price revision history and Purchasing source history under their separate permissions and keeps date-effective status and actor provenance.",
         "PR05 separates the retained native price history from approved batch receipts and their actor, reason and progress. Completed rows retain their native revision references.",
-        "PR06 — Studio and MCP expose scoped history. A reviewed offer and a supplier issue retain their native effective prices after publication of later revisions."
+        "PR06 — Studio and MCP expose scoped history. A reviewed offer and a supplier issue retain their native effective prices after publication of later revisions.",
+        "Direct price entry preserves native Sales and Purchasing revisions and exposes advanced history separately."
       ],
       "lastReviewedAt": "2026-12-19T09:56:34Z"
     },
@@ -1980,6 +1994,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR04_ARTICLE_PRICE_ENTRY.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR05_ACCEPTANCE.md",
         "apps/api/tests/purchasing-price-lists.integration.test.ts",
         "docs/erp/requirements/ap02-5-bezugsquellen.md#tier-prices-and-comparison",
@@ -1997,7 +2012,8 @@
         "AP02 local review — Purchasing has immutable dated, exact net price revisions with currency and Inventory unit ratios. Stock-tracked orders now freeze the selected revision. Purchasing price comparison across units or currencies, full validity windows and tiers remain open.",
         "AP02.5 pricing follow-up — Immutable price history stores the base net, dates, each tier and quantity limits. The browser reopens the exact revision and issued order snapshots retain their applied price.",
         "PR02 local acceptance — Native historical purchase revisions and price list editions stay readable under cost access. Added publication identity and reasons leave old revisions intact.",
-        "PR05 filters scoped Purchasing source history before pagination and keeps its native edition and publication references."
+        "PR05 filters scoped Purchasing source history before pagination and keeps its native edition and publication references.",
+        "The article can link suppliers and create or update a supplier-specific purchase price through the native source revision action, with a reason and concurrency checks."
       ],
       "lastReviewedAt": "2026-12-19T08:40:44Z"
     },

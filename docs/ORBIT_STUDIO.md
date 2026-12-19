@@ -621,6 +621,24 @@ Purchasing readers. Each price destination applies the capability of its owning
 module before mounting. Confirmed price context, calculation basis and revision
 refresh are shared across price sections for the open record.
 
+**Price overview** shows the standard selling price, gross profit and margin
+using the native quote and selected cost basis. Price details, the calculation
+basis and preview parameters can be expanded separately. **Sales prices**
+offers direct net or gross entry for the standard price, and net entry for
+another sales list, recommended retail price and minimum selling price. Gross
+entry requires an explicit VAT rate and publishes the converted net amount.
+**Advanced price rules and tiers** retains the full rule and variant editors,
+including scheduled and ambiguous rules. Works in project, organization, role
+and user article layouts through the same component IDs and authorizations.
+
+**Purchase prices** links an existing registered supplier or registers one
+through the Purchasing partner flow. Add the supplier item number to connect
+the source, then enter or revise its price. The price editor preserves each
+supplier's units, currency and existing purchase terms when editing. The
+advanced comparison and supplier price history remain available. Direct
+price drafts use the article's record transition guard and publish separately
+from article master data. See [Direct article pricing](erp/Orbit_ERP_Preismanagement/PR/PR04_ARTICLE_PRICE_ENTRY.md).
+
 Published and personal layouts keep their stored IDs, rules and placements.
 The runtime supplies unplaced registered components in the same rail. Price
 components join the pricing group and other functions appear under **More

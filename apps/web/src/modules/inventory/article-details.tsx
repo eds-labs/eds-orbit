@@ -100,6 +100,7 @@ import {
   isPricingSection,
   visibleArticlePricingSections,
   type PricingSection,
+  type ArticlePriceDraftControls,
 } from "./article-pricing";
 import { PriceRuleEditor } from "@/components/erp/sales-pricing-editors";
 import { ArticlePriceQuick, ArticlePurchaseQuick } from "./article-pricing-quick";
@@ -1457,10 +1458,7 @@ export function ArticleDetails({
     onStockState: (state: VariantChildDraftState) => void;
     onStudioStockState?: (state: VariantChildDraftState) => void;
   };
-  pricingDraftControls?: {
-    reset: number;
-    onState: (state: VariantChildDraftState) => void;
-  };
+  pricingDraftControls?: ArticlePriceDraftControls;
   navigation?:
     | { kind: "full"; action: ReactNode }
     | {
@@ -1869,11 +1867,18 @@ export function ArticleDetails({
   const quickPurchase = () => canReadPurchase && visible ? (
     <ArticlePurchaseQuick key={detail.id} projectId={projectId} articleId={detail.id} locale={locale} />
   ) : null;
-  const pricingPanel = (section: PricingSection): ReactNode => visible && pricingSectionIds.includes(section) ? (
-    <ArticlePricing key={detail.id} article={detail} projectId={projectId} locale={locale}
-      active={section} capabilities={pricingAccess}
-      purchasing={canReadPurchase ? () => panels.supplierSources(studioId) : undefined} />
-  ) : null;
+  const pricingArticle = detail;
+  function renderPricing(section: PricingSection, controlId: string): ReactNode {
+    return (
+      <ArticlePricing key={pricingArticle.id} article={pricingArticle} projectId={projectId} locale={locale}
+        active={section} capabilities={pricingAccess} draftControls={pricingDraftControls}
+        openSales={pricingAccess?.sales ? () => goToComponent(componentIds.pricingSales, "pricing-sales") : undefined}
+        purchasing={canReadPurchase ? (onPricingChanged, compact) =>
+          panels.supplierSources(controlId, false, { compact, onPricingChanged }) : undefined} />
+    );
+  }
+  const pricingPanel = (section: PricingSection): ReactNode => visible && pricingSectionIds.includes(section)
+    ? renderPricing(section, studioId) : null;
   function closeFixedPrice() {
     fixedEditor?.refresh();
     setFixedPrice(undefined);
@@ -1962,13 +1967,20 @@ export function ArticleDetails({
     pricingConditions: () => pricingPanel("pricing-conditions"),
     pricingCalculation: () => pricingPanel("pricing-calculation"),
     pricingHistory: () => pricingPanel("pricing-history"),
-    supplierSources: (controlId = id, readOnly = false) => quickReadOnlyComponent(controlId) && canReadPurchase
+    supplierSources: (controlId = id, readOnly = false, priceOptions?: {
+      compact: boolean;
+      onPricingChanged: () => void;
+    }) => quickReadOnlyComponent(controlId) && canReadPurchase
       ? quickPurchase()
       : visible ? (
-      <ArticleSources key={detail.id} articleId={detail.id} projectId={projectId} locale={locale}
+      <ArticleSources key={priceOptions?.compact ? `${detail.id}:${pricingDraftControls?.reset ?? 0}` : detail.id}
+        articleId={detail.id} projectId={projectId} locale={locale}
         canWrite={purchasingWrite && !readOnly && !detail.master.eligibility.purchase && !quickReadOnlyComponent(controlId)}
         canReadPrices={purchasingWrite} allowManualEdit={!readOnly && !quickReadOnlyComponent(controlId)}
-        baseUnitCode={detail.baseUnitCode} articleUnits={detail.units} />
+        baseUnitCode={detail.baseUnitCode} articleUnits={detail.units}
+        compact={priceOptions?.compact}
+        onPricingChanged={priceOptions?.onPricingChanged}
+        onDraftStateChange={priceOptions?.compact ? pricingDraftControls?.onPurchaseState : undefined} />
     ) : null,
     safety: () => (
       <SafetyPanel key={`${detail.id}:${localRegulatory?.sequence ?? 0}`} article={detail} base={base} projectId={projectId} locale={locale}
@@ -2085,11 +2097,7 @@ export function ArticleDetails({
       {active === "sources" && showSources && panels.supplierSources()}
       {showPricing && visitedPricingArticle === detail.id && (
         <Activity mode={pricingActive ? "visible" : "hidden"}>
-          {full ? (
-            <ArticlePricing key={detail.id} article={detail} projectId={projectId} locale={locale}
-              active={pricingActive ?? "pricing-overview"} capabilities={pricingAccess}
-              purchasing={canReadPurchase ? () => panels.supplierSources(id) : undefined} />
-          ) : <>{quickSales()}{quickPurchase()}</>}
+          {full ? renderPricing(pricingActive ?? "pricing-overview", id) : <>{quickSales()}{quickPurchase()}</>}
         </Activity>
       )}
       {active === "safety" && panels.safety()}

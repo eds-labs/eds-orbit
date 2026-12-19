@@ -353,6 +353,8 @@ export function ArticleCostBasis({
   asOf,
   unitCode,
   allowManualEdit,
+  onChanged,
+  sourcesRevision = 0,
 }: {
   projectId: string;
   articleId: string;
@@ -361,6 +363,8 @@ export function ArticleCostBasis({
   asOf: string;
   unitCode?: string;
   allowManualEdit: boolean;
+  onChanged?: () => void;
+  sourcesRevision?: number;
 }) {
   const heading = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -370,6 +374,12 @@ export function ArticleCostBasis({
   const contextPath = `${path}?${new URLSearchParams({ currency, asOf, ...(unitCode && { unitCode }) })}`;
   const query = useInventoryQuery<PurchaseCostBasis>(contextPath);
   const basis = query.fresh;
+  const lastSourcesRevision = useRef(sourcesRevision);
+  useEffect(() => {
+    if (lastSourcesRevision.current === sourcesRevision) return;
+    lastSourcesRevision.current = sourcesRevision;
+    query.refresh();
+  }, [sourcesRevision, query]);
   const [editing, setEditing] = useState<"set" | "retire" | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [page, setPage] = useState(1);
@@ -562,6 +572,7 @@ export function ArticleCostBasis({
                 setPage(1);
                 query.refresh();
                 history.refresh();
+                onChanged?.();
               }}
             />
           )}

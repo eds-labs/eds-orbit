@@ -108,6 +108,9 @@ their revision histories. Scoped calculation combines the selected purchase cost
 effective sale price and published set composition. Reviewed proposals bind the
 native target revision and check its applicable price terms before publication.
 Explicit variant policies select inherited, own or excluded Sales values.
+[Direct article pricing](erp/Orbit_ERP_Preismanagement/PR/PR04_ARTICLE_PRICE_ENTRY.md)
+supports daily Sales price and supplier cost edits through the native revision
+actions. Advanced rules, tiers and preview inputs remain available on demand.
 [PR04 acceptance](erp/Orbit_ERP_Preismanagement/PR/PR04_ACCEPTANCE.md) records
 the commercial rules, access boundaries and local verification.
 

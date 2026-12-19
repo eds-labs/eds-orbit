@@ -67,7 +67,9 @@ function CostReason({ reason, L }: { reason: string; L: PricingLocale }) {
   return `${L("Nicht verfügbar", "Unavailable")} (${reason})`;
 }
 
-function CalculationFacts({ result, L }: { result: CalculationResult; L: PricingLocale }) {
+function CalculationFacts({ result, L, showProfit = true }: {
+  result: CalculationResult; L: PricingLocale; showProfit?: boolean;
+}) {
   const { currency } = result.context;
   const unavailable = L("Nicht verfügbar", "Unavailable");
   const amount = (value: string | null) => value === null ? unavailable : `${value} ${currency}`;
@@ -76,8 +78,10 @@ function CalculationFacts({ result, L }: { result: CalculationResult; L: Pricing
     [L("VK netto", "Sales net"), amount(result.sale.net)],
     [L("VK brutto", "Sales gross"), amount(result.sale.gross)],
     [L("Kalkulations-EK", "Calculation cost"), result.cost.status === "available" ? amount(result.cost.net) : <CostReason key="cost" reason={result.cost.reason} L={L} />],
-    [L("Rohertrag", "Gross profit"), amount(result.metrics.grossProfitNet)],
-    [L("Marge", "Margin"), ratio(result.metrics.marginPercent)],
+    ...(showProfit ? [
+      [L("Rohertrag", "Gross profit"), amount(result.metrics.grossProfitNet)],
+      [L("Marge", "Margin"), ratio(result.metrics.marginPercent)],
+    ] : []),
     [L("Aufschlag", "Markup"), ratio(result.metrics.markupPercent)],
     [L("Deckungsbeitrag", "Contribution"), amount(result.metrics.contributionNet)],
   ];
@@ -120,12 +124,33 @@ export function ArticleEconomicsOverview({ projectId, articleId, locale, context
   const L: PricingLocale = (de, en) => locale === "de" ? de : en;
   const [retry, setRetry] = useState(0);
   const preview = useArticlePricePost<CalculationResult>(`${pricePath(projectId)}/articles/${articleId}/calculation/preview`, { ...context, partnerId: undefined, channelId: undefined, costBasis: basis }, revision + retry);
+  const result = preview.result;
+  const unavailable = L("Nicht verfügbar", "Unavailable");
   return (
-    <div className="work-stack">
-      <BasisField value={basis} onChange={setBasis} L={L} />
+    <div className={styles.card}>
+      <h3>{L("Rohertrag und Marge", "Gross profit and margin")}</h3>
       {preview.loading && <Loading label={L("Kalkulation wird geladen …", "Loading calculation…")} />}
       {preview.error && <InventoryRequestError error={preview.error} locale={locale} retry={() => setRetry((current) => current + 1)} />}
-      {preview.result && <CalculationFacts result={preview.result} L={L} />}
+      {result && (
+        <dl className={styles.profitFigures} aria-live="polite">
+          <div>
+            <dt>{L("Rohertrag", "Gross profit")}</dt>
+            <dd>{result.metrics.grossProfitNet === null ? unavailable : `${result.metrics.grossProfitNet} ${result.context.currency}`}</dd>
+          </div>
+          <div>
+            <dt>{L("Marge", "Margin")}</dt>
+            <dd>{result.metrics.marginPercent === null ? unavailable : `${result.metrics.marginPercent} %`}</dd>
+          </div>
+        </dl>
+      )}
+      <small>{costBasisLabel(basis, L)}</small>
+      <details className={styles.quoteDetails}>
+        <summary>{L("Kalkulationsbasis und Details", "Calculation basis and details")}</summary>
+        <div className="work-stack">
+          <BasisField value={basis} onChange={setBasis} L={L} />
+          {result && <CalculationFacts result={result} L={L} showProfit={false} />}
+        </div>
+      </details>
     </div>
   );
 }

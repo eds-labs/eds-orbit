@@ -1,0 +1,245 @@
+import { randomUUID } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import type {
+  ArticleSourcingPage,
+  SourcePrice,
+} from "../../../packages/schemas/src/purchasing";
+import { body, mutate } from "./ap08-invoice-helpers";
+import { expect, test } from "./fixtures";
+import { SEED, signIn } from "./settings-center-helpers";
+
+test.skip(
+  process.env.E2E_PR04_PRICING !== "1" || !existsSync(SEED),
+  "requires the isolated PR04 browser owner fixture",
+);
+
+test("links suppliers from the article and publishes versioned purchase prices", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const { projectId } = JSON.parse(readFileSync(SEED, "utf8")) as {
+    projectId: string;
+  };
+  const api = `/api/projects/${projectId}`;
+  const purchasing = `${api}/purchasing`;
+  const suffix = randomUUID().slice(0, 8);
+  const newSupplier = `Synthetic direct supplier ${suffix}`;
+  const existingSupplier = `Synthetic existing supplier ${suffix}`;
+  const asOf = new Date().toISOString().slice(0, 10);
+
+  await signIn(page);
+  const article = await body<{ id: string }>(
+    await mutate(page, `${api}/inventory/articles`, {
+      sku: `PURCHASE-${suffix}`,
+      name: `Synthetic purchase price article ${suffix}`,
+      baseUnitCode: "piece",
+      activate: true,
+    }),
+  );
+  const existing = await body<{ id: string }>(
+    await mutate(page, `${purchasing}/suppliers`, {
+      partnerName: existingSupplier,
+    }),
+  );
+  const listSources = () =>
+    page.request
+      .get(`${purchasing}/articles/${article.id}/sources`)
+      .then(body<ArticleSourcingPage>);
+
+  let sourceAttempts = 0;
+  let supplierRegistrations = 0;
+  page.on("request", (request) => {
+    if (
+      request.method() === "POST" &&
+      request.url().endsWith(`${purchasing}/suppliers`)
+    )
+      supplierRegistrations += 1;
+  });
+  await page.route(
+    /\/purchasing\/suppliers\/[^/]+\/sources$/,
+    async (route) => {
+      if (route.request().method() === "POST" && ++sourceAttempts === 1) {
+        await route.fulfill({
+          status: 503,
+          json: { error: { code: "UNAVAILABLE" } },
+        });
+      } else await route.continue();
+    },
+  );
+
+  await page.goto(
+    `/p/${projectId}/inventory/articles/${article.id}?articleSection=pricing-purchase`,
+  );
+  const panel = page.getByTestId("article-pricing").filter({ visible: true });
+  const register = page.getByRole("dialog", { name: "Add supplier" });
+  const createSource = page.getByRole("dialog", {
+    name: "Add supplier source",
+  });
+  const editor = page.getByRole("dialog", { name: "Purchase prices" });
+  const openSupplier = async (name: string) => {
+    await panel
+      .getByRole("button", { name: "Add supplier", exact: true })
+      .click();
+    await register.getByLabel("Name", { exact: true }).fill(name);
+  };
+  const linkSource = async (sku: string) => {
+    await createSource.getByLabel("Supplier item number").fill(sku);
+    await createSource
+      .getByRole("button", { name: "Add supplier source", exact: true })
+      .click();
+  };
+  const net = editor.getByLabel("Net price", { exact: true });
+  const reason = editor.getByLabel("Reason for change", { exact: true });
+  const publish = editor.getByRole("button", {
+    name: "Publish purchase price",
+    exact: true,
+  });
+
+  await openSupplier(newSupplier);
+  await register.getByText("No matching business partners found.").waitFor();
+  await register
+    .getByRole("button", { name: "Create supplier", exact: true })
+    .click();
+  await expect(
+    createSource.getByText(newSupplier, { exact: true }),
+  ).toBeVisible();
+  await linkSource(`P1-${suffix}`);
+  await expect(
+    createSource.getByText("The request could not be completed."),
+  ).toBeVisible();
+  await expect(createSource.getByLabel("Supplier item number")).toHaveValue(
+    `P1-${suffix}`,
+  );
+  await createSource
+    .getByRole("button", { name: "Add supplier source", exact: true })
+    .click();
+  await expect(editor).toBeVisible();
+  expect(supplierRegistrations).toBe(1);
+  expect(sourceAttempts).toBe(2);
+
+  const linked = (await listSources()).items.find(
+    ({ supplierName }) => supplierName === newSupplier,
+  )!;
+  expect(linked).toMatchObject({ version: 1, supplierSku: `P1-${suffix}` });
+  const pricePath = `${purchasing}/suppliers/${linked.supplierId}/sources/${linked.id}/prices`;
+  const isPublication = (url: URL) => url.pathname === pricePath && !url.search;
+  const release = Promise.withResolvers<void>();
+  const requests: string[] = [];
+  await page.route(isPublication, async (route) => {
+    requests.push(
+      (route.request().postDataJSON() as { requestId: string }).requestId,
+    );
+    if (requests.length === 1) {
+      const committed = await route.fetch();
+      await release.promise;
+      expect(committed.status(), await committed.text()).toBe(200);
+      await route.fulfill({
+        status: 503,
+        json: { error: { code: "UNAVAILABLE" } },
+      });
+    } else await route.continue();
+  });
+
+  await editor
+    .getByRole("button", { name: "Enter purchase price", exact: true })
+    .click();
+  await expect(
+    editor.getByRole("combobox", { name: "Purchasing unit", exact: true }),
+  ).toHaveValue("piece");
+  await editor
+    .getByRole("combobox", { name: "Currency", exact: true })
+    .selectOption("EUR");
+  await net.fill("15,250001");
+  await reason.fill("Initial article purchase quote");
+  await publish.click();
+  try {
+    await expect(publish).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(editor).toBeVisible();
+  } finally {
+    release.resolve();
+  }
+  await expect(
+    editor.getByText("The request could not be completed."),
+  ).toBeVisible();
+  await expect(net).toHaveValue("15,250001");
+  await publish.click();
+  await expect(editor.getByText("Purchase price published.")).toBeVisible();
+  await expect(
+    editor.getByText("15.250001 EUR / piece", { exact: true }),
+  ).toBeVisible();
+  await page.unroute(isPublication);
+  expect(requests).toEqual([expect.any(String), requests[0]]);
+
+  await editor.getByRole("button", { name: "Edit", exact: true }).click();
+  await net.fill("18.250001");
+  await reason.fill("Stale purchase quote");
+  const concurrent = await body<SourcePrice>(
+    await mutate(page, pricePath, {
+      version: linked.version + 1,
+      unitCode: "piece",
+      currency: "EUR",
+      validFrom: asOf,
+      net: "16",
+      conditions: {
+        minOrderQuantity: "10",
+        tiers: [{ minQuantity: "30", net: "14" }],
+      },
+      requestId: randomUUID(),
+      reason: "Commercial agreement with volume tiers",
+    }),
+  );
+
+  await publish.click();
+  await expect(
+    editor.getByText("The saved price revision has changed.", { exact: false }),
+  ).toBeVisible();
+  await expect(net).toHaveValue("18.250001");
+  await expect(publish).toBeDisabled();
+  await editor
+    .getByRole("button", { name: "Review current prices", exact: true })
+    .click();
+  await editor.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(net).toHaveValue(concurrent.net);
+  await expect(
+    editor.getByRole("combobox", { name: "Currency", exact: true }),
+  ).toBeDisabled();
+  await net.fill("18.250001");
+  await reason.fill("Agreed purchase amount and retained tiers");
+  await publish.click();
+  await expect(
+    editor.getByText("18.250001 EUR / piece", { exact: true }),
+  ).toBeVisible();
+  const prices = await body<{ items: SourcePrice[] }>(
+    await page.request.get(`${pricePath}?asOf=${asOf}`),
+  );
+  expect(prices.items.map(({ sourceVersion }) => sourceVersion)).toEqual([
+    4, 3, 2,
+  ]);
+  expect(prices.items[0]?.conditions).toEqual(concurrent.conditions);
+  await page.keyboard.press("Escape");
+  await expect(editor).toBeHidden();
+
+  await openSupplier(existingSupplier);
+  await register
+    .getByRole("button", { name: "Select supplier", exact: true })
+    .click();
+  await expect(
+    createSource.getByText(existingSupplier, { exact: true }),
+  ).toBeVisible();
+  await linkSource(`P2-${suffix}`);
+  await expect(editor).toBeVisible();
+  await editor.getByRole("button", { name: "Close dialog" }).click();
+  await expect(
+    panel.getByRole("link", { name: existingSupplier, exact: true }),
+  ).toBeVisible();
+  expect((await listSources()).items).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        supplierId: existing.id,
+        supplierSku: `P2-${suffix}`,
+      }),
+    ]),
+  );
+  expect(supplierRegistrations).toBe(1);
+});
