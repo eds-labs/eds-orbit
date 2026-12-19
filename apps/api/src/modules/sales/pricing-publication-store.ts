@@ -17,6 +17,7 @@ import {
   requireSalesPricingUnit,
   salesPricingArticles,
 } from "../inventory/contract.ts";
+import { recordCommercePriceChange } from "./commerce-pricing-events.ts";
 import { CONDITIONS_READ } from "./permissions.ts";
 import { MAX_PRICING_DRAFT_DERIVATION_DEPTH } from "./pricing-draft-store.ts";
 import { listAt } from "./pricing-store.ts";
@@ -63,6 +64,7 @@ function pin(draft: SalesPricingDraftRevision) {
 export async function loadPublishedPricing(
   tx: DbTx,
   s: Scope,
+  kind?: SalesPricingDraftValue["kind"],
 ): Promise<SalesPricingDraftRevision[]> {
   const { workspaceId, projectId } = s;
   const rows = await tx.$queryRaw<RevisionRow[]>`
@@ -79,6 +81,7 @@ export async function loadPublishedPricing(
        = (h."workspaceId", h."projectId", h.id, current_pin."revisionId")
     WHERE h."workspaceId" = ${workspaceId}::uuid AND h."projectId" = ${projectId}::uuid
       AND current_pin.active AND NOT r.archived
+      ${kind ? Prisma.sql`AND h.kind = ${kind}` : Prisma.empty}
     ORDER BY h.id
     LIMIT ${activeLimit + 1}
   `;
@@ -412,5 +415,16 @@ export async function publishPricingPublication(
     })),
   });
   await audit(tx, s, "sales.pricing_publication.published", publication.id);
+  for (const { draft } of prepared.selected) {
+    if (draft.value.kind === "derivation")
+      await recordCommercePriceChange(tx, s, {
+        kind: "derivation",
+        id: draft.draftId,
+        revisionId: draft.id,
+        version: publication.version,
+        listId: draft.value.listId,
+      });
+  }
+
   return receipt(publication, prepared.selected);
 }

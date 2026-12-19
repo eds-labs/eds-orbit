@@ -41,3 +41,20 @@ Status: implemented on the Content Hub branch and switched off by default (`ORBI
 - Enable it with `ORBIT_API_V1=true`. While off, every `/api/v1` route and the key management answer 404.
 - Rollback: switch the flag off. The tables `ApiKey` and `ApiIdempotencyKey` stay; keys can be revoked individually.
 - Stored idempotent answers are deleted hourly after they expire.
+
+## ERP Commerce pricing
+
+The two read operations below require the project key scope `sales:commerce_pricing.read` and enabled, entitled Sales. Quotes also require Inventory. A project owner grants the scope through the ordinary key-creation API. A key never supplies a project ID in either request.
+
+| Operation | Input | Result |
+| --- | --- | --- |
+| `GET /api/v1/sales/commerce-pricing/lists` | `on` (business day), `currency`, optional `limit` (1–20) and `cursor` | Effective standard and explicitly granted lists in that currency, with validity and list revisions. Paging is bound to the day and currency. |
+| `POST /api/v1/sales/commerce-pricing/quote` | Concrete `articleId` (including a variant's article UUID), `on`, `currency`, decimal-string `quantity`, optional `unit`, `listId` and `channelId` | Native net amount, actual unit, source rule and list revisions, applied derivation revisions and validity, or a status of `unresolved`, `conflict`, `not_available` or `approval_required`. |
+
+Add up to 20 list UUIDs in `resourceFilter.salesPriceListIds` to grant explicit nonstandard lists. With no list selection, a quote uses the standard Sales price decision. A list can use an authorized price formula that depends on another list. Grant the resulting list only if its computed prices are intended for delivery. Archived or out-of-period lists produce no current prices.
+
+A channel key can carry up to 20 `resourceFilter.salesChannelIds`. Such requests require one of the granted channel IDs. Commerce must independently confirm the channel's project and availability through `commerceSalesChannels`. A key issued without this filter may request neutral pricing. Orbit currently has no installed Commerce channel authority, so explicit channel requests are unavailable outside the isolated fixture. There is no shop synchronization or automatic provider call.
+
+Both operations use `Cache-Control: private, no-store` and the v1 preview request limit. The machine quote uses an anonymous pricing context. Its input accepts concrete articles, sale units and dates. It rejects customer, stock position, manual tax and manual price inputs. Its response is restricted to public price decision values and revision references. Conditions, purchase costs, margin evidence, approval candidates and member identifiers remain internal.
+
+Sales records the internal v1 domain event `sales.commerce_price.changed` with the project-scoped native publication. Data carries the affected source kind, revision ID and version and any applicable article, list or channel reference. Replayed writes return the original revision and create no second event. Failed transactions leave no event. The event is available to future internal subscribers through the domain-event registry. It is not a public webhook or pricing feed.

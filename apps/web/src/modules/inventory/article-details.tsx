@@ -99,8 +99,10 @@ import {
   visibleArticlePricingSections,
   type PricingSection,
 } from "./article-pricing";
-import { ArticlePriceQuote } from "./article-pricing-sales";
-import { defaultPricingContext, pricePath, type PricingCapabilities } from "./article-pricing-context";
+import { PriceRuleEditor } from "@/components/erp/sales-pricing-editors";
+import { ArticlePriceQuick, ArticlePurchaseQuick } from "./article-pricing-quick";
+import type { SalesPriceRuleRevision } from "../../../../../packages/schemas/src/sales-pricing";
+import { pricePath, type PricingCapabilities } from "./article-pricing-context";
 import { ArticleStockOverview } from "./article-stock-overview";
 import { articleHref } from "./article-navigation";
 import { ArticleClassificationFields } from "./classification-fields";
@@ -1421,6 +1423,7 @@ export function ArticleDetails({
   onShowCategory,
   onStudioVariantState,
   privateDraftControls,
+  pricingDraftControls,
   navigation,
   unitCatalog,
 }: {
@@ -1451,6 +1454,10 @@ export function ArticleDetails({
     onVariantState: (state: VariantChildDraftState) => void;
     onStockState: (state: VariantChildDraftState) => void;
     onStudioStockState?: (state: VariantChildDraftState) => void;
+  };
+  pricingDraftControls?: {
+    reset: number;
+    onState: (state: VariantChildDraftState) => void;
   };
   navigation?:
     | { kind: "full"; action: ReactNode }
@@ -1511,6 +1518,15 @@ export function ArticleDetails({
   const purchasingWrite = purchasing?.access === "owner" || purchasing?.access === "editor";
   const canReadPurchase = showSources && purchasingWrite;
   const pricingAccess = priceAccess.fresh;
+  const [fixedPrice, setFixedPrice] = useState<{
+    articleId: string;
+    reset: number | undefined;
+    rule: SalesPriceRuleRevision;
+    refresh: () => void;
+  }>();
+  const editFixed = !full && pricingAccess?.prepare && detail?.master.lifecycle !== "archived";
+  const fixedEditor = editFixed && fixedPrice?.articleId === articleId && fixedPrice?.reset === pricingDraftControls?.reset
+    ? fixedPrice : undefined;
   const pricingSections = visibleArticlePricingSections(pricingAccess, canReadPurchase);
   const pricingSectionIds = pricingSections.map(({ id }) => id);
   const showPricing = pricingSections.length > 0;
@@ -1544,7 +1560,11 @@ export function ArticleDetails({
       case componentIds.bundleAvailability: return bundle;
       case componentIds.bundleUsage: return component;
       case componentIds.supplierSources: return showSources;
-      case componentIds.pricingOverview: return pricingAccess?.sales === true;
+      case componentIds.pricingOverview:
+      case componentIds.pricingSales: return pricingAccess?.sales === true;
+      case componentIds.pricingConditions: return pricingAccess?.conditions === true;
+      case componentIds.pricingCalculation: return pricingAccess?.calculation === true;
+      case componentIds.pricingHistory: return pricingAccess?.sales === true || canReadPurchase;
       default: return registration.permission === "inventory.read";
     }
   }
@@ -1725,7 +1745,7 @@ export function ArticleDetails({
     { id: "sources", label: L("Bezugsquellen", "Supplier sources") },
     ...pricingSections
       .filter(({ id }) => full || id === "pricing-overview")
-      .map(({ id, label }) => ({ id, label: full ? label[locale] : L("Preise & Kalkulation", "Prices & calculation") })),
+      .map(({ id, label }) => ({ id, label: full ? label[locale] : L("Preise", "Prices") })),
     { id: "safety", label: L("Produktsicherheit", "Product safety") },
   ];
   const visibleTabs = tabs.filter(({ id }) =>
@@ -1822,6 +1842,31 @@ export function ArticleDetails({
   const stockNotice = stockRestriction && write && (
     <Alert kind="info">{articleMasterMessage(stockRestriction, locale)}</Alert>
   );
+  const quickSales = () => pricingAccess?.sales && visible ? (
+    <ArticlePriceQuick key={detail.id} projectId={projectId} articleId={detail.id} locale={locale}
+      canPrepare={Boolean(editFixed)} purchaseUnavailable={Boolean(purchasing && purchasing.access !== "none" && !moduleUsable(purchasing))}
+      onEdit={(rule, refresh) => setFixedPrice({ articleId: detail.id, reset: pricingDraftControls?.reset, rule, refresh })} />
+  ) : null;
+  const quickPurchase = () => canReadPurchase && visible ? (
+    <ArticlePurchaseQuick key={detail.id} projectId={projectId} articleId={detail.id} locale={locale} />
+  ) : null;
+  const pricingPanel = (section: PricingSection): ReactNode => visible && pricingSectionIds.includes(section) ? (
+    <ArticlePricing key={detail.id} article={detail} projectId={projectId} locale={locale}
+      active={section} capabilities={pricingAccess}
+      purchasing={canReadPurchase && section !== "pricing-overview" ? () => panels.supplierSources(studioId) : undefined} />
+  ) : null;
+  function closeFixedPrice() {
+    fixedEditor?.refresh();
+    setFixedPrice(undefined);
+    pricingDraftControls?.onState({ dirty: false, saving: false });
+  }
+  const quickPriceDialog = fixedEditor && (
+    <PriceRuleEditor key={fixedEditor.rule.id} endpoint={`${pricePath(projectId)}/rules`} conditions={false} fixedOnly
+      list={null} selected={fixedEditor.rule} owner={pricingAccess?.approve === true} L={L}
+      onDraftStateChange={pricingDraftControls?.onState} onClose={closeFixedPrice} onPublish={closeFixedPrice}
+      fullEditorLink={<Link href={`${articleHref(projectId, detail.id)}?articleSection=pricing-sales`}
+        onNavigate={quickWorkspace?.rememberArticle}>{L("Vollständige Preisbearbeitung öffnen", "Open full price editing")}</Link>} />
+  );
   const panels = {
     overview: () => <Overview article={detail} location={location} locale={locale} L={L} showStock={!fullLayout} />,
     stockOverview: () => <ArticleStockOverview article={detail} location={location} locale={locale} />,
@@ -1892,11 +1937,14 @@ export function ArticleDetails({
         locale={locale} contentLocale={relationLocale} location={location} locations={locations}
         write={write && detail.master.lifecycle !== "archived"} />
     ),
-    pricingOverview: () => pricingAccess?.sales && visible ? (
-      <ArticlePriceQuote projectId={projectId} articleId={detail.id} locale={locale}
-        context={defaultPricingContext(detail)} revision={detail.version} />
-    ) : null,
-    supplierSources: (controlId = id, readOnly = false) => visible ? (
+    pricingOverview: () => full ? pricingPanel("pricing-overview") : quickSales(),
+    pricingSales: () => pricingPanel("pricing-sales"),
+    pricingConditions: () => pricingPanel("pricing-conditions"),
+    pricingCalculation: () => pricingPanel("pricing-calculation"),
+    pricingHistory: () => pricingPanel("pricing-history"),
+    supplierSources: (controlId = id, readOnly = false) => quickReadOnlyComponent(controlId) && canReadPurchase
+      ? quickPurchase()
+      : visible ? (
       <ArticleSources key={detail.id} articleId={detail.id} projectId={projectId} locale={locale}
         canWrite={purchasingWrite && !readOnly && !detail.master.eligibility.purchase && !quickReadOnlyComponent(controlId)}
         canReadPrices={purchasingWrite} allowManualEdit={!readOnly && !quickReadOnlyComponent(controlId)}
@@ -2013,9 +2061,11 @@ export function ArticleDetails({
       {active === "sources" && showSources && panels.supplierSources()}
       {showPricing && visitedPricingArticle === detail.id && (
         <Activity mode={pricingActive ? "visible" : "hidden"}>
-          <ArticlePricing key={detail.id} article={detail} projectId={projectId} locale={locale}
-            active={pricingActive ?? "pricing-overview"} capabilities={pricingAccess} quick={!full}
-            purchasing={canReadPurchase ? () => panels.supplierSources(id, !full) : undefined} />
+          {full ? (
+            <ArticlePricing key={detail.id} article={detail} projectId={projectId} locale={locale}
+              active={pricingActive ?? "pricing-overview"} capabilities={pricingAccess}
+              purchasing={canReadPurchase ? () => panels.supplierSources(id) : undefined} />
+          ) : <>{quickSales()}{quickPurchase()}</>}
         </Activity>
       )}
       {active === "safety" && panels.safety()}
@@ -2163,11 +2213,12 @@ export function ArticleDetails({
     return (
       <div className={styles.stack}>
         {feedback}
+        {quickPriceDialog}
         <div className={styles.actions}>
           {navigation?.action}
           {editLayout}
           {profileControls}
-          {quickLayout && showPricing && <Button type="button" size="sm" variant="outline" onClick={showPricingWorkspace}>{L("Preise & Kalkulation", "Prices & calculation")}</Button>}
+          {quickLayout && showPricing && <Button type="button" size="sm" variant="outline" onClick={showPricingWorkspace}>{L("Standardpreise öffnen", "Open standard prices")}</Button>}
           {quickLayout ? (
             <Button type="button" variant="outline" size="sm" onClick={() => setNativeWorkspace(detail.id)}>
               {L("Standardbereiche öffnen", "Open standard sections")}
@@ -2201,6 +2252,7 @@ export function ArticleDetails({
   return (
     <>
       {feedback}
+      {quickPriceDialog}
       <ResizableRecordPane
         title={
           <div className={styles.quickIdentity}>

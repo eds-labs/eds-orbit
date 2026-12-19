@@ -859,6 +859,9 @@ export function resolvePrice(
     unitNet: formatMicros(unitNet, decimals),
     unitGross: display(totals.unitGross),
     taxBasisPoints,
+    ...(floor && {
+      floorNet: formatMicros(roundPrice(floor.minimum, 6), 6),
+    }),
     ...(referenceNet && { referenceNet }),
     ...(validity && { validity }),
     ...(selectedRetail && selectedRetail !== "conflict" && {

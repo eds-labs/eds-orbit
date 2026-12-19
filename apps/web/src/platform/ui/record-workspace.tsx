@@ -83,6 +83,8 @@ export type TablePresentation<Id extends string> = {
   className?: string;
   stackOnMobile?: boolean;
   sortColumns: readonly Id[];
+  /** A local comparison can order the loaded page separately from the query. */
+  pageSort?: TableView<Id>["sort"];
   columnStyle: (id: Id, header: boolean) => CSSProperties | undefined;
   pin: (id: Id) => "left" | "right" | undefined;
   format: (id: Id) => string | undefined;
@@ -356,6 +358,9 @@ export function ConfigurableTable<Row, Id extends string>({
                 const descending = view.sort.direction === "desc";
                 const Direction = descending ? ArrowDown : ArrowUp;
                 const sortable = sortableColumns.includes(column);
+                const displayedSort = presentation?.pageSort;
+                const isSorted = displayedSort ? displayedSort.id === id : current && sortable;
+                const displayDescending = displayedSort ? displayedSort.direction === "desc" : descending;
                 return (
                   <th
                     key={id}
@@ -365,8 +370,8 @@ export function ConfigurableTable<Row, Id extends string>({
                     data-studio-pin={presentation?.pin(id)}
                     style={presentation?.columnStyle(id, true)}
                     aria-sort={
-                      current && sortable
-                        ? descending
+                      isSorted
+                        ? displayDescending
                           ? "descending"
                           : "ascending"
                         : undefined

@@ -486,6 +486,37 @@ export async function resolveSetComposition(
   };
 }
 
+/** Read only the components of each selected set revision, in one scoped batch. */
+export async function readEffectiveSetCostComponents(
+  tx: DbTx,
+  scope: Scope,
+  articleIds: readonly string[],
+  on: string,
+) {
+  const result = new Map<string, Pick<Component, "articleId" | "baseUnitCode" | "quantityPerSet">[]>();
+  if (!articleIds.length) return result;
+  await requireInventoryAccess(tx, scope);
+  const versions = await tx.$queryRaw<Pick<Version, "id" | "articleId" | "validUntil">[]>`
+    SELECT DISTINCT ON ("articleId") id, "articleId", "validUntil"
+    FROM "InventorySetVersion"
+    WHERE "workspaceId" = ${scope.workspaceId}::uuid AND "projectId" = ${scope.projectId}::uuid
+      AND "articleId" IN (${Prisma.join(articleIds.map((id) => Prisma.sql`${id}::uuid`))})
+      AND "validFrom" <= ${on}::date
+    ORDER BY "articleId", version DESC
+  `;
+  const articleByVersion = new Map(versions.filter(({ validUntil }) =>
+    !validUntil || dayIso(validUntil)! >= on,
+  ).map(({ id, articleId }) => [id, articleId]));
+  if (!articleByVersion.size) return result;
+  for (const { versionId, articleId, baseUnitCode, quantityPerSet } of await componentsFor(tx, scope, [...articleByVersion.keys()])) {
+    const set = articleByVersion.get(versionId)!;
+    const values = result.get(set) ?? [];
+    values.push({ articleId, baseUnitCode, quantityPerSet });
+    result.set(set, values);
+  }
+  return result;
+}
+
 /** Cost the dated bill of materials without consulting or reserving warehouse positions. */
 export async function readSetCompositionForCalculation(
   tx: DbTx,

@@ -1,3 +1,4 @@
+import type { ArticleTablePurchasePrices } from "../../platform/modules/article-table-pricing.ts";
 import { randomUUID } from "node:crypto";
 import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import {
@@ -665,6 +666,14 @@ export async function readSelectedPurchaseCosts(
   }
   return result;
 }
+
+export const readPurchaseArticleTablePrices: ArticleTablePurchasePrices = async (tx, scope, articles, context) => {
+  const values = await readSelectedPurchaseCosts(tx, scope, articles, context);
+  return new Map([...values].map(([id, value]) => [
+    id,
+    value.status === "available" ? value.net : null,
+  ]));
+};
 
 export async function readPurchaseCostBasis(
   tx: DbTx,

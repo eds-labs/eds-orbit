@@ -272,10 +272,11 @@ export const routes: RoutesContribution = (context) => {
   app.get(
     articleBase,
     routeContract(articlePage, { querystring: articleQuery }),
-    (req) =>
-      inModule(auth, req, READ, (tx, s) =>
-        listArticles(tx, s, articleQuery.parse(req.query)),
-      ),
+    (req, reply) => {
+      const query = articleQuery.parse(req.query);
+      if (query.pricingColumns) reply.header("Cache-Control", "private, no-store");
+      return inModule(auth, req, READ, (tx, s) => listArticles(tx, s, query));
+    },
   );
   app.get(
     `${articleBase}/lookup`,

@@ -150,6 +150,9 @@ test("Inventory and CRM apply profiles while preserving the original AP04 prefer
   const table = api + "/studio/tables/" + articleListTable.id;
   const preferences = table + "/preferences";
   const direct = await request<{ revision: number }>(page, "GET", preferences);
+  const delivered = await request<{ layout: typeof articleListTable.standardLayout }>(
+    page, "GET", table + "/active",
+  );
   const original = {
     ...emptyStudioTablePreferences,
     activeId: "legacy",
@@ -158,7 +161,7 @@ test("Inventory and CRM apply profiles while preserving the original AP04 prefer
       {
         id: "legacy",
         name: "Original named view",
-        layout: articleListTable.standardLayout,
+        layout: delivered.layout,
       },
     ],
   };

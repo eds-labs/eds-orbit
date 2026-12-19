@@ -156,6 +156,21 @@ describe("Studio table layouts", () => {
     ).toEqual({ ok: true, layout });
   });
 
+  it("offers new authorized price columns when reading an older saved layout", () => {
+    const original = {
+      ...articleListTable.standardLayout,
+      columns: articleListTable.standardLayout.columns.filter(({ id }) =>
+        !articleListTable.columns.find((entry) => entry.id === id)?.appendToStoredLayouts,
+      ),
+    };
+    const upgrade = validateStudioTableLayout(articleListTable, original, "stored");
+    expect(upgrade.ok).toBe(true);
+    if (!upgrade.ok) return;
+    expect(upgrade.layout.columns.slice(0, original.columns.length)).toEqual(original.columns);
+    expect(upgrade.layout.columns.find(({ id }) => id === "saleNet")).toMatchObject({ visible: false });
+    expect(original.columns.some(({ id }) => id === "saleNet")).toBe(false);
+  });
+
   it("rejects unknown capability ids, malicious metadata, invalid sizes and unsupported formats", () => {
     const input = editedArticleLayout();
     expect(

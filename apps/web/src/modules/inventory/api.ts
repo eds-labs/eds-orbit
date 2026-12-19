@@ -1,3 +1,4 @@
+import type { ArticlePagePricing, ArticlePriceCells, ArticlePriceColumn } from "../../../../../packages/schemas/src/inventory-table-pricing.ts";
 import type { ArticleMediaFilters, ArticleMediaSummary } from "./media-api";
 import type { ArticleContent, CategoryContent, ContentLanguageConfig, VariantGroupContentFields } from "../../../../../packages/schemas/src/inventory-content.ts";
 import { contentSummaryFields, type ArticleContentFilters, type ArticleContentSummary } from "./content-draft";
@@ -70,6 +71,7 @@ export type ArticleRow = ArticleIdentity &
   Quantity &
   ArticleClassification & {
     primaryCategoryName: string | null;
+    prices?: ArticlePriceCells;
     bundleSummary?: BundleSummary | null;
     contentSummary?: ArticleContentSummary;
     mediaSummary?: ArticleMediaSummary;
@@ -159,6 +161,7 @@ export type CategoryImpact = {
 };
 
 export type ArticleList = {
+  pricing?: ArticlePagePricing;
   items: ArticleRow[];
   total: number;
   mpnAmbiguous: boolean;
@@ -188,6 +191,11 @@ export type ArticleListQuery = {
   includeQuality?: boolean;
   contentFilters?: ArticleContentFilters;
   mediaFilters?: ArticleMediaFilters;
+  pricingColumns?: ArticlePriceColumn[];
+  priceOn?: string;
+  priceCurrency?: ArticlePagePricing["currency"];
+  priceListId?: string;
+  priceTaxBasisPoints?: number;
   sort: ArticleColumn;
   direction: "asc" | "desc";
   page: number;
@@ -245,6 +253,11 @@ export function articleListPath(base: string, query: ArticleListQuery) {
     includeQuality,
     contentFilters,
     mediaFilters,
+    pricingColumns,
+    priceOn,
+    priceCurrency,
+    priceListId,
+    priceTaxBasisPoints,
     ...parameters
   } = query;
   const params = new URLSearchParams(
@@ -271,6 +284,14 @@ export function articleListPath(base: string, query: ArticleListQuery) {
     if (value !== undefined) params.set(key, String(value));
   }
   if (includeQuality) params.set("includeQuality", "true");
+  if (pricingColumns?.length) {
+    params.set("pricingColumns", pricingColumns.join(","));
+    if (priceOn) params.set("priceOn", priceOn);
+    if (priceCurrency) params.set("priceCurrency", priceCurrency);
+    if (priceListId) params.set("priceListId", priceListId);
+    if (priceTaxBasisPoints !== undefined)
+      params.set("priceTaxBasisPoints", String(priceTaxBasisPoints));
+  }
   return `${base}/articles?${params}`;
 }
 

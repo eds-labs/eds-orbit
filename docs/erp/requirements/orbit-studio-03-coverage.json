@@ -1065,6 +1065,123 @@
       "registryId": "inventory.article.pricing-overview"
     },
     {
+      "id": "inventory.article.pricing-sales",
+      "kind": "component",
+      "label": "Sales price lists and tiers",
+      "area": "Pricing and calculation",
+      "ui": [
+        "apps/web/src/modules/inventory/article-pricing-sales.tsx"
+      ],
+      "api": [
+        "POST /api/projects/:projectId/sales/pricing/articles/:id/lists",
+        "GET /api/projects/:projectId/sales/pricing/articles/:id/history"
+      ],
+      "permissions": [
+        "inventory.read",
+        "sales.pricing.read"
+      ],
+      "licenses": [
+        "module:inventory",
+        "module:sales"
+      ],
+      "modes": [
+        "view",
+        "edit"
+      ],
+      "visibility": "The runtime resolves owning-module access before mounting the data view.",
+      "saveBoundary": "Lists, tiers and variant actions use the existing Sales editors. Rule and list revisions have independent review and publish authorization.",
+      "studioStatus": "registered",
+      "integration": "Native article pricing panel",
+      "registryId": "inventory.article.pricing-sales"
+    },
+    {
+      "id": "inventory.article.pricing-conditions",
+      "kind": "component",
+      "label": "Customer conditions",
+      "area": "Pricing and calculation",
+      "ui": [
+        "apps/web/src/modules/inventory/article-pricing-sales.tsx"
+      ],
+      "api": [
+        "POST /api/projects/:projectId/sales/pricing/quote",
+        "GET /api/projects/:projectId/sales/pricing/articles/:id/history"
+      ],
+      "permissions": [
+        "inventory.read",
+        "sales.conditions.read"
+      ],
+      "licenses": [
+        "module:inventory",
+        "module:sales"
+      ],
+      "modes": [
+        "view",
+        "edit"
+      ],
+      "visibility": "The runtime resolves owning-module access before mounting the data view.",
+      "saveBoundary": "Uses scoped Sales condition history and the native quote and revision editors.",
+      "studioStatus": "registered",
+      "integration": "Native article pricing panel",
+      "registryId": "inventory.article.pricing-conditions"
+    },
+    {
+      "id": "inventory.article.pricing-calculation",
+      "kind": "component",
+      "label": "Calculation",
+      "area": "Pricing and calculation",
+      "ui": [
+        "apps/web/src/modules/inventory/article-pricing-calculation.tsx"
+      ],
+      "api": [
+        "POST /api/projects/:projectId/sales/pricing/articles/:id/calculation/preview"
+      ],
+      "permissions": [
+        "inventory.read",
+        "sales.calculation.read"
+      ],
+      "licenses": [
+        "module:inventory",
+        "module:sales"
+      ],
+      "modes": [
+        "view",
+        "edit"
+      ],
+      "visibility": "The runtime resolves owning-module access before mounting the data view.",
+      "saveBoundary": "Requires permitted Purchasing prices in addition to the Sales calculation capability. Calculation is a separate reviewed publication.",
+      "studioStatus": "registered",
+      "integration": "Native article pricing panel",
+      "registryId": "inventory.article.pricing-calculation"
+    },
+    {
+      "id": "inventory.article.pricing-history",
+      "kind": "component",
+      "label": "Price history",
+      "area": "Pricing and calculation",
+      "ui": [
+        "apps/web/src/modules/inventory/article-pricing.tsx"
+      ],
+      "api": [
+        "GET /api/projects/:projectId/sales/pricing/articles/:id/history",
+        "GET /api/projects/:projectId/purchasing/suppliers/:supplierId/sources/:sourceId/prices"
+      ],
+      "permissions": [
+        "inventory.read"
+      ],
+      "licenses": [
+        "module:inventory"
+      ],
+      "modes": [
+        "view",
+        "edit"
+      ],
+      "visibility": "The runtime resolves owning-module access before mounting the data view.",
+      "saveBoundary": "Displays only the native Sales, Conditions or Purchasing history approved for the active module and scope.",
+      "studioStatus": "registered",
+      "integration": "Native article pricing panel",
+      "registryId": "inventory.article.pricing-history"
+    },
+    {
       "id": "inventory.article.supplier-sources",
       "kind": "component",
       "label": "Bezugsquellen und Einkaufspreisvergleich",

@@ -1,0 +1,53 @@
+# PR06 Studio, pricing access and ERP acceptance
+
+**Baseline** `7ffad7cb` is the accepted PR05 commit and includes PR01–PR04. The scoped worktree branch is `codex/orbit-erp-pr06`. The fetched main tip `a75f765b` adds SEO changes after the shared AP08 baseline `3f4c5766`. The pricing package stays on its verified PR05 lineage.
+
+**Risk and environment** High for project roles, price data access, and approving commercial revisions. The primary profile is fullstack SaaS with backend API and web frontend rules. Local PostgreSQL and Redis contain synthetic fixtures. The existing Next.js, Fastify and PostgreSQL stack and the feature workflow apply. There is no new database migration or production dependency.
+
+## Baseline and acceptance targets
+
+| Area and catalog IDs | Before PR06 | PR06 implementation and acceptance target |
+| --- | --- | --- |
+| Article workspace, PRE-004–009, PRE-017, UX-006, CF-018 | The native full-article price surface and central editor already shared Sales and Purchasing services. Studio article layouts had no pricing widgets and Quick had no pricing tab. | Register six native pricing sections for full and Quick layouts. Check the actual module and role before rendering or requesting prices. Edit an eligible fixed price with the same revision and editor contract as the full page. Use native draft guards for record, layout and profile transitions. T27–T28, T32. |
+| Article table, PRE-001–008, PRE-009, CF-018, UX-015 | Studio stored personal and profile-backed table layouts. Article search did not project native prices. | Add optional scoped sale, purchase and calculation columns. Use the existing page and bounded native batches with a business day and currency. Show stored zero and a missing value distinctly. Resolve a configured native list without silently falling back when missing or archived. T27, T29, T32. |
+| Approvals and agents, SAL-021, UX-015, PRE-009, PRE-017, PRE-023 | The gateway and native ActionRequest already served sales documents. Approved batch pricing was available from the UI. | Add consent-scoped read tools and one narrowly typed pricing proposal in the existing registry. Approval signs the exact native revision and diff. Recheck the grant and commercial state at execution and return one native receipt on repeat. T26–T27, T30. |
+| Commerce, PRE-015, PRE-016, PRE-023 | The native resolver had an optional Commerce channel authority and a neutral price context. The catalog marks Commerce as planned. | Add a project-key-authorized v1 list and quote contract with explicit list and channel grants. Test a synthetic channel through the real native quote endpoint. Record pricing changes in the internal event transaction with content-free scoped references. T10, T22, T26–T27. |
+| Order and purchase preservation, PRE-017, PRE-023, BEZ-005 | Native document snapshots already pin the chosen price and package conversion. | Recheck the order chain using a reviewed offer and a supplier quantity tier. Publish new prices and prove the issued purchase and offer-derived delivery invoices still use their stored decisions. Compare PR05 and PR06 readers against the same populated schema and migration ledger. T22, T31, T33. |
+
+## Operating the pricing surfaces
+
+Choose the role and module that own the task. An owner can configure Studio layouts and assign profiles through existing Studio controls. Native permission checks still apply when a layout, widget or link is visible. A price editor can prepare permitted revisions. Publication and policy overrides use the native Sales approval permission and any further commercial guard. The Quick editor handles an eligible simple fixed-price revision. Lists, tiers, conditions, bulk review and complex calculations remain accessible through the native full editors.
+
+| Operation | Effective access |
+| --- | --- |
+| Sales lists, fixed prices, tiers, retail and minimum VK | Active and entitled Sales, Sales price-reading role. Prepare, publish, and execute use their distinct Sales permissions. |
+| Purchasing prices, supplier terms and comparison | Active and entitled Purchasing and the corresponding source-price read or write permission. Purchasing publication and order approvals still use their native separate permissions. |
+| Sales conditions and discount groups | The private Sales conditions permissions. Separate customer and article group relations retain their owning scope. |
+| Costs and margins | The Sales calculation owner role and the relevant Purchasing access when using Purchasing inputs. Missing comparable or accepted data remains unavailable. |
+| Bulk, CSV and override | The approved scope of the existing Sales or Purchasing pricing workflow. Export checks the relevant read permission. Preparation and approval do not grant publication. |
+| Agent | Explicit OAuth consent and an authorized project. Read and proposal scopes are distinct. Orbit processes a pricing proposal only with current authorized owner approval. |
+| Commerce | The separate owner-issued v1 delivery key. The response is limited to the anonymous Sales result and applicable visible revisions. |
+
+The full/Quick Studio registration and permission behavior are described in [Orbit Studio](../../../ORBIT_STUDIO.md#article-pricing-in-full-and-quick-layouts). See [Sales MCP](../../../SALES_MCP.md#erp-pricing-tools) for the action and consent contract and [API v1](../../../API_V1.md#erp-commerce-pricing) for key creation and delivery responses.
+
+Commerce has no installed channel authority on this branch. The versioned handoff runs against standard and explicitly granted lists. The scoped channel fixture verifies resolution and rejection. There is no storefront push. The native tax contract governs gross amounts. Without a configured tax reference or entered authorized tax rate, gross remains unknown. Historical cost depends on accepted source events. The table does not manufacture purchase history or a Finance valuation.
+
+## Local verification
+
+| Gate | Reproducible evidence |
+| --- | --- |
+| Commerce and original v1/Sales APIs | `vitest run apps/api/tests/sales-commerce-pricing.integration.test.ts apps/api/tests/sales-price-books.integration.test.ts apps/api/tests/api-keys.integration.test.ts apps/api/tests/api-v1-frame.integration.test.ts` passed 31 cases. A granted fixture channel returns 80.00 while the default is 100.00. The selected list returns 75.00. Unknown, ungranted and foreign identities, revoked keys, missing entitlement and disabled Sales are checked. The rollback and replay test verifies committed, project-scoped event count. |
+| OpenAPI | `ORBIT_CONFIG_FILE=.runtime/local.env pnpm api:generate` adds two v1 operations and one private Quick-price route. The Inventory article response accepts additive pricing context and values. The previous v1 paths are identical. |
+| Access matrix | The updated real PostgreSQL matrix adds three operations and leaves the role results for all 1,756 previous operations intact. |
+| Upgrade and rollback | `PRICING_UPGRADE_INCLUDE_RECEIPT=1 PRICING_UPGRADE_MIGRATIONS=""` with `scripts/check-pr01-pricing-upgrade.ts`. After the normal deployment grant check, PR05 and PR06 each returned eight identical native reads, including a frozen Sales order and an issued purchase with an accepted receipt. All 189 migration checksums were preserved. Snapshot SHA-256 `e963cc4ab227991547496aef7c0b966248ee3c00dfd3812e88aed9fcd4c1b4bb`. Logs are `.runtime/pr06/upgrade-{seed,migrate,legacy,current}.log`. |
+
+## Rollout and rollback
+
+1. Review the project Sales, Inventory and Purchasing roles and effective module licenses against the verified permissions. Keep the existing Studio placement and activation controls.
+2. Run the existing migration and role-grant check in the target environment before changing the build. PR06 expects the PR05 schema and introduces no migration.
+3. Enable Studio features and assign layouts as needed. Verify member-specific access in article pricing, table, Quick and native Sales or Purchasing editors.
+4. Review whether users need each MCP pricing consent scope. Review pending price proposals and their expected revisions in the Orbit action inbox before executing any approved change.
+5. Enable versioned API v1 only where needed. Grant the dedicated read scope to a narrow set of server integrations. Confirm the standard list and explicit list choices, caller scope, dated conflict handling, and committed event behavior. Channel integrations require a Commerce-owned source.
+6. If rolling back, pause pricing proposals, revoke keys carrying the new scope and return to the verified PR05 application. Keep applied price revisions and stored documents. A PR05 process can read the preserved schema and does not rely on new Studio widgets or v1 operations. Native pricing workflows remain available through their PR05 surfaces.
+
+Main integration and production deployment require their own authorization.

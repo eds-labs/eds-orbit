@@ -4,7 +4,7 @@ Die Coverage zählt einzeln konfigurierbare Spalten. Sie umfasst vorhandene, fac
 
 | Tabelle                   | Vorhandene nutzbare Spalten | Zusätzlich aus vorhandener Projektion | Registrierte aktive Spalten | Abdeckung | Filter | Sortierschlüssel |
 | ------------------------- | --------------------------: | ------------------------------------: | --------------------------: | --------: | -----: | ---------------: |
-| `inventory.article.list`  |                          35 |                                     8 |                          43 |     43/43 |     38 |               35 |
+| `inventory.article.list`  |                          35 |                                    22 |                          57 |     57/57 |     42 |               35 |
 | `crm.partner.list`        |                           5 |                                     0 |                           5 |       5/5 |      3 |                5 |
 | `inventory.article.stock` |                           4 |                                     0 |                           4 |       4/4 |      0 |                0 |
 
@@ -103,6 +103,45 @@ Daten und Filter kommen aus dem [Datenvertrag](../../../apps/api/src/modules/inv
 | `hasUnreleasedDocuments`  | Nicht freigegebene Dokumente | `media`       | `equals`                 |
 | `mediaDocumentType`       | Dokumenttyp                  | `media`       | `equals`                 |
 | `mediaDocumentMissing`    | Dokument vorhanden           | `media`       | `equals`                 |
+
+
+### PR06 article pricing columns
+
+| Permission | Column IDs |
+| --- | --- |
+| `sales.pricing.read` | `saleNet`, `saleGross`, `retailNet`, `floorNet`, `priceStatus`, `priceSource`, `selectedListNet` |
+| `purchasing.prices.read` | `purchasePreferredNet`, `purchaseLastNet`, `purchaseAverageNet` |
+| `sales.calculation.read` plus both price-read permissions | `calculationCostNet`, `grossProfitNet`, `marginPercent`, `contributionNet` |
+
+All price columns are optional and hidden by default. Studio offers the new
+capabilities in existing layouts without changing saved placements. Role,
+project, module activation and entitlement govern the Studio metadata and
+the Inventory page projection. EK and calculation values are omitted from
+the response when the user lacks their permissions. A valid zero remains a
+value, and an unavailable amount displays as a dash.
+
+The saved price context uses `priceOn`, `priceCurrency`,
+`priceTaxBasisPoints` and `priceListId`. It defaults to the project date,
+EUR and one base unit per article. The authorized user can configure one Sales
+list. An unknown, archived or currently inapplicable list is surfaced as an
+empty state. Gross amounts require an explicit preview tax rate. The
+calculation cost uses the confirmed manual basis, including dated BOM component
+costs for sets. Contribution requires an explicit variable cost in the native
+calculation workspace and stays empty in the table projection.
+
+The native article query continues to own global filters, page order, category
+counts and pagination. The separate comparison control filters or orders only
+the loaded page using visible, authorized price columns. Missing values are
+kept separate from zero, and numeric comparisons use exact decimal amounts in
+the selected currency. The list adapter registers no CSV export. Native Sales
+price exports have their own permissions and do not read this projection.
+
+The [article projection](../../../apps/api/src/modules/inventory/article-table-pricing.ts)
+requests only selected columns on the current page (100 article IDs maximum).
+Sales and Purchasing supply native batch results through module contributions.
+Queries reuse Sales revision and variant-policy indexes, Purchasing source and
+receipt indexes, the manual-cost version index, and Inventory set version and
+component indexes. There is no pricing request per table row.
 
 ## Geschäftspartnerübersicht
 

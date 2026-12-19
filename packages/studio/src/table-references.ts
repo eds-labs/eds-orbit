@@ -1,3 +1,4 @@
+import { salesPriceCurrency } from "../../schemas/src/sales-pricing.ts";
 import { supplierStudioTables } from "./purchasing-supplier.ts";
 import { salesOrderListTable } from "./sales-order-list.ts";
 import { salesOfferListTable } from "./sales-offer-list.ts";
@@ -59,12 +60,14 @@ type NativeColumn = Pick<
       StudioTableColumn,
       | "description"
       | "fieldId"
+      | "appendToStoredLayouts"
       | "defaultWidth"
       | "defaultVisible"
       | "sortable"
       | "filterable"
       | "protected"
       | "status"
+      | "requiresPermissions"
       | "permission"
       | "license"
     >
@@ -121,7 +124,7 @@ function registeredView(
     ...meta,
     schemaVersion: 1,
     columns,
-    sorts: active.flatMap(({ id, label, sortable, permission, license }) =>
+    sorts: active.flatMap(({ id, label, sortable, permission, requiresPermissions, license }) =>
       sortable
         ? [
             {
@@ -130,6 +133,7 @@ function registeredView(
               label,
               directions: studioTableDirections,
               permission,
+              requiresPermissions,
               license,
             },
           ]
@@ -190,6 +194,33 @@ const articleIdentity = nativeColumn(
   "ORB-1042",
   { fieldId: "erp.article.sku", defaultWidth: 140, defaultVisible: true },
 );
+const salesPriceRead = "sales.pricing.read";
+const purchasePriceRead = "purchasing.prices.read";
+const calculationRead = "sales.calculation.read";
+const articlePriceCategory = text("Preise", "Prices");
+const pagePriceDescription = text(
+  "Preisprojektion für die aktuelle Artikelseite und den gewählten Preisstichtag.",
+  "Prices projected for this article page and the selected effective date.",
+);
+
+function priceColumn(
+  id: string,
+  label: StudioText,
+  permission: string,
+  renderer: StudioTableRenderer = "currency",
+  sample: StudioTableColumn["sample"] = "27.50",
+) {
+  return nativeColumn(id, label, articlePriceCategory, renderer, sample, {
+    description: pagePriceDescription,
+    appendToStoredLayouts: true,
+    sortable: false,
+    permission,
+    ...(permission === calculationRead
+      ? { requiresPermissions: [salesPriceRead, purchasePriceRead] }
+      : {}),
+  });
+}
+
 const articleColumns = [
   articleIdentity,
   nativeColumn(
@@ -543,9 +574,43 @@ const articleColumns = [
     false,
     { sortable: false, ...filtered },
   ),
+  priceColumn("saleNet", text("Standard-VK netto", "Standard sales net"), salesPriceRead),
+  priceColumn("saleGross", text("Standard-VK brutto", "Standard sales gross"), salesPriceRead),
+  priceColumn("retailNet", text("UVP netto", "Retail reference net"), salesPriceRead),
+  priceColumn("floorNet", text("Mindest-VK netto", "Minimum sales net"), salesPriceRead),
+  priceColumn("priceStatus", text("Preisstatus", "Price status"), salesPriceRead, "status", "Resolved"),
+  priceColumn("priceSource", text("Währung / Preisquelle", "Currency / price source"), salesPriceRead, "text", "EUR · Standard"),
+  priceColumn("selectedListNet", text("Gewählte VK-Liste netto", "Selected Sales list net"), salesPriceRead),
+  priceColumn("purchasePreferredNet", text("Bevorzugter EK netto", "Preferred purchase net"), purchasePriceRead),
+  priceColumn("purchaseLastNet", text("Letzter EK netto", "Last purchase net"), purchasePriceRead),
+  priceColumn("purchaseAverageNet", text("Durchschnitts-EK netto", "Average purchase net"), purchasePriceRead),
+  priceColumn("calculationCostNet", text("Kalkulations-EK netto", "Calculation cost net"), calculationRead),
+  priceColumn("grossProfitNet", text("Rohertrag netto", "Gross profit net"), calculationRead),
+  priceColumn("marginPercent", text("Marge", "Margin"), calculationRead, "percent", "0.24"),
+  priceColumn("contributionNet", text("Deckungsbeitrag netto", "Contribution net"), calculationRead),
 ];
 
 const articleFilters = [
+  filter("priceOn", text("Preisstichtag", "Price effective on"), "pricing", "date", {
+    operators: ["equals"],
+    standardVisible: false,
+  }),
+  filter("priceCurrency", text("Preiswährung", "Price currency"), "pricing", "enum", {
+    values: salesPriceCurrency.options,
+    operators: ["equals"],
+    standardVisible: false,
+  }),
+  filter("priceTaxBasisPoints", text("Steuersatz (Basispunkte)", "Tax rate (basis points)"), "pricing", "number", {
+    permission: salesPriceRead,
+    operators: ["equals"],
+    standardVisible: false,
+  }),
+  filter("priceListId", text("Preisliste", "Price list"), "pricing", "reference", {
+    permission: salesPriceRead,
+    dataSource: "sales.priceLists",
+    operators: ["equals"],
+    standardVisible: false,
+  }),
   filter("q", text("Artikelsuche", "Search items"), "search", "text"),
   filter("location", text("Lagerort", "Location"), "location", "text", {
     operators: ["equals"],

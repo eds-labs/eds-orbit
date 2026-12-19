@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useWorkspace } from "@/components/workspace-context";
 import { Alert, Button, Input, Modal } from "@/components/ui/primitives";
 import { GovernedPriceActions } from "./sales-price-review";
@@ -453,6 +453,9 @@ export function PriceRuleEditor({
   initialKind,
   initialCurrency,
   assignmentOnly = false,
+  fixedOnly = false,
+  onDraftStateChange,
+  fullEditorLink,
   owner,
   L,
   onPublish,
@@ -469,6 +472,9 @@ export function PriceRuleEditor({
   initialKind?: RuleValue["kind"];
   initialCurrency?: Currency;
   assignmentOnly?: boolean;
+  fixedOnly?: boolean;
+  onDraftStateChange?: (state: { dirty: boolean; saving: boolean }) => void;
+  fullEditorLink?: ReactNode;
   owner: boolean;
   L: Localize;
   onPublish: (row: SalesPriceRuleRevision) => void;
@@ -523,8 +529,12 @@ export function PriceRuleEditor({
   const [governed, setGoverned] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  useEffect(() => {
+    onDraftStateChange?.({ dirty, saving: busy });
+  }, [busy, dirty, onDraftStateChange]);
   const [listSearch, setListSearch] = useState("");
-  const articlePath = draft.articleId
+  const articlePath = !fixedOnly && draft.articleId
     ? `${base}/inventory/articles/${draft.articleId}`
     : null;
   const article = useResource<Article>(articlePath);
@@ -566,13 +576,20 @@ export function PriceRuleEditor({
         ((!draft.articleId && !draft.variantGroupId) || !(draft.unitCode ?? units[0]))));
 
   function update(partial: Partial<SalesPriceRuleInput>) {
+    setDirty(true);
     setDraft({ ...draft, ...partial });
     setReviewed(null);
     setGoverned(false);
     setError("");
   }
   function assignmentError(error: unknown) {
-    if (!(error instanceof ApiError) || !isAssignment) return errorText(error);
+    if (!(error instanceof ApiError)) return errorText(error);
+    if (fixedOnly && error.code === "VERSION_CONFLICT")
+      return L(
+        "Der Festpreis wurde geändert. Schließe den Dialog und prüfe die aktuelle Revision.",
+        "The fixed price changed. Close this dialog and review the current revision.",
+      );
+    if (!isAssignment) return errorText(error);
     if (error.code === "VERSION_CONFLICT")
       return L(
         "Die Zuordnung wurde geändert. Schließe den Editor, lade die Ansicht neu und prüfe die aktuelle Version.",
@@ -605,7 +622,7 @@ export function PriceRuleEditor({
   }
   async function review(event: FormEvent) {
     event.preventDefault();
-    if (reviewUnavailable) return;
+    if (reviewUnavailable || (fixedOnly && !dirty)) return;
     setBusy(true);
     setError("");
     setReviewed(null);
@@ -636,6 +653,9 @@ export function PriceRuleEditor({
     } catch (error) {
       if (error instanceof ApiError && error.code === "SALES_MARGIN_REVIEW_REQUIRED") {
         setGoverned(true);
+      } else if (fixedOnly && error instanceof ApiError && error.code === "VERSION_CONFLICT") {
+        setError(assignmentError(error));
+        setReviewed(null);
       } else {
         setError(assignmentError(error));
       }
@@ -655,6 +675,7 @@ export function PriceRuleEditor({
     <Modal
       wide
       title={
+        fixedOnly ? L("Festpreis bearbeiten", "Edit fixed price") :
         assignmentOnly
           ? selected
             ? L("Preislistenzuordnung bearbeiten", "Edit price list assignment")
@@ -827,7 +848,7 @@ export function PriceRuleEditor({
             )}
           </>
         )}
-        {value.kind === "price" && (
+        {!fixedOnly && value.kind === "price" && (
           <Field name={L("Commerce-Kanal-ID (optional)", "Commerce channel ID (optional)")}>
             <Input
               maxLength={36}
@@ -837,38 +858,48 @@ export function PriceRuleEditor({
             />
           </Field>
         )}
-        <RuleValueFields
-          L={L}
-          value={value}
-          onChange={(value) => update({ value })}
-        />
-        <Field
-          name={L(
-            "Priorität bei gleichem Geltungsbereich",
-            "Priority within the same scope",
-          )}
-        >
-          <Input
-            type="number"
-            min={-10000}
-            max={10000}
-            value={draft.priority}
-            onChange={(event) =>
-              update({ priority: Number(event.target.value) })
-            }
-          />
-        </Field>
-        <DateFields L={L} draft={draft} update={update} />
-        {selected && (
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={draft.archived}
-              onChange={(event) => update({ archived: event.target.checked })}
+        {fixedOnly && value.kind === "price" ? (
+          <Field name={L("Nettopreis je Einheit", "Net unit price")}>
+            <Input required inputMode="decimal" maxLength={17}
+              value={value.net} onChange={(event) => update({ value: { ...value, net: decimal(event.target.value) } })} />
+          </Field>
+        ) : (
+          <>
+            <RuleValueFields
+              L={L}
+              value={value}
+              onChange={(value) => update({ value })}
             />
-            {L("Archivieren", "Archive")}
-          </label>
+            <Field
+              name={L(
+                "Priorität bei gleichem Geltungsbereich",
+                "Priority within the same scope",
+              )}
+            >
+              <Input
+                type="number"
+                min={-10000}
+                max={10000}
+                value={draft.priority}
+                onChange={(event) =>
+                  update({ priority: Number(event.target.value) })
+                }
+              />
+            </Field>
+            <DateFields L={L} draft={draft} update={update} />
+            {selected && (
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={draft.archived}
+                  onChange={(event) => update({ archived: event.target.checked })}
+                />
+                {L("Archivieren", "Archive")}
+              </label>
+            )}
+          </>
         )}
+        {fixedOnly && <p>{L("Gültig ab", "Valid from")} {draft.validFrom}</p>}
         {error && <Alert kind="error">{error}</Alert>}
         {reviewed && (
           <Alert>
@@ -879,12 +910,17 @@ export function PriceRuleEditor({
             · {reviewed.currency}
           </Alert>
         )}
-        {governed && owner && reviewed && <GovernedPriceActions projectId={project.id} rule={reviewed} L={L} onPending={setBusy} onPublished={onPublish} />}
+        {governed && fixedOnly && <Alert kind="info">{L(
+          "Für die Prüfung der Mindestmarge öffne die vollständige Preisbearbeitung.",
+          "Open full price editing to review the minimum margin.",
+        )}</Alert>}
+        {governed && !fixedOnly && owner && reviewed && <GovernedPriceActions projectId={project.id} rule={reviewed} L={L} onPending={setBusy} onPublished={onPublish} />}
+        {fullEditorLink}
         <RevisionActions
           {...{ L, busy }}
           owner={owner && !governed}
           reviewed={Boolean(reviewed)}
-          reviewUnavailable={reviewUnavailable}
+          reviewUnavailable={reviewUnavailable || (fixedOnly && !dirty)}
           close={onClose}
           publish={() => void publish()}
         />

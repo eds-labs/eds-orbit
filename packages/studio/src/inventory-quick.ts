@@ -31,13 +31,17 @@ const componentModes = {
   variants: "read-only",
   relations: "full-detail-only",
   supplierSources: "read-only",
-  pricingOverview: "read-only",
+  pricingOverview: "native-action",
+  pricingSales: "full-detail-only",
+  pricingConditions: "full-detail-only",
+  pricingCalculation: "full-detail-only",
+  pricingHistory: "full-detail-only",
   safety: "full-detail-only",
   media: "read-only",
   documents: "read-only",
 } as const satisfies Record<
   FullArticleStudioComponent,
-  "shared-draft" | "read-only" | "full-detail-only" | "protected-action"
+  "shared-draft" | "read-only" | "native-action" | "full-detail-only" | "protected-action"
 >;
 
 export const quickArticleComponentCoverage = (
@@ -49,9 +53,15 @@ const quickComponents: readonly StudioComplexComponent[] =
     const mode = quickArticleComponentCoverage.find(
       ({ id }) => id === component.id,
     )?.mode;
-    if (mode !== "shared-draft" && mode !== "read-only") return [];
+    if (mode !== "shared-draft" && mode !== "read-only" && mode !== "native-action") return [];
     const presentation =
-      mode === "read-only" && component.state !== "none"
+      mode === "native-action" ? {
+        state: "own" as const,
+        description: {
+          de: "Zeigt die gültige Preisrevision mit einem versionierten Editor für einfache Festpreise.",
+          en: "Shows the current price revision with a versioned editor for simple fixed prices.",
+        },
+      } : mode === "read-only" && component.state !== "none"
         ? {
             state: "none" as const,
             description: {
@@ -152,8 +162,10 @@ export function quickArticleStandardLayout(locale: "de" | "en"): StudioLayout {
           },
           tab("commerce", label("Kaufmännische Daten", "Commercial data"), [
             component("eligibility"),
-            component("supplierSources"),
+          ]),
+          tab("prices", label("Preise", "Prices"), [
             component("pricingOverview"),
+            component("supplierSources"),
           ]),
           tab("stock", label("Lager", "Stock"), [
             component("stockOverview"),

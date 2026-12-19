@@ -20,6 +20,7 @@ import { readSalesClarifications } from "./cockpit.ts";
 import { readSalesDocumentFlow } from "./document-flow.ts";
 import { listSalesOrders } from "./order-list.ts";
 import { READ } from "./permissions.ts";
+import { salesPricingReadTools } from "./mcp-pricing-tools.ts";
 import { readOrderPositionPage } from "./service.ts";
 
 const referenceLength = 64;
@@ -446,4 +447,5 @@ export const salesReadTools = [
   orderGet,
   orderDocumentFlow,
   clarificationList,
+  ...salesPricingReadTools,
 ];

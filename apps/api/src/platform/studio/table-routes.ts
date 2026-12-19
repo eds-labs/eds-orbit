@@ -150,8 +150,10 @@ export async function allowedDefinition(
     ...definition.actions,
   ];
   const requestedPermissions = new Set(
-    entries.flatMap(({ permission }) =>
-      permission && permission !== definition.permission ? [permission] : [],
+    entries.flatMap(({ permission, requiresPermissions }) =>
+      [permission, ...(requiresPermissions ?? [])].filter(
+        (key): key is string => key !== undefined && key !== definition.permission,
+      ),
     ),
   );
   const permissionMap = new Map(
@@ -187,9 +189,8 @@ export async function allowedDefinition(
     return !authority || entitled(authority, { feature: license });
   };
   if (!licensed(definition.license)) return null;
-  return projectStudioTableDefinition(definition, ({ permission, license }) => {
-    if (!licensed(license)) return false;
-    if (!permission || permission === definition.permission) return true;
+  function allowed(permission: string) {
+    if (permission === definition.permission) return true;
     const entry = permissionMap.get(permission);
     if (
       !entry ||
@@ -199,7 +200,12 @@ export async function allowedDefinition(
       return false;
     const role = effectiveRole(scope, entry.moduleId);
     return role !== "none" && can({ role }, entry.rule);
-  });
+  }
+  return projectStudioTableDefinition(definition, ({ permission, requiresPermissions, license }) =>
+    licensed(license) &&
+    (!permission || allowed(permission)) &&
+    (requiresPermissions ?? []).every(allowed),
+  );
 }
 
 export function registerStudioTableRoutes(

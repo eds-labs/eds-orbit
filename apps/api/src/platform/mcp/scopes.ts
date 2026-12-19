@@ -16,6 +16,12 @@ export const FINANCE_EXTRACT_SCOPE = "orbit:finance.extract";
 export const SALES_READ_SCOPE = "orbit:sales.read";
 /** Proposing a Sales order draft or delivery against an exact Orbit approval. */
 export const SALES_PROPOSE_SCOPE = "orbit:sales.propose";
+/** Sales price lists, article prices, history and quotes. */
+export const SALES_PRICING_READ_SCOPE = "orbit:sales.pricing.read";
+/** Exact owner-reviewed Sales price revisions. */
+export const SALES_PRICING_PROPOSE_SCOPE = "orbit:sales.pricing.propose";
+/** Authorized supplier price comparisons. */
+export const PURCHASING_PRICES_READ_SCOPE = "orbit:purchasing.prices.read";
 /** Project management: initiatives, milestones and tasks (ADR 0016). */
 export const WORK_SCOPE = "orbit:work";
 /** Asking the AI project manager for paid plans and reports (ADR 0017). */

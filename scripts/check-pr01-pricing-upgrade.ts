@@ -10,9 +10,8 @@ import type { buildServer as buildServerType } from "../apps/api/src/server.ts";
 import type { OrderDraftPricePreviewView } from "../packages/schemas/src/sales-order-draft.ts";
 
 const [phase, apiRoot] = process.argv.slice(2);
-const addedMigrations = (
-  process.env.PRICING_UPGRADE_MIGRATIONS ?? "202612180001_sales_pricing_drafts"
-).split(",");
+const expectedMigrations = process.env.PRICING_UPGRADE_MIGRATIONS ?? "202612180001_sales_pricing_drafts";
+const addedMigrations = expectedMigrations === "" ? [] : expectedMigrations.split(",");
 assert.ok(addedMigrations.every((name) => /^[0-9]{12}_[a-z0-9_]+$/.test(name)));
 assert.equal(new Set(addedMigrations).size, addedMigrations.length);
 const includeReceipt = process.env.PRICING_UPGRADE_INCLUDE_RECEIPT === "1";

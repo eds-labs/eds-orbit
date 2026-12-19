@@ -8,6 +8,7 @@ import {
   salesMcpDraftApproval,
   salesMcpProposalLimit,
 } from "../../../../../packages/schemas/src/sales-mcp-approval.ts";
+import { salesMcpPricingReceipt } from "../../../../../packages/schemas/src/sales-mcp-pricing.ts";
 import {
   salesOrderDraftInput,
   salesOrderDraftLine,
@@ -27,6 +28,7 @@ import {
 } from "./delivery-assistant.ts";
 import { createOrderDraft, prepareOrderDraftProposal } from "./order-drafts.ts";
 import { requireModule } from "./gate.ts";
+import { salesPricingRevision } from "./mcp-pricing-proposal.ts";
 import { READ, WRITE } from "./permissions.ts";
 
 const uuid = z.uuid().toLowerCase();
@@ -87,7 +89,6 @@ const shared = {
   mcpProjectRequired: true,
   mcpScopes: [SALES_PROPOSE_SCOPE],
   riskClass: "W0",
-  proposable: proposalsEnabled,
 } as const;
 
 // The approved action UUID is a server-owned, project-scoped native write key.
@@ -143,8 +144,11 @@ async function checkReceipt(tx: DbTx, scope: Scope, saved: unknown) {
   return result;
 }
 
-function salesProposal(op: Parameters<typeof approvedOperation>[0]) {
-  const operation = approvedOperation(op);
+function salesProposal(
+  op: Parameters<typeof approvedOperation>[0],
+  receipt: z.ZodType = saleReceipt,
+) {
+  const operation = approvedOperation({ ...op, proposable: proposalsEnabled });
   const { tool } = operation;
   if (!(tool.outputSchema instanceof z.ZodObject))
     throw new Error("Sales proposal output must be an object");
@@ -153,7 +157,7 @@ function salesProposal(op: Parameters<typeof approvedOperation>[0]) {
     tool: {
       ...tool,
       outputSchema: tool.outputSchema.extend({
-        result: saleReceipt.optional(),
+        result: receipt.optional(),
       }),
       mcpParameters: op.input.extend({
         idempotencyKey: z.string().min(1).max(128),
@@ -324,4 +328,10 @@ const delivery = salesProposal({
   executionResult: checkReceipt,
 });
 
-export const salesMcpProposals = [orderDraft, delivery];
+const pricingRevision = salesProposal(
+  salesPricingRevision,
+  salesMcpPricingReceipt,
+);
+pricingRevision.action.verifyCurrentInInbox = true;
+
+export const salesMcpProposals = [orderDraft, delivery, pricingRevision];

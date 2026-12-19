@@ -36,8 +36,8 @@ export function visibleArticlePricingSections(capabilities: PricingCapabilities 
   return articlePricingSections.filter(({ id }) => {
     switch (id) {
       case "pricing-overview": return Boolean(capabilities?.sales || canReadPurchase);
-      case "pricing-sales":
-      case "pricing-conditions": return capabilities?.sales === true;
+      case "pricing-sales": return capabilities?.sales === true;
+      case "pricing-conditions": return capabilities?.conditions === true;
       case "pricing-purchase": return canReadPurchase;
       case "pricing-calculation": return capabilities?.calculation === true;
       case "pricing-history": return Boolean(capabilities?.sales || canReadPurchase);

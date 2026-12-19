@@ -7,6 +7,11 @@ import {
   articleCalculationView,
   type ArticleCalculationInput,
 } from "../../../packages/schemas/src/sales-article-calculation.ts";
+import {
+  articlePagePricing,
+  articlePriceCells,
+  articlePriceColumns,
+} from "../../../packages/schemas/src/inventory-table-pricing.ts";
 import type { SalesPriceRuleInput } from "../../../packages/schemas/src/sales-pricing.ts";
 
 const users = ["owner", "editor", "viewer"] as const;
@@ -32,6 +37,7 @@ describe.skipIf(
   beforeAll(async () => {
     for (const [k, v] of Object.entries({
       ORBIT_MODULES: "true",
+      ORBIT_STUDIO_TABLES: "true",
       ORBIT_MODULE_ROLES: "true",
       ORBIT_INVENTORY: "true",
       ORBIT_SALES: "true",
@@ -134,7 +140,7 @@ describe.skipIf(
   });
 
   function call(
-    method: "POST" | "GET" | "PUT",
+    method: "POST" | "GET" | "PUT" | "PATCH",
     path: string,
     payload?: object,
     user: User = "owner",
@@ -433,6 +439,135 @@ describe.skipIf(
     ).toMatchObject({ status: "unavailable", reason: "no_effective_bom" });
   });
 
+  it("projects only allowed price cells on the native page and preserves the table counts", async () => {
+    const { id } = await article();
+    await manual(id, "0");
+    await fixed(id, "100");
+    await success(call("POST", "/sales/pricing/rules/publish", rule(id, {
+      kind: "floor", net: "60", convert: false,
+    })));
+    await success(call("POST", "/sales/pricing/rules/publish", rule(id, {
+      kind: "retail", net: "120", convert: false,
+    })));
+    const supplier = await success<{ id: string }>(
+      call("POST", "/purchasing/suppliers", { partnerName: "Synthetic table supplier" }),
+    );
+    const sources = `/purchasing/suppliers/${supplier.id}/sources`;
+    const source = await success<{ id: string; version: number }>(
+      call("POST", sources, { articleId: id, supplierSku: "TABLE-EK" }),
+    );
+    const preferred = await success<{ version: number }>(call("PATCH", `${sources}/${source.id}`, {
+      version: source.version, preference: { preferred: true, expectedPreferredId: null },
+    }));
+    await success(call("POST", `${sources}/${source.id}/prices`, {
+      version: preferred.version, unitCode: "piece", net: "40", currency: "EUR", validFrom: base.on,
+    }));
+    const selectedList = {
+      listId: randomUUID(), archived: false, code: "PR06-LIST", name: "Synthetic selected list",
+      standard: false, currency: "EUR", validFrom: base.on, validUntil: null,
+    };
+    await success(call("POST", "/sales/pricing/lists/publish", {
+      ...selectedList, requestId: randomUUID(), expectedVersion: null,
+    }));
+    await success(call("POST", "/sales/pricing/rules/publish", {
+      ...rule(id, { kind: "price", net: "85", combinable: false, campaign: false, convert: false }),
+      scope: "list",
+      listId: selectedList.listId,
+    }));
+    const { sku } = await success<{ sku: string }>(call("GET", `/inventory/articles/${id}`));
+    const native = `/inventory/articles?q=${encodeURIComponent(sku)}&pageSize=1`;
+    const prices = `${native}&pricingColumns=${articlePriceColumns.join(",")}&priceOn=${base.on}&priceTaxBasisPoints=1900`;
+    type Page = { items: { id: string; prices: unknown }[]; total: number; counts: unknown; pricing: unknown };
+    const [normal, expanded] = await Promise.all([
+      success<Page>(call("GET", native)),
+      success<Page>(call("GET", `${prices}&priceListId=${selectedList.listId}`)),
+    ]);
+    expect(expanded.items).toHaveLength(1);
+    expect(expanded.items[0]?.id).toBe(id);
+    expect(expanded.total).toBe(normal.total);
+    expect(expanded.counts).toEqual(normal.counts);
+    expect(articlePagePricing.parse(expanded.pricing)).toEqual({
+      on: base.on, currency: "EUR", listStatus: "available",
+    });
+    expect(articlePriceCells.parse(expanded.items[0]?.prices)).toMatchObject({
+      saleNet: "100.00", saleGross: "119.00", retailNet: "120.00", floorNet: "60.000000",
+      priceStatus: "resolved", priceSource: "list", selectedListNet: "85.00",
+      purchasePreferredNet: "40.000000", purchaseLastNet: null, purchaseAverageNet: null,
+      calculationCostNet: "0.000000", grossProfitNet: "100.00", marginPercent: "100.00",
+      contributionNet: null,
+    });
+    const first = await call("GET", `${native}&pricingColumns=saleGross&priceOn=${base.on}`);
+    expect(first.headers["cache-control"]).toContain("no-store");
+    expect(first.json().items[0].prices).toEqual({ saleGross: null });
+
+    const rejected = [
+      `${prices}&sort=purchasePreferredNet`,
+      `${prices}&purchasePreferredNet=40`,
+      `${prices}&export=csv`,
+    ];
+    for (const target of rejected) expect((await call("GET", target)).statusCode).toBe(400);
+    expect((await success<Page>(call("GET", `${prices}&priceListId=${randomUUID()}`))).pricing)
+      .toMatchObject({ listStatus: "missing" });
+
+    const assignments = [
+      { userId: accounts.get("editor")!.id, moduleId: "purchasing", role: "none" },
+      { userId: accounts.get("viewer")!.id, moduleId: "sales", role: "none" },
+      { userId: accounts.get("viewer")!.id, moduleId: "purchasing", role: "editor" },
+      { userId: accounts.get("viewer")!.id, moduleId: "inventory", role: "editor" },
+    ];
+    await authDb.projectMemberModuleRole.createMany({
+      data: assignments.map((entry) => ({ ...entry, projectId, workspaceId })),
+    });
+    const studio = "/studio/tables/inventory.article.list/active";
+    type Studio = { definition: { columns: { id: string }[]; sorts: { id: string }[] } };
+    try {
+      const sales = await success<Page>(call("GET", prices, undefined, "editor"));
+      expect(sales.items[0]?.prices).toMatchObject({ saleNet: "100.00" });
+      expect(sales.items[0]?.prices).not.toHaveProperty("purchasePreferredNet");
+      expect(sales.items[0]?.prices).not.toHaveProperty("grossProfitNet");
+      expect(sales.counts).toEqual(normal.counts);
+      const purchase = await success<Page>(call("GET", prices, undefined, "viewer"));
+      expect(purchase.items[0]?.prices).toEqual({
+        purchasePreferredNet: "40.000000", purchaseLastNet: null, purchaseAverageNet: null,
+      });
+      expect(purchase.pricing).not.toHaveProperty("listStatus");
+      const salesStudio = (await success<Studio>(call("GET", studio, undefined, "editor"))).definition;
+      const purchaseStudio = (await success<Studio>(call("GET", studio, undefined, "viewer"))).definition;
+      expect(salesStudio.columns.map(({ id }) => id)).not.toContain("purchasePreferredNet");
+      expect(purchaseStudio.columns.map(({ id }) => id)).not.toContain("saleNet");
+      expect(purchaseStudio.sorts.map(({ id }) => id)).not.toContain("purchasePreferredNet");
+
+      const purchasing = { workspaceId, projectId, moduleId: "purchasing" };
+      async function enablePurchasing(enabled: boolean) {
+        await scoped(workspaceId, projectId, (tx) => tx.projectModule.update({
+          where: { workspaceId_projectId_moduleId: purchasing },
+          data: { enabled },
+        }));
+      }
+      await enablePurchasing(false);
+      try {
+        expect((await success<Page>(call("GET", prices, undefined, "viewer"))).items[0])
+          .not.toHaveProperty("prices");
+        expect((await success<Studio>(call("GET", studio, undefined, "owner"))).definition.columns.map(({ id }) => id))
+          .not.toContain("calculationCostNet");
+      } finally {
+        await enablePurchasing(true);
+      }
+    } finally {
+      await authDb.projectMemberModuleRole.deleteMany({
+        where: { workspaceId, projectId, OR: assignments.map(({ userId, moduleId }) => ({ userId, moduleId })) },
+      });
+    }
+    await success(call("POST", "/sales/pricing/lists/publish", {
+      ...selectedList, archived: true, requestId: randomUUID(), expectedVersion: 1,
+    }));
+    const archived = await success<Page>(call("GET", `${prices}&priceListId=${selectedList.listId}`));
+    expect(archived.pricing).toMatchObject({ listStatus: "archived" });
+    expect(archived.items[0]?.prices).toMatchObject({ saleNet: "100.00", selectedListNet: null });
+    const foreign = await success<Page>(call("GET", prices, undefined, "owner", sibling));
+    expect(foreign.items).toEqual([]);
+  });
+
   it("keeps article sales and purchase projections behind their module roles", async () => {
     const { id } = await article();
     await manual(id, "37.91");
@@ -476,6 +611,20 @@ describe.skipIf(
       expect(sales.statusCode, sales.body).toBe(200);
       expect(sales.body).toContain("109.13");
       expect(sales.body).not.toContain("37.91");
+      const quickPath = `${path}/quick?currency=EUR`;
+      const quick = await call("GET", quickPath, undefined, "editor");
+      expect(quick.statusCode, quick.body).toBe(200);
+      expect(quick.headers["cache-control"]).toContain("no-store");
+      expect(quick.json()).toMatchObject({
+        quote: { status: "resolved", unitNet: "109.13" },
+        version: 1,
+        rule: { articleId: id, version: 1, value: { kind: "price" } },
+      });
+      expect(quick.body).not.toContain("37.91");
+      expect(quick.json().quote).not.toHaveProperty("evidence");
+      expect((await call("GET", quickPath, undefined, "viewer")).statusCode).toBe(404);
+      expect((await call("GET", quickPath, undefined, "owner", sibling)).statusCode).toBe(404);
+
       expect(
         await call(
           "GET",

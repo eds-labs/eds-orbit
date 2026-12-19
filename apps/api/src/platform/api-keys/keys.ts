@@ -22,6 +22,7 @@ const LAST_USED_GRANULARITY_MS = 60_000;
 
 /** True while the versioned API and key management exist (ORBIT_API_V1). */
 export const apiV1Enabled = () => loadConfig().ORBIT_API_V1 === "true";
+export const COMMERCE_PRICING_READ = "sales:commerce_pricing.read";
 
 const BASE32 = "abcdefghijklmnopqrstuvwxyz234567";
 const base32 = (bytes: Buffer, length: number) =>
@@ -39,6 +40,8 @@ const resourceFilter = z
   .object({
     /** Restricts the key to these Content sites (CH1.11). */
     siteIds: z.array(z.uuid()).min(1).max(20).optional(),
+    salesPriceListIds: z.array(z.uuid().toLowerCase()).min(1).max(20).optional(),
+    salesChannelIds: z.array(z.uuid().toLowerCase()).min(1).max(20).optional(),
   })
   .strict();
 
@@ -171,7 +174,7 @@ export type ApiPrincipal = {
   workspaceId: string;
   projectId: string;
   scopes: readonly string[];
-  resourceFilter: { siteIds?: string[] };
+  resourceFilter: z.infer<typeof resourceFilter>;
   /** A project scope for `scoped()`: never a member, never an owner. */
   scope: Scope;
 };

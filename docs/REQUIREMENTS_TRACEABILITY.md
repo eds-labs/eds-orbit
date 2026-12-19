@@ -1,5 +1,16 @@
 # Requirements traceability
 
+## ERP PR06 Pricing across Studio, MCP and Commerce (local)
+
+| Requirement | Local contract |
+| --- | --- |
+| PRE-001–009, PRE-017, CF-018, UX-006 | Authorized native price cells and pricing components in the Inventory table, full layout and Quick view. Versioned fixed-price editing remains bound to the native Sales revision. |
+| PRE-023, UX-015, SAL-021 | Existing project and module roles apply to price data and commands. Pricing consent scopes and an exact ActionRequest govern the new MCP operations. |
+| PRE-015, PRE-016 | Project API keys expose dated, currency-bound list metadata and anonymous quotes. The future Commerce channel authority is exercised using a fixture. |
+
+See the [verified PR06 scope](erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md)
+for test evidence and the remaining Commerce, Finance and historical data boundaries.
+
 ## ERP PR05 Central price management (local)
 
 | Requirement | Implementation and evidence |

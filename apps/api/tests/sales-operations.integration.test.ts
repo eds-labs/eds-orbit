@@ -317,7 +317,19 @@ describe.skipIf(!enabled)(
       });
       await closeDatabase();
     });
-    it("keeps F02 packaging commercial through Sales and posts only exact base pieces", async () => {
+    it("pins a reviewed offer through purchase, order, delivery and invoice while native prices change", async () => {
+      Object.assign(process.env, {
+        ORBIT_SALES: "true",
+        ORBIT_INVENTORY: "true",
+        ORBIT_PURCHASING: "true",
+        ORBIT_INTERNAL_PURCHASING_WORKSPACE_ID: workspaceId,
+      });
+      await run((tx) => tx.projectModule.createMany({
+        data: ["sales", "inventory", "purchasing"].map((moduleId) => ({
+          workspaceId, projectId, moduleId, moduleVersion: "1.0.0", enabled: true,
+        })),
+        skipDuplicates: true,
+      }));
       const api = async (
         method: "GET" | "POST" | "PATCH",
         path: string,
@@ -437,8 +449,84 @@ describe.skipIf(!enabled)(
           error: { code: "NONREPRESENTABLE_INTEGER_BASE_QUANTITY" },
         });
       }
+      const supplier = await api("POST", "/purchasing/suppliers", {
+        partnerName: "Synthetic T33 supplier",
+      });
+      const suppliers = `/purchasing/suppliers/${supplier.id}/sources`;
+      const supplierSource = await api("POST", suppliers, {
+        articleId: article.id, supplierSku: "T33-PIECES",
+      });
+      const supplierPrices = `${suppliers}/${supplierSource.id}/prices`;
+      const firstCost = await api("POST", supplierPrices, {
+        version: supplierSource.version, currency: "EUR", unitCode: "piece",
+        net: "6.00", validFrom: "2026-01-01",
+        conditions: { tiers: [{ minQuantity: "10", net: "5.00" }] },
+      });
+      const purchase = await api("POST", "/purchasing/order-drafts", {
+        requestId: randomUUID(), supplierId: supplier.id, currency: "EUR",
+        priceOn: "2026-11-30", language: "en",
+        lines: [{
+          sourceId: supplierSource.id, expectedSourceVersion: firstCost.sourceVersion,
+          expectedPriceId: firstCost.id, unitCode: "piece", quantity: "10",
+        }],
+      });
+      expect(purchase.lines).toMatchObject([{
+        price: { id: firstCost.id, net: "5.000000", appliedTierMinimum: "10.000000" },
+      }]);
+      const issued = await api("POST", `/purchasing/order-drafts/${purchase.id}/issue`, {
+        requestId: randomUUID(), shipTo: {
+          name: "Synthetic fixture warehouse", street: "1 Sample Road",
+          postalCode: "10115", city: "Berlin", country: "DE",
+        },
+      });
+      await api("POST", supplierPrices, {
+        version: firstCost.sourceVersion, currency: "EUR", unitCode: "piece",
+        net: "7.00", validFrom: "2026-11-30",
+      });
+      const retainedPurchase = await api("GET", `/purchasing/orders/${issued.id}`);
+      expect(retainedPurchase.lines).toEqual(issued.lines);
+
+      const listId = randomUUID();
+      await api("POST", "/sales/pricing/lists/publish", {
+        validFrom: "2026-01-01", validUntil: null, archived: false,
+        listId, requestId: randomUUID(), expectedVersion: null,
+        code: "T33-STANDARD", name: "Synthetic T33 sale prices", currency: "EUR", standard: true,
+      });
+      const standard = {
+        validFrom: "2026-01-01", validUntil: null, archived: false,
+        ruleId: randomUUID(), requestId: randomUUID(), expectedVersion: null,
+        articleId: article.id, customerId: null, groupId: null, listId,
+        unitCode: "carton", currency: "EUR", scope: "list", priority: 0,
+        value: { kind: "price", net: "100", combinable: false, convert: false, campaign: false },
+      };
+      await api("POST", "/sales/pricing/rules/publish", standard);
+      const review = () => api("POST", base + "/offers/price-preview", {
+        companyId, currency: "EUR",
+        lines: [{ id: line.id, itemId: line.itemId, unitCode: line.unitCode, quantity: line.quantity, taxBasisPoints: 1900 }],
+      });
+      const before = (await review()).lines[0];
+      expect(before).toMatchObject({ status: "resolved", source: "price_book", unitNet: "100.00" });
       const source = offerInput("1.50");
-      const offer = await api("POST", base + "/offers", source);
+      const offer = await api("POST", base + "/offers", {
+        ...source,
+        snapshot: {
+          ...source.snapshot,
+          lines: source.snapshot.lines.map((value) => ({
+            ...value, pricing: { fingerprint: before.fingerprint },
+          })),
+        },
+      });
+      expect(await run((tx) => tx.salesOfferPriceEvidence.findFirst({
+        where: { workspaceId, projectId, offerId: offer.id },
+      }))).toMatchObject({ evidence: { [line.id]: {
+        applied: { fingerprint: before.fingerprint, unitNet: "100.00" },
+        snapshot: { rule: { version: 1 } },
+      } } });
+      await api("POST", "/sales/pricing/rules/publish", {
+        ...standard, expectedVersion: 1, requestId: randomUUID(),
+        value: { ...standard.value, net: "109.00" },
+      });
+      expect((await review()).lines[0]).toMatchObject({ status: "resolved", unitNet: "109.00" });
       expect(offer.snapshot.lines[0]).toMatchObject({
         quantity: "1.5",
         unit: "carton",

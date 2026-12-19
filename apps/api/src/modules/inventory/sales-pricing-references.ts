@@ -1,7 +1,11 @@
 import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { DomainError } from "../../shared.ts";
+import {
+  COMMERCE_PRICING_READ, requireApiScope, type ApiPrincipal,
+} from "../../platform/api-keys/keys.ts";
 import { articleOperations } from "./article-policy.ts";
+import { requireModule } from "./gate.ts";
 import { requireInventoryAccess } from "./service.ts";
 import { effectiveBaseUnit, readUnit } from "./units.ts";
 
@@ -108,6 +112,11 @@ export async function salesPricingVariantGroups(
 ) {
   if (!groupIds.length) return [];
   await requireInventoryAccess(tx, s);
+  return readPricingVariantGroups(tx, s, groupIds);
+}
+
+function readPricingVariantGroups(tx: DbTx, s: Scope, groupIds: readonly string[]) {
+  if (!groupIds.length) return [];
   return tx.inventoryVariantGroup.findMany({
     where: {
       workspaceId: s.workspaceId,
@@ -179,10 +188,30 @@ export async function salesPricingArticles(
   s: Scope,
   references: readonly { articleId?: string; itemId?: string }[],
 ): Promise<(PricingArticle | null)[]> {
+  if (!references.length) return [];
+  await requireInventoryAccess(tx, s);
+  return readPricingArticles(tx, s, references);
+}
+
+/** Machine delivery accepts only scoped concrete article IDs, never stock positions. */
+export async function commercePricingArticles(
+  tx: DbTx,
+  principal: ApiPrincipal,
+  articleIds: readonly string[],
+) {
+  requireApiScope(principal, COMMERCE_PRICING_READ);
+  await requireModule(tx, principal.scope);
+  return readPricingArticles(tx, principal.scope, articleIds.map((articleId) => ({ articleId })));
+}
+
+async function readPricingArticles(
+  tx: DbTx,
+  s: Scope,
+  references: readonly { articleId?: string; itemId?: string }[],
+): Promise<(PricingArticle | null)[]> {
   if (references.length === 0) return [];
   if (references.length > 50)
     throw new DomainError("PRICING_BATCH_TOO_LARGE", 422);
-  await requireInventoryAccess(tx, s);
   const scope = { projectId: s.projectId, workspaceId: s.workspaceId };
   const stockIds = [
     ...new Set(references.flatMap(({ itemId }) => (itemId ? [itemId] : []))),
@@ -237,7 +266,7 @@ export async function salesPricingArticles(
       select: { articleId: true, groupId: true },
     }),
   ]);
-  const groups = await salesPricingVariantGroups(tx, s, [
+  const groups = await readPricingVariantGroups(tx, s, [
     ...new Set(variants.map(({ groupId }) => groupId)),
   ]);
   const byGroup = new Map(groups.map((group) => [group.id, group]));

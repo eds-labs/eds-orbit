@@ -10,8 +10,8 @@ describe("article pricing navigation", () => {
   it("uses the Sales and Purchasing access decisions independently", () => {
     expect(sections(null, false)).toEqual([]);
     expect(sections(null, true)).toEqual(["pricing-overview", "pricing-purchase", "pricing-history"]);
-    expect(sections(sales, false)).toEqual(["pricing-overview", "pricing-sales", "pricing-conditions", "pricing-history"]);
-    expect(sections({ ...sales, calculation: true }, true)).toEqual([
+    expect(sections(sales, false)).toEqual(["pricing-overview", "pricing-sales", "pricing-history"]);
+    expect(sections({ ...sales, conditions: true, calculation: true }, true)).toEqual([
       "pricing-overview", "pricing-sales", "pricing-purchase", "pricing-conditions", "pricing-calculation", "pricing-history",
     ]);
     expect(isPricingSection("stock")).toBe(false);

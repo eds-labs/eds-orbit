@@ -296,6 +296,9 @@ describe("consent step", () => {
     ["orbit:analytics.read", "connectScopeAnalyticsRead"],
     ["orbit:sales.read", "connectScopeSalesRead"],
     ["orbit:sales.propose", "connectScopeSalesPropose"],
+    ["orbit:sales.pricing.read", "connectScopeSalesPricingRead"],
+    ["orbit:sales.pricing.propose", "connectScopeSalesPricingPropose"],
+    ["orbit:purchasing.prices.read", "connectScopePurchasingPricesRead"],
   ] as const)("requires explicit consent to grant %s", (scope, label) => {
     const scopes = ["orbit:read", scope];
     for (const locale of ["en", "de"] as const) {

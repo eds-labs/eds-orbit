@@ -43,7 +43,11 @@ export type StudioTableDensity = (typeof studioTableDensities)[number];
 export type StudioTableDirection = (typeof studioTableDirections)[number];
 export type StudioTableFilterOperator =
   (typeof studioTableFilterOperators)[number];
-export type StudioTableAccess = { permission?: string; license?: string };
+export type StudioTableAccess = {
+  permission?: string;
+  requiresPermissions?: readonly string[];
+  license?: string;
+};
 
 export const studioTableFormats = [
   "default",
@@ -79,6 +83,8 @@ export type StudioTableColumn = StudioTableAccess & {
   formats: readonly StudioTableFormat[];
   protected?: boolean;
   introducedIn: number;
+  /** A newly registered optional column can be enabled in preexisting layouts. */
+  appendToStoredLayouts?: boolean;
   status: "active" | "deprecated";
 };
 
@@ -435,6 +441,13 @@ export function validateStudioTableLayout(
         path: "columns",
         message: `Required column ${column.id} must stay visible`,
       });
+    }
+  }
+  if (stored) {
+    const present = new Set(keptColumns.map(({ id }) => id));
+    for (const column of def.columns) {
+      if (column.appendToStoredLayouts && column.status === "active" && !present.has(column.id))
+        keptColumns.push({ id: column.id, visible: false, width: column.defaultWidth });
     }
   }
   if (!keptColumns.some(({ visible }) => visible))

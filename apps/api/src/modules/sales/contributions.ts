@@ -1,3 +1,7 @@
+import { articleTableSalesPrices } from "./article-table-pricing.ts";
+import { COMMERCE_PRICING_READ } from "../../platform/api-keys/keys.ts";
+import { commercePricingRoutes } from "./commerce-pricing-routes.ts";
+import { SALES_COMMERCE_PRICE_CHANGED } from "./commerce-pricing-events.ts";
 import { articleCalculationRoutes } from "./article-calculation-routes.ts";
 import { articlePriceRoutes } from "./article-price-routes.ts";
 import { representativeInvoiceSource } from "./representative-invoice-source.ts";
@@ -39,13 +43,22 @@ import {
   salesDiscountApprovalAction,
 } from "./discount-approvals.ts";
 export const salesContributions: ModuleContributions = {
+  articleTableSalesPrices,
   salesAdvanceRequest,
   salesMilestoneOrderReference: assertSalesMilestoneOrderReference,
   scheduler: salesPricingScheduler,
   representativeInvoiceSource,
   representativeEventOrders,
   unavailableCode: "SALES_DISABLED",
-  events: { publishes: [SALES_DELIVERY_FOLLOWUP_EVENT] },
+  events: { publishes: [SALES_DELIVERY_FOLLOWUP_EVENT, SALES_COMMERCE_PRICE_CHANGED] },
+  apiScopes: [{
+    key: COMMERCE_PRICING_READ,
+    access: "read",
+    description: {
+      en: "Read published list metadata and anonymous commerce price quotes",
+      de: "Veröffentlichte Preislisten und anonyme Handelspreisauskünfte lesen",
+    },
+  }],
   jobs: [salesDeliveryFollowupJob],
   tools: [...salesReadTools, ...salesMcpProposals.map(({ tool }) => tool)],
   actionTypes: {
@@ -75,6 +88,7 @@ export const salesContributions: ModuleContributions = {
     pricingPublicationRoutes(context);
     pricingDraftPreviewRoute(context);
     priceQuoteRoutes(context);
+    commercePricingRoutes(context);
     articlePriceRoutes(context);
     articleCalculationRoutes(context);
     salesPriceChangeRoutes(context);

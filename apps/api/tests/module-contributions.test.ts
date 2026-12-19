@@ -98,6 +98,7 @@ describe("module contributions", () => {
     for (const type of [
       "sales.mcp.sales_order_draft_propose",
       "sales.mcp.sales_delivery_propose",
+      "sales.mcp.sales_price_revision_propose",
     ]) {
       expect(registeredActionTypeOwner(type)).toBe("sales");
       expect(registeredActionType(type)).toMatchObject({

@@ -1,3 +1,4 @@
+import { articlePagePricing, articlePriceCells, articlePriceQuery } from "../../../../../packages/schemas/src/inventory-table-pricing.ts";
 import {
   bundleStatus,
   bundleSummary,
@@ -181,6 +182,7 @@ export const articleQuery = z
     hasMainImage: contentStatus,
     mediaDocumentType: mediaDocumentRole.optional(),
     mediaDocumentMissing: contentStatus,
+    ...articlePriceQuery,
     hasExpiredDocuments: contentStatus,
     missingAlt: contentStatus,
     hasUnreleasedDocuments: contentStatus,
@@ -393,6 +395,7 @@ export const articleMediaSummary = z.strictObject({
   hasUnreleasedDocuments: z.boolean(),
 });
 const listRow = z.strictObject({
+  prices: articlePriceCells.optional(),
   bundleSummary: bundleSummary.nullable(),
   mediaSummary: articleMediaSummary,
   attributeQuality: attributeQuality.nullable(),
@@ -417,6 +420,7 @@ const counts = z.strictObject({
   uncategorized: z.int().nonnegative(),
 });
 export const articlePage = z.strictObject({
+  pricing: articlePagePricing.optional(),
   items: z.array(listRow),
   total: z.int().nonnegative(),
   mpnAmbiguous: z.boolean(),

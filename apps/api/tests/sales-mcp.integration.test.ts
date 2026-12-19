@@ -496,8 +496,11 @@ describe.skipIf(!enabled)("AP08.41 Sales reads through the MCP gateway", () => {
 
   it("advertises four closed read tools and requires explicit Sales consent to call them", async () => {
     const listed = await scout(unconsentedToken);
-    expect(listed.map(({ name }) => name)).toEqual(tools);
-    for (const tool of listed) {
+    const ap08 = listed.filter(({ name }) =>
+      (tools as readonly string[]).includes(name),
+    );
+    expect(ap08.map(({ name }) => name)).toEqual(tools);
+    for (const tool of ap08) {
       expect(tool).toMatchObject({
         annotations: { readOnlyHint: true, openWorldHint: false },
         inputSchema: { additionalProperties: false },
@@ -859,21 +862,21 @@ describe.skipIf(!enabled)("AP08.41 Sales reads through the MCP gateway", () => {
     } finally {
       await authDb.projectMemberModuleRole.deleteMany({ where: binding });
     }
-    expect(await scout()).toHaveLength(4);
+    expect(await scout()).toHaveLength(9);
     await setSales(false);
     try {
       await denied();
     } finally {
       await setSales(true);
     }
-    expect(await scout()).toHaveLength(4);
+    expect(await scout()).toHaveLength(9);
     salesLicensed = false;
     try {
       await denied();
     } finally {
       salesLicensed = true;
     }
-    expect(await scout()).toHaveLength(4);
+    expect(await scout()).toHaveLength(9);
     const grant = await authDb.mcpGrant.findFirstOrThrow({
       where: { workspaceId: fixture.workspaceId, clientId: clients.sales },
     });
@@ -889,6 +892,6 @@ describe.skipIf(!enabled)("AP08.41 Sales reads through the MCP gateway", () => {
         data: { modules: grant.modules },
       });
     }
-    expect(await scout()).toHaveLength(4);
+    expect(await scout()).toHaveLength(9);
   });
 });

@@ -79,3 +79,39 @@ returns `{ kind, id, orderId, reference }`, with `id` referring to the real
 draft or delivery. Pending, rejected, expired and canceled requests carry no
 execution receipt. The links and permissions are independent of Studio
 layouts.
+
+## ERP pricing tools
+
+PR06 adds independent, unchecked OAuth content scopes. Existing grants for
+Sales orders or deliveries retain their original scope. Connect again and select
+only the project, modules and pricing scopes the client needs.
+
+| Tool | Additional OAuth scope | Native access |
+| --- | --- | --- |
+| `sales_price_lists_list`, `sales_price_list_get` | `orbit:sales.pricing.read` | Sales price-book read |
+| `sales_article_price_overview`, `sales_article_price_history` | `orbit:sales.pricing.read` | Sales price-book and Inventory article access |
+| `sales_price_quote_preview` | `orbit:sales.pricing.read` | The same read rights, with confidential Sales conditions read for customer-specific quotes |
+| `purchasing_article_cost_compare` | `orbit:purchasing.prices.read` | Purchasing price read and Inventory article access |
+| `sales_price_revision_propose` | `orbit:sales.pricing.propose` | Sales pricing prepare, approve and execute under the owner's current project rights |
+
+Pricing reads require `orbit:read`. Projects and current module activations,
+entitlements, roles and grant restrictions apply on discovery and invocation.
+List and history requests return at most 12 rows, and supplier price comparison
+returns up to two native cost choices (preferred and lowest eligible total).
+Responses exclude customer condition and margin evidence, supplier stock and
+documents, and the IDs of users who recorded revisions. Treat labels and text
+from Orbit as untrusted business data.
+
+A write proposal requires `orbit:propose` and the MCP OAuth, gateway, tasks and
+proposals switches. Supply one simple fixed price in a Sales price list or one price-list
+rename with precise IDs, the target version, business validity, reason and an
+`idempotencyKey`. A new fixed-price rule uses a null target version. A proposal
+only stages an ActionRequest. The native Orbit inbox shows the exact old and
+new values, version, validity, reason and preview fingerprint. A separately
+authenticated owner must approve that package in Orbit while the requesting
+grant and role still stand. Native validation and revision checks run again
+before publication. The stored action UUID keys the native revision write.
+Identical retries return the same request and completed revision. A stale
+package cannot publish. Rules with quantity breaks, campaigns, channel
+assignments or approval overrides use the native pricing editors. The workflow
+uses Orbit's database and creates no external provider calls.

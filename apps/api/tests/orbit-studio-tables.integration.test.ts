@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { authDb, scoped } from "../../../packages/db/src/index.ts";
 import {
   emptyStudioTablePreferences,
+  projectStudioTableDefinition,
   type StudioTableLayout,
 } from "../../../packages/studio/src/table.ts";
 import {
@@ -35,7 +36,10 @@ type Project = { id: string; workspaceId: string };
 const studio = "/studio/tables";
 const article = `${studio}/${articleListTable.id}`;
 const preferences = `${article}/preferences`;
-const standard = articleListTable.standardLayout;
+const standard = projectStudioTableDefinition(
+  articleListTable,
+  ({ permission }) => !permission?.startsWith("sales.") && !permission?.startsWith("purchasing."),
+)!.standardLayout;
 const custom: StudioTableLayout = {
   ...standard,
   columns: standard.columns.map((column) => {

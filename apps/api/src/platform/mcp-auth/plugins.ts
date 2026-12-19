@@ -3,6 +3,9 @@ import {
   AGENTS_SCOPE,
   ANALYTICS_READ_SCOPE,
   SALES_PROPOSE_SCOPE,
+  SALES_PRICING_READ_SCOPE,
+  SALES_PRICING_PROPOSE_SCOPE,
+  PURCHASING_PRICES_READ_SCOPE,
   SALES_READ_SCOPE,
   SEO_READ_SCOPE,
   SEO_RESEARCH_SCOPE,
@@ -49,6 +52,9 @@ export const MCP_SCOPES = [
   "orbit:finance.extract",
   SALES_READ_SCOPE,
   SALES_PROPOSE_SCOPE,
+  SALES_PRICING_READ_SCOPE,
+  SALES_PRICING_PROPOSE_SCOPE,
+  PURCHASING_PRICES_READ_SCOPE,
   // Project management (ADR 0016): explicit and unchecked like the above.
   "orbit:work",
   // The AI project manager's paid requests and coding work orders (ADR 0017).

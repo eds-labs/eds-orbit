@@ -8,6 +8,7 @@ import {
 } from "../../../../../packages/schemas/src/sales-variant-pricing.ts";
 import { audit, DomainError, hash } from "../../shared.ts";
 import { readSalesPricingVariantGroup, salesPricingArticles } from "../inventory/contract.ts";
+import { recordCommercePriceChange } from "./commerce-pricing-events.ts";
 import { listAt } from "./pricing-store.ts";
 
 type Row = Awaited<
@@ -147,6 +148,15 @@ export async function publishVariantPricePolicy(
     },
   });
   await audit(tx, s, "sales.variant_price_policy.published", row.id);
+  await recordCommercePriceChange(tx, s, {
+    kind: "variant_policy",
+    id: row.id,
+    revisionId: row.id,
+    version: row.version,
+    articleId,
+    variantGroupId: group.id,
+    ...(listId && { listId }),
+  });
   return view(row);
 }
 

@@ -1,8 +1,10 @@
+import { readPurchaseArticleTablePrices } from "./cost-basis.ts";
 import { purchasingSupplierChanges } from "./partner-master-changes.ts";
 import type { ModuleContributions } from "../../platform/modules/contributions.ts";
 import { purchaseReplacementReceiptOrigin } from "./order-replacements.ts";
 import { purchaseReceiptOrigin } from "./order-receipts.ts";
 import { PRICE_READ } from "./permissions.ts";
+import { purchasingPricingReadTools } from "./mcp-pricing-tools.ts";
 import { supplierReturnOrigin } from "./supplier-returns.ts";
 import { routes } from "./routes.ts";
 import { priceChangeAction, registerPriceChanges } from "../../platform/price-changes/contract.ts";
@@ -13,6 +15,9 @@ import { supplierNumberingRoutes } from "./supplier-numbering-routes.ts";
 import { purchasingPartnerExtension } from "./suppliers.ts";
 
 export const purchasingContributions: ModuleContributions = {
+  articleTablePurchasePrices: readPurchaseArticleTablePrices,
+  assistant: { features: () => ["purchasing"], instructions: () => [] },
+  tools: purchasingPricingReadTools,
   unavailableCode: "PURCHASING_DISABLED",
   actionTypes: { "purchasing.price_changes": priceChangeAction(purchasingPriceChangeAdapter) },
   routes(context) {

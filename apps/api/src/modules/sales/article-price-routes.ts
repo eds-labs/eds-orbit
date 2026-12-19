@@ -10,6 +10,8 @@ import {
   salesPriceListPage,
   salesPriceListQuery,
   salesPriceListRevision,
+  salesPriceCurrency,
+  salesPriceRuleRevision,
 } from "../../../../../packages/schemas/src/sales-pricing.ts";
 import type { RoutesContribution } from "../../platform/http/routes.ts";
 import { moduleActive } from "../../platform/modules/enforcement.ts";
@@ -35,9 +37,10 @@ import {
 import {
   projectPriceQuote,
   publicPriceQuote,
+  quoteSalePrice,
   quoteSalePrices,
 } from "./price-quote.ts";
-import { articlePriceRuleHistory, listPriceLists } from "./pricing-store.ts";
+import { articlePriceRuleHistory, currentRule, listPriceLists } from "./pricing-store.ts";
 
 const listPage = salesPriceListPage.extend({
   items: z.array(
@@ -76,8 +79,45 @@ export function articlePricingRoute(
 export const articlePricingBase =
   "/api/projects/:projectId/sales/pricing/articles/:id";
 const routeId = z.uuid().toLowerCase();
-
+const quickPriceQuery = z.strictObject({ currency: salesPriceCurrency });
+const quickPriceView = z.strictObject({
+  quote: publicPriceQuote,
+  version: z.int().positive().nullable(),
+  rule: salesPriceRuleRevision.nullable(),
+});
 export const articlePriceRoutes: RoutesContribution = ({ app, auth }) => {
+  app.get(
+    `${articlePricingBase}/quick`,
+    articlePricingRoute(quickPriceView, { key: "querystring", schema: quickPriceQuery }),
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inModule(auth, req, PRICING_READ, async (tx, scope, { id }) => {
+        const articleId = routeId.parse(id);
+        const { currency } = quickPriceQuery.parse(req.query);
+        await assertArticlePricingReference(tx, scope, articleId);
+        const on = new Date().toISOString().slice(0, 10);
+        const result = await quoteSalePrice(tx, scope, {
+          articleId, currency, on, quantity: "1", useNativeUnit: true,
+        });
+        const quote = projectPriceQuote(result);
+        const pin = result.status === "resolved" ? result.snapshot.rule : null;
+        const unavailable = { quote, version: pin?.version ?? null, rule: null };
+        if (result.status !== "resolved" || !pin || !can(scope, PRICING_WRITE)) return unavailable;
+        const revision = await tx.salesPriceRuleRevision.findFirst({
+          where: { workspaceId: scope.workspaceId, projectId: scope.projectId, id: pin.id },
+          select: { ruleId: true },
+        });
+        const rule = revision && await currentRule(tx, scope, revision.ruleId, false);
+        if (!rule || rule.id !== pin.id || rule.articleId !== articleId ||
+          rule.unitCode !== result.snapshot.unit.code || rule.archived || rule.scope !== "list" ||
+          rule.value.kind !== "price" || rule.value.campaign || rule.value.channelId ||
+          rule.value.tiers?.length || rule.value.quantityDiscounts?.length ||
+          ("derivation" in result.snapshot && result.snapshot.derivation?.length)) return unavailable;
+        return { ...unavailable, rule };
+      }, { readOnly: true });
+    },
+  );
+
   app.get(
     `${articlePricingBase}/capabilities`,
     articlePricingRoute(articlePricingCapabilities),

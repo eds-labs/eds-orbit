@@ -238,6 +238,9 @@ export const labels = {
       "Read sales orders, their document flow and orders needing clarification in the selected projects",
     connectScopeSalesPropose:
       "Propose order drafts and partial or remaining deliveries for approval by an Orbit project owner",
+    connectScopeSalesPricingRead: "Read Sales price lists, quotes and pricing history",
+    connectScopeSalesPricingPropose: "Propose Sales price revisions for owner approval in Orbit",
+    connectScopePurchasingPricesRead: "Compare authorized supplier prices",
     connectScopeAnalyticsRead: "Read native Analytics sites, reports, goals and conversions",
     connectScopeSeoRead:
       "Read the linked websites and organic search performance of the chosen projects through this external app",
@@ -556,6 +559,9 @@ export const labels = {
       "Aufträge, ihre Belegflüsse und Aufträge mit Klärbedarf in den ausgewählten Projekten lesen",
     connectScopeSalesPropose:
       "Auftragsentwürfe sowie Teil- und Restlieferungen zur Freigabe durch den Orbit-Projektinhaber vorschlagen",
+    connectScopeSalesPricingRead: "Verkaufspreislisten, Preisvorschauen und Preishistorie lesen",
+    connectScopeSalesPricingPropose: "Verkaufspreisrevisionen zur Freigabe durch den Projektinhaber vorschlagen",
+    connectScopePurchasingPricesRead: "Berechtigte Lieferantenpreise vergleichen",
     connectScopeAnalyticsRead: "Native Analytics-Sites, Berichte, Ziele und Conversions lesen",
     connectScopeSeoRead:
       "Verknüpfte Websites und die organische Suchleistung der ausgewählten Projekte über diese externe App lesen",

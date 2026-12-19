@@ -424,9 +424,175 @@
           "sortable": false,
           "filterable": true,
           "protected": false
+        },
+        {
+          "id": "saleNet",
+          "status": "active",
+          "source": "authorized-page-pricing-projection",
+          "renderer": "currency",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "saleGross",
+          "status": "active",
+          "source": "authorized-page-pricing-projection",
+          "renderer": "currency",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "retailNet",
+          "status": "active",
+          "source": "authorized-page-pricing-projection",
+          "renderer": "currency",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "floorNet",
+          "status": "active",
+          "source": "authorized-page-pricing-projection",
+          "renderer": "currency",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "priceStatus",
+          "status": "active",
+          "source": "authorized-page-pricing-projection",
+          "renderer": "status",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "priceSource",
+          "status": "active",
+          "source": "authorized-page-pricing-projection",
+          "renderer": "text",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "selectedListNet",
+          "status": "active",
+          "source": "authorized-page-pricing-projection",
+          "renderer": "currency",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "purchasePreferredNet",
+          "status": "active",
+          "source": "authorized-page-pricing-projection",
+          "renderer": "currency",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "purchaseLastNet",
+          "status": "active",
+          "source": "authorized-page-pricing-projection",
+          "renderer": "currency",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "purchaseAverageNet",
+          "status": "active",
+          "source": "authorized-page-pricing-projection",
+          "renderer": "currency",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "calculationCostNet",
+          "status": "active",
+          "source": "authorized-page-pricing-projection",
+          "renderer": "currency",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "grossProfitNet",
+          "status": "active",
+          "source": "authorized-page-pricing-projection",
+          "renderer": "currency",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "marginPercent",
+          "status": "active",
+          "source": "authorized-page-pricing-projection",
+          "renderer": "percent",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "contributionNet",
+          "status": "active",
+          "source": "authorized-page-pricing-projection",
+          "renderer": "currency",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
         }
       ],
       "filters": [
+        {
+          "id": "priceOn",
+          "dataType": "date",
+          "group": "pricing",
+          "queryKey": "priceOn",
+          "operators": [
+            "equals"
+          ],
+          "nativeOnly": false
+        },
+        {
+          "id": "priceCurrency",
+          "dataType": "enum",
+          "group": "pricing",
+          "queryKey": "priceCurrency",
+          "operators": [
+            "equals"
+          ],
+          "nativeOnly": false
+        },
+        {
+          "id": "priceTaxBasisPoints",
+          "dataType": "number",
+          "group": "pricing",
+          "queryKey": "priceTaxBasisPoints",
+          "operators": [
+            "equals"
+          ],
+          "nativeOnly": false
+        },
+        {
+          "id": "priceListId",
+          "dataType": "reference",
+          "group": "pricing",
+          "queryKey": "priceListId",
+          "operators": [
+            "equals"
+          ],
+          "nativeOnly": false
+        },
         {
           "id": "q",
           "dataType": "text",

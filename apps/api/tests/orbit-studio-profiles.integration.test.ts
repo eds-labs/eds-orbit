@@ -812,7 +812,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
               source: "configuration",
               configuration: {
                 ...articleListTable.standardLayout,
-                filters: articleListTable.standardLayout.filters.map(
+                columns: articleListTable.standardLayout.columns.filter(({ id }) =>
+                  !articleListTable.columns.find((column) => column.id === id)?.appendToStoredLayouts,
+                ),
+                filters: articleListTable.standardLayout.filters.filter(({ id }) => id !== "priceListId" && id !== "priceTaxBasisPoints").map(
                   (filter) =>
                     filter.id === "q"
                       ? {

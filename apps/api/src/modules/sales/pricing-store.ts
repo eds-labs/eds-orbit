@@ -22,6 +22,7 @@ import { partnerIdentityProjection } from "../crm/contract.ts";
 import { salesPricingArticles, salesPricingSubjectFilter, salesPricingVariantGroups } from "../inventory/contract.ts";
 import { lockPriceRulePolicies, type MarginRevision } from "./article-margin-policy.ts";
 import { CONDITIONS_READ } from "./permissions.ts";
+import { recordCommercePriceChange } from "./commerce-pricing-events.ts";
 import { assertSalesPriceChannels } from "./pricing-channel.ts";
 
 const tenant = ({ workspaceId, projectId }: Scope) => ({
@@ -272,6 +273,23 @@ export async function listPriceLists(
   return { items: rows.map(listView), total: count!.count, page, pageSize };
 }
 
+
+/** Published list metadata visible to a Commerce key: standard plus explicitly granted lists. */
+export async function commercePriceLists(
+  tx: DbTx,
+  s: Scope,
+  query: { on: string; currency: string; after?: string; ids: readonly string[]; limit: number },
+) {
+  const { on, currency, after, ids, limit } = query;
+  const rows = await tx.$queryRaw<ResolvedListRow[]>`
+    SELECT ${listSelect} ${effectiveLists(on)}
+    WHERE ${listScope(s)} AND h.currency = ${currency}
+      AND (h.standard ${ids.length ? Prisma.sql`OR h.id IN (${Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`))})` : Prisma.empty})
+      ${after ? Prisma.sql`AND h.id > ${after}::uuid` : Prisma.empty}
+      ${valid(on)}
+    ORDER BY h.id LIMIT ${limit}`;
+  return rows.map(listView);
+}
 
 function priceRuleStatus(on: string) {
   return Prisma.sql`(CASE
@@ -621,6 +639,9 @@ export async function publishPriceList(
     input.archived ? "sales.price_list.archived" : "sales.price_list.published",
     row.id,
   );
+  await recordCommercePriceChange(tx, s, {
+    kind: "list", id: head.id, revisionId: row.id, version: row.version,
+  });
   return listView({ ...head, ...row });
 }
 
@@ -831,6 +852,19 @@ async function savePriceRule(
     input.archived ? "sales.price_rule.archived" : "sales.price_rule.published",
     row.id,
   );
+  if (!condition(head.scope as SalesPriceRuleInput["scope"])) {
+    const value = input.archived ? before!.value : input.value;
+    await recordCommercePriceChange(tx, s, {
+      kind: "rule",
+      id: head.id,
+      revisionId: row.id,
+      version: row.version,
+      ...(head.articleId && { articleId: head.articleId }),
+      ...(head.variantGroupId && { variantGroupId: head.variantGroupId }),
+      ...(head.listId && { listId: head.listId }),
+      ...(value.kind === "price" && value.channelId && { channelId: value.channelId }),
+    });
+  }
   return ruleView({ ...head, ...row });
 }
 

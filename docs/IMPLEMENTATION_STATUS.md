@@ -33,6 +33,18 @@ retains scoped favorites and authorized routes, and native record contexts
 remain available within their views. See the [implementation and browser
 scenario](erp/requirements/navigation-dashboard-favorites.md#single-erp-sidebar-2026-12-18).
 
+## ERP PR06 Studio pricing and controlled integrations (local)
+
+The Inventory article and Quick views use the native Sales and Purchasing price
+services. Studio registers pricing sections and configurable table projections
+with effective access checks. The MCP gateway has independent pricing grants and
+a versioned proposal reviewed in the Orbit action inbox. The versioned
+Commerce handoff provides scoped list and quote reads. A synthetic channel
+covers the optional authority while Commerce remains planned.
+
+The [PR06 acceptance record](erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md)
+lists local verification, permissions, historical evidence and rollout limits.
+
 ## ERP PR05 Central price management (local)
 
 Sales Pricing and Purchasing Price lists expose scoped filters and governed

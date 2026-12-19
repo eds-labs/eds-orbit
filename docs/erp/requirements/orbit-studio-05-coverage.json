@@ -110,12 +110,32 @@
     {
       "id": "inventory.article.supplier-sources",
       "mode": "read-only",
-      "integration": "Source reads require purchasing.read and the Purchasing licence. Price comparison and cost-basis reads additionally require purchasing.prices.read. The manual cost revision and source preference actions stay in the full workspace."
+      "integration": "Source reads require purchasing.read and the Purchasing licence. The compact preferred and last accepted costs require purchasing.prices.read. Full comparison, manual cost revision and source preference actions stay in the full workspace."
     },
     {
       "id": "inventory.article.pricing-overview",
-      "mode": "read-only",
-      "integration": "The native standard sales quote requires scoped Sales pricing access. Editing prices and publishing reviewed revisions remain full workspace actions."
+      "mode": "native-action",
+      "integration": "The Sales quote, active revision and native fixed-price editor are scoped to the article. The transition guard protects the independent pricing draft. Review and publish keep their Sales permissions."
+    },
+    {
+      "id": "inventory.article.pricing-sales",
+      "mode": "full-detail-only",
+      "integration": "Lists, tiers and variant actions use the existing Sales editors. Rule and list revisions have independent review and publish authorization."
+    },
+    {
+      "id": "inventory.article.pricing-conditions",
+      "mode": "full-detail-only",
+      "integration": "Uses scoped Sales condition history and the native quote and revision editors."
+    },
+    {
+      "id": "inventory.article.pricing-calculation",
+      "mode": "full-detail-only",
+      "integration": "Requires permitted Purchasing prices in addition to the Sales calculation capability. Calculation is a separate reviewed publication."
+    },
+    {
+      "id": "inventory.article.pricing-history",
+      "mode": "full-detail-only",
+      "integration": "Displays only the native Sales, Conditions or Purchasing history approved for the active module and scope."
     },
     {
       "id": "inventory.article.safety",

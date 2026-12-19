@@ -89,7 +89,7 @@ describe("quick workspaces", () => {
         expect(component).toBeUndefined();
       } else {
         expect(component).toMatchObject({
-          state: mode === "shared-draft" ? "shared" : "none",
+          state: mode === "shared-draft" ? "shared" : mode === "native-action" ? "own" : "none",
           preview: "synthetic",
           views: [quickArticleStudioView.key],
         });
@@ -98,7 +98,7 @@ describe("quick workspaces", () => {
     expect(
       components.find(({ id }) => id === fullArticleStudioComponentIds.pricingOverview),
     ).toMatchObject({
-      state: "none",
+      state: "own",
       permission: "sales.pricing.read",
       license: "module:sales",
     });

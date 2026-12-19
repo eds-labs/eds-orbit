@@ -134,3 +134,69 @@ describe("Sales approval review in Decisions", () => {
     expect(html).not.toContain("Book delivery");
   });
 });
+
+describe("Pricing revision approval in Decisions", () => {
+  const actionType = "sales.mcp.sales_price_revision_propose";
+  const View = salesActionRequests[actionType].component;
+  function pricingReview(pricing: unknown) {
+    return renderToStaticMarkup(
+      <View
+        item={{ actionType, summary: { pricing } }}
+        de={false}
+        pending={false}
+        decide={() => undefined}
+      />,
+    );
+  }
+
+  it("shows exact IDs, prices, validity and fingerprint before approval", () => {
+    const fingerprint = "c".repeat(64);
+    const html = pricingReview({
+      kind: "fixed_price",
+      schemaVersion: 1,
+      before: { id, version: 3, value: "11.00" },
+      fingerprint,
+      reason: "Revise October shelf price",
+      rule: {
+        scope: "list",
+        currency: "EUR",
+        articleId: id,
+        ruleId: id,
+        listId: id,
+        customerId: null,
+        groupId: null,
+        unitCode: "piece",
+        priority: 0,
+        validFrom: "2026-10-01",
+        validUntil: null,
+        expectedVersion: 3,
+        archived: false,
+        value: {
+          kind: "price",
+          net: "12.55",
+          campaign: false,
+          combinable: false,
+          convert: false,
+        },
+      },
+    });
+    for (const text of [
+      id,
+      "11.00 EUR / piece",
+      "12.55 EUR / piece",
+      "2026-10-01",
+      fingerprint,
+      "Revise October shelf price",
+      "Publish revision",
+    ]) {
+      expect(html).toContain(text);
+    }
+  });
+
+  it("offers only rejection if the exact pricing package is missing", () => {
+    const html = pricingReview({ kind: "fixed_price" });
+    expect(html).toContain("The exact price revision could not be displayed");
+    expect(html).toContain("Reject");
+    expect(html).not.toContain("Publish revision");
+  });
+});

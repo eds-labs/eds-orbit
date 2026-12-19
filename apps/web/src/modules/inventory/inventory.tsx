@@ -60,6 +60,18 @@ import { useRecordTransition } from "@/platform/ui/record-transition";
 import { MasterDetailWorkspace } from "@/platform/ui/master-detail-workspace";
 import { quickArticleStudioViewKey } from "../../../../../packages/studio/src/inventory-quick.ts";
 import { useInventoryAccess } from "./access";
+import { articlePriceColumns, type ArticlePriceColumn } from "../../../../../packages/schemas/src/inventory-table-pricing.ts";
+import {
+  ArticlePriceCell,
+  ArticlePriceComparisonControls,
+  ArticlePriceContextControls,
+  articlePriceContextIds,
+  articleTablePriceContext,
+  changeArticleTablePriceContext,
+  compareArticlePagePrices,
+  defaultPagePriceComparison,
+  type PagePriceComparison,
+} from "./article-table-pricing";
 import {
   articleColumns,
   articleListPath,
@@ -128,10 +140,10 @@ const additionalArticleColumns = [
   "missingAlt",
   "hasUnreleasedDocuments",
 ] as const;
-type ArticleDisplayColumn = ArticleColumn | (typeof additionalArticleColumns)[number];
+type ArticleDisplayColumn = ArticleColumn | (typeof additionalArticleColumns)[number] | ArticlePriceColumn;
 
 const articleColumnIds = new Set<string>(articleColumns);
-const articleDisplayColumnIds = new Set<string>([...articleColumns, ...additionalArticleColumns]);
+const articleDisplayColumnIds = new Set<string>([...articleColumns, ...additionalArticleColumns, ...articlePriceColumns]);
 
 function isArticleSort(id: string): id is ArticleColumn {
   return articleColumnIds.has(id);
@@ -304,7 +316,15 @@ function ArticleWorkspace({
     () => studioLayout ? articleTableDefaults(studioTableFilterValues(studioLayout)) : null,
     [studioLayout],
   );
-  const tableDefaultsPending = Boolean(studioLayout && appliedTableDefaults !== studio.resetQueryKey);
+  const articleTableQueryKey = studioLayout ? JSON.stringify([
+    studio.preferences.activeId,
+    studio.published,
+    studio.profile,
+    studioLayout.filters
+      .filter(({ id }) => !articlePriceContextIds.some((key) => key === id))
+      .map(({ id, value }) => [id, value]),
+  ]) : "";
+  const tableDefaultsPending = Boolean(studioLayout && appliedTableDefaults !== articleTableQueryKey);
   useEffect(() => {
     if (!studio.ready || !tableDefaultsPending || !tableDefaults) return;
     if (!firstTableDefaults.current || !firstTableContext.current) {
@@ -315,8 +335,8 @@ function ArticleWorkspace({
       setContext((previous) => ({ ...tableDefaults, selectedId: previous.selectedId }));
     }
     firstTableDefaults.current = false;
-    setAppliedTableDefaults(studio.resetQueryKey);
-  }, [studio.ready, studio.resetQueryKey, tableDefaults, tableDefaultsPending]);
+    setAppliedTableDefaults(articleTableQueryKey);
+  }, [studio.ready, articleTableQueryKey, tableDefaults, tableDefaultsPending]);
 
   const studioColumnsById = useMemo(
     () => new Map(studio.columns.map((column) => [column.id, column])),
@@ -348,6 +368,14 @@ function ArticleWorkspace({
   const selectedId = context.selectedId;
   const contentLanguages = contentLanguageOptions(project, locale);
   const selectedContentLocale = contentLanguages.find(({ value }) => value === context.contentFilters?.contentLocale)?.value;
+  const priceColumns = articlePriceColumns.filter((id) =>
+    studioColumnsById.has(id) && studio.definition?.columns.some((column) => column.id === id),
+  );
+  const priceContext = articleTablePriceContext(studioLayout);
+  const comparisonScope = JSON.stringify([studio.profile?.profileId, studio.profile?.profileRevision, studio.preferences.activeId]);
+  const [comparisonState, setComparison] = useState<{ scope: string; value: PagePriceComparison }>();
+  const comparison = comparisonState?.scope === comparisonScope
+    ? comparisonState.value : defaultPagePriceComparison;
   const listPath =
     !studio.ready || tableDefaultsPending ||
     (!studioActive && preference.status === "loading")
@@ -373,6 +401,8 @@ function ArticleWorkspace({
           contentFilters: { ...context.contentFilters, contentLocale: selectedContentLocale },
           mediaFilters: context.mediaFilters,
           includeQuality: effectiveColumns.some(({ id, visible }) => visible && id === "attributeQuality"),
+          pricingColumns: priceColumns,
+          ...priceContext,
           page: context.page,
           pageSize,
           sort: effectiveSort.id,
@@ -440,6 +470,10 @@ function ArticleWorkspace({
   const [privateVariant, setPrivateVariant] = useState<{ articleId: string; state: VariantChildDraftState } | null>(null);
   const [privateStock, setPrivateStock] = useState<{ articleId: string; state: VariantChildDraftState } | null>(null);
   const [privateReset, setPrivateReset] = useState(0);
+  const [privatePrice, setPrivatePrice] = useState<{ articleId: string; state: VariantChildDraftState } | null>(null);
+  const onPriceState = useCallback((state: VariantChildDraftState) => {
+    if (selectedId) setPrivatePrice({ articleId: selectedId, state });
+  }, [selectedId]);
   const onVariantState = useCallback((state: VariantChildDraftState) => {
     if (selectedId) setPrivateVariant({ articleId: selectedId, state });
   }, [selectedId]);
@@ -449,8 +483,9 @@ function ArticleWorkspace({
   const booking = useArticleBookingTransition(scopeKey, quickEnabled ? selectedId : null);
   const variant = quickEnabled && privateVariant?.articleId === selectedId ? privateVariant?.state : undefined;
   const stock = quickEnabled && privateStock?.articleId === selectedId ? privateStock?.state : undefined;
-  const privateDirty = Boolean(variant?.dirty || stock?.dirty || booking.dirty);
-  const privateSaving = Boolean(variant?.saving || stock?.saving || booking.saving);
+  const price = privatePrice?.articleId === selectedId ? privatePrice?.state : undefined;
+  const privateDirty = Boolean(variant?.dirty || stock?.dirty || booking.dirty || price?.dirty);
+  const privateSaving = Boolean(variant?.saving || stock?.saving || booking.saving || price?.saving);
   const dirty = draft.dirty || bundleDraft.dirty || relationDraft.dirty || safetyDraft.dirty || privateDirty;
   const saving = draft.saving || bundleDraft.saving || relationDraft.saving || safetyDraft.saving || privateSaving;
   const selectedArticlePath = article ? articleHref(projectId, article.id) : undefined;
@@ -474,6 +509,7 @@ function ArticleWorkspace({
         booking.discard();
         setPrivateVariant(null);
         setPrivateStock(null);
+        setPrivatePrice(null);
         setPrivateReset((current) => current + 1);
       }
     },
@@ -903,7 +939,21 @@ function ArticleWorkspace({
         render: (row) => <StudioTableCell column={column} config={config} value={optionalValues[id](row)} locale={locale} />,
       }];
     }),
+    ...articlePriceColumns.flatMap((id): TableColumn<ArticleRow, ArticleDisplayColumn>[] => {
+      const column = studio.definition?.columns.find((entry) => entry.id === id);
+      if (!column) return [];
+      return [{
+        id,
+        label: studioColumnsById.get(id)?.label ?? column.label[locale],
+        render: (row) => <ArticlePriceCell id={id} prices={row.prices} pricing={list.data?.pricing} locale={locale} />,
+      }];
+    }),
   ] : listedColumns;
+  const pageItems = list.data?.items ?? [];
+  const visibleItems = compareArticlePagePrices(pageItems, priceColumns, comparison);
+  const localPriceOrder = comparison.column && comparison.order && priceColumns.includes(comparison.column)
+    ? { id: comparison.column, direction: comparison.order }
+    : undefined;
   const total = list.data?.total ?? 0;
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const pageFrom = total ? (context.page - 1) * pageSize + 1 : 0;
@@ -1369,9 +1419,39 @@ function ArticleWorkspace({
           )}
           {studioActive && <StudioTableTools model={studio} returnTo={returnTo} locale={locale}
             guardViewChange={quickEnabled ? transition.run : undefined} />}
+          {studioLayout && priceColumns.length > 0 && (
+            <ArticlePriceContextControls
+              key={JSON.stringify([studio.profile?.profileId, studio.preferences.activeId, priceContext])}
+              projectId={projectId}
+              context={priceContext}
+              pricing={list.data?.pricing}
+              columns={priceColumns}
+              locale={locale}
+              busy={studio.pending || !studio.canSavePreferences}
+              readOnly={studio.profile?.policy.tableFilters === false}
+              onApply={(next) => {
+                transition.run(() => {
+                  void studio.saveLayout(changeArticleTablePriceContext(studioLayout, next)).catch(() => undefined);
+                });
+              }}
+            />
+          )}
+          {list.data?.pricing && priceColumns.length > 0 && (
+            <ArticlePriceComparisonControls
+              columns={priceColumns.flatMap((id) => {
+                const column = columns.find((column) => column.id === id);
+                return column ? [{ id, label: column.label }] : [];
+              })}
+              comparison={comparison}
+              onChange={(value) => setComparison({ scope: comparisonScope, value })}
+              rowsShown={visibleItems.length}
+              pageRows={pageItems.length}
+              locale={locale}
+            />
+          )}
           <ConfigurableTable<ArticleRow, ArticleDisplayColumn>
             label={L("Artikel", "Articles")}
-            rows={list.data?.items ?? []}
+            rows={visibleItems}
             columns={columns}
             view={effectiveView}
             defaults={defaultArticleView}
@@ -1379,6 +1459,7 @@ function ArticleWorkspace({
               id: articleListTable.id,
               className: studioTableClassName(studioLayout),
               sortColumns: studioSortableIds,
+              pageSort: localPriceOrder,
               columnStyle: (id) => studioColumnStyle(studio.columns, id),
               pin: (id) => studioColumnsById.get(id)?.pin,
               format: (id) => studioColumnsById.get(id)?.format,
@@ -1535,10 +1616,11 @@ function ArticleWorkspace({
             onShowCategory={selectCategory}
             privateDraftControls={quickEnabled ? {
               reset: privateReset,
-              dirty: privateDirty || privateSaving,
+              dirty: Boolean(variant?.dirty || stock?.dirty || booking.dirty || variant?.saving || stock?.saving || booking.saving),
               onVariantState,
               onStockState,
             } : undefined}
+            pricingDraftControls={{ reset: privateReset, onState: onPriceState }}
             navigation={
               article && selectedArticleHref
                 ? {

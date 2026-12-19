@@ -512,7 +512,7 @@ uses its own Studio layout history.
 
 The first tables are `inventory.article.list`, `crm.partner.list` and
 `inventory.article.stock`. The [table catalog](erp/requirements/orbit-studio-04-table-catalog.md)
-lists their 52 active columns, 41 filters, 40 sort keys, protected controls and
+lists their 66 active columns, 45 filters, 40 sort keys, protected controls and
 exceptions. The [coverage matrix](erp/requirements/orbit-studio-04-coverage.json)
 is checked against the registries by a unit test.
 
@@ -611,6 +611,12 @@ Use the full view's field registry ID and native binding for all supported field
 ### How to connect a shared editor to a workspace
 
 Pass the list, selected record content and accessible labels to `MasterDetailWorkspace`. Pass user, workspace, project and view key only for presentation preferences. The module owns all queries and selection. Load one matching detail record, reject stale responses and use its existing sparse, versioned draft. The article draft can follow the same record into the authorized full view. Separate transactions, uploads and draft owners retain their own actions and guards. Use `useRecordTransition` before record or query context changes and verify that layout changes do not initiate domain writes.
+
+### Article pricing in full and quick layouts
+
+The full article registry adds native Sales lists and tiers, Customer Conditions, Calculation and Price History to the existing price overview and supplier sources. Standard layouts place these views in the pricing navigation. Published and personal layouts retain their placements. Use the existing standard sections when a profile omits a price editor.
+
+Quick edit opens the **Prices** tab for authorized Sales or Purchasing data. **Edit fixed price** opens the current article's simple fixed Sales rule with its native version and review operation. Sales pricing writers can review it and approvers can publish it. Scheduled successors, inherited or derived prices, campaigns and tiers use the full price editors. The separate Quick pricing draft participates in the record transition guard and must be published or discarded through its own flow. Purchasing price readers see preferred and accepted costs. Studio permissions, profile placement and synthetic Puck previews do not authorize any pricing requests.
 
 ### How to place a Studio table in a quick view
 

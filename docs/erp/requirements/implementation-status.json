@@ -1032,6 +1032,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR04_ACCEPTANCE.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-001",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR02_ACCEPTANCE.md"
@@ -1043,9 +1044,10 @@
         "Gap or follow-up — Decide default purchase-cost precedence and currency/unit instead of duplicating supplier source price.",
         "Audit dependencies — BEZ-005, PRE-023",
         "PR02 local acceptance — Purchasing resolves the explicitly preferred eligible native quote separately from the cheapest comparable quote. A manually confirmed calculation cost retains its unit, currency, actor, reason and revision independently of the catalog price.",
-        "PR04 projects the current preferred and cheapest native Purchasing sources at the selected context through the article workspace."
+        "PR04 projects the current preferred and cheapest native Purchasing sources at the selected context through the article workspace.",
+        "PR06 — The authorized Article table projects the effective preferred purchase price from the native source."
       ],
-      "lastReviewedAt": "2026-12-19T07:33:38Z"
+      "lastReviewedAt": "2026-12-19T09:56:34Z"
     },
     {
       "requirementId": "PRE-002",
@@ -1056,6 +1058,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR04_ACCEPTANCE.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-002",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR02_ACCEPTANCE.md"
@@ -1067,9 +1070,10 @@
         "Gap or follow-up — Derive latest accepted cost from governed receipt/price history plus ordering timestamp and unit normalization.",
         "Audit dependencies — BEZ-017, LIE-045",
         "PR02 local acceptance — The latest accepted purchase cost is derived from the retained receipt cohort and the frozen purchase line price. Returns and posted replacements reconcile that cohort without rewriting the purchase. Missing compatible evidence is explicit.",
-        "PR04 uses the PR02 accepted receipt basis in article calculations and preserves its Purchasing provenance."
+        "PR04 uses the PR02 accepted receipt basis in article calculations and preserves its Purchasing provenance.",
+        "PR06 — The authorized Article table projects the last accepted purchase cost. Missing eligible receipts remain unavailable."
       ],
-      "lastReviewedAt": "2026-12-19T07:33:38Z"
+      "lastReviewedAt": "2026-12-19T09:56:34Z"
     },
     {
       "requirementId": "PRE-003",
@@ -1080,6 +1084,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR04_ACCEPTANCE.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-003",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR02_ACCEPTANCE.md"
@@ -1091,9 +1096,10 @@
         "Gap or follow-up — Agree valuation policy, reconcile historical costs/returns and define auditable aggregate or projection.",
         "Audit dependencies — PRE-002, LIE-045",
         "PR02 local acceptance — The calculation service uses a trailing 365-day receipt-weighted average of retained base quantities in one currency. No sale issues, book valuation or invented opening costs enter the calculation.",
-        "PR04 offers the PR02 weighted retained-receipt basis as an explicit costing option. Finance inventory valuation retains its own authority."
+        "PR04 offers the PR02 weighted retained-receipt basis as an explicit costing option. Finance inventory valuation retains its own authority.",
+        "PR06 — The authorized Article table reads the native weighted historical cost projection."
       ],
-      "lastReviewedAt": "2026-12-19T07:33:38Z"
+      "lastReviewedAt": "2026-12-19T09:56:34Z"
     },
     {
       "requirementId": "PRE-004",
@@ -1104,6 +1110,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR04_ACCEPTANCE.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-004"
       ],
@@ -1111,9 +1118,10 @@
       "relatedPullRequests": [],
       "notes": [
         "Audit dependencies — KUN-030, PRE-023",
-        "PR04 calculates article net and gross via the Sales quote. Gross uses an explicit authorized preview tax rate and remains unavailable without it."
+        "PR04 calculates article net and gross via the Sales quote. Gross uses an explicit authorized preview tax rate and remains unavailable without it.",
+        "PR06 — Studio and Quick read the native price service. Table gross uses an authorized explicit tax basis, and missing tax leaves gross unknown."
       ],
-      "lastReviewedAt": "2026-12-19T07:33:38Z"
+      "lastReviewedAt": "2026-12-19T09:56:34Z"
     },
     {
       "requirementId": "PRE-005",
@@ -1124,6 +1132,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR04_ACCEPTANCE.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-005"
       ],
@@ -1131,9 +1140,10 @@
       "relatedPullRequests": [],
       "notes": [
         "Audit dependencies — PRE-004, PRE-009",
-        "PR04 shows the native reference retail value with its own currency and revision and applies explicit variant inheritance where configured."
+        "PR04 shows the native reference retail value with its own currency and revision and applies explicit variant inheritance where configured.",
+        "PR06 — The authorized Article table and full pricing layout expose the native retail reference."
       ],
-      "lastReviewedAt": "2026-12-19T07:33:38Z"
+      "lastReviewedAt": "2026-12-19T09:56:34Z"
     },
     {
       "requirementId": "PRE-006",
@@ -1144,6 +1154,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR04_ACCEPTANCE.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-006"
       ],
@@ -1151,9 +1162,10 @@
       "relatedPullRequests": [],
       "notes": [
         "Audit dependencies — PRE-004, PRE-023",
-        "PR04 uses the native price floor in calculation previews and at reviewed pricing breakpoints. Native authorized document override and historical prices retain their own contract."
+        "PR04 uses the native price floor in calculation previews and at reviewed pricing breakpoints. Native authorized document override and historical prices retain their own contract.",
+        "PR06 — The authorized Article table displays the native applicable price floor. Native approval still governs prices below the floor."
       ],
-      "lastReviewedAt": "2026-12-19T07:33:38Z"
+      "lastReviewedAt": "2026-12-19T09:56:34Z"
     },
     {
       "requirementId": "PRE-007",
@@ -1164,6 +1176,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR05_ACCEPTANCE.md",
         "apps/api/tests/sales-cost-proposals.integration.test.ts",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR04_ACCEPTANCE.md",
@@ -1174,9 +1187,10 @@
       "notes": [
         "Audit dependencies — PRE-001, PRE-003, PRE-021",
         "PR04 applies exact markup and target margin calculations at a normalized native currency and unit, with explicit rounding only in a proposed revision.",
-        "PR05 applies the existing calculation strategy in scoped Sales price proposals and shows the configured reference quantity, rounding and difference from the live price."
+        "PR05 applies the existing calculation strategy in scoped Sales price proposals and shows the configured reference quantity, rounding and difference from the live price.",
+        "PR06 — Studio exposes the existing authorized calculation, including the native markup strategy and exact reviewed publication."
       ],
-      "lastReviewedAt": "2026-12-19T08:40:44Z"
+      "lastReviewedAt": "2026-12-19T09:56:34Z"
     },
     {
       "requirementId": "PRE-008",
@@ -1187,6 +1201,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR05_ACCEPTANCE.md",
         "apps/api/tests/sales-price-books.integration.test.ts",
         "apps/api/tests/sales-cost-proposals.integration.test.ts",
@@ -1198,9 +1213,10 @@
       "notes": [
         "Audit dependencies — PRE-003, PRE-004",
         "PR04 shows gross profit and margin using a selected native cost basis. Contribution requires explicit variable cost input. The reviewed fixed-price publication can apply a versioned margin warning or block.",
-        "PR05 carries the native margin outcome into price-change review and requires acknowledgment where the configured policy allows a warning."
+        "PR05 carries the native margin outcome into price-change review and requires acknowledgment where the configured policy allows a warning.",
+        "PR06 — The authorized table exposes native calculation cost, gross profit and margin; contribution requires the applicable variable cost evidence."
       ],
-      "lastReviewedAt": "2026-12-19T08:40:44Z"
+      "lastReviewedAt": "2026-12-19T09:56:34Z"
     },
     {
       "requirementId": "PRE-009",
@@ -1211,6 +1227,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR05_ACCEPTANCE.md",
         "apps/api/tests/sales-price-books.integration.test.ts",
         "apps/web/tests/pr05-sales-pricing.spec.ts",
@@ -1224,9 +1241,10 @@
         "Native Sales lists and price-rule revisions support fixed prices. PR01 supports list formulas as versioned drafts with server-side preview.",
         "Audit dependencies — PRE-023",
         "PR03 activates exact list derivations in the native Sales resolver. A fixed price on the target article takes priority and reference revisions follow the requested date.",
-        "PR05 adds filtered Sales list and rule selection, bounded CSV interchange and governed bulk publication using the native price revisions."
+        "PR05 adds filtered Sales list and rule selection, bounded CSV interchange and governed bulk publication using the native price revisions.",
+        "PR06 — Studio and the article table use native list revisions. The dedicated MCP and v1 delivery scopes expose bounded authorized list data."
       ],
-      "lastReviewedAt": "2026-12-19T08:40:44Z"
+      "lastReviewedAt": "2026-12-19T09:56:34Z"
     },
     {
       "requirementId": "PRE-010",
@@ -1237,6 +1255,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR03_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR01_ACCEPTANCE.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-010"
@@ -1246,9 +1265,10 @@
       "notes": [
         "Native Sales group rules and list assignments are scoped to the CRM group. Discount-group membership and matrix drafts use distinct identities.",
         "Audit dependencies — KUN-032, PRE-009, PRE-011",
-        "PR03 preserves the native group precedence and applies published discount memberships as separate scoped configuration."
+        "PR03 preserves the native group precedence and applies published discount memberships as separate scoped configuration.",
+        "PR06 — Native assigned group prices remain in the scoped Sales test and Studio pricing coverage."
       ],
-      "lastReviewedAt": "2026-12-18T17:01:09Z"
+      "lastReviewedAt": "2026-12-19T09:56:34Z"
     },
     {
       "requirementId": "PRE-011",
@@ -1259,6 +1279,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR03_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR01_ACCEPTANCE.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-011"
@@ -1268,9 +1289,10 @@
       "notes": [
         "Native customer-specific price rules retain their precedence and authoring flow.",
         "Audit dependencies — KUN-035, PRE-009",
-        "PR03 preserves customer price precedence and transactionally revalidates the price for offers and order drafts."
+        "PR03 preserves customer price precedence and transactionally revalidates the price for offers and order drafts.",
+        "PR06 — Native customer-specific prices remain behind the Sales conditions capability."
       ],
-      "lastReviewedAt": "2026-12-18T17:01:09Z"
+      "lastReviewedAt": "2026-12-19T09:56:34Z"
     },
     {
       "requirementId": "PRE-012",
@@ -1281,6 +1303,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR03_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR01_ACCEPTANCE.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-012"
@@ -1290,9 +1313,10 @@
       "notes": [
         "Native price tiers keep inclusive quantity thresholds and exact unit arithmetic. List draft preview reuses the same tier selection.",
         "Audit dependencies — PRE-009, PRE-013",
-        "PR03 verifies inclusive tiers across referenced list revisions and keeps the selected tier in protected pricing evidence."
+        "PR03 verifies inclusive tiers across referenced list revisions and keeps the selected tier in protected pricing evidence.",
+        "PR06 — Full Studio layouts link to the native tier editor. Quick pricing routes complex rules to the full view."
       ],
-      "lastReviewedAt": "2026-12-18T17:01:09Z"
+      "lastReviewedAt": "2026-12-19T09:56:34Z"
     },
     {
       "requirementId": "PRE-013",
@@ -1303,6 +1327,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR03_ACCEPTANCE.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-013"
       ],
@@ -1310,9 +1335,10 @@
       "relatedPullRequests": [],
       "notes": [
         "Audit dependencies — PRE-012, PRE-023",
-        "PR03 applies native quantities, one effective condition per layer and an explicitly authorized stacking option with exact multiplication. The shared draft review displays the payable value."
+        "PR03 applies native quantities, one effective condition per layer and an explicitly authorized stacking option with exact multiplication. The shared draft review displays the payable value.",
+        "PR06 — The existing native quantity discount resolver and document contract retain their tests."
       ],
-      "lastReviewedAt": "2026-12-18T17:01:09Z"
+      "lastReviewedAt": "2026-12-19T09:56:34Z"
     },
     {
       "requirementId": "PRE-014",
@@ -1323,6 +1349,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR05_ACCEPTANCE.md",
         "apps/api/tests/sales-price-books.integration.test.ts",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR03_ACCEPTANCE.md",
@@ -1335,9 +1362,10 @@
         "Native campaigns and price revisions retain their dated scope. PR01 validates inclusive formula and matrix periods while preserving document snapshots.",
         "Audit dependencies — PRE-009, PRE-023",
         "PR03 checks the dates of fixed, tiered, derived and campaign prices while recorded commercial values stay frozen.",
-        "PR05 prepares validity changes as native dated price revisions. Review and optimistic versions apply before publication."
+        "PR05 prepares validity changes as native dated price revisions. Review and optimistic versions apply before publication.",
+        "PR06 — Native dated promotional pricing remains the responsibility of the full Sales editor."
       ],
-      "lastReviewedAt": "2026-12-19T08:40:44Z"
+      "lastReviewedAt": "2026-12-19T09:56:34Z"
     },
     {
       "requirementId": "PRE-015",
@@ -1348,6 +1376,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR03_ACCEPTANCE.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-015"
       ],
@@ -1355,9 +1384,10 @@
       "relatedPullRequests": [],
       "notes": [
         "Audit dependencies — KUN-066, PRE-023",
-        "PR03 verifies scoped Commerce channel references and neutral fallback. Channel administration and storefront operation depend on a registered Commerce authority."
+        "PR03 verifies scoped Commerce channel references and neutral fallback. Channel administration and storefront operation depend on a registered Commerce authority.",
+        "PR06 — The v1 delivery contract verifies an explicitly scoped channel fixture and standalone list access. Actual channel management still requires Commerce."
       ],
-      "lastReviewedAt": "2026-12-18T17:01:09Z"
+      "lastReviewedAt": "2026-12-19T09:56:34Z"
     },
     {
       "requirementId": "PRE-016",
@@ -1368,6 +1398,7 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR03_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR01_ACCEPTANCE.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-016"
@@ -1377,9 +1408,10 @@
       "notes": [
         "Native price lists use a supported currency. PR01 verifies same-currency derivation and explicit currency mismatch. End-to-end foreign currency coverage beyond the tested paths remains partial.",
         "Audit dependencies — LIE-017, PRE-009, PRE-023",
-        "PR03 verifies a same-currency CHF reference chain and a scoped GBP quote. The existing limit on currency conversion and cross-module coverage remains."
+        "PR03 verifies a same-currency CHF reference chain and a scoped GBP quote. The existing limit on currency conversion and cross-module coverage remains.",
+        "PR06 — The delivered table and Commerce quote carry explicit currency with no implicit conversion."
       ],
-      "lastReviewedAt": "2026-12-18T17:01:09Z"
+      "lastReviewedAt": "2026-12-19T09:56:34Z"
     },
     {
       "requirementId": "PRE-017",
@@ -1390,6 +1422,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR05_ACCEPTANCE.md",
         "apps/api/tests/sales-price-books.integration.test.ts",
         "apps/api/tests/purchasing-price-lists.integration.test.ts",
@@ -1407,9 +1440,10 @@
         "PR02 local acceptance — Purchasing adds date-aware source price history with native edition provenance, the recorded publication actor and optional reason. Direct publication can replay its scoped request without adding a revision.",
         "PR03 records every publication version, actor, reason and exact set of native draft revision pointers and preserves prior releases for audit.",
         "PR04 shows article price revision history and Purchasing source history under their separate permissions and keeps date-effective status and actor provenance.",
-        "PR05 separates the retained native price history from approved batch receipts and their actor, reason and progress. Completed rows retain their native revision references."
+        "PR05 separates the retained native price history from approved batch receipts and their actor, reason and progress. Completed rows retain their native revision references.",
+        "PR06 — Studio and MCP expose scoped history. A reviewed offer and a supplier issue retain their native effective prices after publication of later revisions."
       ],
-      "lastReviewedAt": "2026-12-19T08:40:44Z"
+      "lastReviewedAt": "2026-12-19T09:56:34Z"
     },
     {
       "requirementId": "PRE-018",
@@ -1420,6 +1454,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR04_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR03_ACCEPTANCE.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-018"
@@ -1429,9 +1464,10 @@
       "notes": [
         "Audit dependencies — PRE-004, BEZ-010",
         "PR03 projects the net amount per valid physical base unit from the native sales unit conversion and displays it in the document price review.",
-        "PR04 displays the native quote's physical base unit or a valid normalized net value in the article overview and calculation."
+        "PR04 displays the native quote's physical base unit or a valid normalized net value in the article overview and calculation.",
+        "PR06 — The existing native Sales preview continues to calculate a price per unit where a lawful unit conversion exists."
       ],
-      "lastReviewedAt": "2026-12-19T07:33:38Z"
+      "lastReviewedAt": "2026-12-19T09:56:34Z"
     },
     {
       "requirementId": "PRE-019",
@@ -1482,6 +1518,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR05_ACCEPTANCE.md",
         "apps/api/tests/sales-cost-proposals.integration.test.ts",
         "apps/web/tests/pr05-cost-proposals.spec.ts",
@@ -1493,9 +1530,10 @@
       "notes": [
         "Audit dependencies — PRE-003, PRE-007, PRE-023",
         "PR04 calculates editable price proposals with target margin, markup and round-to-ending. An exact reviewed target and its terms are revalidated before the native price revision is published.",
-        "PR05 central Sales proposals preserve the selected target margin or markup, rounding and native cost evidence before any review or publication."
+        "PR05 central Sales proposals preserve the selected target margin or markup, rounding and native cost evidence before any review or publication.",
+        "PR06 — The registered Calculation widget uses the native article quotation, cost and margin services."
       ],
-      "lastReviewedAt": "2026-12-19T08:40:44Z"
+      "lastReviewedAt": "2026-12-19T09:56:34Z"
     },
     {
       "requirementId": "PRE-022",
@@ -1506,6 +1544,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR05_ACCEPTANCE.md",
         "apps/api/tests/sales-cost-proposals.integration.test.ts",
         "apps/web/tests/pr05-cost-proposals.spec.ts",
@@ -1517,9 +1556,10 @@
         "Observed — No event joins effective supplier purchase change to item price policy; existing snapshots are deliberately immutable.",
         "Gap or follow-up — Add governed new price proposal/review with audit/idempotency and preserve prior orders and invoices.",
         "Audit dependencies — BEZ-017, LIE-042, PRE-021",
-        "PR05 tracks configured Sales targets against their effective authorized Purchasing cost. The local scheduler and browser tests record one 62.50 proposal for EK 40.00 → 50.00 at 20% target margin while the live VK stays 55.00. This verification covers local proposal generation and access controls."
+        "PR05 tracks configured Sales targets against their effective authorized Purchasing cost. The local scheduler and browser tests record one 62.50 proposal for EK 40.00 → 50.00 at 20% target margin while the live VK stays 55.00. This verification covers local proposal generation and access controls.",
+        "PR06 — The PR05 source-change proposal is included in the PR06 regression coverage and remains separate from an operative VK revision."
       ],
-      "lastReviewedAt": "2026-12-19T08:40:44Z"
+      "lastReviewedAt": "2026-12-19T09:56:34Z"
     },
     {
       "requirementId": "PRE-023",
@@ -1530,6 +1570,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR03_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR01_ACCEPTANCE.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-023"
@@ -1538,9 +1579,10 @@
       "relatedPullRequests": [],
       "notes": [
         "Audit dependencies — PRE-009, PRE-012, PRE-014, PRE-016, KUN-030",
-        "PR03 verifies a single authorized Sales resolver for quotes, offers and order drafts with versioned derivation and matrix evidence, transaction-time review and preserved invoice values."
+        "PR03 verifies a single authorized Sales resolver for quotes, offers and order drafts with versioned derivation and matrix evidence, transaction-time review and preserved invoice values.",
+        "PR06 — Article, Quick, agent and Commerce pricing reuse the Sales resolver. The revised offer, issued purchase and current quote tests verify the document boundary."
       ],
-      "lastReviewedAt": "2026-12-18T17:01:09Z"
+      "lastReviewedAt": "2026-12-19T09:56:34Z"
     },
     {
       "requirementId": "BEZ-001",
@@ -12714,6 +12756,7 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/plans/ORBIT_STUDIO_05.md",
         "apps/web/tests/orbit-studio-quick.spec.ts",
         "packages/studio/src/inventory-full.test.ts",
@@ -12732,9 +12775,10 @@
         "AP Studio 02 — Adds validated layout types, scoped publication and schema evolution for the Inventory article and CRM contact pilots.",
         "AP Studio 01 — Versioned detail layouts cover eight registered Inventory fields in the full article master-data area. This is a local, default-off reference.",
         "Further coverage — Extend the layout and permission contracts to user-defined fields and other supported ERP views.",
-        "Audit dependencies — CF-001, CF-016, CF-019, UX-006"
+        "Audit dependencies — CF-001, CF-016, CF-019, UX-006",
+        "PR06 — The Inventory pricing form and table use the existing Studio registration, role visibility and profile contracts."
       ],
-      "lastReviewedAt": "2026-12-09T18:24:00Z"
+      "lastReviewedAt": "2026-12-19T09:56:34Z"
     },
     {
       "requirementId": "CF-019",
@@ -12990,6 +13034,7 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/erp/requirements/navigation-dashboard-favorites.md#single-erp-sidebar-2026-12-18",
         "docs/plans/ORBIT_STUDIO_05.md",
         "apps/web/tests/orbit-studio-quick.spec.ts",
@@ -13013,9 +13058,10 @@
         "Audit dependencies — UX-004, UX-005, CF-018",
         "AP08-UX.17 verifies optional collapsed context on standard full Order and Offer editors and working published Studio section navigation.",
         "AP08-UX.18 verifies the single compact heading and the restored scroll and focus when closing conditions in standard full Sales drafts. Quick and published Studio navigation remain available.",
-        "AP08-UX.19 verifies the draft reference in full and Quick, Work-Tabs and published Studio layouts. Technical details remain available through the native actions."
+        "AP08-UX.19 verifies the draft reference in full and Quick, Work-Tabs and published Studio layouts. Technical details remain available through the native actions.",
+        "PR06 — The Inventory full and Quick price surfaces share native Sales revisions and the record transition contract."
       ],
-      "lastReviewedAt": "2026-12-18T13:12:26+01:00"
+      "lastReviewedAt": "2026-12-19T09:56:34Z"
     },
     {
       "requirementId": "UX-007",
@@ -13217,6 +13263,7 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR05_ACCEPTANCE.md",
         "apps/web/tests/pr05-sales-pricing.spec.ts",
         "apps/api/tests/sales-cost-proposals.integration.test.ts",
@@ -13239,9 +13286,10 @@
         "Gap or follow-up — Define field policies as part of the server owner contract and validate listing, patches, exports and browser redaction.",
         "Audit dependencies — ARC-005, CF-019",
         "AP08-UX.18 keeps native versioned saves, stale-draft recovery and layout-profile transition guards in the compact Sales editors.",
-        "PR05 checks separate pricing prepare, approval and publish actions, tenant-scoped data and restricted cost proposals. The ERP-wide permissions requirement remains partial."
+        "PR05 checks separate pricing prepare, approval and publish actions, tenant-scoped data and restricted cost proposals. The ERP-wide permissions requirement remains partial.",
+        "PR06 — PR06 verifies pricing rights in Studio, API and OAuth tools. Scope, module and license protection apply before restricted data is loaded."
       ],
-      "lastReviewedAt": "2026-12-19T08:40:44Z"
+      "lastReviewedAt": "2026-12-19T09:56:34Z"
     },
     {
       "requirementId": "UX-016",
@@ -14052,15 +14100,19 @@
       "requirementId": "SAL-021",
       "status": {
         "database": "not_reviewed",
-        "backend": "not_reviewed",
+        "backend": "verified",
         "frontend": "not_reviewed",
-        "tests": "not_reviewed"
+        "tests": "verified"
       },
-      "evidence": [],
+      "evidence": [
+        "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md"
+      ],
       "relatedIssues": [],
       "relatedPullRequests": [],
-      "notes": [],
-      "lastReviewedAt": null
+      "notes": [
+        "PR06 — The existing Sales MCP proposals and reads remain compatible. Optional pricing tools use separate OAuth consent, bounded results and one native owner-approved pricing action."
+      ],
+      "lastReviewedAt": "2026-12-19T09:56:34Z"
     },
     {
       "requirementId": "SAL-022",

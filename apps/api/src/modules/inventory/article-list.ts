@@ -20,6 +20,7 @@ import {
   requireContentLanguage,
 } from "./localized-content.ts";
 
+import { readArticlePagePrices } from "./article-table-pricing.ts";
 import { articleMediaSummaryJoin } from "./media-list.ts";
 
 const sortFields = {
@@ -558,7 +559,7 @@ export async function listArticles(
   `);
   const { items, ...summary } = result!;
   const ids = items.map(({ id }) => id);
-  const [master, pageQualities, contentSummaries, mediaSummaries] =
+  const [master, pageQualities, contentSummaries, mediaSummaries, prices] =
     await Promise.all([
       ids.length ? masterListSummaries(tx, scope, ids) : new Map(),
       query.includeQuality === "true" && !calculateBeforePaging
@@ -583,6 +584,7 @@ export async function listArticles(
             AND article.id IN (${Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`))})
         `
         : [],
+      readArticlePagePrices(tx, scope, items, query, today),
     ]);
   const mediaByArticle = new Map(
     mediaSummaries.map(({ id, ...media }) => [id, media]),
@@ -592,10 +594,12 @@ export async function listArticles(
   );
   return {
     ...summary,
+    ...(prices && { pricing: prices.pricing }),
     page,
     pageSize,
     items: items.map((item) => ({
       ...item,
+      ...(prices && { prices: prices.rows.get(item.id)! }),
       master: master.get(item.id)!,
       contentSummary: byArticle.get(item.id)!,
       mediaSummary: mediaByArticle.get(item.id)!,

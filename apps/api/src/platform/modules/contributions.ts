@@ -1,3 +1,4 @@
+import type { ArticleTablePurchasePrices, ArticleTableSalesPrices } from "./article-table-pricing.ts";
 import type { AnalyticsHistorySource } from "../analytics/history-source.ts";
 import type { WebsiteAnalyticsProvider } from "../analytics/providers.ts";
 import { registerBusinessPartnerExtensions, type BusinessPartnerExtension } from "./business-partner-extension.ts";
@@ -112,6 +113,9 @@ export type RepresentativeNativeSource =
     };
 
 export type ModuleContributions = {
+  /** Owners project only the permitted amounts for an existing Inventory page. */
+  articleTableSalesPrices?: ArticleTableSalesPrices;
+  articleTablePurchasePrices?: ArticleTablePurchasePrices;
   /** Work owns current commercial acceptance and its visibility. */
   workMilestoneBilling?: {
     read(
@@ -1224,6 +1228,14 @@ export function moduleEntitlementRequiredCode(id: string) {
   return registered?.byModule.get(id)?.entitlementRequiredCode ?? "MODULE_ENTITLEMENT_REQUIRED";
 }
 /** The validated registry the contributions were registered for. */
+export function articleTablePriceContributions() {
+  const { byModule } = current();
+  return {
+    salesPrices: byModule.get("sales")?.articleTableSalesPrices,
+    purchasePrices: byModule.get("purchasing")?.articleTablePurchasePrices,
+  };
+}
+
 export function registeredRegistry(): ValidatedRegistry {
   return current().registry;
 }

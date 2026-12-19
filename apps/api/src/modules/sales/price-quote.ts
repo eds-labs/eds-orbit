@@ -7,11 +7,15 @@ import {
   salesPriceDay,
 } from "../../../../../packages/schemas/src/sales-pricing.ts";
 import { salesVariantDecisionEvidence } from "../../../../../packages/schemas/src/sales-variant-pricing.ts";
+import {
+  COMMERCE_PRICING_READ, requireApiScope, type ApiPrincipal,
+} from "../../platform/api-keys/keys.ts";
 import { actorScope } from "../../platform/tenancy/member-scope.ts";
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
 import { authorize } from "../../platform/tenancy/permissions.ts";
 import { DomainError, hash } from "../../shared.ts";
 import {
+  commercePricingArticles,
   salesPricingArticles,
   salesPricingStockArticles,
   type PricingArticle,
@@ -24,6 +28,7 @@ import { loadVariantPricePolicies } from "./variant-price-policy.ts";
 import {
   hasPricingPolicy,
   loadPricingCandidateBatch,
+  listAt,
 } from "./pricing-store.ts";
 import {
   resolvePrice,
@@ -94,18 +99,58 @@ export async function quoteSalePrices(
   tx: DbTx,
   s: Scope,
   raw: readonly SalePriceInput[],
+  options?: { checkUnavailablePolicy?: boolean },
 ): Promise<SalePriceQuote[]> {
   if (!raw.length) return [];
   if (raw.length > 50) throw new DomainError("PRICING_BATCH_TOO_LARGE", 422);
   await access(tx, s);
+  return resolveQuoteBatch(tx, s, raw, options?.checkUnavailablePolicy !== false);
+}
+
+export const commercePriceQuoteInput = priceQuoteFields.pick({
+  articleId: true, channelId: true, currency: true, on: true, quantity: true, unit: true,
+}).safeExtend({ articleId: uuid, listId: uuid.optional() });
+
+/** Anonymous retail context bound to the owner-granted API key and authorized channel. */
+export async function quoteCommercePrice(
+  tx: DbTx,
+  principal: ApiPrincipal,
+  raw: z.input<typeof commercePriceQuoteInput>,
+) {
+  requireApiScope(principal, COMMERCE_PRICING_READ);
+  await requireModule(tx, principal.scope);
+  const input = commercePriceQuoteInput.parse(raw);
+  const { salesPriceListIds, salesChannelIds } = principal.resourceFilter;
+  if (input.channelId
+    ? !salesChannelIds?.includes(input.channelId)
+    : salesChannelIds !== undefined)
+    throw new DomainError("SALES_PRICE_CHANNEL_UNAVAILABLE", 404);
+  if (input.listId && !salesPriceListIds?.includes(input.listId)) {
+    const list = await listAt(tx, principal.scope, input.listId, input.on);
+    if (!list?.standard || list.currency !== input.currency)
+      throw new DomainError("SALES_PRICE_LIST_NOT_AVAILABLE", 404);
+  }
+  const [quote] = await resolveQuoteBatch(tx, principal.scope, [input], false, principal);
+  return quote!;
+}
+
+async function resolveQuoteBatch(
+  tx: DbTx,
+  s: Scope,
+  raw: readonly SalePriceInput[],
+  checkUnavailablePolicy: boolean,
+  principal?: ApiPrincipal,
+): Promise<SalePriceQuote[]> {
   const inputs = raw.map((entry) => internalInput.parse(entry));
   await assertSalesPriceChannels(tx, s, [...new Set(inputs.flatMap(({ channelId }) => channelId ? [channelId] : []))]);
-  const published = await loadPublishedPricing(tx, s);
+  const published = await loadPublishedPricing(tx, s, inputs.every(({ partnerId }) => !partnerId) ? "derivation" : undefined);
   const formulas = published.flatMap(({ value }) => value.kind === "derivation" ? [value] : []);
   let articles: (PricingArticle | null)[];
   let stockArticles = new Map<string, string>();
   try {
-    articles = await salesPricingArticles(tx, s, inputs);
+    articles = principal
+      ? await commercePricingArticles(tx, principal, inputs.map(({ articleId }) => articleId!))
+      : await salesPricingArticles(tx, s, inputs);
     const unavailableItemIds = inputs.flatMap(({ itemId }, index) =>
       itemId && !articles[index] ? [itemId] : [],
     );
@@ -116,7 +161,7 @@ export async function quoteSalePrices(
         unavailableItemIds,
       );
   } catch (error) {
-    if (!(error instanceof DomainError) || ![403, 404].includes(error.status))
+    if (principal || !(error instanceof DomainError) || ![403, 404].includes(error.status))
       throw error;
     articles = inputs.map(() => null);
   }
@@ -153,7 +198,7 @@ export async function quoteSalePrices(
         const id = input.itemId
           ? (stockArticles.get(input.itemId) ?? input.articleId)
           : input.articleId;
-        const key = id && `${id}:${input.currency}:${input.channelId ?? ""}`;
+        const key = checkUnavailablePolicy && id && `${id}:${input.currency}:${input.channelId ?? ""}`;
         let lookup = key ? policies.get(key) : undefined;
         if (key && id && !lookup) {
           lookup = hasPricingPolicy(tx, s, id, input.currency, input.channelId);
