@@ -240,7 +240,7 @@ test("filters and freezes a central Sales selection before approving and publish
   expect(rejected.errors).toContainEqual({ row: 4, code: "PRICE_CSV_COLUMNS" });
   await expect(
     page
-      .getByText(/PRICE_CSV_COLUMNS|Invalid columns|Unexpected column count/i)
+      .getByText("The columns do not match the template.", { exact: false })
       .first(),
   ).toBeVisible();
 
