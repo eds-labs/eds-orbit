@@ -1,5 +1,17 @@
 # Requirements traceability
 
+## ERP PR04 Article pricing and calculation (local)
+
+| Requirement | Implementation and evidence |
+| --- | --- |
+| PRE-001–004, PRE-017–018 | The article workspace combines native scoped price and cost projections, VAT context, dated revision history and base-unit amounts. |
+| PRE-005–006, MER-015 | Retail reference values, floors and list prices use the native pricing rules and explicit child inheritance, own value or exclusion. |
+| PRE-007–008, PRE-021 | The calculation separates net gross profit, margin, markup and contribution. A proposal with a reviewed native target and price terms can be published by an authorized user. |
+| REL-005 | A set quotes each component from the selected Purchasing basis, using the effective native BOM. Missing components leave total cost unavailable. |
+
+The [PR04 acceptance record](erp/Orbit_ERP_Preismanagement/PR/PR04_ACCEPTANCE.md)
+links the pricing and permissions contracts to the database and browser checks.
+
 ## ERP PR03 Central Sales price resolution (local)
 
 | Requirement | Implementation and evidence |

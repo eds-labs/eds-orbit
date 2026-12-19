@@ -33,6 +33,16 @@ retains scoped favorites and authorized routes, and native record contexts
 remain available within their views. See the [implementation and browser
 scenario](erp/requirements/navigation-dashboard-favorites.md#single-erp-sidebar-2026-12-18).
 
+## ERP PR04 Article pricing and calculation (local)
+
+The article workspace reads and edits native Sales prices, Purchasing sources and
+their revision histories. Scoped calculation combines the selected purchase cost,
+effective sale price and published set composition. Reviewed proposals bind the
+native target revision and check its applicable price terms before publication.
+Explicit variant policies select inherited, own or excluded Sales values.
+[PR04 acceptance](erp/Orbit_ERP_Preismanagement/PR/PR04_ACCEPTANCE.md) records
+the commercial rules, access boundaries and local verification.
+
 ## ERP PR03 Central Sales price resolution (local)
 
 Native Sales quotes, offers and order drafts share the authoritative price
