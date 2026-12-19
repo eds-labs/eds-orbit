@@ -33,6 +33,7 @@ Object.assign(process.env, {
   FILES_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
   WEBMAIL_ORIGIN: "http://webmail.example.invalid",
   WEBMAIL_BRIDGE_SECRET: randomBytes(32).toString("hex"),
+  ...(process.env.E2E_ERP_FAVORITES === "1" ? { ORBIT_HOME_WIDGETS: "true" } : {}),
 });
 const modules = moduleCatalog.filter(
   (module) => module.status === "implemented",
@@ -173,6 +174,23 @@ writeFileSync(
   JSON.stringify({ ...owner, workspaceId, projectId }),
   { mode: 0o600 },
 );
+if (process.env.E2E_ERP_FAVORITES === "1") {
+  const { defaultEntitlements, setEntitlementsResolver } =
+    await import("../apps/api/src/platform/entitlements/entitlements.ts");
+  const baseline = defaultEntitlements();
+  const licensed = defaultEntitlements(true);
+  const { modulesAllowed, license } = licensed;
+  if (!modulesAllowed || !license) throw new Error("Missing test entitlements");
+  const primary = {
+    ...licensed,
+    modulesAllowed: new Set([...modulesAllowed, "representatives"]),
+    license: {
+      ...license,
+      modules: { ...license.modules, representatives: "active" as const },
+    },
+  };
+  setEntitlementsResolver((id) => (id === workspaceId ? primary : baseline));
+}
 await app.listen({ host: "127.0.0.1", port: 4321 });
 console.log(
   "Synthetic business sidebar API ready on 4321; external writes disabled; no worker.",

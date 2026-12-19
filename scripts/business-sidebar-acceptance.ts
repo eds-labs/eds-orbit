@@ -336,6 +336,9 @@ try {
       "--grep",
       "pickers|legacy paths|home prompt|business areas|mobile bar|support group|the user menu|a local module",
     ]);
+    if (process.env.E2E_ERP_FAVORITES === "1") {
+      await run([spec("erp-favorites"), spec("pr07-6-erp-navigation")]);
+    }
   }
 } catch (error) {
   console.error(

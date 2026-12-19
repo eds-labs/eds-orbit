@@ -1,3 +1,11 @@
+
+## ERP PR07.6 workflow navigation (local)
+
+ERP moves articles, suppliers and customers into their own functional areas.
+Administration contains configuration destinations and the CRM directory stays
+reachable under Customers. Existing favorites and deep links keep their stable
+targets. See the [available destinations, exclusions and verification](erp/requirements/navigation-dashboard-favorites.md#pr076-workflow-navigation).
+
 ## Studio layout title localization (local)
 
 Studio renders known standard navigation, group and tab titles in the current

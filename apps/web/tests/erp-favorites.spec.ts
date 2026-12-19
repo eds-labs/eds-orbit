@@ -82,19 +82,19 @@ test("shares favorites in the tree, ERP dashboard and selected project widget", 
   expect(reset.ok()).toBe(true);
   await page.goto(erp);
   await expect(quick.getByText(/Use the star beside/)).toBeVisible();
-  await openDisclosure(tree(page), "Administration");
+  await openDisclosure(tree(page), "Articles & categories");
   await tree(page)
-    .getByRole("button", { name: "Add Articles to favorites", exact: true })
+    .getByRole("button", { name: "Add Article management to favorites", exact: true })
     .press("Enter");
   await expect(
-    quickList.getByRole("link", { name: "Articles", exact: true }),
+    quickList.getByRole("link", { name: "Article management", exact: true }),
   ).toHaveAttribute("href", articles);
   await openDisclosure(tree(page), "Favorites");
   await expect(
-    treeList.getByRole("link", { name: "Articles", exact: true }),
+    treeList.getByRole("link", { name: "Article management", exact: true }),
   ).toHaveAttribute("href", articles);
 
-  await quickList.getByRole("link", { name: "Articles", exact: true }).click();
+  await quickList.getByRole("link", { name: "Article management", exact: true }).click();
   await expect(page).toHaveURL(articles);
   const pageHead = page
     .locator(".page-head")
@@ -102,7 +102,7 @@ test("shares favorites in the tree, ERP dashboard and selected project widget", 
     .first();
   await expect(
     pageHead.getByRole("button", {
-      name: "Remove Articles from favorites",
+      name: "Remove Article management from favorites",
       exact: true,
     }),
   ).toHaveAttribute("aria-pressed", "true");
@@ -114,7 +114,7 @@ test("shares favorites in the tree, ERP dashboard and selected project widget", 
   await search.fill("an extra local favorite filter");
   await search.press("Enter");
   await expect(page).toHaveURL(articles);
-  await treeList.getByRole("link", { name: "Articles", exact: true }).click();
+  await treeList.getByRole("link", { name: "Article management", exact: true }).click();
   await expect(search).toHaveValue("");
 
   await pageHead
@@ -130,7 +130,7 @@ test("shares favorites in the tree, ERP dashboard and selected project widget", 
   await page.getByRole("tab", { name: "Master data", exact: true }).click();
   const draft = page.getByRole("textbox", { name: "Name", exact: true });
   await draft.fill("Retained unsaved favorite navigation edit");
-  await treeList.getByRole("link", { name: "Articles", exact: true }).click();
+  await treeList.getByRole("link", { name: "Article management", exact: true }).click();
   const confirm = page.getByRole("dialog", {
     name: "Unsaved changes",
     exact: true,
@@ -140,7 +140,7 @@ test("shares favorites in the tree, ERP dashboard and selected project widget", 
     .getByRole("button", { name: "Keep editing", exact: true })
     .click();
   await expect(draft).toHaveValue("Retained unsaved favorite navigation edit");
-  await treeList.getByRole("link", { name: "Articles", exact: true }).click();
+  await treeList.getByRole("link", { name: "Article management", exact: true }).click();
   await confirm.getByRole("button", { name: "Discard", exact: true }).click();
   await expect(confirm).toHaveCount(0);
   await expect(page).toHaveURL(articles);
@@ -188,6 +188,11 @@ test("shares favorites in the tree, ERP dashboard and selected project widget", 
   await page
     .getByRole("link", { name: "Open article details", exact: true })
     .click();
+  await expect(page.getByRole("heading", {
+    name: "Synthetic favorite navigation article",
+    exact: true,
+    level: 1,
+  })).toBeVisible();
   await treeList
     .getByRole("link", { name: "Stock overview", exact: true })
     .click();
@@ -196,7 +201,7 @@ test("shares favorites in the tree, ERP dashboard and selected project widget", 
 
   await page.goto(erp);
   await expect(quickList.getByRole("link").first()).toHaveAccessibleName(
-    "Articles",
+    "Article management",
   );
   await expect(quickList.getByRole("link").last()).toHaveAccessibleName(
     "Stock overview",
@@ -314,7 +319,7 @@ test("shares favorites in the tree, ERP dashboard and selected project widget", 
     });
   });
   await quickList
-    .getByRole("button", { name: "Actions for Articles", exact: true })
+    .getByRole("button", { name: "Actions for Article management", exact: true })
     .press("Enter");
   await quickList
     .getByRole("button", { name: "Remove", exact: true })
@@ -325,10 +330,10 @@ test("shares favorites in the tree, ERP dashboard and selected project widget", 
       .filter({ hasText: "The favorite change could not be saved" }),
   ).toBeVisible();
   await expect(
-    quickList.getByRole("link", { name: "Articles", exact: true }),
+    quickList.getByRole("link", { name: "Article management", exact: true }),
   ).toBeVisible();
   await expect(
-    treeList.getByRole("link", { name: "Articles", exact: true }),
+    treeList.getByRole("link", { name: "Article management", exact: true }),
   ).toBeVisible();
   await page.unroute(matchFavorites);
 
@@ -363,7 +368,7 @@ test("shares favorites in the tree, ERP dashboard and selected project widget", 
   await page.goto(articles);
   await expect(
     pageHead.getByRole("button", {
-      name: "Add Articles to favorites",
+      name: "Add Article management to favorites",
       exact: true,
     }),
   ).toBeVisible();
@@ -411,7 +416,7 @@ test("shares favorites in the tree, ERP dashboard and selected project widget", 
   await expect(page).toHaveURL(invoiceView);
   await expect(direction).toHaveValue("receivable");
   await expect(status).toHaveValue("");
-  await openDisclosure(tree(page), "Purchasing");
+  await openDisclosure(tree(page), "Procurement & suppliers");
   await tree(page)
     .getByRole("link", { name: "Incoming invoices", exact: true })
     .click();

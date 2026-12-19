@@ -1,4 +1,9 @@
-import { useId, useState, type FormEvent } from "react";
+"use client";
+
+import { useWorkspace } from "@/components/workspace-context";
+import { ErpPageStar } from "@/platform/erp/workspace";
+import { PageHead } from "@/platform/ui/collection";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import {
   Alert,
   Button,
@@ -18,28 +23,81 @@ import {
 import {
   createUnit,
   deleteUnit,
+  inventoryPath,
+  unitCatalogPath,
   patchUnit,
   type InventoryUnit,
   type UnitCatalog,
 } from "./api";
 import { InventoryRequestError } from "./inventory-request-error";
 import { unitLabel } from "./unit-label";
-import type { useInventoryQuery } from "./use-inventory-query";
+import { useInventoryAccess } from "./access";
+import { useInventoryQuery } from "./use-inventory-query";
 import styles from "./inventory.module.css";
 
 type Localize = (de: string, en: string) => string;
 
-export function UnitCatalogDialog({
-  base,
-  locale,
-  resource,
-  onClose,
-}: {
+type CatalogProps = {
   base: string;
   locale: Locale;
   resource: ReturnType<typeof useInventoryQuery<UnitCatalog>>;
-  onClose: () => void;
-}) {
+};
+
+export function UnitCatalogWorkspace() {
+  const { project, locale } = useWorkspace();
+  const { write } = useInventoryAccess();
+  const base = inventoryPath(project.id);
+  const resource = useInventoryQuery<UnitCatalog>(
+    write ? unitCatalogPath(base) : null,
+  );
+  const title = locale === "de" ? "Mengeneinheiten" : "Units of measure";
+  return (
+    <>
+      <PageHead title={title} description="">
+        <ErpPageStar />
+      </PageHead>
+      {write ? (
+        <section className="panel" aria-label={title}>
+          <div className="p-4">
+            <UnitCatalogPanel {...{ base, locale, resource }} />
+          </div>
+        </section>
+      ) : (
+        <Alert>
+          {locale === "de" ? "Zugriff verweigert." : "Access denied."}
+        </Alert>
+      )}
+    </>
+  );
+}
+
+export function UnitCatalogDialog({
+  onClose,
+  ...props
+}: CatalogProps & { onClose: () => void }) {
+  const de = props.locale === "de";
+  return (
+    <Modal
+      title={de ? "Einheiten verwalten" : "Manage units"}
+      onClose={onClose}
+    >
+      <UnitCatalogPanel {...props}>
+        <div className={styles.dialogActions}>
+          <Button type="button" variant="outline" onClick={onClose}>
+            {de ? "Schließen" : "Close"}
+          </Button>
+        </div>
+      </UnitCatalogPanel>
+    </Modal>
+  );
+}
+
+function UnitCatalogPanel({
+  base,
+  locale,
+  resource,
+  children,
+}: CatalogProps & { children?: ReactNode }) {
   const L: Localize = (de, en) => (locale === "de" ? de : en);
   const id = useId();
   const [code, setCode] = useState("");
@@ -53,57 +111,51 @@ export function UnitCatalogDialog({
   }
 
   return (
-    <Modal title={L("Einheiten verwalten", "Manage units")} onClose={onClose}>
-      <div className={styles.dialogForm}>
-        {loading && (
-          <Loading label={L("Einheiten werden geladen …", "Loading units…")} />
-        )}
-        {resource.error && (
-          <InventoryRequestError
-            error={resource.error}
-            locale={locale}
-            retry={resource.refresh}
-          />
-        )}
-        {resource.data && !resource.error && (
-          <>
-            <Field>
-              <FieldLabel htmlFor={id}>
-                {L("Einheit im Projekt", "Project unit")}
-              </FieldLabel>
-              <select
-                id={id}
-                className="input"
-                value={code}
-                onChange={(event) => setCode(event.currentTarget.value)}
-              >
-                <option value="">{L("Neue Einheit", "New unit")}</option>
-                {code && !selected && <option value={code}>{code}</option>}
-                {items.map((unit) => (
-                  <option value={unit.code} key={unit.code}>
-                    {unitLabel(unit, locale)} ({unit.code})
-                  </option>
-                ))}
-              </select>
-            </Field>
-            {(!code || selected) && (
-              <UnitEditor
-                key={code}
-                base={base}
-                locale={locale}
-                unit={selected}
-                onChanged={changed}
-              />
-            )}
-          </>
-        )}
-        <div className={styles.dialogActions}>
-          <Button type="button" variant="outline" onClick={onClose}>
-            {L("Schließen", "Close")}
-          </Button>
-        </div>
-      </div>
-    </Modal>
+    <div className={styles.dialogForm}>
+      {loading && (
+        <Loading label={L("Einheiten werden geladen …", "Loading units…")} />
+      )}
+      {resource.error && (
+        <InventoryRequestError
+          error={resource.error}
+          locale={locale}
+          retry={resource.refresh}
+        />
+      )}
+      {resource.data && !resource.error && (
+        <>
+          <Field>
+            <FieldLabel htmlFor={id}>
+              {L("Einheit im Projekt", "Project unit")}
+            </FieldLabel>
+            <select
+              id={id}
+              className="input"
+              value={code}
+              onChange={(event) => setCode(event.currentTarget.value)}
+            >
+              <option value="">{L("Neue Einheit", "New unit")}</option>
+              {code && !selected && <option value={code}>{code}</option>}
+              {items.map((unit) => (
+                <option value={unit.code} key={unit.code}>
+                  {unitLabel(unit, locale)} ({unit.code})
+                </option>
+              ))}
+            </select>
+          </Field>
+          {(!code || selected) && (
+            <UnitEditor
+              key={code}
+              base={base}
+              locale={locale}
+              unit={selected}
+              onChanged={changed}
+            />
+          )}
+        </>
+      )}
+      {children}
+    </div>
   );
 }
 

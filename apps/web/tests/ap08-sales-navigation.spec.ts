@@ -130,9 +130,9 @@ test("opens only the cockpit, switches document lists and reopens a persisted fa
   const area = erp.getByRole("button", { name: "Sales", exact: true });
   await expect(area).toBeVisible();
   if ((await area.getAttribute("aria-expanded")) !== "true") await area.click();
-  await erp.getByRole("link", { name: "Cockpit", exact: true }).press("Enter");
+  await erp.getByRole("link", { name: "Sales cockpit", exact: true }).press("Enter");
   await expect(page.getByTestId("sales-cockpit")).toBeVisible();
-  await expect(link(page, "Cockpit")).toHaveAttribute("aria-current", "page");
+  await expect(link(page, "Sales cockpit")).toHaveAttribute("aria-current", "page");
   await expect(page.getByText("Create offer", { exact: true })).toHaveCount(0);
   await expect(
     page.getByRole("link", { name: "Orders", exact: true }),
@@ -347,7 +347,7 @@ test("resolves Logistics through the live project and role gates", async ({
       page.getByRole("heading", { name: label, exact: true }),
     ).toBeVisible();
     await page.goBack();
-    await expect(link(page, "Cockpit")).toBeVisible();
+    await expect(link(page, "Sales cockpit")).toBeVisible();
   }
   async function checkHidden(user: Page) {
     await user.goto(sales + "/orders");
@@ -412,13 +412,14 @@ test("offers a retry when a collapsed favorites group cannot load the authorized
   await expect(group).toBeVisible();
   if ((await group.getAttribute("aria-expanded")) === "true")
     await group.click();
-  await page.route("**/erp-favorites", (route) => route.abort(), { times: 1 });
+  await page.route("**/erp-favorites", (route) => route.abort());
   await page.reload();
   await expect(
     navigation(page).getByText("Favorites could not be loaded."),
   ).toBeVisible();
   await expect(link(page, "Orders")).toHaveCount(0);
   await expect(page.getByRole("group", { name: "Order status" })).toBeVisible();
+  await page.unroute("**/erp-favorites");
   await navigation(page).getByRole("button", { name: "Try again" }).click();
   await expect(link(page, "Orders")).toHaveAttribute("aria-current", "page");
   await expect(

@@ -1,15 +1,32 @@
 import { describe, expect, it } from "vitest";
+import {
+  erpAreas,
+  erpTargets,
+} from "../../../../../packages/module-contracts/src/erp-navigation";
 import { webRegistry } from "@/modules/registry";
 import { buildNavGroups, businessNavigation } from "../shell/nav-groups";
 import { projectHref, routeTable } from "../shell/routes";
 import {
   activeErpTarget,
-  erpFavoriteTargets,
+  erpNavigationTargets,
+  erpOrigin,
+  isErpRoute,
   isSalesWorkspace,
   projectErpNavigation,
 } from "./navigation";
 
 const table = routeTable(webRegistry);
+
+const projectCenterHref = (area: string, ...segments: string[]) =>
+  ["/manage/p/p-1", area, ...segments].join("/");
+const routeFor = (key: string) =>
+  table.routes.find((route) => route.key === key)!;
+const active = (key: string, search = "", canReadConditions = true) =>
+  activeErpTarget(
+    routeFor(key),
+    new URLSearchParams(search),
+    canReadConditions,
+  );
 
 describe("ERP targets on the project route table", () => {
   it("resolves the narrowest supported filter and keeps the invoice bookmark", () => {
@@ -26,8 +43,9 @@ describe("ERP targets on the project route table", () => {
   });
 
   it("opens authorized registered presets without carrying a prior record or filter", () => {
-    const targets = erpFavoriteTargets({
+    const targets = erpNavigationTargets({
       table,
+      projectCenterHref,
       hrefOf: (key) =>
         projectHref(
           "p-1",
@@ -41,7 +59,7 @@ describe("ERP targets on the project route table", () => {
       "/p/p-1/purchasing/orders?status=partial&erpView=purchase-orders-partial",
     );
     expect(target.origin).toBe(
-      "Purchasing · Purchase orders · Partially received",
+      "Procurement & suppliers · Purchase orders · Partially received",
     );
     expect(targets.some(({ id }) => id === "articles")).toBe(false);
   });
@@ -54,8 +72,9 @@ describe("ERP targets on the project route table", () => {
       "sales-orders",
     );
     const targetsFor = (moduleId: string) =>
-      erpFavoriteTargets({
+      erpNavigationTargets({
         table,
+        projectCenterHref,
         hrefOf: (key) =>
           projectHref(
             "p-1",
@@ -76,11 +95,6 @@ describe("ERP targets on the project route table", () => {
   });
 
   it("keeps the cockpit, native operations and all document contexts distinct", () => {
-    const active = (key: string, search = "") =>
-      activeErpTarget(
-        table.routes.find((route) => route.key === key)!,
-        new URLSearchParams(search),
-      );
     expect(active("sales")?.id).toBe("sales-cockpit");
     expect(active("sales", "customer=invalid")?.id).toBe("sales-cockpit");
     expect(active("sales", "erpView=sales-operations")?.id).toBe(
@@ -106,8 +120,9 @@ describe("ERP targets on the project route table", () => {
       isSalesWorkspace(active("finance.invoices", "direction=receivable")!),
     ).toBe(false);
     expect(
-      erpFavoriteTargets({
+      erpNavigationTargets({
         table,
+        projectCenterHref,
         hrefOf: (key) =>
           projectHref(
             "p-1",
@@ -127,6 +142,103 @@ describe("ERP targets on the project route table", () => {
       "/p/p-1/sales/backlog?erpView=sales-backlog",
       "/p/p-1/sales?erpView=sales-operations",
     ]);
+  });
+
+  it("uses the ordered domain tree and preserves real targets and destinations", () => {
+    expect(erpAreas.map(({ id }) => id)).toEqual([
+      "dashboard",
+      "article-catalog",
+      "purchasing",
+      "inventory",
+      "customer-directory",
+      "sales",
+      "payments",
+      "shipping",
+      "returns",
+      "commerce",
+      "administration",
+    ]);
+    const ids = erpTargets.map(({ id }) => id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const target of erpTargets) {
+      expect(Boolean(routeFor(target.routeKey)?.component)).toBe(
+        !target.settingsPath,
+      );
+    }
+    const targets = erpNavigationTargets({
+      table,
+      projectCenterHref,
+      hrefOf: (key) => projectHref("p-1", routeFor(key)),
+      locale: "de",
+      moduleShown: () => true,
+    });
+    expect(targets).toEqual(
+      expect.arrayContaining([
+        {
+          id: "articles",
+          label: "Artikelverwaltung",
+          origin: "Artikel & Kategorien · Artikelverwaltung",
+          href: "/p/p-1/inventory?erpView=articles",
+        },
+        {
+          id: "suppliers",
+          label: "Lieferanten",
+          origin: "Beschaffung & Lieferanten · Lieferanten",
+          href: "/p/p-1/purchasing?erpView=suppliers",
+        },
+        {
+          id: "customers",
+          label: "Kundenverwaltung",
+          origin: "Kunden · Kundenverwaltung",
+          href: "/p/p-1/sales/customers?erpView=customers",
+        },
+        {
+          id: "payment-terms",
+          label: "Zahlungsbedingungen",
+          origin: "Verwaltung · Zahlungsbedingungen",
+          href: "/manage/p/p-1/modules/finance/payment-conditions",
+        },
+      ]),
+    );
+    expect(isErpRoute(routeFor("settings"))).toBe(false);
+    expect(isErpRoute(routeFor("sales-pricing"))).toBe(true);
+    expect(isErpRoute(routeFor("inventory-units"))).toBe(true);
+  });
+
+  it("derives the active context from the actual record and pricing view", () => {
+    const id = "ec401ecd-8373-49bc-b4f3-a51032ce4d12";
+    expect(active("inventory-article", "view=stock")?.id).toBe("articles");
+    expect(active("sales-customers", "view=groups")?.id).toBe(
+      "customer-groups",
+    );
+    expect(active("sales-customers", `view=groups&customer=${id}`)?.id).toBe(
+      "customers",
+    );
+    expect(active("logistics-record", `kind=shipment&id=${id}`)?.id).toBe(
+      "shipments",
+    );
+    expect(
+      erpOrigin(active("logistics-record", `kind=return&id=${id}`)!, "de"),
+    ).toBe("Retouren · Kundenretouren");
+    expect(active("sales-pricing")?.id).toBe("article-prices");
+    expect(active("sales-pricing", "pricingView=article")?.id).toBe(
+      "article-prices",
+    );
+    expect(active("sales-pricing", `articleId=${id}`)?.id).toBe(
+      "article-prices",
+    );
+    expect(active("sales-pricing", "pricingView=drafts")?.id).toBe(
+      "discount-groups",
+    );
+    expect(active("sales-pricing", `customerId=${id}`)?.id).toBe(
+      "customer-conditions",
+    );
+    expect(active("sales-pricing", "pricingView=conditions")?.id).toBe(
+      "customer-conditions",
+    );
+    expect(active("sales-pricing", "pricingView=conditions", false)?.id).toBe(
+      "article-prices",
+    );
   });
 
   it("projects one ERP entry and retains the other business areas", () => {

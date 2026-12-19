@@ -73,7 +73,7 @@ function routeOptions(body?: typeof mutation): RouteShorthandOptions {
 }
 
 export function availableErpTargets(scope: Scope, modules: ReadonlySet<string>) {
-  return new Set<string>(
+  const available = new Set<string>(
     erpTargets
       .filter(({ requirements }) =>
         requirements.every(({ moduleId, permission }) => {
@@ -86,6 +86,9 @@ export function availableErpTargets(scope: Scope, modules: ReadonlySet<string>) 
       )
       .map(({ id }) => id),
   );
+  // The shared project profile alone does not make a project an ERP workspace.
+  if (available.size === 1) available.delete("general-settings");
+  return available;
 }
 
 function projectFavorites(

@@ -190,7 +190,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(response.headers["cache-control"]).toMatch(/\bno-store\b/);
       expect(response.json()).toMatchObject(empty);
       expect(response.json<Snapshot>().availableTargetIds).toEqual(
-        expect.arrayContaining([articles, categories]),
+        expect.arrayContaining([articles, categories, "units", "general-settings"]),
       );
       const [first, replayed] = await Promise.all([
         ok(request("owner", add(articles, 0))),
@@ -258,9 +258,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(
         (await request("member", add(articles, 0), foreignId)).statusCode,
       ).toBe(404);
-      expect(await ok(request("owner", undefined, foreignId))).toMatchObject(
-        empty,
-      );
+      expect(await ok(request("owner", undefined, foreignId))).toEqual({
+        ...empty,
+        availableTargetIds: [],
+      });
       const ownerId = users.get("owner")!.id;
       const personal = await authDb.project.create({
         data: {
@@ -349,6 +350,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         [{ ...add(articles, revision), filters: { since: "today" } }, 400],
         [add("/p/example/inventory/articles", revision), 400],
         [add("unknown-registry-item", revision), 404],
+        [add("general-settings", revision), 404],
         [
           { action: "reorder", revision, ids: [favorite!.id, favorite!.id] },
           400,
@@ -372,6 +374,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
 
       const disabled = await ok(request("owner", undefined, siblingId));
       expect(disabled.availableTargetIds).not.toContain(articles);
+      expect(disabled.availableTargetIds).not.toContain("units");
+      expect(disabled.availableTargetIds).not.toContain("general-settings");
       expect(disabled.items).toEqual(
         offline.items.map((entry) => ({ ...entry, available: false })),
       );

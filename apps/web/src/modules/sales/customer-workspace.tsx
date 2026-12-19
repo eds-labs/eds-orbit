@@ -1,5 +1,6 @@
 "use client";
 
+import { customerGroupsRequested } from "@/platform/erp/navigation";
 import { ErpPageStar } from "@/platform/erp/workspace";
 import {
   useCallback,
@@ -22,6 +23,7 @@ import {
 import { ApiError, patch, post, put, useResource } from "@/lib/api";
 import { accessReaches, moduleUsable } from "@/platform/shell/routes";
 import { useShell } from "@/platform/shell/shell-context";
+import { PageHead } from "@/platform/ui/collection";
 import { AppLink } from "@/platform/ui/app-link";
 import {
   appendCustomerSalesContext,
@@ -193,6 +195,7 @@ function ScopedCustomers() {
   const requestedCustomer = params?.get("customer");
   const requestedPartner = params?.get("addCustomer");
   const full = Boolean(requestedCustomer);
+  const groupManagement = customerGroupsRequested(params);
   const fullId = z.uuid().safeParse(requestedCustomer).data ?? null;
   const addPartner = z.uuid().safeParse(requestedPartner).data ?? null;
   const crm = modules.find((module) => module.id === "crm");
@@ -207,14 +210,14 @@ function ScopedCustomers() {
   const studioTable = useStudioTable(
     project.id,
     customerListTable.id,
-    studioEnabled && (!full || visitedList),
+    !groupManagement && studioEnabled && (!full || visitedList),
   );
   const tableLayout =
     studioTable.layout && studioTable.definition
       ? studioTable.layout
       : undefined;
   const preferences = useCustomerPreferences(
-    studioTable.ready && !tableLayout && (!full || visitedList)
+    !groupManagement && studioTable.ready && !tableLayout && (!full || visitedList)
       ? base + "/customers/list-preference"
       : null,
   );
@@ -337,8 +340,9 @@ function ScopedCustomers() {
   if (group) queryParams.set("groupId", group);
   if (active) queryParams.set("active", active);
   const listPath =
-    studioEnabled &&
-    ((full && !visitedList) || !studioTable.ready || defaultsPending)
+    groupManagement ||
+    (studioEnabled &&
+      ((full && !visitedList) || !studioTable.ready || defaultsPending))
       ? null
       : `${base}/customers?${queryParams}`;
   const customers = useResource<Page<Customer>>(listPath);
@@ -1082,6 +1086,39 @@ function ScopedCustomers() {
       )}
     </div>
   );
+  const groupActions = write && (
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        onClick={() => configure(() => setGroupEditor("new"))}
+      >
+        {L("Gruppe anlegen", "Create group")}
+      </Button>
+      {chosenGroup && (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => configure(() => setGroupEditor(chosenGroup))}
+        >
+          {L("Gruppe bearbeiten", "Edit group")}
+        </Button>
+      )}
+    </>
+  );
+  const groupError = groups.error && (
+    <Alert kind="error">
+      <p>
+        {L(
+          "Kundengruppen konnten nicht geladen werden.",
+          "Could not load customer groups.",
+        )}
+      </p>
+      <Button variant="outline" type="button" onClick={groups.refresh}>
+        {L("Erneut versuchen", "Try again")}
+      </Button>
+    </Alert>
+  );
   const activeFilter = (
     <label className="grid min-w-0 gap-1" key="active">
       {L("Kundenstatus", "Customer status")}
@@ -1380,7 +1417,7 @@ function ScopedCustomers() {
   return (
     <RecordWorkspace
       navigation={
-        full ? (
+        groupManagement ? null : full ? (
           <aside className="space-y-3" aria-label={sectionName}>
             <Button
               type="button"
@@ -1447,7 +1484,24 @@ function ScopedCustomers() {
         )
       }
     >
-      {full ? (
+      {groupManagement ? (
+        <>
+          <PageHead
+            title={L("Kundengruppen", "Customer groups")}
+            description=""
+          >
+            <ErpPageStar />
+          </PageHead>
+          <section className="panel grid gap-3 p-4">
+            {groups.loading
+              ? <Loading label={L("Kundengruppen werden geladen …", "Loading customer groups…")} />
+              : groupFilter}
+            <div className="flex flex-wrap gap-2">{groupActions}</div>
+            {groupError}
+            {!groupEditor && feedback}
+          </section>
+        </>
+      ) : full ? (
         <>
           <div className="page-head">
             <div className="min-w-0">
@@ -1522,42 +1576,13 @@ function ScopedCustomers() {
                         )}
                       </Button>
                     )}
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => configure(() => setGroupEditor("new"))}
-                    >
-                      {L("Gruppe anlegen", "Create group")}
-                    </Button>
-                    {chosenGroup && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() =>
-                          configure(() => setGroupEditor(chosenGroup))
-                        }
-                      >
-                        {L("Gruppe bearbeiten", "Edit group")}
-                      </Button>
-                    )}
+                    {groupActions}
                   </div>
                 </details>
               )}
             </div>
           </div>
-          {groups.error && (
-            <Alert kind="error">
-              <p>
-                {L(
-                  "Kundengruppen konnten nicht geladen werden.",
-                  "Could not load customer groups.",
-                )}
-              </p>
-              <Button variant="outline" type="button" onClick={groups.refresh}>
-                {L("Erneut versuchen", "Try again")}
-              </Button>
-            </Alert>
-          )}
+          {groupError}
           {tableLayout ? (
             <div className="grid items-start gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
               <StudioNativeFilters

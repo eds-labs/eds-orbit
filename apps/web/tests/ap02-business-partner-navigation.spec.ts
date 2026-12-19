@@ -39,6 +39,9 @@ test("switches between registered partner views and preserves the CRM client boo
     "aria-current",
     "page",
   );
+  await workspaceLinks
+    .getByRole("button", { name: "Procurement & suppliers", exact: true })
+    .click();
   await expect(link("Suppliers")).toHaveAttribute(
     "href",
     `${project}/purchasing?erpView=suppliers`,
@@ -134,7 +137,7 @@ test("shows only the authorized partner views with one contributing module", asy
     await activate("crm", false);
     await page.goto(path + "/sales/customers");
     await expect(entry).toHaveAttribute("href", path + "/erp");
-    await expect(target("Customers")).toHaveAttribute("aria-current", "page");
+    await expect(target("Customer management")).toHaveAttribute("aria-current", "page");
     await expect(target("Suppliers")).toHaveCount(0);
     await expect(
       page.getByRole("heading", { name: "Customers", exact: true }),
@@ -148,7 +151,7 @@ test("shows only the authorized partner views with one contributing module", asy
     await page.goto(path + "/purchasing");
     await expect(entry).toHaveAttribute("href", path + "/erp");
     await expect(target("Suppliers")).toHaveAttribute("aria-current", "page");
-    await expect(target("Customers")).toHaveCount(0);
+    await expect(target("Customer management")).toHaveCount(0);
     await expect(
       page.getByRole("button", { name: /^Create (?:the first )?supplier$/ }),
     ).toBeVisible();

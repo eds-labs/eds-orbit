@@ -25,6 +25,7 @@ import {
   PackageCheck,
   ReceiptText,
   RotateCcw,
+  Settings,
   ShoppingBasket,
   ShoppingCart,
   Truck,
@@ -64,8 +65,7 @@ import {
 } from "./favorites";
 import {
   activeErpTarget,
-  erpFavoriteTargets,
-  erpTargetHref,
+  erpNavigationTargets,
   erpOrigin,
   isSalesWorkspace,
 } from "./navigation";
@@ -90,6 +90,7 @@ const icons = {
   shipping: Truck,
   return: RotateCcw,
   payment: Wallet,
+  settings: Settings,
 };
 
 export function useErpAvailable() {
@@ -127,13 +128,21 @@ export function ErpSection({
   children: ReactNode;
 }) {
   const { project, identity, locale } = useWorkspace();
-  const { table, modules, hrefOf } = useShell();
+  const { table, modules, hrefOf, projectCenterHref } = useShell();
   const pathname = usePathname();
   const params = useSearchParams();
   const location = pathname + (params.size ? `?${params}` : "");
   const intent = useRef<string | null>(null);
   const explicitOpen = intent.current === location;
-  const active = activeErpTarget(route, params);
+  const salesRole = modules.find(({ id }) => id === "sales")?.access;
+  const projectRole =
+    project.role ??
+    identity.workspaces.find(({ id }) => id === project.workspaceId)?.role;
+  const active = activeErpTarget(
+    route,
+    params,
+    (salesRole ?? projectRole) === "owner",
+  );
   const scope = {
     projectId: project.id,
     workspaceId: project.workspaceId,
@@ -148,14 +157,15 @@ export function ErpSection({
   // A refresh against another module state must not leave the previous links active.
   const targets = useMemo(
     () =>
-      erpFavoriteTargets({
+      erpNavigationTargets({
         table,
         hrefOf,
+        projectCenterHref,
         locale,
         moduleShown: (id) =>
           modules.some((module) => module.id === id && module.enabled),
       }),
-    [table, hrefOf, locale, modules],
+    [table, hrefOf, projectCenterHref, locale, modules],
   );
   return (
     <ErpFavoritesProvider
@@ -300,6 +310,7 @@ export function ErpRouteWorkspace({
   // Existing record and category links open their working context immediately.
   const localByDefault =
     route.key === "inventory-article" ||
+    route.key === "sales-pricing" ||
     (route.key === "inventory" && params.get("view") === "categories") ||
     (!params.get("erpView") && route.key !== erpDashboard.routeKey) ||
     [
@@ -424,20 +435,21 @@ function ErpTree({
       ({ parentId }) => parentId === target.id,
     );
     const Icon = icons[target.icon];
-    // An approved ID is present only when the shell has its real route.
-    const href = erpTargetHref(target, hrefOf);
+    const href = favorites?.targets.get(target.id)?.href;
+    if (!href) return null;
+    const TargetLink = target.settingsPath ? Link : ErpViewLink;
     return (
       <li key={target.id} className={styles.branch}>
         <div className={styles.row}>
           {descendants.length > 0 &&
             disclosure(target.id, target.label[locale], true)}
-          <ErpViewLink
+          <TargetLink
             href={href}
             aria-current={active?.id === target.id ? "page" : undefined}
           >
             {descendants.length === 0 && <Icon size={15} aria-hidden="true" />}
             <span>{target.label[locale]}</span>
-          </ErpViewLink>
+          </TargetLink>
           {target.pinnable && <ErpFavoriteStar targetId={target.id} />}
         </div>
         {descendants.length > 0 && (

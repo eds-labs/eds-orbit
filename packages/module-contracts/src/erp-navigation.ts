@@ -1,11 +1,19 @@
 export const erpAreas = [
   { id: "dashboard", label: { en: "Dashboard", de: "Dashboard" } },
-  { id: "sales", label: { en: "Sales", de: "Verkauf" } },
-  { id: "purchasing", label: { en: "Purchasing", de: "Einkauf" } },
+  {
+    id: "article-catalog",
+    label: { en: "Articles & categories", de: "Artikel & Kategorien" },
+  },
+  {
+    id: "purchasing",
+    label: { en: "Procurement & suppliers", de: "Beschaffung & Lieferanten" },
+  },
   { id: "inventory", label: { en: "Inventory", de: "Lager" } },
+  { id: "customer-directory", label: { en: "Customers", de: "Kunden" } },
+  { id: "sales", label: { en: "Sales", de: "Verkauf" } },
+  { id: "payments", label: { en: "Payments", de: "Zahlungen" } },
   { id: "shipping", label: { en: "Shipping", de: "Versand" } },
   { id: "returns", label: { en: "Returns", de: "Retouren" } },
-  { id: "payments", label: { en: "Payments", de: "Zahlungen" } },
   { id: "commerce", label: { en: "E-commerce", de: "E-Commerce" } },
   { id: "administration", label: { en: "Administration", de: "Verwaltung" } },
 ] as const;
@@ -23,8 +31,6 @@ type Label = { en: string; de: string };
 
 export const erpGroups = {
   makers: { en: "Manufacturers & brands", de: "Hersteller & Marken" },
-  partners: { en: "Business partners", de: "Geschäftspartner" },
-  taxonomy: { en: "Article classification", de: "Artikelklassifikation" },
 } satisfies Record<string, Label>;
 
 export type ErpTarget = {
@@ -48,12 +54,14 @@ export type ErpTarget = {
     | "stock"
     | "shipping"
     | "return"
-    | "payment";
+    | "payment"
+    | "settings";
   kind: "overview" | "filter";
   routeKey: string;
   requirements: readonly { moduleId: string; permission: string }[];
   pinnable: boolean;
   query?: Readonly<Record<string, string>>;
+  settingsPath?: readonly [area: string, ...segments: string[]];
   parentId?: string;
   group?: keyof typeof erpGroups;
 };
@@ -67,17 +75,172 @@ function target(entry: Omit<ErpTarget, "kind" | "pinnable">): ErpTarget {
   return {
     ...entry,
     kind: entry.query ? "filter" : "overview",
-    pinnable: true,
+    pinnable: !entry.settingsPath,
   };
 }
 
 export const erpTargets: readonly ErpTarget[] = [
   target({
+    id: "articles",
+    area: "article-catalog",
+    routeKey: "inventory",
+    icon: "article",
+    label: { en: "Article management", de: "Artikelverwaltung" },
+    requirements: read("inventory"),
+  }),
+  target({
+    id: "article-categories",
+    area: "article-catalog",
+    routeKey: "inventory",
+    icon: "taxonomy",
+    label: { en: "Categories", de: "Kategorien" },
+    requirements: read("inventory"),
+    query: { view: "categories" },
+  }),
+  target({
+    id: "manufacturers",
+    area: "article-catalog",
+    routeKey: "inventory-manufacturers",
+    icon: "maker",
+    label: { en: "Manufacturers", de: "Hersteller" },
+    requirements: read("inventory"),
+    group: "makers",
+  }),
+  target({
+    id: "brands",
+    area: "article-catalog",
+    routeKey: "inventory-brands",
+    icon: "maker",
+    label: { en: "Brands", de: "Marken" },
+    requirements: read("inventory"),
+    group: "makers",
+  }),
+  target({
+    id: "article-prices",
+    area: "article-catalog",
+    routeKey: "sales-pricing",
+    icon: "article",
+    label: { en: "Article prices", de: "Artikelpreise" },
+    requirements: read("sales", "sales.pricing.read"),
+    query: { pricingView: "article" },
+  }),
+  target({
+    id: "suppliers",
+    area: "purchasing",
+    routeKey: "purchasing-suppliers",
+    icon: "partner",
+    label: { en: "Suppliers", de: "Lieferanten" },
+    requirements: read("purchasing"),
+  }),
+  target({
+    id: "purchase-orders",
+    area: "purchasing",
+    routeKey: "purchasing-orders",
+    icon: "purchase",
+    label: { en: "Purchase orders", de: "Bestellungen" },
+    requirements: orders,
+  }),
+  ...(
+    [
+      ["open", "Open", "Offene"],
+      ["partial", "Partially received", "Teilweise erhalten"],
+      ["completed", "Fully received", "Vollständig erhalten"],
+      ["cancelled", "Cancelled", "Stornierte"],
+    ] as const
+  ).map(([status, en, de]) =>
+    target({
+      id: `purchase-orders-${status}`,
+      area: "purchasing",
+      routeKey: "purchasing-orders",
+      icon: "purchase",
+      label: { en, de },
+      requirements: orders,
+      query: { status },
+      parentId: "purchase-orders",
+    }),
+  ),
+  target({
+    id: "purchase-price-lists",
+    area: "purchasing",
+    routeKey: "purchasing-price-lists",
+    icon: "purchase",
+    label: { en: "Purchase price lists", de: "Einkaufspreislisten" },
+    requirements: [...orders, ...read("inventory")],
+  }),
+  target({
+    id: "dropshipping-orders",
+    area: "purchasing",
+    routeKey: "purchasing-direct-fulfillment",
+    icon: "purchase",
+    label: { en: "Dropshipping", de: "Dropshipping" },
+    requirements: read("purchasing"),
+  }),
+  target({
+    id: "incoming-invoices",
+    area: "purchasing",
+    routeKey: "finance.invoices",
+    icon: "payment",
+    label: { en: "Incoming invoices", de: "Eingangsrechnungen" },
+    requirements: read("finance"),
+    query: { direction: "payable" },
+  }),
+  target({
+    id: "stock-overview",
+    area: "inventory",
+    routeKey: "inventory",
+    icon: "stock",
+    label: { en: "Stock overview", de: "Bestandsübersicht" },
+    requirements: read("inventory"),
+    query: { view: "stock" },
+  }),
+  target({
+    id: "customers",
+    area: "customer-directory",
+    routeKey: "sales-customers",
+    icon: "partner",
+    label: { en: "Customer management", de: "Kundenverwaltung" },
+    requirements: read("sales"),
+  }),
+  target({
+    id: "customer-groups",
+    area: "customer-directory",
+    routeKey: "sales-customers",
+    icon: "partner",
+    label: { en: "Customer groups", de: "Kundengruppen" },
+    requirements: read("sales"),
+    query: { view: "groups" },
+  }),
+  target({
+    id: "customer-conditions",
+    area: "customer-directory",
+    routeKey: "sales-pricing",
+    icon: "payment",
+    label: { en: "Customer conditions", de: "Kundenkonditionen" },
+    requirements: read("sales", "sales.conditions.read"),
+    query: { pricingView: "conditions" },
+  }),
+  target({
+    id: "business-partners",
+    area: "customer-directory",
+    routeKey: "crm-partners",
+    icon: "partner",
+    label: { en: "All business partners", de: "Alle Geschäftspartner" },
+    requirements: read("crm"),
+  }),
+  target({
+    id: "contacts-documents",
+    area: "customer-directory",
+    routeKey: "crm",
+    icon: "contact",
+    label: { en: "Contacts & documents", de: "Kontakte & Dokumente" },
+    requirements: read("crm"),
+  }),
+  target({
     id: "sales-cockpit",
     area: "sales",
     routeKey: "sales",
     icon: "cockpit",
-    label: { en: "Cockpit", de: "Cockpit" },
+    label: { en: "Sales cockpit", de: "Verkaufscockpit" },
     requirements: read("sales"),
   }),
   target({
@@ -156,65 +319,12 @@ export const erpTargets: readonly ErpTarget[] = [
     }),
   ),
   target({
-    id: "purchase-orders",
-    area: "purchasing",
-    routeKey: "purchasing-orders",
-    icon: "purchase",
-    label: { en: "Purchase orders", de: "Bestellungen" },
-    requirements: orders,
-  }),
-  ...(
-    [
-      ["open", "Open", "Offene"],
-      ["partial", "Partially received", "Teilweise erhalten"],
-      ["completed", "Fully received", "Vollständig erhalten"],
-      ["cancelled", "Cancelled", "Stornierte"],
-    ] as const
-  ).map(([status, en, de]) =>
-    target({
-      id: `purchase-orders-${status}`,
-      area: "purchasing",
-      routeKey: "purchasing-orders",
-      icon: "purchase",
-      label: { en, de },
-      requirements: orders,
-      query: { status },
-      parentId: "purchase-orders",
-    }),
-  ),
-  target({
-    id: "purchase-price-lists",
-    area: "purchasing",
-    routeKey: "purchasing-price-lists",
-    icon: "purchase",
-    label: { en: "Price lists", de: "Preislisten" },
-    requirements: [...orders, ...read("inventory")],
-  }),
-  target({
-    id: "dropshipping-orders",
-    area: "purchasing",
-    routeKey: "purchasing-direct-fulfillment",
-    icon: "purchase",
-    label: { en: "Dropshipping orders", de: "Dropshipping-Bestellungen" },
-    requirements: read("purchasing"),
-  }),
-  target({
-    id: "incoming-invoices",
-    area: "purchasing",
+    id: "invoice-payments",
+    area: "payments",
     routeKey: "finance.invoices",
     icon: "payment",
-    label: { en: "Incoming invoices", de: "Eingangsrechnungen" },
+    label: { en: "Invoices & payments", de: "Rechnungen & Zahlungen" },
     requirements: read("finance"),
-    query: { direction: "payable" },
-  }),
-  target({
-    id: "stock-overview",
-    area: "inventory",
-    routeKey: "inventory",
-    icon: "stock",
-    label: { en: "Stock overview", de: "Bestandsübersicht" },
-    requirements: read("inventory"),
-    query: { view: "stock" },
   }),
   target({
     id: "shipments",
@@ -243,88 +353,37 @@ export const erpTargets: readonly ErpTarget[] = [
     query: { view: "returns" },
   }),
   target({
-    id: "invoice-payments",
-    area: "payments",
-    routeKey: "finance.invoices",
-    icon: "payment",
-    label: { en: "Invoices & payments", de: "Rechnungen & Zahlungen" },
+    id: "general-settings",
+    area: "administration",
+    routeKey: "settings",
+    icon: "settings",
+    label: { en: "General settings", de: "Allgemeine Einstellungen" },
+    requirements: [],
+    settingsPath: ["profile", "profile"],
+  }),
+  target({
+    id: "currencies",
+    area: "administration",
+    routeKey: "settings",
+    icon: "settings",
+    label: { en: "Currencies", de: "Währungen" },
     requirements: read("finance"),
+    settingsPath: ["modules", "finance", "currencies"],
   }),
   target({
-    id: "articles",
+    id: "units",
     area: "administration",
-    routeKey: "inventory",
-    icon: "article",
-    label: { en: "Articles", de: "Artikel" },
-    requirements: read("inventory"),
+    routeKey: "inventory-units",
+    icon: "settings",
+    label: { en: "Units of measure", de: "Mengeneinheiten" },
+    requirements: read("inventory", "inventory.write"),
   }),
-  target({
-    id: "article-categories",
-    area: "administration",
-    routeKey: "inventory",
-    icon: "taxonomy",
-    label: { en: "Categories", de: "Kategorien" },
-    requirements: read("inventory"),
-    query: { view: "categories" },
-  }),
-  target({
-    id: "manufacturers",
-    area: "administration",
-    routeKey: "inventory-manufacturers",
-    icon: "maker",
-    label: { en: "Manufacturers", de: "Hersteller" },
-    requirements: read("inventory"),
-    group: "makers",
-  }),
-  target({
-    id: "brands",
-    area: "administration",
-    routeKey: "inventory-brands",
-    icon: "maker",
-    label: { en: "Brands", de: "Marken" },
-    requirements: read("inventory"),
-    group: "makers",
-  }),
-  target({
-    id: "customers",
-    area: "administration",
-    routeKey: "sales-customers",
-    icon: "partner",
-    label: { en: "Customers", de: "Kunden" },
-    requirements: read("sales"),
-    group: "partners",
-  }),
-  target({
-    id: "suppliers",
-    area: "administration",
-    routeKey: "purchasing-suppliers",
-    icon: "partner",
-    label: { en: "Suppliers", de: "Lieferanten" },
-    requirements: read("purchasing"),
-    group: "partners",
-  }),
-  target({
-    id: "business-partners",
-    area: "administration",
-    routeKey: "crm-partners",
-    icon: "partner",
-    label: { en: "All business partners", de: "Alle Geschäftspartner" },
-    requirements: read("crm"),
-    group: "partners",
-  }),
-  target({
-    id: "contacts-documents",
-    area: "administration",
-    routeKey: "crm",
-    icon: "contact",
-    label: { en: "Contacts & documents", de: "Kontakte & Dokumente" },
-    requirements: read("crm"),
-  }),
+
   ...(
     [
       ["item-groups", "Item groups", "Warengruppen"],
-      ["article-tags", "Article tags", "Artikel-Tags"],
-      ["attributes", "Article attributes", "Artikelmerkmale"],
+      ["article-tags", "Tags", "Tags"],
+      ["attributes", "Attributes", "Merkmale"],
       ["variant-groups", "Variant groups", "Variantengruppen"],
     ] as const
   ).map(([id, en, de]) =>
@@ -335,7 +394,24 @@ export const erpTargets: readonly ErpTarget[] = [
       icon: "taxonomy",
       label: { en, de },
       requirements: read("inventory"),
-      group: "taxonomy",
     }),
   ),
+  target({
+    id: "discount-groups",
+    area: "administration",
+    routeKey: "sales-pricing",
+    icon: "taxonomy",
+    label: { en: "Discount groups", de: "Rabattgruppen" },
+    requirements: read("sales", "sales.pricing.read"),
+    query: { pricingView: "drafts" },
+  }),
+  target({
+    id: "payment-terms",
+    area: "administration",
+    routeKey: "settings",
+    icon: "settings",
+    label: { en: "Payment terms", de: "Zahlungsbedingungen" },
+    requirements: read("finance"),
+    settingsPath: ["modules", "finance", "payment-conditions"],
+  }),
 ];

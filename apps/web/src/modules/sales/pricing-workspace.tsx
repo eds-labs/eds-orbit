@@ -12,6 +12,8 @@ import {
   Loading,
 } from "@/components/ui/primitives";
 import { put, useResource } from "@/lib/api";
+import { salesPricingId, salesPricingSection } from "@/platform/erp/navigation";
+import { ErpPageStar } from "@/platform/erp/workspace";
 import { PageHead } from "@/platform/ui/collection";
 import {
   ConfigurableTable,
@@ -68,19 +70,15 @@ const defaultView: TableView<Column> = {
   ],
   sort: { id: "validFrom", direction: "desc" },
 };
-const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 
 export function PricingWorkspace() {
   const { project } = useWorkspace();
   const search = useSearchParams();
-  const id = (key: string) => {
-    const value = search.get(key);
-    return value && uuid.test(value) ? value : undefined;
-  };
-  const articleId = id("articleId");
-  const customerId = id("customerId");
-  const groupId = id("groupId");
-  const section = search.get("pricingView") === "drafts" ? "drafts" : undefined;
+  const { owner } = useFinanceAccess();
+  const articleId = salesPricingId(search.get("articleId"));
+  const customerId = salesPricingId(search.get("customerId"));
+  const groupId = salesPricingId(search.get("groupId"));
+  const section = salesPricingSection(search, owner);
   return (
     <ScopedPricing
       key={project.id + search.toString()}
@@ -98,19 +96,12 @@ function ScopedPricing({
   articleId?: string;
   customerId?: string;
   groupId?: string;
-  section?: "drafts";
+  section: BrowseMode | "drafts";
 }) {
   const { project, locale } = useWorkspace();
   const { owner, write } = useFinanceAccess();
   const L: L10n = (de, en) => (locale === "de" ? de : en);
-  const [mode, setMode] = useState<Mode>(
-    section ??
-      (owner && (customerId || groupId)
-        ? "conditions"
-        : articleId
-          ? "article"
-          : "lists"),
-  );
+  const [mode, setMode] = useState<Mode>(section);
   const [query, setQuery] = useState("");
   const [extendedFilters, setExtendedFilters] = useState<
     Record<string, string>
@@ -615,6 +606,7 @@ function ScopedPricing({
               )
         }
       >
+        {!full && <ErpPageStar />}
         {!full && mode === "lists" && write && (
           <Button variant="outline" onClick={() => setEditList("new")}>
             {L("Preisliste anlegen", "Create price list")}

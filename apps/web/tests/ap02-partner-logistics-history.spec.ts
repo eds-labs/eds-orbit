@@ -17,6 +17,10 @@ test("opens authorized shipment and return history and stops reads after Logisti
   const partnerName = "AP02 Synthetic Customer";
   const outbound = "AP02-LH-OUTBOUND-01";
   const returnCase = "AP02-LH-RETURN-01";
+  const activeErpLink = page
+    .getByRole("navigation", { name: "ERP navigation", exact: true })
+    .locator('a[aria-current="page"]');
+  const breadcrumb = page.getByRole("navigation", { name: "Breadcrumb" });
   await signIn(page);
   await page.goto(`/p/${projectId}/crm/partners`);
   await page
@@ -75,6 +79,12 @@ test("opens authorized shipment and return history and stops reads after Logisti
   ).toBeVisible();
   await expect(page.getByText("Delivered", { exact: true })).toBeVisible();
   await expect(page.getByText(/PRIVATE-SYNTHETIC/)).toHaveCount(0);
+  await page.goto(returnHref);
+  await expect(
+    page.getByRole("heading", { name: returnCase, exact: true }),
+  ).toBeVisible();
+  await expect(activeErpLink).toHaveAccessibleName("Customer returns");
+  await expect(breadcrumb).toContainText("Returns / Customer returns");
   await page.screenshot({
     path: testInfo.outputPath("crm-logistics-return-desktop.png"),
   });
@@ -93,6 +103,12 @@ test("opens authorized shipment and return history and stops reads after Logisti
   await expect(
     page.getByText(/PRIVATE-SYNTHETIC|AP02-LH-INBOUND-01/),
   ).toHaveCount(0);
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: outbound, exact: true }),
+  ).toBeVisible();
+  await expect(activeErpLink).toHaveAccessibleName("Shipments");
+  await expect(breadcrumb).toContainText("Shipping / Shipments");
 
   const crm = `/p/${projectId}/crm`;
   await page.goto(crm);

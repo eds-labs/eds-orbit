@@ -109,6 +109,90 @@ Chromium and WebKit. A separate local layout check exercised 320, 390, 760,
 scenario passed in both engines. Chromium also passed the nine project
 navigation checks and three AP02 partner and supplier fulfillment scenarios.
 
+## PR07.6 workflow navigation
+
+The ERP sidebar orders its roots as Dashboard, Favorites, Articles & categories,
+Procurement & suppliers, Inventory, Customers, Sales, Payments, Shipping,
+Returns, E-commerce and Administration. The sidebar omits an area with no
+available destinations. E-commerce currently provides no installed web views.
+
+| Area | Available entries and retained workflows |
+| --- | --- |
+| Articles & categories | Article management, Categories, Manufacturers & brands with both child views, and Article prices. Article prices opens the existing Sales pricing workspace in its article view. |
+| Procurement & suppliers | Suppliers, Purchase orders with all four existing status presets, Purchase price lists, Dropshipping, Incoming invoices. |
+| Inventory | Stock overview. Stock bookings and history stay in the article's stock view. Receipts and supplier returns stay in purchase order details. |
+| Customers | Customer management, Customer groups, Customer conditions, All business partners, Contacts & documents. Customer groups reuse the existing Sales group editor. Customer conditions retain their owner-level Sales permission. The two CRM links also keep the directory and documents reachable in CRM-only projects. |
+| Sales | Sales cockpit, Offers, Orders, Delivery notes, Invoices, Backlog & clarification, Sales operations, and Finance's separate outgoing invoices with the overdue, paid and voided presets. |
+| Payments | Existing Invoices & payments workspace. |
+| Shipping | Shipments and Supplier dispatch. |
+| Returns | Customer returns. |
+| Administration | General settings, Currencies, Units of measure, Item groups, Tags, Attributes, Variant groups, Discount groups and Payment terms. General settings, currencies and payment terms use their existing Settings Center sections. The Inventory unit editor is shared with the article workspace. Discount groups opens the existing Sales pricing drafts view. |
+
+The sidebar no longer groups links under Business partners. Role workspaces
+continue to link to the same partner record and its existing contacts, documents
+and histories. This change uses the same canonical URLs and IDs for existing
+favorites, including the two CRM targets. Three new links lead to the Settings
+Center, where the normal settings navigation and breadcrumbs apply.
+
+Direct article detail links select Article management. Direct Sales document
+links retain their document-list association. Logistics detail links select
+Shipments or Customer returns according to the actual record kind. Finance
+uses actual direction and status filters to select its entry. Legacy Sales pricing
+links use the corresponding article, condition or discount-group context.
+
+### Destinations pending their own workspaces
+
+| Requested destination | Current access |
+| --- | --- |
+| Purchase suggestions | No purchase-demand workspace is registered. |
+| Goods receipts, stock movements, transfers, inventory count, warehouse management | Existing receipt and movement actions remain in their order or article contexts. The other warehouse workspaces have no registered routes. |
+| Representative management and commission settlement | The Representative module exposes assignment and event contracts. It has no web views for the requested worklists. |
+| Open items, incoming payments, outgoing payments, dunning | Invoices & payments retains invoice filters and payment actions. Its `open` filter excludes partially paid and overdue items. No independent worklists for these destinations are registered. |
+| Shipping overview | The current shipping root renders the same workspace as Shipments. |
+| Supplier returns | The purchase order retains the supplier return action and history. |
+| Shops & marketplaces, article mappings, synchronization | Commerce remains planned. |
+| Tax rates, shipping methods | The project has no standalone administrative workspaces for these catalogs. |
+
+### Risk and rollback
+
+The local web frontend feature uses the existing Next.js stack. The visibility
+change is permission-sensitive. The server derives target eligibility from the current project's
+module activations, entitlements and member permissions. Existing business
+endpoints and the Settings Center enforce their own access. The shared project
+profile appears as an ERP shortcut only when the project has another eligible ERP
+destination. The change needs no data migration. Reverting the code restores the
+previous tree. Favorites for newly added targets retain their stored positions and
+appear unavailable while the reverted version runs.
+
+### PR07.6 verification
+
+The [tree and destination scenario](../../../apps/web/tests/pr07-6-erp-navigation.spec.ts)
+covers the ordered hierarchy and the 44 authorized destinations on the complete
+synthetic fixture. It checks localized labels and breadcrumbs, the keyboard-operated
+mobile drawer, the purchasing license difference between organizations, activation,
+member permissions, and direct article, customer and supplier URLs. The
+[shared partner logistics scenario](../../../apps/web/tests/ap02-partner-logistics-history.spec.ts)
+checks real return and shipment records after a fresh load. The [favorites
+scenario](../../../apps/web/tests/erp-favorites.spec.ts) checks persistence,
+project scope, the ERP dashboard, Project Home and reopening a filtered view.
+
+Run `E2E_ERP_FAVORITES=1 pnpm test:e2e:sidebar` with the isolated worktree database
+and local runtime configuration. The fixture enables Home widgets and grants
+Purchasing and Representatives in its primary test organization. The separate
+organization retains the normal internal license. Set `PLAYWRIGHT_BROWSER=webkit`
+to run the ERP scenarios in WebKit.
+
+The final focused run passed 47 route, navigation and PostgreSQL API tests.
+A comparison against the previous contract found 36 existing IDs with the same
+route, query and pinning behavior. Eight new destinations bring the total to 44.
+Lint, TypeScript, the production build and the framework check passed.
+With `E2E_STUDIO_PRODUCTION=1`, the built application passed all 22 Chromium
+sidebar, settings and ERP cases. WebKit passed the five ERP browser cases
+across the final targeted runs. The Chromium AP02 and AP08 runs passed four
+and five cases respectively on `main` base `9b130edc`.
+The complete Vitest run in three isolated local shards passed 10,098 tests
+across 988 passing files. The suite reported 40 skipped tests and no failures.
+
 ## Deferred views
 
 - AP08 Sales and the applicable invoicing packages own the order, invoice, credit,

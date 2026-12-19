@@ -1,5 +1,15 @@
 # Requirements traceability
 
+## ERP PR07.6 workflow navigation (local)
+
+| Requirement | Implementation and evidence |
+| --- | --- |
+| PR07.6 navigation and administration | The module contract defines the ordered bilingual ERP tree. Available article, supplier and customer workspaces use the new functional areas. Administration links to shared project and module configuration. |
+| PR07.6 partner records | Role workspaces and CRM continue to reach the canonical partner record, its contacts, documents and history. |
+| PR07.6 favorites, permissions and direct links | Stable target IDs preserve the scoped favorites. The server projects module eligibility before the UI renders destinations. The route resolver maps detail views and native pricing presets to their ERP entries. |
+
+See the [PR07.6 acceptance and supported destinations](erp/requirements/navigation-dashboard-favorites.md#pr076-workflow-navigation).
+
 ## Studio layout title localization (local)
 
 | Requirement | Local contract |

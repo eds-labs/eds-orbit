@@ -17,7 +17,9 @@ export function isErpRoute(route: Route | null): boolean {
   return (
     !!route &&
     (route.key === erpDashboard.routeKey ||
-      erpTargets.some((target) => target.routeKey === route.key) ||
+      erpTargets.some(
+        (target) => !target.settingsPath && target.routeKey === route.key,
+      ) ||
       moduleDefinition(route.moduleId ?? "")?.navigation.area === erpAreaId)
   );
 }
@@ -47,10 +49,42 @@ export function isSalesWorkspace(target: ErpTarget) {
   );
 }
 
+export function customerGroupsRequested(params: Pick<URLSearchParams, "get">) {
+  return (
+    params.get("view") === "groups" &&
+    ["customer", "quickCustomer", "addCustomer"].every(
+      (key) => !params.get(key),
+    )
+  );
+}
+
+const pricingId = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
+
+export function salesPricingId(value: string | null) {
+  return value && pricingId.test(value) ? value : undefined;
+}
+
+export function salesPricingSection(
+  params: Pick<URLSearchParams, "get">,
+  canReadConditions: boolean,
+) {
+  const view = params.get("pricingView");
+  if (view === "drafts" || view === "article") return view;
+  if (
+    canReadConditions &&
+    (view === "conditions" ||
+      salesPricingId(params.get("customerId")) ||
+      salesPricingId(params.get("groupId")))
+  )
+    return "conditions";
+  return salesPricingId(params.get("articleId")) ? "article" : "lists";
+}
+
 /** Ordinary URLs remain valid. Specific supported query values take precedence. */
 export function activeErpTarget(
   route: Route | null,
   params: Pick<URLSearchParams, "get">,
+  canReadConditions = true,
 ) {
   if (!route) return undefined;
   if (route.key === "sales") {
@@ -69,10 +103,38 @@ export function activeErpTarget(
     ]).get(params.get("kind") ?? "");
     return erpTargets.find((target) => target.id === list);
   }
-  const direct = erpTargets.filter(({ routeKey }) => routeKey === route.key);
+  if (route.key === "inventory-article") {
+    return erpTargets.find(({ id }) => id === "articles");
+  }
+  if (route.key === "logistics-record") {
+    const id =
+      params.get("kind") === "return" ? "customer-returns" : "shipments";
+    return erpTargets.find((target) => target.id === id);
+  }
+  if (route.key === "sales-customers") {
+    const id = customerGroupsRequested(params)
+      ? "customer-groups"
+      : "customers";
+    return erpTargets.find((target) => target.id === id);
+  }
+  if (route.key === "sales-pricing") {
+    const id = {
+      article: "article-prices",
+      lists: "article-prices",
+      conditions: "customer-conditions",
+      drafts: "discount-groups",
+    }[salesPricingSection(params, canReadConditions)];
+    return erpTargets.find((target) => target.id === id);
+  }
+  const direct = erpTargets.filter(
+    ({ routeKey, settingsPath }) => !settingsPath && routeKey === route.key,
+  );
   const candidates = direct.length
     ? direct
-    : erpTargets.filter(({ routeKey }) => routeKey === route.navKey);
+    : erpTargets.filter(
+        ({ routeKey, settingsPath }) =>
+          !settingsPath && routeKey === route.navKey,
+      );
   const exact = candidates
     .flatMap((target) => {
       const query = Object.entries(target.query ?? {});
@@ -96,21 +158,23 @@ export function erpOrigin(target: ErpTarget, locale: Locale): string {
     .join(" · ");
 }
 
-export function erpFavoriteTargets({
+export function erpNavigationTargets({
   table,
   hrefOf,
+  projectCenterHref,
   locale,
   moduleShown,
 }: {
   table: RouteTable;
   hrefOf: (key: string) => string;
+  projectCenterHref: (area: string, ...segments: string[]) => string;
   locale: Locale;
   moduleShown: (moduleId: string) => boolean;
 }) {
   return erpTargets.flatMap((target) => {
     const route = table.routes.find(({ key }) => key === target.routeKey);
     if (
-      !route?.component ||
+      (!target.settingsPath && !route?.component) ||
       !target.requirements.every(({ moduleId }) => moduleShown(moduleId))
     )
       return [];
@@ -119,7 +183,9 @@ export function erpFavoriteTargets({
         id: target.id,
         label: target.label[locale],
         origin: erpOrigin(target, locale),
-        href: erpTargetHref(target, hrefOf),
+        href: target.settingsPath
+          ? projectCenterHref(...target.settingsPath)
+          : erpTargetHref(target, hrefOf),
       },
     ];
   });

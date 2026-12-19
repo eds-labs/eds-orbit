@@ -4,6 +4,7 @@ import { Factory, GitFork, Layers3, Package, SlidersHorizontal, Tag, Tags } from
 import type { WebModule } from "@/platform/shell/types";
 import { InventoryView } from "./inventory";
 import { AttributeWorkspace } from "./attribute-workspace";
+import { UnitCatalogWorkspace } from "./unit-catalog-dialog";
 import { InventoryArticleView } from "./article-view";
 import { VariantWorkspace } from "./variant-workspace";
 import {
@@ -96,6 +97,13 @@ export const inventoryWeb: WebModule = {
         icon: GitFork,
         order: 6,
       },
+    },
+    {
+      key: "inventory-units",
+      path: "units",
+      component: UnitCatalogWorkspace,
+      navKey: "inventory",
+      title: { en: "Units of measure", de: "Mengeneinheiten" },
     },
     {
       key: "inventory-article",
