@@ -6,6 +6,8 @@ Alle wesentlichen Änderungen am Codex Project Framework werden in dieser Datei 
 
 ### Added
 
+- Orbit ERP PR07.6 orders the ERP sidebar by workflow and adds direct access to article, supplier and customer workspaces. Existing favorites, partner records and deep links keep their stable targets.
+
 - Orbit ERP PR07 unifies article pricing navigation, updates versioned Studio layout profiles and standard translations, and opens revisioned Sales and supplier prices in full article details and Quick edit.
 
 - Orbit ERP pricing PR01–PR06 adds revisioned Sales lists and conditions, supplier prices and cost bases, native document pricing, article calculations, approved bulk price changes, Studio integration, scoped MCP tools and Commerce delivery. Existing document decisions retain their historical values.
