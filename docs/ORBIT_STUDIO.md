@@ -667,6 +667,38 @@ Use the policy to allow or restrict column visibility, order, width, pinning, fi
 
 Keep existing stable IDs. AP04's original project table preference and named views remain under their original keys. An active profile uses the same storage and optimistic revision contract with a distinct table/profile key. If layout context changes, stale writes conflict. Personal forms track their validated basis and use a conservative rebase. Unresolved changes remain saved privately and the effective display uses the current permitted base. Reset returns the current basis. Devices still own the AP05 split preferences.
 
+### How to update a published layout
+
+Open the existing layout in Orbit Studio and choose **Update layout**. Review
+the result, save the draft and publish it with the existing publication
+permission. Studio applies the update to the current editor contents, including
+unsaved adjustments. The publication receives a new revision and the previous
+one is available in **Layout versions** for restore.
+
+For project-default, role and user profiles, open the assigned form in
+**Views** and update it there. Use **Apply layout to draft**, then save and
+publish the profile. A pinned layout is copied from its exact revision into the
+new profile draft. Assignments, customization policy and the original pin in
+the previous profile revision are preserved. For an organization template,
+apply the template to a project, update and publish the resulting profile, and
+save the publication as a new organization template. Existing template
+snapshots and previously applied copies keep their history.
+
+The first update, `inventory.article.detail.pricing.v1`, adds missing price
+overview, Sales pricing, purchase prices, customer conditions, calculation and
+history components. It detects existing placements by registered component ID.
+Existing labels, rules, order and placement IDs are preserved. Tree and hybrid
+layouts extend the pricing navigation. Tabs gain the missing price tabs and
+forms gain a pricing section. Legacy form layouts use the supported schema
+conversion. A complete layout has no pending update. A proposal that exceeds
+the layout limits or fails validation leaves the current draft intact.
+
+When a shared layout is published, Studio rebases permitted personal changes
+onto the new basis. Existing personal form order and sizes can be reapplied
+when the shared change appends new controls. The rebased layout still has to
+pass the effective personal policy. On conflict, the saved personal version is
+retained and Studio displays the valid shared basis with a diagnostic.
+
 ### How to protect profile and tenant boundaries
 
 The owning business route authorizes the current membership and module before reading any active layout. Exact references are restricted to the same project and view. Organization templates are created by workspace owners and stripped of project-specific values before reuse. Publishing a template copy creates a new project-owned revision. The application role is constrained by FORCE RLS, composite foreign keys and immutable revision grants. Administration and personal editing use the designer license. Published layouts can render without that license while the underlying business view remains authorized.

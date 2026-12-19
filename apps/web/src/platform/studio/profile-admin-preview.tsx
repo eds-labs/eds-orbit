@@ -39,6 +39,7 @@ import {
   profileCandidatePath,
   type ProfileViewChoice,
 } from "./profile-admin-api";
+import { StudioLayoutUpdateAction } from "./layout-update-action";
 import { profilePolicyLabel } from "./profile-admin-fields";
 import { studioTablePath, type StudioTableDetail } from "./table-api";
 import styles from "./profile-admin.module.css";
@@ -249,6 +250,7 @@ function ProfileLoadedLayout({
   const l = (de: string, en: string) => (locale === "de" ? de : en);
   const id = useId();
   const [layout, setLayout] = useState(initial);
+  const [mount, setMount] = useState(0);
   const [discard, setDiscard] = useState(false);
   const dirty = JSON.stringify(layout) !== JSON.stringify(initial);
 
@@ -295,6 +297,16 @@ function ProfileLoadedLayout({
                 ? l("Layout bearbeiten", "Edit layout")
                 : l("Vorschau", "Preview")}
             </Button>
+            {form && !hasVariantFallback && (
+              <StudioLayoutUpdateAction
+                viewKey={form.view.key}
+                layout={profileLayout}
+                locale={locale}
+                onApply={(updated) => {
+                  change(updated);
+                  setMount((version) => version + 1);
+                }} />
+            )}
             <Button type="button" onClick={() => onAccept(profileLayout)}>
               {l("Layout in Entwurf übernehmen", "Apply layout to draft")}
             </Button>
@@ -427,6 +439,7 @@ function ProfileLoadedLayout({
       )}
       {form && !preview && (
         <PuckEditor
+          key={mount}
           detail={form}
           initialLayout={profileLayout}
           locale={locale}

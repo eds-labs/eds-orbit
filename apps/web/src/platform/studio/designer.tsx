@@ -35,6 +35,7 @@ import type {
   StudioValidation,
   StudioVersions,
 } from "./api";
+import { StudioLayoutUpdateAction } from "./layout-update-action";
 import { studioTitle } from "./paths";
 import { toPuckData } from "./puck-adapter";
 import { StudioPuckEditor, StudioPuckPreview } from "./puck-surface";
@@ -659,6 +660,26 @@ export function StudioDesigner({
               {t("Standardlayout wiederherstellen", "Restore standard layout")}
             </Button>
           )}
+          {permissions.edit &&
+            !personal &&
+            detail.draft?.compatible !== false &&
+            (detail.draft?.layout || detail.published?.compatible !== false) && (
+              <StudioLayoutUpdateAction
+                viewKey={detail.view.key}
+                layout={layout}
+                locale={locale}
+                disabled={pending || conflict}
+                onApply={(updated) => {
+                  clearNotice();
+                  setLayout(updated);
+                  setMount((version) => version + 1);
+                  setNotice(t(
+                    "Layout ergänzt. Speichere den Entwurf zur Prüfung.",
+                    "Layout updated. Save the draft for review.",
+                  ));
+                }}
+              />
+            )}
           {permissions.edit && (
             <Button
               type="button"

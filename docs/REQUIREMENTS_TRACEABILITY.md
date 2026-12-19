@@ -1,5 +1,13 @@
 # Requirements traceability
 
+## Studio layout updates (local)
+
+| Requirement | Local contract |
+| --- | --- |
+| CF-018, UX-006, UX-015 | Studio can prepare an additive pricing update in the current project or profile draft. Browser checks cover project publication history, exact profile pins, role and user assignments, applied organization templates and private form rebase. |
+
+See the [layout update workflow](ORBIT_STUDIO.md#how-to-update-a-published-layout).
+
 ## ERP PR06 Pricing across Studio, MCP and Commerce (local)
 
 | Requirement | Local contract |

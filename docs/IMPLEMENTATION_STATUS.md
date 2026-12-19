@@ -1,3 +1,17 @@
+## Versioned Studio layout updates (local)
+
+Studio can add newly released pricing components to a project or profile
+layout draft. Publication uses the existing version history and optimistic
+revision check. Project defaults, role and user profiles, and applied
+organization templates use the same release recipe. Personal layouts rebase
+against append-only changes while retaining their policy validation. See
+[updating a published layout](ORBIT_STUDIO.md#how-to-update-a-published-layout).
+
+Local verification on 2026-12-19 covered 54 Studio unit and integration
+tests and three Chromium scenarios. The browser exercised revision history,
+a previously pinned profile, a new organization template snapshot and the
+private form rebase. Lint, typecheck, build and ERP catalog validation passed.
+
 ## Unified Studio article navigation (local)
 
 The full article uses one Studio rail for Inventory, Purchasing and Sales.

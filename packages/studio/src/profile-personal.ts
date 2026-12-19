@@ -3,6 +3,7 @@ import {
   type StudioLayoutIssue,
   type StudioNode,
   type StudioView,
+  migrateStudioLayout,
   validateStudioLayout,
   walkStudioNodes,
 } from "./layout.ts";
@@ -310,8 +311,8 @@ export function validateStudioPersonalForm(
 }
 
 /**
- * Reapply only child sequences the user explicitly changed, with exact
- * parent list match, and field widths whose original width still matches.
+ * Reapply changed child sequences when the shared parent is unchanged or
+ * has new children appended. Width changes still require the original width.
  * All other properties and branches come from the current shared base.
  */
 export function rebaseStudioPersonalForm(
@@ -321,6 +322,25 @@ export function rebaseStudioPersonalForm(
   currentBase: StudioLayout,
   policy: StudioPersonalFormPolicy,
 ): StudioLayout | null {
+  if (
+    previousBase.schemaVersion === 1 &&
+    personal.schemaVersion === 1 &&
+    currentBase.schemaVersion === 2 &&
+    currentBase.layoutType === "form"
+  ) {
+    const previous = migrateStudioLayout(view, previousBase, "draft");
+    const personalized = migrateStudioLayout(view, personal, "draft");
+    if (
+      !previous.ok ||
+      !personalized.ok ||
+      previous.layout.schemaVersion !== 2 ||
+      personalized.layout.schemaVersion !== 2
+    )
+      return null;
+    return rebaseStudioPersonalForm(
+      view, previous.layout, personalized.layout, currentBase, policy,
+    );
+  }
   if (
     previousBase.schemaVersion !== currentBase.schemaVersion ||
     previousBase.layoutType !== currentBase.layoutType
@@ -336,8 +356,20 @@ export function rebaseStudioPersonalForm(
   for (const [id, personalized] of personalChildren) {
     const before = originalChildren.get(id);
     if (equivalent(before, personalized)) continue;
-    if (!equivalent(before, currentChildren.get(id))) return null;
-    changedRegions.set(id, personalized);
+    const fresh = currentChildren.get(id);
+    if (equivalent(before, fresh)) {
+      changedRegions.set(id, personalized);
+      continue;
+    }
+    if (
+      !before ||
+      !fresh ||
+      !before.every((nodeId, index) => fresh[index] === nodeId)
+    )
+      return null;
+    const appended = fresh.slice(before.length);
+    if (appended.some((nodeId) => original.has(nodeId))) return null;
+    changedRegions.set(id, [...personalized, ...appended]);
   }
   const spans = new Map<string, StudioNode["span"]>();
   for (const [id, { node }] of personalIndex) {
