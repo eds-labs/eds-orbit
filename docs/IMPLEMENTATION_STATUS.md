@@ -33,6 +33,23 @@ retains scoped favorites and authorized routes, and native record contexts
 remain available within their views. See the [implementation and browser
 scenario](erp/requirements/navigation-dashboard-favorites.md#single-erp-sidebar-2026-12-18).
 
+## ERP PR05 Central price management (local)
+
+Sales Pricing and Purchasing Price lists expose scoped filters and governed
+price batches in their native workspaces. A preview freezes the selection and
+its expected revisions. Approval and publication are distinct actions.
+Bounded commits record progress and native revision results so a paused batch
+can be reviewed and resumed. Versioned UTF-8 CSV supports scoped Sales list
+and rule exchange plus authorized Purchasing edition and source-price exchange.
+
+An opt-in Sales cost watch compares the selected native purchase cost for an
+article, target list and sale unit. The cost change from 40.00 to 50.00 at a
+20% target margin produced a single 62.50 suggestion while the native sale
+price stayed 55.00. Local PostgreSQL and browser evidence includes cost-watch
+roles, variants, set composition and a missing cost basis. The
+[PR05 acceptance record](erp/Orbit_ERP_Preismanagement/PR/PR05_ACCEPTANCE.md)
+records the local verification, operational limits and rollback.
+
 ## ERP PR04 Article pricing and calculation (local)
 
 The article workspace reads and edits native Sales prices, Purchasing sources and

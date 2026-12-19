@@ -1,5 +1,18 @@
 # Requirements traceability
 
+## ERP PR05 Central price management (local)
+
+| Requirement | Implementation and evidence |
+| --- | --- |
+| PRE-007–009, PRE-014, PRE-021 | The Sales batch preview uses native revisions for amount, date and calculation changes, with review of floor and margin effects. The cost watch keeps its configured margin or markup, cost basis, currency, unit and rounding in the proposal evidence. |
+| PRE-017, BEZ-017, LIE-042, UX-013 | Approved batches track scope, actor, reason, execution and references to retained native revisions. AP02 supplier edition approval remains available, and Purchasing source history remains separately readable. |
+| PRE-022 | An opt-in watcher samples the authorized effective cost and stores one change proposal per observed transition. The PostgreSQL and browser checks cover the 40.00 → 50.00 to 62.50 scenario, plus denied access and unchanged native Sales revisions. The PostgreSQL check covers variants and published set components. |
+| LIE-035, LIE-050, UX-010 | The two price workspaces support bounded versioned UTF-8 CSV with stable native identifiers and safe formula-like text. This evidence covers pricing interchange. |
+| STD-011, UX-008, UX-015 | Central Sales and Purchasing views stage scoped price changes against pinned selections. The pricing workflow checks prepare, approval and publish rights, plus tenant isolation. The broader ERP-wide UX requirements retain separate tracking. |
+
+See the [PR05 acceptance record](erp/Orbit_ERP_Preismanagement/PR/PR05_ACCEPTANCE.md)
+for executed checks and limits.
+
 ## ERP PR04 Article pricing and calculation (local)
 
 | Requirement | Implementation and evidence |
