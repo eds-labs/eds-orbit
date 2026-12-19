@@ -75,7 +75,7 @@ test("links suppliers from the article and publishes versioned purchase prices",
   const createSource = page.getByRole("dialog", {
     name: "Add supplier source",
   });
-  const editor = page.getByRole("dialog", { name: "Purchase prices" });
+  const editor = panel.getByRole("region", { name: "Purchase prices" });
   const openSupplier = async (name: string) => {
     await panel
       .getByRole("button", { name: "Add supplier", exact: true })
@@ -103,6 +103,9 @@ test("links suppliers from the article and publishes versioned purchase prices",
   await expect(
     createSource.getByText(newSupplier, { exact: true }),
   ).toBeVisible();
+  await createSource
+    .getByLabel("Enter purchase price", { exact: true })
+    .uncheck();
   await linkSource(`P1-${suffix}`);
   await expect(
     createSource.getByText("The request could not be completed."),
@@ -112,6 +115,10 @@ test("links suppliers from the article and publishes versioned purchase prices",
   );
   await createSource
     .getByRole("button", { name: "Add supplier source", exact: true })
+    .click();
+  await expect(createSource).toBeHidden();
+  await panel
+    .getByRole("button", { name: "Edit purchase prices", exact: true })
     .click();
   await expect(editor).toBeVisible();
   expect(supplierRegistrations).toBe(1);
@@ -217,7 +224,9 @@ test("links suppliers from the article and publishes versioned purchase prices",
     4, 3, 2,
   ]);
   expect(prices.items[0]?.conditions).toEqual(concurrent.conditions);
-  await page.keyboard.press("Escape");
+  await editor
+    .getByRole("button", { name: "Close editor", exact: true })
+    .click();
   await expect(editor).toBeHidden();
 
   await openSupplier(existingSupplier);
@@ -227,9 +236,30 @@ test("links suppliers from the article and publishes versioned purchase prices",
   await expect(
     createSource.getByText(existingSupplier, { exact: true }),
   ).toBeVisible();
-  await linkSource(`P2-${suffix}`);
-  await expect(editor).toBeVisible();
-  await editor.getByRole("button", { name: "Close dialog" }).click();
+  await createSource.getByLabel("Supplier item number").fill(`P2-${suffix}`);
+  await createSource
+    .getByRole("combobox", { name: "Currency", exact: true })
+    .selectOption("EUR");
+  await createSource.getByLabel("Net price", { exact: true }).fill("14.75");
+  await createSource
+    .getByLabel("Minimum order quantity", { exact: true })
+    .fill("3");
+  await createSource
+    .getByLabel("Set as preferred source", { exact: true })
+    .check();
+  await createSource
+    .getByLabel("Reason for change", { exact: true })
+    .fill("First agreed terms");
+  await createSource
+    .getByRole("button", {
+      name: "Save assignment and purchase price",
+      exact: true,
+    })
+    .click();
+  await expect(createSource).toBeHidden();
+  await expect(
+    panel.getByText(/14\.750000 EUR \/ piece.*Minimum order quantity/),
+  ).toBeVisible();
   await expect(
     panel.getByRole("link", { name: existingSupplier, exact: true }),
   ).toBeVisible();
@@ -238,6 +268,7 @@ test("links suppliers from the article and publishes versioned purchase prices",
       expect.objectContaining({
         supplierId: existing.id,
         supplierSku: `P2-${suffix}`,
+        preferred: true,
       }),
     ]),
   );

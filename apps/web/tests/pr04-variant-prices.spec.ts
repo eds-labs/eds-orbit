@@ -78,9 +78,9 @@ test("publishes, overrides, restores and excludes a variant group price in the n
   await page.goto(`/p/${projectId}/inventory/articles/${articleId}`);
   const rail = page.getByRole("navigation", { name: /^(Layout|Article) sections$/ });
   await expect(rail).toBeVisible();
-  const pricingGroup = rail.locator("summary").filter({ hasText: "Prices and calculation" });
+  const pricingGroup = rail.locator("summary").filter({ hasText: "Prices & calculation" });
   if (await pricingGroup.isVisible()) await pricingGroup.click();
-  await rail.getByRole("button", { name: /^Sales prices$|^Sales price lists and tiers$/ }).click();
+  await rail.getByRole("button", { name: /^Sales prices$|^Sales prices & tiers$/ }).click();
   await page.getByText("Advanced price rules and tiers", { exact: true }).click();
   const panel = page.getByRole("region", {
     name: "Variant pricing",

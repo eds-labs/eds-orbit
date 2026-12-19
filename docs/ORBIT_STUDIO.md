@@ -614,8 +614,9 @@ Pass the list, selected record content and accessible labels to `MasterDetailWor
 
 ### Article pricing in full and quick layouts
 
-The full article uses one Studio rail. **Prices and calculation** groups the
-price overview, Sales lists and tiers, purchase prices, customer conditions,
+The full article uses one Studio rail. The standard places **Prices &
+calculation** directly after **Master data**. This group contains the
+price overview, sales prices and tiers, purchase prices, customer conditions,
 calculation and price history. Supplier sources remain available to authorized
 Purchasing readers. Each price destination applies the capability of its owning
 module before mounting. Confirmed price context, calculation basis and revision
@@ -641,8 +642,9 @@ from article master data. See [Direct article pricing](erp/Orbit_ERP_Preismanage
 
 Published and personal layouts keep their stored IDs, rules and placements.
 The runtime supplies unplaced registered components in the same rail. Price
-components join the pricing group and other functions appear under **More
-article sections**. Form and tabs profiles retain their original content as the default
+components join the existing pricing group, or the runtime adds a group after
+the saved **Master data** placement when present. Other functions appear under
+**More article sections**. Form and tabs profiles retain their original content as the default
 destination. The runtime additions are independent of saved layout revisions.
 Legacy `articleSection` and safety links resolve to the permitted component and
 its tab in the current layout. The authorized native workspace is the fallback

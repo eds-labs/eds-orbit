@@ -96,6 +96,32 @@ export async function assertArticlePricingReference(
   if (!article) throw new DomainError("NOT_FOUND", 404);
 }
 
+/** Price-maintenance context is available independently of order eligibility. */
+export async function articlePriceMaintenanceReference(tx: DbTx, scope: Scope, id: string) {
+  await requireInventoryAccess(tx, scope);
+  const where = { workspaceId: scope.workspaceId, projectId: scope.projectId };
+  const article = await tx.inventoryArticle.findFirst({
+    where: { ...where, id },
+    select: { unit: true, baseUnitCode: true, taxClassId: true, lifecycle: true },
+  });
+  if (!article) throw new DomainError("NOT_FOUND", 404);
+  return {
+    unit: effectiveBaseUnit(article),
+    taxBasisPoints: await readArticlePricePreviewTaxRate(tx, scope, article.taxClassId),
+    lifecycle: article.lifecycle,
+  };
+}
+
+/** Internal projection for callers that already authorized an article reference. */
+export async function readArticlePricePreviewTaxRate(tx: DbTx, scope: Scope, taxClassId: string | null) {
+  if (!taxClassId) return null;
+  const taxClass = await tx.erpTaxClass.findFirst({
+    where: { workspaceId: scope.workspaceId, projectId: scope.projectId, id: taxClassId, active: true },
+    select: { pricePreviewTaxBasisPoints: true },
+  });
+  return taxClass?.pricePreviewTaxBasisPoints ?? null;
+}
+
 const variantGroupSelect = {
   id: true,
   code: true,

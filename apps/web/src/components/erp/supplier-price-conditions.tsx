@@ -7,9 +7,10 @@ import {
   sourcePriceConditions,
   type SourcePrice,
 } from "../../../../../packages/schemas/src/purchasing";
-import { label } from "./requests";
-import priceStyles from "./supplier-prices.module.css";
-import styles from "./supplier-workspace.module.css";
+import styles from "./supplier-price-conditions.module.css";
+
+const label = (locale: Locale) => (de: string, en: string) =>
+  locale === "de" ? de : en;
 
 type TierDraft = {
   key: number;
@@ -185,7 +186,7 @@ function PriceTierFields({
 
   return (
     <fieldset
-      className={`${styles.stack} ${priceStyles.conditionGroup}`}
+      className={`${styles.stack} ${styles.conditionGroup}`}
       disabled={disabled}
     >
       <legend>
@@ -206,7 +207,7 @@ function PriceTierFields({
                   "Below the first tier quantity, the net price above applies.",
                 )}
           </p>
-          <ol className={`${styles.stack} ${priceStyles.tierRows}`}>
+          <ol className={`${styles.stack} ${styles.tierRows}`}>
             {tiers.map((tier, index) => (
               <li key={tier.key} className={styles.stack}>
                 <div className={styles.formGrid}>
@@ -294,32 +295,36 @@ export function SupplierPriceConditionsEditor({
   onChange,
   disabled,
   locale,
+  hideMinimum = false,
 }: {
   value: PriceConditionsDraft;
   onChange: (value: PriceConditionsDraft) => void;
   disabled: boolean;
   locale: Locale;
+  hideMinimum?: boolean;
 }) {
   const L = label(locale);
   return (
     <>
       <fieldset
-        className={`${styles.formGrid} ${priceStyles.conditionGroup}`}
+        className={`${styles.formGrid} ${styles.conditionGroup}`}
         disabled={disabled}
       >
         <legend>{L("Bestellmengen", "Order quantities")}</legend>
-        <label className={styles.field}>
-          <span className="field-label">
-            {L("Mindestbestellmenge", "Minimum order quantity")}
-          </span>
-          <Input
-            {...decimalInput}
-            value={value.minOrderQuantity}
-            onChange={(event) =>
-              onChange({ ...value, minOrderQuantity: event.target.value })
-            }
-          />
-        </label>
+        {!hideMinimum && (
+          <label className={styles.field}>
+            <span className="field-label">
+              {L("Mindestbestellmenge", "Minimum order quantity")}
+            </span>
+            <Input
+              {...decimalInput}
+              value={value.minOrderQuantity}
+              onChange={(event) =>
+                onChange({ ...value, minOrderQuantity: event.target.value })
+              }
+            />
+          </label>
+        )}
         <label className={styles.field}>
           <span className="field-label">
             {L("Bestellvielfaches", "Order multiple")}

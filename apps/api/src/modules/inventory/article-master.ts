@@ -58,7 +58,7 @@ const taxReference = {
   name: true,
   active: true,
 } as const;
-const taxSelect = { ...taxReference, version: true } as const;
+const taxSelect = { ...taxReference, version: true, pricePreviewTaxBasisPoints: true } as const;
 const successorReference = { id: true, sku: true, name: true } as const;
 const scopeOf = ({ workspaceId, projectId }: Scope) => ({
   workspaceId,

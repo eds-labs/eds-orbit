@@ -76,6 +76,8 @@ export {
 export {
   requireSalesPricingUnit,
   assertArticlePricingReference,
+  articlePriceMaintenanceReference,
+  readArticlePricePreviewTaxRate,
   salesPricingArticles,
   commercePricingArticles,
   salesPricingSubjectFilter,

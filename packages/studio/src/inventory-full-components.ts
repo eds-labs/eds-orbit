@@ -294,7 +294,7 @@ export const fullArticleStudioComponents: readonly StudioComplexComponent[] = [
     dataNeeds: ["purchasing.articleSources", "purchasing.priceComparison", "purchasing.costBasis"],
   }),
   articleComponent("pricingSales", {
-    label: text("Verkaufspreislisten und Staffeln", "Sales price lists and tiers"),
+    label: text("Verkaufspreise & Staffeln", "Sales prices & tiers"),
     description: text("Nutzt Preisvorschau und versionierte Verkaufsregeln.", "Uses native quotes and versioned Sales rules."),
     category: "module",
     state: "own",

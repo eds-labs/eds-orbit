@@ -14,8 +14,7 @@ import {
   type ArticleCalculationView,
 } from "../../../../../packages/schemas/src/sales-article-calculation";
 import { ArticlePriceProposal } from "./article-price-proposal";
-import { pricePath, type PricingContext, type PricingLocale } from "./article-pricing-context";
-import { useArticlePricePost } from "./article-pricing-sales";
+import { pricePath, priceUnavailableLabel, type PricingContext, type PricingLocale } from "./article-pricing-context";
 import { InventoryRequestError } from "./inventory-request-error";
 import { useInventoryQuery } from "./use-inventory-query";
 import styles from "./article-pricing.module.css";
@@ -64,11 +63,15 @@ function CostReason({ reason, L }: { reason: string; L: PricingLocale }) {
   if (reason === "no_preferred_source") return L("Keine bevorzugte Bezugsquelle", "No preferred supplier source");
   if (reason === "no_comparable_source") return L("Keine vergleichbare Bezugsquelle", "No comparable supplier source");
   if (reason === "no_manual_cost") return L("Kein bestätigter manueller EK", "No confirmed manual cost");
-  return `${L("Nicht verfügbar", "Unavailable")} (${reason})`;
+  if (reason === "no_eligible_price") return L("Für diese Menge ist kein Einkaufspreis gültig.", "No purchase price applies to this quantity.");
+  if (reason === "quantity_unrepresentable") return L("Die Menge kann nicht in die Preiseinheit umgerechnet werden.", "The quantity cannot be converted to the pricing unit.");
+  if (reason === "incomplete_components" || reason === "incomplete_component_sales") return L("Für mindestens eine Komponente fehlt ein Preis.", "At least one component is missing a price.");
+  if (reason === "no_effective_bom") return L("Es gibt keine gültige Stücklistenversion.", "No bill of materials revision applies.");
+  return L("Kalkulationsgrundlage nicht verfügbar", "Calculation inputs are unavailable");
 }
 
-function CalculationFacts({ result, L, showProfit = true }: {
-  result: CalculationResult; L: PricingLocale; showProfit?: boolean;
+function CalculationFacts({ result, L }: {
+  result: CalculationResult; L: PricingLocale;
 }) {
   const { currency } = result.context;
   const unavailable = L("Nicht verfügbar", "Unavailable");
@@ -78,10 +81,8 @@ function CalculationFacts({ result, L, showProfit = true }: {
     [L("VK netto", "Sales net"), amount(result.sale.net)],
     [L("VK brutto", "Sales gross"), amount(result.sale.gross)],
     [L("Kalkulations-EK", "Calculation cost"), result.cost.status === "available" ? amount(result.cost.net) : <CostReason key="cost" reason={result.cost.reason} L={L} />],
-    ...(showProfit ? [
-      [L("Rohertrag", "Gross profit"), amount(result.metrics.grossProfitNet)],
-      [L("Marge", "Margin"), ratio(result.metrics.marginPercent)],
-    ] : []),
+    [L("Rohertrag", "Gross profit"), amount(result.metrics.grossProfitNet)],
+    [L("Marge", "Margin"), ratio(result.metrics.marginPercent)],
     [L("Aufschlag", "Markup"), ratio(result.metrics.markupPercent)],
     [L("Deckungsbeitrag", "Contribution"), amount(result.metrics.contributionNet)],
   ];
@@ -113,44 +114,6 @@ function CalculationFacts({ result, L, showProfit = true }: {
           </dl>
         </div>
       )}
-    </div>
-  );
-}
-
-export function ArticleEconomicsOverview({ projectId, articleId, locale, context, basis, setBasis, revision }: {
-  projectId: string; articleId: string; locale: Locale; context: PricingContext;
-  basis: ArticleCalculationCostBasis; setBasis: (basis: ArticleCalculationCostBasis) => void; revision: number;
-}) {
-  const L: PricingLocale = (de, en) => locale === "de" ? de : en;
-  const [retry, setRetry] = useState(0);
-  const preview = useArticlePricePost<CalculationResult>(`${pricePath(projectId)}/articles/${articleId}/calculation/preview`, { ...context, partnerId: undefined, channelId: undefined, costBasis: basis }, revision + retry);
-  const result = preview.result;
-  const unavailable = L("Nicht verfügbar", "Unavailable");
-  return (
-    <div className={styles.card}>
-      <h3>{L("Rohertrag und Marge", "Gross profit and margin")}</h3>
-      {preview.loading && <Loading label={L("Kalkulation wird geladen …", "Loading calculation…")} />}
-      {preview.error && <InventoryRequestError error={preview.error} locale={locale} retry={() => setRetry((current) => current + 1)} />}
-      {result && (
-        <dl className={styles.profitFigures} aria-live="polite">
-          <div>
-            <dt>{L("Rohertrag", "Gross profit")}</dt>
-            <dd>{result.metrics.grossProfitNet === null ? unavailable : `${result.metrics.grossProfitNet} ${result.context.currency}`}</dd>
-          </div>
-          <div>
-            <dt>{L("Marge", "Margin")}</dt>
-            <dd>{result.metrics.marginPercent === null ? unavailable : `${result.metrics.marginPercent} %`}</dd>
-          </div>
-        </dl>
-      )}
-      <small>{costBasisLabel(basis, L)}</small>
-      <details className={styles.quoteDetails}>
-        <summary>{L("Kalkulationsbasis und Details", "Calculation basis and details")}</summary>
-        <div className="work-stack">
-          <BasisField value={basis} onChange={setBasis} L={L} />
-          {result && <CalculationFacts result={result} L={L} showProfit={false} />}
-        </div>
-      </details>
     </div>
   );
 }
@@ -341,7 +304,7 @@ export function ArticleCalculation({
                 <div><dt>{L("Vorgeschlagener VK netto", "Proposed sales net")}</dt><dd>{proposal.net} {context.currency}</dd></div>
                 <div><dt>{L("Rundungsdifferenz", "Rounding difference")}</dt><dd>{proposal.roundingDeltaNet} {context.currency}</dd></div>
               </dl>
-              {proposal.reason && <Alert kind="warning">{proposal.reason}</Alert>}
+              {proposal.reason && <Alert kind="warning">{priceUnavailableLabel({ status: "unresolved", reason: proposal.reason }, L)}</Alert>}
               {canPublish && proposal.status === "ready" && !policyBlocked && (
                 <Button type="button" size="sm" onClick={() => setShowPublish(true)}>{L("Preisrevision vorbereiten", "Prepare price revision")}</Button>
               )}

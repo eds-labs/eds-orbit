@@ -361,6 +361,7 @@ describe.skipIf(
       call("POST", "/inventory/tax-classes", {
         code: "PR04-COST",
         name: "Synthetic test classification",
+        pricePreviewTaxBasisPoints: 1900,
       }),
     );
     const a = await article({ taxClassId: taxClass.id });
@@ -411,7 +412,7 @@ describe.skipIf(
       preview(set.id, { on: today, additionalSetCostNet: "5" }),
     );
     expect(complete).toMatchObject({
-      sale: { net: "75.00" },
+      sale: { net: "75.00", gross: "89.25", tax: { source: "article_class", basisPoints: 1900 } },
       cost: { status: "available", net: "45.000000" },
       metrics: { grossProfitNet: "30.00" },
       set: {
@@ -423,6 +424,12 @@ describe.skipIf(
       },
     });
     expect(complete.fingerprint).not.toBe(missing.fingerprint);
+    const simulation = await result(preview(set.id, {
+      on: today, additionalSetCostNet: "5", manualTaxBasisPoints: 700,
+    }));
+    expect(simulation.sale).toMatchObject({
+      net: "75.00", gross: "80.25", tax: { source: "manual", basisPoints: 700 },
+    });
     const alternate = await result(
       preview(set.id, {
         on: today,

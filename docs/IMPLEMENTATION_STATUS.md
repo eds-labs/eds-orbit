@@ -1,3 +1,10 @@
+## ERP PR07.7 article pricing UX (local)
+
+The article price overview and Quick Edit share the fixed-price editor, first
+standard-list setup and purchasing workflow. The standard article layout puts
+pricing after master data. Published and personal customizations retain their
+placement. The cross-role business partner directory is reachable from CRM.
+See the [implementation and release notes](erp/Orbit_ERP_Preismanagement/PR/PR07_7_ARTICLE_PRICING.md).
 
 ## ERP PR07.6 workflow navigation (local)
 

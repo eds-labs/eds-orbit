@@ -480,6 +480,7 @@ export function resolvePrice(
     useNativeUnit?: boolean;
     channelId?: string;
     listId?: string;
+    groupId?: string;
   },
 ) {
   const { article, customer, published = [], variantPolicies = [] } = context;
@@ -509,13 +510,14 @@ export function resolvePrice(
     (list) => list.currency === currency && active(list, on),
   );
   const byId = new Map(lists.map((list) => [list.listId, list]));
+  const groupId = customer?.groupId ?? request.groupId;
   const belongs = (rule: Rule) =>
     (rule.scope === "customer" &&
       customer !== null &&
       rule.customerId === customer.id) ||
     (rule.scope === "group" &&
-      customer?.groupId != null &&
-      rule.groupId === customer.groupId);
+      groupId != null &&
+      rule.groupId === groupId);
   const assignments = rules.filter(
     (rule) => rule.value.kind === "assignment" && belongs(rule),
   );

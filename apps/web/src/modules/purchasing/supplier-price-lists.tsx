@@ -32,7 +32,7 @@ import {
   SupplierPriceConditions,
   SupplierPriceConditionsEditor,
   type PriceConditionsDraft,
-} from "./supplier-prices-conditions";
+} from "@/components/erp/supplier-price-conditions";
 import {
   label,
   purchasingError,

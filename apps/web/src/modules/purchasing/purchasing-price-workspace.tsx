@@ -34,7 +34,7 @@ import {
   serializePriceConditions,
   SupplierPriceConditions,
   SupplierPriceConditionsEditor,
-} from "./supplier-prices-conditions";
+} from "@/components/erp/supplier-price-conditions";
 import styles from "./purchasing-price-workspace.module.css";
 
 const endpoint = "/purchasing/price-changes";

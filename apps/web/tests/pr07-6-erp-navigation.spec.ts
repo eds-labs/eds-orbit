@@ -30,6 +30,7 @@ const expectedAreas = [
   ["Procurement & suppliers", "Beschaffung & Lieferanten"],
   ["Inventory", "Lager"],
   ["Customers", "Kunden"],
+  ["CRM", "CRM"],
   ["Sales", "Verkauf"],
   ["Payments", "Zahlungen"],
   ["Shipping", "Versand"],
@@ -202,6 +203,7 @@ test("ERP displays ordered localized areas and opens each authorized destination
   for (const [id, label, area] of [
     ["articles", "Artikelverwaltung", "Artikel & Kategorien"],
     ["customers", "Kundenverwaltung", "Kunden"],
+    ["business-partners", "Alle Geschäftspartner", "CRM"],
     ["suppliers", "Lieferanten", "Beschaffung & Lieferanten"],
   ]) {
     expect(

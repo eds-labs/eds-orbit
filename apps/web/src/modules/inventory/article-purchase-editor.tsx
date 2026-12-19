@@ -1,7 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import type { z } from "zod";
 import {
   Alert,
@@ -14,13 +20,22 @@ import {
 import { ApiError, post } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 import {
-  createSource,
+  createArticleSupplierSource,
   createSourcePrice,
+  initialSourcePrice,
   type priceOptions,
   type SourcePrice,
   type sourcePricePage,
   type SupplierSource,
 } from "../../../../../packages/schemas/src/purchasing";
+import {
+  emptyPriceConditions,
+  priceConditionsDraft,
+  priceDecimalPattern,
+  serializePriceConditions,
+  SupplierPriceConditionsEditor,
+  type PriceConditionsDraft,
+} from "@/components/erp/supplier-price-conditions";
 import { InventoryRequestError } from "./inventory-request-error";
 import { useInventoryQuery } from "./use-inventory-query";
 
@@ -46,6 +61,16 @@ export function articlePurchaseError(error: unknown, locale: Locale) {
         return L(
           "Dieser Artikel ist dem Lieferanten bereits zugeordnet.",
           "This item is already assigned to the supplier.",
+        );
+      case "SOURCE_PREFERENCE_CONFLICT":
+        return L(
+          "Die bevorzugte Bezugsquelle hat sich geändert. Prüfe die Auswahl und versuche es erneut.",
+          "The preferred source has changed. Check the selection and try again.",
+        );
+      case "SUPPLIER_SKU_INVALID":
+        return L(
+          "Die Lieferantenartikelnummer ist ungültig.",
+          "The supplier item number is invalid.",
         );
       case "SUPPLIER_SKU_CONFLICT":
         return L(
@@ -84,12 +109,219 @@ export function articlePurchaseError(error: unknown, locale: Locale) {
   );
 }
 
+type PriceFieldsDraft = {
+  net: string;
+  currency: string;
+  unitCode: string;
+  validFrom: string;
+  validUntil: string;
+  reason: string;
+  conditions: PriceConditionsDraft;
+};
+
+function priceInput(draft: PriceFieldsDraft, locale: Locale) {
+  const conditions = serializePriceConditions(draft.conditions, locale);
+  return {
+    ...conditions,
+    fields: {
+      net: draft.net.trim().replace(",", "."),
+      currency: draft.currency,
+      unitCode: draft.unitCode,
+      validFrom: draft.validFrom,
+      ...(draft.validUntil && { validUntil: draft.validUntil }),
+      ...(conditions.conditions && { conditions: conditions.conditions }),
+      reason: draft.reason.trim(),
+    },
+  };
+}
+
+function PurchasePriceFields({
+  draft,
+  options,
+  lockedUnit,
+  disabled,
+  locale,
+  onChange,
+}: {
+  draft: PriceFieldsDraft;
+  options: PriceOptions;
+  lockedUnit?: boolean;
+  disabled: boolean;
+  locale: Locale;
+  onChange: (draft: PriceFieldsDraft) => void;
+}) {
+  const L = label(locale);
+  const conditionError = serializePriceConditions(
+    draft.conditions,
+    locale,
+  ).error;
+  return (
+    <fieldset className="work-stack" disabled={disabled}>
+      <legend>{L("Einkaufspreis", "Purchase price")}</legend>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="grid gap-1">
+          <span className="field-label">{L("Nettopreis", "Net price")}</span>
+          <Input
+            required
+            value={draft.net}
+            inputMode="decimal"
+            maxLength={19}
+            pattern={priceDecimalPattern}
+            onChange={(event) =>
+              onChange({ ...draft, net: event.target.value })
+            }
+          />
+        </label>
+        <label className="grid gap-1">
+          <span className="field-label">{L("Währung", "Currency")}</span>
+          <select
+            className="input"
+            required
+            disabled={lockedUnit}
+            value={draft.currency}
+            onChange={(event) =>
+              onChange({ ...draft, currency: event.target.value })
+            }
+          >
+            <option value="">
+              {L("Währung auswählen", "Select currency")}
+            </option>
+            {options.currencies.map((currency) => (
+              <option key={currency}>{currency}</option>
+            ))}
+          </select>
+        </label>
+        <label className="grid gap-1">
+          <span className="field-label">
+            {L("Einkaufseinheit", "Purchasing unit")}
+          </span>
+          <select
+            className="input"
+            required
+            disabled={lockedUnit}
+            value={draft.unitCode}
+            onChange={(event) =>
+              onChange({ ...draft, unitCode: event.target.value })
+            }
+          >
+            <option value="">{L("Einheit auswählen", "Select unit")}</option>
+            {options.units.map(({ unitCode }) => (
+              <option key={unitCode}>{unitCode}</option>
+            ))}
+          </select>
+        </label>
+        <label className="grid gap-1">
+          <span className="field-label">
+            {L("Mindestbestellmenge", "Minimum order quantity")}
+          </span>
+          <Input
+            value={draft.conditions.minOrderQuantity}
+            inputMode="decimal"
+            maxLength={19}
+            pattern={priceDecimalPattern}
+            onChange={(event) =>
+              onChange({
+                ...draft,
+                conditions: {
+                  ...draft.conditions,
+                  minOrderQuantity: event.target.value,
+                },
+              })
+            }
+          />
+        </label>
+      </div>
+      <label className="grid gap-1">
+        <span className="field-label">
+          {L("Änderungsgrund", "Reason for change")}
+        </span>
+        <Input
+          required
+          value={draft.reason}
+          maxLength={300}
+          onChange={(event) =>
+            onChange({ ...draft, reason: event.target.value })
+          }
+        />
+      </label>
+      <details>
+        <summary>
+          {L("Gültigkeit und Staffelpreise", "Validity and tier prices")}
+        </summary>
+        <div className="work-stack">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="grid gap-1">
+              <span className="field-label">
+                {L("Gültig ab", "Valid from")}
+              </span>
+              <Input
+                required
+                type="date"
+                value={draft.validFrom}
+                onChange={(event) =>
+                  onChange({ ...draft, validFrom: event.target.value })
+                }
+              />
+            </label>
+            <label className="grid gap-1">
+              <span className="field-label">
+                {L("Gültig bis", "Valid until")}
+              </span>
+              <Input
+                type="date"
+                min={draft.validFrom}
+                value={draft.validUntil}
+                onChange={(event) =>
+                  onChange({ ...draft, validUntil: event.target.value })
+                }
+              />
+            </label>
+          </div>
+          <SupplierPriceConditionsEditor
+            value={draft.conditions}
+            hideMinimum
+            disabled={disabled}
+            locale={locale}
+            onChange={(conditions) => onChange({ ...draft, conditions })}
+          />
+        </div>
+      </details>
+      {conditionError && <p role="status">{conditionError}</p>}
+    </fieldset>
+  );
+}
+
+function purchaseDefaults(
+  options: PriceOptions,
+  today: string,
+  preferredUnit?: string,
+): PriceFieldsDraft {
+  return {
+    net: "",
+    currency:
+      options.defaultPurchaseCurrency ??
+      (options.currencies.length === 1 ? options.currencies[0]! : ""),
+    unitCode:
+      (
+        options.units.find((unit) => unit.unitCode === preferredUnit) ??
+        options.units.find((unit) => unit.unitCode === unit.baseUnitCode) ??
+        options.units[0]
+      )?.unitCode ?? "",
+    validFrom: today,
+    validUntil: "",
+    reason: "",
+    conditions: emptyPriceConditions,
+  };
+}
+
 export function ArticleSupplierSourceDialog({
   base,
   articleId,
   supplier,
   locale,
   canWrite,
+  canPublishPrice,
+  preferredSourceId,
   onClose,
   onCreated,
   onExistingSource,
@@ -100,6 +332,8 @@ export function ArticleSupplierSourceDialog({
   supplier: { id: string; name: string };
   locale: Locale;
   canWrite: boolean;
+  canPublishPrice: boolean;
+  preferredSourceId: string | null;
   onClose: () => void;
   onCreated: (record: SupplierSource) => void;
   onExistingSource: () => void;
@@ -107,37 +341,86 @@ export function ArticleSupplierSourceDialog({
 }) {
   const L = label(locale);
   const [supplierSku, setSku] = useState("");
+  const [preferred, setPreferred] = useState(false);
+  const [withPrice, setWithPrice] = useState(canPublishPrice);
+  const [priceDraft, setPriceDraft] = useState<PriceFieldsDraft | null>(null);
+  const [today] = useState(() => new Date().toISOString().slice(0, 10));
+  const retry = useRef<{ payload: string; key: string } | null>(null);
   const posting = useRef(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [conflict, setConflict] = useState(false);
+  const path = `${base}/suppliers/${encodeURIComponent(supplier.id)}`;
+  const options = useInventoryQuery<PriceOptions>(
+    canPublishPrice && withPrice
+      ? `${path}/articles/${encodeURIComponent(articleId)}/price-options`
+      : null,
+  );
+  const draft =
+    priceDraft ?? (options.fresh && purchaseDefaults(options.fresh, today));
+  const price = draft && priceInput(draft, locale);
+  const validPrice =
+    price &&
+    !price.error &&
+    initialSourcePrice.safeParse({
+      ...price.fields,
+      requestId: "00000000-0000-4000-8000-000000000000",
+    }).success;
+  const savePrice = canPublishPrice && withPrice;
+  const dirty = Boolean(supplierSku || preferred || priceDraft);
 
   useEffect(() => {
-    onDraftStateChange({ dirty: true, saving: pending });
-  }, [pending, onDraftStateChange]);
+    onDraftStateChange({ dirty, saving: pending });
+  }, [dirty, pending, onDraftStateChange]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const data = createSource.safeParse({
+    if (
+      posting.current ||
+      !canWrite ||
+      conflict ||
+      (savePrice && (!validPrice || !price))
+    )
+      return;
+    const source = {
       articleId,
       supplierSku: supplierSku.trim(),
+      ...(preferred && {
+        preferred: { expectedPreferredId: preferredSourceId },
+      }),
+    };
+    const payload = JSON.stringify({
+      ...source,
+      price: savePrice ? price?.fields : undefined,
     });
-    if (!data.success || posting.current || !canWrite) return;
+    if (savePrice && retry.current?.payload !== payload)
+      retry.current = { payload, key: crypto.randomUUID() };
+    const parsed = createArticleSupplierSource.safeParse({
+      ...source,
+      ...(savePrice && {
+        initialPrice: { ...price?.fields, requestId: retry.current?.key },
+      }),
+    });
+    if (!parsed.success) return;
+
     posting.current = true;
     setPending(true);
     setError(null);
     try {
-      onCreated(
-        await post<SupplierSource>(
-          `${base}/suppliers/${encodeURIComponent(supplier.id)}/sources`,
-          data.data,
-        ),
-      );
+      onCreated(await post<SupplierSource>(`${path}/sources`, parsed.data));
     } catch (reason) {
       if (
         reason instanceof ApiError &&
-        reason.code === "SUPPLIER_ARTICLE_ALREADY_LINKED"
-      )
+        [
+          "SUPPLIER_ARTICLE_ALREADY_LINKED",
+          "SOURCE_PREFERENCE_CONFLICT",
+        ].includes(reason.code)
+      ) {
         onExistingSource();
+        if (reason.code === "SUPPLIER_ARTICLE_ALREADY_LINKED")
+          setConflict(true);
+        if (reason.code === "SOURCE_PREFERENCE_CONFLICT") setPreferred(false);
+      }
       setError(reason);
     } finally {
       posting.current = false;
@@ -164,15 +447,81 @@ export function ArticleSupplierSourceDialog({
             onChange={(event) => setSku(event.target.value)}
           />
         </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={preferred}
+            disabled={pending || !canWrite}
+            onChange={(event) => setPreferred(event.target.checked)}
+          />{" "}
+          {L(
+            "Als bevorzugte Bezugsquelle festlegen",
+            "Set as preferred source",
+          )}
+        </label>
+        {preferred && preferredSourceId && (
+          <p>
+            {L(
+              "Die bisher bevorzugte Bezugsquelle wird ersetzt.",
+              "The current preferred source will be replaced.",
+            )}
+          </p>
+        )}
+        {canPublishPrice && (
+          <label>
+            <input
+              type="checkbox"
+              checked={withPrice}
+              disabled={pending}
+              onChange={(event) => setWithPrice(event.target.checked)}
+            />{" "}
+            {L("Einkaufspreis erfassen", "Enter purchase price")}
+          </label>
+        )}
+        {savePrice && options.loading && (
+          <Loading
+            label={L(
+              "Einkaufseinheiten werden geladen …",
+              "Loading purchasing units…",
+            )}
+          />
+        )}
+        {savePrice && options.error && (
+          <InventoryRequestError
+            error={options.error}
+            locale={locale}
+            retry={options.refresh}
+          />
+        )}
+        {savePrice && options.fresh && draft && (
+          <PurchasePriceFields
+            draft={draft}
+            options={options.fresh}
+            disabled={pending || !canWrite}
+            locale={locale}
+            onChange={setPriceDraft}
+          />
+        )}
         {Boolean(error) && (
           <Alert kind="error">{articlePurchaseError(error, locale)}</Alert>
         )}
         <div className="work-actions">
           <Button
             type="submit"
-            disabled={pending || !canWrite || !supplierSku.trim()}
+            disabled={
+              pending ||
+              !canWrite ||
+              conflict ||
+              !supplierSku.trim() ||
+              (savePrice && (!options.fresh || !validPrice))
+            }
           >
-            {L("Bezugsquelle hinzufügen", "Add supplier source")}
+            {savePrice
+              ? L(
+                  "Zuordnung und EK speichern",
+                  "Save assignment and purchase price",
+                )
+              : L("Bezugsquelle hinzufügen", "Add supplier source")}
           </Button>
           <Button
             type="button"
@@ -193,24 +542,22 @@ type PriceOptions = z.output<typeof priceOptions>;
 type Price = History["items"][number];
 const historyPageSize = 10;
 
-type PriceDraft = {
+type PriceDraft = PriceFieldsDraft & {
   version: number;
   previous: Price | null;
-  net: string;
-  currency: string;
-  unitCode: string;
-  validFrom: string;
-  validUntil: string;
-  reason: string;
 };
 
-export function ArticlePurchasePriceDialog({
+export function ArticleSupplierPrices({
   path,
   source,
   supplierName,
   supplierHref,
   locale,
   canWrite,
+  editing,
+  openingPriceId,
+  allowOpen,
+  onEdit,
   onClose,
   onPublished,
   onDraftStateChange,
@@ -221,6 +568,10 @@ export function ArticlePurchasePriceDialog({
   supplierHref: string;
   locale: Locale;
   canWrite: boolean;
+  editing: boolean;
+  openingPriceId?: string;
+  allowOpen: boolean;
+  onEdit: (priceId?: string) => void;
   onClose: () => void;
   onPublished: () => void;
   onDraftStateChange: (state: PurchaseDraftState) => void;
@@ -243,67 +594,86 @@ export function ArticlePurchasePriceDialog({
       status: "current",
     })}`,
   );
+  const lastVersion = useRef(source.version);
+  const refreshPrices = useEffectEvent(() => prices.refresh());
+  useEffect(() => {
+    if (lastVersion.current !== source.version) {
+      lastVersion.current = source.version;
+      refreshPrices();
+    }
+  }, [source.version]);
   const options = useInventoryQuery<PriceOptions>(
-    canWrite ? `${path}/price-options` : null,
+    canWrite && editing ? `${path}/price-options` : null,
   );
   const dirty = draft !== null;
 
   useEffect(() => {
-    onDraftStateChange({ dirty, saving: pending });
-  }, [dirty, pending, onDraftStateChange]);
+    if (editing) onDraftStateChange({ dirty, saving: pending });
+  }, [dirty, pending, editing, onDraftStateChange]);
 
   function start(previous: Price | null) {
     if (!canWrite || !prices.fresh || !options.fresh) return;
-    const { currencies, units, defaultPurchaseCurrency } = options.fresh;
-    const preferredUnit = source.packagingUnit?.unitCode;
-    const defaultUnit =
-      units.find((unit) => unit.unitCode === preferredUnit) ??
-      units.find((unit) => unit.unitCode === unit.baseUnitCode) ??
-      units[0];
     setDraft({
+      ...purchaseDefaults(options.fresh, today, source.packagingUnit?.unitCode),
       version: prices.fresh.sourceVersion,
       previous,
-      net: previous ? displayNet(previous.net, locale) : "",
-      currency:
-        previous?.currency ??
-        defaultPurchaseCurrency ??
-        (currencies.length === 1 ? currencies[0] : ""),
-      unitCode: previous?.unitCode ?? defaultUnit?.unitCode ?? "",
-      validFrom: today,
-      validUntil: previous?.validUntil ?? "",
-      reason: "",
+      ...(previous && {
+        net: displayNet(previous.net, locale),
+        currency: previous.currency,
+        unitCode: previous.unitCode,
+        validUntil: previous.validUntil ?? "",
+        conditions: priceConditionsDraft(previous.conditions),
+      }),
     });
     setError(null);
     setSaved(null);
   }
 
-  function update(
-    field: keyof Omit<PriceDraft, "version" | "previous">,
-    value: string,
-  ) {
-    setDraft((current) => current && { ...current, [field]: value });
-  }
+  const openingPriceHandled = useRef<string | null>(null);
+  const startPrice = useEffectEvent(start);
+  useEffect(() => {
+    if (!editing) {
+      openingPriceHandled.current = null;
+      return;
+    }
+    if (
+      !openingPriceId ||
+      openingPriceHandled.current === openingPriceId ||
+      !prices.fresh ||
+      !options.fresh
+    )
+      return;
+    openingPriceHandled.current = openingPriceId;
+    const selected = prices.fresh.items.find(
+      (item) => item.id === openingPriceId && !item.priceList,
+    );
+    if (
+      selected &&
+      options.fresh.units.some((unit) => unit.unitCode === selected.unitCode)
+    ) {
+      startPrice(selected);
+    }
+  }, [editing, openingPriceId, prices.fresh, options.fresh]);
 
   const canEdit =
     canWrite && Boolean(prices.fresh && options.fresh?.units.length);
+  const price = draft && priceInput(draft, locale);
   const validation =
     draft &&
-    createSourcePrice.safeParse({
-      version: draft.version,
-      currency: draft.currency,
-      unitCode: draft.unitCode,
-      net: draft.net.trim().replace(",", "."),
-      validFrom: draft.validFrom,
-      ...(draft.validUntil && { validUntil: draft.validUntil }),
-      ...(draft.previous?.conditions && {
-        conditions: draft.previous.conditions,
-      }),
-      reason: draft.reason.trim(),
-    });
+    price &&
+    !price.error &&
+    draft.reason.trim() &&
+    createSourcePrice.safeParse({ ...price.fields, version: draft.version });
 
   async function publish(event: FormEvent) {
     event.preventDefault();
-    if (!validation?.success || !canWrite || posting.current || conflict)
+    if (
+      !validation ||
+      !validation.success ||
+      !canWrite ||
+      posting.current ||
+      conflict
+    )
       return;
     const payload = JSON.stringify(validation.data);
     if (retry.current?.payload !== payload)
@@ -345,283 +715,264 @@ export function ArticlePurchasePriceDialog({
     retry.current = null;
   }
 
-  const current = prices.fresh;
-  return (
-    <Modal
-      title={L("Einkaufspreise", "Purchase prices")}
-      description={`${supplierName} · ${source.supplierSku}`}
-      onClose={() => !posting.current && onClose()}
-    >
+  const current = prices.data;
+  if (!editing) {
+    return (
       <div className="work-stack">
-        {saved && (
-          <Alert kind="success">
-            {L("EK-Preis veröffentlicht.", "Purchase price published.")}
-          </Alert>
-        )}
         {prices.error ? (
           <InventoryRequestError
             error={prices.error}
             locale={locale}
             retry={prices.refresh}
           />
-        ) : (
-          !current && (
-            <Loading
-              label={L(
-                "Einkaufspreise werden geladen …",
-                "Loading purchase prices…",
-              )}
-            />
-          )
-        )}
-        {options.error && (
-          <InventoryRequestError
-            error={options.error}
-            locale={locale}
-            retry={options.refresh}
-          />
-        )}
-        {canWrite && options.loading && (
+        ) : !current ? (
           <Loading
             label={L(
-              "Einkaufseinheiten werden geladen …",
-              "Loading purchasing units…",
+              "Einkaufspreise werden geladen …",
+              "Loading purchase prices…",
             )}
           />
-        )}
-        {canWrite && options.fresh?.units.length === 0 && (
-          <Alert kind="warning">
-            {L(
-              "Für diesen Artikel ist keine Einkaufseinheit verfügbar.",
-              "No purchasing unit is available for this item.",
-            )}
-          </Alert>
-        )}
-        {draft ? (
-          <form className="work-stack" onSubmit={publish}>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="grid gap-1">
-                <span className="field-label">
-                  {L("Nettopreis", "Net price")}
-                </span>
-                <Input
-                  value={draft.net}
-                  required
-                  inputMode="decimal"
-                  maxLength={19}
-                  disabled={pending}
-                  onChange={(event) => update("net", event.target.value)}
-                />
-              </label>
-              <label className="grid gap-1">
-                <span className="field-label">{L("Währung", "Currency")}</span>
-                <select
-                  className="input"
-                  value={draft.currency}
-                  required
-                  disabled={pending || Boolean(draft.previous)}
-                  onChange={(event) => update("currency", event.target.value)}
-                >
-                  <option value="">
-                    {L("Währung auswählen", "Select currency")}
-                  </option>
-                  {options.data?.currencies.map((currency) => (
-                    <option key={currency}>{currency}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="grid gap-1">
-                <span className="field-label">
-                  {L("Einkaufseinheit", "Purchasing unit")}
-                </span>
-                <select
-                  className="input"
-                  value={draft.unitCode}
-                  required
-                  disabled={pending || Boolean(draft.previous)}
-                  onChange={(event) => update("unitCode", event.target.value)}
-                >
-                  <option value="">
-                    {L("Einheit auswählen", "Select unit")}
-                  </option>
-                  {options.data?.units.map(({ unitCode }) => (
-                    <option key={unitCode}>{unitCode}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="grid gap-1">
-                <span className="field-label">
-                  {L("Gültig ab", "Valid from")}
-                </span>
-                <Input
-                  value={draft.validFrom}
-                  required
-                  type="date"
-                  disabled={pending}
-                  onChange={(event) => update("validFrom", event.target.value)}
-                />
-              </label>
-            </div>
-            <label className="grid gap-1">
-              <span className="field-label">
-                {L("Änderungsgrund", "Reason for change")}
-              </span>
-              <Input
-                value={draft.reason}
-                required
-                maxLength={300}
-                disabled={pending}
-                onChange={(event) => update("reason", event.target.value)}
-              />
-            </label>
-            <details>
-              <summary>
-                {L("Erweiterte Preisangaben", "Advanced price details")}
-              </summary>
-              <div className="work-stack">
-                <label className="grid gap-1">
-                  <span className="field-label">
-                    {L("Gültig bis", "Valid until")}
-                  </span>
-                  <Input
-                    value={draft.validUntil}
-                    type="date"
-                    min={draft.validFrom}
-                    disabled={pending}
-                    onChange={(event) =>
-                      update("validUntil", event.target.value)
-                    }
-                  />
-                </label>
-                {draft.previous?.conditions && (
-                  <p>
-                    {L(
-                      "Die bisherigen Preisstaffeln und Bestellbedingungen gelten auch für diese Revision.",
-                      "The existing tiers and order conditions carry over to this revision.",
-                    )}
-                  </p>
+        ) : current.items.length ? (
+          <ul
+            aria-label={L("Aktuelle Einkaufspreise", "Current purchase prices")}
+          >
+            {current.items.map((item) => (
+              <li key={item.id}>
+                {L("EK netto", "Net purchase price")} ·{" "}
+                {displayNet(item.net, locale)} {item.currency} / {item.unitCode}
+                {item.conditions?.minOrderQuantity && (
+                  <>
+                    {" "}
+                    · {L("Mindestbestellmenge", "Minimum order quantity")}{" "}
+                    {item.conditions.minOrderQuantity}
+                  </>
                 )}
-              </div>
-            </details>
-            {Boolean(error) && (
-              <Alert kind="error">{articlePurchaseError(error, locale)}</Alert>
-            )}
-            <div className="work-actions">
-              <Button
-                type="submit"
-                disabled={
-                  pending ||
-                  !canWrite ||
-                  conflict ||
-                  !validation?.success ||
-                  !options.data?.units.some(
-                    ({ unitCode }) => unitCode === draft.unitCode,
-                  )
-                }
-              >
-                {L("EK-Preis veröffentlichen", "Publish purchase price")}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={pending}
-                onClick={resetDraft}
-              >
-                {conflict
-                  ? L("Aktuelle Preise prüfen", "Review current prices")
-                  : L("Abbrechen", "Cancel")}
-              </Button>
-            </div>
-          </form>
+                {item.priceList && <> · {item.priceList.name}</>}
+                {canWrite && !item.priceList && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    disabled={!allowOpen}
+                    onClick={() => onEdit(item.id)}
+                    aria-label={`${L("EK netto bearbeiten", "Edit net purchase price")} · ${supplierName} · ${item.currency} / ${item.unitCode}`}
+                  >
+                    {L("Bearbeiten", "Edit")}
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
         ) : (
-          current && (
-            <>
-              {current.items.length === 0 && (
-                <Empty
-                  title={L(
-                    "Keine aktuell gültigen Einkaufspreise",
-                    "No current purchase prices",
-                  )}
-                />
-              )}
-              {current.items.map((price) => (
-                <div className="work-actions" key={price.id}>
-                  <strong>
-                    {displayNet(price.net, locale)} {price.currency} /{" "}
-                    {price.unitCode}
-                  </strong>
-                  {price.priceList && (
-                    <span>
-                      {price.priceList.name} · {L("Revision", "Revision")}{" "}
-                      {price.priceList.revision}
-                    </span>
-                  )}
-                  {canEdit &&
-                    !price.priceList &&
-                    options.fresh?.units.some(
-                      ({ unitCode }) => unitCode === price.unitCode,
-                    ) && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => start(price)}
-                      >
-                        {L("Bearbeiten", "Edit")}
-                      </Button>
-                    )}
-                </div>
-              ))}
-              {(page > 1 || current.total > historyPageSize) && (
-                <div className="work-actions">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={page === 1}
-                    onClick={() => setPage(page - 1)}
-                  >
-                    {L("Zurück", "Previous")}
-                  </Button>
-                  <span>
-                    {page} / {Math.ceil(current.total / historyPageSize)}
-                  </span>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={page * historyPageSize >= current.total}
-                    onClick={() => setPage(page + 1)}
-                  >
-                    {L("Weiter", "Next")}
-                  </Button>
-                </div>
-              )}
-              {canEdit && (
-                <div className="work-actions">
-                  <Button type="button" onClick={() => start(null)}>
-                    {current.total
-                      ? L("Neuer EK-Preis", "New purchase price")
-                      : L("Neuen EK-Preis eingeben", "Enter purchase price")}
-                  </Button>
-                </div>
-              )}
-            </>
-          )
+          <p>{L("Kein gültiger Einkaufspreis", "No current purchase price")}</p>
         )}
-        <details>
-          <summary>
-            {L(
-              "Staffeln, Preislisten und Verlauf",
-              "Tiers, price lists and history",
-            )}
-          </summary>
-          <Link href={supplierHref}>
-            {L("Preise im Einkauf öffnen", "Open prices in Purchasing")}
-          </Link>
-        </details>
+        {(canWrite || (current?.total ?? 0) > historyPageSize) && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={!allowOpen}
+            onClick={() => onEdit()}
+          >
+            {canWrite
+              ? L("EK-Preise bearbeiten", "Edit purchase prices")
+              : L("Alle EK-Preise anzeigen", "View all purchase prices")}
+          </Button>
+        )}
       </div>
-    </Modal>
+    );
+  }
+  return (
+    <section
+      className="work-stack"
+      aria-label={L("Einkaufspreise", "Purchase prices")}
+    >
+      <div className="work-actions">
+        <strong>
+          {L("Einkaufspreise", "Purchase prices")} · {supplierName}
+        </strong>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          disabled={dirty || pending}
+          onClick={onClose}
+        >
+          {L("Bearbeitung schließen", "Close editor")}
+        </Button>
+      </div>
+      {saved && (
+        <Alert kind="success">
+          {L("EK-Preis veröffentlicht.", "Purchase price published.")}
+        </Alert>
+      )}
+      {prices.error ? (
+        <InventoryRequestError
+          error={prices.error}
+          locale={locale}
+          retry={prices.refresh}
+        />
+      ) : (
+        !current && (
+          <Loading
+            label={L(
+              "Einkaufspreise werden geladen …",
+              "Loading purchase prices…",
+            )}
+          />
+        )
+      )}
+      {options.error && (
+        <InventoryRequestError
+          error={options.error}
+          locale={locale}
+          retry={options.refresh}
+        />
+      )}
+      {canWrite && options.loading && (
+        <Loading
+          label={L(
+            "Einkaufseinheiten werden geladen …",
+            "Loading purchasing units…",
+          )}
+        />
+      )}
+      {canWrite && options.fresh?.units.length === 0 && (
+        <Alert kind="warning">
+          {L(
+            "Für diesen Artikel ist keine Einkaufseinheit verfügbar.",
+            "No purchasing unit is available for this item.",
+          )}
+        </Alert>
+      )}
+      {draft ? (
+        <form className="work-stack" onSubmit={publish}>
+          {options.data && (
+            <PurchasePriceFields
+              draft={draft}
+              options={options.data}
+              lockedUnit={Boolean(draft.previous)}
+              disabled={pending}
+              locale={locale}
+              onChange={(value) => setDraft({ ...draft, ...value })}
+            />
+          )}
+          {Boolean(error) && (
+            <Alert kind="error">{articlePurchaseError(error, locale)}</Alert>
+          )}
+          <div className="work-actions">
+            <Button
+              type="submit"
+              disabled={
+                pending ||
+                !canWrite ||
+                conflict ||
+                !validation ||
+                !validation.success ||
+                !options.data?.units.some(
+                  ({ unitCode }) => unitCode === draft.unitCode,
+                )
+              }
+            >
+              {L("EK-Preis veröffentlichen", "Publish purchase price")}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={pending}
+              onClick={resetDraft}
+            >
+              {conflict
+                ? L("Aktuelle Preise prüfen", "Review current prices")
+                : L("Abbrechen", "Cancel")}
+            </Button>
+          </div>
+        </form>
+      ) : (
+        current && (
+          <>
+            {current.items.length === 0 && (
+              <Empty
+                title={L(
+                  "Keine aktuell gültigen Einkaufspreise",
+                  "No current purchase prices",
+                )}
+              />
+            )}
+            {current.items.map((price) => (
+              <div className="work-actions" key={price.id}>
+                <strong>
+                  {displayNet(price.net, locale)} {price.currency} /{" "}
+                  {price.unitCode}
+                </strong>
+                {price.priceList && (
+                  <span>
+                    {price.priceList.name} · {L("Revision", "Revision")}{" "}
+                    {price.priceList.revision}
+                  </span>
+                )}
+                {canEdit &&
+                  !price.priceList &&
+                  options.fresh?.units.some(
+                    ({ unitCode }) => unitCode === price.unitCode,
+                  ) && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => start(price)}
+                    >
+                      {L("Bearbeiten", "Edit")}
+                    </Button>
+                  )}
+              </div>
+            ))}
+            {(page > 1 || current.total > historyPageSize) && (
+              <div className="work-actions">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={page === 1}
+                  onClick={() => setPage(page - 1)}
+                >
+                  {L("Zurück", "Previous")}
+                </Button>
+                <span>
+                  {page} / {Math.ceil(current.total / historyPageSize)}
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={page * historyPageSize >= current.total}
+                  onClick={() => setPage(page + 1)}
+                >
+                  {L("Weiter", "Next")}
+                </Button>
+              </div>
+            )}
+            {canEdit && (
+              <div className="work-actions">
+                <Button type="button" onClick={() => start(null)}>
+                  {current.total
+                    ? L("Neuer EK-Preis", "New purchase price")
+                    : L("Neuen EK-Preis eingeben", "Enter purchase price")}
+                </Button>
+              </div>
+            )}
+          </>
+        )
+      )}
+      <details>
+        <summary>
+          {L("Preislisten und Verlauf", "Price lists and history")}
+        </summary>
+        <Link href={supplierHref}>
+          {L("Preise im Einkauf öffnen", "Open prices in Purchasing")}
+        </Link>
+      </details>
+    </section>
   );
 }
 

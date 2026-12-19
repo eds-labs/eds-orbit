@@ -20,6 +20,7 @@ import { authorize, can } from "../../platform/tenancy/permissions.ts";
 import { DomainError, hash } from "../../shared.ts";
 import { CURRENCY_DECIMALS } from "../finance/contract.ts";
 import {
+  readArticlePricePreviewTaxRate,
   readSetCompositionForCalculation,
   salesPricingArticles,
   type PricingUnit,
@@ -329,6 +330,10 @@ export async function previewArticleCalculation(
     strategy,
     rounding,
   } = input;
+  const configuredTaxBasisPoints = manualTaxBasisPoints === undefined
+    ? await readArticlePricePreviewTaxRate(tx, sales, article.taxClassId)
+    : null;
+  const pricePreviewTaxBasisPoints = manualTaxBasisPoints ?? configuredTaxBasisPoints ?? undefined;
   const decimals = CURRENCY_DECIMALS[currency];
   const quoteInput = {
     articleId,
@@ -338,7 +343,7 @@ export async function previewArticleCalculation(
     currency,
     partnerId,
     channelId,
-    manualTaxBasisPoints,
+    manualTaxBasisPoints: pricePreviewTaxBasisPoints,
   };
   const [current, costs] = await Promise.all([
     quoteSalePrice(tx, sales, quoteInput),
@@ -361,12 +366,12 @@ export async function previewArticleCalculation(
               ? { unit: article.baseUnit, net: quote.unitNet }
               : null),
           tax:
-            manualTaxBasisPoints === undefined
+            pricePreviewTaxBasisPoints === undefined
               ? null
               : {
                   classId: article.taxClassId,
-                  source: "manual" as const,
-                  basisPoints: manualTaxBasisPoints,
+                  source: manualTaxBasisPoints === undefined ? "article_class" : "manual",
+                  basisPoints: pricePreviewTaxBasisPoints,
                 },
         }
       : { net: null, gross: null, referenceNet: null, tax: null };

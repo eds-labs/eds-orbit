@@ -102,7 +102,7 @@ export const articleCalculationView = z.strictObject({
     tax: z
       .strictObject({
         classId: uuid.nullable(),
-        source: z.literal("manual"),
+        source: z.enum(["manual", "article_class"]),
         basisPoints: z.int().min(0).max(10_000),
       })
       .nullable(),

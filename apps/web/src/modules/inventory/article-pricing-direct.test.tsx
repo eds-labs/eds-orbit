@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api";
 import type { SalesPriceListRevision, SalesPriceRuleRevision } from "../../../../../packages/schemas/src/sales-pricing";
 import { ArticleDirectSalesPrices } from "./article-pricing-direct";
+import type { DailyArticlePricing } from "./article-pricing-overview";
 import type { ArticleDetail } from "./api";
 
 vi.mock("../../../../api/src/modules/registry.ts", () => ({
@@ -22,6 +23,8 @@ const projectId = "10000000-0000-4000-8000-000000000001";
 const articleId = "10000000-0000-4000-8000-000000000002";
 const standardId = "10000000-0000-4000-8000-000000000003";
 const retailListId = "10000000-0000-4000-8000-000000000004";
+const groupId = "10000000-0000-4000-8000-000000000006";
+const secondGroupId = "10000000-0000-4000-8000-000000000007";
 const ruleId = "10000000-0000-4000-8000-000000000005";
 const endpoint = `/projects/${projectId}/sales/pricing/rules`;
 const day = new Date().toISOString().slice(0, 10);
@@ -43,7 +46,35 @@ const article = {
 } as unknown as ArticleDetail;
 
 function page<T>(items: T[]) {
-  return { items, total: items.length, pageSize: 50 };
+  return { items, total: items.length, page: 1, pageSize: 50 };
+}
+
+const unresolved = { status: "unresolved", reason: "PRICE_NOT_CONFIGURED" } as const;
+
+function overview(change: Partial<DailyArticlePricing> = {}): DailyArticlePricing {
+  return {
+    projectCurrency: "EUR", currency: "EUR", unit: "pcs", on: day, taxBasisPoints: null, configuredTaxBasisPoints: null,
+    standardList: standard, standardListStatus: "active", standard: unresolved, standardSource: "unavailable",
+    groups: page([]),
+    lists: page([{ list: alternate, quote: unresolved, source: "unavailable" }]),
+    discountGroups: [],
+    ...change,
+  };
+}
+
+function responses(change: Partial<DailyArticlePricing> = {}) {
+  api.mockImplementation(async (path: string) => {
+    if (path.includes("/overview?")) return overview(change);
+    if (path.includes("/rules?")) return page([priceRule]);
+    if (path.includes("/conditions?")) return page([]);
+    if (path.endsWith("/amount-preview")) return { net: "60", gross: "71.40", taxBasisPoints: 1900 };
+    return { policy: { costBasis: "preferred" } };
+  });
+  post.mockImplementation(async (path: string) => {
+    if (path.endsWith("/amount-preview")) return { net: "100.000000", gross: "119.00", taxBasisPoints: 1900 };
+    if (path.endsWith("/standard-list")) return { list: standard, created: true };
+    return {};
+  });
 }
 
 let container: HTMLDivElement;
@@ -59,11 +90,7 @@ beforeEach(() => {
   onChanged.mockReset();
   onDraftStateChange.mockReset();
   onTaxConfirmed.mockReset();
-  api.mockImplementation(async (path: string) => {
-    if (path.includes("/lists?")) return page([standard, alternate]);
-    if (path.includes("/rules?")) return page([priceRule]);
-    throw new Error(`Unexpected request ${path}`);
-  });
+  responses();
   container = document.body.appendChild(document.createElement("div"));
   root = createRoot(container);
 });
@@ -74,17 +101,17 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-async function render(approve = true, revision = 0) {
+async function render(approve = true, revision = 0, prepare = true) {
   await act(() => root.render(
     <ArticleDirectSalesPrices {...{ article, projectId, onChanged, onDraftStateChange, onTaxConfirmed }}
-      locale="en" revision={revision}
+      locale="en" revision={revision} onCurrencyChanged={vi.fn()}
       context={{ on: "2045-01-01", currency: "EUR", quantity: "100", unit: "box", partnerId: ruleId }}
-      capabilities={{ sales: true, prepare: true, approve, conditions: true, calculation: true }} />,
+      capabilities={{ sales: true, prepare, approve, conditions: true, conditionPrepare: true, calculation: true }} />,
   ));
 }
 
-function field(label: string) {
-  const match = [...container.querySelectorAll("label")].find((item) => item.textContent?.trim() === label);
+function field(label: string, scope: Element = container) {
+  const match = [...scope.querySelectorAll("label")].find((item) => item.textContent?.trim() === label);
   const input = match?.querySelector("input");
   if (!input) throw new Error(`Missing field ${label}`);
   return input;
@@ -98,9 +125,9 @@ function button(label: string, scope: Element = container) {
   return [...scope.querySelectorAll("button")].find((item) => item.textContent?.trim() === label);
 }
 
-async function change(label: string, value: string) {
+async function change(label: string, value: string, scope?: Element) {
   await act(() => {
-    const input = field(label);
+    const input = field(label, scope);
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
@@ -114,16 +141,15 @@ async function submit(name: string) {
 
 describe("direct article sales price editing", () => {
   it("uses explicit VAT and publishes the reviewed fixed rule while preserving its existing terms", async () => {
-    post.mockResolvedValue({});
     await render();
     expect(field("Standard selling price (net)").value).toBe("60");
     expect(field("Standard selling price (gross)").readOnly).toBe(true);
     await change("VAT rate (%)", "19");
-    expect(field("Standard selling price (gross)").value).toBe("71.40");
+    await vi.waitFor(() => expect(field("Standard selling price (gross)").value).toBe("71.40"));
     await change("Standard selling price (gross)", "119.00");
     await submit("Standard selling price");
-    const reviewed = post.mock.calls[0]?.[1];
-    expect(post).toHaveBeenNthCalledWith(1, endpoint + "/preview", expect.objectContaining({
+    const reviewed = post.mock.calls.find(([path]) => path === endpoint + "/preview")?.[1];
+    expect(post).toHaveBeenCalledWith(endpoint + "/preview", expect.objectContaining({
       articleId, ruleId, listId: standardId, expectedVersion: 3, validFrom: day,
       unitCode: "pcs", customerId: null, priority: 3,
       value: { ...priceRule.value, net: "100.000000" },
@@ -131,36 +157,36 @@ describe("direct article sales price editing", () => {
     expect(onDraftStateChange).toHaveBeenLastCalledWith({ dirty: true, saving: false });
     expect(onTaxConfirmed).not.toHaveBeenCalled();
     await act(() => button("Publish price revision", form("Standard selling price"))!.click());
-    expect(post).toHaveBeenNthCalledWith(2, endpoint + "/publish", reviewed);
+    expect(post).toHaveBeenCalledWith(endpoint + "/publish", reviewed);
     expect(onChanged).toHaveBeenCalledTimes(1);
     expect(onTaxConfirmed).toHaveBeenCalledWith(1900);
     expect(onDraftStateChange).toHaveBeenLastCalledWith({ dirty: false, saving: false });
   });
 
   it("prepares additional, retail and minimum prices with their existing scopes", async () => {
-    post.mockResolvedValue({});
     await render(false);
-    await change("Additional list price (net)", "42,05");
-    await submit("Additional selling price");
+    await change("Selling price (net)", "42,05");
+    await submit("Secondary");
     await change("Recommended retail price (net)", "100");
     await submit("Recommended retail price");
     await change("Minimum selling price (net)", "30");
     await submit("Minimum selling price");
-    expect(post).toHaveBeenNthCalledWith(1, endpoint + "/preview", expect.objectContaining({
+    expect(post).toHaveBeenCalledWith(endpoint + "/preview", expect.objectContaining({
       scope: "list", listId: retailListId, expectedVersion: null, value: expect.objectContaining({ kind: "price", net: "42.05" }),
     }));
-    expect(post).toHaveBeenNthCalledWith(2, endpoint + "/preview", expect.objectContaining({
+    expect(post).toHaveBeenCalledWith(endpoint + "/preview", expect.objectContaining({
       scope: "standard", listId: null, value: expect.objectContaining({ kind: "retail", net: "100" }),
     }));
-    expect(post).toHaveBeenNthCalledWith(3, endpoint + "/preview", expect.objectContaining({
+    await vi.waitFor(() => expect(post).toHaveBeenCalledWith(endpoint + "/preview", expect.objectContaining({
       scope: "standard", listId: null, value: expect.objectContaining({ kind: "floor", net: "30" }),
-    }));
+    })));
     expect(button("Publish price revision")).toBeUndefined();
   });
 
   it("protects a scheduled head while displaying its effective revision", async () => {
     api.mockImplementation(async (path: string) => {
-      if (path.includes("/lists?")) return page([standard]);
+      if (path.includes("/overview?")) return overview({ lists: page([]) });
+      if (path.includes("/conditions?")) return page([]);
       if (new URL(path, "https://test.invalid").searchParams.has("on")) return page([priceRule]);
       return page([{ ...priceRule, version: 4, validFrom: "2099-01-01" }]);
     });
@@ -174,25 +200,73 @@ describe("direct article sales price editing", () => {
   it("keeps a draft discardable when its price list is retired", async () => {
     await render();
     await change("Standard selling price (net)", "72");
-    await change("Additional list price (net)", "29");
-    api.mockResolvedValue(page([]));
+    await change("Selling price (net)", "29");
+    responses({ standardList: null, standardListStatus: "scheduled", lists: page([]) });
     await render(true, 1);
     expect(field("Standard selling price (net)").value).toBe("72");
-    expect(field("Additional list price (net)").value).toBe("29");
+    expect(field("Selling price (net)").value).toBe("29");
     expect(button("Review change", form("Standard selling price"))?.disabled).toBe(true);
-    expect(button("Review change", form("Additional selling price"))?.disabled).toBe(true);
+    expect(button("Review change", form("Secondary"))?.disabled).toBe(true);
     await act(() => button("Discard change", form("Standard selling price"))!.click());
-    await act(() => button("Discard change", form("Additional selling price"))!.click());
+    await act(() => button("Discard change", form("Secondary"))!.click());
     expect(onDraftStateChange).toHaveBeenLastCalledWith({ dirty: false, saving: false });
     expect(form("Standard selling price")).toBeNull();
-    expect(form("Additional selling price")).toBeNull();
+    expect(form("Secondary")).toBeNull();
     expect(post).not.toHaveBeenCalled();
+  });
+
+  it("requires explicit confirmation before creating the first standard list", async () => {
+    responses({ standardList: null, standardListStatus: "missing", lists: page([]) });
+    await render();
+    await change("Standard selling price (net)", "75");
+    await submit("Standard selling price");
+    expect(post).not.toHaveBeenCalled();
+    expect(container.textContent).toContain("EUR / pcs");
+    await act(() => button("Confirm default price list and review price")!.click());
+    expect(post).toHaveBeenCalledWith(expect.stringMatching(/standard-list$/), { currency: "EUR", confirmed: true });
+    expect(post).toHaveBeenCalledWith(endpoint + "/preview", expect.objectContaining({ listId: standardId, value: expect.objectContaining({ net: "75" }) }));
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+
+  it("explains the missing setup permission and keeps regular condition editing permission separate", async () => {
+    responses({ standardList: null, standardListStatus: "missing", lists: page([]) });
+    await render(false);
+    expect(field("Standard selling price (net)").readOnly).toBe(true);
+    expect(container.textContent).toContain("An authorized user must set up a central default price list");
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it("edits two configured customer groups independently and shows native price evidence", async () => {
+    const quote = { status: "resolved", unit: "pcs", unitNet: "58.00", unitGross: "69.02", source: "price_book", fingerprint: "native",
+      evidence: { rule: null, list: null, discount: { id: ruleId, version: 2 }, floor: null, tier: null } } as const;
+    responses({
+      groups: page([
+        { id: groupId, name: "Resellers", quote, source: "calculated" },
+        { id: secondGroupId, name: "Wholesale", quote: unresolved, source: "unavailable" },
+      ]),
+      discountGroups: [{ id: groupId, name: "Product discount" }],
+    });
+    await render();
+    expect(container.textContent).toContain("Product discount");
+    expect(form("Resellers").textContent).toContain("Discount revision");
+    await change("Selling price (net)", "50", form("Resellers"));
+    await change("Selling price (net)", "45", form("Wholesale"));
+    await submit("Resellers");
+    await submit("Wholesale");
+    const conditions = endpoint.replace(/rules$/, "conditions") + "/preview";
+    expect(post).toHaveBeenCalledWith(conditions, expect.objectContaining({ scope: "group", groupId, listId: null, value: expect.objectContaining({ net: "50" }) }));
+    expect(post).toHaveBeenCalledWith(conditions, expect.objectContaining({ scope: "group", groupId: secondGroupId, listId: null, value: expect.objectContaining({ net: "45" }) }));
+    await act(() => button("Discard change", form("Resellers"))!.click());
+    expect(onDraftStateChange).toHaveBeenLastCalledWith({ dirty: true, saving: false });
+    await act(() => button("Discard change", form("Wholesale"))!.click());
+    expect(onDraftStateChange).toHaveBeenLastCalledWith({ dirty: false, saving: false });
   });
 
   it("keeps the existing exact-target review mounted during a governed publication", async () => {
     api.mockImplementation(async (path: string) => {
-      if (path.includes("/lists?")) return page([standard]);
+      if (path.includes("/overview?")) return overview({ lists: page([]) });
       if (path.includes("/rules?")) return page([priceRule]);
+      if (path.includes("/conditions?")) return page([]);
       return { policy: { costBasis: "preferred" } };
     });
     let finishReview!: (value: object) => void;

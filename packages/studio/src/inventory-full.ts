@@ -81,29 +81,66 @@ function tab(
 
 export function articlePricingGroup(locale: "de" | "en"): StudioContainerNode {
   const label = (de: string, en: string) => (locale === "de" ? de : en);
-  return group("pricing-group", label("Preise und Kalkulation", "Prices and calculation"), [
-    entry("article-price-summary", label("Preisübersicht", "Price overview"), "sales", [
-      component("pricingOverview"),
-    ]),
-    entry("pricing-sales", label("Verkaufspreislisten und Staffeln", "Sales price lists and tiers"), "sales", [
-      component("pricingSales"),
-    ]),
-    entry("pricing-purchase", label("Einkaufspreise", "Purchase prices"), "sales", [
-      component("pricingPurchase"),
-    ]),
-    entry("pricing-conditions", label("Kundenkonditionen", "Customer conditions"), "sales", [
-      component("pricingConditions"),
-    ]),
-    entry("pricing-calculation", label("Kalkulation", "Calculation"), "sales", [
-      component("pricingCalculation"),
-    ]),
-    entry("pricing-history", label("Preishistorie", "Price history"), "sales", [
-      component("pricingHistory"),
-    ]),
-  ]);
+  return group(
+    "pricing-group",
+    label("Preise & Kalkulation", "Prices & calculation"),
+    [
+      entry(
+        "article-price-summary",
+        label("Preisübersicht", "Price overview"),
+        "sales",
+        [component("pricingOverview")],
+      ),
+      entry(
+        "pricing-sales",
+        label("Verkaufspreise & Staffeln", "Sales prices & tiers"),
+        "sales",
+        [component("pricingSales")],
+      ),
+      entry(
+        "pricing-purchase",
+        label("Einkaufspreise", "Purchase prices"),
+        "sales",
+        [component("pricingPurchase")],
+      ),
+      entry(
+        "pricing-conditions",
+        label("Kundenkonditionen", "Customer conditions"),
+        "sales",
+        [component("pricingConditions")],
+      ),
+      entry(
+        "pricing-calculation",
+        label("Kalkulation", "Calculation"),
+        "sales",
+        [component("pricingCalculation")],
+      ),
+      entry(
+        "pricing-history",
+        label("Preishistorie", "Price history"),
+        "sales",
+        [component("pricingHistory")],
+      ),
+    ],
+  );
 }
 
-/** Delivered layout revision 4. Stable node IDs are also used by native deep links. */
+export function insertArticlePricingGroup(
+  children: StudioNode[],
+  pricing: StudioContainerNode,
+): StudioNode[] {
+  const masterIndex = children.findIndex(
+    (node) => node.kind === "navItem" && node.id === "master",
+  );
+  const insertionIndex = masterIndex < 0 ? children.length : masterIndex + 1;
+  return [
+    ...children.slice(0, insertionIndex),
+    pricing,
+    ...children.slice(insertionIndex),
+  ];
+}
+
+/** Delivered layout revision 5. Stable node IDs are also used by native deep links. */
 export function fullArticleStandardLayout(locale: "de" | "en"): StudioLayout {
   const label = (de: string, en: string) => (locale === "de" ? de : en);
   const masterTabs: StudioContainerNode = {
@@ -166,6 +203,7 @@ export function fullArticleStandardLayout(locale: "de" | "en"): StudioLayout {
             ]),
             isDefault: true,
           },
+          articlePricingGroup(locale),
           entry(
             "content",
             label("Beschreibungen und SEO", "Descriptions and SEO"),
@@ -221,7 +259,6 @@ export function fullArticleStandardLayout(locale: "de" | "en"): StudioLayout {
             "sales",
             [component("supplierSources")],
           ),
-          articlePricingGroup(locale),
           entry("variants", label("Varianten", "Variants"), "details", [
             component("variants"),
           ]),

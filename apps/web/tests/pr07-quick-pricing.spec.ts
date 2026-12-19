@@ -169,7 +169,7 @@ test("creates and revises Sales and Purchasing prices in article Quick edit", as
     if (
       request.method() === "GET" &&
       (path === `${salesPath}/rules` ||
-        path.endsWith("/quick") ||
+        path.endsWith("/overview") ||
         path === `${purchasePath}/articles/${article.id}/sources`)
     )
       priceReads.push(path);
@@ -191,9 +191,7 @@ test("creates and revises Sales and Purchasing prices in article Quick edit", as
   const net = standardNet(page);
   await expect(net).toBeEditable();
   await expect(net).toHaveValue("");
-  await expect(quick.getByLabel("Standard selling price (gross)")).toHaveCount(
-    0,
-  );
+  await expect(form.getByLabel("Standard selling price (gross)")).toBeVisible();
 
   await net.fill("101.25");
   await simulateBackground(page, true);
@@ -261,37 +259,35 @@ test("creates and revises Sales and Purchasing prices in article Quick edit", as
   await addSource
     .getByLabel("Supplier item number", { exact: true })
     .fill(supplierSku);
+  await expect(
+    addSource.getByRole("combobox", { name: "Purchasing unit", exact: true }),
+  ).toHaveValue("piece");
   await addSource
-    .getByRole("button", { name: "Add supplier source", exact: true })
+    .getByRole("combobox", { name: "Currency", exact: true })
+    .selectOption("EUR");
+  await addSource.getByLabel("Net price", { exact: true }).fill("24.250001");
+  await addSource
+    .getByLabel("Reason for change", { exact: true })
+    .fill("First synthetic purchase quote");
+  await addSource
+    .getByRole("button", {
+      name: "Save assignment and purchase price",
+      exact: true,
+    })
     .click();
-  const editor = page.getByRole("dialog", {
+  await expect(addSource).toBeHidden();
+  await expect(quick.getByText(/24\.250001 EUR \/ piece/)).toBeVisible();
+
+  const editor = quick.getByRole("region", {
     name: "Purchase prices",
     exact: true,
   });
-  await editor
-    .getByRole("button", { name: "Enter purchase price", exact: true })
-    .click();
-  await expect(
-    editor.getByRole("combobox", { name: "Purchasing unit", exact: true }),
-  ).toHaveValue("piece");
-  await editor
-    .getByRole("combobox", { name: "Currency", exact: true })
-    .selectOption("EUR");
   const purchaseNet = editor.getByLabel("Net price", { exact: true });
   const reason = editor.getByLabel("Reason for change", { exact: true });
   const publishPurchase = editor.getByRole("button", {
     name: "Publish purchase price",
     exact: true,
   });
-  await purchaseNet.fill("24.250001");
-  await reason.fill("First synthetic purchase quote");
-  await publishPurchase.click();
-  await expect(
-    editor.getByText("24.250001 EUR / piece", { exact: true }),
-  ).toBeVisible();
-  await editor
-    .getByRole("button", { name: "Close dialog", exact: true })
-    .click();
   await expect(
     quick.getByRole("link", { name: supplierName, exact: true }),
   ).toBeVisible();
@@ -349,7 +345,7 @@ test("creates and revises Sales and Purchasing prices in article Quick edit", as
     editor.getByText("27.150000 EUR / piece", { exact: true }),
   ).toBeVisible();
   await editor
-    .getByRole("button", { name: "Close dialog", exact: true })
+    .getByRole("button", { name: "Close editor", exact: true })
     .click();
 
   const history = await page.request
@@ -403,7 +399,7 @@ test("creates and revises Sales and Purchasing prices in article Quick edit", as
       await capture(`pr07-quick-purchase-editor-${width}`);
       await editor.getByRole("button", { name: "Cancel", exact: true }).click();
       await editor
-        .getByRole("button", { name: "Close dialog", exact: true })
+        .getByRole("button", { name: "Close editor", exact: true })
         .click();
     }
   }

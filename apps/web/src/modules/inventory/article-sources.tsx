@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useEffectEvent, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import Link from "next/link";
 import { RegisterSupplierDialog } from "@/components/erp/register-supplier-dialog";
 import {
@@ -8,6 +15,7 @@ import {
   Badge,
   Button,
   Empty,
+  Input,
   Loading,
   Modal,
 } from "@/components/ui/primitives";
@@ -15,14 +23,11 @@ import { patch } from "@/lib/api";
 import { packagingConversion } from "@/lib/purchasing-unit";
 import { sourceDropshippingSummary } from "@/lib/purchasing-dropshipping";
 import type { Locale } from "@/lib/i18n";
-import type {
-  ArticleSourcingPage,
-  SupplierSource,
-} from "../../../../../packages/schemas/src/purchasing";
+import type { ArticleSourcingPage } from "../../../../../packages/schemas/src/purchasing";
 import type { ArticleUnit } from "./api";
 import { ArticlePriceComparison } from "./article-price-comparison";
 import {
-  ArticlePurchasePriceDialog,
+  ArticleSupplierPrices,
   ArticleSupplierSourceDialog,
   articlePurchaseError,
   type PurchaseDraftState,
@@ -36,7 +41,8 @@ type SupplierChoice = { id: string; name: string };
 type Editor =
   | { kind: "supplier" }
   | { kind: "source"; supplier: SupplierChoice }
-  | { kind: "price"; row: Source };
+  | { kind: "price"; sourceId: string; priceId?: string }
+  | { kind: "sku"; sourceId: string };
 const pageSize = 10;
 const cleanDraft: PurchaseDraftState = { dirty: false, saving: false };
 
@@ -54,6 +60,7 @@ export function ArticleSources({
   locale,
   canWrite,
   canReadPrices,
+  canPublishPrices = canWrite,
   allowManualEdit,
   baseUnitCode,
   articleUnits,
@@ -67,6 +74,7 @@ export function ArticleSources({
   locale: Locale;
   canWrite: boolean;
   canReadPrices: boolean;
+  canPublishPrices?: boolean;
   allowManualEdit: boolean;
   baseUnitCode: string | null;
   articleUnits: readonly ArticleUnit[];
@@ -97,8 +105,8 @@ export function ArticleSources({
   const dirty = Boolean(replacement) || draft.dirty;
   const saving = pending || draft.saving;
   useEffect(() => {
-    if (compact) reportDraft({ dirty, saving });
-  }, [compact, dirty, saving]);
+    reportDraft({ dirty, saving });
+  }, [dirty, saving]);
   const updateDraft = useCallback((next: PurchaseDraftState) => {
     setDraft((current) =>
       current.dirty === next.dirty && current.saving === next.saving
@@ -109,9 +117,7 @@ export function ArticleSources({
 
   function changeEditor(next: Editor | null) {
     setEditor(next);
-    setDraft(
-      next?.kind === "source" ? { dirty: true, saving: false } : cleanDraft,
-    );
+    setDraft(cleanDraft);
     if (next?.kind === "supplier") setSourceAdded(false);
   }
 
@@ -125,21 +131,11 @@ export function ArticleSources({
     onPricingChanged?.();
   }
 
-  function sourceCreated(record: SupplierSource, supplier: SupplierChoice) {
+  function sourceCreated() {
     setPage(1);
     setSourceAdded(true);
     refreshPricing();
-    if (canReadPrices) {
-      changeEditor({
-        kind: "price",
-        row: {
-          ...record,
-          supplierName: supplier.name,
-          supplierActive: true,
-          supplierLeadTimeDays: null,
-        },
-      });
-    } else changeEditor(null);
+    changeEditor(null);
   }
 
   async function savePreference() {
@@ -164,6 +160,7 @@ export function ArticleSources({
   }
 
   const data = compact ? sources.data : sources.fresh;
+  const controlsBusy = Boolean(editor || replacement || pending);
   const comparison = !quick && canReadPrices && !sources.error && (
     <ArticlePriceComparison
       {...{ articleId, projectId, baseUnitCode, locale, allowManualEdit }}
@@ -178,6 +175,7 @@ export function ArticleSources({
         <div className="work-actions">
           <Button
             type="button"
+            disabled={controlsBusy || !sources.fresh}
             onClick={() => changeEditor({ kind: "supplier" })}
           >
             {de ? "Lieferant hinzufügen" : "Add supplier"}
@@ -222,6 +220,10 @@ export function ArticleSources({
                 locale,
               );
               const supplierHref = supplierLink(projectId, row.supplierId);
+              const sourcePath = `${base}/suppliers/${row.supplierId}/sources/${row.id}`;
+              const editSource = canWrite && row.active && row.supplierActive;
+              const editPrices =
+                canPublishPrices && row.active && row.supplierActive;
               return (
                 <li key={row.id} className={styles.sourcingRow}>
                   <div className={styles.sourcingIdentity}>
@@ -262,20 +264,17 @@ export function ArticleSources({
                     )}
                   </div>
                   <div className="work-actions">
-                    {compact && canReadPrices && (
+                    {compact && editSource && (
                       <Button
                         type="button"
                         size="sm"
                         variant="outline"
-                        onClick={() => changeEditor({ kind: "price", row })}
+                        disabled={controlsBusy || sources.loading}
+                        onClick={() =>
+                          changeEditor({ kind: "sku", sourceId: row.id })
+                        }
                       >
-                        {canWrite && row.active && row.supplierActive
-                          ? de
-                            ? "EK-Preise bearbeiten"
-                            : "Edit purchase prices"
-                          : de
-                            ? "EK-Preise anzeigen"
-                            : "View purchase prices"}
+                        {de ? "Artikelnummer bearbeiten" : "Edit item number"}
                       </Button>
                     )}
                     {row.preferred && (
@@ -294,7 +293,7 @@ export function ArticleSources({
                           type="button"
                           size="sm"
                           variant="outline"
-                          disabled={sources.loading}
+                          disabled={controlsBusy || sources.loading}
                           onClick={() =>
                             setReplacement({
                               row,
@@ -311,6 +310,56 @@ export function ArticleSources({
                         </Button>
                       )}
                   </div>
+                  {((compact && canReadPrices) ||
+                    (editor?.kind === "sku" && editor.sourceId === row.id)) && (
+                    <div className="basis-full min-w-0">
+                      {editor?.kind === "sku" && editor.sourceId === row.id && (
+                        <ArticleSourceSku
+                          path={sourcePath}
+                          row={row}
+                          locale={locale}
+                          onDraftStateChange={updateDraft}
+                          onClose={() => changeEditor(null)}
+                          onSaved={() => {
+                            changeEditor(null);
+                            refreshPricing();
+                          }}
+                          canWrite={editSource}
+                        />
+                      )}
+                      {compact && canReadPrices && (
+                        <ArticleSupplierPrices
+                          path={sourcePath}
+                          source={row}
+                          supplierName={row.supplierName}
+                          supplierHref={supplierHref}
+                          locale={locale}
+                          canWrite={editPrices}
+                          editing={
+                            editor?.kind === "price" &&
+                            editor.sourceId === row.id
+                          }
+                          openingPriceId={
+                            editor?.kind === "price" &&
+                            editor.sourceId === row.id
+                              ? editor.priceId
+                              : undefined
+                          }
+                          allowOpen={!controlsBusy && !sources.loading}
+                          onEdit={(priceId) =>
+                            changeEditor({
+                              kind: "price",
+                              sourceId: row.id,
+                              priceId,
+                            })
+                          }
+                          onClose={() => changeEditor(null)}
+                          onPublished={refreshPricing}
+                          onDraftStateChange={updateDraft}
+                        />
+                      )}
+                    </div>
+                  )}
                 </li>
               );
             })}
@@ -321,7 +370,7 @@ export function ArticleSources({
                 type="button"
                 size="sm"
                 variant="outline"
-                disabled={page === 1}
+                disabled={controlsBusy || page === 1}
                 onClick={() => setPage(page - 1)}
               >
                 {de ? "Zurück" : "Previous"}
@@ -333,7 +382,7 @@ export function ArticleSources({
                 type="button"
                 size="sm"
                 variant="outline"
-                disabled={page * pageSize >= data.total}
+                disabled={controlsBusy || page * pageSize >= data.total}
                 onClick={() => setPage(page + 1)}
               >
                 {de ? "Weiter" : "Next"}
@@ -369,21 +418,10 @@ export function ArticleSources({
           {...{ articleId, base, locale, canWrite }}
           supplier={editor.supplier}
           onClose={() => changeEditor(null)}
-          onCreated={(record) => sourceCreated(record, editor.supplier)}
+          onCreated={sourceCreated}
+          canPublishPrice={canReadPrices && canPublishPrices}
+          preferredSourceId={data?.preferredSourceId ?? null}
           onExistingSource={refreshPricing}
-          onDraftStateChange={updateDraft}
-        />
-      )}
-      {editor?.kind === "price" && canReadPrices && (
-        <ArticlePurchasePriceDialog
-          path={`${base}/suppliers/${editor.row.supplierId}/sources/${editor.row.id}`}
-          source={editor.row}
-          supplierName={editor.row.supplierName}
-          supplierHref={supplierLink(projectId, editor.row.supplierId)}
-          locale={locale}
-          canWrite={canWrite && editor.row.active && editor.row.supplierActive}
-          onClose={() => changeEditor(null)}
-          onPublished={refreshPricing}
           onDraftStateChange={updateDraft}
         />
       )}
@@ -428,5 +466,88 @@ export function ArticleSources({
         </Modal>
       )}
     </div>
+  );
+}
+
+function ArticleSourceSku({
+  path,
+  row,
+  locale,
+  canWrite,
+  onClose,
+  onSaved,
+  onDraftStateChange,
+}: {
+  path: string;
+  row: Source;
+  locale: Locale;
+  canWrite: boolean;
+  onClose: () => void;
+  onSaved: () => void;
+  onDraftStateChange: (state: PurchaseDraftState) => void;
+}) {
+  const de = locale === "de";
+  const [sku, setSku] = useState(row.supplierSku);
+  const [version] = useState(row.version);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const posting = useRef(false);
+  const dirty = sku.trim() !== row.supplierSku;
+
+  useEffect(() => {
+    onDraftStateChange({ dirty, saving: pending });
+  }, [dirty, pending, onDraftStateChange]);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!dirty || !sku.trim() || posting.current || !canWrite) return;
+    posting.current = true;
+    setPending(true);
+    setError(null);
+    try {
+      await patch(path, { supplierSku: sku.trim(), version });
+      onSaved();
+    } catch (reason) {
+      setError(reason);
+    } finally {
+      posting.current = false;
+      setPending(false);
+    }
+  }
+
+  return (
+    <form className={styles.stack} onSubmit={submit}>
+      <label className="grid gap-1">
+        <span className="field-label">
+          {de ? "Lieferantenartikelnummer" : "Supplier item number"}
+        </span>
+        <Input
+          required
+          maxLength={160}
+          value={sku}
+          disabled={pending || !canWrite}
+          onChange={(event) => setSku(event.target.value)}
+        />
+      </label>
+      {Boolean(error) && (
+        <Alert kind="error">{articlePurchaseError(error, locale)}</Alert>
+      )}
+      <div className="work-actions">
+        <Button
+          type="submit"
+          disabled={pending || !canWrite || !dirty || !sku.trim()}
+        >
+          {de ? "Artikelnummer speichern" : "Save item number"}
+        </Button>
+        <Button
+          type="button"
+          disabled={pending}
+          variant="outline"
+          onClick={onClose}
+        >
+          {de ? "Abbrechen" : "Cancel"}
+        </Button>
+      </div>
+    </form>
   );
 }

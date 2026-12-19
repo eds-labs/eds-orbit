@@ -30,6 +30,7 @@ export type PricingCapabilities = {
   prepare: boolean;
   approve: boolean;
   calculation: boolean;
+  conditionPrepare?: boolean;
 };
 
 export type PricingQuote =
@@ -181,13 +182,26 @@ export function ArticlePricingContext({
   );
 }
 
-export function QuoteAmount({ quote, currency, L }: { quote: PricingQuote; currency: string; L: PricingLocale }) {
-  if (quote.status !== "resolved") {
-    const status = quote.status === "conflict" ? L("Preisregeln stehen im Konflikt", "Conflicting price rules")
-      : quote.status === "approval_required" ? L("Preis erfordert Freigabe", "Price requires approval")
-      : L("Preis nicht verfügbar", "Price unavailable");
-    return <span>{status} <small>({quote.reason})</small></span>;
+export function priceUnavailableLabel(quote: Exclude<PricingQuote, { status: "resolved" }>, L: PricingLocale) {
+  switch (quote.reason) {
+    case "PRICE_NOT_CONFIGURED":
+      return L("Für diesen Artikel ist noch kein Preis hinterlegt.", "No price has been set for this article.");
+    case "SALES_VARIANT_PRICE_OVERRIDE_MISSING":
+      return L("Für diese Variante fehlt ein individueller Preis.", "This variant is missing its own price.");
+    case "SALES_VARIANT_PRICE_EXCLUDED":
+      return L("Diese Variante ist von der Preisvererbung ausgeschlossen.", "This variant is excluded from price inheritance.");
+    case "SALES_PRICE_UNIT_NOT_AVAILABLE":
+    case "SALE_UNIT_UNAVAILABLE":
+      return L("Für diese Einheit ist kein Preis verfügbar.", "No price is available for this unit.");
+    default:
+      if (quote.status === "conflict") return L("Mehrere Preisregeln treffen gleichzeitig zu.", "Multiple price rules apply at the same time.");
+      if (quote.status === "approval_required") return L("Dieser Preis erfordert eine Freigabe.", "This price requires approval.");
+      return L("Für diese Auswahl ist kein Preis verfügbar.", "No price is available for this selection.");
   }
+}
+
+export function QuoteAmount({ quote, currency, L }: { quote: PricingQuote; currency: string; L: PricingLocale }) {
+  if (quote.status !== "resolved") return <span>{priceUnavailableLabel(quote, L)}</span>;
   return (
     <span>
       <strong>{quote.unitNet} {currency}</strong> / {quote.unit} {L("netto", "net")}

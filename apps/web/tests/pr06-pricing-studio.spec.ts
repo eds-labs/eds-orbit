@@ -52,7 +52,7 @@ test("Studio shows authorized prices and Quick edit uses the native price revisi
   const pricingReads: string[] = [];
   page.on("request", (request) => {
     const path = new URL(request.url()).pathname;
-    if (path === `${api}${base}/articles/${id}/quick`) quoteReads.push(path);
+    if (path === `${api}${base}/articles/${id}/overview`) quoteReads.push(path);
     if (path.startsWith(api + base) || path.endsWith("/cost-basis")) pricingReads.push(path);
   });
 
@@ -68,11 +68,12 @@ test("Studio shows authorized prices and Quick edit uses the native price revisi
   expect(quoteReads).toEqual([]);
   await prices.press("Enter");
   await expect(quick.getByText("100.00 EUR", { exact: true })).toBeVisible();
-  await expect(quick.getByRole("heading", { name: "Preferred purchase price", exact: true })).toBeVisible();
-  await expect(quick.getByText(/^40\.000000 EUR \/ piece/)).toBeVisible();
+  await expect(quick.getByRole("region", { name: "Price summary" }).getByText("Preferred purchase price", { exact: true })).toBeVisible();
+  await expect(quick.getByRole("region", { name: "Price summary" }).getByText("40.000000 EUR", { exact: true })).toBeVisible();
   const editor = quick.getByRole("form", { name: "Standard selling price", exact: true });
   const net = editor.getByLabel("Standard selling price (net)", { exact: true });
   await expect(net).toBeEditable();
+  expect(quoteReads.length).toBeGreaterThan(0);
   await expect(editor.getByRole("button", { name: "Add price tier" })).toHaveCount(0);
   await net.fill("120");
   await quick.getByRole("link", { name: "Open price lists and tiers", exact: true }).click();
@@ -95,14 +96,16 @@ test("Studio shows authorized prices and Quick edit uses the native price revisi
   await editor.getByRole("button", { name: "Review change", exact: true }).click();
   await editor.getByRole("button", { name: "Publish price revision", exact: true }).click();
   await expect(quick.getByText("120.00 EUR", { exact: true })).toBeVisible();
-  await expect(quick.getByText("Price revision 3", { exact: true })).toBeVisible();
+  await editor.getByText(/^Effective price/).click();
+  await expect(editor.getByText("Fixed price revision", { exact: true })).toBeVisible();
+  await expect(editor.getByText("3", { exact: true })).toBeVisible();
 
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
     await page.emulateMedia({ colorScheme: width === 1440 ? "light" : "dark" });
     await expect(prices).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-    const heading = quick.getByRole("heading", { name: "Current sales price", exact: true });
+    const heading = quick.getByRole("heading", { name: "Sales prices", exact: true });
     await heading.evaluate((element) => element.scrollIntoView({ block: "center" }));
     await expect(heading).toBeInViewport();
     await page.screenshot({ path: testInfo.outputPath(`pr06-quick-prices-${width}.png`), animations: "disabled" });
@@ -114,21 +117,21 @@ test("Studio shows authorized prices and Quick edit uses the native price revisi
   await expect(page.locator("[data-full-article-studio]")).toBeVisible();
   const rail = page.getByRole("navigation", { name: "Layout sections", exact: true });
   await expect(page.getByRole("navigation", { name: "Article sections", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /^(Open standard sections|Prices & calculation)$/ })).toHaveCount(0);
-  await rail.getByText("Prices and calculation", { exact: true }).click();
+  await expect(page.getByRole("button", { name: "Open standard sections", exact: true })).toHaveCount(0);
+  await rail.getByText("Prices & calculation", { exact: true }).click();
   const overview = rail.getByRole("button", { name: "Price overview", exact: true });
   await overview.click();
   const summary = page.getByRole("region", { name: "Price overview", exact: true });
-  await expect(summary.getByRole("strong").filter({ hasText: /^120\.00 EUR$/ })).toBeVisible();
+  await expect(summary.getByRole("region", { name: "Price summary" }).getByText("120.00 EUR", { exact: true })).toBeVisible();
   for (const [label, child] of [
-    ["Sales price lists and tiers", "Open central price management"],
+    ["Sales prices & tiers", "Open central price management"],
     ["Customer conditions", "Customer price preview"],
     ["Calculation", "Review calculation"],
     ["Price history", "Revision evidence"],
   ]) {
     await rail.getByRole("button", { name: label, exact: true }).click();
     const section = page.getByRole("region", { name: label, exact: true });
-    if (label === "Sales price lists and tiers") {
+    if (label === "Sales prices & tiers") {
       await section.getByText("Advanced price rules and tiers", { exact: true }).click();
     }
     await expect(section.getByText(child, { exact: true }).first()).toBeVisible();
@@ -149,6 +152,6 @@ test("Studio shows authorized prices and Quick edit uses the native price revisi
   await page.getByRole("link", { name: "Edit layout", exact: true }).click();
   await expect(page).toHaveURL(/\/studio\/inventory\.article\.detail/);
   const previous = pricingReads.length;
-  await expect(page.getByText("Sales price lists and tiers", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Sales prices & tiers", { exact: true }).first()).toBeVisible();
   expect(pricingReads).toHaveLength(previous);
 });

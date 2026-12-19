@@ -45,7 +45,7 @@ import {
   PurchasePaymentTermChoice,
   usePurchasePaymentTerms,
 } from "./purchase-payment-term-choice";
-import { appliedSupplierDiscount } from "./supplier-prices-conditions";
+import { appliedSupplierDiscount } from "@/components/erp/supplier-price-conditions";
 
 type Draft = z.output<typeof orderDraft>;
 type DraftPage = z.output<typeof orderDraftPage>;

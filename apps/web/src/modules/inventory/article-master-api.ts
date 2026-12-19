@@ -99,11 +99,12 @@ export type TaxClass = {
   name: string;
   active: boolean;
   version: number;
+  pricePreviewTaxBasisPoints?: number | null;
 };
 export const taxClassesPath = (base: string) => base + "/tax-classes";
 export const createTaxClass = (
   base: string,
-  fields: { code: string; name: string },
+  fields: { code: string; name: string; pricePreviewTaxBasisPoints?: number | null },
 ) => post<TaxClass>(taxClassesPath(base), fields);
 export const patchTaxClass = (
   base: string,
@@ -112,6 +113,7 @@ export const patchTaxClass = (
     version: number;
     name?: string;
     active?: boolean;
+    pricePreviewTaxBasisPoints?: number | null;
   },
 ) =>
   patch<TaxClass>(taxClassesPath(base) + "/" + encodeURIComponent(id), fields);

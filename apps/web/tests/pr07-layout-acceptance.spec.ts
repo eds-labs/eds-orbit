@@ -155,10 +155,11 @@ test("updates a custom user layout and keeps one localized article navigation ac
     await expect(
       rail("en").getByRole("button", { name: "Purchase prices", exact: true }),
     ).toHaveAttribute("aria-current", "location");
+    await expect(page.getByLabel("New status", { exact: true })).toHaveCount(0);
     await language("DE");
     await oneNavigation("de");
     await expect(
-      rail("de").getByText("Preise und Kalkulation", { exact: true }),
+      rail("de").getByText("Preise & Kalkulation", { exact: true }),
     ).toBeVisible();
     await expect(
       rail("de").getByRole("button", { name: "Einkaufspreise", exact: true }),

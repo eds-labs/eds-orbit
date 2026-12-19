@@ -52,28 +52,6 @@
   overflow-wrap: anywhere;
 }
 
-.overview {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-  align-items: start;
-  gap: var(--space-3, 0.75rem);
-}
-
-.profitFigures {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.75rem;
-  margin: 0;
-}
-
-.profitFigures dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-  font-size: 1.125rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
 .advanced {
   min-width: 0;
   border: 1px solid var(--border);
@@ -101,4 +79,20 @@
 
 .priceCurrency {
   max-width: 12rem;
+}
+
+.priceRows,
+.priceFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--space-3, 0.75rem);
+  min-width: 0;
+}
+
+.priceRows {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+}
+
+.summaryFacts {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
 }

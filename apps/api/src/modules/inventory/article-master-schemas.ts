@@ -59,7 +59,8 @@ const reference = z.strictObject({
   name: z.string(),
   active: z.boolean(),
 });
-export const taxClassView = reference.extend({ version });
+const pricePreviewTaxBasisPoints = z.int().min(0).max(10000).nullable();
+export const taxClassView = reference.extend({ version, pricePreviewTaxBasisPoints });
 export const taxClassesView = z.strictObject({ items: z.array(taxClassView) });
 const taxName = z
   .string()
@@ -74,14 +75,17 @@ export const createTaxClassInput = z.strictObject({
     .toUpperCase()
     .regex(/^[A-Z0-9][A-Z0-9._-]{0,31}$/),
   name: taxName,
+  pricePreviewTaxBasisPoints: pricePreviewTaxBasisPoints.optional(),
 });
 export const patchTaxClassInput = z
   .strictObject({
     version,
     name: taxName.optional(),
     active: z.boolean().optional(),
+    pricePreviewTaxBasisPoints: pricePreviewTaxBasisPoints.optional(),
   })
-  .refine((input) => input.name !== undefined || input.active !== undefined);
+  .refine((input) => input.name !== undefined || input.active !== undefined ||
+    input.pricePreviewTaxBasisPoints !== undefined);
 
 export const articleMasterSummary = z
   .strictObject({

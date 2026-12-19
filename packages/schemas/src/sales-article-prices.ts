@@ -3,6 +3,7 @@ import {
   salesPositiveDecimal,
   salesPriceCurrency,
   salesPriceDay,
+  salesPriceListRevision,
   salesPriceRulePage,
   salesPriceRuleRevision,
 } from "./sales-pricing.ts";
@@ -21,6 +22,35 @@ export const articlePriceListInput = z.strictObject({
   page: z.int().min(1).max(1_000).default(1),
   pageSize: z.int().min(1).max(20).default(10),
 });
+const taxBasisPoints = z.int().min(0).max(10_000);
+export const articlePricingOverviewQuery = z.strictObject({
+  currency: salesPriceCurrency.optional(),
+  page: z.coerce.number().int().min(1).max(1_000).default(1),
+  manualTaxBasisPoints: z.string().regex(/^\d{1,5}$/).transform(Number).pipe(taxBasisPoints).optional(),
+});
+export const articleStandardListSetup = z.strictObject({
+  currency: salesPriceCurrency,
+  confirmed: z.literal(true),
+  mode: z.literal("reactivate").optional(),
+});
+export const articleStandardListSetupResult = z.strictObject({
+  list: salesPriceListRevision,
+  created: z.boolean(),
+});
+export const articlePricingAmountInput = z.strictObject({
+  currency: salesPriceCurrency,
+  basis: z.enum(["net", "gross"]),
+  amount: salesPositiveDecimal,
+  manualTaxBasisPoints: taxBasisPoints.optional(),
+});
+export const articlePricingAmount = z.strictObject({
+  net: z.string(),
+  gross: z.string().nullable(),
+  taxBasisPoints: taxBasisPoints.nullable(),
+});
+export const articlePriceSource = z.enum(["individual", "inherited", "calculated", "unavailable"]);
+export const articleStandardListStatus = z.enum(["active", "missing", "inactive", "scheduled"]);
+
 export const articlePriceHistoryQuery = z.strictObject({
   currency: salesPriceCurrency.optional(),
   listId: uuid.optional(),
@@ -42,6 +72,7 @@ export const articlePriceHistoryPage = salesPriceRulePage.extend({
 export const articlePricingCapabilities = z.strictObject({
   sales: z.boolean(),
   conditions: z.boolean(),
+  conditionPrepare: z.boolean(),
   prepare: z.boolean(),
   approve: z.boolean(),
   calculation: z.boolean(),

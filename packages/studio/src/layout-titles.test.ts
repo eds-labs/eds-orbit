@@ -177,6 +177,21 @@ describe("Orbit Studio title localization", () => {
         },
         "de",
       ),
-    ).toBe("Preise und Kalkulation");
+    ).toBe("Preise & Kalkulation");
+    const legacySales = {
+      kind: "navItem",
+      id: "pricing-sales",
+      title: "Verkaufspreislisten und Staffeln",
+    } as const;
+    expect(
+      studioPlacementTitle(fullArticleStudioView.key, legacySales, "en"),
+    ).toBe("Sales prices & tiers");
+    expect(
+      studioPlacementTitle(
+        fullArticleStudioView.key,
+        { ...legacySales, titleSource: "custom" },
+        "en",
+      ),
+    ).toBe(legacySales.title);
   });
 });

@@ -1,5 +1,15 @@
 # Requirements traceability
 
+## ERP PR07.7 article pricing UX (local)
+
+| Requirement | Implementation and evidence |
+| --- | --- |
+| Standard and customer-group prices, first setup | The shared article workspace resolves prices natively and reviews fixed revisions. A confirmed setup reuses the project and currency standard list. Coverage includes concurrent setup, configured VAT and group prices from Quick Edit and full details. |
+| Supplier costs and profitability | Existing supplier sources, preferred selection and price revisions are available directly in the article. The purchase resolver contributes the preferred cost and the calculation service returns profit and margin. |
+| Studio and ERP navigation | The standard rail prioritizes pricing. Existing layouts retain their placement. CRM hosts the cross-role business partner directory with stable favorite and route identifiers. |
+
+See the [PR07.7 article pricing implementation](erp/Orbit_ERP_Preismanagement/PR/PR07_7_ARTICLE_PRICING.md).
+
 ## ERP PR07.6 workflow navigation (local)
 
 | Requirement | Implementation and evidence |

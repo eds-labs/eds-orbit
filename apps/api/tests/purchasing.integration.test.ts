@@ -2136,6 +2136,163 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       ).toMatchObject({ id: edition.id, revision: 1 });
     });
 
+    it("assigns a supplier and publishes the first purchase price atomically", async () => {
+      const fixture = await preparePriceImportFixture(
+        "Combined assignment supplier",
+      );
+      const { article, link } = await fixture.source("Previous source");
+      const supplier = await success<Supplier>(
+        purchasing("POST", "/suppliers", {
+          partnerId: (await partner("Second combined assignment supplier")).id,
+          defaultPurchaseCurrency: "EUR",
+        }),
+      );
+      const base = `/suppliers/${supplier.id}`;
+      const path = `${base}/sources`;
+      const articleSources = `/articles/${article.id}/sources`;
+      await success(
+        purchasing(
+          "PATCH",
+          `/suppliers/${fixture.supplier.id}/sources/${link.id}`,
+          {
+            version: link.version,
+            preference: { preferred: true, expectedPreferredId: null },
+          },
+        ),
+      );
+      const options = `${base}/articles/${article.id}/price-options`;
+      await expect(success(purchasing("GET", options))).resolves.toMatchObject({
+        defaultPurchaseCurrency: "EUR",
+        units: [expect.objectContaining({ unitCode: "piece" })],
+      });
+      await failure(
+        purchasing("GET", options, undefined, "viewer"),
+        403,
+        "FORBIDDEN",
+      );
+      const payload = {
+        articleId: article.id,
+        supplierSku: "NEW-REF",
+        preferred: { expectedPreferredId: link.id },
+        initialPrice: {
+          requestId: randomUUID(),
+          reason: "Synthetic supplier initial quote",
+          currency: "EUR",
+          unitCode: "piece",
+          net: "45.25",
+          validFrom: "2026-01-02",
+          conditions: {
+            minOrderQuantity: "4",
+            tiers: [{ minQuantity: "10", net: "42.50" }],
+          },
+        },
+      };
+      await failure(
+        purchasing("POST", path, payload, "viewer"),
+        403,
+        "FORBIDDEN",
+      );
+      const foreign = await scoped(workspaceId, siblingId, (tx) =>
+        tx.inventoryArticle.create({
+          data: {
+            id: randomUUID(),
+            workspaceId,
+            projectId: siblingId,
+            sku: "COMBINED-FOREIGN",
+            name: "Foreign purchase article",
+            unit: "piece",
+            lifecycle: "active",
+          },
+        }),
+      );
+      await failure(
+        purchasing("POST", path, { ...payload, articleId: foreign.id }),
+        404,
+        "NOT_FOUND",
+      );
+      await failure(
+        purchasing("POST", path, {
+          ...payload,
+          initialPrice: { ...payload.initialPrice, unitCode: "incompatible" },
+        }),
+        409,
+        "INVENTORY_UNIT_INCOMPATIBLE",
+      );
+      expect(await success(purchasing("GET", articleSources))).toMatchObject({
+        total: 1,
+        preferredSourceId: link.id,
+      });
+      const created = await success<SupplierSource>(
+        purchasing("POST", path, payload, "editor"),
+      );
+      expect(created).toMatchObject({
+        supplierSku: payload.supplierSku,
+        preferred: true,
+        version: 3,
+      });
+      await expect(
+        success(purchasing("POST", path, payload, "editor")),
+      ).resolves.toEqual(created);
+      await failure(
+        purchasing(
+          "POST",
+          path,
+          {
+            ...payload,
+            initialPrice: { ...payload.initialPrice, net: "42" },
+          },
+          "editor",
+        ),
+        409,
+        "PRICE_PUBLICATION_REQUEST_CONFLICT",
+      );
+      const pricePath = `${path}/${created.id}/prices`;
+      const revisions = await success<{ total: number; items: SourcePrice[] }>(
+        purchasing("GET", pricePath),
+      );
+      expect(revisions).toMatchObject({
+        total: 1,
+        items: [{ net: "45.250000", sourceVersion: 3 }],
+      });
+      expect(
+        await success(
+          purchasing(
+            "GET",
+            `${pricePath}/effective?asOf=2026-01-03&currency=EUR&unitCode=piece&quantity=10`,
+          ),
+        ),
+      ).toMatchObject({
+        price: { net: "42.500000", appliedTierMinimum: "10.000000" },
+      });
+      await failure(
+        purchasing("GET", pricePath, undefined, "viewer"),
+        403,
+        "FORBIDDEN",
+      );
+
+      const renamed = await success<SupplierSource>(
+        purchasing("PATCH", `${path}/${created.id}`, {
+          version: created.version,
+          supplierSku: "RENAMED-REF",
+        }),
+      );
+      expect(renamed).toMatchObject({
+        supplierSku: "RENAMED-REF",
+        version: 4,
+        preferred: true,
+      });
+      expect(await success(purchasing("GET", articleSources))).toMatchObject({
+        total: 2,
+        preferredSourceId: created.id,
+        items: expect.arrayContaining([
+          expect.objectContaining({
+            id: created.id,
+            supplierSku: "RENAMED-REF",
+          }),
+        ]),
+      });
+    });
+
     it("appends exact, independently scoped purchase prices with deterministic effective revisions", async () => {
       if (process.env.ORBIT_INVENTORY === "false") {
         vi.stubEnv("ORBIT_INVENTORY", "true");

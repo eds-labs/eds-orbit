@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, createContext, useContext, useState, type ReactNode } from "react";
+import { Activity, createContext, useContext, useId, useRef, useState, type ReactNode } from "react";
 import { Button, Input } from "@/components/ui/primitives";
 import { PricingCurrencySelect, PricingField as Field } from "@/components/erp/sales-pricing-editors";
 import type { Locale } from "@/lib/i18n";
@@ -13,16 +13,17 @@ import {
   type PricingContext,
   type PricingLocale,
 } from "./article-pricing-context";
-import { ArticleCalculation, ArticleEconomicsOverview } from "./article-pricing-calculation";
+import { ArticleCalculation } from "./article-pricing-calculation";
 import { ArticlePriceQuote, ArticleRuleHistory, ArticleSalesConditionRules, ArticleSalesPrices } from "./article-pricing-sales";
 import { ArticlePurchaseHistory } from "./article-purchase-history";
 import { ArticleDirectSalesPrices } from "./article-pricing-direct";
+import { ArticlePricingSummary } from "./article-pricing-overview";
 import styles from "./article-pricing.module.css";
 import { ArticleVariantPrices } from "./article-variant-prices";
 
 export const articlePricingSections = [
   { id: "pricing-overview", label: { de: "Preisübersicht", en: "Price overview" } },
-  { id: "pricing-sales", label: { de: "Verkaufspreise", en: "Sales prices" } },
+  { id: "pricing-sales", label: { de: "Verkaufspreise & Staffeln", en: "Sales prices & tiers" } },
   { id: "pricing-purchase", label: { de: "Einkaufspreise", en: "Purchase prices" } },
   { id: "pricing-conditions", label: { de: "Kundenkonditionen", en: "Customer conditions" } },
   { id: "pricing-calculation", label: { de: "Kalkulation", en: "Calculation" } },
@@ -52,10 +53,13 @@ const noSales: PricingCapabilities = { sales: false, conditions: false, prepare:
 
 function useArticlePricingState(article: ArticleDetail) {
   const [context, setContext] = useState(() => defaultPricingContext(article));
+  const [currencyOverride, setCurrencyOverride] = useState<PricingContext["currency"]>();
   const [revision, setRevision] = useState(0);
   const [basis, setBasis] = useState<ArticleCalculationCostBasis>("preferred");
   const [directDraft, setDirectDraft] = useState<{ reset: number | undefined; busy: boolean }>();
-  return { context, setContext, revision, setRevision, basis, setBasis, directDraft, setDirectDraft };
+  const drafts = useRef(new Map<string, PriceDraftState>());
+  const purchaseDrafts = useRef(new Map<string, PriceDraftState>());
+  return { context, setContext, currencyOverride, setCurrencyOverride, revision, setRevision, basis, setBasis, directDraft, setDirectDraft, drafts, purchaseDrafts };
 }
 
 const PricingWorkspaceContext = createContext<ReturnType<typeof useArticlePricingState> | null>(null);
@@ -95,18 +99,34 @@ function PricingDisclosure({ label, children }: { label: string; children: React
 }
 
 export function ArticlePricing({
-  article, projectId, locale, active, capabilities, purchasing, openSales, draftControls,
+  article, projectId, locale, active, capabilities, purchasing, draftControls, purchaseRevision,
 }: {
   article: ArticleDetail; projectId: string; locale: Locale; active: PricingSection;
   capabilities: PricingCapabilities | null;
-  purchasing?: (onChanged: () => void, compact: boolean) => ReactNode;
-  openSales?: () => void;
+  purchasing?: (onChanged: () => void, advanced: boolean, onDraftStateChange: (state: PriceDraftState) => void) => ReactNode;
+  purchaseRevision: number;
   draftControls?: ArticlePriceDraftControls;
 }) {
   const L: PricingLocale = (de, en) => locale === "de" ? de : en;
   const workspace = useContext(PricingWorkspaceContext);
   if (!workspace) throw new Error("Article pricing requires its record workspace");
-  const { context, setContext, revision, setRevision, basis, setBasis, directDraft, setDirectDraft } = workspace;
+  const { context, setContext, currencyOverride, setCurrencyOverride, revision, setRevision, basis, setBasis, directDraft, setDirectDraft, drafts, purchaseDrafts } = workspace;
+  const panelId = useId();
+  function reportDraft(key: string, state: PriceDraftState, purchase = false) {
+    const target = purchase ? purchaseDrafts.current : drafts.current;
+    const prefix = `${draftControls?.reset ?? 0}:`;
+    for (const id of target.keys()) if (!id.startsWith(prefix)) target.delete(id);
+    const id = prefix + panelId + key;
+    if (state.dirty || state.saving) target.set(id, state);
+    else target.delete(id);
+    const values = [...target.values()];
+    const aggregate = { dirty: values.some((draft) => draft.dirty), saving: values.some((draft) => draft.saving) };
+    if (purchase) draftControls?.onPurchaseState?.(aggregate);
+    else {
+      setDirectDraft({ reset: draftControls?.reset, busy: aggregate.dirty || aggregate.saving });
+      draftControls?.onState(aggregate);
+    }
+  }
   const directBusy = directDraft?.reset === draftControls?.reset && directDraft?.busy === true;
   const [history, setHistory] = useState<"sales" | "conditions" | "purchase">("sales");
   const [visited, setVisited] = useState<PricingSection[]>([]);
@@ -118,54 +138,56 @@ export function ArticlePricing({
     : access.sales ? "sales" : "purchase";
   const canEdit = article.master.lifecycle !== "archived";
   const salesCapabilities = canEdit ? access : { ...access, prepare: false, approve: false };
-  const summaryContext: PricingContext = { ...context, partnerId: undefined, channelId: undefined };
   function setCurrency(currency: PricingContext["currency"]) {
+    setCurrencyOverride(currency);
     setContext((current) => ({ ...current, currency }));
     afterChange();
   }
   const shared = { projectId, locale, revision };
   return (
     <div className="work-stack" data-testid="article-pricing">
-      {active === "pricing-overview" && (
-        <>
-          {access.sales && (
-            <div className={styles.overview}>
-              <ArticlePriceQuote {...shared} articleId={article.id} context={summaryContext} edit={openSales} />
-              {access.calculation && (
-                <ArticleEconomicsOverview {...shared} articleId={article.id} context={summaryContext} basis={basis} setBasis={setBasis} />
-              )}
-            </div>
-          )}
-          {!access.calculation && purchasing?.(afterChange, false)}
-        </>
-      )}
-      {access.sales && visited.includes("pricing-sales") && (
-        <Activity mode={active === "pricing-sales" ? "visible" : "hidden"}>
-          <fieldset className={styles.priceCurrency} disabled={directBusy}>
-            <Field name={L("Preiswährung", "Price currency")}>
-              <PricingCurrencySelect value={context.currency} onChange={setCurrency} />
-            </Field>
-          </fieldset>
+      {access.sales && (visited.includes("pricing-overview") || visited.includes("pricing-sales")) && (
+        <Activity mode={active === "pricing-overview" || active === "pricing-sales" ? "visible" : "hidden"}>
           <ArticleDirectSalesPrices
             key={draftControls?.reset}
             {...shared}
+            revision={revision + purchaseRevision}
             article={article}
             context={context}
             capabilities={salesCapabilities}
+            currencyOverride={currencyOverride}
+            lockContext={directBusy}
+            onCurrencyChanged={setCurrency}
+            showSummary={active === "pricing-overview"}
+            canReadPurchase={Boolean(purchasing)}
             onChanged={afterChange}
             onTaxConfirmed={(manualTaxBasisPoints) => setContext((current) => ({ ...current, manualTaxBasisPoints }))}
-            onDraftStateChange={(state) => {
-              setDirectDraft({ reset: draftControls?.reset, busy: state.dirty || state.saving });
-              draftControls?.onState(state);
-            }}
+            onDraftStateChange={(state) => reportDraft("sales", state)}
           />
+        </Activity>
+      )}
+      {!access.sales && active === "pricing-overview" && purchasing && (
+        <ArticlePricingSummary {...shared} revision={revision + purchaseRevision} articleId={article.id}
+          context={context} sales={false} calculation={false} canReadPurchase />
+      )}
+      {purchasing && visited.includes("pricing-overview") && (
+        <Activity mode={active === "pricing-overview" ? "visible" : "hidden"}>
+          {purchasing(afterChange, false, (state) => reportDraft("overview", state, true))}
+        </Activity>
+      )}
+      {access.sales && visited.includes("pricing-sales") && (
+        <Activity mode={active === "pricing-sales" ? "visible" : "hidden"}>
           <PricingDisclosure label={L("Erweiterte Preisregeln und Staffeln", "Advanced price rules and tiers")}>
             <ArticleSalesPrices key={context.currency + context.on} {...shared} article={article} context={{ ...context, partnerId: undefined }} capabilities={salesCapabilities} onChanged={afterChange} />
             <ArticleVariantPrices articleId={article.id} projectId={projectId} locale={locale} write={salesCapabilities.approve} onChanged={afterChange} />
           </PricingDisclosure>
         </Activity>
       )}
-      {active === "pricing-purchase" && purchasing?.(afterChange, true)}
+      {purchasing && visited.includes("pricing-purchase") && (
+        <Activity mode={active === "pricing-purchase" ? "visible" : "hidden"}>
+          {purchasing(afterChange, true, (state) => reportDraft("purchase", state, true))}
+        </Activity>
+      )}
       {access.conditions && visited.includes("pricing-conditions") && (
         <Activity mode={active === "pricing-conditions" ? "visible" : "hidden"}>
           <ArticlePriceQuote {...shared} articleId={article.id} context={context} conditions />

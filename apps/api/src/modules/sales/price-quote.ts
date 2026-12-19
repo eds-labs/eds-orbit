@@ -58,6 +58,7 @@ export const priceQuoteInput = priceQuoteFields.refine(
 
 const internalInput = priceQuoteInput.safeExtend({
   listId: uuid.optional(),
+  groupId: uuid.optional(),
   manualUnitNet: z
     .string()
     .max(507)
@@ -72,6 +73,7 @@ export type SalePriceInput = {
   partnerId?: string;
   channelId?: string;
   listId?: string;
+  groupId?: string;
   unit?: string;
   quantity: string;
   currency: string;
@@ -220,6 +222,7 @@ async function resolveQuoteBatch(
         workspaceId: s.workspaceId,
         itemId: input.itemId ?? null,
         partnerId: input.partnerId ?? null,
+        ...(input.groupId && { groupId: input.groupId }),
         snapshot: result.snapshot,
       });
       if (result.belowFloor)

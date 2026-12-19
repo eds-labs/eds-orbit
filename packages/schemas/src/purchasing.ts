@@ -227,6 +227,7 @@ export const createSource = z.strictObject({
 export const patchSource = z
   .strictObject({
     version,
+    supplierSku: text(160).optional(),
     supplierLabel: text(240).nullable().optional(),
     leadTimeDays: leadTimeDays.nullable().optional(),
     productUrl: supplierWebsite.nullable().optional(),
@@ -369,29 +370,38 @@ export const effectivePriceQuery = z.strictObject({
   asOf: priceDate,
   quantity: purchaseQuantity.optional(),
 });
-export const createSourcePrice = z
-  .strictObject({
-    version,
-    currency: currencyCode,
-    unitCode,
-    net: netDecimal,
-    validFrom: priceDate,
-    validUntil: priceDate.optional(),
-    conditions: sourcePriceConditions.optional(),
-    requestId: uuid.toLowerCase().optional(),
-    reason: text(300).refine((value) => !/\p{Cc}/u.test(value)).optional(),
-  })
-  .refine(
-    ({ validFrom, validUntil }) =>
-      validUntil === undefined || validFrom <= validUntil,
-    {
-      path: ["validUntil"],
-      message: "The end date must follow or equal the start date",
-    },
-  )
+const sourcePriceInput = z.strictObject({
+  version,
+  currency: currencyCode,
+  unitCode,
+  net: netDecimal,
+  validFrom: priceDate,
+  validUntil: priceDate.optional(),
+  conditions: sourcePriceConditions.optional(),
+  requestId: uuid.toLowerCase().optional(),
+  reason: text(300).refine((value) => !/\p{Cc}/u.test(value)).optional(),
+});
+const validSourcePriceWindow = ({ validFrom, validUntil }: {
+  validFrom: string;
+  validUntil?: string;
+}) => validUntil === undefined || validFrom <= validUntil;
+const sourcePriceWindowError = {
+  path: ["validUntil"],
+  message: "The end date must follow or equal the start date",
+};
+export const createSourcePrice = sourcePriceInput
+  .refine(validSourcePriceWindow, sourcePriceWindowError)
   .refine(({ requestId, reason }) => !requestId || Boolean(reason), {
     path: ["reason"],
     message: "A reason is required for a replayable publication",
   });
+export const initialSourcePrice = sourcePriceInput
+  .omit({ version: true })
+  .required({ requestId: true, reason: true })
+  .refine(validSourcePriceWindow, sourcePriceWindowError);
+export const createArticleSupplierSource = createSource.extend({
+  initialPrice: initialSourcePrice.optional(),
+  preferred: z.strictObject({ expectedPreferredId: uuid.nullable() }).optional(),
+});
 export type SourcePrice = z.output<typeof sourcePrice>;
 export type PurchasePriceUnit = z.output<typeof purchasePriceUnit>;

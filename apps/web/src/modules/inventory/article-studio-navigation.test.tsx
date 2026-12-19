@@ -22,6 +22,33 @@ describe("full Studio article navigation", () => {
       expect(validateStudioLayout(fullArticleStudioView, standard).ok).toBe(
         true,
       );
+      expect(standard.nodes[0]).toMatchObject({
+        kind: "navigation",
+        children: [
+          { id: "overview" },
+          { id: "master" },
+          {
+            id: "pricing-group",
+            children: [
+              { id: "article-price-summary" },
+              { id: "pricing-sales" },
+              { id: "pricing-purchase" },
+              { id: "pricing-conditions" },
+              { id: "pricing-calculation" },
+              { id: "pricing-history" },
+            ],
+          },
+          { id: "content" },
+          { id: "classification-group" },
+          { id: "stock-group" },
+          { id: "sources" },
+          { id: "variants" },
+          { id: "bom" },
+          { id: "relations" },
+          { id: "media-group" },
+          { id: "safety" },
+        ],
+      });
       expect(withArticleStudioNavigation(standard, locale)).toBe(standard);
       for (const id of Object.values(pricing)) {
         expect(
@@ -30,6 +57,34 @@ describe("full Studio article navigation", () => {
       }
     },
   );
+
+  it("inserts missing pricing after master data and retains saved placements", () => {
+    const saved = fullArticleStandardLayout("en");
+    const root = saved.nodes[0];
+    if (root.kind !== "navigation") throw new Error("Missing navigation");
+    const pricingGroup = root.children.find(({ id }) => id === "pricing-group");
+    root.children = root.children.filter((node) => node !== pricingGroup);
+    const before = structuredClone(saved);
+    const completed = withArticleStudioNavigation(saved, "en");
+    expect(saved).toEqual(before);
+    const navigation = completed.nodes[0];
+    if (navigation.kind !== "navigation") throw new Error("Missing navigation");
+    expect(navigation.children.slice(0, 4).map(({ id }) => id)).toEqual([
+      "overview",
+      "master",
+      "pricing-group",
+      "content",
+    ]);
+    expect(
+      navigation.children.filter(({ id }) => id !== "pricing-group"),
+    ).toEqual(root.children);
+
+    if (pricingGroup?.kind !== "navGroup")
+      throw new Error("Missing pricing group");
+    pricingGroup.title = "My pricing";
+    root.children.push(pricingGroup);
+    expect(withArticleStudioNavigation(saved, "de")).toBe(saved);
+  });
 
   it("adds missing pricing in the existing group without moving custom placements", () => {
     const layout: StudioLayout = {

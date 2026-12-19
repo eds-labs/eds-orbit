@@ -12,6 +12,7 @@ import {
 import { partnerIdentityProjection } from "../crm/contract.ts";
 import { audit, DomainError } from "../../shared.ts";
 import { effectiveDropshippingCountries } from "./dropshipping-policy.ts";
+import { appendPrice } from "./prices.ts";
 
 const scopeWhere = ({ workspaceId, projectId }: Scope) => ({
   workspaceId,
@@ -258,6 +259,64 @@ async function preferredId(tx: DbTx, scope: Scope, articleId: string) {
   return row?.id ?? null;
 }
 
+function normalizeSupplierSku(sku: string) {
+  const normalized = sku.normalize("NFC").toLowerCase();
+  if (normalized.length > 200)
+    throw new DomainError("SUPPLIER_SKU_INVALID", 422);
+  return normalized;
+}
+
+export async function registerArticleSource(
+  tx: DbTx,
+  scope: Scope,
+  supplierId: string,
+  { initialPrice, preferred, ...input }: z.output<typeof schemas.createArticleSupplierSource>,
+) {
+  if (initialPrice) {
+    const replay = await tx.purchasingSourcePrice.findFirst({
+      where: { ...scopeWhere(scope), publicationRequestId: initialPrice.requestId },
+      select: { sourceId: true },
+    });
+    if (replay) {
+      const row = await tx.purchasingSupplierSource.findFirst({
+        where: {
+          ...scopeWhere(scope),
+          id: replay.sourceId,
+          supplierId,
+          articleId: input.articleId,
+          supplierSku: input.supplierSku,
+        },
+      });
+      if (!row) throw new DomainError("PRICE_PUBLICATION_REQUEST_CONFLICT", 409);
+      const [article] = await purchasingArticleReferences(tx, scope, [row.articleId]);
+      if (!article) throw new DomainError("NOT_FOUND", 404);
+      // The publication hash verifies the original request using the version
+      // before its initial price was appended.
+      await appendPrice(tx, scope, supplierId, row.id, {
+        ...initialPrice,
+        version: preferred ? 2 : 1,
+      });
+      const policy = await supplier(tx, scope, supplierId, false);
+      const packaging = await sourcePackaging(tx, scope, row.articleId, row.packagingUnitCode, false);
+      return projection(row, article, policy, packaging);
+    }
+  }
+
+  let source = await registerSource(tx, scope, supplierId, input);
+  if (preferred) {
+    source = await updateSource(tx, scope, supplierId, source.id, {
+      version: source.version,
+      preference: { preferred: true, ...preferred },
+    });
+  }
+  if (!initialPrice) return source;
+  const price = await appendPrice(tx, scope, supplierId, source.id, {
+    ...initialPrice,
+    version: source.version,
+  });
+  return { ...source, version: price.sourceVersion };
+}
+
 export async function registerSource(
   tx: DbTx,
   scope: Scope,
@@ -268,11 +327,7 @@ export async function registerSource(
   const article = await requirePurchasableArticle(tx, scope, input.articleId);
   const policy = await supplier(tx, scope, supplierId, true);
   const dropship = dropshippingFields(dropshipping, policy);
-  const supplierSkuNormalized = input.supplierSku
-    .normalize("NFC")
-    .toLowerCase();
-  if (supplierSkuNormalized.length > 200)
-    throw new DomainError("SUPPLIER_SKU_INVALID", 422);
+  const supplierSkuNormalized = normalizeSupplierSku(input.supplierSku);
   const where = { ...scopeWhere(scope), supplierId };
   if (
     await tx.purchasingSupplierSource.findFirst({
@@ -343,6 +398,15 @@ export async function updateSource(
   if (eligibilityRequired)
     await requirePurchasableArticle(tx, scope, article.id);
   const dropship = dropshippingFields(dropshipping, policy);
+  const supplierSku = changes.supplierSku;
+  const supplierSkuNormalized = supplierSku === undefined
+    ? undefined
+    : normalizeSupplierSku(supplierSku);
+  if (supplierSkuNormalized !== undefined && supplierSkuNormalized !== row.supplierSkuNormalized &&
+      await tx.purchasingSupplierSource.findFirst({
+        where: { ...scopeWhere(scope), supplierId, supplierSkuNormalized },
+        select: { id: true },
+      })) throw new DomainError("SUPPLIER_SKU_CONFLICT", 409);
   if (preference?.preferred) {
     if (!nextActive) throw new DomainError("SUPPLIER_SOURCE_INACTIVE", 409);
     const previous = await preferredId(tx, scope, row.articleId);
@@ -380,6 +444,7 @@ export async function updateSource(
     where: { ...where, version },
     data: {
       ...changes,
+      ...(supplierSkuNormalized !== undefined && { supplierSkuNormalized }),
       ...dropship,
       preferred: nextPreferred,
       version: { increment: 1 },

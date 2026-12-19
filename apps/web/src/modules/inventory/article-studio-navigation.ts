@@ -1,5 +1,8 @@
 import type { Locale } from "@/lib/i18n";
-import { articlePricingGroup } from "../../../../../packages/studio/src/inventory-full.ts";
+import {
+  articlePricingGroup,
+  insertArticlePricingGroup,
+} from "../../../../../packages/studio/src/inventory-full.ts";
 import {
   fullArticleStudioComponentIds as componentIds,
   fullArticleStudioComponents,
@@ -100,15 +103,17 @@ export function withArticleStudioNavigation(
               : node,
           )
         : root.children;
-    const pricingGroup =
+    const withPricing =
       missing.length && !existing
-        ? [{ ...pricing, id: freeId(pricing.id), children: missing }]
-        : [];
+        ? insertArticlePricingGroup(children, {
+            ...pricing,
+            id: freeId(pricing.id),
+            children: missing,
+          })
+        : children;
     return {
       ...layout,
-      nodes: [
-        { ...root, children: [...children, ...pricingGroup, ...additional] },
-      ],
+      nodes: [{ ...root, children: [...withPricing, ...additional] }],
     };
   }
 

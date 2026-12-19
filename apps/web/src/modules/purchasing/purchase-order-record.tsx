@@ -15,7 +15,7 @@ import { deliveryWeekdayList } from "./delivery-weekday-labels";
 import { DeliveryTermFields } from "./delivery-terms";
 import { label } from "./requests";
 import { SupplierDocumentSnapshotFields } from "./supplier-document";
-import { appliedSupplierDiscount } from "./supplier-prices-conditions";
+import { appliedSupplierDiscount } from "@/components/erp/supplier-price-conditions";
 import styles from "./purchase-order-workspace.module.css";
 import supplierStyles from "./supplier-workspace.module.css";
 

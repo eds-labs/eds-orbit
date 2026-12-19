@@ -3048,7 +3048,7 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       PurchasingSupplier: ["active", "agreementRevisionId", "agreementValidFrom", "agreementValidUntil", "defaultDeliveryTermId", "defaultLeadTimeDays", "defaultPaymentMethodId", "defaultPaymentTermId", "defaultPurchaseCurrency", "deliveryWeekdayMask", "dropshipCountries", "dropshipEnabled", "dropshipFeeCurrency", "dropshipFeeNetMicros", "freeFreightMinimumNetMicros", "freightCurrency", "freightNetMicros", "groupId", "legacyNumber", "legalForm", "minimumOrderNetMicros", "orderMinimumCurrency", "ownCustomerNumber", "smallOrderSurchargeNetMicros", "version", "website"],
       PurchasingSupplierGroup: ["active", "name", "version"],
       PurchasingSupplierNumber: ["formatPrefix", "formatVersion", "formatWidth", "lastNumber"],
-      PurchasingSupplierSource: ["active", "dropshipCountries", "dropshipEnabled", "leadTimeDays", "packagingUnitCode", "preferred", "productUrl", "supplierLabel", "version"],
+      PurchasingSupplierSource: ["active", "dropshipCountries", "dropshipEnabled", "leadTimeDays", "packagingUnitCode", "preferred", "productUrl", "supplierLabel", "supplierSku", "supplierSkuNormalized", "version"],
       PurchasingSourcePrice: [],
       PurchasingPriceListEdition: [],
       PurchasingPriceListEntry: [],

@@ -2,6 +2,11 @@ import { z } from "zod";
 import type { RouteShorthandOptions } from "fastify";
 import {
   articlePriceListInput,
+  articlePricingAmount,
+  articlePricingAmountInput,
+  articlePricingOverviewQuery,
+  articleStandardListSetup,
+  articleStandardListSetupResult,
   articlePriceHistoryQuery,
   articlePriceHistoryPage,
   articlePricingCapabilities,
@@ -24,12 +29,13 @@ import {
   can,
   PROJECT_READ,
 } from "../../platform/tenancy/permissions.ts";
-import { assertArticlePricingReference } from "../inventory/contract.ts";
+import { articlePriceMaintenanceReference, assertArticlePricingReference } from "../inventory/contract.ts";
 import { PRICE_READ as PURCHASE_PRICE_READ } from "../purchasing/contract.ts";
 import { inModule } from "./http.ts";
 import {
   CALCULATION_READ,
   CONDITIONS_READ,
+  CONDITIONS_WRITE,
   PRICING_APPROVE,
   PRICING_READ,
   PRICING_WRITE,
@@ -41,6 +47,13 @@ import {
   quoteSalePrices,
 } from "./price-quote.ts";
 import { articlePriceRuleHistory, currentRule, listPriceLists } from "./pricing-store.ts";
+
+import {
+  articlePricingOverviewView,
+  previewArticlePriceAmount,
+  readArticlePriceOverview,
+  setupArticleStandardList,
+} from "./article-price-overview.ts";
 
 const listPage = salesPriceListPage.extend({
   items: z.array(
@@ -87,6 +100,39 @@ const quickPriceView = z.strictObject({
 });
 export const articlePriceRoutes: RoutesContribution = ({ app, auth }) => {
   app.get(
+    `${articlePricingBase}/overview`,
+    articlePricingRoute(articlePricingOverviewView, { key: "querystring", schema: articlePricingOverviewQuery }),
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inModule(auth, req, PRICING_READ, (tx, scope, { id }) =>
+        readArticlePriceOverview(tx, scope, routeId.parse(id), articlePricingOverviewQuery.parse(req.query)),
+        { readOnly: true },
+      );
+    },
+  );
+  app.post(
+    `${articlePricingBase}/standard-list`,
+    articlePricingRoute(articleStandardListSetupResult, { key: "body", schema: articleStandardListSetup }),
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inModule(auth, req, PRICING_APPROVE, (tx, scope, { id }) => {
+        authorize(scope, PRICING_WRITE);
+        return setupArticleStandardList(tx, scope, routeId.parse(id), articleStandardListSetup.parse(req.body));
+      });
+    },
+  );
+  app.post(
+    `${articlePricingBase}/amount-preview`,
+    articlePricingRoute(articlePricingAmount, { key: "body", schema: articlePricingAmountInput }),
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inModule(auth, req, PRICING_READ, (tx, scope, { id }) =>
+        previewArticlePriceAmount(tx, scope, routeId.parse(id), articlePricingAmountInput.parse(req.body)),
+        { readOnly: true },
+      );
+    },
+  );
+  app.get(
     `${articlePricingBase}/quick`,
     articlePricingRoute(quickPriceView, { key: "querystring", schema: quickPriceQuery }),
     (req, reply) => {
@@ -94,10 +140,11 @@ export const articlePriceRoutes: RoutesContribution = ({ app, auth }) => {
       return inModule(auth, req, PRICING_READ, async (tx, scope, { id }) => {
         const articleId = routeId.parse(id);
         const { currency } = quickPriceQuery.parse(req.query);
-        await assertArticlePricingReference(tx, scope, articleId);
+        const article = await articlePriceMaintenanceReference(tx, scope, articleId);
         const on = new Date().toISOString().slice(0, 10);
         const result = await quoteSalePrice(tx, scope, {
           articleId, currency, on, quantity: "1", useNativeUnit: true,
+          ...(article.taxBasisPoints !== null && { manualTaxBasisPoints: article.taxBasisPoints }),
         });
         const quote = projectPriceQuote(result);
         const pin = result.status === "resolved" ? result.snapshot.rule : null;
@@ -138,6 +185,7 @@ export const articlePriceRoutes: RoutesContribution = ({ app, auth }) => {
           return {
             sales,
             conditions: sales && can(scope, CONDITIONS_READ),
+            conditionPrepare: sales && can(scope, CONDITIONS_WRITE),
             prepare: sales && can(scope, PRICING_WRITE),
             approve: sales && can(scope, PRICING_APPROVE),
             calculation: purchasing && can(scope, CALCULATION_READ),
@@ -162,7 +210,7 @@ export const articlePriceRoutes: RoutesContribution = ({ app, auth }) => {
         PRICING_READ,
         async (tx, scope, { id }) => {
           const articleId = routeId.parse(id);
-          await assertArticlePricingReference(tx, scope, articleId);
+          const article = await articlePriceMaintenanceReference(tx, scope, articleId);
           const { page, pageSize, ...context } = articlePriceListInput.parse(
             req.body,
           );
@@ -183,6 +231,7 @@ export const articlePriceRoutes: RoutesContribution = ({ app, auth }) => {
               ...context,
               articleId,
               listId,
+              manualTaxBasisPoints: context.manualTaxBasisPoints ?? article.taxBasisPoints ?? undefined,
             })),
           );
           return {

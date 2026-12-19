@@ -645,15 +645,21 @@ export const routes: RoutesContribution = ({ app, auth }) => {
   );
   app.post(
     `${supplierPath}/:id/sources`,
-    route(schemas.source, { body: schemas.createSource }),
+    route(schemas.source, { body: schemas.createArticleSupplierSource }),
     (req) =>
-      inPurchasing(req, WRITE, (tx, scope) =>
-        sources.registerSource(
-          tx,
-          scope,
-          id(req),
-          schemas.createSource.parse(req.body),
-        ),
+      inPurchasing(req, WRITE, async (tx, scope) => {
+        const input = schemas.createArticleSupplierSource.parse(req.body);
+        if (input.initialPrice) await scopeFor(auth, req, scope.projectId, PRICE_PUBLISH);
+        return sources.registerArticleSource(tx, scope, id(req), input);
+      }),
+  );
+  app.get(
+    `${supplierPath}/:id/articles/:articleId/price-options`,
+    route(schemas.priceOptions),
+    (req) =>
+      inPurchasing(req, PRICE_WRITE, (tx, scope) =>
+        prices.articlePriceOptions(tx, scope, id(req),
+          schemas.uuid.parse((req.params as { articleId: string }).articleId)),
       ),
   );
   app.patch(

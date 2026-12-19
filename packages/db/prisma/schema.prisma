@@ -3872,6 +3872,8 @@ model InventoryArticleContent {
 
 /// Party-neutral ERP tax classification. Applied rates belong to each commercial snapshot.
 model ErpTaxClass {
+  /// Optional project-maintained rate for article price previews only.
+  pricePreviewTaxBasisPoints Int?
   id          String   @id @db.Uuid
   workspaceId String   @db.Uuid
   projectId   String   @db.Uuid

@@ -142,9 +142,17 @@ function TaxClassDialog({
   const [code, setCode] = useState(record?.code ?? "");
   const [name, setName] = useState(record?.name ?? "");
   const [active, setActive] = useState(record?.active ?? true);
+  const [rate, setRate] = useState(
+    record?.pricePreviewTaxBasisPoints == null ? "" : String(record.pricePreviewTaxBasisPoints / 100).replace(".", locale === "de" ? "," : "."),
+  );
+  const normalizedRate = rate.trim().replace(",", ".");
+  const basisPoints = normalizedRate === "" ? null : Math.round(Number(normalizedRate) * 100);
+  const invalidRate = basisPoints !== null &&
+    (!/^\d{1,3}(?:\.\d{1,2})?$/.test(normalizedRate) || basisPoints > 10_000);
   const mutation = useMutation();
 
   async function save() {
+    if (invalidRate) return;
     const saved = await mutation.run(async () => {
       try {
         return record
@@ -152,10 +160,12 @@ function TaxClassDialog({
               version: record.version,
               name: name.trim(),
               active,
+              pricePreviewTaxBasisPoints: basisPoints,
             })
           : await createTaxClass(base, {
               code: code.trim().toUpperCase(),
               name: name.trim(),
+              pricePreviewTaxBasisPoints: basisPoints,
             });
       } catch (error) {
         if (error instanceof ApiError)
@@ -203,6 +213,26 @@ function TaxClassDialog({
             disabled={mutation.pending}
           />
         </Field>
+        <Field>
+          <FieldLabel htmlFor="tax-class-preview-rate">
+            {L("Steuersatz für die Preisvorschau (%)", "VAT rate for price previews (%)")}
+          </FieldLabel>
+          <Input
+            id="tax-class-preview-rate"
+            inputMode="decimal"
+            maxLength={6}
+            value={rate}
+            onChange={(event) => setRate(event.currentTarget.value)}
+            aria-invalid={invalidRate}
+            aria-describedby={invalidRate ? "tax-class-preview-rate-error" : undefined}
+            disabled={mutation.pending}
+          />
+          {invalidRate && (
+            <small id="tax-class-preview-rate-error">
+              {L("Gib einen Steuersatz von 0 bis 100 % ein.", "Enter a rate between 0 and 100%.")}
+            </small>
+          )}
+        </Field>
         {record && (
           <label>
             <input
@@ -229,6 +259,7 @@ function TaxClassDialog({
             onClick={() => void save()}
             disabled={
               mutation.pending ||
+              invalidRate ||
               !name.trim() ||
               (!record &&
                 !/^[A-Z0-9][A-Z0-9._-]{0,31}$/.test(code.trim().toUpperCase()))

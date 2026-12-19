@@ -162,6 +162,19 @@ const supplementaryArticleTitles = new Map<string, StudioText>([
     { de: "Weitere Artikelbereiche", en: "More article sections" },
   ],
 ]);
+const legacyArticlePricingTitles = new Map<string, StudioText>([
+  [
+    "pricing-group",
+    { de: "Preise und Kalkulation", en: "Prices and calculation" },
+  ],
+  [
+    "pricing-sales",
+    {
+      de: "Verkaufspreislisten und Staffeln",
+      en: "Sales price lists and tiers",
+    },
+  ],
+]);
 const puckDefaultTitleKinds = new Set<StudioNodeKind>([
   "navItem",
   "navHeading",
@@ -252,6 +265,7 @@ export function studioPlacementTitle(
     const supplement = supplementaryArticleTitles.get(id);
     if (supplement && matches(supplement, title)) return supplement[locale];
   }
+  const legacy = articleDetail ? legacyArticlePricingTitles.get(id) : undefined;
   const translations = new Set(
     (viewKey ? (titles(viewKey).get(id) ?? []) : [])
       .filter(
@@ -260,7 +274,8 @@ export function studioPlacementTitle(
             node.kind,
             kind,
             articleDetail && articlePricingIds.has(id),
-          ) && matches(text, title),
+          ) &&
+          (matches(text, title) || (legacy && matches(legacy, title))),
       )
       .map(({ text }) => text[locale]),
   );

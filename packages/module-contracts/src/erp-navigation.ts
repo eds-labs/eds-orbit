@@ -10,6 +10,7 @@ export const erpAreas = [
   },
   { id: "inventory", label: { en: "Inventory", de: "Lager" } },
   { id: "customer-directory", label: { en: "Customers", de: "Kunden" } },
+  { id: "crm", label: { en: "CRM", de: "CRM" } },
   { id: "sales", label: { en: "Sales", de: "Verkauf" } },
   { id: "payments", label: { en: "Payments", de: "Zahlungen" } },
   { id: "shipping", label: { en: "Shipping", de: "Versand" } },
@@ -221,7 +222,7 @@ export const erpTargets: readonly ErpTarget[] = [
   }),
   target({
     id: "business-partners",
-    area: "customer-directory",
+    area: "crm",
     routeKey: "crm-partners",
     icon: "partner",
     label: { en: "All business partners", de: "Alle Geschäftspartner" },
@@ -229,7 +230,7 @@ export const erpTargets: readonly ErpTarget[] = [
   }),
   target({
     id: "contacts-documents",
-    area: "customer-directory",
+    area: "crm",
     routeKey: "crm",
     icon: "contact",
     label: { en: "Contacts & documents", de: "Kontakte & Dokumente" },

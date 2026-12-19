@@ -23,7 +23,7 @@ function setup(page: Page) {
 async function articleRail(page: Page) {
   const rail = page.getByRole("navigation", { name: /^(Layout|Article) sections$/ });
   await expect(rail).toBeVisible();
-  const pricingGroup = rail.locator("summary").filter({ hasText: "Prices and calculation" });
+  const pricingGroup = rail.locator("summary").filter({ hasText: "Prices & calculation" });
   if (await pricingGroup.isVisible()) await pricingGroup.click();
   return rail;
 }
@@ -85,7 +85,7 @@ test("quotes prices and costs from the native article, preserves its draft and p
   await panel.getByText("Preview parameters", { exact: true }).click();
   await field("Tax rate for preview (%)").fill("19");
   await panel.getByRole("button", { name: "Refresh price preview" }).click();
-  await expect(panel.getByText(/119\.00 EUR gross/)).toBeVisible();
+  await expect(panel.getByRole("region", { name: "Price summary" }).getByText("119.00 EUR gross", { exact: true })).toBeVisible();
 
   await section("Customer conditions");
   const customerParameters = panel.getByText("Preview parameters", { exact: true });
@@ -138,7 +138,7 @@ test("quotes prices and costs from the native article, preserves its draft and p
     currency: "EUR", mode: "warn", minimumMarginBasisPoints: 1500, costBasis: "cheapest",
     reason: "Synthetic minimum margin policy for a quantity tier", expectedVersion: null, requestId: randomUUID(),
   });
-  await section(/^Sales prices$|^Sales price lists and tiers$/);
+  await section(/^Sales prices$|^Sales prices & tiers$/);
   await panel.getByText("Advanced price rules and tiers", { exact: true }).click();
   await panel.getByRole("listitem").filter({ hasText: /50\.000000 EUR/ }).getByRole("button", { name: "Open revision in price editor" }).click();
   const editor = page.getByRole("dialog", { name: "Edit price revision" });
@@ -285,11 +285,10 @@ test("edits direct selling prices and publishes native revisions from the articl
   await page.goto(article(id));
   const rail = await articleRail(page);
   const overview = rail.getByRole("button", { name: "Price overview", exact: true });
-  const sales = rail.getByRole("button", { name: /^Sales prices$|^Sales price lists and tiers$/ });
+  const sales = rail.getByRole("button", { name: /^Sales prices$|^Sales prices & tiers$/ });
   await overview.click();
   const panel = page.getByTestId("article-pricing").filter({ visible: true });
-  await panel.getByRole("button", { name: "Open sales prices", exact: true }).click();
-  await expect(sales).toHaveAttribute("aria-current", /^(location|true)$/);
+  await expect(overview).toHaveAttribute("aria-current", /^(location|true)$/);
   const direct = panel.getByRole("region", { name: "Direct sales prices" });
   await expect(panel.getByText("Open central price management", { exact: true })).toBeHidden();
   await expect(panel.getByLabel("Tax rate for preview (%)")).toBeHidden();
@@ -315,8 +314,7 @@ test("edits direct selling prices and publishes native revisions from the articl
   await publish("Standard selling price", "Standard selling price (gross)", "142.80");
   await expect(standardNet).toHaveValue(/^120(?:\.0+)?$/);
 
-  await direct.getByRole("combobox", { name: "Additional sales price list", exact: true }).selectOption(additionalId);
-  await publish("Additional selling price", "Additional list price (net)", "110");
+  await publish(`Synthetic price list ${suffix}`, "Selling price (net)", "110");
   await publish("Recommended retail price", "Recommended retail price (net)", "150");
   await publish("Minimum selling price", "Minimum selling price (net)", "80");
 
@@ -334,7 +332,7 @@ test("edits direct selling prices and publishes native revisions from the articl
   await overview.click();
   await expect(panel.getByText("80.00 EUR", { exact: true }).last()).toBeVisible();
   await expect(panel.getByText("66.67 %", { exact: true })).toBeVisible();
-  await expect(panel.getByText(/142\.80 EUR gross/)).toBeVisible();
+  await expect(panel.getByRole("region", { name: "Price summary" }).getByText("142.80 EUR gross", { exact: true })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(panel.getByText("66.67 %", { exact: true })).toBeVisible();
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -342,7 +340,7 @@ test("edits direct selling prices and publishes native revisions from the articl
   await sales.click();
   await standardNet.fill("999");
   await overview.click();
-  await expect(panel.getByText(/142\.80 EUR gross/)).toBeVisible();
+  await expect(panel.getByRole("region", { name: "Price summary" }).getByText("142.80 EUR gross", { exact: true })).toBeVisible();
   await panel.getByText("Preview parameters", { exact: true }).click();
   await expect(panel.getByRole("button", { name: "Refresh price preview" })).toBeDisabled();
   await page.getByRole("link", { name: "Back to article list", exact: true }).click();

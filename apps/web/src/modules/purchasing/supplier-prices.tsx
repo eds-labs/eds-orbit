@@ -29,8 +29,8 @@ import {
   serializePriceConditions,
   SupplierPriceConditions,
   SupplierPriceConditionsEditor,
-} from "./supplier-prices-conditions";
-import priceStyles from "./supplier-prices.module.css";
+} from "@/components/erp/supplier-price-conditions";
+import priceStyles from "@/components/erp/supplier-price-conditions.module.css";
 import styles from "./supplier-workspace.module.css";
 
 const decimal = (value: string) => value.trim().replace(",", ".");

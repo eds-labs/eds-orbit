@@ -4,7 +4,7 @@ import { Alert, Button, Loading } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import type { PurchasingPriceRevision } from "../../../../../packages/schemas/src/purchasing-partner-history";
 import { label, purchasingError, useScopedResource } from "./requests";
-import { SupplierPriceConditions } from "./supplier-prices-conditions";
+import { SupplierPriceConditions } from "@/components/erp/supplier-price-conditions";
 import styles from "./supplier-workspace.module.css";
 
 export function SupplierPriceRevision({

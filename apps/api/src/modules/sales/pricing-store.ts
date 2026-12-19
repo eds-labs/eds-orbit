@@ -206,6 +206,13 @@ const effectiveRules = (on?: string | Prisma.Sql) => Prisma.sql`
     ORDER BY v.version DESC LIMIT 1
   ) r`;
 
+export async function standardListHead(tx: DbTx, s: Scope, currency: SalesPriceListRevision["currency"]) {
+  return tx.salesPriceList.findFirst({
+    where: { ...tenant(s), currency, standard: true },
+    select: { id: true },
+  });
+}
+
 export async function listAt(tx: DbTx, s: Scope, listId: string, on?: string) {
   const [row] = await tx.$queryRaw<ResolvedListRow[]>`
     SELECT ${listSelect} ${effectiveLists(on)}
@@ -987,6 +994,7 @@ type CandidateInput = {
   currency: SalesPriceRuleRevision["currency"];
   on: string;
   customerId?: string | undefined;
+  groupId?: string | undefined;
   partnerId?: string | undefined;
   channelId?: string;
   listId?: string;
@@ -1067,7 +1075,7 @@ export async function loadPricingCandidateBatch(
     ...input,
     position,
     customerId: customers.get(position)?.id,
-    groupId: customers.get(position)?.groupId,
+    groupId: customers.get(position)?.groupId ?? input.groupId,
   }));
   const ruleRows = await tx.$queryRaw<Lookup<ResolvedRuleRow>[]>`
     SELECT q.position, selected.*

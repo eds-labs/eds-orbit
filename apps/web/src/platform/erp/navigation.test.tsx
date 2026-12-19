@@ -151,6 +151,7 @@ describe("ERP targets on the project route table", () => {
       "purchasing",
       "inventory",
       "customer-directory",
+      "crm",
       "sales",
       "payments",
       "shipping",
@@ -203,6 +204,36 @@ describe("ERP targets on the project route table", () => {
     expect(isErpRoute(routeFor("settings"))).toBe(false);
     expect(isErpRoute(routeFor("sales-pricing"))).toBe(true);
     expect(isErpRoute(routeFor("inventory-units"))).toBe(true);
+  });
+
+  it("keeps the business partner favorite in CRM with its existing destination", () => {
+    const hrefOf = (key: string) => projectHref("p-1", routeFor(key));
+    const targetsFor = (moduleId: string) =>
+      erpNavigationTargets({
+        table,
+        projectCenterHref,
+        hrefOf,
+        locale: "en",
+        moduleShown: (id) => id === moduleId,
+      });
+    const target = active("crm-partners", "erpView=business-partners");
+    expect(target).toMatchObject({
+      id: "business-partners",
+      area: "crm",
+      pinnable: true,
+    });
+    expect(targetsFor("crm")).toContainEqual({
+      id: "business-partners",
+      label: "All business partners",
+      origin: "CRM · All business partners",
+      href: "/p/p-1/crm/partners?erpView=business-partners",
+    });
+    expect(
+      targetsFor("sales").some(({ id }) => id === "business-partners"),
+    ).toBe(false);
+    expect(
+      targetsFor("purchasing").some(({ id }) => id === "business-partners"),
+    ).toBe(false);
   });
 
   it("derives the active context from the actual record and pricing view", () => {

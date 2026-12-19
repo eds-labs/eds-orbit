@@ -1,6 +1,7 @@
 import {
   articlePricingGroup,
   fullArticleStudioView,
+  insertArticlePricingGroup,
 } from "./inventory-full.ts";
 import {
   migrateStudioLayout,
@@ -62,10 +63,11 @@ function addArticlePricing(layout: StudioLayout, locale: Locale): StudioLayout {
               ? { ...group, children: [...group.children, ...additions] }
               : node,
           )
-        : [
-            ...root.children,
-            { ...pricing, id: availableId(pricing.id), children: additions },
-          ];
+        : insertArticlePricingGroup(root.children, {
+            ...pricing,
+            id: availableId(pricing.id),
+            children: additions,
+          });
     return { ...layout, nodes: [{ ...root, children }] };
   }
   if (root?.kind === "tabs") {

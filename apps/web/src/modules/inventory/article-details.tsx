@@ -77,7 +77,7 @@ import { unitLabel } from "./unit-label";
 import styles from "./article-details.module.css";
 
 type Localize = (de: string, en: string) => string;
-type ArticleTab = "overview" | FullArticleSection;
+type ArticleTab = FullArticleSection;
 
 import Link from "next/link";
 import { withArticleStudioNavigation, articlePricingComponentIds } from "./article-studio-navigation";
@@ -1253,37 +1253,56 @@ function CategoryForm({
 }
 
 const fullSections = [
-  { id: "master", label: { de: "Allgemein", en: "General" } },
-  { id: "release", label: { de: "Freigaben", en: "Permissions" } },
-  { id: "commercial", label: { de: "Kaufmännische Angaben", en: "Commercial information" } },
-  { id: "internal", label: { de: "Interne Informationen", en: "Internal information" } },
-  { label: { de: "Preise & Kalkulation", en: "Prices & calculation" }, children: articlePricingSections },
-  { id: "identifiers", label: { de: "Kennungen", en: "Identifiers" } },
-  { id: "units", label: { de: "Mengeneinheiten", en: "Units of measure" } },
+  { id: "overview", label: { de: "Übersicht", en: "Overview" } },
   {
-    label: { de: "Bestand & Logistik", en: "Stock & logistics" },
+    label: { de: "Stammdaten", en: "Master data" },
     children: [
-      {
-        id: "positions",
-        label: { de: "Lagerpositionen", en: "Stock positions" },
-      },
+      { id: "master", label: { de: "Allgemein", en: "General" } },
+      { id: "release", label: { de: "Freigaben", en: "Permissions" } },
+      { id: "commercial", label: { de: "Kaufmännische Angaben", en: "Commercial information" } },
+      { id: "internal", label: { de: "Interne Informationen", en: "Internal information" } },
+      { id: "identifiers", label: { de: "Kennungen", en: "Identifiers" } },
+      { id: "units", label: { de: "Mengeneinheiten", en: "Units of measure" } },
+    ],
+  },
+  { label: { de: "Preise & Kalkulation", en: "Prices & calculation" }, children: articlePricingSections },
+  { id: "content", label: { de: "Beschreibungen und Texte", en: "Descriptions and text" } },
+  {
+    label: { de: "Klassifizierung", en: "Classification" },
+    children: [
+      { id: "categories", label: { de: "Kategorien", en: "Categories" } },
+      { id: "attributes", label: { de: "Attribute und Merkmale", en: "Attributes and characteristics" } },
+    ],
+  },
+  {
+    label: { de: "Lager & Logistik", en: "Stock & logistics" },
+    children: [
+      { id: "positions", label: { de: "Lagerpositionen", en: "Stock positions" } },
       { id: "booking", label: { de: "Bestandsbuchung", en: "Stock booking" } },
     ],
   },
-  { id: "bom", label: { de: "Stückliste", en: "Bill of materials" } },
-  { id: "bomUsage", label: { de: "Verwendung in Stücklisten", en: "Bill of materials usage" } },
-  { id: "media", label: { de: "Bilder und Medien", en: "Images and media" } },
-  { id: "documents", label: { de: "Dokumente", en: "Documents" } },
-  { id: "content", label: { de: "Beschreibungen und Texte", en: "Descriptions and text" } },
-  { id: "categories", label: { de: "Kategorien", en: "Categories" } },
-  { id: "attributes", label: { de: "Attribute und Merkmale", en: "Attributes and characteristics" } },
-  { id: "variants", label: { de: "Varianten", en: "Variants" } },
-  { id: "relations", label: { de: "Beziehungen", en: "Relationships" } },
   { id: "sources", label: { de: "Bezugsquellen", en: "Supplier sources" } },
+  { id: "variants", label: { de: "Varianten", en: "Variants" } },
+  {
+    label: { de: "Handelssets & Stücklisten", en: "Trade sets & bills of materials" },
+    children: [
+      { id: "bom", label: { de: "Stückliste", en: "Bill of materials" } },
+      { id: "bomUsage", label: { de: "Verwendung in Stücklisten", en: "Bill of materials usage" } },
+    ],
+  },
+  { id: "relations", label: { de: "Beziehungen", en: "Relationships" } },
+  {
+    label: { de: "Medien & Dokumente", en: "Media & documents" },
+    children: [
+      { id: "media", label: { de: "Bilder und Medien", en: "Images and media" } },
+      { id: "documents", label: { de: "Dokumente", en: "Documents" } },
+    ],
+  },
   { id: "safety", label: { de: "Produktsicherheit", en: "Product safety" } },
 ] as const;
 type FullArticleSection =
   | PricingSection
+  | "overview"
   | "master"
   | "content"
   | "media"
@@ -1323,11 +1342,15 @@ function ArticleSections({
 }) {
   const title = locale === "de" ? "Artikelbereiche" : "Article sections";
   const selector = useId();
-  const visibleChild = (id: FullArticleSection) =>
-    (id !== "booking" || !bundle) && (!isPricingSection(id) || pricingSections.includes(id));
+  const visibleSection = (id: FullArticleSection) =>
+    (id !== "booking" || !bundle) &&
+    (id !== "bom" || bundle) &&
+    (id !== "bomUsage" || component) &&
+    (id !== "sources" || showSources) &&
+    (!isPricingSection(id) || pricingSections.includes(id));
   const sections = fullSections.filter((section) => "id" in section
-    ? (section.id !== "bom" || bundle) && (section.id !== "bomUsage" || component) && (section.id !== "sources" || showSources)
-    : section.children.some(({ id }) => visibleChild(id)));
+    ? visibleSection(section.id)
+    : section.children.some(({ id }) => visibleSection(id)));
   const positionsLabel = (label: string) => bundle
     ? locale === "de" ? "Setverfügbarkeit" : "Bundle availability"
     : label;
@@ -1358,7 +1381,7 @@ function ArticleSections({
                     {section.label[locale]}
                   </span>
                   <ul>
-                    {section.children.filter(({ id }) => visibleChild(id)).map(({ id, label }) => (
+                    {section.children.filter(({ id }) => visibleSection(id)).map(({ id, label }) => (
                       <li key={id}>{sectionLink(id, id === "positions" ? positionsLabel(label[locale]) : label[locale])}</li>
                     ))}
                   </ul>
@@ -1387,7 +1410,7 @@ function ArticleSections({
               </option>
             ) : (
               <optgroup key={section.label.en} label={section.label[locale]}>
-                {section.children.filter(({ id }) => visibleChild(id)).map(({ id, label }) => (
+                {section.children.filter(({ id }) => visibleSection(id)).map(({ id, label }) => (
                   <option key={id} value={id}>
                     {id === "positions" ? positionsLabel(label[locale]) : label[locale]}
                   </option>
@@ -1537,6 +1560,9 @@ export function ArticleDetails({
   const [visitedNativeArticleId, setVisitedNativeArticleId] = useState<string | null>(null);
   const [visitedNativeVariantId, setVisitedNativeVariantId] = useState<string | null>(null);
   const [visitedNativePositionsId, setVisitedNativePositionsId] = useState<string | null>(null);
+  const [visitedNativeSourcesId, setVisitedNativeSourcesId] = useState<string | null>(null);
+  const [pricingRevision, setPricingRevision] = useState(0);
+  const sourceDrafts = useRef(new Map<string, { dirty: boolean; saving: boolean }>());
   const [visitedPricingArticle, setVisitedPricingArticle] = useState<string | null>(null);
   const mode = write ? "edit" : "view";
   const values = useMemo(() => ({
@@ -1795,6 +1821,7 @@ export function ArticleDetails({
   if (retainNative && active === "variants" && visitedNativeVariantId !== detail.id) {
     setVisitedNativeVariantId(detail.id);
   }
+  if (active === "sources" && showSources && visitedNativeSourcesId !== detail.id) setVisitedNativeSourcesId(detail.id);
   const pricingActive = isPricingSection(active) ? active : null;
   if (pricingActive && !workspaceLayout && visitedPricingArticle !== detail.id) setVisitedPricingArticle(detail.id);
   const keepNativePositions = retainNative && !bundle && (active === "positions" || visitedNativePositionsId === articleId);
@@ -1848,6 +1875,10 @@ export function ArticleDetails({
   const stockNotice = stockRestriction && write && (
     <Alert kind="info">{articleMasterMessage(stockRestriction, locale)}</Alert>
   );
+  const pricingRevisionChanged = () => {
+    setPricingRevision((value) => value + 1);
+    onChanged();
+  };
   const quickPriceKey = `${detail.id}:${pricingDraftControls?.reset ?? 0}`;
   const rememberQuickArticle = () => rememberArticleVisit(scopeKey, detail.id);
   const priceDraftBusy = pricingDraftControls?.busy === true;
@@ -1857,23 +1888,40 @@ export function ArticleDetails({
   }
   const quickSales = () => pricingAccess?.sales ? showPricePanel(() => (
     <ArticlePriceQuick key={`sales:${quickPriceKey}`} projectId={projectId} article={detail} locale={locale}
-      capabilities={pricingAccess} draftControls={pricingDraftControls} onChanged={onChanged} onNavigateToDetails={rememberQuickArticle}
+      capabilities={pricingAccess} draftControls={pricingDraftControls} onChanged={pricingRevisionChanged}
+      revision={pricingRevision} canReadPurchase={canReadPurchase} onNavigateToDetails={rememberQuickArticle}
       purchaseUnavailable={Boolean(purchasing && purchasing.access !== "none" && !moduleUsable(purchasing))} />
   )) : null;
   const quickPurchase = () => showSources ? showPricePanel(() => (
     <ArticlePurchaseQuick key={`purchase:${quickPriceKey}`} projectId={projectId} article={detail} locale={locale}
-      canReadPrices={canReadPurchase} onChanged={onChanged} onNavigateToDetails={rememberQuickArticle}
+      canReadPrices={canReadPurchase} onChanged={pricingRevisionChanged}
+      showSummary={pricingAccess?.sales !== true} revision={pricingRevision} onNavigateToDetails={rememberQuickArticle}
       canWrite={purchasingWrite && detail.master.lifecycle !== "archived" && !detail.master.eligibility.purchase}
-      onDraftStateChange={pricingDraftControls?.onPurchaseState} />
+      onDraftStateChange={(state) => reportSourceDraft("quick", state)} />
   )) : null;
+  function reportSourceDraft(source: string, state: { dirty: boolean; saving: boolean }) {
+    const prefix = quickPriceKey + ":";
+    const states = sourceDrafts.current;
+    for (const key of states.keys()) if (!key.startsWith(prefix)) states.delete(key);
+    const key = prefix + source;
+    if (state.dirty || state.saving) states.set(key, state);
+    else states.delete(key);
+    const current = [...states.values()];
+    pricingDraftControls?.onPurchaseState?.({
+      dirty: current.some((draft) => draft.dirty),
+      saving: current.some((draft) => draft.saving),
+    });
+  }
   const pricingArticle = detail;
   function renderPricing(section: PricingSection, controlId: string): ReactNode {
     return (
       <ArticlePricing key={pricingArticle.id} article={pricingArticle} projectId={projectId} locale={locale}
-        active={section} capabilities={pricingAccess} draftControls={pricingDraftControls}
-        openSales={pricingAccess?.sales ? () => goToComponent(componentIds.pricingSales, "pricing-sales") : undefined}
-        purchasing={canReadPurchase ? (onPricingChanged, compact) =>
-          panels.supplierSources(controlId, false, { compact, onPricingChanged }) : undefined} />
+        active={section} capabilities={pricingAccess} draftControls={pricingDraftControls && {
+          ...pricingDraftControls, onPurchaseState: (state) => reportSourceDraft("pricing", state),
+        }}
+        purchaseRevision={pricingRevision}
+        purchasing={canReadPurchase ? (onPricingChanged, advanced, onDraftStateChange) =>
+          panels.supplierSources(controlId, false, { advanced, onPricingChanged, onDraftStateChange }) : undefined} />
     );
   }
   const pricingPanel = (section: PricingSection): ReactNode => pricingSectionIds.includes(section)
@@ -1955,20 +2003,21 @@ export function ArticleDetails({
     pricingCalculation: () => pricingPanel("pricing-calculation"),
     pricingHistory: () => pricingPanel("pricing-history"),
     supplierSources: (controlId = id, readOnly = false, priceOptions?: {
-      compact: boolean;
+      advanced: boolean;
       onPricingChanged: () => void;
+      onDraftStateChange: ArticlePriceDraftControls["onPurchaseState"];
     }) => quickReadOnlyComponent(controlId)
       ? quickPurchase()
-      : (visible || (priceOptions?.compact && priceDraftBusy)) ? (
-      <ArticleSources key={priceOptions?.compact ? `${detail.id}:${pricingDraftControls?.reset ?? 0}` : detail.id}
+      : showPricePanel(() => (
+      <ArticleSources key={quickPriceKey}
         articleId={detail.id} projectId={projectId} locale={locale}
-        canWrite={purchasingWrite && !readOnly && !detail.master.eligibility.purchase && !quickReadOnlyComponent(controlId)}
+        canWrite={purchasingWrite && !readOnly && detail.master.lifecycle !== "archived" && !detail.master.eligibility.purchase && !quickReadOnlyComponent(controlId)}
         canReadPrices={purchasingWrite} allowManualEdit={!readOnly && !quickReadOnlyComponent(controlId)}
         baseUnitCode={detail.baseUnitCode} articleUnits={detail.units}
-        compact={priceOptions?.compact}
-        onPricingChanged={priceOptions?.onPricingChanged}
-        onDraftStateChange={priceOptions?.compact ? pricingDraftControls?.onPurchaseState : undefined} />
-    ) : null,
+        compact={Boolean(priceOptions)} quick={Boolean(priceOptions && !priceOptions.advanced)}
+        onPricingChanged={priceOptions?.onPricingChanged ?? pricingRevisionChanged}
+        onDraftStateChange={priceOptions?.onDraftStateChange ?? ((state) => reportSourceDraft(controlId, state))} />
+    )),
     safety: () => (
       <SafetyPanel key={`${detail.id}:${localRegulatory?.sequence ?? 0}`} article={detail} base={base} projectId={projectId} locale={locale}
         draft={safetyDraft} write={write && detail.master.lifecycle !== "archived"}
@@ -2041,13 +2090,17 @@ export function ArticleDetails({
         : undefined} />
   </>;
   const readOnlyNotice = !write && <p>{L("Du hast Lesezugriff auf diesen Artikel.", "You have read-only access to this article.")}</p>;
+  const studioEntry = studioNavigation.entry;
+  const studioPricingEntry = studioEntry && Object.values(articlePricingComponentIds).some(
+    (componentId) => reachableStudioPath(findStudioComponent(studioEntry.children, componentId)),
+  );
   const studioBody = retainStudio && (
     <ArticleStudioMediaResources key={detail.id} base={base} articleId={detail.id} active={Boolean(workspaceLayout)}>
       <Activity mode={workspaceLayout ? "visible" : "hidden"}>
         <div className={styles.stack} data-full-article-studio={fullStudioEnabled ? "" : undefined}
           data-quick-article-studio={quickStudioEnabled ? "" : undefined}>
           {notices(studioId)}
-          {fullStudioEnabled && lifecycle}
+          {fullStudioEnabled && !studioPricingEntry && lifecycle}
           {readOnlyNotice}
           <ArticleGeneralFields article={detail} draft={draft} base={base} id={studioId} write={write}
             locale={locale} baseUnitLabel={baseUnit ? unitLabel(baseUnit, locale) : undefined}
@@ -2081,7 +2134,9 @@ export function ArticleDetails({
       {active === "bom" && bundle && panels.bundle()}
       {active === "bomUsage" && component && panels.bundleUsage()}
       {active === "relations" && panels.relations()}
-      {active === "sources" && showSources && panels.supplierSources()}
+      {visitedNativeSourcesId === detail.id && showSources && (
+        <Activity mode={active === "sources" ? "visible" : "hidden"}>{panels.supplierSources()}</Activity>
+      )}
       {showPricing && visitedPricingArticle === detail.id && (
         <Activity mode={pricingActive ? "visible" : "hidden"}>
           {full ? renderPricing(pricingActive ?? "pricing-overview", id) : <>{quickSales()}{quickPurchase()}</>}
@@ -2139,7 +2194,7 @@ export function ArticleDetails({
   );
 
   if (full) {
-    const section = active === "overview" ? "master" : active;
+    const section = active;
     const label = fullLayout ? studioNavigation.entryTitle ?? L("Artikeldetails", "Article details") :
       section === "master"
         ? L("Grunddaten und Kennungen", "Basic information and identifiers")
@@ -2194,7 +2249,7 @@ export function ArticleDetails({
               {editLayout}
               {profileControls}
               {!fullLayout && activeStudioLayout && !requiresNativeRepair && (!needsLegacyLink || reachableLink) && (
-                <Button type="button" variant="outline" size="sm" onClick={() => setNativeWorkspace(null)}>
+                <Button type="button" variant="outline" size="sm" disabled={priceDraftBusy} onClick={() => setNativeWorkspace(null)}>
                   {L("Artikellayout wiederherstellen", "Restore article layout")}
                 </Button>
               )}

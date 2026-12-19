@@ -177,15 +177,24 @@ export async function priceOptions(
   sourceId: string,
 ) {
   const current = await sourceReference(tx, scope, supplierId, sourceId);
+  return articlePriceOptions(tx, scope, supplierId, current.articleId);
+}
+
+export async function articlePriceOptions(
+  tx: DbTx,
+  scope: Scope,
+  supplierId: string,
+  articleId: string,
+) {
   const supplier = await tx.purchasingSupplier.findFirst({
-    where: { ...scopeWhere(scope), id: current.supplierId },
+    where: { ...scopeWhere(scope), id: supplierId },
     select: { defaultPurchaseCurrency: true },
   });
   if (!supplier) throw new DomainError("NOT_FOUND", 404);
   return {
     currencies: Object.keys(CURRENCY_DECIMALS),
     defaultPurchaseCurrency: supplier.defaultPurchaseCurrency,
-    units: await purchasingPriceUnits(tx, scope, current.articleId),
+    units: await purchasingPriceUnits(tx, scope, articleId),
   };
 }
 

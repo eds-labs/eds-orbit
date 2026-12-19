@@ -240,6 +240,103 @@ describe.skipIf(
     );
   }
 
+  it("maintains article prices from the overview with confirmed, project-scoped setup", async () => {
+    const { id } = await article(separateProject);
+    const articlePath = `${path}/articles/${id}`;
+    const params = "?currency=CHF";
+    const taxClass = await success<{ id: string }>(call(
+      "POST", "/inventory/tax-classes", {
+        code: "PR077-VAT",
+        name: "Synthetic preview tax class",
+        pricePreviewTaxBasisPoints: 1900,
+      }, "owner", separateProject,
+    ));
+    const [groupId, fallbackGroupId] = [randomUUID(), randomUUID()];
+    await scoped(workspaceId, separateProject, async (tx) => {
+      const currentScope = { workspaceId, projectId: separateProject };
+      await tx.projectModule.create({ data: {
+        ...currentScope, moduleId: "finance", moduleVersion: "1.0.0", enabled: true,
+        settings: { baseCurrency: "CHF", currencies: ["CHF"] }, settingsVersion: 2,
+      } });
+      await tx.inventoryArticle.updateMany({
+        where: { ...currentScope, id },
+        data: { taxClassId: taxClass.id },
+      });
+      await tx.salesCustomerGroup.createMany({
+        data: [
+          { ...currentScope, id: groupId, code: "ONE", name: "Wholesale" },
+          { ...currentScope, id: fallbackGroupId, code: "TWO", name: "Retailers" },
+        ],
+      });
+    });
+    const read = (user: User = "owner") => call(
+      "GET", `${articlePath}/overview`, undefined, user, separateProject,
+    );
+    expect(await success(read())).toMatchObject({
+      projectCurrency: "CHF", currency: "CHF", unit: "piece", taxBasisPoints: 1900,
+      standardListStatus: "missing", standardList: null, standard: { status: "unresolved" },
+    });
+
+    const setup = (payload: object, user: User = "owner", project = separateProject) =>
+      call("POST", `${articlePath}/standard-list`, payload, user, project);
+    const confirmed = { currency: "CHF", confirmed: true };
+    await failure(setup({ currency: "CHF", confirmed: false }), 400);
+    await failure(setup(confirmed, "editor"), 403);
+    await failure(setup(confirmed, "owner", projectId), 404);
+    await failure(call("GET", `${articlePath}/overview${params}`, undefined, "viewer", separateProject), 403);
+    const sameList = await Promise.all([
+      success<{ list: SalesPriceListRevision; created: boolean }>(setup(confirmed)),
+      success<{ list: SalesPriceListRevision; created: boolean }>(setup(confirmed)),
+    ]);
+    const [{ list }] = sameList as [typeof sameList[number], typeof sameList[number]];
+    expect(sameList.map((item) => item.created).sort()).toEqual([false, true]);
+    expect(sameList[1]?.list.listId).toBe(list.listId);
+    expect(list).toMatchObject({ currency: "CHF", standard: true });
+
+    const converted = await success<{ net: string }>(call("POST", `${articlePath}/amount-preview`, {
+      currency: "CHF", basis: "gross", amount: "119", manualTaxBasisPoints: 0,
+    }, "owner", separateProject));
+    expect(converted).toMatchObject({ net: "100.000000", gross: "119.00", taxBasisPoints: 1900 });
+    const standard = ruleInput(id, { ...list, requestId: randomUUID(), expectedVersion: null }, converted.net);
+    standard.validFrom = list.validFrom;
+    await success(call("POST", `${path}/rules/publish`, standard, "owner", separateProject));
+    const group = {
+      ...standard, scope: "group", ruleId: randomUUID(), requestId: randomUUID(),
+      groupId, listId: null, value: { ...standard.value, net: "80" },
+    };
+    await failure(call("POST", `${path}/conditions/preview`, group, "editor", separateProject), 403);
+    await success(call("POST", `${path}/conditions/publish`, group, "owner", separateProject));
+    expect(await success(read())).toMatchObject({
+      standardListStatus: "active", standardSource: "individual",
+      standard: { status: "resolved", unitNet: "100.00", unitGross: "119.00" },
+      groups: { total: 2, items: [
+        { id: fallbackGroupId, source: "inherited", quote: { unitNet: "100.00" } },
+        { id: groupId, source: "individual", quote: { unitNet: "80.00", unitGross: "95.20" } },
+      ] },
+    });
+    expect(await success(read("editor"))).toMatchObject({ groups: { total: 0, items: [] }, discountGroups: [] });
+    await success(call("POST", `${path}/lists/publish`, {
+      ...listInput("CHF"), listId: list.listId, validFrom: list.validFrom,
+      code: list.code, name: list.name, expectedVersion: list.version, archived: true,
+    }, "owner", separateProject));
+    expect(await success(read())).toMatchObject({ standardListStatus: "inactive" });
+    await failure(setup(confirmed), 409, "SALES_STANDARD_PRICE_LIST_INACTIVE");
+    expect(await success(setup({ ...confirmed, mode: "reactivate" }))).toMatchObject({
+      created: false, list: { listId: list.listId, version: 3, archived: false },
+    });
+    expect(await success(read())).toMatchObject({
+      standardListStatus: "active", standard: { unitNet: "100.00" },
+    });
+
+    const scheduledDate = new Date();
+    scheduledDate.setUTCDate(scheduledDate.getUTCDate() + 1);
+    const scheduled = { ...listInput("USD"), validFrom: scheduledDate.toISOString().slice(0, 10) };
+    await success(call("POST", `${path}/lists/publish`, scheduled, "owner", separateProject));
+    expect(await success(call("GET", `${articlePath}/overview?currency=USD`, undefined, "owner", separateProject)))
+      .toMatchObject({ standardListStatus: "scheduled" });
+    await failure(setup({ ...confirmed, currency: "USD" }), 409, "SALES_STANDARD_PRICE_LIST_SCHEDULED");
+  });
+
   it("filters authorized Sales subjects and statuses before paging", async () => {
     const list = listInput("EUR", false);
     await success(call("POST", `${path}/lists/publish`, list));

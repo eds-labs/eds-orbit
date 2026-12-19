@@ -2,11 +2,10 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { GovernedPriceActions } from "@/components/erp/sales-price-review";
-import { PricingField as Field, pricingControl } from "@/components/erp/sales-pricing-editors";
-import { Alert, Button, Input, Loading } from "@/components/ui/primitives";
+import { PricingCurrencySelect, PricingField as Field } from "@/components/erp/sales-pricing-editors";
+import { Alert, Badge, Button, Input, Loading } from "@/components/ui/primitives";
 import { ApiError, api, post } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
-import { convert, decimalToMicros, formatMicros, roundHalfEven } from "../../../../../packages/money/src/index";
 import {
   salesPositiveDecimal,
   salesPriceRuleInput,
@@ -17,28 +16,33 @@ import {
 import type { ArticleDetail } from "./api";
 import {
   articleSaleUnits,
+  priceUnavailableLabel,
   parsePricingTax,
   pricePath,
   type PricingCapabilities,
   type PricingContext,
   type PricingLocale,
+  type PricingQuote,
 } from "./article-pricing-context";
+import { ArticlePricingSummary, type DailyArticlePricing, type PriceSource } from "./article-pricing-overview";
 import { InventoryRequestError } from "./inventory-request-error";
 import styles from "./article-pricing.module.css";
 
 type DirectKind = "price" | "retail" | "floor";
 type PricePage<T> = { items: T[]; total: number; pageSize: number };
 type DirectPriceData = {
-  lists: SalesPriceListRevision[];
+  overview: DailyArticlePricing;
   heads: SalesPriceRuleRevision[];
   effective: SalesPriceRuleRevision[];
 };
 type DraftState = { dirty: boolean; saving: boolean };
 type FixedSlot = {
   current?: SalesPriceRuleRevision;
-  unavailable?: "scheduled" | "ambiguous" | "complex" | "listChanged";
+  unavailable?: "scheduled" | "ambiguous" | "listChanged" | "campaign";
   previousIds?: string[];
 };
+type PriceTarget = { kind: DirectKind; listId?: string; groupId?: string };
+type AmountPreview = { net: string; gross: string | null; taxBasisPoints: number | null };
 type SalesPriceDraft = { basis: "net" | "gross"; text: string; versionKey: string; requestId: string };
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -56,24 +60,28 @@ async function pricePages<T>(path: string, signal: AbortSignal) {
   return items;
 }
 
-async function loadDirectPrices(base: string, articleId: string, currency: string, unit: string, on: string, signal: AbortSignal): Promise<DirectPriceData> {
-  const listQuery = new URLSearchParams({ currency, on });
-  const ruleQuery = new URLSearchParams({ articleId, currency, unitCode: unit });
-  const rules = base + "/rules?" + ruleQuery;
-  const [lists, heads] = await Promise.all([
-    pricePages<SalesPriceListRevision>(base + "/lists?" + listQuery, signal),
-    pricePages<SalesPriceRuleRevision>(rules, signal),
-  ]);
-  const effective = heads.some((row) => row.validFrom > on)
-    ? await pricePages<SalesPriceRuleRevision>(rules + "&on=" + on + "&archived=false", signal)
-    : heads.filter((row) => !row.archived && (!row.validUntil || row.validUntil >= on));
-  return { lists, heads, effective };
+function ruleQuery(articleId: string, currency: string, unit: string) {
+  return new URLSearchParams({ articleId, currency, unitCode: unit });
 }
 
-function fixedSlot(data: DirectPriceData, kind: DirectKind, listId: string | null, on: string): FixedSlot {
+async function loadDirectPrices(path: string, base: string, articleId: string, conditions: boolean, signal: AbortSignal): Promise<DirectPriceData> {
+  const overview = await api<DailyArticlePricing>(path, { signal });
+  const { currency, unit, on } = overview;
+  if (!unit) return { overview, heads: [], effective: [] };
+  const query = ruleQuery(articleId, currency, unit);
+  const scopes = [base + "/rules?" + query, ...(conditions ? [base + "/conditions?" + query] : [])];
+  const heads = (await Promise.all(scopes.map((resource) => pricePages<SalesPriceRuleRevision>(resource, signal)))).flat();
+  const effective = heads.some((row) => row.validFrom > on)
+    ? (await Promise.all(scopes.map((resource) => pricePages<SalesPriceRuleRevision>(resource + "&on=" + on + "&archived=false", signal)))).flat()
+    : heads.filter((row) => !row.archived && (!row.validUntil || row.validUntil >= on));
+  return { overview, heads, effective };
+}
+
+function fixedSlot(data: Pick<DirectPriceData, "heads" | "effective">, { kind, listId, groupId }: PriceTarget, on: string): FixedSlot {
   const isMatch = (row: SalesPriceRuleRevision) => (
-    row.scope === (kind === "price" ? "list" : "standard") &&
-    row.listId === listId &&
+    row.scope === (groupId ? "group" : listId ? "list" : "standard") &&
+    row.listId === (listId ?? null) &&
+    row.groupId === (groupId ?? null) &&
     row.value.kind === kind &&
     (row.value.kind !== "price" || (!row.value.campaign && !row.value.channelId))
   );
@@ -89,22 +97,6 @@ function fixedSlot(data: DirectPriceData, kind: DirectKind, listId: string | nul
 
 const inputAmount = (text: string) => text.trim().replace(",", ".");
 const toInput = (text: string, locale: Locale) => locale === "de" ? text.replace(".", ",") : text;
-
-function grossToNet(gross: string, basis: number) {
-  const numerator = decimalToMicros(gross) * 10_000n;
-  const denominator = 10_000n + BigInt(basis);
-  const quotient = numerator / denominator;
-  const remainder = numerator % denominator * 2n;
-  const roundUp = remainder > denominator || (remainder === denominator && quotient % 2n === 1n);
-  return formatMicros(quotient + (roundUp ? 1n : 0n), 6);
-}
-
-function netToGross(net: string, basis: number, currency: PricingContext["currency"]) {
-  const decimals = currency === "USDC" ? 6 : 2;
-  const unitNet = roundHalfEven(decimalToMicros(net), decimals);
-  const unitTax = convert(unitNet, String(basis / 10_000), decimals);
-  return formatMicros(unitNet + unitTax, decimals);
-}
 
 function newValue(kind: DirectKind, net: string): SalesPriceRuleInput["value"] {
   if (kind === "price") return { kind, net, campaign: false, combinable: true, convert: false };
@@ -127,45 +119,106 @@ async function newRuleId(identity: readonly unknown[]) {
   return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
 }
 
+function SourceLabel({ source, L }: { source: PriceSource; L: PricingLocale }) {
+  if (source === "unavailable") return null;
+  return <Badge tone="neutral">{source === "individual" ? L("Individuell", "Individual")
+    : source === "inherited" ? L("Geerbt", "Inherited") : L("Berechnet", "Calculated")}</Badge>;
+}
+
+function ResolvedPriceDetails({ quote, source, currency, L }: {
+  quote: PricingQuote; source: PriceSource; currency: string; L: PricingLocale;
+}) {
+  if (quote.status !== "resolved") return <small>{priceUnavailableLabel(quote, L)}</small>;
+  const e = quote.evidence;
+  return (
+    <details className={styles.quoteDetails}>
+      <summary>{L("Wirksamer Preis", "Effective price")} · {quote.unitNet} {currency} {L("netto", "net")}{quote.unitGross === null ? "" : ` · ${quote.unitGross} ${currency} ${L("brutto", "gross")}`}</summary>
+      <dl className={styles.facts}>
+        <div><dt>{L("Preisquelle", "Price source")}</dt><dd><SourceLabel source={source} L={L} /></dd></div>
+        {e?.rule && <div><dt>{L("Festpreisrevision", "Fixed price revision")}</dt><dd>{e.rule.version}</dd></div>}
+        {e?.list && <div><dt>{L("Preislistenrevision", "Price list revision")}</dt><dd>{e.list.version}</dd></div>}
+        {e?.discount && <div><dt>{L("Rabattrevision", "Discount revision")}</dt><dd>{e.discount.version}</dd></div>}
+        {e?.matrix && <div><dt>{L("Rabattmatrixrevision", "Discount matrix revision")}</dt><dd>{e.matrix.rule.version}</dd></div>}
+        {e?.derivation?.length ? <div><dt>{L("Listenformel", "List formula")}</dt><dd>{e.derivation.map(({ formula }) => formula.version).join(" → ")}</dd></div> : null}
+        {e?.tier && <div><dt>{L("Staffel ab", "Tier from")}</dt><dd>{e.tier}</dd></div>}
+        {e?.quantityDiscount && <div><dt>{L("Mengenrabatt ab", "Quantity discount from")}</dt><dd>{e.quantityDiscount.minimum}</dd></div>}
+        {e?.floor && <div><dt>{L("Mindestpreisrevision", "Minimum price revision")}</dt><dd>{e.floor.version}</dd></div>}
+      </dl>
+    </details>
+  );
+}
+
 function DirectPriceForm({
-  articleId, projectId, locale, unit, currency, on, kind, slot, listId = null, title,
-  netLabel, gross = false, explicitTax, refreshPending, capabilities, onDraftChange, onPublished, onConflict,
+  articleId, projectId, locale, unit, currency, on, target, slot, title,
+  netLabel, grossLabel, quote, source, taxBasis, manualTax, onTaxChanged, setup,
+  refreshPending, capabilities, onDraftChange, onPublished, onConflict,
 }: {
   articleId: string; projectId: string; locale: Locale; unit: string;
-  currency: PricingContext["currency"]; on: string; kind: DirectKind; slot: FixedSlot;
-  listId?: string | null; title: string; netLabel: string; gross?: boolean; explicitTax?: number;
+  currency: PricingContext["currency"]; on: string; target: PriceTarget; slot: FixedSlot;
+  title: string; netLabel: string; grossLabel?: string; quote?: PricingQuote; source?: PriceSource;
+  taxBasis: number | null; manualTax?: number; onTaxChanged?: (tax?: number) => void; setup?: "missing" | "inactive";
   refreshPending: boolean; capabilities: PricingCapabilities;
-  onDraftChange: (draft: DraftState) => void; onPublished: (tax?: number) => void; onConflict: () => void;
+  onDraftChange: (draft: DraftState) => void; onPublished: () => void; onConflict: () => void;
 }) {
   const L: PricingLocale = (de, en) => locale === "de" ? de : en;
-  const endpoint = pricePath(projectId) + "/rules";
+  const base = pricePath(projectId);
+  const endpoint = base + (target.groupId ? "/conditions" : "/rules");
+  const articleEndpoint = base + "/articles/" + articleId;
   const { current, unavailable } = slot;
   const versionKey = current ? current.ruleId + ":" + current.version : "new";
   const currentNet = current && "net" in current.value ? current.value.net : "";
   const [input, setInput] = useState<SalesPriceDraft>();
-  const [tax, setTax] = useState<string>();
-  const [reviewed, setReviewed] = useState<SalesPriceRuleInput>();
+  const [amount, setAmount] = useState<{ key: string; value: AmountPreview }>();
+  const [grossFocused, setGrossFocused] = useState(false);
+  const [taxText, setTaxText] = useState<string>();
+  const [listConfirmation, setListConfirmation] = useState(false);
+  const [setupListId, setSetupListId] = useState<string>();
+  const [reviewed, setReviewed] = useState<{ rule: SalesPriceRuleInput; tax?: number }>();
   const [governed, setGoverned] = useState(false);
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
   const dirtyRef = useRef(false);
   const [error, setError] = useState("");
-  const displayedTax = tax ?? (explicitTax === undefined ? "" : toInput(String(explicitTax / 100), locale));
-  const taxBasis = parsePricingTax(displayedTax);
-  const hasTax = typeof taxBasis === "number";
-  const parsedGross = input?.basis === "gross" ? salesPositiveDecimal.safeParse(inputAmount(input.text)) : undefined;
-  const net = input?.basis === "gross"
-    ? parsedGross?.success && hasTax ? grossToNet(parsedGross.data, taxBasis) : ""
-    : input?.text ?? currentNet;
-  const normalizedNet = salesPositiveDecimal.safeParse(inputAmount(net));
-  const calculatedGross = normalizedNet.success && hasTax ? netToGross(normalizedNet.data, taxBasis, currency) : "";
+  const displayedTax = taxText ?? (manualTax === undefined ? "" : toInput(String(manualTax / 100), locale));
+  const parsedTax = parsePricingTax(displayedTax);
+  const tax = parsedTax ?? undefined;
+  const hasTax = taxBasis !== null || tax !== undefined;
+  const setupRequired = setup && !setupListId && !target.listId;
+  const reactivating = setup === "inactive";
+  const needsSetupPermission = setupRequired && !capabilities.approve;
+  const disabled = !capabilities.prepare || needsSetupPermission || Boolean(unavailable) || busy || refreshPending;
   const stale = Boolean(input && input.versionKey !== versionKey);
-  const disabled = !capabilities.prepare || Boolean(unavailable) || busy || refreshPending;
-  const reviewedNet = reviewed && "net" in reviewed.value ? reviewed.value.net : undefined;
-  const validReview = reviewed?.validFrom === on && normalizedNet.success && reviewedNet === normalizedNet.data;
+  const dirty = Boolean(input);
+  const entered = input?.text ?? currentNet;
+  const parsed = salesPositiveDecimal.safeParse(inputAmount(entered));
+  const normalized = parsed.success ? parsed.data : null;
+  const amountBasis = input?.basis ?? "net";
+  const amountKey = JSON.stringify([currency, amountBasis, normalized, tax]);
+  const converted = amount?.key === amountKey ? amount.value : undefined;
+  const net = amountBasis === "gross" ? converted?.net ?? "" : entered;
+  const sameResolvedRule = Boolean(current && quote?.status === "resolved" && quote.evidence?.rule?.id === current.id);
+  const calculatedGross = converted?.gross ?? (!dirty && sameResolvedRule && quote?.status === "resolved" ? quote.unitGross : null);
+  const validReview = reviewed?.rule.validFrom === on && reviewed.tax === tax;
   const awaitingPublication = capabilities.approve && capabilities.prepare && !unavailable && !stale && validReview;
   const canPublish = awaitingPublication && !busy && !refreshPending;
-  const dirty = Boolean(input);
+
+  const isStandard = Boolean(onTaxChanged);
+  useEffect(() => {
+    if (!grossLabel || !hasTax || !normalized || (!input && !grossFocused && !isStandard)) return;
+    if (!input && sameResolvedRule && quote?.status === "resolved" && quote.unitGross !== null) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      api<AmountPreview>(articleEndpoint + "/amount-preview", {
+        method: "POST",
+        body: JSON.stringify({ currency, basis: amountBasis, amount: normalized, manualTaxBasisPoints: tax }),
+        signal: controller.signal,
+      }).then(
+        (value) => { if (!controller.signal.aborted) setAmount({ key: amountKey, value }); },
+        () => { /* An explicit review retries or reports the error. */ },
+      );
+    }, 300);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [amountBasis, amountKey, articleEndpoint, currency, grossFocused, grossLabel, hasTax, input, normalized, isStandard, quote, sameResolvedRule, tax]);
 
   function reportPending(pending: boolean) {
     inFlight.current = pending;
@@ -177,6 +230,7 @@ function DirectPriceForm({
     dirtyRef.current = true;
     setInput({ basis, text, versionKey: input?.versionKey ?? versionKey, requestId: crypto.randomUUID() });
     setReviewed(undefined);
+    setListConfirmation(false);
     setGoverned(false);
     setError("");
     onDraftChange({ dirty: true, saving: false });
@@ -186,41 +240,51 @@ function DirectPriceForm({
     dirtyRef.current = false;
     setInput(undefined);
     setReviewed(undefined);
+    setListConfirmation(false);
     setGoverned(false);
     setError("");
     onDraftChange({ dirty: false, saving: inFlight.current });
+    if (setupListId) {
+      setSetupListId(undefined);
+      onConflict();
+    }
   }
 
   function published() {
+    if (taxBasis === null && tax !== undefined) onTaxChanged?.(tax);
     reset();
-    onPublished(input?.basis === "gross" && hasTax ? taxBasis : undefined);
+    onPublished();
   }
 
   function showError(reason: unknown) {
     if (reason instanceof ApiError && reason.code === "VERSION_CONFLICT") {
       setReviewed(undefined);
-      setError(L(
-        "Der Preis wurde zwischenzeitlich geändert.",
-        "The price changed while you were editing.",
-      ));
+      setError(L("Der Preis wurde zwischenzeitlich geändert.", "The price changed while you were editing."));
+      onConflict();
+    } else if (reason instanceof ApiError && reason.code === "SALES_STANDARD_PRICE_LIST_INACTIVE") {
+      setListConfirmation(false);
+      setError(L("Der Status der Standardpreisliste hat sich geändert. Prüfe die aktualisierte Einrichtung.", "The default price list status changed. Review the updated setup."));
       onConflict();
     } else {
-      setError(reason instanceof ApiError ? reason.message : L(
-        "Die Preisrevision konnte nicht verarbeitet werden.",
-        "The price revision could not be processed.",
-      ));
+      setError(reason instanceof ApiError && reason.status === 403
+        ? L("Deine Berechtigung reicht für diese Aktion nicht aus.", "Your role does not allow this action.")
+        : L("Der Preis konnte nicht gespeichert werden. Prüfe Betrag und Preisregeln und versuche es erneut.", "The price could not be saved. Check the amount and price rules and try again."));
     }
   }
 
-  async function review(event: FormEvent) {
-    event.preventDefault();
+  async function review(event?: FormEvent, confirmSetup = false) {
+    event?.preventDefault();
     if (disabled || inFlight.current || stale || !input) return;
     if (on !== today()) {
       onConflict();
       return;
     }
-    if (!normalizedNet.success || (input.basis === "gross" && !hasTax)) {
+    if (!normalized || (input.basis === "gross" && !hasTax)) {
       setError(L("Gib einen gültigen positiven Preis ein.", "Enter a valid positive price."));
+      return;
+    }
+    if (setupRequired && !confirmSetup) {
+      setListConfirmation(true);
       return;
     }
     reportPending(true);
@@ -228,26 +292,51 @@ function DirectPriceForm({
     setReviewed(undefined);
     setGoverned(false);
     try {
+      const checked = converted ?? await post<AmountPreview>(articleEndpoint + "/amount-preview", {
+        currency, basis: input.basis, amount: normalized, manualTaxBasisPoints: tax,
+      });
+      const resolvedNet = input.basis === "gross" ? checked.net : normalized;
+      let listId = setupListId ?? target.listId ?? null;
+      let currentSlot = slot;
+      if (setupRequired) {
+        const { list, created } = await post<{ list: SalesPriceListRevision; created: boolean }>(
+          articleEndpoint + "/standard-list", { currency, confirmed: true, ...(reactivating && { mode: "reactivate" }) },
+        );
+        listId = list.listId;
+        if (!created) {
+          const heads = await pricePages<SalesPriceRuleRevision>(base + "/rules?" + ruleQuery(articleId, currency, unit), new AbortController().signal);
+          const fresh = heads.filter((row) => !row.archived && row.validFrom <= on && (!row.validUntil || row.validUntil >= on));
+          currentSlot = fixedSlot({ heads, effective: fresh }, { ...target, listId }, on);
+          if (currentSlot.current || currentSlot.unavailable) {
+            setError(L("Eine Standardpreisliste mit einem Artikelpreis ist bereits vorhanden. Verwirf den Entwurf und prüfe den aktuellen Preis.", "A default price list with an article price already exists. Discard the draft and check the current price."));
+            onConflict();
+            return;
+          }
+        }
+        setSetupListId(listId);
+        setListConfirmation(false);
+      }
       const ruleId = current?.ruleId ?? await newRuleId([
-        "orbit-article-fixed-price", projectId, articleId, unit, currency, kind, listId, slot.previousIds,
+        "orbit-article-fixed-price", projectId, articleId, unit, currency, target.kind, listId,
+        ...(target.groupId ? [target.groupId] : []), currentSlot.previousIds ?? [],
       ]);
       const candidate = salesPriceRuleInput.safeParse({
         ruleId,
         expectedVersion: current?.version ?? null,
         requestId: input.requestId,
-        scope: kind === "price" ? "list" : "standard",
+        scope: target.groupId ? "group" : listId ? "list" : "standard",
         articleId, listId, currency, unitCode: unit,
-        customerId: null, groupId: null, archived: false,
+        customerId: null, groupId: target.groupId ?? null, archived: false,
         validFrom: on, validUntil: current?.validUntil ?? null,
         priority: current?.priority ?? 0,
-        value: changedValue(current, kind, normalizedNet.data),
+        value: changedValue(current, target.kind, resolvedNet),
       });
       if (!candidate.success) {
         setError(L("Die Preisrevision ist ungültig.", "The price revision is invalid."));
         return;
       }
       await post(endpoint + "/preview", candidate.data);
-      setReviewed(candidate.data);
+      setReviewed({ rule: candidate.data, tax });
     } catch (reason) {
       showError(reason);
     } finally {
@@ -265,14 +354,11 @@ function DirectPriceForm({
     setError("");
     let succeeded = false;
     try {
-      await post<SalesPriceRuleRevision>(endpoint + "/publish", reviewed);
+      await post<SalesPriceRuleRevision>(endpoint + "/publish", reviewed.rule);
       succeeded = true;
     } catch (reason) {
-      if (reason instanceof ApiError && reason.code === "SALES_MARGIN_REVIEW_REQUIRED") {
-        setGoverned(true);
-      } else {
-        showError(reason);
-      }
+      if (reason instanceof ApiError && reason.code === "SALES_MARGIN_REVIEW_REQUIRED") setGoverned(true);
+      else showError(reason);
     } finally {
       reportPending(false);
     }
@@ -281,60 +367,77 @@ function DirectPriceForm({
 
   return (
     <form className={styles.card} aria-label={title} onSubmit={(event) => void review(event)}>
-      <h3>{title}</h3>
-      <div className={gross ? "grid gap-3 sm:grid-cols-3" : "grid gap-3 sm:grid-cols-2"}>
+      <div className={styles.rowHeader}>
+        <h3>{title}</h3>
+        {source && <SourceLabel source={source} L={L} />}
+      </div>
+      <div className={grossLabel ? styles.priceFields : undefined}>
         <Field name={netLabel}>
           <Input inputMode="decimal" maxLength={17} readOnly={disabled}
-            value={input?.basis === "net" ? input.text : toInput(net, locale)}
+            value={amountBasis === "net" && dirty ? entered : toInput(net, locale)}
             placeholder={L("Kein Festpreis", "No fixed price")}
             onChange={(event) => edit("net", event.target.value)} />
         </Field>
-        {gross && (
-          <>
-            <Field name={L("Standard-VK brutto", "Standard selling price (gross)")}>
-              <Input inputMode="decimal" maxLength={17} readOnly={disabled || !hasTax}
-                value={input?.basis === "gross" ? input.text : toInput(calculatedGross, locale)}
-                placeholder={hasTax ? L("Kein Festpreis", "No fixed price") : L("Steuersatz eingeben", "Enter VAT rate")}
-                onChange={(event) => edit("gross", event.target.value)} />
-            </Field>
-            <Field name={L("Steuersatz (%)", "VAT rate (%)")}>
-              <Input inputMode="decimal" maxLength={6} readOnly={busy}
-                aria-invalid={taxBasis === null} value={displayedTax}
-                onChange={(event) => {
-                  setTax(event.target.value);
-                  if (input?.basis === "gross") {
-                    setInput({ ...input, requestId: crypto.randomUUID() });
-                    setReviewed(undefined);
-                    setGoverned(false);
-                    setError("");
-                  }
-                }} />
-            </Field>
-          </>
+        {grossLabel && (
+          <Field name={grossLabel}>
+            <Input inputMode="decimal" maxLength={17} readOnly={disabled || !hasTax}
+              onFocus={() => setGrossFocused(true)}
+              value={amountBasis === "gross" ? entered : toInput(calculatedGross ?? "", locale)}
+              placeholder={hasTax ? L("Kein Festpreis", "No fixed price") : L("Steuersatz erforderlich", "VAT rate required")}
+              onChange={(event) => edit("gross", event.target.value)} />
+          </Field>
+        )}
+        {onTaxChanged && taxBasis === null && (
+          <Field name={L("Steuersatz (%)", "VAT rate (%)")}>
+            <Input inputMode="decimal" maxLength={6} readOnly={busy || !capabilities.prepare}
+              aria-invalid={parsedTax === null} value={displayedTax}
+              onChange={(event) => {
+                setTaxText(event.target.value);
+                if (input?.basis === "gross") setInput({ ...input, requestId: crypto.randomUUID() });
+                setReviewed(undefined);
+                setGoverned(false);
+                setError("");
+              }} />
+          </Field>
         )}
       </div>
-      {parsedGross?.success && calculatedGross && decimalToMicros(parsedGross.data) !== decimalToMicros(calculatedGross) && (
-        <small>{L("Bruttopreis nach Währungsrundung", "Gross price after currency rounding")}{": "}{toInput(calculatedGross, locale)} {currency}</small>
+      {onTaxChanged && taxBasis !== null && <small>{L("Artikelsteuersatz", "Article VAT rate")} · {toInput(String(taxBasis / 100), locale)} %</small>}
+      {input?.basis === "gross" && converted?.gross && Number(converted.gross) !== Number(normalized) && (
+        <small>{L("Bruttopreis nach Währungsrundung", "Gross price after currency rounding")} · {toInput(converted.gross, locale)} {currency}</small>
       )}
-      {unavailable === "scheduled" && (
-        <small>{L("Für diesen Preis ist eine Revision geplant. Öffne zur Bearbeitung die erweiterten Preisregeln.", "A revision is scheduled for this price. Open advanced price rules to edit it.")}</small>
+      {quote && source && (quote.status === "resolved" || !setupRequired) && <ResolvedPriceDetails {...{ quote, source, currency, L }} />}
+      {setupRequired && (
+        <Alert kind="info">{needsSetupPermission
+          ? L("Für den ersten Standardpreis muss eine berechtigte Person eine zentrale Standardpreisliste einrichten.", "An authorized user must set up a central default price list before the first standard price can be saved.")
+          : reactivating
+            ? L("Die Standardpreisliste ist inaktiv. Du kannst sie mit deiner ersten Preiseingabe reaktivieren.", "The default price list is inactive. You can reactivate it while entering your price.")
+            : L("Gib den ersten Standard-VK ein. Du kannst die passende Standardpreisliste anschließend hier einrichten.", "Enter the first standard price. You can then set up its default price list here.")}</Alert>
       )}
-      {unavailable === "ambiguous" && (
-        <small>{L("Für diesen Preis gibt es mehrere aktive Regeln. Öffne zur Bearbeitung die erweiterten Preisregeln.", "Multiple active rules apply to this price. Open advanced price rules to edit them.")}</small>
+      {listConfirmation && !disabled && (
+        <div className={styles.card} role="group" aria-label={L("Standardpreisliste bestätigen", "Confirm default price list")}>
+          <p>{reactivating
+            ? L("Die vorhandene Standardpreisliste wird für dieses Projekt reaktiviert.", "The existing default price list will be reactivated for this project.")
+            : L("Für dieses Projekt wird eine zentrale Standardpreisliste eingerichtet, wenn noch keine vorhanden ist.", "A central default price list will be set up for this project if one does not already exist.")}</p>
+          <p>{L("Währung und Preiseinheit", "Currency and pricing unit")} · {currency} / {unit}</p>
+          <Button type="button" size="sm" onClick={() => void review(undefined, true)}>
+            {reactivating ? L("Reaktivierung bestätigen und Preis prüfen", "Confirm reactivation and review price")
+              : L("Standardpreisliste bestätigen und Preis prüfen", "Confirm default price list and review price")}
+          </Button>
+        </div>
       )}
-      {unavailable === "listChanged" && (
-        <Alert kind="warning">{L("Die Preisliste ist für diese Eingabe nicht mehr verfügbar. Verwirf den Entwurf und prüfe die aktive Liste.", "This price list is no longer available for this edit. Discard the draft and check the active list.")}</Alert>
-      )}
-      {unavailable === "complex" && (
-        <small>{L("Dieser Preis wird über die erweiterten Preisregeln gepflegt.", "Manage this price in the advanced price rules.")}</small>
-      )}
+      {unavailable === "campaign" && <small>{L("Ein Aktionspreis ist wirksam. Öffne zur Bearbeitung die erweiterten Preisregeln.", "A campaign price is in effect. Open advanced price rules to edit it.")}</small>}
+      {unavailable === "scheduled" && <small>{L("Für diesen Preis ist eine Revision geplant. Öffne zur Bearbeitung die erweiterten Preisregeln.", "A revision is scheduled for this price. Open advanced price rules to edit it.")}</small>}
+      {unavailable === "ambiguous" && <small>{L("Für diesen Preis gibt es mehrere aktive Regeln. Öffne zur Bearbeitung die erweiterten Preisregeln.", "Multiple active rules apply to this price. Open advanced price rules to edit them.")}</small>}
+      {unavailable === "listChanged" && <Alert kind="warning">{L("Die Preisgruppe oder Preisliste ist nicht mehr verfügbar. Verwirf den Entwurf und prüfe die aktuellen Preisregeln.", "The price group or list is no longer available. Discard the draft and check the current price rules.")}</Alert>}
       {stale && <Alert kind="warning">{L("Die aktuelle Preisrevision hat sich geändert. Verwirf den Entwurf und prüfe den aktuellen Preis.", "The current price revision has changed. Discard the draft and check the current price.")}</Alert>}
       {error && <Alert kind="error">{error}</Alert>}
       {dirty && (
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" size="sm" disabled={disabled || stale || (input?.basis === "gross" && !hasTax)}>
-            {L("Änderung prüfen", "Review change")}
-          </Button>
+          {!listConfirmation && <Button type="submit" size="sm" disabled={disabled || stale || (input?.basis === "gross" && !hasTax)}>
+            {setupRequired
+              ? reactivating ? L("Standardpreisliste reaktivieren", "Reactivate default price list") : L("Ersten Standardpreis einrichten", "Set up first standard price")
+              : L("Änderung prüfen", "Review change")}
+          </Button>}
           {canPublish && !governed && (
             <Button type="button" size="sm" onClick={() => void publish()}>
               {L("Preisrevision freigeben", "Publish price revision")}
@@ -351,49 +454,53 @@ function DirectPriceForm({
           : L("Preisrevision geprüft. Für die Freigabe ist eine weitere Berechtigung erforderlich.", "Price revision reviewed. Publishing requires additional permission.")}</small>
       )}
       {awaitingPublication && governed && reviewed && (
-        <GovernedPriceActions {...{ projectId, L }} rule={reviewed} onPending={reportPending} onPublished={published} />
+        <GovernedPriceActions {...{ projectId, L }} rule={reviewed.rule} onPending={reportPending} onPublished={published} />
       )}
     </form>
   );
 }
 
+type DisplayPrice = {
+  key: string;
+  name: string;
+  target: PriceTarget;
+  quote?: PricingQuote;
+  source?: PriceSource;
+};
+
 export function ArticleDirectSalesPrices({
-  article, projectId, locale, context, capabilities, revision, onChanged, onDraftStateChange, onTaxConfirmed, quick,
+  article, projectId, locale, context, capabilities, revision, onChanged, onDraftStateChange, onTaxConfirmed,
+  currencyOverride, onCurrencyChanged, showSummary = false, canReadPurchase = false, lockContext = false,
 }: {
   article: ArticleDetail; projectId: string; locale: Locale; context: PricingContext;
   capabilities: PricingCapabilities; revision: number; onChanged: () => void;
-  onDraftStateChange?: (draft: DraftState) => void;
-  onTaxConfirmed?: (basisPoints: number) => void;
-  quick?: {
-    // The native Quick quote identifies the simple revision it permits editing.
-    editableRevisionId: string | null | undefined;
-    loading: boolean;
-    refreshQuote: () => void;
-  };
+  onDraftStateChange?: (draft: DraftState) => void; onTaxConfirmed?: (basisPoints?: number) => void;
+  currencyOverride?: PricingContext["currency"]; onCurrencyChanged: (currency: PricingContext["currency"]) => void;
+  showSummary?: boolean; canReadPurchase?: boolean; lockContext?: boolean;
 }) {
   const L: PricingLocale = (de, en) => locale === "de" ? de : en;
-  const unit = articleSaleUnits(article)[0]!;
-  const { currency } = context;
-  const on = today();
   const base = pricePath(projectId);
-  const key = [base, article.id, unit, currency].join("/");
+  const [page, setPage] = useState(1);
   const [retry, setRetry] = useState(0);
-  const requested = [key, on, revision, retry].join(":");
+  const [notice, setNotice] = useState(false);
+  const search = new URLSearchParams({ page: String(page) });
+  if (currencyOverride) search.set("currency", currencyOverride);
+  if (context.manualTaxBasisPoints !== undefined) search.set("manualTaxBasisPoints", String(context.manualTaxBasisPoints));
+  const path = base + "/articles/" + article.id + "/overview?" + search;
+  const scopeKey = [base, article.id, currencyOverride, page].join("/");
+  const requested = [path, revision, retry].join("\n");
   const [response, setResponse] = useState<{ key: string; data: DirectPriceData }>();
   const [settled, setSettled] = useState<{ key: string; error?: Error }>();
-  const [selection, setSelection] = useState("");
-  const [notice, setNotice] = useState(false);
-  const [standardDraftList, setStandardDraftList] = useState<SalesPriceListRevision>();
-  const [additionalDraftList, setAdditionalDraftList] = useState<SalesPriceListRevision>();
+  const [pinned, setPinned] = useState<Record<string, DisplayPrice>>({});
   const drafts = useRef(new Map<string, DraftState>());
 
   useEffect(() => {
     if (!capabilities.sales) return;
     const controller = new AbortController();
-    loadDirectPrices(base, article.id, currency, unit, on, controller.signal).then(
+    loadDirectPrices(path, base, article.id, capabilities.conditions, controller.signal).then(
       (data) => {
         if (controller.signal.aborted) return;
-        setResponse({ key, data });
+        setResponse({ key: scopeKey, data });
         setSettled({ key: requested });
       },
       (reason: unknown) => {
@@ -402,11 +509,18 @@ export function ArticleDirectSalesPrices({
       },
     );
     return () => controller.abort();
-  }, [article.id, base, capabilities.sales, currency, key, on, requested, unit]);
+  }, [article.id, base, capabilities.conditions, capabilities.sales, path, requested, scopeKey]);
 
-  function updateDraft(kind: string, state: DraftState) {
-    if (state.dirty || state.saving) drafts.current.set(kind, state);
-    else drafts.current.delete(kind);
+  function updateDraft(row: DisplayPrice, state: DraftState) {
+    if (state.dirty || state.saving) drafts.current.set(row.key, state);
+    else drafts.current.delete(row.key);
+    setPinned((previous) => {
+      if (state.dirty || state.saving) return previous[row.key] ? previous : { ...previous, [row.key]: row };
+      if (!previous[row.key]) return previous;
+      const next = { ...previous };
+      delete next[row.key];
+      return next;
+    });
     const all = [...drafts.current.values()];
     onDraftStateChange?.({
       dirty: all.some((draft) => draft.dirty),
@@ -415,92 +529,134 @@ export function ArticleDirectSalesPrices({
   }
 
   if (!capabilities.sales) return null;
-  const data = key === response?.key ? response.data : undefined;
+  const data = scopeKey === response?.key ? response.data : undefined;
   const loading = requested !== settled?.key;
   const error = requested === settled?.key ? settled.error : undefined;
-  const standards = data?.lists.filter((list) => list.standard) ?? [];
-  const standard = standards.length === 1 ? standards[0] : undefined;
-  const additional = data?.lists.filter((list) => !list.standard) ?? [];
-  const activeAdditional = additional.find((list) => list.listId === selection) ?? additional[0];
-  const selected = additionalDraftList ?? activeAdditional;
-  const standardTarget = standardDraftList ?? standard;
-  const standardSlot = standardTarget && data ? fixedSlot(data, "price", standardTarget.listId, on) : undefined;
-  const quickMismatch = quick && standardSlot && (standardSlot.current?.id ?? null) !== quick.editableRevisionId;
-  const standardChanged = standardTarget?.listId !== standard?.listId;
-  const additionalChanged = selected && !additional.some(({ listId }) => listId === selected.listId);
+  const overview = data?.overview;
+  const currency = overview?.currency ?? currencyOverride ?? context.currency;
+  const unit = overview ? overview.unit : articleSaleUnits(article)[0];
+  const on = overview?.on ?? today();
+  const canEdit = article.master.lifecycle !== "archived";
   const shared = {
-    articleId: article.id, projectId, locale, unit, currency, on,
-    refreshPending: loading || Boolean(error) || quick?.loading === true,
-    capabilities: article.master.lifecycle === "archived"
-      ? { ...capabilities, prepare: false, approve: false } : capabilities,
-    onConflict: () => {
-      setRetry((value) => value + 1);
-      quick?.refreshQuote();
-    },
-    onPublished: (tax?: number) => {
+    articleId: article.id, projectId, locale, unit: unit ?? "", currency, on,
+    taxBasis: overview?.configuredTaxBasisPoints ?? null,
+    manualTax: context.manualTaxBasisPoints,
+    refreshPending: loading || Boolean(error),
+    capabilities: canEdit ? capabilities : { ...capabilities, prepare: false, approve: false },
+    onConflict: () => setRetry((value) => value + 1),
+    onPublished: () => {
       setNotice(true);
-      if (tax !== undefined) onTaxConfirmed?.(tax);
       onChanged();
     },
   };
+  const standard: DisplayPrice = {
+    key: "standard",
+    name: L("Standard-VK", "Standard selling price"),
+    target: { kind: "price", listId: overview?.standardList?.listId },
+    quote: overview?.standard,
+    source: overview?.standardSource,
+  };
+  const listsAndGroups: DisplayPrice[] = [
+    ...(overview?.groups.items.map((row) => ({
+      key: "group:" + row.id, name: row.name, target: { kind: "price" as const, groupId: row.id }, quote: row.quote, source: row.source,
+    })) ?? []),
+    ...(overview?.lists.items.map(({ list, quote, source }) => ({
+      key: "list:" + list.listId, name: list.name, target: { kind: "price" as const, listId: list.listId }, quote, source,
+    })) ?? []),
+  ];
+  const additional = new Map(listsAndGroups.map((row) => [row.key, row]));
+  for (const [key, row] of Object.entries(pinned)) {
+    if ((key.startsWith("group:") || key.startsWith("list:")) && !additional.has(key)) additional.set(key, row);
+  }
+  const pages = overview ? Math.max(Math.ceil(overview.groups.total / overview.groups.pageSize), Math.ceil(overview.lists.total / overview.lists.pageSize)) : 0;
+  const locked = drafts.current.size > 0;
+  const standardTarget = pinned.standard?.target.listId && pinned.standard.target.listId !== standard.target.listId
+    ? pinned.standard.target : standard.target;
+  const standardChanged = standardTarget.listId !== standard.target.listId;
+  const setup = overview?.standardListStatus === "missing" || overview?.standardListStatus === "inactive"
+    ? overview.standardListStatus : undefined;
+  const standardUnavailable = overview?.standardListStatus === "scheduled";
+  const standardSlot: FixedSlot = data && standardTarget.listId ? fixedSlot(data, standardTarget, on) : {};
+  if (data && standard.quote?.status === "resolved" && !standardSlot.unavailable) {
+    const winningRevision = standard.quote.evidence?.rule?.id;
+    const winner = data.effective.find(({ id }) => id === winningRevision);
+    if (winner?.value.kind === "price" && winner.value.campaign) standardSlot.unavailable = "campaign";
+  }
 
   return (
     <section className="work-stack" aria-label={L("Direkte Verkaufspreise", "Direct sales prices")}>
-      {!quick && (
-        <div className={styles.rowHeader}>
-          <strong>{L("Verkaufspreise", "Sales prices")}</strong>
-          <span>{currency} / {unit}</span>
-        </div>
-      )}
+      {showSummary && overview && <ArticlePricingSummary {...{ projectId, locale, canReadPurchase, revision }}
+        articleId={article.id} sales calculation={capabilities.calculation} quote={overview.standard}
+        context={{ on, currency, quantity: "1", unit: unit ?? undefined, manualTaxBasisPoints: overview.taxBasisPoints ?? undefined }} />}
       {notice && <Alert kind="success">{L("Die Preisrevision ist freigegeben.", "The price revision is published.")}</Alert>}
+      <div className={styles.rowHeader}>
+        <h3>{L("Verkaufspreise", "Sales prices")}</h3>
+        <span>{unit && <>{L("Preiseinheit", "Pricing unit")} · {unit}</>}</span>
+        <fieldset className={styles.priceCurrency} disabled={locked || lockContext || loading}>
+          <Field name={L("Preiswährung", "Price currency")}>
+            <PricingCurrencySelect value={currency} onChange={(value) => {
+              setPage(1);
+              setNotice(false);
+              onCurrencyChanged(value);
+            }} />
+          </Field>
+        </fieldset>
+      </div>
       {loading && !data && <Loading label={L("Verkaufspreise werden geladen …", "Loading selling prices…")} />}
-      {error && <InventoryRequestError {...{ error, locale }} retry={() => setRetry((value) => value + 1)} />}
-      {data && (
+      {error && <InventoryRequestError {...{ error, locale }} retry={shared.onConflict} />}
+      {data && overview && (
         <>
-          {standardTarget && standardSlot ? (
-            <DirectPriceForm {...shared} key={key + standardTarget.listId} kind="price" listId={standardTarget.listId}
-              title={L("Standard-VK", "Standard selling price")} netLabel={L("Standard-VK netto", "Standard selling price (net)")}
-              gross={!quick} explicitTax={context.manualTaxBasisPoints}
-              slot={{
-                ...standardSlot,
-                unavailable: standardChanged ? "listChanged" : standardSlot.unavailable ?? (quickMismatch ? "complex" : undefined),
-              }}
-              onDraftChange={(state) => {
-                setStandardDraftList(state.dirty || state.saving ? standardTarget : undefined);
-                updateDraft("standard", state);
-              }} />
-          ) : (
-            <Alert>{standards.length > 1
-              ? L("Für diese Währung gibt es mehrere Standardpreislisten. Prüfe die erweiterten Preisregeln.", "Multiple default price lists exist for this currency. Check advanced price rules.")
-              : L("Für diese Währung gibt es keine aktive Standardpreisliste.", "There is no active default price list for this currency.")}</Alert>
-          )}
-          {!quick && selected && (
-            <div className="work-stack">
-              <Field name={L("Weitere Verkaufspreisliste", "Additional sales price list")}>
-                <select className={pricingControl} value={selected.listId}
-                  disabled={loading || Boolean(additionalDraftList)}
-                  onChange={(event) => setSelection(event.target.value)}>
-                  {additionalChanged && <option value={selected.listId}>{selected.code} · {selected.name}</option>}
-                  {additional.map((list) => <option key={list.listId} value={list.listId}>{list.code} · {list.name}</option>)}
-                </select>
-              </Field>
-              <DirectPriceForm {...shared} key={key + selected.listId} kind="price" listId={selected.listId}
-                title={L("Weiterer Verkaufspreis", "Additional selling price")} netLabel={L("Weiterer Verkaufspreis netto", "Additional list price (net)")}
-                slot={additionalChanged ? { unavailable: "listChanged" } : fixedSlot(data, "price", selected.listId, on)}
-                onDraftChange={(state) => {
-                  setAdditionalDraftList(state.dirty || state.saving ? selected : undefined);
-                  updateDraft("additional", state);
-                }} />
+          {!unit && <Alert kind="info">{L("Lege in den Stammdaten zuerst eine Artikeleinheit fest.", "Set the article's unit in master data first.")}</Alert>}
+          {standardUnavailable && <Alert kind="info">{L("Eine Revision der Standardpreisliste ist geplant. Öffne zur Bearbeitung die erweiterten Preisregeln.", "A default price list revision is scheduled. Open advanced price rules to edit it.")}</Alert>}
+          {overview.discountGroups.length > 0 && (
+            <div className={styles.meta}>
+              <span>{L("Zugeordnete Rabattgruppen", "Assigned discount groups")}</span>
+              {overview.discountGroups.map((group) => <Badge key={group.id} tone="neutral">{group.name}</Badge>)}
             </div>
           )}
-          {!quick && <div className="grid gap-3 md:grid-cols-2">
-            <DirectPriceForm {...shared} key={key + "retail"} kind="retail"
-              title={L("UVP", "Recommended retail price")} netLabel={L("UVP netto", "Recommended retail price (net)")}
-              slot={fixedSlot(data, "retail", null, on)} onDraftChange={(state) => updateDraft("retail", state)} />
-            <DirectPriceForm {...shared} key={key + "floor"} kind="floor"
-              title={L("Mindest-VK", "Minimum selling price")} netLabel={L("Mindest-VK netto", "Minimum selling price (net)")}
-              slot={fixedSlot(data, "floor", null, on)} onDraftChange={(state) => updateDraft("floor", state)} />
-          </div>}
+          {unit && <>
+            {(standardTarget.listId || setup || pinned.standard) && (
+              <DirectPriceForm {...shared} key={scopeKey + ":standard"} target={standardTarget} title={standard.name}
+                netLabel={L("Standard-VK netto", "Standard selling price (net)")}
+                grossLabel={L("Standard-VK brutto", "Standard selling price (gross)")}
+                setup={setup} quote={standard.quote} source={standard.source}
+                onTaxChanged={onTaxConfirmed}
+                slot={standardChanged || standardUnavailable ? { unavailable: "listChanged" } : standardSlot}
+                onDraftChange={(state) => updateDraft(standard, state)} />
+            )}
+            {additional.size > 0 && (
+              <div className={styles.priceRows}>
+                {[...additional.values()].map((row) => {
+                  const removed = !listsAndGroups.some(({ key }) => key === row.key);
+                  const group = Boolean(row.target.groupId);
+                  const caps = group
+                    ? { ...shared.capabilities, prepare: canEdit && capabilities.conditionPrepare === true }
+                    : shared.capabilities;
+                  return (
+                    <DirectPriceForm {...shared} capabilities={caps} key={scopeKey + row.key} target={row.target} title={row.name}
+                      netLabel={L("VK netto", "Selling price (net)")} grossLabel={L("VK brutto", "Selling price (gross)")}
+                      quote={row.quote} source={row.source} slot={removed ? { unavailable: "listChanged" } : fixedSlot(data, row.target, on)}
+                      onDraftChange={(state) => updateDraft(row, state)} />
+                  );
+                })}
+              </div>
+            )}
+            {pages > 1 && <nav className={styles.meta} aria-label={L("Seiten der Preisgruppen", "Price group pages")}>
+              <Button variant="outline" type="button" size="sm" disabled={locked || loading || page <= 1} onClick={() => setPage(page - 1)}>{L("Zurück", "Previous")}</Button>
+              <span>{L("Seite", "Page")} {page} / {pages}</span>
+              <Button variant="outline" type="button" size="sm" disabled={locked || loading || page >= pages} onClick={() => setPage(page + 1)}>{L("Weiter", "Next")}</Button>
+            </nav>}
+            <div className={styles.priceRows}>
+              <DirectPriceForm {...shared} key={scopeKey + ":retail"} target={{ kind: "retail" }}
+                title={L("UVP", "Recommended retail price")} netLabel={L("UVP netto", "Recommended retail price (net)")}
+                slot={fixedSlot(data, { kind: "retail" }, on)}
+                onDraftChange={(state) => updateDraft({ key: "retail", name: "", target: { kind: "retail" } }, state)} />
+              <DirectPriceForm {...shared} key={scopeKey + ":floor"} target={{ kind: "floor" }}
+                title={L("Mindest-VK", "Minimum selling price")} netLabel={L("Mindest-VK netto", "Minimum selling price (net)")}
+                slot={fixedSlot(data, { kind: "floor" }, on)}
+                onDraftChange={(state) => updateDraft({ key: "floor", name: "", target: { kind: "floor" } }, state)} />
+            </div>
+          </>}
         </>
       )}
     </section>

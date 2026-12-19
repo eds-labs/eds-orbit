@@ -354,7 +354,7 @@ test("gates article pricing separately from Inventory editing and supplier reads
     await operator.goto(fixture.article(id) + "?articleSection=pricing-purchase");
     const rail = operator.getByRole("navigation", { name: "Layout sections", exact: true });
     await expect(rail).toBeVisible();
-    await expect(rail.getByText("Prices and calculation", { exact: true })).toHaveCount(0);
+    await expect(rail.getByText("Prices & calculation", { exact: true })).toHaveCount(0);
     await rail.getByRole("button", { name: "Suppliers and purchasing", exact: true }).click();
     await expect(operator.getByRole("region", { name: "Compare purchase prices", exact: true })).toHaveCount(0);
     expect(reads.purchase).toEqual([]);
@@ -365,7 +365,7 @@ test("gates article pricing separately from Inventory editing and supplier reads
     await expect(operator.getByRole("region", { name: "Compare purchase prices", exact: true })).toBeVisible();
     await expect(rail.getByRole("button", { name: "Purchase prices", exact: true })).toBeVisible();
     await expect(rail.getByRole("button", { name: "Calculation", exact: true })).toHaveCount(0);
-    await expect(rail.getByRole("button", { name: "Sales price lists and tiers", exact: true })).toHaveCount(0);
+    await expect(rail.getByRole("button", { name: "Sales prices & tiers", exact: true })).toHaveCount(0);
     expect(reads.sales).toEqual([]);
   } finally {
     await limited.close();
