@@ -1,6 +1,6 @@
 # Soll-Ist-Matrix – 120 Anforderungen
 
-Basis: 3f4c5766a345a72d4f4e4920346fcf3c8c270694; V = statisch vorhanden bzw. bei Testspalte einschlägige Testquelle, P = teilweise, N = nicht im geprüften Umfang nachgewiesen (kein globaler Abwesenheitsbeweis), U = nicht verifiziert. Keine Tests ausgeführt. Historischer Originalstatus separat in CSV/JSON; Quellenprofile siehe Evidenzregister.
+Basis: 3f4c5766a345a72d4f4e4920346fcf3c8c270694; V = statisch vorhanden bzw. bei Testspalte einschlägige Testquelle, P = teilweise, N = nicht im geprüften Umfang nachgewiesen (kein globaler Abwesenheitsbeweis), U = nicht verifiziert. Keine Tests ausgeführt. Historischer Originalstatus separat in CSV/JSON; Quellenprofile siehe Evidenzregister. Der aktuelle Main-Abgleich je Anforderung steht in der [JSON-Matrix](soll-ist-matrix.json) und der [CSV-Matrix](soll-ist-matrix.csv).
 
 | ID | Soll | Priorität | DB/API/UI/Test | Befund | Lücke / Abnahme | AP | Scope |
 |---|---|---|---|---|---|---|---|
@@ -124,3 +124,27 @@ Basis: 3f4c5766a345a72d4f4e4920346fcf3c8c270694; V = statisch vorhanden bzw. bei
 | VSR-011 | Regeln nach Bestellmenge | P2 | N/N/N/N | AP00-Befund, im aktuellen Profil abgeglichen: Shipment quantities are checked against Sales delivery, not used as a rule input for price or eligibility. | Define group/line quantities eligible for shipping decision and unit conversion semantics. | AP04.09 | STANDARD – Umsetzung/Regression |
 | VSR-012 | Automatische Auswahl zulässiger Versandart | P1 | N/N/N/N | AP00-Befund, im aktuellen Profil abgeglichen: Shipping form currently chooses provider/service manually; insertShipment validates capacity but does not calculate eligible methods. | Evaluate exclusion/eligibility then deterministic ranking with a user-safe no-valid-method state and reasons. | AP04.09 | STANDARD – Umsetzung/Regression |
 | VSR-013 | Regelprioritäten, Gültigkeit und Konfliktauflösung | P1 | N/N/N/N | AP00-Befund, im aktuellen Profil abgeglichen: No configured predicate records or rule-resolution trace exist; historical price in FinanceShipment reflects provider result only. | Define effective dates, deterministic precedence, conflict detection and snapshot release decisions for later audit. | AP04.09 | STANDARD – Umsetzung/Regression |
+
+## AP04.01 implementation
+
+Implementation `900f7f1dfd648fa3a5768ad6a8eda538a83bf0da`. Test status PASS applies to the implemented AP04.01 slice.
+The source anchors and observed commands are in the [acceptance record](AP04.01_IMPLEMENTATION.md).
+
+| ID | AP04.01 state | DB / API / UI / tests | Result |
+| --- | --- | --- | --- |
+| BST-012 | PR_READY | verified / verified / verified / verified | Project-owned warehouse identity and exact legacy placement. Position IDs and ledger references survive migration. |
+| BST-013 | PR_READY | verified / verified / verified / verified | Warehouse-scoped bins, structured stock filters, and validated binding to an active location. |
+| BST-014 | PR_READY | verified / verified / verified / verified | Warehouse defaults and explicit article defaults with fallback to the active standard warehouse bin. |
+| LAG-001 | PR_READY | verified / verified / verified / verified | Warehouse code is unique in the workspace/project scope. Old position identity is independent from the bin code. |
+| LAG-002 | PR_READY | verified / verified / verified / verified | Editable warehouse name and active status. Stock and reservations prevent deactivation. |
+| LAG-003 | PR_READY | verified / verified / verified / verified | A warehouse stores its own address. Historical shipping sender records remain independent. |
+| LAG-004 | PR_READY | verified / verified / verified / verified | Project owns the warehouse with workspace isolation and optional site label. |
+| LAG-005 | PR_READY | verified / verified / verified / verified | Standard, external, FBA, dropshipping and returns types describe the warehouse master. External stock operations require their owning contract. |
+| LAG-006 | PARTIAL_FOLLOW_UP | verified / partial / verified / partial | Zones can be saved on a location. AP04.02 applies zone and location eligibility to the operational stock projection. |
+| LAG-007 | PR_READY | verified / verified / verified / verified | Parent references stay in a warehouse and cannot form cycles. An occupied bin cannot be archived. |
+| LAG-008 | PR_READY | verified / verified / verified / verified | Project-unique optional bin barcode. WMS/device scanning remains outside the standard warehouse scope. |
+| LAG-009 | PARTIAL_FOLLOW_UP | verified / partial / partial / partial | Positive optional volume capacity. AP04.08a supplies trustworthy dimensions for a later load calculation. |
+| LAG-010 | PARTIAL_FOLLOW_UP | verified / partial / partial / partial | Positive optional load weight. AP04.08a supplies authoritative weights for a later utilization calculation. |
+| LAG-011 | PARTIAL_FOLLOW_UP | verified / partial / partial / partial | Unique occupied-position counts based on sellable, inspection and reserved balances. Dimensional utilization is unknown until AP04.08a. |
+| LAG-012 | PARTIAL_FOLLOW_UP | verified / partial / verified / partial | Bin-level sale and reservation settings with outstanding reservation guards. AP04.02 owns operational enforcement. |
+| LAG-014 | PARTIAL_FOLLOW_UP | verified / partial / verified / partial | Audited article-specific preference ranks on active bins. AP04.04 owns using this ranking in pick execution. |

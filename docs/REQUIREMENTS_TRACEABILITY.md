@@ -273,6 +273,16 @@ See the [article coverage audit](erp/requirements/orbit-studio-03-article-catalo
 
 See the [Studio verification and manual acceptance guide](ORBIT_STUDIO.md#focused-local-verification).
 
+## ERP AP04.01 warehouse structure and stable positions
+
+| Requirement IDs | Contract and evidence |
+| --- | --- |
+| BST-012–014, LAG-001–008 | Inventory warehouses and hierarchical locations, project-scoped identities and access, article/warehouse defaults, compatible position binding and backfill. |
+| LAG-009–012, LAG-014 | Capacity metadata, occupied-position counts, sales and reservation settings, and article-specific location ranks. Load utilization depends on AP04.08a. Sales and reservation enforcement belongs to AP04.02, and native picking uses AP04.04. |
+
+The [implementation and acceptance record](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.01_IMPLEMENTATION.md)
+links the per-requirement matrix and PostgreSQL, API and browser evidence.
+
 ## Inventory article workspace (local, 2026-12-01)
 
 | Requirement | Implementation / verification |

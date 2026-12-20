@@ -72,3 +72,12 @@ API-Kurzpfade relativ zu apps/api/src/modules, UI relativ zu apps/web/src/module
  
 ## Explizite Grenzen
 Kein vollständiger Git-Checkout (direkter Abruf schlug fehl); GitHub-Connector lieferte fest gepinnte Einzeldateien. Kein lokaler Orbit Build/Tests, keine DB-Migration, kein deployment, kein Live-Carrier. Purchasing service.ts existierte nicht an vermutetem Pfad (404); Purchasing Routes, order-receipts.ts und inventory/purchase-receipts.ts sowie AP02 Testquellen/Evidence gelesen. AP08-UX Einzeldatei unter vermutetem Pfad nicht abrufbar; tatsächliche Studio-Panel-Einbindung in article-details.tsx und AP08.45 belegt. Keine vollständige Studio-/MCP-Registry- oder Migration-Inventur; diese sind zwingender Recheck im Startauftrag. Kein Beweis der Nicht-Existenz außerhalb der gelesenen Dateien. Strengere Bestätigung pro PR erfordert Checkout und Tests. Keine Produktiv-Aussagen aus Fixture ableiten.
+
+## Main recheck and AP04.01
+
+The ["mainRecheck" entries](soll-ist-matrix.json) pin the checked source and
+test anchors for all 120 catalog IDs to Main
+`88bf18374515e0c4ad9ce48ccc84c6019d9d6826`. The CSV carries the same Main
+fields. A pass of an existing slice by itself does not complete the catalog
+requirement. [AP04.01 implementation and acceptance](AP04.01_IMPLEMENTATION.md)
+records the upgraded fixture, executed checks and AP04.01 residual scope.

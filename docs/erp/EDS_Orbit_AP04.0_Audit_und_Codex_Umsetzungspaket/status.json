@@ -28,8 +28,10 @@
         "LAG-012",
         "LAG-014"
       ],
-      "status": "PLANNED",
-      "evidence": []
+      "status": "PR_READY",
+      "evidence": [
+        "AP04.01_IMPLEMENTATION.md"
+      ]
     },
     {
       "id": "AP04.02",
@@ -442,38 +444,77 @@
     {
       "id": "BST-012",
       "owner": "AP04.01",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "P",
         "backend": "P",
         "frontend": "P",
         "tests": "P"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "900f7f1dfd648fa3a5768ad6a8eda538a83bf0da",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Project-owned warehouse identity and exact legacy placement. Position IDs and ledger references survive migration.",
+        "evidence": "AP04.01_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_01_SCOPE"
+      }
     },
     {
       "id": "BST-013",
       "owner": "AP04.01",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "P",
         "backend": "P",
         "frontend": "P",
         "tests": "P"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "900f7f1dfd648fa3a5768ad6a8eda538a83bf0da",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Warehouse-scoped bins, structured stock filters, and validated binding to an active location.",
+        "evidence": "AP04.01_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_01_SCOPE"
+      }
     },
     {
       "id": "BST-014",
       "owner": "AP04.01",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "900f7f1dfd648fa3a5768ad6a8eda538a83bf0da",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Warehouse defaults and explicit article defaults with fallback to the active standard warehouse bin.",
+        "evidence": "AP04.01_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_01_SCOPE"
+      }
     },
     {
       "id": "BST-015",
@@ -622,146 +663,302 @@
     {
       "id": "LAG-001",
       "owner": "AP04.01",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "900f7f1dfd648fa3a5768ad6a8eda538a83bf0da",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Warehouse code is unique in the workspace/project scope. Old position identity is independent from the bin code.",
+        "evidence": "AP04.01_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_01_SCOPE"
+      }
     },
     {
       "id": "LAG-002",
       "owner": "AP04.01",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "900f7f1dfd648fa3a5768ad6a8eda538a83bf0da",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Editable warehouse name and active status. Stock and reservations prevent deactivation.",
+        "evidence": "AP04.01_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_01_SCOPE"
+      }
     },
     {
       "id": "LAG-003",
       "owner": "AP04.01",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "900f7f1dfd648fa3a5768ad6a8eda538a83bf0da",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "A warehouse stores its own address. Historical shipping sender records remain independent.",
+        "evidence": "AP04.01_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_01_SCOPE"
+      }
     },
     {
       "id": "LAG-004",
       "owner": "AP04.01",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "P",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "900f7f1dfd648fa3a5768ad6a8eda538a83bf0da",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Project owns the warehouse with workspace isolation and optional site label.",
+        "evidence": "AP04.01_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_01_SCOPE"
+      }
     },
     {
       "id": "LAG-005",
       "owner": "AP04.01",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "900f7f1dfd648fa3a5768ad6a8eda538a83bf0da",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Standard, external, FBA, dropshipping and returns types describe the warehouse master. External stock operations require their owning contract.",
+        "evidence": "AP04.01_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_01_SCOPE"
+      }
     },
     {
       "id": "LAG-006",
       "owner": "AP04.01",
-      "state": "PLANNED_RECHECK",
+      "state": "PARTIAL_FOLLOW_UP",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "900f7f1dfd648fa3a5768ad6a8eda538a83bf0da",
+        "state": "PARTIAL_FOLLOW_UP",
+        "layers": {
+          "database": "verified",
+          "backend": "partial",
+          "frontend": "verified",
+          "tests": "partial"
+        },
+        "finding": "Zones can be saved on a location. AP04.02 applies zone and location eligibility to the operational stock projection.",
+        "evidence": "AP04.01_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_01_SCOPE"
+      }
     },
     {
       "id": "LAG-007",
       "owner": "AP04.01",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "P",
         "backend": "P",
         "frontend": "P",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "900f7f1dfd648fa3a5768ad6a8eda538a83bf0da",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Parent references stay in a warehouse and cannot form cycles. An occupied bin cannot be archived.",
+        "evidence": "AP04.01_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_01_SCOPE"
+      }
     },
     {
       "id": "LAG-008",
       "owner": "AP04.01",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "900f7f1dfd648fa3a5768ad6a8eda538a83bf0da",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Project-unique optional bin barcode. WMS/device scanning remains outside the standard warehouse scope.",
+        "evidence": "AP04.01_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_01_SCOPE"
+      }
     },
     {
       "id": "LAG-009",
       "owner": "AP04.01",
-      "state": "PLANNED_RECHECK",
+      "state": "PARTIAL_FOLLOW_UP",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "900f7f1dfd648fa3a5768ad6a8eda538a83bf0da",
+        "state": "PARTIAL_FOLLOW_UP",
+        "layers": {
+          "database": "verified",
+          "backend": "partial",
+          "frontend": "partial",
+          "tests": "partial"
+        },
+        "finding": "Positive optional volume capacity. AP04.08a supplies trustworthy dimensions for a later load calculation.",
+        "evidence": "AP04.01_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_01_SCOPE"
+      }
     },
     {
       "id": "LAG-010",
       "owner": "AP04.01",
-      "state": "PLANNED_RECHECK",
+      "state": "PARTIAL_FOLLOW_UP",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "900f7f1dfd648fa3a5768ad6a8eda538a83bf0da",
+        "state": "PARTIAL_FOLLOW_UP",
+        "layers": {
+          "database": "verified",
+          "backend": "partial",
+          "frontend": "partial",
+          "tests": "partial"
+        },
+        "finding": "Positive optional load weight. AP04.08a supplies authoritative weights for a later utilization calculation.",
+        "evidence": "AP04.01_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_01_SCOPE"
+      }
     },
     {
       "id": "LAG-011",
       "owner": "AP04.01",
-      "state": "PLANNED_RECHECK",
+      "state": "PARTIAL_FOLLOW_UP",
       "static": {
         "database": "P",
         "backend": "P",
         "frontend": "P",
         "tests": "P"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "900f7f1dfd648fa3a5768ad6a8eda538a83bf0da",
+        "state": "PARTIAL_FOLLOW_UP",
+        "layers": {
+          "database": "verified",
+          "backend": "partial",
+          "frontend": "partial",
+          "tests": "partial"
+        },
+        "finding": "Unique occupied-position counts based on sellable, inspection and reserved balances. Dimensional utilization is unknown until AP04.08a.",
+        "evidence": "AP04.01_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_01_SCOPE"
+      }
     },
     {
       "id": "LAG-012",
       "owner": "AP04.01",
-      "state": "PLANNED_RECHECK",
+      "state": "PARTIAL_FOLLOW_UP",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "900f7f1dfd648fa3a5768ad6a8eda538a83bf0da",
+        "state": "PARTIAL_FOLLOW_UP",
+        "layers": {
+          "database": "verified",
+          "backend": "partial",
+          "frontend": "verified",
+          "tests": "partial"
+        },
+        "finding": "Bin-level sale and reservation settings with outstanding reservation guards. AP04.02 owns operational enforcement.",
+        "evidence": "AP04.01_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_01_SCOPE"
+      }
     },
     {
       "id": "LAG-013",
@@ -778,14 +975,27 @@
     {
       "id": "LAG-014",
       "owner": "AP04.01",
-      "state": "PLANNED_RECHECK",
+      "state": "PARTIAL_FOLLOW_UP",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "900f7f1dfd648fa3a5768ad6a8eda538a83bf0da",
+        "state": "PARTIAL_FOLLOW_UP",
+        "layers": {
+          "database": "verified",
+          "backend": "partial",
+          "frontend": "verified",
+          "tests": "partial"
+        },
+        "finding": "Audited article-specific preference ranks on active bins. AP04.04 owns using this ranking in pick execution.",
+        "evidence": "AP04.01_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_01_SCOPE"
+      }
     },
     {
       "id": "LAG-015",
@@ -1747,5 +1957,34 @@
       },
       "scope": "STANDARD – Umsetzung/Regression"
     }
-  ]
+  ],
+  "mainRecheck": {
+    "commit": "88bf18374515e0c4ad9ce48ccc84c6019d9d6826",
+    "catalogCount": 621,
+    "ap04IdsAndTitlesCompared": 120,
+    "catalogDifferences": [],
+    "evidence": "AP04.01_IMPLEMENTATION.md#main-recheck"
+  },
+  "implementation": {
+    "task": "AP04.01",
+    "branch": "codex/orbit-ap04-01",
+    "commit": "900f7f1dfd648fa3a5768ad6a8eda538a83bf0da",
+    "evidence": "AP04.01_IMPLEMENTATION.md",
+    "verification": {
+      "migrationRehearsal": "PASS",
+      "databaseRoleMatrix": "PASS",
+      "focusedInventoryApi": "PASS",
+      "accessAndStudio": "PASS",
+      "warehouseBrowser": "PASS",
+      "focusedOwnerRegressions": "FAIL_PREEXISTING_MAIN",
+      "lint": "PASS",
+      "typecheck": "PASS",
+      "build": "PASS",
+      "framework": "PASS",
+      "erpCatalog": "PASS",
+      "ap04Package": "PASS",
+      "fullVitest": "RUNNING_WITH_KNOWN_MAIN_FAILURES",
+      "warehouseProductionBrowser": "PASS"
+    }
+  }
 }

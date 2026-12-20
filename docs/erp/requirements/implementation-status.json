@@ -2301,62 +2301,68 @@
     {
       "requirementId": "BST-012",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.01_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-012"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.01 local acceptance — Project-owned warehouse identity and exact legacy placement. Position IDs and ledger references survive migration.",
         "Observed — Explicit multi-position article creation and exact text location filtering are implemented and covered by executed tests. Labels do not identify separate warehouse records.",
         "Gap or follow-up — Add Warehouse identity and validated position/warehouse binding. Backfill text keys without merging separate stock-position IDs.",
         "Audit dependencies — LAG-001, LAG-002, LAG-004, module:inventory, module:wms"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T12:08:29Z"
     },
     {
       "requirementId": "BST-013",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.01_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-013"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.01 local acceptance — Warehouse-scoped bins, structured stock filters, and validated binding to an active location.",
         "Observed — One article can have multiple text location positions and item rows can be listed per label. No warehouse/bin distinction or topology is enforced.",
         "Gap or follow-up — Introduce warehouse-scoped bin identities, valid bin selection and warehouse+bin query while preserving ledger/Sales references.",
         "Audit dependencies — BST-012, LAG-007, module:inventory, module:wms"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T12:08:29Z"
     },
     {
       "requirementId": "BST-014",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.01_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-014"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.01 local acceptance — Warehouse defaults and explicit article defaults with fallback to the active standard warehouse bin.",
         "Observed — Positions list all locations and booking chooses one. Neither InventoryArticle nor position declarations reference a designated default location.",
         "Gap or follow-up — Decide per article, warehouse or operation default and fallback for closed/unauthorized locations.",
         "Audit dependencies — BST-013, LAG-014, module:inventory"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T12:08:29Z"
     },
     {
       "requirementId": "BST-015",
@@ -10245,242 +10251,266 @@
     {
       "requirementId": "LAG-001",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.01_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-001"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.01 local acceptance — Warehouse code is unique in the workspace/project scope. Old position identity is independent from the bin code.",
         "Observed — FinanceStockItem.location text keys identify positions for one SKU and project. A separately managed warehouse number does not exist.",
         "Gap or follow-up — Create Warehouse identity and scoped human-readable key; reconcile legacy strings before mandatory FK, keeping item and movement references.",
         "Audit dependencies — BST-012, LAG-004, module:inventory, module:wms"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T12:08:29Z"
     },
     {
       "requirementId": "LAG-002",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.01_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-002"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.01 local acceptance — Editable warehouse name and active status. Stock and reservations prevent deactivation.",
         "Observed — Inventory lists location strings, with no warehouse display name or stable warehouse object used by other modules.",
         "Gap or follow-up — Define independent warehouse name and lifecycle, editable through authorized Inventory/WMS surface.",
         "Audit dependencies — LAG-001, module:inventory, module:wms"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T12:08:29Z"
     },
     {
       "requirementId": "LAG-003",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.01_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-003"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.01 local acceptance — A warehouse stores its own address. Historical shipping sender records remain independent.",
         "Observed — Shipping parcel keeps manually entered sender snapshots, but locations and article positions have no warehouse address association.",
         "Gap or follow-up — Choose scoped address/site reference and retain historical shipping sender separately.",
         "Audit dependencies — LAG-001, VSD-010, module:inventory, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T12:08:29Z"
     },
     {
       "requirementId": "LAG-004",
       "status": {
-        "database": "partial",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.01_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-004"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.01 local acceptance — Project owns the warehouse with workspace isolation and optional site label.",
         "Observed — Inventory positions already carry workspace/project and enforced cross-scope FKs. They do not link a real warehouse to an organization/site footprint.",
         "Gap or follow-up — Decide whether each warehouse is project-owned or org master with explicit project authorization, then scope site references and licensing.",
         "Audit dependencies — LAG-001, module:platform, module:inventory"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T12:08:29Z"
     },
     {
       "requirementId": "LAG-005",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.01_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-005"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.01 local acceptance — Standard, external, FBA, dropshipping and returns types describe the warehouse master. External stock operations require their owning contract.",
         "Observed — Stock location is one free-text selector. No standard/external/FBA/dropship/returns warehouse type feeds routing or reservation.",
         "Gap or follow-up — Model warranted types, eligibility and editable semantics with physical versus virtual stock ownership.",
         "Audit dependencies — LAG-001, EC-001, module:inventory, module:commerce"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T12:08:29Z"
     },
     {
       "requirementId": "LAG-006",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "partial",
+        "frontend": "verified",
+        "tests": "partial"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.01_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-006"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.01 local acceptance — Zones can be saved on a location. AP04.02 applies zone and location eligibility to the operational stock projection.",
         "Observed — No independent warehouse or zone classification. A position manually named quarantine still enters available calculation.",
         "Gap or follow-up — Introduce warehouse zones and excluded-state rules with authorized transitions/tests.",
         "Audit dependencies — BST-004, LAG-001, LAG-012, module:wms, module:inventory"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T12:08:29Z"
     },
     {
       "requirementId": "LAG-007",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.01_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-007"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.01 local acceptance — Parent references stay in a warehouse and cannot form cycles. An occupied bin cannot be archived.",
         "Observed — Current article positions can reference multiple text locations and Inventory can filter them. There is no parent/child bin hierarchy or scoped unique path.",
         "Gap or follow-up — Add zone/bin scope, parent constraints, no cycles and archive handling for occupied positions.",
         "Audit dependencies — BST-013, LAG-006, module:wms, module:inventory"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T12:08:29Z"
     },
     {
       "requirementId": "LAG-008",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.01_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-008"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.01 local acceptance — Project-unique optional bin barcode. WMS/device scanning remains outside the standard warehouse scope.",
         "Observed — Article EAN relates to article master. Location keys support exact text filtering, with no barcode field or scan resolver for bins.",
         "Gap or follow-up — Define stable scoped alternate IDs and collision checks for barcode scanning in bin workflows.",
         "Audit dependencies — LAG-007, LAG-027, module:wms"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T12:08:29Z"
     },
     {
       "requirementId": "LAG-009",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
-      },
-      "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-009"
-      ],
-      "relatedIssues": [],
-      "relatedPullRequests": [],
-      "notes": [
-        "Observed — Current location cannot store static capacity/dimensions. Parcel measurements are a logistics snapshot elsewhere.",
-        "Gap or follow-up — Choose physical volume unit/capacity semantics per bin and use article/pack dimensions for capacity policy.",
-        "Audit dependencies — LAG-007, LOG-007, module:wms"
-      ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
-    },
-    {
-      "requirementId": "LAG-010",
-      "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
-      },
-      "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-010"
-      ],
-      "relatedIssues": [],
-      "relatedPullRequests": [],
-      "notes": [
-        "Observed — No maximum weight tied to location. Movement quantity constraints guard units and reservation, not load.",
-        "Gap or follow-up — Define bin weight capacity and compute loaded weight from trustworthy item facts with unknown-weight handling.",
-        "Audit dependencies — LAG-007, LOG-001, module:wms"
-      ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
-    },
-    {
-      "requirementId": "LAG-011",
-      "status": {
-        "database": "partial",
+        "database": "verified",
         "backend": "partial",
         "frontend": "partial",
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.01_IMPLEMENTATION.md",
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-009"
+      ],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [
+        "AP04.01 local acceptance — Positive optional volume capacity. AP04.08a supplies trustworthy dimensions for a later load calculation.",
+        "Observed — Current location cannot store static capacity/dimensions. Parcel measurements are a logistics snapshot elsewhere.",
+        "Gap or follow-up — Choose physical volume unit/capacity semantics per bin and use article/pack dimensions for capacity policy.",
+        "Audit dependencies — LAG-007, LOG-007, module:wms"
+      ],
+      "lastReviewedAt": "2026-12-20T12:08:29Z"
+    },
+    {
+      "requirementId": "LAG-010",
+      "status": {
+        "database": "verified",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
+      },
+      "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.01_IMPLEMENTATION.md",
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-010"
+      ],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [
+        "AP04.01 local acceptance — Positive optional load weight. AP04.08a supplies authoritative weights for a later utilization calculation.",
+        "Observed — No maximum weight tied to location. Movement quantity constraints guard units and reservation, not load.",
+        "Gap or follow-up — Define bin weight capacity and compute loaded weight from trustworthy item facts with unknown-weight handling.",
+        "Audit dependencies — LAG-007, LOG-001, module:wms"
+      ],
+      "lastReviewedAt": "2026-12-20T12:08:29Z"
+    },
+    {
+      "requirementId": "LAG-011",
+      "status": {
+        "database": "verified",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
+      },
+      "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.01_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-011"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.01 local acceptance — Unique occupied-position counts based on sellable, inspection and reserved balances. Dimensional utilization is unknown until AP04.08a.",
         "Observed — Current stock exists per position/location and tested read projections show units. No location-wide utilization/occupied/free capacity across articles.",
         "Gap or follow-up — Define capacity dimensions and aggregate independent article stock without counting the same shared location twice.",
         "Audit dependencies — LAG-009, LAG-010, BST-001, module:wms, module:inventory"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T12:08:29Z"
     },
     {
       "requirementId": "LAG-012",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "partial",
+        "frontend": "verified",
+        "tests": "partial"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.01_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-012"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.01 local acceptance — Bin-level sale and reservation settings with outstanding reservation guards. AP04.02 owns operational enforcement.",
         "Observed — Sales requests a position ID. Inventory bounds onHand/reserved but evaluates no location sellable or reservable flag.",
         "Gap or follow-up — Set a policy per site/zone/bin plus behavior when disabling a location with outstanding reservations.",
         "Audit dependencies — BST-002, BST-004, LAG-006, module:inventory, module:wms"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T12:08:29Z"
     },
     {
       "requirementId": "LAG-013",
@@ -10505,22 +10535,24 @@
     {
       "requirementId": "LAG-014",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "partial",
+        "frontend": "verified",
+        "tests": "partial"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.01_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-014"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.01 local acceptance — Audited article-specific preference ranks on active bins. AP04.04 owns using this ranking in pick execution.",
         "Observed — Booking chooses manual location and reserve uses line itemId. No preference ranking for pick location.",
         "Gap or follow-up — Set valid ranking by article, location, operation and reservation policy with audit of exceptions.",
         "Audit dependencies — BST-014, LAG-013, module:wms"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T12:08:29Z"
     },
     {
       "requirementId": "LAG-015",

@@ -21,3 +21,7 @@
 - validieren.py – strukturelle Paketvalidierung (kein Orbit-Test)
 
 **Start:** ZIP entpacken, STARTAUFTRAG.md an Codex übergeben. Erster Implementierungs-PR AP04.01. Vor Umsetzung Main-Recheck, laufende PRs respektieren. Bei nicht verifizierbaren Annahmen BLOCKED melden und keine Erfüllung fingieren.
+
+## Implementation record
+
+- [AP04.01 · Warehouses and stable stock positions](AP04.01_IMPLEMENTATION.md)

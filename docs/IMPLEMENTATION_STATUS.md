@@ -62,6 +62,14 @@ tests and three Chromium scenarios. The browser exercised revision history,
 a previously pinned profile, a new organization template snapshot and the
 private form rebase. Lint, typecheck, build and ERP catalog validation passed.
 
+## ERP AP04.01 warehouse structure and stable positions (local)
+
+Inventory now has project-owned warehouses and bins. Stock positions keep
+their existing identities, quantities, original location values and linked
+movements. The ERP warehouse workspace exposes scoped defaults, preferences,
+structured filters, and Studio tables and details. See the [AP04.01
+implementation and acceptance record](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.01_IMPLEMENTATION.md).
+
 ## Unified Studio article navigation (local)
 
 The full article uses one Studio rail for Inventory, Purchasing and Sales.
