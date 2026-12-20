@@ -214,3 +214,15 @@ Implementation `b65496c1ce56e17b866def93ea03110a72b5c87b`. PASS applies to the l
 | BST-011 | PR_READY | verified / verified / verified / verified | The planner uses optional fixed lot, minimum order and rounding multiple. Native Purchasing validates current supplier terms, unit conversion and price when selecting an exact order quantity. |
 | BST-015 | PR_READY | verified / verified / verified / verified | A current preview retains one open replenishment reference per article and warehouse. An authorized Purchasing actor can explicitly create one native draft under the same lock. |
 | BST-024 | PR_READY | verified / verified / verified / verified | Coverage divides eligible free quantity by gross native Sales units over the configured completed local days. Posted returns stay separate; zero sales and unavailable data have explicit states without numeric coverage. |
+
+## AP04.07 implementation
+
+Implementation `f482b5f3e9706cd273abac35b7c813d87350576c`. PASS applies to the local standard warehouse slice.
+[Acceptance evidence and owner boundaries](AP04.07_IMPLEMENTATION.md)
+
+| ID | AP04.07 state | DB / API / UI / tests | Result |
+| --- | --- | --- | --- |
+| BST-021 | BLOCKED | missing / partial / partial / partial | Inventory returns an explicit unvalued state and scoped native receipt evidence availability. Finance/AP03 must approve the method, opening costs, timing, currency/FX and return treatment before a value can be posted or calculated. |
+| BST-023 | PR_READY | verified / verified / verified / verified | Count rounds retain exact observations, snapshots, actors and reasons. Closed counts link each changed line to its native signed correction. Exact replay returns immutable evidence. |
+| LAG-019 | PR_READY | verified / verified / verified / verified | A scheduled count captures stable positions and trace quantities at start, supports blind counting and recount after a movement conflict, and requires authorized approval before correction. |
+| LAG-020 | PR_READY | verified / verified / verified / verified | Operators manually plan cycle counts with a warehouse, selected positions, assignee, date and optional frequency. Reassignment and recount retain evidence. No automatic WMS scheduling is introduced. |

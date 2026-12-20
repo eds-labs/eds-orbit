@@ -141,8 +141,10 @@
         "LAG-019",
         "LAG-020"
       ],
-      "status": "PLANNED",
-      "evidence": []
+      "status": "PR_READY",
+      "evidence": [
+        "AP04.07_IMPLEMENTATION.md"
+      ]
     },
     {
       "id": "AP04.08a",
@@ -809,14 +811,27 @@
     {
       "id": "BST-021",
       "owner": "AP04.07",
-      "state": "PLANNED_RECHECK",
+      "state": "BLOCKED",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – fachliche Kosten-/Finance-Freigabe BLOCKED"
+      "scope": "STANDARD – fachliche Kosten-/Finance-Freigabe BLOCKED",
+      "implementation": {
+        "commit": "f482b5f3e9706cd273abac35b7c813d87350576c",
+        "state": "BLOCKED",
+        "layers": {
+          "database": "missing",
+          "backend": "partial",
+          "frontend": "partial",
+          "tests": "partial"
+        },
+        "finding": "Inventory returns an explicit unvalued state and scoped native receipt evidence availability. Finance/AP03 must approve the method, opening costs, timing, currency/FX and return treatment before a value can be posted or calculated.",
+        "evidence": "AP04.07_IMPLEMENTATION.md",
+        "testExecution": "BLOCKED_VALUATION_APPROVAL"
+      }
     },
     {
       "id": "BST-022",
@@ -846,14 +861,27 @@
     {
       "id": "BST-023",
       "owner": "AP04.07",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "f482b5f3e9706cd273abac35b7c813d87350576c",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Count rounds retain exact observations, snapshots, actors and reasons. Closed counts link each changed line to its native signed correction. Exact replay returns immutable evidence.",
+        "evidence": "AP04.07_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_07_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "BST-024",
@@ -1383,26 +1411,52 @@
     {
       "id": "LAG-019",
       "owner": "AP04.07",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "f482b5f3e9706cd273abac35b7c813d87350576c",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "A scheduled count captures stable positions and trace quantities at start, supports blind counting and recount after a movement conflict, and requires authorized approval before correction.",
+        "evidence": "AP04.07_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_07_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "LAG-020",
       "owner": "AP04.07",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – rollierende manuelle Zählung; WMS-Automatik deferred"
+      "scope": "STANDARD – rollierende manuelle Zählung; WMS-Automatik deferred",
+      "implementation": {
+        "commit": "f482b5f3e9706cd273abac35b7c813d87350576c",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Operators manually plan cycle counts with a warehouse, selected positions, assignee, date and optional frequency. Reassignment and recount retain evidence. No automatic WMS scheduling is introduced.",
+        "evidence": "AP04.07_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_07_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "LAG-021",
@@ -2466,6 +2520,37 @@
         "studio": "PASS_9",
         "productionBrowser": "PASS_1",
         "productionBrowserRegression": "PASS_5",
+        "lint": "PASS",
+        "typecheck": "PASS",
+        "build": "PASS",
+        "framework": "PASS",
+        "openApiRegeneration": "PASS"
+      }
+    },
+    "AP04.07": {
+      "branch": "codex/orbit-ap04-07",
+      "base": "c7fd48a03a889ca23f2e068c9782d9bc8944ef24",
+      "mainRechecked": "7fd59db313671d8bebe42e4a2abe029b5836284b",
+      "commit": "f482b5f3e9706cd273abac35b7c813d87350576c",
+      "pullRequest": null,
+      "fullGitHubActions": "DEFERRED_BY_OWNER",
+      "evidence": "AP04.07_IMPLEMENTATION.md",
+      "blockedRequirements": [
+        "BST-021"
+      ],
+      "verification": {
+        "upgrade": "PASS",
+        "mainMergeTreeUpgrade": "PASS",
+        "rls": "PASS_38",
+        "moduleRegistry": "PASS_9",
+        "accessMatrix": "PASS_7",
+        "inventoryHttp": "PASS_24",
+        "ownerAndStudioRegression": "PASS_96",
+        "studio": "PASS_6",
+        "productionBrowser": "PASS_1",
+        "productionBrowserRegression": "PASS_6",
+        "valuationReadiness": "PASS",
+        "numericValuation": "BLOCKED_VALUATION_APPROVAL",
         "lint": "PASS",
         "typecheck": "PASS",
         "build": "PASS",

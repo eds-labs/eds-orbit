@@ -337,6 +337,16 @@ migration, RLS, owner integrations, and local Studio/browser evidence.
 
 [AP04.03 implementation and verification](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.03_IMPLEMENTATION.md)
 
+## ERP AP04.07 stock counts and valuation readiness
+
+- BST-021 remains blocked on Finance/AP03 approval of the valuation method,
+  cost evidence, time/currency rules and return treatment.
+- BST-023 covers immutable count rounds, approvals and native correction links.
+- LAG-019 covers scheduled counts and a frozen position and trace snapshot.
+- LAG-020 covers manually planned cycle counts, reassignment and recount.
+
+[AP04.07 implementation and verification](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.07_IMPLEMENTATION.md)
+
 ## Inventory article workspace (local, 2026-12-01)
 
 | Requirement | Implementation / verification |

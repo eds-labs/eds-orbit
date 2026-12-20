@@ -2526,21 +2526,23 @@
       "requirementId": "BST-021",
       "status": {
         "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.07_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-021"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.07 local acceptance — Inventory returns an explicit unvalued state and scoped native receipt evidence availability. Finance/AP03 must approve the method, opening costs, timing, currency/FX and return treatment before a value can be posted or calculated.",
         "Observed — Financial posted amounts and tracked stock deltas are available separately. No valuation method, per-movement cost layer or stock accounting linkage found.",
         "Gap or follow-up — Agree unit costs, valuation method, event timing and replenishment/return reversal before adding valuation projection.",
         "Audit dependencies — AST-006, module:inventory, module:finance, module:purchasing"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T16:56:10Z"
     },
     {
       "requirementId": "BST-022",
@@ -2569,22 +2571,24 @@
     {
       "requirementId": "BST-023",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.07_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-023"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.07 local acceptance — Count rounds retain exact observations, snapshots, actors and reasons. Closed counts link each changed line to its native signed correction. Exact replay returns immutable evidence.",
         "Observed — Inventory adjustments have reason and time but no count run, expected/observed session or signed closure history.",
         "Gap or follow-up — Introduce count/correction linkage, recount/approval and evidence requirements for periodic and rolling counts.",
         "Audit dependencies — LAG-018, LAG-019, LAG-020, module:wms, module:inventory"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T16:56:10Z"
     },
     {
       "requirementId": "BST-024",
@@ -10720,42 +10724,46 @@
     {
       "requirementId": "LAG-019",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.07_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-019"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.07 local acceptance — A scheduled count captures stable positions and trace quantities at start, supports blind counting and recount after a movement conflict, and requires authorized approval before correction.",
         "Observed — Movement timestamps support later history but no stock-count cutoff, freeze/session, observed counts or reconciliation screen.",
         "Gap or follow-up — Add counted-as-of date, expected snapshots, variance approval and adjustment link for a scheduled stocktake.",
         "Audit dependencies — LAG-018, BST-023, module:wms, module:inventory"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T16:56:10Z"
     },
     {
       "requirementId": "LAG-020",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.07_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-020"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.07 local acceptance — Operators manually plan cycle counts with a warehouse, selected positions, assignee, date and optional frequency. Reassignment and recount retain evidence. No automatic WMS scheduling is introduced.",
         "Observed — No rolling count schedule or count states exist in Inventory routes or the article UI.",
         "Gap or follow-up — Model cycle count frequency, locational scope, reassignment, discrepancy review and idempotent adjustments.",
         "Audit dependencies — LAG-019, LAG-018, module:wms"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T16:56:10Z"
     },
     {
       "requirementId": "LAG-021",

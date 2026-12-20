@@ -30,3 +30,4 @@
 - [AP04.04 · Manual stock movements and pick lists](AP04.04_IMPLEMENTATION.md)
 - [AP04.05 · Stock transfers and corrections](AP04.05_IMPLEMENTATION.md)
 - [AP04.03 · Replenishment and stock coverage](AP04.03_IMPLEMENTATION.md)
+- [AP04.07 · Stock counts and valuation readiness](AP04.07_IMPLEMENTATION.md)

@@ -112,6 +112,15 @@ offers the policy, proposal and coverage view. Purchasing explicitly adopts a
 current proposal into its native draft.
 [AP04.03 acceptance, owner boundaries and release status](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.03_IMPLEMENTATION.md)
 
+## ERP AP04.07 stock counts and valuation readiness (local)
+
+Inventory and Orbit Studio support scheduled and manual cycle counts with
+scoped positions, blind entry, reassignment, recount and immutable close.
+Approved stock differences link to native Inventory correction movements.
+Stock value remains unvalued pending the Finance/AP03 method and currency
+contract.
+[AP04.07 acceptance, owner boundaries and release status](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.07_IMPLEMENTATION.md)
+
 ## Unified Studio article navigation (local)
 
 The full article uses one Studio rail for Inventory, Purchasing and Sales.

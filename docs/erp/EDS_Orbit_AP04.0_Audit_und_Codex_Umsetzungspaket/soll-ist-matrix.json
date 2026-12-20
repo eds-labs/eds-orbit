@@ -1532,6 +1532,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L585, apps/api/tests/inventory-articles.integration.test.ts#L237",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "f482b5f3e9706cd273abac35b7c813d87350576c",
+      "state": "BLOCKED",
+      "layers": {
+        "database": "missing",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
+      },
+      "finding": "Inventory returns an explicit unvalued state and scoped native receipt evidence availability. Finance/AP03 must approve the method, opening costs, timing, currency/FX and return treatment before a value can be posted or calculated.",
+      "evidence": "AP04.07_IMPLEMENTATION.md",
+      "testExecution": "BLOCKED_VALUATION_APPROVAL"
     }
   },
   {
@@ -1669,6 +1682,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L585, apps/api/tests/inventory-articles.integration.test.ts#L237",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "f482b5f3e9706cd273abac35b7c813d87350576c",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Count rounds retain exact observations, snapshots, actors and reasons. Closed counts link each changed line to its native signed correction. Exact replay returns immutable evidence.",
+      "evidence": "AP04.07_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_07_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -3309,6 +3335,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L585, apps/api/tests/inventory-articles.integration.test.ts#L237",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "f482b5f3e9706cd273abac35b7c813d87350576c",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "A scheduled count captures stable positions and trace quantities at start, supports blind counting and recount after a movement conflict, and requires authorized approval before correction.",
+      "evidence": "AP04.07_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_07_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -3371,6 +3410,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L585, apps/api/tests/inventory-articles.integration.test.ts#L237",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "f482b5f3e9706cd273abac35b7c813d87350576c",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Operators manually plan cycle counts with a warehouse, selected positions, assignee, date and optional frequency. Reassignment and recount retain evidence. No automatic WMS scheduling is introduced.",
+      "evidence": "AP04.07_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_07_IMPLEMENTED_SCOPE"
     }
   },
   {
