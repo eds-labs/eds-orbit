@@ -4,6 +4,14 @@ import type { DbTx, Prisma } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { DomainError } from "../../shared.ts";
 import { ensureArticle } from "./articles.ts";
+import {
+  manualMovementDetails,
+  type ManualMovementDetails,
+} from "../../../../../packages/schemas/src/inventory-manual-movements.ts";
+import {
+  manualMovementAction,
+  manualMovementKeyPrefix,
+} from "./manual-movements.ts";
 
 export const historyQuery = z.strictObject({
   cursor: z.uuid().optional(),
@@ -24,6 +32,7 @@ export const historyView = z.object({
       createdAt: z.iso.datetime(),
       stockHoldId: z.uuid().nullable(),
       reversesMovementId: z.uuid().nullable(),
+      manualMovement: manualMovementDetails.optional(),
     }),
   ),
   nextCursor: z.uuid().nullable(),
@@ -89,6 +98,26 @@ export async function readStockHistory(
     },
   });
   const page = rows.slice(0, limit);
+  const manualIds = page
+    .filter(({ externalKey }) =>
+      externalKey.startsWith(manualMovementKeyPrefix),
+    )
+    .map(({ id }) => id);
+  const manualEvents = manualIds.length
+    ? await tx.auditEvent.findMany({
+        where: {
+          ...tenant,
+          action: manualMovementAction,
+          resourceId: { in: manualIds },
+        },
+        select: { resourceId: true, metadata: true },
+      })
+    : [];
+  const manualById = new Map<string, ManualMovementDetails>();
+  for (const event of manualEvents) {
+    const details = manualMovementDetails.safeParse(event.metadata);
+    if (details.success) manualById.set(event.resourceId, details.data);
+  }
   const holdIds = page.flatMap((row) =>
     row.stockHoldId && row.kind !== "hold_created" ? [row.stockHoldId] : [],
   );
@@ -127,6 +156,7 @@ export async function readStockHistory(
       ...row,
       reference: row.stockHoldId ? row.reason : externalKey,
       createdAt: createdAt.toISOString(),
+      manualMovement: manualById.get(row.id),
       reversesMovementId: returnReversal(row.kind)
         ? (originalReturns.get(row.reason) ?? null)
         : row.stockHoldId && row.kind !== "hold_created"

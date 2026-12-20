@@ -106,6 +106,7 @@ import { ArticlePriceQuick, ArticlePurchaseQuick } from "./article-pricing-quick
 import { pricePath, type PricingCapabilities } from "./article-pricing-context";
 import { ArticleStockTracking } from "./article-stock-tracking";
 import { ArticleStockOperations } from "./article-stock-operations";
+import { ArticleManualMovement } from "./article-manual-movement";
 import { ArticleStockOverview, type StockScope } from "./article-stock-overview";
 import { ArticleLocationPreferences } from "./article-location-preferences";
 import { locationLabel, stockPositionLocationLabel, warehousesPath, type WarehouseCatalog } from "./warehouse-api";
@@ -584,6 +585,7 @@ function Positions({
     !article.positions.some((position) => position.locationId === entry.id),
   ) ?? [];
   const [location, setLocation] = useState("");
+  const [historyRevision, refreshHistory] = useState(0);
   const positionName = (position: ArticleDetail["positions"][number]) => stockPositionLocationLabel(position, warehouses);
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<
@@ -722,14 +724,27 @@ function Positions({
           )}
         </p>
       )}
+      {write && (
+        <ArticleManualMovement
+          base={base}
+          article={article}
+          locale={locale}
+          warehouses={warehouses}
+          positionName={positionName}
+          onChanged={() => {
+            refreshHistory((revision) => revision + 1);
+            onChanged();
+          }}
+        />
+      )}
       <ArticleStockTracking
         key={article.id} base={base} article={article} locale={locale}
-        write={write} positionName={positionName} onChanged={() => onChanged()}
+        write={write} positionName={positionName} historyRevision={historyRevision} onChanged={() => onChanged()}
       />
       {article.positions.length > 0 && (
         <ArticleStockOperations
           base={base} article={article} locale={locale} write={write && (!article.trackingMode || article.trackingMode === "none")}
-          positionName={positionName} onChanged={() => onChanged()}
+          positionName={positionName} historyRevision={historyRevision} onChanged={() => onChanged()}
         />
       )}
       {write && warehouseOptions.fresh && (

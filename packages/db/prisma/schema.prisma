@@ -5177,6 +5177,24 @@ model SalesInvoiceSourceFinding {
   @@id([projectId, invoiceId])
 }
 
+/// Immutable operational evidence for a Sales pick list.
+model SalesPickConfirmation {
+  id             String   @id @db.Uuid
+  workspaceId    String   @db.Uuid
+  projectId      String   @db.Uuid
+  orderId        String   @db.Uuid
+  requestId      String   @db.Uuid
+  requestHash    String
+  previewToken   String
+  progressToken  String
+  payload        Json
+  confirmedBy    String
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, requestId], map: "sales_pick_confirmation_request_key")
+  @@unique([workspaceId, projectId, orderId, progressToken], map: "sales_pick_confirmation_progress_key")
+}
+
 /// Retained output for the exact released Sales order revision.
 model SalesOrderConfirmation {
   id              String   @id @db.Uuid

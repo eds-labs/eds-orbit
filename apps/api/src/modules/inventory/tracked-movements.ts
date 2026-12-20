@@ -6,6 +6,7 @@ import {
   key,
   text,
 } from "../../../../../packages/module-contracts/src/domain-values.ts";
+import { stockTraceCode } from "../../../../../packages/schemas/src/inventory-manual-movements.ts";
 import { DomainError, hash } from "../../shared.ts";
 import { articleOperations } from "./article-policy.ts";
 import { assertProductOperation } from "./regulatory-operations.ts";
@@ -18,14 +19,9 @@ import {
   allocateTrackedStock,
   readTrackingPolicy,
   trackingMovementPrefix,
+  type TrackingPolicy,
 } from "./tracking-policy.ts";
 
-const code = z
-  .string()
-  .trim()
-  .min(1)
-  .max(160)
-  .regex(/^[^\0]+$/);
 const common = {
   externalKey: key,
   reason: text,
@@ -36,9 +32,9 @@ export const trackedMovementInput = z.discriminatedUnion("kind", [
   z.strictObject({
     ...common,
     kind: z.literal("receipt"),
-    lotCode: code.optional(),
+    lotCode: stockTraceCode.optional(),
     expiresOn: z.iso.date().optional(),
-    serial: code.optional(),
+    serial: stockTraceCode.optional(),
   }),
   z.strictObject({
     ...common,
@@ -70,15 +66,54 @@ function fail(code: string, status = 409): never {
   throw new DomainError(code, status);
 }
 
+export async function validateTrackedReceiptIdentity(
+  tx: DbTx,
+  scope: Scope,
+  articleId: string,
+  policy: TrackingPolicy,
+  input: Pick<
+    Extract<Input, { kind: "receipt" }>,
+    "lotCode" | "expiresOn" | "serial"
+  >,
+) {
+  if (
+    (policy.mode === "lot" && (!input.lotCode || input.serial)) ||
+    (policy.mode === "serial" && !input.serial) ||
+    (policy.expiryRequired && (!input.lotCode || !input.expiresOn)) ||
+    (input.expiresOn && !input.lotCode)
+  )
+    fail("TRACKING_RECEIPT_IDENTITY_REQUIRED", 422);
+  if (
+    input.serial &&
+    (await tx.inventoryStockTrace.findFirst({
+      where: { ...tenant(scope), serial: input.serial },
+      select: { id: true },
+    }))
+  )
+    fail("TRACKING_DUPLICATE_SERIAL");
+  if (!input.lotCode) return null;
+  const lot = await tx.inventoryStockLot.findFirst({
+    where: { ...tenant(scope), articleId, code: input.lotCode },
+    select: { id: true, expiresOn: true },
+  });
+  const previous = lot?.expiresOn?.toISOString().slice(0, 10) ?? null;
+  if (lot && previous !== (input.expiresOn ?? null))
+    fail("TRACKING_LOT_EXPIRY_CONFLICT");
+  return lot?.id ?? null;
+}
+
 export async function postTrackedMovement(
   tx: DbTx,
   scope: Scope,
   itemId: string,
   input: Input,
+  ledgerIdentity?: { externalKey: string; requestHash: string },
 ) {
   const identity = tenant(scope);
-  const externalKey = trackingMovementPrefix + hash(input.externalKey);
-  const requestHash = hash({ itemId, ...input });
+  const externalKey =
+    ledgerIdentity?.externalKey ??
+    trackingMovementPrefix + hash(input.externalKey);
+  const requestHash = ledgerIdentity?.requestHash ?? hash({ itemId, ...input });
   const old = await tx.financeStockMovement.findFirst({
     where: { ...identity, externalKey },
     select: { id: true, requestHash: true },
@@ -119,49 +154,26 @@ export async function postTrackedMovement(
   let lotId: string | null = null;
   let portions: { id: string; quantity: number }[];
   if (input.kind === "receipt") {
-    if (
-      (policy.mode === "lot" && (!input.lotCode || input.serial)) ||
-      (policy.mode === "serial" && !input.serial) ||
-      (policy.expiryRequired && (!input.lotCode || !input.expiresOn)) ||
-      (input.expiresOn && !input.lotCode)
-    )
-      fail("TRACKING_RECEIPT_IDENTITY_REQUIRED", 422);
-    if (
-      input.serial &&
-      (await tx.inventoryStockTrace.findFirst({
-        where: { ...identity, serial: input.serial },
-        select: { id: true },
-      }))
-    )
-      fail("TRACKING_DUPLICATE_SERIAL");
-    if (input.lotCode) {
-      const lot = await tx.inventoryStockLot.findFirst({
-        where: {
-          ...identity,
+    lotId = await validateTrackedReceiptIdentity(
+      tx,
+      scope,
+      position.articleId,
+      policy,
+      input,
+    );
+    if (!lotId && input.lotCode) {
+      const row = await tx.inventoryStockLot.create({
+        data: {
+          ...ids(scope),
           articleId: position.articleId,
           code: input.lotCode,
+          expiresOn: input.expiresOn
+            ? new Date(input.expiresOn + "T00:00:00.000Z")
+            : null,
         },
-        select: { id: true, expiresOn: true },
+        select: { id: true },
       });
-      if (lot) {
-        const previous = lot.expiresOn?.toISOString().slice(0, 10) ?? null;
-        if (previous !== (input.expiresOn ?? null))
-          fail("TRACKING_LOT_EXPIRY_CONFLICT");
-        lotId = lot.id;
-      } else {
-        const row = await tx.inventoryStockLot.create({
-          data: {
-            ...ids(scope),
-            articleId: position.articleId,
-            code: input.lotCode,
-            expiresOn: input.expiresOn
-              ? new Date(input.expiresOn + "T00:00:00.000Z")
-              : null,
-          },
-          select: { id: true },
-        });
-        lotId = row.id;
-      }
+      lotId = row.id;
     }
     portions = [{ id: ids(scope).id, quantity: input.quantity }];
   } else if (input.kind === "withdrawal") {
@@ -239,7 +251,9 @@ export async function postTrackedMovement(
   if (input.kind === "withdrawal")
     await assertProductOperation(tx, scope, {
       action: "dispatch",
-      items: [{ articleId: position.articleId, quantity: String(input.quantity) }],
+      items: [
+        { articleId: position.articleId, quantity: String(input.quantity) },
+      ],
       destinationCountry: null,
       reference: { kind: "tracked_withdrawal", id: movementId },
     });

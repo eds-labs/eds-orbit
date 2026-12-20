@@ -8906,6 +8906,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/inventory/stock-items/{id}/manual-movements/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/stock-items/:id/manual-movements/preview */
+        post: operations["POST__api_projects__projectId_inventory_stock_items__id_manual_movements_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/stock-items/{id}/manual-movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/stock-items/:id/manual-movements */
+        post: operations["POST__api_projects__projectId_inventory_stock_items__id_manual_movements"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/inventory/item-groups": {
         parameters: {
             query?: never;
@@ -14353,6 +14387,40 @@ export interface paths {
         put?: never;
         /** /api/projects/:projectId/finance/sales/backlog/allocation/book */
         post: operations["POST__api_projects__projectId_finance_sales_backlog_allocation_book"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/sales/orders/{id}/pick-list/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/sales/orders/:id/pick-list/preview */
+        post: operations["POST__api_projects__projectId_finance_sales_orders__id_pick_list_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/sales/orders/{id}/pick-list/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/sales/orders/:id/pick-list/confirm */
+        post: operations["POST__api_projects__projectId_finance_sales_orders__id_pick_list_confirm"];
         delete?: never;
         options?: never;
         head?: never;
@@ -111532,6 +111600,19 @@ export interface operations {
                             createdAt: string;
                             stockHoldId: string | null;
                             reversesMovementId: string | null;
+                            manualMovement?: {
+                                expectedQuantity: number;
+                                actualQuantity: number;
+                                discrepancy: number;
+                                traceIds: string[];
+                                /** Format: uuid */
+                                warehouseId: string;
+                                warehouseCode: string;
+                                /** Format: uuid */
+                                locationId: string;
+                                locationCode: string;
+                                zone: null | string;
+                            };
                         }[];
                         nextCursor: string | null;
                     };
@@ -111560,6 +111641,19 @@ export interface operations {
                             createdAt: string;
                             stockHoldId: string | null;
                             reversesMovementId: string | null;
+                            manualMovement?: {
+                                expectedQuantity: number;
+                                actualQuantity: number;
+                                discrepancy: number;
+                                traceIds: string[];
+                                /** Format: uuid */
+                                warehouseId: string;
+                                warehouseCode: string;
+                                /** Format: uuid */
+                                locationId: string;
+                                locationCode: string;
+                                zone: null | string;
+                            };
                         }[];
                         nextCursor: string | null;
                     };
@@ -111689,6 +111783,19 @@ export interface operations {
                             createdAt: string;
                             stockHoldId: string | null;
                             reversesMovementId: string | null;
+                            manualMovement?: {
+                                expectedQuantity: number;
+                                actualQuantity: number;
+                                discrepancy: number;
+                                traceIds: string[];
+                                /** Format: uuid */
+                                warehouseId: string;
+                                warehouseCode: string;
+                                /** Format: uuid */
+                                locationId: string;
+                                locationCode: string;
+                                zone: null | string;
+                            };
                         }[];
                         nextCursor: string | null;
                     };
@@ -111717,6 +111824,19 @@ export interface operations {
                             createdAt: string;
                             stockHoldId: string | null;
                             reversesMovementId: string | null;
+                            manualMovement?: {
+                                expectedQuantity: number;
+                                actualQuantity: number;
+                                discrepancy: number;
+                                traceIds: string[];
+                                /** Format: uuid */
+                                warehouseId: string;
+                                warehouseCode: string;
+                                /** Format: uuid */
+                                locationId: string;
+                                locationCode: string;
+                                zone: null | string;
+                            };
                         }[];
                         nextCursor: string | null;
                     };
@@ -112778,6 +112898,332 @@ export interface operations {
                         /** Format: uuid */
                         movementId: string;
                         traceIds: string[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_stock_items__id_manual_movements_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedQuantity: number;
+                    actualQuantity: number;
+                    reason: string;
+                    /** @enum {string} */
+                    kind: "receipt";
+                    lotCode?: string;
+                    /** Format: date */
+                    expiresOn?: string;
+                    serial?: string;
+                } | {
+                    expectedQuantity: number;
+                    actualQuantity: number;
+                    reason: string;
+                    /** @enum {string} */
+                    kind: "withdrawal";
+                    /** Format: uuid */
+                    traceId?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        expectedQuantity: number;
+                        actualQuantity: number;
+                        discrepancy: number;
+                        traceIds: string[];
+                        /** Format: uuid */
+                        warehouseId: string;
+                        warehouseCode: string;
+                        /** Format: uuid */
+                        locationId: string;
+                        locationCode: string;
+                        zone: null | string;
+                        /** Format: uuid */
+                        itemId: string;
+                        available: number;
+                        previewToken: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        expectedQuantity: number;
+                        actualQuantity: number;
+                        discrepancy: number;
+                        traceIds: string[];
+                        /** Format: uuid */
+                        warehouseId: string;
+                        warehouseCode: string;
+                        /** Format: uuid */
+                        locationId: string;
+                        locationCode: string;
+                        zone: null | string;
+                        /** Format: uuid */
+                        itemId: string;
+                        available: number;
+                        previewToken: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_stock_items__id_manual_movements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedQuantity: number;
+                    actualQuantity: number;
+                    reason: string;
+                    /** @enum {string} */
+                    kind: "receipt";
+                    lotCode?: string;
+                    /** Format: date */
+                    expiresOn?: string;
+                    serial?: string;
+                    externalKey: string;
+                    previewToken: string;
+                } | {
+                    expectedQuantity: number;
+                    actualQuantity: number;
+                    reason: string;
+                    /** @enum {string} */
+                    kind: "withdrawal";
+                    /** Format: uuid */
+                    traceId?: string;
+                    externalKey: string;
+                    previewToken: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        expectedQuantity: number;
+                        actualQuantity: number;
+                        discrepancy: number;
+                        traceIds: string[];
+                        /** Format: uuid */
+                        movementId: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        expectedQuantity: number;
+                        actualQuantity: number;
+                        discrepancy: number;
+                        traceIds: string[];
+                        /** Format: uuid */
+                        movementId: string;
                     };
                 };
             };
@@ -194369,6 +194815,413 @@ export interface operations {
                         }[];
                         /** Format: uuid */
                         externalKey: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_sales_orders__id_pick_list_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    lines?: {
+                        /** Format: uuid */
+                        lineId: string;
+                        quantity: number | string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        orderId: string;
+                        previewToken: string;
+                        lines: {
+                            /** Format: uuid */
+                            lineId: string;
+                            quantity: string;
+                        }[];
+                        groups: {
+                            /** Format: uuid */
+                            warehouseId: string;
+                            warehouseCode: string;
+                            warehouseName: string;
+                            /** Format: uuid */
+                            binId: string;
+                            binCode: string;
+                            positions: {
+                                /** Format: uuid */
+                                lineId: string;
+                                lineNo: number;
+                                /** Format: uuid */
+                                itemId: string;
+                                /** Format: uuid */
+                                articleId: string;
+                                sku: string;
+                                itemTitle: string;
+                                quantity: string;
+                                unitCode: string;
+                                traceId: string | null;
+                                lotNumber: null | string;
+                                serialNumber: null | string;
+                                expiryDate: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        orderId: string;
+                        previewToken: string;
+                        lines: {
+                            /** Format: uuid */
+                            lineId: string;
+                            quantity: string;
+                        }[];
+                        groups: {
+                            /** Format: uuid */
+                            warehouseId: string;
+                            warehouseCode: string;
+                            warehouseName: string;
+                            /** Format: uuid */
+                            binId: string;
+                            binCode: string;
+                            positions: {
+                                /** Format: uuid */
+                                lineId: string;
+                                lineNo: number;
+                                /** Format: uuid */
+                                itemId: string;
+                                /** Format: uuid */
+                                articleId: string;
+                                sku: string;
+                                itemTitle: string;
+                                quantity: string;
+                                unitCode: string;
+                                traceId: string | null;
+                                lotNumber: null | string;
+                                serialNumber: null | string;
+                                expiryDate: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_sales_orders__id_pick_list_confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    lines?: {
+                        /** Format: uuid */
+                        lineId: string;
+                        quantity: number | string;
+                    }[];
+                    /** Format: uuid */
+                    requestId: string;
+                    previewToken: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        plan: {
+                            /** Format: uuid */
+                            orderId: string;
+                            previewToken: string;
+                            lines: {
+                                /** Format: uuid */
+                                lineId: string;
+                                quantity: string;
+                            }[];
+                            groups: {
+                                /** Format: uuid */
+                                warehouseId: string;
+                                warehouseCode: string;
+                                warehouseName: string;
+                                /** Format: uuid */
+                                binId: string;
+                                binCode: string;
+                                positions: {
+                                    /** Format: uuid */
+                                    lineId: string;
+                                    lineNo: number;
+                                    /** Format: uuid */
+                                    itemId: string;
+                                    /** Format: uuid */
+                                    articleId: string;
+                                    sku: string;
+                                    itemTitle: string;
+                                    quantity: string;
+                                    unitCode: string;
+                                    traceId: string | null;
+                                    lotNumber: null | string;
+                                    serialNumber: null | string;
+                                    expiryDate: string | null;
+                                }[];
+                            }[];
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        plan: {
+                            /** Format: uuid */
+                            orderId: string;
+                            previewToken: string;
+                            lines: {
+                                /** Format: uuid */
+                                lineId: string;
+                                quantity: string;
+                            }[];
+                            groups: {
+                                /** Format: uuid */
+                                warehouseId: string;
+                                warehouseCode: string;
+                                warehouseName: string;
+                                /** Format: uuid */
+                                binId: string;
+                                binCode: string;
+                                positions: {
+                                    /** Format: uuid */
+                                    lineId: string;
+                                    lineNo: number;
+                                    /** Format: uuid */
+                                    itemId: string;
+                                    /** Format: uuid */
+                                    articleId: string;
+                                    sku: string;
+                                    itemTitle: string;
+                                    quantity: string;
+                                    unitCode: string;
+                                    traceId: string | null;
+                                    lotNumber: null | string;
+                                    serialNumber: null | string;
+                                    expiryDate: string | null;
+                                }[];
+                            }[];
+                        };
                     };
                 };
             };

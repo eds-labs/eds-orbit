@@ -1,0 +1,25 @@
+.printOnly {
+  display: none;
+}
+
+@media print {
+  :global(body):has(> .printOnly) > :not(.printOnly) {
+    display: none !important;
+  }
+
+  .printOnly {
+    display: block;
+    padding: 1rem;
+    color: #000;
+    background: #fff;
+  }
+
+  .printOnly h1 {
+    margin-bottom: 1rem;
+    font-size: 1.5rem;
+  }
+
+  .printOnly li {
+    break-inside: avoid;
+  }
+}

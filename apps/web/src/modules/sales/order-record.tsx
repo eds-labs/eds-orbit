@@ -949,7 +949,12 @@ function OrderLayout({
           case salesOrderStudioComponentIds.revisionHistory:
             return <OrderRevisionHistory orderId={record.id} />;
           case salesOrderStudioComponentIds.reservations:
-            return <OrderReservationPanel orderId={record.id} />;
+            return (
+              <OrderReservationPanel
+                orderId={record.id}
+                reference={orderRecordReference(record)}
+              />
+            );
           case salesOrderStudioComponentIds.fulfillmentReferences:
             return fulfillment;
           case salesOrderStudioComponentIds.serviceProofs:
@@ -1560,7 +1565,11 @@ function OrderLayout({
           <OrderRevisionHistory orderId={record.id} fallback />
         )}
       {hasReservations && !hasSalesOrderReservationPlacement(layout) && (
-        <OrderReservationPanel orderId={record.id} fallback />
+        <OrderReservationPanel
+          orderId={record.id}
+          reference={orderRecordReference(record)}
+          fallback
+        />
       )}
       {serviceProofContent && !hasSalesOrderServiceProofPlacement(layout) && (
         <details

@@ -103,6 +103,7 @@ describe("static module registry", () => {
     expect(registry.unexportedKinds).toContain("analytics_sites");
     expect(registry.tableOwner.get("CrmCompany")).toBe("crm");
     expect(registry.tableOwner.get("FinanceSaleOrder")).toBe("sales");
+    expect(registry.tableOwner.get("SalesPickConfirmation")).toBe("sales");
     expect(registry.tableOwner.get("FinanceStockItem")).toBe("inventory");
     expect(registry.tableOwner.get("PurchasingSupplier")).toBe("purchasing");
     expect(registry.tableOwner.get("FinanceShipment")).toBe("logistics");

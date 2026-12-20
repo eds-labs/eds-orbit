@@ -65,6 +65,10 @@ import {
 } from "../src/modules/sales/order-drafts.ts";
 import { salesOrderDraftSnapshot } from "../../../packages/schemas/src/sales-order-draft.ts";
 import * as sales from "../src/modules/sales/contract.ts";
+import {
+  confirmSalesPickList,
+  previewSalesPickList,
+} from "../src/modules/sales/pick-list.ts";
 import { productRecallTrace } from "../src/modules/sales/regulatory-recall-trace.ts";
 import * as shipping from "../src/modules/logistics/contract.ts";
 import { recordReturnDisposition } from "../src/modules/logistics/return-inspection.ts";
@@ -603,6 +607,23 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         expect(held).toEqual([expect.objectContaining({ traceId: sooner, quantity: 1 })]);
       });
       await book(purchase, 1);
+      const pick = await fixture.run((tx, scope) =>
+        previewSalesPickList(tx, scope, purchase.id, {
+          lines: [{ lineId, quantity: 1 }],
+        }),
+      );
+      expect(pick.groups.flatMap(({ positions }) => positions)).toEqual([
+        expect.objectContaining({
+          lineId,
+          itemId: part.itemId,
+          articleId: part.articleId,
+          traceId: sooner,
+          lotNumber: "SOONER",
+          expiryDate: "2099-01-01",
+          quantity: "1",
+          unitCode: "piece",
+        }),
+      ]);
       const dispatched = await fixture.run((tx, scope) =>
         sales.deliver(tx, scope, purchase.id, {
           externalKey: randomUUID(), deliveredOn: "2026-11-30",
@@ -670,13 +691,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
     });
 
     it("allows only one concurrent Sales order to reserve the last tracked serial", async () => {
+      const serial = randomUUID();
       const { purchases, traceId } = await fixture.run(async (tx, scope) => {
         const part = await component(tx, scope, 1, 0);
         const policy = await readTrackingPolicy(tx, scope, part.articleId);
         await changeTrackingPolicy(tx, scope, part.articleId, { ...policy, mode: "serial" });
         const { traceIds } = await postTrackedMovement(tx, scope, part.itemId, {
           externalKey: randomUUID(), reason: "Synthetic one-off unit",
-          kind: "receipt", serial: randomUUID(), quantity: 1,
+          kind: "receipt", serial, quantity: 1,
         });
         const source = { itemId: part.itemId };
         return {
@@ -689,9 +711,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(outcomes.find(({ status }) => status === "rejected")).toMatchObject({
         reason: { code: "STOCK_UNAVAILABLE" },
       });
-      await fixture.run(async (tx) => {
+      const winner = purchases[outcomes.findIndex(({ status }) => status === "fulfilled")]!;
+      await fixture.run(async (tx, scope) => {
         expect(await tx.inventoryStockTraceReservation.findMany({ where: { traceId } }))
           .toEqual([expect.objectContaining({ quantity: 1 })]);
+        const pick = await previewSalesPickList(tx, scope, winner.id, {});
+        expect(pick.groups.flatMap(({ positions }) => positions)).toEqual([
+          expect.objectContaining({ traceId, serialNumber: serial, lotNumber: null, quantity: "1" }),
+        ]);
       });
     });
 
@@ -1554,6 +1581,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           return { oldPart, newPart, purchase, recall };
         },
       );
+      const pick = await fixture.run((tx, scope) =>
+        previewSalesPickList(tx, scope, purchase.id, {}),
+      );
+      expect(pick.groups.flatMap(({ positions }) => positions)).toEqual([
+        expect.objectContaining({ itemId: oldPart.itemId, quantity: "2" }),
+      ]);
       let onHeld!: () => void;
       const held = new Promise<void>((resolve) => {
         onHeld = resolve;
@@ -1588,6 +1621,15 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           { status: "rejected", reason: { code: "PRODUCT_OPERATION_BLOCKED" } },
         ],
       );
+      await expect(
+        fixture.run((tx, scope) =>
+          confirmSalesPickList(tx, scope, purchase.id, {
+            requestId: randomUUID(),
+            previewToken: pick.previewToken,
+          }),
+        ),
+      ).rejects.toMatchObject({ code: "PICK_LIST_STALE" });
+
       await expect(
         fixture.run((tx, scope) =>
           sales.deliver(tx, scope, purchase.id, {

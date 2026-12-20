@@ -37,7 +37,7 @@ type TraceMovement = {
   inspectionDelta: number;
   reversesMovementId: string | null;
 };
-type TrackingPage = {
+export type TrackingPage = {
   policy: TrackingPolicy;
   items: StockTrace[];
   movements: TraceMovement[];
@@ -612,6 +612,7 @@ export function ArticleStockTracking({
   locale,
   write,
   positionName,
+  historyRevision,
   onChanged,
 }: {
   article: ArticleDetail;
@@ -619,6 +620,7 @@ export function ArticleStockTracking({
   locale: Locale;
   write: boolean;
   positionName: (position: StockPosition) => string;
+  historyRevision?: number;
   onChanged: () => void;
 }) {
   const L: Labels = (de, en) => (locale === "de" ? de : en);
@@ -632,6 +634,7 @@ export function ArticleStockTracking({
     queryParams.set("traceCursor", tracePages[tracePages.length - 1]!);
   const query = useInventoryQuery<TrackingPage>(
     open ? `${path}${queryParams.size ? `?${queryParams}` : ""}` : null,
+    historyRevision,
   );
   const data = query.data;
   const policy = data?.policy;

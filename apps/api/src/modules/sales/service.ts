@@ -1785,7 +1785,13 @@ export async function planReservedDeliveryPositions(
   orderId: string,
   i: Pick<DeliveryInput, "lines" | "destination">,
 ) {
-  const order = await orderView(tx, s, orderId);
+  return planReservedDeliveryOrder(await orderView(tx, s, orderId), i);
+}
+
+export function planReservedDeliveryOrder(
+  order: Awaited<ReturnType<typeof orderView>>,
+  i: Pick<DeliveryInput, "lines" | "destination">,
+) {
   requireWarehouseOrder(order);
   const destination = i.destination ?? order.destination;
   assertDocumentShippingDestination(

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { authDb, type DbTx } from "../../../packages/db/src/index.ts";
 import type { Scope } from "../../../packages/schemas/src/index.ts";
+import { manualMovementPreviewView } from "../../../packages/schemas/src/inventory-manual-movements.ts";
 import {
   salesOrderReservationReceiptView,
   salesOrderReservationRequestView,
@@ -455,7 +456,26 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
 
       await receipt(book(order.path, target(restored, 7)));
       const reviewed = await line(order.path);
+      const manualPath = `/stock-items/${position.id}/manual-movements`;
+      const inventory = { apiArea: "/inventory" } as const;
+      const withdrawal = {
+        kind: "withdrawal",
+        expectedQuantity: 2,
+        actualQuantity: 2,
+        reason: "Synthetic withdrawal after Sales delivery",
+      };
+      const manualPreview = await okay(
+        request("POST", manualPath + "/preview", withdrawal, inventory),
+      );
+      const { previewToken } = manualMovementPreviewView.parse(manualPreview.json());
       await okay(deliver(order.path, order.lineId, 3));
+      await denied(
+        request("POST", manualPath, {
+          ...withdrawal, previewToken, externalKey: randomUUID(),
+        }, inventory),
+        409,
+        "MANUAL_MOVEMENT_PREVIEW_STALE",
+      );
       await denied(
         book(order.path, target(reviewed, 0)),
         409,

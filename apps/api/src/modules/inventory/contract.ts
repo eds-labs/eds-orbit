@@ -68,6 +68,11 @@ export {
   postCustomerReturnStockDisposition,
 } from "./customer-returns.ts";
 export { salesStockIndicators } from "./sales-stock-indicators.ts";
+export {
+  assertSalesPickStockAccess,
+  readSalesPickStock,
+  salesPickStockProgress,
+} from "./sales-pick-stock.ts";
 
 export {
   saleArticleReferences,

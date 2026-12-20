@@ -3,6 +3,11 @@ import { isLocalTestDatabase } from "../../../scripts/test-database.ts";
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { authDb, scoped } from "../../../packages/db/src/index.ts";
+import type {
+  ManualMovementInput,
+  ManualMovementPreview,
+  ManualMovementResult,
+} from "../../../packages/schemas/src/inventory-manual-movements.ts";
 import { makeAuth } from "../src/auth.ts";
 import { buildServer } from "../src/server.ts";
 import {
@@ -180,6 +185,292 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
 
     afterAll(async () => {
       await app?.close();
+    });
+
+    it("confirms partial manual receipts and withdrawals once and keeps scoped discrepancy history", async () => {
+      remoteAddress = "198.18.35.118";
+      const warehouseId = randomUUID();
+      const locationId = randomUUID();
+      await result(
+        call("POST", "/warehouses", {
+          id: warehouseId,
+          code: "MANUAL-WH",
+          name: "Manual warehouse",
+        }),
+      );
+      await result(
+        call("POST", `/warehouses/${warehouseId}/locations`, {
+          id: locationId,
+          code: "MANUAL-BIN",
+          name: "Manual shelf",
+          zone: "receiving",
+        }),
+      );
+      const article = await create("MANUAL-4-6", { activate: true });
+      const positioned = await result<Article>(
+        call("POST", `/articles/${article.id}/positions`, { locationId }),
+      );
+      const itemId = positioned.positions[0]!.id;
+      const path = `/stock-items/${itemId}/manual-movements`;
+      const preview = (input: ManualMovementInput) =>
+        result<ManualMovementPreview>(call("POST", `${path}/preview`, input));
+      const receipt: ManualMovementInput = {
+        kind: "receipt",
+        expectedQuantity: 10,
+        actualQuantity: 4,
+        reason: "First partial receipt",
+      };
+      expect(
+        (await call("POST", `${path}/preview`, receipt, "viewer")).statusCode,
+      ).toBe(403);
+      expect(
+        (await call("POST", `${path}/preview`, receipt, "owner", disabled))
+          .statusCode,
+      ).toBe(404);
+      expect(
+        (await call("POST", `${path}/preview`, receipt, "owner", sibling))
+          .statusCode,
+      ).toBe(404);
+      expect(
+        (
+          await call("POST", `${path}/preview`, {
+            ...receipt,
+            purchaseOrderLineId: randomUUID(),
+          })
+        ).statusCode,
+      ).toBe(400);
+      const first = await preview(receipt);
+      expect(first).toMatchObject({
+        itemId,
+        warehouseId,
+        warehouseCode: "MANUAL-WH",
+        locationId,
+        locationCode: "MANUAL-BIN",
+        zone: "receiving",
+        available: 0,
+        discrepancy: -6,
+      });
+      const request = {
+        ...receipt,
+        externalKey: randomUUID(),
+        previewToken: first.previewToken,
+      };
+      expect((await call("POST", path, request, "viewer")).statusCode).toBe(
+        403,
+      );
+      const replies = await Promise.all([
+        call("POST", path, request),
+        call("POST", path, request),
+      ]);
+      const recorded = await result<ManualMovementResult>(
+        Promise.resolve(replies[0]!),
+      );
+      expect(await result(Promise.resolve(replies[1]!))).toEqual(recorded);
+      const mismatch = await call("POST", path, {
+        ...request,
+        expectedQuantity: 5,
+      });
+      expect(mismatch.statusCode).toBe(409);
+      expect(mismatch.json()).toMatchObject({
+        error: { code: "RETRY_CONFLICT" },
+      });
+
+      const confirm = async (input: ManualMovementInput) =>
+        result<ManualMovementResult>(
+          call("POST", path, {
+            ...input,
+            externalKey: randomUUID(),
+            previewToken: (await preview(input)).previewToken,
+          }),
+        );
+      await confirm({
+        ...receipt,
+        expectedQuantity: 6,
+        actualQuantity: 6,
+        reason: "Remaining receipt",
+      });
+
+      const withdrawal: ManualMovementInput = {
+        kind: "withdrawal",
+        expectedQuantity: 10,
+        actualQuantity: 4,
+        reason: "First partial withdrawal",
+      };
+      const incompatible = { ...withdrawal, actualQuantity: 7 };
+      const [early, other] = await Promise.all([
+        preview(withdrawal),
+        preview(incompatible),
+      ]);
+      await result(
+        call("POST", path, {
+          ...withdrawal,
+          externalKey: randomUUID(),
+          previewToken: early.previewToken,
+        }),
+      );
+      const stale = await call("POST", path, {
+        ...incompatible,
+        externalKey: randomUUID(),
+        previewToken: other.previewToken,
+      });
+      expect(stale.statusCode).toBe(409);
+      expect(stale.json()).toMatchObject({
+        error: { code: "MANUAL_MOVEMENT_PREVIEW_STALE" },
+      });
+
+      const hold = await result<{ hold: { id: string } }>(
+        call("POST", `/stock-items/${itemId}/holds`, {
+          kind: "reservation",
+          externalKey: randomUUID(),
+          quantity: 2,
+          reference: "Fixture hold",
+        }),
+      );
+      const remaining = {
+        ...withdrawal,
+        expectedQuantity: 6,
+        actualQuantity: 6,
+        reason: "Remaining withdrawal",
+      };
+      const reserved = await call("POST", `${path}/preview`, remaining);
+      expect(reserved.statusCode).toBe(409);
+      expect(reserved.json()).toMatchObject({
+        error: { code: "STOCK_UNAVAILABLE" },
+      });
+      await result(
+        call("POST", `/stock-items/${itemId}/holds/${hold.hold.id}/release`, {
+          externalKey: randomUUID(),
+        }),
+      );
+      await confirm(remaining);
+      const historyPath = `/stock-items/${itemId}/history`;
+      expect((await call("GET", historyPath, undefined, "viewer")).statusCode).toBe(403);
+      expect((await call("GET", historyPath, undefined, "owner", sibling)).statusCode).toBe(404);
+      const history = await result<{
+        items: { delta: number; manualMovement?: object }[];
+      }>(call("GET", historyPath));
+      expect(
+        history.items
+          .filter((row) => row.manualMovement)
+          .map(({ delta }) => delta),
+      ).toEqual([-6, -4, 6, 4]);
+      expect(history.items.at(-1)).toMatchObject({
+        id: recorded.movementId,
+        reason: receipt.reason,
+        manualMovement: {
+          expectedQuantity: 10,
+          actualQuantity: 4,
+          discrepancy: -6,
+          locationId,
+          locationCode: "MANUAL-BIN",
+          warehouseId,
+          zone: "receiving",
+        },
+      });
+      expect(
+        await result<{ positions: object[] }>(
+          call("GET", `/articles/${article.id}`),
+        ),
+      ).toMatchObject({
+        positions: [{ onHand: 0, reserved: 0, available: 0 }],
+      });
+      remoteAddress = undefined;
+    });
+
+    it("requires the eligible FEFO trace on the selected manual withdrawal and preserves native trace returns", async () => {
+      remoteAddress = "198.18.35.119";
+      const article = await create("MANUAL-FEFO", {
+        location: "Manual traced shelf",
+        activate: true,
+      });
+      const itemId = article.positions[0]!.id;
+      const tracking = `/articles/${article.id}/tracking`;
+      const path = `/stock-items/${itemId}/manual-movements`;
+      await result(
+        call("PATCH", tracking, {
+          mode: "lot",
+          rotation: "fefo",
+          expiryRequired: true,
+          version: article.version,
+        }),
+      );
+      const confirm = async (input: ManualMovementInput) => {
+        const { previewToken } = await result<ManualMovementPreview>(
+          call("POST", `${path}/preview`, input),
+        );
+        return result<ManualMovementResult>(
+          call("POST", path, {
+            ...input,
+            externalKey: randomUUID(),
+            previewToken,
+          }),
+        );
+      };
+      const receipt: ManualMovementInput = {
+        kind: "receipt",
+        expectedQuantity: 4,
+        actualQuantity: 4,
+        reason: "Lot receipt",
+        lotCode: "LATE",
+        expiresOn: "2099-12-01",
+      };
+      const late = await confirm(receipt);
+      const early = await confirm({
+        ...receipt,
+        lotCode: "EARLY",
+        expiresOn: "2099-01-01",
+      });
+      const withdrawal: ManualMovementInput = {
+        kind: "withdrawal",
+        expectedQuantity: 4,
+        actualQuantity: 2,
+        reason: "Manual FEFO issue",
+      };
+      const missing = await call("POST", `${path}/preview`, withdrawal);
+      expect(missing.statusCode).toBe(422);
+      expect(missing.json()).toMatchObject({
+        error: { code: "MANUAL_MOVEMENT_TRACE_REQUIRED" },
+      });
+      const nonFefo = await call("POST", `${path}/preview`, {
+        ...withdrawal,
+        traceId: late.traceIds[0],
+      });
+      expect(nonFefo.statusCode).toBe(409);
+      expect(nonFefo.json()).toMatchObject({
+        error: { code: "TRACKING_ROTATION_REQUIRED" },
+      });
+      const posted = await confirm({
+        ...withdrawal,
+        traceId: early.traceIds[0],
+      });
+      expect(posted.traceIds).toEqual(early.traceIds);
+      const returned = await result<{ movementId: string }>(
+        call("POST", `/stock-items/${itemId}/tracked-movements`, {
+          kind: "return",
+          quantity: 1,
+          reason: "Returned for inspection",
+          externalKey: randomUUID(),
+          traceId: early.traceIds[0],
+          originMovementId: posted.movementId,
+        }),
+      );
+      expect(
+        await result<{ movements: unknown[] }>(call("GET", tracking)),
+      ).toMatchObject({
+        movements: expect.arrayContaining([
+          expect.objectContaining({
+            movementId: posted.movementId,
+            delta: -2,
+            traceId: early.traceIds[0],
+          }),
+          expect.objectContaining({
+            movementId: returned.movementId,
+            inspectionDelta: 1,
+            reversesMovementId: posted.movementId,
+          }),
+        ]),
+      });
+      remoteAddress = undefined;
     });
 
     it("keeps expired lots physical while booking FEFO and signed lot movements", async () => {

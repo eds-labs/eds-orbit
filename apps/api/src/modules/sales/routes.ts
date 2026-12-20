@@ -263,6 +263,13 @@ import {
 } from "./order-reservations.ts";
 import { listSalesDeliveries } from "./delivery-list.ts";
 import {
+  salesPickListConfirmInput,
+  salesPickListConfirmView,
+  salesPickListPreviewInput,
+  salesPickListPreviewView,
+} from "../../../../../packages/schemas/src/sales-pick-list.ts";
+import { confirmSalesPickList, previewSalesPickList } from "./pick-list.ts";
+import {
   salesDeliveryListQuery,
   salesDeliveryListView,
 } from "../../../../../packages/schemas/src/sales-delivery-list.ts";
@@ -1318,6 +1325,29 @@ export const routes: RoutesContribution = ({ app, auth }) => {
         reply.header("Cache-Control", "private, no-store");
         return inFinance<unknown>(auth, req, FINANCE_WRITE, (tx, s) =>
           handle(tx, s, req.body),
+        );
+      },
+    );
+  }
+  const pickList = b + "/sales/orders/:id/pick-list";
+  for (const [action, input, output, handle] of [
+    ["preview", salesPickListPreviewInput, salesPickListPreviewView, previewSalesPickList],
+    ["confirm", salesPickListConfirmInput, salesPickListConfirmView, confirmSalesPickList],
+  ] as const) {
+    app.post(
+      `${pickList}/${action}`,
+      {
+        config: { openApiResponse: "declared" },
+        schema: {
+          body: salesContract(input, "input"),
+          response: { 200: salesContract(output, "output") },
+        },
+        validatorCompiler: () => (value) => ({ value }),
+      },
+      (req, reply) => {
+        reply.header("Cache-Control", "private, no-store");
+        return inFinance<unknown>(auth, req, FINANCE_WRITE, (tx, s, p) =>
+          handle(tx, s, id(p).toLowerCase(), req.body),
         );
       },
     );

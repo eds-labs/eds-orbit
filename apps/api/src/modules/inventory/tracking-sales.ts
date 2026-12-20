@@ -53,7 +53,7 @@ async function ownedStock(
   // earlier allocations. Expired allocations remain releasable.
   if (!delivery) slices.reverse();
   let remainder = quantity;
-  const applied: { id: string; quantity: number; owned: number }[] = [];
+  const applied: (Slice & { quantity: number; owned: number })[] = [];
   for (const slice of slices) {
     if (!remainder) break;
     if (
@@ -62,13 +62,26 @@ async function ownedStock(
     )
       continue;
     const owned = allocations.get(slice.id)!;
+    if (delivery && (owned > slice.reserved || owned > slice.onHand))
+      unavailable("STOCK_TRACE_DELIVERY_UNAVAILABLE");
     const used = Math.min(owned, remainder);
-    applied.push({ id: slice.id, quantity: used, owned });
+    applied.push({ ...slice, quantity: used, owned });
     remainder -= used;
   }
   if (remainder)
     unavailable(delivery ? "STOCK_TRACE_DELIVERY_UNAVAILABLE" : undefined);
   return applied;
+}
+
+/** Preview the same owned slices that a reserved Sales delivery consumes. */
+export function readTrackedSalesPick(
+  tx: DbTx,
+  scope: Scope,
+  stock: { itemId: string; ownerLineId: string },
+  policy: Policy,
+  quantity: number,
+) {
+  return ownedStock(tx, scope, stock, policy, quantity, true);
 }
 
 /** Record the exact trace deltas against the existing native Sales journal entry. */

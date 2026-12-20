@@ -10,9 +10,12 @@ import {
 } from "@/components/ui/primitives";
 import { ApiError, post, useMutation } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
+import type { ManualMovementDetails } from "../../../../../packages/schemas/src/inventory-manual-movements";
 import type { ArticleDetail, StockPosition } from "./api";
 import styles from "./article-details.module.css";
 import { useInventoryQuery } from "./use-inventory-query";
+import { locationZones } from "./warehouse-api";
+import { locationZoneName } from "./warehouse-editor";
 
 type Movement = {
   id: string;
@@ -26,6 +29,7 @@ type Movement = {
   reason: string;
   createdAt: string;
   reversesMovementId: string | null;
+  manualMovement?: ManualMovementDetails;
 };
 type MovementPage = { items: Movement[]; nextCursor: string | null };
 type Hold = {
@@ -98,6 +102,7 @@ function StockActivity({
   locale,
   write,
   positionName,
+  historyRevision,
   onChanged,
 }: {
   base: string;
@@ -106,6 +111,7 @@ function StockActivity({
   locale: Locale;
   write: boolean;
   positionName: (position: StockPosition) => string;
+  historyRevision?: number;
   onChanged: () => void;
 }) {
   const L = (de: string, en: string) => (locale === "de" ? de : en);
@@ -122,6 +128,7 @@ function StockActivity({
   if (pages.length) params.set("cursor", pages[pages.length - 1]!);
   const ledger = useInventoryQuery<MovementPage>(
     `${itemPath ?? articlePath}/history?${params}`,
+    historyRevision,
   );
   const holds = useInventoryQuery<{ items: Hold[] }>(
     itemPath ? `${itemPath}/holds` : null,
@@ -330,6 +337,10 @@ function StockActivity({
                 const label =
                   movementLabels[movement.kind]?.[locale === "de" ? 0 : 1] ??
                   movement.kind;
+                const manual = movement.manualMovement;
+                const zone = locationZones.find(
+                  (value) => value === manual?.zone,
+                );
                 const deltas = [
                   [L("Bestand", "On hand"), movement.delta],
                   [L("Prüfbestand", "Inspection"), movement.inspectionDelta],
@@ -360,8 +371,34 @@ function StockActivity({
                         .join(" · ") ||
                         L("Ohne Bestandsänderung", "No quantity change")}
                     </p>
-                    <p>{movement.reference ?? movement.reason}</p>
-                    {movement.reference &&
+                    {manual && (
+                      <>
+                        <p>
+                          {[
+                            manual.warehouseCode,
+                            zone ? locationZoneName(zone, L) : manual.zone,
+                            manual.locationCode,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
+                        <p>
+                          {L("Soll", "Expected")}{" "}
+                          {number.format(manual.expectedQuantity)}{" "}
+                          {article.unit}
+                          {" · "}
+                          {L("Ist", "Actual")}{" "}
+                          {number.format(manual.actualQuantity)} {article.unit}
+                          {" · "}
+                          {L("Abweichung", "Discrepancy")}{" "}
+                          {signed.format(manual.discrepancy)} {article.unit}
+                        </p>
+                        <p>{movement.reason}</p>
+                      </>
+                    )}
+                    {!manual && <p>{movement.reference ?? movement.reason}</p>}
+                    {!manual &&
+                      movement.reference &&
                       movement.reason !== movement.reference && (
                         <p>{movement.reason}</p>
                       )}
@@ -505,6 +542,7 @@ export function ArticleStockOperations({
   locale,
   write,
   positionName,
+  historyRevision,
   onChanged,
 }: {
   base: string;
@@ -512,6 +550,7 @@ export function ArticleStockOperations({
   locale: Locale;
   write: boolean;
   positionName: (position: StockPosition) => string;
+  historyRevision?: number;
   onChanged: () => void;
 }) {
   const selector = useId();
@@ -558,6 +597,7 @@ export function ArticleStockOperations({
             locale={locale}
             write={write}
             positionName={positionName}
+            historyRevision={historyRevision}
             onChanged={onChanged}
           />
         </>

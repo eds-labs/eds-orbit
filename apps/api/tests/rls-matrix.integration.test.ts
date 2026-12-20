@@ -102,6 +102,7 @@ const PROJECT_TABLES = [
   "InventoryStockTrace",
   "InventoryStockTraceMovement",
   "InventoryStockTraceReservation",
+  "SalesPickConfirmation",
   "InventoryArticleStockLocation",
   "InventorySetDefinition",
   "InventorySetVersion",
@@ -418,6 +419,7 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     InventoryStockTrace: [true, true, false, false],
     InventoryStockTraceMovement: [true, true, false, false],
     InventoryStockTraceReservation: [true, true, false, true],
+    SalesPickConfirmation: [true, true, false, false],
     InventorySetDefinition: [true, true, false, false],
     InventorySetVersion: [true, true, false, false],
     InventorySetComponent: [true, true, false, true],
@@ -1236,6 +1238,12 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       });
       const traceOrder = await tx.financeSaleOrder.create({
         data: { ...projectScope, id: randomUUID(), externalKey: "fixture:trace-order", offerId: traceOffer.id },
+      });
+      await tx.salesPickConfirmation.create({
+        data: {
+          ...projectScope, id: randomUUID(), orderId: traceOrder.id, requestId: randomUUID(),
+          requestHash: "fixture-request", previewToken: "fixture-preview", progressToken: "fixture-progress", payload: {}, confirmedBy: s.userId,
+        },
       });
       const traceLine = await tx.financeSaleLine.create({
         data: {
@@ -3024,14 +3032,14 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
     }
   });
 
-  it("keeps the auth role outside warehouse master data, article preferences and stock holds", async () => {
+  it("keeps the auth role outside warehouse, stock and pick data", async () => {
     const grants = await authDb.$queryRaw<{ tableName: string; access: boolean }[]>`
       SELECT relname AS "tableName",
         has_table_privilege(current_user, oid, 'SELECT,INSERT,UPDATE,DELETE') AS access
       FROM pg_class
       WHERE relnamespace = 'public'::regnamespace
         AND relname IN ('InventoryWarehouse', 'InventoryStockLocation', 'InventoryArticleStockLocation', 'InventoryStockHold',
-          'InventoryStockLot', 'InventoryStockTrace', 'InventoryStockTraceMovement', 'InventoryStockTraceReservation')
+          'InventoryStockLot', 'InventoryStockTrace', 'InventoryStockTraceMovement', 'InventoryStockTraceReservation', 'SalesPickConfirmation')
       ORDER BY relname
     `;
     expect(grants).toEqual([
@@ -3043,6 +3051,7 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       { tableName: "InventoryStockTraceMovement", access: false },
       { tableName: "InventoryStockTraceReservation", access: false },
       { tableName: "InventoryWarehouse", access: false },
+      { tableName: "SalesPickConfirmation", access: false },
     ]);
   });
 

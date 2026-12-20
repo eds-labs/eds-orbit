@@ -28,7 +28,8 @@ for (const port of [4320, 4321]) {
 }
 const children: ChildProcess[] = [];
 const pricingAcceptance = process.env.E2E_PR07_8 === "1";
-const warehouseAcceptance = process.env.E2E_AP04_STUDIO === "1";
+const pickAcceptance = process.env.E2E_AP04_04 === "1";
+const warehouseAcceptance = process.env.E2E_AP04_STUDIO === "1" || pickAcceptance;
 const studioMode =
   process.env.E2E_STUDIO ?? (pricingAcceptance ? "full" : warehouseAcceptance ? "tables" : undefined);
 const pricingStudio = pricingAcceptance && studioMode === "full";
@@ -102,6 +103,7 @@ const env = {
     : {}),
   ...(pricingAcceptance ? { E2E_ERP_FAVORITES: "1", E2E_STUDIO: studioMode } : {}),
   ...(warehouseAcceptance ? { E2E_STUDIO: studioMode } : {}),
+  ...(pickAcceptance ? { ORBIT_STUDIO_SALES_WORKSPACES: "true" } : {}),
   E2E_SUPPORT: "1",
   E2E_SOCIAL: "1",
   E2E_CMS: "1",
@@ -271,6 +273,8 @@ try {
   const spec = (name: string) => `apps/web/tests/${name}.spec.ts`;
   if (pricingAcceptance) {
     await run([spec("pr07-8-pricing-acceptance"), "--output=.runtime/pr07-8-playwright"]);
+  } else if (pickAcceptance) {
+    await run([spec("inventory-pick-list")]);
   } else if (warehouseAcceptance) {
     await run([
       spec("inventory-warehouses"),

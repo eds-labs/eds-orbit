@@ -324,6 +324,11 @@ try {
   // EOP #36: append-only snapshots/events; no deletion of pilot history.
   await migrator.query('GRANT SELECT,INSERT ON "FinanceIssuerRelease","FinanceStockMovement","FinanceDelivery","FinanceIssuedInvoice","FinanceSubscriptionPeriod","WorkEquipmentEvent","WorkInstructionRevision" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT ON "SalesOrderConfirmation","SalesOrderRevision","SalesDeliverySource" TO orbit_app');
+  await migrator.query(`DO $$ BEGIN
+    IF to_regclass('public."SalesPickConfirmation"') IS NOT NULL THEN
+      GRANT SELECT,INSERT ON "SalesPickConfirmation" TO orbit_app;
+    END IF;
+  END $$`);
   await migrator.query('GRANT SELECT,INSERT ON "SalesAdvanceRequest","FinanceAdvanceReceipt","FinanceAdvanceAction", "FinanceAdvanceApplication" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT ON "SalesProcessProfileRevision","SalesOrderProcessAssignment" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT ON "SalesDiscountApprovalRule" TO orbit_app');

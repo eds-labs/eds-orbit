@@ -83,6 +83,7 @@ export const salesModule: ServerModule = {
     "SalesInvoiceDraft",
     "SalesInvoiceSourceFinding",
     "SalesOrderConfirmation",
+    "SalesPickConfirmation",
     "SalesOrderRevision",
   ],
 };
