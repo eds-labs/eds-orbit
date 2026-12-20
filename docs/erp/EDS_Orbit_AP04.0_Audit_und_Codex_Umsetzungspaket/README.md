@@ -34,3 +34,4 @@
 - [AP04.08a · Article logistics and shipping classes](AP04.08a_IMPLEMENTATION.md)
 - [AP04.08b · Packaging master and material](AP04.08b_IMPLEMENTATION.md)
 - [AP04.08c · Shipping providers, accounts and methods](AP04.08c_IMPLEMENTATION.md)
+- [AP04.09 · Shipping rules and tariff decision](AP04.09_IMPLEMENTATION.md)

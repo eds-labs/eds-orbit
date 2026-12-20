@@ -7883,6 +7883,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "ad73a7d911adcf6db8c64f7f3ad283c66ebeadb4",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "A scoped country or zone can match the retained outbound destination. The winning snapshot records the applicable zone revision.",
+      "evidence": "AP04.09_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_09_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -7944,6 +7957,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "ad73a7d911adcf6db8c64f7f3ad283c66ebeadb4",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Exact gram bounds use measured parcel weight or the larger integer-rounded dimensional weight with an explicitly configured divisor.",
+      "evidence": "AP04.09_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_09_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -8005,6 +8031,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "ad73a7d911adcf6db8c64f7f3ad283c66ebeadb4",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Rules use net or gross from the one immutable Sales source, with an explicit currency. Unknown or mixed order sources have no fabricated value.",
+      "evidence": "AP04.09_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_09_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -8066,6 +8105,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "ad73a7d911adcf6db8c64f7f3ad283c66ebeadb4",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Free shipping uses one winning rule with an explicit net or gross threshold and currency. No second surcharge or FX conversion is applied.",
+      "evidence": "AP04.09_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_09_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -8127,6 +8179,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "ad73a7d911adcf6db8c64f7f3ad283c66ebeadb4",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Exact and prefix matching are country-specific and preserve leading zeros. Invalid or missing postal context cannot silently match a rule.",
+      "evidence": "AP04.09_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_09_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -8188,6 +8253,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "ad73a7d911adcf6db8c64f7f3ad283c66ebeadb4",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "A requested native customer group needs the scoped commercial identity and enabled CRM access. The accepted decision retains the group.",
+      "evidence": "AP04.09_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_09_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -8249,6 +8327,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "ad73a7d911adcf6db8c64f7f3ad283c66ebeadb4",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Standard classes are evaluated over all resolved articles; allow lists cover every assigned class while exclusions match any. The native special-carrier guard remains authoritative.",
+      "evidence": "AP04.09_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_09_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -8310,6 +8401,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "ad73a7d911adcf6db8c64f7f3ad283c66ebeadb4",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Rules compare measured parcel axes or cubic millimeters and can adopt their explicit dimensional divisor. Unknown physical measures are never treated as zero.",
+      "evidence": "AP04.09_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_09_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -8371,6 +8475,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "ad73a7d911adcf6db8c64f7f3ad283c66ebeadb4",
+      "state": "BLOCKED",
+      "layers": {
+        "database": "verified",
+        "backend": "partial",
+        "frontend": "verified",
+        "tests": "partial"
+      },
+      "finding": "Native country/recall/transport vetos and unknown controlled declaration state block eligibility. Positive special-carrier coverage requires the approved provider capability from VSD-005.",
+      "evidence": "AP04.09_IMPLEMENTATION.md",
+      "testExecution": "BLOCKED_APPROVED_SPECIAL_CARRIER_CAPABILITY"
     }
   },
   {
@@ -8493,6 +8610,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "ad73a7d911adcf6db8c64f7f3ad283c66ebeadb4",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Quantity thresholds use exact committed physical base units including frozen set components. Mixed units do not receive a synthetic total.",
+      "evidence": "AP04.09_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_09_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -8554,6 +8684,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "ad73a7d911adcf6db8c64f7f3ad283c66ebeadb4",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Eligible priced methods can be recommended only when a unique cheapest quote exists in a comparable currency. Conflicts and missing context are shown independently of price.",
+      "evidence": "AP04.09_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_09_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -8615,6 +8758,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "ad73a7d911adcf6db8c64f7f3ad283c66ebeadb4",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Rule revisions use half-open UTC validity and explicit priorities. Equal-priority matches block. Accepted pricing, safety and revision evidence are immutable.",
+      "evidence": "AP04.09_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_09_IMPLEMENTED_SCOPE"
     }
   }
 ]

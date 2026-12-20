@@ -148,6 +148,14 @@ hosts are explicitly configured. Real carrier enablement, Sales tax
 application and opted-in shipping mail have separate prerequisites.
 [AP04.08c acceptance and release status](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08c_IMPLEMENTATION.md)
 
+## ERP AP04.09 shipping rules and tariff decision (local)
+
+Logistics owns scoped zones and append-only rule revisions. A preview
+uses the actual parcel and exact committed Sales source. It evaluates
+native safety before pricing and retains the accepted decision on the
+managed shipment. Sales order pricing stays with its native owner.
+[AP04.09 acceptance and release status](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.09_IMPLEMENTATION.md)
+
 ## Unified Studio article navigation (local)
 
 The full article uses one Studio rail for Inventory, Purchasing and Sales.

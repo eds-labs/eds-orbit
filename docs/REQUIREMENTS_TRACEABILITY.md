@@ -380,6 +380,17 @@ migration, RLS, owner integrations, and local Studio/browser evidence.
 
 [AP04.08c implementation and verification](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08c_IMPLEMENTATION.md)
 
+## ERP AP04.09 shipping rules and tariff decision
+
+- VSR-001–008 and VSR-011 use native destination, measured parcel,
+  authorized customer group and frozen physical and financial context.
+- VSR-012–013 cover eligibility, clear rate ranking, priority conflicts
+  and immutable evidence.
+- VSR-009 applies the native safety veto. Positive special carrier
+  eligibility still requires the approved VSD-005 capability.
+
+[AP04.09 implementation and verification](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.09_IMPLEMENTATION.md)
+
 ## Inventory article workspace (local, 2026-12-01)
 
 | Requirement | Implementation / verification |

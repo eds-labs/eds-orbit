@@ -9897,182 +9897,200 @@
     {
       "requirementId": "VSR-001",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.09_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsr-001"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.09 local acceptance — A scoped country or zone can match the retained outbound destination. The winning snapshot records the applicable zone revision.",
         "Observed — Destination country is validated in shippingAddress, yet no country or zone rate is applied.",
         "Gap or follow-up — Provide country/zone membership and scoped rate evaluator with overlaps, precedence and currency tests.",
         "Audit dependencies — VSA-005, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T19:04:19Z"
     },
     {
       "requirementId": "VSR-002",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.09_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsr-002"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.09 local acceptance — Exact gram bounds use measured parcel weight or the larger integer-rounded dimensional weight with an explicitly configured divisor.",
         "Observed — parcelInput bounds weight for validation only. No configured weight brackets or surcharge logic.",
         "Gap or follow-up — Define chargeable weight and units, dimensional weight policy and boundary inclusivity, then evaluate rules.",
         "Audit dependencies — LOG-002, VSA-005, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T19:04:19Z"
     },
     {
       "requirementId": "VSR-003",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.09_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsr-003"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.09 local acceptance — Rules use net or gross from the one immutable Sales source, with an explicit currency. Unknown or mixed order sources have no fabricated value.",
         "Observed — Sales unit net and quantity persist, but Logistics insertion checks delivered quantities and does not evaluate order value or rate.",
         "Gap or follow-up — Define net/gross and currency basis for order-value rate thresholds with historical applied decision.",
         "Audit dependencies — VSA-005, module:logistics, module:sales"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T19:04:19Z"
     },
     {
       "requirementId": "VSR-004",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.09_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsr-004"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.09 local acceptance — Free shipping uses one winning rule with an explicit net or gross threshold and currency. No second surcharge or FX conversion is applied.",
         "Observed — Actual provider cost may be any valid nonnegative amount, without order-based free-shipping eligibility.",
         "Gap or follow-up — Implement explicit price threshold and precedence against surcharges, per-channel currency/discount behavior.",
         "Audit dependencies — VSR-003, VSR-013, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T19:04:19Z"
     },
     {
       "requirementId": "VSR-005",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.09_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsr-005"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.09 local acceptance — Exact and prefix matching are country-specific and preserve leading zeros. Invalid or missing postal context cannot silently match a rule.",
         "Observed — shippingAddress accepts postal code text, with no prefix/zone predicate or delivery eligibility evaluation.",
         "Gap or follow-up — Implement locale-aware normalization, matching and precedence including ambiguous/missing postal codes.",
         "Audit dependencies — VSR-001, VSR-013, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T19:04:19Z"
     },
     {
       "requirementId": "VSR-006",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.09_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsr-006"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.09 local acceptance — A requested native customer group needs the scoped commercial identity and enabled CRM access. The accepted decision retains the group.",
         "Observed — Shipment derives company ID from Sales fulfillment. No CRM group predicate is evaluated during shipping rule selection.",
         "Gap or follow-up — Add authorized historical or requested group input from CRM and define behavior with no group or license.",
         "Audit dependencies — VSR-013, module:logistics, module:crm"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T19:04:19Z"
     },
     {
       "requirementId": "VSR-007",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.09_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsr-007"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.09 local acceptance — Standard classes are evaluated over all resolved articles; allow lists cover every assigned class while exclusions match any. The native special-carrier guard remains authoritative.",
         "Observed — Chosen parcel service is independent of item shipping class, which Inventory has not modeled.",
         "Gap or follow-up — Define class combination per parcel and shipping-method eligibility/cost based on that classification.",
         "Audit dependencies — LOG-008, VSR-012, module:inventory, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T19:04:19Z"
     },
     {
       "requirementId": "VSR-008",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.09_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsr-008"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.09 local acceptance — Rules compare measured parcel axes or cubic millimeters and can adopt their explicit dimensional divisor. Unknown physical measures are never treated as zero.",
         "Observed — ParcelInput records and limits size but no dimensional-rate or eligibility algorithm exists.",
         "Gap or follow-up — Align dimensional weight, volume and oversize inputs across article/pack/actual parcel with per-service rules.",
         "Audit dependencies — LOG-006, LOG-007, VSR-002, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T19:04:19Z"
     },
     {
       "requirementId": "VSR-009",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "partial",
+        "frontend": "verified",
+        "tests": "partial"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.09_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsr-009"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.09 local acceptance — Native country/recall/transport vetos and unknown controlled declaration state block eligibility. Positive special-carrier coverage requires the approved provider capability from VSD-005.",
         "Observed — Article/parcel have no controlled dangerous goods input. Existing carrier booking makes no hazard-class decision.",
         "Gap or follow-up — Require an auditable controlled declaration and eligibility rules for destinations, account and service choices.",
         "Audit dependencies — LOG-012, LOG-013, VSR-012, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T19:04:19Z"
     },
     {
       "requirementId": "VSR-010",
@@ -10097,62 +10115,68 @@
     {
       "requirementId": "VSR-011",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.09_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsr-011"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.09 local acceptance — Quantity thresholds use exact committed physical base units including frozen set components. Mixed units do not receive a synthetic total.",
         "Observed — Shipment quantities are checked against Sales delivery, not used as a rule input for price or eligibility.",
         "Gap or follow-up — Define group/line quantities eligible for shipping decision and unit conversion semantics.",
         "Audit dependencies — VSR-013, LOG-009, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T19:04:19Z"
     },
     {
       "requirementId": "VSR-012",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.09_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsr-012"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.09 local acceptance — Eligible priced methods can be recommended only when a unique cheapest quote exists in a comparable currency. Conflicts and missing context are shown independently of price.",
         "Observed — Shipping form currently chooses provider/service manually; insertShipment validates capacity but does not calculate eligible methods.",
         "Gap or follow-up — Evaluate exclusion/eligibility then deterministic ranking with a user-safe no-valid-method state and reasons.",
         "Audit dependencies — VSR-001, VSR-007, VSR-009, VSR-013, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T19:04:19Z"
     },
     {
       "requirementId": "VSR-013",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.09_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsr-013"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.09 local acceptance — Rule revisions use half-open UTC validity and explicit priorities. Equal-priority matches block. Accepted pricing, safety and revision evidence are immutable.",
         "Observed — No configured predicate records or rule-resolution trace exist; historical price in FinanceShipment reflects provider result only.",
         "Gap or follow-up — Define effective dates, deterministic precedence, conflict detection and snapshot release decisions for later audit.",
         "Audit dependencies — VSA-005, VSR-012, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T19:04:19Z"
     },
     {
       "requirementId": "VER-001",

@@ -300,3 +300,23 @@ Implementation `316ff362c94f6de83265ce217522ad643f1e2f03`. PASS applies to the l
 | VSA-011 | BLOCKED | verified / partial / verified / partial | Method intent is retained. Automated mail needs an approved native recipient opt-in, a shipment template and a sending policy for the real handoff event. |
 | VSA-012 | PR_READY | verified / verified / verified / verified | Approved manual methods can stage and securely download project-scoped PDF labels. Printing formats remain deferred. |
 | VSA-016 | PR_READY | verified / verified / verified / verified | A compatible method default ranks first in the existing fit and stock checks. The user can choose another eligible package and retain actual parcel measurements. |
+
+## AP04.09 implementation
+
+Implementation `ad73a7d911adcf6db8c64f7f3ad283c66ebeadb4`. PASS applies to the local standard warehouse slice.
+[Acceptance evidence and owner boundaries](AP04.09_IMPLEMENTATION.md)
+
+| ID | AP04.09 state | DB / API / UI / tests | Result |
+| --- | --- | --- | --- |
+| VSR-001 | PR_READY | verified / verified / verified / verified | A scoped country or zone can match the retained outbound destination. The winning snapshot records the applicable zone revision. |
+| VSR-002 | PR_READY | verified / verified / verified / verified | Exact gram bounds use measured parcel weight or the larger integer-rounded dimensional weight with an explicitly configured divisor. |
+| VSR-003 | PR_READY | verified / verified / verified / verified | Rules use net or gross from the one immutable Sales source, with an explicit currency. Unknown or mixed order sources have no fabricated value. |
+| VSR-004 | PR_READY | verified / verified / verified / verified | Free shipping uses one winning rule with an explicit net or gross threshold and currency. No second surcharge or FX conversion is applied. |
+| VSR-005 | PR_READY | verified / verified / verified / verified | Exact and prefix matching are country-specific and preserve leading zeros. Invalid or missing postal context cannot silently match a rule. |
+| VSR-006 | PR_READY | verified / verified / verified / verified | A requested native customer group needs the scoped commercial identity and enabled CRM access. The accepted decision retains the group. |
+| VSR-007 | PR_READY | verified / verified / verified / verified | Standard classes are evaluated over all resolved articles; allow lists cover every assigned class while exclusions match any. The native special-carrier guard remains authoritative. |
+| VSR-008 | PR_READY | verified / verified / verified / verified | Rules compare measured parcel axes or cubic millimeters and can adopt their explicit dimensional divisor. Unknown physical measures are never treated as zero. |
+| VSR-009 | BLOCKED | verified / partial / verified / partial | Native country/recall/transport vetos and unknown controlled declaration state block eligibility. Positive special-carrier coverage requires the approved provider capability from VSD-005. |
+| VSR-011 | PR_READY | verified / verified / verified / verified | Quantity thresholds use exact committed physical base units including frozen set components. Mixed units do not receive a synthetic total. |
+| VSR-012 | PR_READY | verified / verified / verified / verified | Eligible priced methods can be recommended only when a unique cheapest quote exists in a comparable currency. Conflicts and missing context are shown independently of price. |
+| VSR-013 | PR_READY | verified / verified / verified / verified | Rule revisions use half-open UTC validity and explicit priorities. Equal-priority matches block. Accepted pricing, safety and revision evidence are immutable. |

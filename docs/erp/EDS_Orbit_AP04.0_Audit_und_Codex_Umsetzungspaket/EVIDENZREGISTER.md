@@ -127,3 +127,9 @@ The baseline is the local AP04.08a stack. The tests used synthetic data.
 The [AP04.08c acceptance record](AP04.08c_IMPLEMENTATION.md) links the tested owner commands,
 migration and Standardlager workflows for the 22 assigned requirements.
 The baseline is the local AP04.08b stack. The tests used synthetic data.
+
+## AP04.09 local evidence
+
+The [AP04.09 acceptance record](AP04.09_IMPLEMENTATION.md) links the tested owner commands,
+migration and Standardlager workflows for the 12 assigned requirements.
+The baseline is the local AP04.08c stack. The tests used synthetic data.
