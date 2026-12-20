@@ -6011,6 +6011,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Project-scoped named methods are versioned and archiveable. Existing shipment service values are retained.",
+      "evidence": "AP04.08c_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -6072,6 +6085,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "PASS_EXISTING_SLICE",
       "testDetail": "apps/api/tests/customer-shipping.integration.test.ts#L224"
+    },
+    "implementation": {
+      "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "The selected provider/account/product and populated parcel sender are retained in a scoped shipment snapshot.",
+      "evidence": "AP04.08c_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -6133,6 +6159,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Standard, express and freight support manual handoff. Confirmed Sales pickup has no carrier or tracking and records collection.",
+      "evidence": "AP04.08c_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -6194,6 +6233,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "PASS_EXISTING_SLICE",
       "testDetail": "apps/api/tests/customer-shipping.integration.test.ts#L132"
+    },
+    "implementation": {
+      "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Product service codes are validated against the distinct selected account and filtered in the method picker.",
+      "evidence": "AP04.08c_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -6255,6 +6307,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "An exact configured base amount and currency are captured separately from the native actual carrier fee. Tariff evaluation belongs to AP04.09.",
+      "evidence": "AP04.08c_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -6377,6 +6442,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+      "state": "BLOCKED",
+      "layers": {
+        "database": "verified",
+        "backend": "partial",
+        "frontend": "verified",
+        "tests": "partial"
+      },
+      "finding": "An active native tax class reference is validated and snapshotted. Applying a shipping charge and its tax rate requires the Sales pricing/issue contract.",
+      "evidence": "AP04.08c_IMPLEMENTATION.md",
+      "testExecution": "BLOCKED_SALES_PRICING_TAX_APPLICATION"
     }
   },
   {
@@ -6438,6 +6516,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Expected transit days are a retained method estimate. Dispatch and delivery keep their separately observed dates.",
+      "evidence": "AP04.08c_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -6499,6 +6590,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Documented insurance is compatible only with an account declaring insurance and is snapshotted. Actual live policy purchase remains blocked with VSD-005.",
+      "evidence": "AP04.08c_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -6560,6 +6664,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Manual handoff requires tracking when configured. Pickup rejects carrier tracking data.",
+      "evidence": "AP04.08c_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -6621,6 +6738,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+      "state": "BLOCKED",
+      "layers": {
+        "database": "verified",
+        "backend": "partial",
+        "frontend": "verified",
+        "tests": "partial"
+      },
+      "finding": "Method intent is retained. Automated mail needs an approved native recipient opt-in, a shipment template and a sending policy for the real handoff event.",
+      "evidence": "AP04.08c_IMPLEMENTATION.md",
+      "testExecution": "BLOCKED_MAIL_CONSENT_TEMPLATE"
     }
   },
   {
@@ -6682,6 +6812,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Approved manual methods can stage and securely download project-scoped PDF labels. Printing formats remain deferred.",
+      "evidence": "AP04.08c_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -6926,6 +7069,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "A compatible method default ranks first in the existing fit and stock checks. The user can choose another eligible package and retain actual parcel measurements.",
+      "evidence": "AP04.08c_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -6987,6 +7143,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "A stable project-scoped carrier code preserves the recorded display identity when the catalogue changes.",
+      "evidence": "AP04.08c_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -7048,6 +7217,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Tenant-owned image files are served through authorized Logistics routes and fall back to the carrier name.",
+      "evidence": "AP04.08c_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -7109,6 +7291,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Customer numbers and contract references belong to distinct versioned account records and are withheld from shipment operators.",
+      "evidence": "AP04.08c_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -7170,6 +7365,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Approved commercial references stay in account settings. The shipment records only the applicable configured method and rate facts.",
+      "evidence": "AP04.08c_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -7231,6 +7439,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+      "state": "BLOCKED",
+      "layers": {
+        "database": "verified",
+        "backend": "partial",
+        "frontend": "verified",
+        "tests": "partial"
+      },
+      "finding": "The scoped Connection reference and environment checks are implemented. An approved real carrier and verified provider idempotency are still required.",
+      "evidence": "AP04.08c_IMPLEMENTATION.md",
+      "testExecution": "BLOCKED_LIVE_PROVIDER_APPROVAL"
     }
   },
   {
@@ -7292,6 +7513,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Manual, test and live account settings are explicit. Synthetic adapter traffic is test-only. Live execution remains blocked through VSD-005.",
+      "evidence": "AP04.08c_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -7353,6 +7587,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "An exact configured HTTPS tracking host and a single escaped number placeholder are required. No account data is interpolated.",
+      "evidence": "AP04.08c_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -7414,6 +7661,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Methods bind to the selected account's allowed product codes and declared capabilities.",
+      "evidence": "AP04.08c_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -7475,6 +7735,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Each selected method snapshots its own approved account ID and version. Two same-carrier accounts resolve independently.",
+      "evidence": "AP04.08c_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -7536,6 +7809,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Versioned sender profiles are selectable by method and captured in the actual native parcel.",
+      "evidence": "AP04.08c_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
     }
   },
   {

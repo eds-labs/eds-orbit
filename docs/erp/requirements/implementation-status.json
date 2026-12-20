@@ -9333,302 +9333,332 @@
     {
       "requirementId": "VSD-001",
       "status": {
-        "database": "missing",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08c_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsd-001"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.08c local acceptance — A stable project-scoped carrier code preserves the recorded display identity when the catalogue changes.",
         "Observed — FinanceShipment carrier is a code, while availableCarriers and the picker label expose a fixed synthetic name.",
         "Gap or follow-up — Add a scoped provider registry and selectable display name lifecycle, preserving carrier code in booked records.",
         "Audit dependencies — VSA-002, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T18:28:09Z"
     },
     {
       "requirementId": "VSD-002",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08c_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsd-002"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.08c local acceptance — Tenant-owned image files are served through authorized Logistics routes and fall back to the carrier name.",
         "Observed — No logo relation on shipment/provider metadata or media selector in Logistics. Generic platform files do not attach branding to carriers.",
         "Gap or follow-up — If required, add authorized carrier-to-file relation with controlled public scope and fallback.",
         "Audit dependencies — VSD-001, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T18:28:09Z"
     },
     {
       "requirementId": "VSD-003",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08c_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsd-003"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.08c local acceptance — Customer numbers and contract references belong to distinct versioned account records and are withheld from shipment operators.",
         "Observed — Provider reference is generated per shipment; no customer/account number is stored or accepted by the booking contract.",
         "Gap or follow-up — Add distinct scoped provider-account number and protected integration binding, separate from runtime reference IDs.",
         "Audit dependencies — VSD-009, VSD-005, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T18:28:09Z"
     },
     {
       "requirementId": "VSD-004",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08c_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsd-004"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.08c local acceptance — Approved commercial references stay in account settings. The shipment records only the applicable configured method and rate facts.",
         "Observed — Contracts module covers general business contracts but Logistics carrier/booking records have no contract link, rate version or effective period.",
         "Gap or follow-up — Reference approved Logistics account/contract data and decide what pricing terms need historical snapshots without copying confidential records.",
         "Audit dependencies — VSD-009, VSA-005, module:logistics, module:contracts"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T18:28:09Z"
     },
     {
       "requirementId": "VSD-005",
       "status": {
-        "database": "missing",
+        "database": "verified",
         "backend": "partial",
-        "frontend": "partial",
+        "frontend": "verified",
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08c_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsd-005"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.08c local acceptance — The scoped Connection reference and environment checks are implemented. An approved real carrier and verified provider idempotency are still required.",
         "Observed — Synthetic carrier implements API-shaped book/lookup/track with executed replay/recovery evidence. Shared Connections can decrypt a credential, but Logistics has no real credential/provider binding or admin setup UI.",
         "Gap or follow-up — Register approved live provider and encrypted scoped connection, contract and environment validation, audit and test-mode barrier. Verify provider-specific idempotency before enabling.",
         "Audit dependencies — VSD-006, VSD-009, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T18:28:09Z"
     },
     {
       "requirementId": "VSD-006",
       "status": {
-        "database": "missing",
-        "backend": "partial",
-        "frontend": "missing",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08c_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsd-006"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.08c local acceptance — Manual, test and live account settings are explicit. Synthetic adapter traffic is test-only. Live execution remains blocked through VSD-005.",
         "Observed — Fixture registration is gated by global EXECUTION_MODE=test. There is no per-account production adapter or persisted environment and UI choice.",
         "Gap or follow-up — Model environment and credentials per account and enforce distinct external endpoints and test validation on the production route before feature enablement.",
         "Audit dependencies — VSD-005, VSD-009, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T18:28:09Z"
     },
     {
       "requirementId": "VSD-007",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08c_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsd-007"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.08c local acceptance — An exact configured HTTPS tracking host and a single escaped number placeholder are required. No account data is interpolated.",
         "Observed — Tracking number and event state are present; provider URLs or validated URL templates are absent from Logistics catalog, routes and display.",
         "Gap or follow-up — Add validated provider tracking URL template/formatter without emitting arbitrary redirects or exposing extra identifiers.",
         "Audit dependencies — VSD-001, VSA-010, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T18:28:09Z"
     },
     {
       "requirementId": "VSD-008",
       "status": {
-        "database": "missing",
-        "backend": "partial",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08c_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsd-008"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.08c local acceptance — Methods bind to the selected account's allowed product codes and declared capabilities.",
         "Observed — The adapter accepts free-text service and UI text input. It has no provider products listing, availability or compatibility validator.",
         "Gap or follow-up — Model supported service codes per adapter/account and filter picker choices with validity constraints.",
         "Audit dependencies — VSA-004, VSD-005, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T18:28:09Z"
     },
     {
       "requirementId": "VSD-009",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08c_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsd-009"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.08c local acceptance — Each selected method snapshots its own approved account ID and version. Two same-carrier accounts resolve independently.",
         "Observed — Fixture lookup has one in-memory adapter; FinanceShipment has no carrier account ID or selection policy.",
         "Gap or follow-up — Add distinct tenant-owned accounts and bind address/service/credential/contract usage to an authorized account per shipment.",
         "Audit dependencies — VSD-003, VSD-005, VSD-010, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T18:28:09Z"
     },
     {
       "requirementId": "VSD-010",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08c_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsd-010"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.08c local acceptance — Versioned sender profiles are selectable by method and captured in the actual native parcel.",
         "Observed — FinanceShipment.parcel.sender, parcelInput and ShippingView capture per-shipment sender snapshots manually. There is no reusable sender profile or account default.",
         "Gap or follow-up — Add validated sender profile and version selection by account/site while retaining actual historical parcel sender.",
         "Audit dependencies — VSD-009, LAG-003, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T18:28:09Z"
     },
     {
       "requirementId": "VSA-001",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08c_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsa-001"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.08c local acceptance — Project-scoped named methods are versioned and archiveable. Existing shipment service values are retained.",
         "Observed — Existing Logistics service is a free-text code and UI label identifies its input. There is no persisted independently named shipping method.",
         "Gap or follow-up — Create scoped shipping method ID/name and authoring flow, preserving past raw service references.",
         "Audit dependencies — VSA-002, VSA-004, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T18:28:09Z"
     },
     {
       "requirementId": "VSA-002",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08c_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsa-002"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.08c local acceptance — The selected provider/account/product and populated parcel sender are retained in a scoped shipment snapshot.",
         "Observed — FinanceShipment persists carrier and service together, and UI selects carrier on parcel. Executed tests use both in fixture booking but no master-to-provider relation.",
         "Gap or follow-up — Attach reusable ShippingMethod to valid carrier/account and snapshot the chosen method on each parcel.",
         "Audit dependencies — VSD-009, VSA-001, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T18:28:09Z"
     },
     {
       "requirementId": "VSA-003",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08c_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsa-003"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.08c local acceptance — Standard, express and freight support manual handoff. Confirmed Sales pickup has no carrier or tracking and records collection.",
         "Observed — Any service key is accepted. There is no standard/express/freight/pickup policy enum or pickup path that avoids carrier booking.",
         "Gap or follow-up — Define method types and capability-specific execution including no-carrier pickup semantics.",
         "Audit dependencies — VSA-001, VSA-004, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T18:28:09Z"
     },
     {
       "requirementId": "VSA-004",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08c_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsa-004"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.08c local acceptance — Product service codes are validated against the distinct selected account and filtered in the method picker.",
         "Observed — Shipment.service stores a free-text carrier service code passed to the test adapter; UI enters it manually. Executed book cases show the operable transaction representation.",
         "Gap or follow-up — Add validated reusable provider product mapping and allowed method options with provider-specific code validation.",
         "Audit dependencies — VSD-008, VSA-002, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T18:28:09Z"
     },
     {
       "requirementId": "VSA-005",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08c_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsa-005"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.08c local acceptance — An exact configured base amount and currency are captured separately from the native actual carrier fee. Tariff evaluation belongs to AP04.09.",
         "Observed — Booking returns actual costMinor after selection. No shipping method rate or pre-booking estimate is stored, evaluated or displayed.",
         "Gap or follow-up — Define rate quotation/basis and currency separately from actual booked fees, via scoped Logistics rules.",
         "Audit dependencies — VSA-006, VSR-001, module:logistics, module:sales"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T18:28:09Z"
     },
     {
       "requirementId": "VSA-006",
@@ -9653,122 +9683,134 @@
     {
       "requirementId": "VSA-007",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "partial",
+        "frontend": "verified",
+        "tests": "partial"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08c_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsa-007"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.08c local acceptance — An active native tax class reference is validated and snapshotted. Applying a shipping charge and its tax rate requires the Sales pricing/issue contract.",
         "Observed — FinanceSaleLine can carry document tax basis points. Logistics method model and carrier fee carry no shipping tax class.",
         "Gap or follow-up — Define shipping method tax policy and copy applied tax values at Sales pricing/issue time without rewriting historical values.",
         "Audit dependencies — VSA-005, module:logistics, module:sales, module:finance"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T18:28:09Z"
     },
     {
       "requirementId": "VSA-008",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08c_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsa-008"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.08c local acceptance — Expected transit days are a retained method estimate. Dispatch and delivery keep their separately observed dates.",
         "Observed — Shipment tracking records actual fulfillment events and timestamps. No expected delivery lead time or date policy exists by method.",
         "Gap or follow-up — Capture method SLA/estimated transit and clarify calendar, origin/destination and carrier exceptions.",
         "Audit dependencies — VSD-008, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T18:28:09Z"
     },
     {
       "requirementId": "VSA-009",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08c_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsa-009"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.08c local acceptance — Documented insurance is compatible only with an account declaring insurance and is snapshotted. Actual live policy purchase remains blocked with VSD-005.",
         "Observed — No insurance amount/flag appears in parcelInput, adapter book carrier contract, shipment model or form.",
         "Gap or follow-up — Extend method policy and parcel quote with carrier-supported insurance options and stable historic coverage values.",
         "Audit dependencies — VSD-008, VSA-005, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T18:28:09Z"
     },
     {
       "requirementId": "VSA-010",
       "status": {
-        "database": "missing",
-        "backend": "partial",
-        "frontend": "missing",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08c_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsa-010"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.08c local acceptance — Manual handoff requires tracking when configured. Pickup rejects carrier tracking data.",
         "Observed — validBooking requires a nonempty tracking number for every current carrier booking. Tracking state is persisted, but no method-level required/optional setting exists.",
         "Gap or follow-up — Define method capability and non-tracked modes such as pickup; enforce setting before completion and in UI.",
         "Audit dependencies — VSA-003, VSD-007, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T18:28:09Z"
     },
     {
       "requirementId": "VSA-011",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "partial",
+        "frontend": "verified",
+        "tests": "partial"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08c_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsa-011"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.08c local acceptance — Method intent is retained. Automated mail needs an approved native recipient opt-in, a shipment template and a sending policy for the real handoff event.",
         "Observed — Tracking event has a boolean notified marker for monotonic state advancement and audit; no ShippingMethod email flag or tracked shipment-email delivery flow was found in Logistics.",
         "Gap or follow-up — Define event subscription, recipients/template, idempotency and consent before optional operational mail sends.",
         "Audit dependencies — VSA-010, module:logistics, module:platform"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T18:28:09Z"
     },
     {
       "requirementId": "VSA-012",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08c_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsa-012"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.08c local acceptance — Approved manual methods can stage and securely download project-scoped PDF labels. Printing formats remain deferred.",
         "Observed — Booking stores a generated PDF and label route downloads PDF. No reusable format selector, printer formats or per-method settings. Executed fixture shows PDF-label flow available.",
         "Gap or follow-up — Model acceptable label formats per provider/method, validate storage and delivery capabilities, and test compatibility.",
         "Audit dependencies — VSA-013, LAG-026, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T18:28:09Z"
     },
     {
       "requirementId": "VSA-013",
@@ -9833,22 +9875,24 @@
     {
       "requirementId": "VSA-016",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08c_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsa-016"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.08c local acceptance — A compatible method default ranks first in the existing fit and stock checks. The user can choose another eligible package and retain actual parcel measurements.",
         "Observed — Current shipment manually records measured parcel fields, and carrier service has no default Packaging relation.",
         "Gap or follow-up — Attach compatible default package with override, snapshot actual measurements, and check capacity/service fit.",
         "Audit dependencies — VER-001, VER-010, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T18:28:09Z"
     },
     {
       "requirementId": "VSR-001",

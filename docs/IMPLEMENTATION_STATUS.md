@@ -139,6 +139,15 @@ and confirms physical recovery before a counter-entry. Existing
 shipment service codes are checked for compatibility.
 [AP04.08b acceptance and release status](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08b_IMPLEMENTATION.md)
 
+## ERP AP04.08c shipping providers, accounts and methods (local)
+
+Logistics governs carrier, account, sender and method records. Native
+shipments retain the selected method and can confirm manual dispatch
+or collection within the existing parcel and tracking model. Tracking
+hosts are explicitly configured. Real carrier enablement, Sales tax
+application and opted-in shipping mail have separate prerequisites.
+[AP04.08c acceptance and release status](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08c_IMPLEMENTATION.md)
+
 ## Unified Studio article navigation (local)
 
 The full article uses one Studio rail for Inventory, Purchasing and Sales.

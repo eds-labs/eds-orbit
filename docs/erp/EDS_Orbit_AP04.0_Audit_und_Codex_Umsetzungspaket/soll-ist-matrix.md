@@ -270,3 +270,33 @@ Implementation `9af702960bdacfb40863a2417c6687059473ab74`. PASS applies to the l
 | VER-010 | PR_READY | verified / verified / verified / verified | Compatibility checks the current shipment service exactly. Stable carrier and shipping method records are covered by AP04.08c. |
 | VER-011 | PR_READY | verified / verified / verified / verified | Recommendation filters active, compatible, fitting and available packaging for one measured physical unit. An incomplete or unmatched parcel requires manual review. |
 | LOG-015 | PR_READY | verified / verified / verified / verified | Article and approved unit preferences rank compatible candidates. A different eligible package can be selected and preserved with actual parcel measurements. |
+
+## AP04.08c implementation
+
+Implementation `316ff362c94f6de83265ce217522ad643f1e2f03`. PASS applies to the local standard warehouse slice.
+[Acceptance evidence and owner boundaries](AP04.08c_IMPLEMENTATION.md)
+
+| ID | AP04.08c state | DB / API / UI / tests | Result |
+| --- | --- | --- | --- |
+| VSD-001 | PR_READY | verified / verified / verified / verified | A stable project-scoped carrier code preserves the recorded display identity when the catalogue changes. |
+| VSD-002 | PR_READY | verified / verified / verified / verified | Tenant-owned image files are served through authorized Logistics routes and fall back to the carrier name. |
+| VSD-003 | PR_READY | verified / verified / verified / verified | Customer numbers and contract references belong to distinct versioned account records and are withheld from shipment operators. |
+| VSD-004 | PR_READY | verified / verified / verified / verified | Approved commercial references stay in account settings. The shipment records only the applicable configured method and rate facts. |
+| VSD-005 | BLOCKED | verified / partial / verified / partial | The scoped Connection reference and environment checks are implemented. An approved real carrier and verified provider idempotency are still required. |
+| VSD-006 | PR_READY | verified / verified / verified / verified | Manual, test and live account settings are explicit. Synthetic adapter traffic is test-only. Live execution remains blocked through VSD-005. |
+| VSD-007 | PR_READY | verified / verified / verified / verified | An exact configured HTTPS tracking host and a single escaped number placeholder are required. No account data is interpolated. |
+| VSD-008 | PR_READY | verified / verified / verified / verified | Methods bind to the selected account's allowed product codes and declared capabilities. |
+| VSD-009 | PR_READY | verified / verified / verified / verified | Each selected method snapshots its own approved account ID and version. Two same-carrier accounts resolve independently. |
+| VSD-010 | PR_READY | verified / verified / verified / verified | Versioned sender profiles are selectable by method and captured in the actual native parcel. |
+| VSA-001 | PR_READY | verified / verified / verified / verified | Project-scoped named methods are versioned and archiveable. Existing shipment service values are retained. |
+| VSA-002 | PR_READY | verified / verified / verified / verified | The selected provider/account/product and populated parcel sender are retained in a scoped shipment snapshot. |
+| VSA-003 | PR_READY | verified / verified / verified / verified | Standard, express and freight support manual handoff. Confirmed Sales pickup has no carrier or tracking and records collection. |
+| VSA-004 | PR_READY | verified / verified / verified / verified | Product service codes are validated against the distinct selected account and filtered in the method picker. |
+| VSA-005 | PR_READY | verified / verified / verified / verified | An exact configured base amount and currency are captured separately from the native actual carrier fee. Tariff evaluation belongs to AP04.09. |
+| VSA-007 | BLOCKED | verified / partial / verified / partial | An active native tax class reference is validated and snapshotted. Applying a shipping charge and its tax rate requires the Sales pricing/issue contract. |
+| VSA-008 | PR_READY | verified / verified / verified / verified | Expected transit days are a retained method estimate. Dispatch and delivery keep their separately observed dates. |
+| VSA-009 | PR_READY | verified / verified / verified / verified | Documented insurance is compatible only with an account declaring insurance and is snapshotted. Actual live policy purchase remains blocked with VSD-005. |
+| VSA-010 | PR_READY | verified / verified / verified / verified | Manual handoff requires tracking when configured. Pickup rejects carrier tracking data. |
+| VSA-011 | BLOCKED | verified / partial / verified / partial | Method intent is retained. Automated mail needs an approved native recipient opt-in, a shipment template and a sending policy for the real handoff event. |
+| VSA-012 | PR_READY | verified / verified / verified / verified | Approved manual methods can stage and securely download project-scoped PDF labels. Printing formats remain deferred. |
+| VSA-016 | PR_READY | verified / verified / verified / verified | A compatible method default ranks first in the existing fit and stock checks. The user can choose another eligible package and retain actual parcel measurements. |

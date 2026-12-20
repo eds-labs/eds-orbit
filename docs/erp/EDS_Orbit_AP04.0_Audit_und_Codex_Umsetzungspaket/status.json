@@ -232,8 +232,10 @@
         "VSA-012",
         "VSA-016"
       ],
-      "status": "PLANNED",
-      "evidence": []
+      "status": "PR_READY",
+      "evidence": [
+        "AP04.08c_IMPLEMENTATION.md"
+      ]
     },
     {
       "id": "AP04.09",
@@ -2262,62 +2264,127 @@
     {
       "id": "VSA-001",
       "owner": "AP04.08c",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Project-scoped named methods are versioned and archiveable. Existing shipment service values are retained.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "VSA-002",
       "owner": "AP04.08c",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "P",
         "backend": "P",
         "frontend": "P",
         "tests": "P"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "The selected provider/account/product and populated parcel sender are retained in a scoped shipment snapshot.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "VSA-003",
       "owner": "AP04.08c",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Standard, express and freight support manual handoff. Confirmed Sales pickup has no carrier or tracking and records collection.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "VSA-004",
       "owner": "AP04.08c",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "P",
         "backend": "P",
         "frontend": "P",
         "tests": "P"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Product service codes are validated against the distinct selected account and filtered in the method picker.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "VSA-005",
       "owner": "AP04.08c",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "An exact configured base amount and currency are captured separately from the native actual carrier fee. Tariff evaluation belongs to AP04.09.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "VSA-006",
@@ -2334,74 +2401,152 @@
     {
       "id": "VSA-007",
       "owner": "AP04.08c",
-      "state": "PLANNED_RECHECK",
+      "state": "BLOCKED",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "BLOCKED",
+        "layers": {
+          "database": "verified",
+          "backend": "partial",
+          "frontend": "verified",
+          "tests": "partial"
+        },
+        "finding": "An active native tax class reference is validated and snapshotted. Applying a shipping charge and its tax rate requires the Sales pricing/issue contract.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "BLOCKED_SALES_PRICING_TAX_APPLICATION"
+      }
     },
     {
       "id": "VSA-008",
       "owner": "AP04.08c",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Expected transit days are a retained method estimate. Dispatch and delivery keep their separately observed dates.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "VSA-009",
       "owner": "AP04.08c",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Documented insurance is compatible only with an account declaring insurance and is snapshotted. Actual live policy purchase remains blocked with VSD-005.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "VSA-010",
       "owner": "AP04.08c",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "P",
         "frontend": "N",
         "tests": "P"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Manual handoff requires tracking when configured. Pickup rejects carrier tracking data.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "VSA-011",
       "owner": "AP04.08c",
-      "state": "PLANNED_RECHECK",
+      "state": "BLOCKED",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "BLOCKED",
+        "layers": {
+          "database": "verified",
+          "backend": "partial",
+          "frontend": "verified",
+          "tests": "partial"
+        },
+        "finding": "Method intent is retained. Automated mail needs an approved native recipient opt-in, a shipment template and a sending policy for the real handoff event.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "BLOCKED_MAIL_CONSENT_TEMPLATE"
+      }
     },
     {
       "id": "VSA-012",
       "owner": "AP04.08c",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "P",
         "backend": "P",
         "frontend": "P",
         "tests": "P"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Approved manual methods can stage and securely download project-scoped PDF labels. Printing formats remain deferred.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "VSA-013",
@@ -2442,134 +2587,277 @@
     {
       "id": "VSA-016",
       "owner": "AP04.08c",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "A compatible method default ranks first in the existing fit and stock checks. The user can choose another eligible package and retain actual parcel measurements.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "VSD-001",
       "owner": "AP04.08c",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "P",
         "frontend": "P",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "A stable project-scoped carrier code preserves the recorded display identity when the catalogue changes.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "VSD-002",
       "owner": "AP04.08c",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Tenant-owned image files are served through authorized Logistics routes and fall back to the carrier name.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "VSD-003",
       "owner": "AP04.08c",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Customer numbers and contract references belong to distinct versioned account records and are withheld from shipment operators.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "VSD-004",
       "owner": "AP04.08c",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Approved commercial references stay in account settings. The shipment records only the applicable configured method and rate facts.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "VSD-005",
       "owner": "AP04.08c",
-      "state": "PLANNED_RECHECK",
+      "state": "BLOCKED",
       "static": {
         "database": "N",
         "backend": "P",
         "frontend": "P",
         "tests": "P"
       },
-      "scope": "STANDARD – Adaptervertrag/Manual; Live-Carrier gesondert BLOCKED"
+      "scope": "STANDARD – Adaptervertrag/Manual; Live-Carrier gesondert BLOCKED",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "BLOCKED",
+        "layers": {
+          "database": "verified",
+          "backend": "partial",
+          "frontend": "verified",
+          "tests": "partial"
+        },
+        "finding": "The scoped Connection reference and environment checks are implemented. An approved real carrier and verified provider idempotency are still required.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "BLOCKED_LIVE_PROVIDER_APPROVAL"
+      }
     },
     {
       "id": "VSD-006",
       "owner": "AP04.08c",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "P",
         "frontend": "N",
         "tests": "P"
       },
-      "scope": "STANDARD – Umgebungskonzept; Live-Freigabe BLOCKED"
+      "scope": "STANDARD – Umgebungskonzept; Live-Freigabe BLOCKED",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Manual, test and live account settings are explicit. Synthetic adapter traffic is test-only. Live execution remains blocked through VSD-005.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "VSD-007",
       "owner": "AP04.08c",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "An exact configured HTTPS tracking host and a single escaped number placeholder are required. No account data is interpolated.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "VSD-008",
       "owner": "AP04.08c",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "P",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Methods bind to the selected account's allowed product codes and declared capabilities.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "VSD-009",
       "owner": "AP04.08c",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Each selected method snapshots its own approved account ID and version. Two same-carrier accounts resolve independently.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "VSD-010",
       "owner": "AP04.08c",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "P",
         "backend": "P",
         "frontend": "P",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Versioned sender profiles are selectable by method and captured in the actual native parcel.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "VSR-001",
@@ -2977,6 +3265,35 @@
         "openapiAndClient": "REGENERATED",
         "localMainMergeTree": "CLEAN",
         "fullLocalVitest": "STOPPED_AFTER_3_CONFIRMED_BASELINE_SALES_FAILURES"
+      }
+    },
+    "AP04.08c": {
+      "branch": "codex/orbit-ap04-08c",
+      "base": "3d57c0f9da69481ef5253f18b3f1f883eb20c12e",
+      "mainRechecked": "7fd59db313671d8bebe42e4a2abe029b5836284b",
+      "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+      "pullRequest": null,
+      "fullGitHubActions": "DEFERRED_BY_OWNER",
+      "evidence": "AP04.08c_IMPLEMENTATION.md",
+      "blockedRequirements": [
+        "VSD-005",
+        "VSA-007",
+        "VSA-011"
+      ],
+      "verification": {
+        "focusedMasterAndManaged": "PASS_7",
+        "postgresNativeRegressions": "PASS_67",
+        "realRoleRls": "PASS_38",
+        "authenticatedAccessMatrix": "PASS_7_WITH_19_ADDITIONS",
+        "productionChromium": "PASS_1_FOCUSED_AND_5_PREDECESSORS",
+        "migrationHistoricalAndMain": "PASS",
+        "prismaLocalAndMain": "PASS",
+        "lintTypecheckProductionBuild": "PASS",
+        "openapiAndClient": "REGENERATED",
+        "localMainMergeTree": "CLEAN",
+        "approvedLiveCarrier": "BLOCKED",
+        "shippingTaxApplication": "BLOCKED",
+        "consentedShipmentMail": "BLOCKED"
       }
     }
   }

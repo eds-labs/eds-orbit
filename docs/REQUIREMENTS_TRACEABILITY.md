@@ -369,6 +369,17 @@ migration, RLS, owner integrations, and local Studio/browser evidence.
 
 [AP04.08b implementation and verification](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08b_IMPLEMENTATION.md)
 
+## ERP AP04.08c shipping providers, accounts and methods
+
+- VSD-001–004 and VSD-006–010 cover the native carrier and account
+  registry, isolated environments, safe links and sender profiles.
+- VSA-001–005, VSA-008–010, VSA-012 and VSA-016 cover configured
+  methods, manual/pickup handoff, PDF labels and preferred packaging.
+- VSD-005, VSA-007 and VSA-011 track approval for a real carrier,
+  applying a Sales shipping tax amount, and opted-in shipment mail.
+
+[AP04.08c implementation and verification](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08c_IMPLEMENTATION.md)
+
 ## Inventory article workspace (local, 2026-12-01)
 
 | Requirement | Implementation / verification |
