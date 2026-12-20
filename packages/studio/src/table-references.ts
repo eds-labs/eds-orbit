@@ -265,6 +265,10 @@ const articleColumns = [
     222,
     { defaultWidth: 115, defaultVisible: true },
   ),
+    nativeColumn("physicalOnHand", text("Physischer Bestand", "Physical stock"), stock, "integer", 250, { sortable: false, defaultWidth: 140 }),
+    nativeColumn("inspectionOnHand", text("Prüfbestand", "Inspection stock"), stock, "integer", 10, { sortable: false, defaultWidth: 140 }),
+    nativeColumn("blocked", text("Gesperrt", "Blocked"), stock, "integer", 4, { sortable: false, defaultWidth: 120 }),
+    nativeColumn("publishable", text("Veröffentlichbar (lokal)", "Publishable (local)"), stock, "integer", 218, { sortable: false, defaultWidth: 170 }),
   nativeColumn(
     "ean",
     text("EAN / GTIN", "EAN / GTIN"),
@@ -1096,6 +1100,10 @@ export const articleStockTable = registeredView(
       222,
       { defaultVisible: true, sortable: false, defaultWidth: 140 },
     ),
+    nativeColumn("physicalOnHand", text("Physischer Bestand", "Physical stock"), stock, "quantity", 250, { sortable: false, defaultWidth: 140 }),
+    nativeColumn("inspectionOnHand", text("Prüfbestand", "Inspection stock"), stock, "quantity", 10, { sortable: false, defaultWidth: 140 }),
+    nativeColumn("blocked", text("Gesperrt", "Blocked"), stock, "quantity", 4, { sortable: false, defaultWidth: 120 }),
+    nativeColumn("publishable", text("Veröffentlichbar (lokal)", "Publishable (local)"), stock, "quantity", 218, { sortable: false, defaultWidth: 170 }),
   ],
 );
 

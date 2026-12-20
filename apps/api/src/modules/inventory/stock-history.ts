@@ -1,0 +1,138 @@
+import { customerReturnInspectionKinds } from "./service.ts";
+import { z } from "zod";
+import type { DbTx, Prisma } from "../../../../../packages/db/src/index.ts";
+import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import { DomainError } from "../../shared.ts";
+import { ensureArticle } from "./articles.ts";
+
+export const historyQuery = z.strictObject({
+  cursor: z.uuid().optional(),
+  limit: z.coerce.number<string>().int().min(1).max(100).default(25),
+});
+export const historyView = z.object({
+  items: z.array(
+    z.object({
+      id: z.uuid(),
+      itemId: z.uuid(),
+      kind: z.string(),
+      delta: z.int(),
+      inspectionDelta: z.int(),
+      reservedDelta: z.int(),
+      blockedDelta: z.int(),
+      reference: z.string(),
+      reason: z.string(),
+      createdAt: z.iso.datetime(),
+      stockHoldId: z.uuid().nullable(),
+      reversesMovementId: z.uuid().nullable(),
+    }),
+  ),
+  nextCursor: z.uuid().nullable(),
+});
+
+export async function readStockHistory(
+  tx: DbTx,
+  { workspaceId, projectId, ...actor }: Scope,
+  target: { itemId: string } | { articleId: string },
+  { cursor, limit }: z.infer<typeof historyQuery>,
+) {
+  const tenant = { workspaceId, projectId };
+  if ("articleId" in target)
+    await ensureArticle(tx, { ...tenant, ...actor }, target.articleId);
+  else if (
+    !(await tx.financeStockItem.findFirst({
+      where: { ...tenant, id: target.itemId },
+      select: { id: true },
+    }))
+  )
+    throw new DomainError("NOT_FOUND", 404);
+
+  const items =
+    "itemId" in target
+      ? [target.itemId]
+      : (
+          await tx.financeStockItem.findMany({
+            where: { ...tenant, articleId: target.articleId },
+            select: { id: true },
+          })
+        ).map(({ id }) => id);
+  const scope = { ...tenant, itemId: { in: items } };
+  let before: Prisma.FinanceStockMovementWhereInput = {};
+  if (cursor) {
+    const source = await tx.financeStockMovement.findFirst({
+      where: { ...scope, id: cursor },
+      select: { id: true, createdAt: true },
+    });
+    if (!source) throw new DomainError("NOT_FOUND", 404);
+    before = {
+      OR: [
+        { createdAt: { lt: source.createdAt } },
+        { createdAt: source.createdAt, id: { lt: source.id } },
+      ],
+    };
+  }
+  const rows = await tx.financeStockMovement.findMany({
+    where: { ...scope, ...before },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: limit + 1,
+    select: {
+      id: true,
+      itemId: true,
+      kind: true,
+      delta: true,
+      inspectionDelta: true,
+      reservedDelta: true,
+      blockedDelta: true,
+      externalKey: true,
+      reason: true,
+      createdAt: true,
+      stockHoldId: true,
+    },
+  });
+  const page = rows.slice(0, limit);
+  const holdIds = page.flatMap((row) =>
+    row.stockHoldId && row.kind !== "hold_created" ? [row.stockHoldId] : [],
+  );
+  const returnReversal = (kind: string) =>
+    kind === customerReturnInspectionKinds.restock ||
+    kind === customerReturnInspectionKinds.dispose;
+  const returnSourceKeys = page.flatMap(({ kind, reason }) =>
+    returnReversal(kind) ? [reason] : [],
+  );
+  const originals =
+    holdIds.length || returnSourceKeys.length
+      ? await tx.financeStockMovement.findMany({
+          where: {
+            ...scope,
+            OR: [
+              { stockHoldId: { in: holdIds }, kind: "hold_created" },
+              {
+                externalKey: { in: returnSourceKeys },
+                kind: customerReturnInspectionKinds.receipt,
+              },
+            ],
+          },
+          select: { id: true, stockHoldId: true, externalKey: true },
+        })
+      : [];
+  const originalHolds = new Map(
+    originals.flatMap(({ stockHoldId, id }) =>
+      stockHoldId ? ([[stockHoldId, id]] as const) : [],
+    ),
+  );
+  const originalReturns = new Map(
+    originals.map(({ externalKey, id }) => [externalKey, id]),
+  );
+  return {
+    items: page.map(({ externalKey, createdAt, ...row }) => ({
+      ...row,
+      reference: row.stockHoldId ? row.reason : externalKey,
+      createdAt: createdAt.toISOString(),
+      reversesMovementId: returnReversal(row.kind)
+        ? (originalReturns.get(row.reason) ?? null)
+        : row.stockHoldId && row.kind !== "hold_created"
+          ? (originalHolds.get(row.stockHoldId) ?? null)
+          : null,
+    })),
+    nextCursor: rows.length > limit ? (page.at(-1)?.id ?? null) : null,
+  };
+}

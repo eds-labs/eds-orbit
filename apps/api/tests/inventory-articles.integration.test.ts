@@ -283,7 +283,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       await expect(receive(held, "owner", disabled)).rejects.toMatchObject({
         status: 404,
       });
-      const [receipt, replayed] = await Promise.all([receive(held), receive(held)]);
+      const [receipt, replayed] = await Promise.all([
+        receive(held),
+        receive(held),
+      ]);
       expect(replayed).toEqual(receipt);
       expect(receipt).toMatchObject({
         kind: "return_inspection_receipt",
@@ -334,7 +337,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         await scoped(workspaceId, projectId, (tx) =>
           reservationStockPositions(tx, actor(), [itemId]),
         ),
-      ).toMatchObject({ positions: [{ onHand: 4, reserved: 0, available: 4 }] });
+      ).toMatchObject({
+        positions: [{ onHand: 4, reserved: 0, available: 4 }],
+      });
 
       const restock = {
         originId: randomUUID(),
@@ -1534,6 +1539,178 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect([archive.statusCode, receipt.statusCode].sort()).toEqual([
         200, 409,
       ]);
+    });
+    it("books, expires and releases Inventory holds with scoped stable ledger pages", async () => {
+      remoteAddress = "198.18.35.31";
+      const article = await create("AP0402-HOLD", {
+        activate: true,
+        location: "AP04 holds",
+      });
+      const { id: itemId } = article.positions[0]!;
+      const stockPath = `/stock-items/${itemId}`;
+      type Receipt = {
+        hold: { id: string; status: string };
+        movementId: string;
+      };
+      const at = new Date();
+      const expiresAt = new Date(+at + 3600000);
+      const reservation = {
+        externalKey: "ap04-temporary",
+        kind: "reservation",
+        quantity: 2,
+        reference: "Synthetic timed reservation",
+        expiresAt: expiresAt.toISOString(),
+      };
+      const block = {
+        externalKey: "ap04-block",
+        kind: "block",
+        quantity: 1,
+        reference: "Synthetic manual block",
+      };
+      await result(
+        call("POST", `/items/${itemId}/movements`, {
+          externalKey: "ap04-receive",
+          kind: "receipt",
+          delta: 10,
+          reason: "Synthetic receipt",
+        }),
+      );
+      await scoped(workspaceId, projectId, (tx) =>
+        tx.financeStockItem.update({
+          where: { id: itemId },
+          data: { inspectionOnHand: 3 },
+        }),
+      );
+      expect(
+        (
+          await call("POST", `${stockPath}/holds`, {
+            ...block,
+            reference: "x".repeat(161),
+          })
+        ).statusCode,
+      ).toBe(400);
+      expect(
+        (await call("POST", `${stockPath}/holds`, block, "viewer")).statusCode,
+      ).toBe(403);
+      expect(
+        (await call("GET", `${stockPath}/history`, undefined, "owner", sibling))
+          .statusCode,
+      ).toBe(404);
+      expect(
+        (await call("GET", `${stockPath}/holds`, undefined, "owner", disabled))
+          .statusCode,
+      ).toBe(404);
+      const blocked = await result<Receipt>(
+        call("POST", `${stockPath}/holds`, block),
+      );
+      const held = await result<Receipt>(
+        call("POST", `${stockPath}/holds`, reservation),
+      );
+      expect(
+        await result(call("POST", `${stockPath}/holds`, reservation)),
+      ).toEqual(held);
+      expect(
+        (
+          await call("POST", `${stockPath}/holds`, {
+            ...reservation,
+            quantity: 3,
+          })
+        ).json().error.code,
+      ).toBe("RETRY_CONFLICT");
+      const loaded = await result<Article>(
+        call("GET", `/articles/${article.id}`),
+      );
+      expect(loaded.positions[0]).toMatchObject({
+        onHand: 10,
+        physicalOnHand: 13,
+        inspectionOnHand: 3,
+        reserved: 2,
+        blocked: 1,
+        available: 7,
+        publishable: 7,
+      });
+      const { items: list } = await result<{ items: { id: string }[] }>(
+        call("GET", "/articles?q=AP0402-HOLD"),
+      );
+      expect(list[0]).toMatchObject({
+        id: article.id,
+        reserved: 2,
+        blocked: 1,
+        available: 7,
+        physicalOnHand: 13,
+      });
+      expect(
+        (
+          await call("POST", `/items/${itemId}/movements`, {
+            externalKey: "ap04-improper-withdrawal",
+            kind: "withdrawal",
+            delta: -8,
+            reason: "Synthetic withdrawal",
+          })
+        ).json().error.code,
+      ).toBe("STOCK_UNAVAILABLE");
+      const { expireStockHolds } =
+        await import("../src/modules/inventory/stock-holds.ts");
+      const scope = {
+        workspaceId,
+        projectId,
+        userId: "worker",
+        role: "owner" as const,
+      };
+      expect(
+        await scoped(workspaceId, projectId, (tx) =>
+          expireStockHolds(tx, scope, expiresAt),
+        ),
+      ).toBe(1);
+      expect(
+        await scoped(workspaceId, projectId, (tx) =>
+          expireStockHolds(tx, scope, expiresAt),
+        ),
+      ).toBe(0);
+      expect(
+        await result(call("POST", `${stockPath}/holds`, reservation)),
+      ).toEqual(held);
+      const releasePath = `${stockPath}/holds/${blocked.hold.id}/release`;
+      const release = await result<Receipt>(
+        call("POST", releasePath, { externalKey: "ap04-release" }),
+      );
+      expect(
+        await result(
+          call("POST", releasePath, { externalKey: "ap04-release" }),
+        ),
+      ).toEqual(release);
+      expect(
+        (await result<{ items: unknown[] }>(call("GET", `${stockPath}/holds`)))
+          .items,
+      ).toEqual([]);
+
+      type History = {
+        items: { id: string; reversesMovementId: string | null }[];
+        nextCursor: string | null;
+      };
+      const page = await result<History>(
+        call("GET", `/articles/${article.id}/history?limit=2`),
+      );
+      expect(page.items).toHaveLength(2);
+      expect(page.items).toContainEqual(
+        expect.objectContaining({
+          id: release.movementId,
+          reversesMovementId: blocked.movementId,
+        }),
+      );
+      expect(page.items).toContainEqual(
+        expect.objectContaining({
+          kind: "hold_expired",
+          reversesMovementId: held.movementId,
+        }),
+      );
+      const next = await result<History>(
+        call("GET", `${stockPath}/history?limit=2&cursor=${page.nextCursor}`),
+      );
+      expect(next.items).toHaveLength(2);
+      expect(
+        new Set([...page.items, ...next.items].map(({ id }) => id)).size,
+      ).toBe(4);
     });
   },
 );

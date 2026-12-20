@@ -5,6 +5,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 migration=packages/db/prisma/migrations/202612200003_inventory_warehouse_structure/migration.sql
 fixture=scripts/fixtures/ap04-warehouse-upgrade.sql
+case "${1:-ap04.01}" in
+  ap04.01) ;;
+  ap04.02) migration=packages/db/prisma/migrations/202612200004_inventory_stock_holds/migration.sql ;;
+  *) printf 'Expected ap04.01 or ap04.02\n' >&2; exit 2 ;;
+esac
+test "$#" -le 1
 image=pgvector/pgvector:0.8.6-pg17@sha256:cf134a767f474095eeba57e0117be8e568e011a63f33fbf252f14c9b760f8e6f
 container=$(docker run --rm --detach --network none -e POSTGRES_HOST_AUTH_METHOD=trust "$image")
 trap 'docker stop "$container" >/dev/null' EXIT
@@ -34,6 +40,10 @@ SQL
   done
   printf '%s\n' '\set seed true'
   cat "$fixture"
+  if [[ "${1:-}" == "ap04.02" ]]; then
+    fixture=scripts/fixtures/ap04-stock-holds-upgrade.sql
+    cat "$fixture"
+  fi
   printf '%s\n' 'RESET ROLE; ALTER ROLE orbit_migrator NOBYPASSRLS; SET ROLE orbit_migrator;'
   cat "$migration"
   printf '%s\n' '\set seed false'

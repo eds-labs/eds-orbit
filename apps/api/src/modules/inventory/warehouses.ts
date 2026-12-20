@@ -324,6 +324,7 @@ export async function updateLocation(
   await validateLocation(tx, scope, existing.warehouseId, fields, id);
   const disabling = fields.active === false && existing.active;
   const disablingReservation =
+    (fields.zone === "quarantine" && existing.zone !== "quarantine") ||
     (fields.reservationEnabled === false && existing.reservationEnabled) ||
     (fields.saleEnabled === false && existing.salesEnabled);
   if (

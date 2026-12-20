@@ -31,6 +31,7 @@ import {
   saveBomDraft,
 } from "../src/modules/inventory/bundles.ts";
 import { moveStock } from "../src/modules/inventory/contract.ts";
+import { createStockHold, releaseStockHold } from "../src/modules/inventory/stock-holds.ts";
 import { assessProductSafety } from "../src/modules/inventory/product-safety-check.ts";
 import { saveTechnicalSafety } from "../src/modules/inventory/regulatory-technical-data.ts";
 import {
@@ -538,6 +539,32 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         });
       });
     }
+
+    it("reflects blocked component stock without losing the frozen set position", async () => {
+      const state = await fixture.run(async (tx, scope) => {
+        const part = await component(tx, scope, 1, 1);
+        const articleId = await bundle(tx, scope, [part]);
+        const purchase = await order(tx, scope, { articleId, setLocation: warehouse });
+        const { hold } = await createStockHold(tx, scope, part.itemId, {
+          externalKey: randomUUID(),
+          kind: "block",
+          quantity: 1,
+          reference: "Synthetic blocked component",
+        });
+        const before = await readBom(tx, scope, articleId, warehouse);
+        expect(before.availability).toMatchObject({
+          quantity: 0,
+          components: [expect.objectContaining({ itemId: part.itemId, available: 0 })],
+        });
+        return { purchase, part, articleId, holdId: hold.id };
+      });
+      await expect(book(state.purchase)).rejects.toMatchObject({ code: "STOCK_UNAVAILABLE" });
+      await fixture.run(async (tx, scope) => {
+        await releaseStockHold(tx, scope, state.part.itemId, state.holdId, { externalKey: randomUUID() });
+        expect((await readBom(tx, scope, state.articleId, warehouse)).availability?.quantity).toBe(1);
+      });
+      await expect(book(state.purchase)).resolves.toMatchObject({ id: state.purchase.id });
+    });
 
     it("observes the contender waiting on the same project advisory lock", async () => {
       const purchases = await fixture.run(async (tx, scope) => {

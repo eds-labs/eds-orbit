@@ -11,6 +11,7 @@ export const inventoryModule: ServerModule = {
   tables: [
     "FinanceStockItem",
     "FinanceStockMovement",
+    "InventoryStockHold",
     "InventoryWarehouse",
     "InventoryStockLocation",
     "InventoryArticleStockLocation",

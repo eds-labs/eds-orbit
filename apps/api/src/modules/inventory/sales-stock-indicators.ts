@@ -2,6 +2,7 @@ import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { DomainError } from "../../shared.ts";
 import { requireInventoryAccess } from "./service.ts";
+import { eligibleStockSql } from "./stock-balances.ts";
 
 /**
  * Scoped read projections for a Sales list statement. Inventory owns free
@@ -24,8 +25,9 @@ export async function salesStockIndicators(tx: DbTx, s: Scope) {
   const scope = Prisma.sql`"workspaceId" = ${s.workspaceId}::uuid AND "projectId" = ${s.projectId}::uuid`;
   return {
     positions: Prisma.sql`
-      SELECT id, "articleId", "onHand"::bigint - reserved AS available
-      FROM "FinanceStockItem" WHERE ${scope}`,
+      SELECT stock.id, stock."articleId", ${eligibleStockSql("stock")}::bigint AS available
+      FROM "FinanceStockItem" stock
+      WHERE stock."workspaceId" = ${s.workspaceId}::uuid AND stock."projectId" = ${s.projectId}::uuid`,
     review: Prisma.sql`
       SELECT coverage."articleId"
       FROM "InventoryRecallArticle" coverage JOIN (

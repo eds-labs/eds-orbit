@@ -4791,12 +4791,33 @@ stockLocationId String? @db.Uuid
 onHand Int @default(0)
 inspectionOnHand Int @default(0)
 reserved Int @default(0)
+blocked Int @default(0)
 version Int @default(1)
 @@unique([projectId, id])
+@@unique([workspaceId, projectId, id], map: "inventory_stock_item_hold_scope_key")
 @@unique([projectId, sku, location])
 @@index([projectId, articleId, location])
 @@index([projectId, location, articleId])
 @@index([workspaceId, projectId, stockLocationId, articleId], map: "inventory_stock_position_location_idx")
+}
+
+/// A standalone Inventory hold. Native Sales reservations remain tied to Sales lines.
+model InventoryStockHold {
+  id          String    @id @db.Uuid
+  workspaceId String    @db.Uuid
+  projectId   String    @db.Uuid
+  itemId      String    @db.Uuid
+  kind        String
+  quantity    Int
+  reference   String
+  createdBy   String
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt   DateTime? @db.Timestamptz(3)
+  status      String    @default("active")
+  closedAt    DateTime? @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, itemId, id], map: "inventory_stock_hold_item_scope_key")
+  @@index([workspaceId, projectId, itemId, status], map: "inventory_stock_hold_item_status_idx")
 }
 
 model FinanceSaleOrder {
@@ -4882,11 +4903,14 @@ kind String
 delta Int
 inspectionDelta Int @default(0)
 reservedDelta Int
+blockedDelta Int @default(0)
+stockHoldId String? @db.Uuid
 reason String
 requestHash String
 reservationReceipt Json?
 @@unique([projectId, id])
 @@unique([projectId, externalKey])
+@@index([workspaceId, projectId, itemId, createdAt, id], map: "inventory_stock_movement_history_idx")
 }
 
 model FinanceDelivery {

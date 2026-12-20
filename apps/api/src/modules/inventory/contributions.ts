@@ -1,9 +1,21 @@
+import { scoped } from "../../../../../packages/db/src/index.ts";
+import { expireStockHolds, nextStockHoldExpiry } from "./stock-holds.ts";
 import type { ModuleContributions } from "../../platform/modules/contributions.ts";
 import { routes } from "./routes.ts";
 import { INVENTORY_MEDIA_DELIVERY_SCOPE } from "./media-file-routes.ts";
 export const inventoryContributions: ModuleContributions = {
   unavailableCode: "INVENTORY_DISABLED",
   routes,
+  periodic: [{
+    name: "inventory-stock-hold-expiry",
+    nextDueAt: nextStockHoldExpiry,
+    async run(scope) {
+      return scoped(scope.workspaceId, scope.projectId, async (tx) => {
+        await expireStockHolds(tx, scope, new Date());
+        return { wakeAt: (await nextStockHoldExpiry(tx, scope)) ?? undefined };
+      });
+    },
+  }],
   events: {
     publishes: [
       "inventory.bundle.version_activated",

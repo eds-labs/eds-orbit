@@ -1,3 +1,4 @@
+import { readStockLocations, withStockAvailability } from "./stock-balances.ts";
 import {
   articleLocationSettings,
   resolvePositionLocation,
@@ -110,25 +111,12 @@ export async function articleDetails(tx: DbTx, scope: Scope, id: string) {
       stockLocationId: true,
       onHand: true,
       reserved: true,
+      blocked: true,
       inspectionOnHand: true,
     },
     orderBy: [{ location: "asc" }, { id: "asc" }],
   });
-  const warehouseByLocation = new Map(
-    (
-      await tx.inventoryStockLocation.findMany({
-        where: {
-          ...scopeFilter(scope),
-          id: {
-            in: positions.flatMap((position) =>
-              position.stockLocationId ? [position.stockLocationId] : [],
-            ),
-          },
-        },
-        select: { id: true, warehouseId: true },
-      })
-    ).map(({ id, warehouseId }) => [id, warehouseId]),
-  );
+  const stockLocations = await readStockLocations(tx, scope, positions);
   const assignments = await tx.inventoryArticleCategory.findMany({
     where,
     select: { categoryId: true, isPrimary: true },
@@ -188,14 +176,10 @@ export async function articleDetails(tx: DbTx, scope: Scope, id: string) {
     categoryIds,
     primaryCategoryId,
     ...(await articleLocationSettings(tx, scope, id)),
-    positions: positions.map(({ stockLocationId, ...position }) => ({
-      ...withPhysicalStockBalance(position),
-      locationId: stockLocationId,
-      warehouseId: stockLocationId
-        ? (warehouseByLocation.get(stockLocationId) ?? null)
-        : null,
-      available: position.onHand - position.reserved,
-    })),
+    positions: positions.map((row) => {
+      const { stockLocationId, ...position } = withStockAvailability(row, stockLocations);
+      return { ...withPhysicalStockBalance(position), locationId: stockLocationId };
+    }),
   };
 }
 

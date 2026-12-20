@@ -315,6 +315,10 @@ const quantities = {
   onHand: z.int().nonnegative(),
   reserved: z.int().nonnegative(),
   available: z.int().nonnegative(),
+  blocked: z.int().nonnegative(),
+  publishable: z.int().nonnegative(),
+  inspectionOnHand: z.int().nonnegative(),
+  physicalOnHand: z.int().nonnegative(),
 };
 const identity = {
   id: uuid,
@@ -351,8 +355,8 @@ export const articleDetail = z.strictObject({
       locationId: uuid.nullable(),
       warehouseId: uuid.nullable(),
       ...quantities,
-      inspectionOnHand: z.int().nonnegative(),
-      physicalOnHand: z.int().nonnegative(),
+      salesEligible: z.boolean(),
+      reservationEligible: z.boolean(),
     }),
   ),
 });
@@ -441,8 +445,11 @@ export const articlePage = z.strictObject({
   counts,
 });
 
+const articleColumns = z.enum([...articleSort.options,
+  "blocked", "publishable", "inspectionOnHand", "physicalOnHand",
+]);
 export const articleColumnPreference = z.strictObject({
-  id: articleSort,
+  id: articleColumns,
   visible: z.boolean(),
   width: z.int().min(80).max(600),
 });
@@ -453,7 +460,7 @@ export const articleSortPreference = z.strictObject({
 export const articleListPreference = z.strictObject({
   columns: z
     .array(articleColumnPreference)
-    .max(articleSort.options.length)
+    .max(articleColumns.options.length)
     .refine(
       (columns) =>
         columns.some(({ visible }) => visible) &&

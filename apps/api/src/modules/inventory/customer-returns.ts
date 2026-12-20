@@ -6,6 +6,7 @@ import { articleOperations, canTrackStock } from "./article-policy.ts";
 import {
   MAX_STOCK_QUANTITY,
   appendPhysicalStockMovement,
+  nativeStockMovementOmit,
   customerReturnInspectionKeyPrefix,
   customerReturnInspectionKinds,
   requireInventoryAccess,
@@ -29,7 +30,6 @@ const dispositionInput = input.extend({
   receiptOriginId: originIdentity,
   disposition: z.enum(["restock", "dispose"]),
 });
-const omitInternal = { reservationReceipt: true } as const;
 
 export function assertCustomerReturnStockAuthority(tx: DbTx, scope: Scope) {
   return requireInventoryAccess(tx, scope, true);
@@ -53,7 +53,7 @@ function receiptKey(originId: string) {
 async function movementFor(tx: DbTx, scope: Scope, externalKey: string) {
   return tx.financeStockMovement.findFirst({
     where: { ...scopedTo(scope), externalKey },
-    omit: omitInternal,
+    omit: nativeStockMovementOmit,
   });
 }
 
@@ -90,6 +90,7 @@ async function stockPosition(tx: DbTx, scope: Scope, itemId: string) {
       articleId: true,
       onHand: true,
       reserved: true,
+      blocked: true,
       inspectionOnHand: true,
     },
   });

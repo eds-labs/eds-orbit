@@ -272,7 +272,7 @@ try {
   if (pricingAcceptance) {
     await run([spec("pr07-8-pricing-acceptance"), "--output=.runtime/pr07-8-playwright"]);
   } else if (warehouseAcceptance) {
-    await run([spec("inventory-warehouses")]);
+    await run([spec("inventory-warehouses"), spec("inventory-stock-operations")]);
   } else if (partnerStudio) {
     await run(
       nativePartners

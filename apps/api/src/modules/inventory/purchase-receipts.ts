@@ -8,6 +8,7 @@ import { assertProductOperation } from "./regulatory-operations.ts";
 import {
   MAX_STOCK_QUANTITY,
   appendPhysicalStockMovement,
+  nativeStockMovementOmit,
   purchaseReceiptKeyPrefix,
   requireInventoryAccess,
 } from "./service.ts";
@@ -174,7 +175,7 @@ export async function appendCommittedPurchaseInbound(
   const where = scopedTo(scope);
   const prior = await tx.financeStockMovement.findFirst({
     where: { ...where, externalKey },
-    omit: { reservationReceipt: true },
+    omit: nativeStockMovementOmit,
   });
   if (prior) {
     if (
@@ -197,6 +198,7 @@ export async function appendCommittedPurchaseInbound(
       unit: true,
       onHand: true,
       reserved: true,
+      blocked: true,
     },
   });
   if (!position) throw new DomainError("NOT_FOUND", 404);

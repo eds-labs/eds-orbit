@@ -97,6 +97,7 @@ const PROJECT_TABLES = [
   "InventoryArticle",
   "InventoryWarehouse",
   "InventoryStockLocation",
+  "InventoryStockHold",
   "InventoryArticleStockLocation",
   "InventorySetDefinition",
   "InventorySetVersion",
@@ -408,6 +409,7 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     InventoryArticle: [true, true, true, false],
     InventoryWarehouse: [true, true, true, false],
     InventoryStockLocation: [true, true, true, false],
+    InventoryStockHold: [true, true, false, false],
     InventorySetDefinition: [true, true, false, false],
     InventorySetVersion: [true, true, false, false],
     InventorySetComponent: [true, true, false, true],
@@ -1124,6 +1126,46 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
           locationId: bin.id,
           isDefault: true,
           pickRank: 1,
+        },
+      });
+      const stockItem = await tx.financeStockItem.create({
+        data: {
+          ...projectScope,
+          id: randomUUID(),
+          articleId: article.id,
+          sku: article.sku,
+          variant: article.name,
+          unit: article.unit,
+          location: bin.legacyKey,
+          stockLocationId: bin.id,
+          onHand: 1,
+          blocked: 1,
+        },
+      });
+      const hold = await tx.inventoryStockHold.create({
+        data: {
+          ...projectScope,
+          id: randomUUID(),
+          itemId: stockItem.id,
+          kind: "block",
+          quantity: 1,
+          reference: "Synthetic restriction",
+          createdBy: s.userId,
+        },
+      });
+      await tx.financeStockMovement.create({
+        data: {
+          ...projectScope,
+          id: randomUUID(),
+          itemId: stockItem.id,
+          externalKey: "fixture:rls-stock-hold",
+          kind: "stock_hold",
+          delta: 0,
+          reservedDelta: 0,
+          blockedDelta: 1,
+          stockHoldId: hold.id,
+          reason: "Synthetic restriction",
+          requestHash: "fixture:rls-stock-hold",
         },
       });
       const set = await tx.inventoryArticle.create({
@@ -2902,20 +2944,33 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
     }
   });
 
-  it("keeps the auth role outside warehouse master data and article preferences", async () => {
+  it("keeps the auth role outside warehouse master data, article preferences and stock holds", async () => {
     const grants = await authDb.$queryRaw<{ tableName: string; access: boolean }[]>`
       SELECT relname AS "tableName",
         has_table_privilege(current_user, oid, 'SELECT,INSERT,UPDATE,DELETE') AS access
       FROM pg_class
       WHERE relnamespace = 'public'::regnamespace
-        AND relname IN ('InventoryWarehouse', 'InventoryStockLocation', 'InventoryArticleStockLocation')
+        AND relname IN ('InventoryWarehouse', 'InventoryStockLocation', 'InventoryArticleStockLocation', 'InventoryStockHold')
       ORDER BY relname
     `;
     expect(grants).toEqual([
       { tableName: "InventoryArticleStockLocation", access: false },
+      { tableName: "InventoryStockHold", access: false },
       { tableName: "InventoryStockLocation", access: false },
       { tableName: "InventoryWarehouse", access: false },
     ]);
+  });
+
+  it("grants the application updates only for stock hold closure fields", async () => {
+    const updates = await db.$queryRaw<{ columnName: string }[]>`
+      SELECT attname AS "columnName"
+      FROM pg_attribute
+      WHERE attrelid = '"InventoryStockHold"'::regclass
+        AND attnum > 0 AND NOT attisdropped
+        AND has_column_privilege(current_user, attrelid, attnum, 'UPDATE')
+      ORDER BY attname
+    `;
+    expect(updates).toEqual([{ columnName: "closedAt" }, { columnName: "status" }]);
   });
 
   it("allows updating only the primary flag on Inventory category assignments", async () => {

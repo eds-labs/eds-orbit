@@ -888,6 +888,19 @@ function ArticleWorkspace({
       render: (row) => row.master.articleType === "bundle" ? "—" : format.format(row.available),
       align: "end",
     },
+    ...([
+      ["physicalOnHand", L("Physischer Bestand", "Physical stock")],
+      ["inspectionOnHand", L("Prüfbestand", "Inspection stock")],
+      ["blocked", L("Gesperrt", "Blocked")],
+      ["publishable", L("Veröffentlichbar (lokal)", "Publishable (local)")],
+    ] as const).map(([id, label]) => ({
+      id,
+      label,
+      render: (row: ArticleRow) => row.master.articleType === "bundle" || row[id] === undefined
+        ? "—"
+        : format.format(row[id]),
+      align: "end" as const,
+    })),
     { id: "ean", label: "EAN/GTIN", render: (row) => row.ean ?? "—" },
     { id: "unit", label: L("Einheit", "Unit"), render: (row) => row.unit },
     {

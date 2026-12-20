@@ -27,6 +27,10 @@ export const articleColumns = [
   "onHand",
   "reserved",
   "available",
+  "physicalOnHand",
+  "inspectionOnHand",
+  "blocked",
+  "publishable",
   "ean",
   "unit",
   "primaryCategoryName",
@@ -66,7 +70,15 @@ type ArticleClassification = {
   tags: ArticleTag[];
 };
 
-type Quantity = { onHand: number; reserved: number; available: number };
+type Quantity = {
+  onHand: number;
+  reserved: number;
+  available: number;
+  physicalOnHand?: number;
+  inspectionOnHand?: number;
+  blocked?: number;
+  publishable?: number;
+};
 export type ArticleRow = ArticleIdentity &
   Quantity &
   ArticleClassification & {
@@ -84,6 +96,8 @@ export type ArticleRow = ArticleIdentity &
 export type StockPosition = Quantity & {
   id: string;
   location: string;
+  salesEligible?: boolean;
+  reservationEligible?: boolean;
   warehouseId?: string | null;
   locationId?: string | null;
 };

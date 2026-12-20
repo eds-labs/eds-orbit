@@ -104,6 +104,7 @@ import {
 } from "./article-pricing";
 import { ArticlePriceQuick, ArticlePurchaseQuick } from "./article-pricing-quick";
 import { pricePath, type PricingCapabilities } from "./article-pricing-context";
+import { ArticleStockOperations } from "./article-stock-operations";
 import { ArticleStockOverview, type StockScope } from "./article-stock-overview";
 import { ArticleLocationPreferences } from "./article-location-preferences";
 import { locationLabel, stockPositionLocationLabel, warehousesPath, type WarehouseCatalog } from "./warehouse-api";
@@ -158,7 +159,9 @@ function signedQuantity(value: number, unit: string, locale: Locale) {
 }
 function quantityLabels(L: Localize) {
   return [
-    L("Bestand", "On hand"),
+    L("Physischer Bestand", "Physical stock"),
+    L("Prüfbestand", "Inspection stock"),
+    L("Gesperrt", "Blocked"),
     L("Reserviert", "Reserved"),
     L("Verfügbar", "Available"),
   ];
@@ -526,7 +529,7 @@ function Overview({
   );
 }
 
-const stockColumnIds = ["location", "onHand", "reserved", "available"] as const;
+const stockColumnIds = ["location", "onHand", "reserved", "available", "physicalOnHand", "inspectionOnHand", "blocked", "publishable"] as const;
 type StockColumnId = (typeof stockColumnIds)[number];
 
 function isStockColumn(id: string): id is StockColumnId {
@@ -689,7 +692,13 @@ function Positions({
                   <td role="cell" className={styles.positionLocation}>
                     {positionName(position)}
                   </td>
-                  {[position.onHand, position.reserved, position.available].map(
+                  {[
+                    position.physicalOnHand ?? position.onHand + (position.inspectionOnHand ?? 0),
+                    position.inspectionOnHand ?? 0,
+                    position.blocked ?? 0,
+                    position.reserved,
+                    position.available,
+                  ].map(
                     (value, index) => (
                       <td key={index} role="cell">
                         <span className={styles.mobileLabel} aria-hidden="true">
@@ -711,6 +720,12 @@ function Positions({
             "This article has no stock positions yet.",
           )}
         </p>
+      )}
+      {article.positions.length > 0 && (
+        <ArticleStockOperations
+          base={base} article={article} locale={locale} write={write}
+          positionName={positionName} onChanged={() => onChanged()}
+        />
       )}
       {write && warehouseOptions.fresh && (
         <details className={styles.positionForm}>
