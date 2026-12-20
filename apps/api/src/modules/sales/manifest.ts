@@ -61,6 +61,7 @@ export const salesModule: ServerModule = {
     "SalesOfferPriceEvidence",
     "SalesArticleMarginRevision",
     "SalesCostWatch",
+    "SalesCrossBorderEvidence",
     "SalesCostProposal",
     "SalesOfferDeliveryDetails",
     "FinanceSaleOrder",

@@ -12,6 +12,7 @@ export const inventoryModule: ServerModule = {
     "FinanceStockItem",
     "FinanceStockMovement",
     "ErpTaxClass",
+    "ErpTaxClassRate",
     "InventoryArticle",
     "InventoryCountryRuleRevision",
     "InventoryRecallRevision",
