@@ -128,6 +128,9 @@ export const platformDeclaration: PlatformDeclaration = {
   tables: [
     "_prisma_migrations",
     "PricingChangeSet",
+    "ErpTransferRun",
+    "ErpTransferTemplate",
+    "ErpTransferIdentity",
     "user",
     "session",
     "account",
