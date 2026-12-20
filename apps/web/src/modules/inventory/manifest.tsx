@@ -15,6 +15,8 @@ import {
   BrandWorkspace,
   ManufacturerWorkspace,
 } from "./manufacturer-workspace";
+import { TaxRatesWorkspace } from "./tax-rates-workspace";
+
 export const inventoryWeb: WebModule = {
   id: "inventory",
   optIn: true,
@@ -104,6 +106,13 @@ export const inventoryWeb: WebModule = {
       component: UnitCatalogWorkspace,
       navKey: "inventory",
       title: { en: "Units of measure", de: "Mengeneinheiten" },
+    },
+    {
+      key: "inventory-tax-rates",
+      path: "tax-rates",
+      component: TaxRatesWorkspace,
+      navKey: "inventory",
+      title: { en: "Tax rates", de: "Steuersätze" },
     },
     {
       key: "inventory-article",

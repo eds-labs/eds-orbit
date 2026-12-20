@@ -11,10 +11,8 @@ import {
   FieldLabel,
   Input,
   Loading,
-  Modal,
   Textarea,
 } from "@/components/ui/primitives";
-import { ApiError, useMutation } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 import type { StudioControlText } from "@/platform/studio/layout-runtime";
 import type { ArticleAdditionalStudioMasterKey } from "../../../../../packages/studio/src/inventory-full-fields.ts";
@@ -27,16 +25,16 @@ import {
   type ArticleList,
 } from "./api";
 import type { ArticleDraft } from "./article-drafts";
-import { articleHref } from "./article-navigation";
+import { articleHref, taxRatesHref } from "./article-navigation";
+import { TaxClassDialog } from "./tax-class-dialog";
 import {
   articleConditions,
   articleMasterMessage,
   articleTypes,
   countryLabel,
-  createTaxClass,
   masterFieldLabel,
   masterValueLabel,
-  patchTaxClass,
+  taxClassLabel,
   taxClassesPath,
   type ArticleCondition,
   type ArticleMasterField,
@@ -102,7 +100,7 @@ export function TaxClassOptions({
   includeInactive = false,
   currentId,
 }: {
-  items: Pick<TaxClass, "id" | "code" | "name" | "active">[];
+  items: Pick<TaxClass, "id" | "code" | "name" | "active" | "managedKind">[];
   locale: Locale;
   includeInactive?: boolean;
   currentId?: string | null;
@@ -113,165 +111,16 @@ export function TaxClassOptions({
         .filter(
           ({ active, id }) => active || includeInactive || id === currentId,
         )
-        .map(({ id, code, name, active }) => (
-          <option key={id} value={id} disabled={!active && !includeInactive}>
-            {code +
-              " · " +
-              name +
-              (!active ? (locale === "de" ? " · Inaktiv" : " · Inactive") : "")}
+        .map((item) => (
+          <option
+            key={item.id}
+            value={item.id}
+            disabled={!item.active && !includeInactive}
+          >
+            {taxClassLabel(item, locale)}
           </option>
         ))}
     </>
-  );
-}
-
-function TaxClassDialog({
-  base,
-  locale,
-  record,
-  onClose,
-  onSaved,
-}: {
-  base: string;
-  locale: Locale;
-  record: TaxClass | null;
-  onClose: () => void;
-  onSaved: (item: TaxClass) => void;
-}) {
-  const L = (de: string, en: string) => (locale === "de" ? de : en);
-  const [code, setCode] = useState(record?.code ?? "");
-  const [name, setName] = useState(record?.name ?? "");
-  const [active, setActive] = useState(record?.active ?? true);
-  const [rate, setRate] = useState(
-    record?.pricePreviewTaxBasisPoints == null ? "" : String(record.pricePreviewTaxBasisPoints / 100).replace(".", locale === "de" ? "," : "."),
-  );
-  const normalizedRate = rate.trim().replace(",", ".");
-  const basisPoints = normalizedRate === "" ? null : Math.round(Number(normalizedRate) * 100);
-  const invalidRate = basisPoints !== null &&
-    (!/^\d{1,3}(?:\.\d{1,2})?$/.test(normalizedRate) || basisPoints > 10_000);
-  const mutation = useMutation();
-
-  async function save() {
-    if (invalidRate) return;
-    const saved = await mutation.run(async () => {
-      try {
-        return record
-          ? await patchTaxClass(base, record.id, {
-              version: record.version,
-              name: name.trim(),
-              active,
-              pricePreviewTaxBasisPoints: basisPoints,
-            })
-          : await createTaxClass(base, {
-              code: code.trim().toUpperCase(),
-              name: name.trim(),
-              pricePreviewTaxBasisPoints: basisPoints,
-            });
-      } catch (error) {
-        if (error instanceof ApiError)
-          throw new Error(articleMasterMessage(error.code, locale));
-        throw error;
-      }
-    });
-    if (saved) onSaved(saved);
-  }
-
-  return (
-    <Modal
-      title={
-        record
-          ? L("Steuerklasse bearbeiten", "Edit tax class")
-          : L("Steuerklasse anlegen", "Create tax class")
-      }
-      onClose={() => {
-        if (!mutation.pending) onClose();
-      }}
-    >
-      <div className={styles.stack}>
-        <Field>
-          <FieldLabel htmlFor="tax-class-code">
-            {L("Steuerklassencode", "Tax class code")}
-          </FieldLabel>
-          <Input
-            id="tax-class-code"
-            value={code}
-            onChange={(event) => setCode(event.currentTarget.value)}
-            readOnly={!!record}
-            maxLength={32}
-            disabled={mutation.pending}
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="tax-class-name">
-            {L("Name der Steuerklasse", "Tax class name")}
-          </FieldLabel>
-          <Input
-            id="tax-class-name"
-            value={name}
-            onChange={(event) => setName(event.currentTarget.value)}
-            maxLength={160}
-            disabled={mutation.pending}
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="tax-class-preview-rate">
-            {L("Steuersatz für die Preisvorschau (%)", "VAT rate for price previews (%)")}
-          </FieldLabel>
-          <Input
-            id="tax-class-preview-rate"
-            inputMode="decimal"
-            maxLength={6}
-            value={rate}
-            onChange={(event) => setRate(event.currentTarget.value)}
-            aria-invalid={invalidRate}
-            aria-describedby={invalidRate ? "tax-class-preview-rate-error" : undefined}
-            disabled={mutation.pending}
-          />
-          {invalidRate && (
-            <small id="tax-class-preview-rate-error">
-              {L("Gib einen Steuersatz von 0 bis 100 % ein.", "Enter a rate between 0 and 100%.")}
-            </small>
-          )}
-        </Field>
-        {record && (
-          <label>
-            <input
-              type="checkbox"
-              checked={active}
-              onChange={(event) => setActive(event.currentTarget.checked)}
-              disabled={mutation.pending}
-            />{" "}
-            {L("Steuerklasse aktiv", "Tax class active")}
-          </label>
-        )}
-        {mutation.error && <Alert kind="error">{mutation.error}</Alert>}
-        <div className={styles.actions}>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onClose}
-            disabled={mutation.pending}
-          >
-            {L("Abbrechen", "Cancel")}
-          </Button>
-          <Button
-            type="button"
-            onClick={() => void save()}
-            disabled={
-              mutation.pending ||
-              invalidRate ||
-              !name.trim() ||
-              (!record &&
-                !/^[A-Z0-9][A-Z0-9._-]{0,31}$/.test(code.trim().toUpperCase()))
-            }
-          >
-            {mutation.pending
-              ? L("Wird gespeichert …", "Saving…")
-              : L("Steuerklasse speichern", "Save tax class")}
-          </Button>
-        </div>
-      </div>
-    </Modal>
   );
 }
 
@@ -296,6 +145,7 @@ function TaxClassField({
 }) {
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   const { settings } = useInventoryAccess();
+  const { project } = useWorkspace();
   const catalog = useInventoryQuery<{ items: TaxClass[] }>(
     taxClassesPath(base),
   );
@@ -323,7 +173,7 @@ function TaxClassField({
         }
         disabled={disabled || catalog.loading || !!catalog.error}
         aria-invalid={fieldError || undefined}
-        aria-describedby={text?.helpText ? id + "-hint" : undefined}
+        aria-describedby={id + "-hint"}
       >
         <option value="">
           {L("Keine Steuerklasse zugeordnet", "No tax class assigned")}
@@ -336,8 +186,8 @@ function TaxClassField({
       </select>
       <p className="field-hint" id={id + "-hint"}>
         {L(
-          "Die Steuerklasse ist eine Zuordnung. Belege verwenden weiterhin den dort gewählten Steuersatz.",
-          "The tax class records a classification. Documents continue to use their selected tax rate.",
+          "Die Steuerklasse bestimmt den Ländersatz für steuerpflichtige Verkaufspositionen.",
+          "The tax class determines the country rate for taxable sales lines.",
         )}
         {text?.helpText && " " + text.helpText}
       </p>
@@ -348,17 +198,28 @@ function TaxClassField({
           retry={catalog.refresh}
         />
       )}
-      {settings && !disabled && (
+      {!disabled && (
         <div className={styles.actions}>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => setDialog({ record: null })}
-          >
-            {L("Steuerklasse anlegen", "Create tax class")}
+          <Button size="sm" variant="ghost" asChild>
+            <Link
+              href={taxRatesHref(project.id, draft.master.taxClassId)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {L("Steuersatzverwaltung öffnen", "Open tax rate management")}
+            </Link>
           </Button>
-          {selected && (
+          {settings && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setDialog({ record: null })}
+            >
+              {L("Steuerklasse anlegen", "Create tax class")}
+            </Button>
+          )}
+          {settings && selected && (
             <Button
               type="button"
               size="sm"

@@ -1,3 +1,4 @@
+import { readOrderSource } from "../src/modules/sales/operations-context.ts";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { authDb } from "../../../packages/db/src/index.ts";
@@ -157,6 +158,75 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       };
     };
     type Order = { id: string; lines: { sourceOfferLineId: string }[] };
+
+    it("freezes jurisdiction VAT through the Sales draft and offer-to-order lifecycle", async () => {
+      const rateId = randomUUID();
+      const taxClassId = randomUUID();
+      const original = await fixture.run(async (tx, scope) => {
+        const { workspaceId, projectId } = scope;
+        const { articleId } = await tx.financeStockItem.findUniqueOrThrow({
+          where: { id: fixture.itemId },
+        });
+        const article = await tx.inventoryArticle.findUniqueOrThrow({
+          where: { id: articleId }, select: { taxClassId: true },
+        });
+        await tx.erpTaxClass.create({
+          data: { id: taxClassId, workspaceId, projectId, code: "AP08-COUNTRY-VAT", name: "Synthetic country VAT" },
+        });
+        await tx.erpTaxClassRate.create({
+          data: {
+            id: rateId, workspaceId, projectId, taxClassId, countryCode: "AT",
+            basisPoints: 2000, effectiveFrom: new Date("2026-01-01T00:00:00.000Z"),
+          },
+        });
+        await tx.inventoryArticle.update({ where: { id: articleId }, data: { taxClassId } });
+        return { articleId, taxClassId: article.taxClassId };
+      });
+      try {
+        const base = input();
+        const taxContext = { countryCode: "AT", on: "2026-12-20" };
+        const position = { ...base.snapshot.lines[0]!, quantity: 1, taxBasisPoints: 0 };
+        const draft = await okay<Offer>(post("", {
+          ...base,
+          snapshot: { ...base.snapshot, lines: [position], taxContext },
+        }));
+        const evidence = { rateId, classId: taxClassId, basisPoints: 2000, status: "resolved" };
+        expect(draft.snapshot).toMatchObject({
+          taxContext,
+          lines: [{ taxBasisPoints: 2000, taxEvidence: evidence }],
+          amounts: { totals: { gross: "120.00" } },
+        });
+        await okay(post(`/${draft.id}/release`, confirm));
+        await fixture.run((tx, { workspaceId, projectId }) => tx.erpTaxClassRate.create({
+          data: {
+            id: randomUUID(), workspaceId, projectId, taxClassId, countryCode: "AT",
+            basisPoints: 2100, effectiveFrom: new Date("2026-12-01T00:00:00.000Z"),
+          },
+        }));
+        await okay(post(`/${draft.id}/accept`, confirm));
+        const order = await okay<Order>(post(`/${draft.id}/order`));
+        expect(order.lines).toMatchObject([{ taxBasisPoints: 2000 }]);
+        const source = await fixture.run((tx, scope) => readOrderSource(tx, scope, order.id));
+        expect(source.snapshot).toMatchObject({
+          taxContext, lines: [{ taxBasisPoints: 2000, taxEvidence: evidence }],
+        });
+        const { id: _lineId, ...legacyLine } = position;
+        const legacy = await okay<Offer>(post("", {
+          ...input(),
+          lifecycle: undefined,
+          snapshot: { ...base.snapshot, lines: [legacyLine], taxContext },
+        }));
+        const generatedId = legacy.snapshot.lines[0]?.id;
+        expect(generatedId).toMatch(/^[a-f0-9-]{36}$/u);
+        await okay(post(`/${legacy.id}/accept`));
+        const legacyOrder = await okay<Order>(post(`/${legacy.id}/order`));
+        expect(legacyOrder.lines).toMatchObject([{ sourceOfferLineId: generatedId, taxBasisPoints: 2100 }]);
+      } finally {
+        await fixture.run((tx) => tx.inventoryArticle.update({
+          where: { id: original.articleId }, data: { taxClassId: original.taxClassId },
+        }));
+      }
+    });
 
     it("releases and accepts only the current revision, then converts it once with frozen sources", async () => {
       const termId = randomUUID();

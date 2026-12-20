@@ -99,8 +99,23 @@ export type TaxClass = {
   name: string;
   active: boolean;
   version: number;
+  managedKind?: "standard" | "reduced" | null;
   pricePreviewTaxBasisPoints?: number | null;
 };
+
+export function taxClassLabel(
+  { code, name, active, managedKind }: Pick<TaxClass, "code" | "name" | "active" | "managedKind">,
+  locale: Locale,
+) {
+  const title =
+    managedKind === "standard"
+      ? "Standard"
+      : managedKind === "reduced"
+        ? locale === "de" ? "Ermäßigt" : "Reduced"
+        : code + " · " + name;
+  return title + (active ? "" : locale === "de" ? " · Archiviert" : " · Archived");
+}
+
 export const taxClassesPath = (base: string) => base + "/tax-classes";
 export const createTaxClass = (
   base: string,

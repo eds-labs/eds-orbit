@@ -8,6 +8,12 @@ import type { ArticleMasterFilters } from "./article-master-api";
 export const inventoryHref = (projectId: string) =>
   `/p/${encodeURIComponent(projectId)}/inventory`;
 
+export function taxRatesHref(projectId: string, taxClassId?: string | null) {
+  const params = new URLSearchParams({ erpView: "tax-rates" });
+  if (taxClassId) params.set("taxClass", taxClassId);
+  return `${inventoryHref(projectId)}/tax-rates?${params}`;
+}
+
 export const articleHref = (projectId: string, articleId: string) =>
   `${inventoryHref(projectId)}/articles/${encodeURIComponent(articleId)}`;
 

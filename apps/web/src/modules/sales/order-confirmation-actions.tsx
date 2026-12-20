@@ -1,5 +1,6 @@
 "use client";
 
+import { taxDocumentMessage } from "./document-tax-fields";
 import { useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useWorkspace } from "@/components/workspace-context";
 import { Alert, Button, Loading, Modal } from "@/components/ui/primitives";
@@ -170,6 +171,7 @@ export function OrderConfirmationActions({
     previewPath && previewResource.errorPath === previewPath
       ? previewResource.error
       : null;
+  const previewTaxError = previewError && taxDocumentMessage(previewError.code, L);
   const previewMessage = knownErrors[previewError?.code ?? ""] ?? [
     "Die Freigabevorschau konnte nicht geladen werden.",
     "Could not load the release preview.",
@@ -272,13 +274,14 @@ export function OrderConfirmationActions({
         return;
       }
       const known = issue instanceof ApiError && knownErrors[issue.code];
+      const taxError = issue instanceof ApiError && taxDocumentMessage(issue.code, L);
       setError(
-        known
+        taxError || (known
           ? L(known[0], known[1])
           : L(
               "Die Aktion konnte nicht abgeschlossen werden. Prüfe den Auftrag und versuche es erneut.",
               "Could not complete the action. Review the order and try again.",
-            ),
+            )),
       );
     } finally {
       pending.current = false;
@@ -398,7 +401,7 @@ export function OrderConfirmationActions({
                             "Prüfe die aktuellen Freigabedaten erneut.",
                             "Review the current release details again.",
                           )
-                        : L(previewMessage[0], previewMessage[1])}
+                        : (previewTaxError || L(previewMessage[0], previewMessage[1]))}
                     </p>
                     <Button
                       type="button"

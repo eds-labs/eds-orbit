@@ -1,3 +1,4 @@
+import { resolveDocumentTaxes } from "./document-tax.ts";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { DbTx, Prisma } from "../../../../../packages/db/src/index.ts";
@@ -13,6 +14,7 @@ import {
   salesOrderDraftSnapshot,
   type SalesOrderDraftInput,
   type SalesOrderDraftLine,
+  type SalesOrderDraftTerms,
   type SalesOrderDraftTermsInput,
   type SalesOrderDraftSnapshot,
   type SalesOrderDraftView,
@@ -98,6 +100,7 @@ function visibleLine({
 function editableLine({
   unitSnapshot: _snapshot,
   appliedPrice: _price,
+  taxEvidence: _tax,
   ...line
 }: ReturnType<typeof visibleLine>) {
   return line;
@@ -136,6 +139,7 @@ function normalized({
   address,
   currency,
   promisedDeliveryOn,
+  taxContext,
   lines,
 }: DraftContent): DraftContent {
   return {
@@ -143,6 +147,7 @@ function normalized({
     address,
     currency,
     ...(promisedDeliveryOn && { promisedDeliveryOn }),
+    ...(taxContext && { taxContext }),
     lines: lines.map((line) => ({
       ...line,
       id: line.id.toLowerCase(),
@@ -193,6 +198,7 @@ async function draftLines(
   echoedUnits?: ReadonlyMap<string, NonNullable<StoredLine["unitSnapshot"]>>,
   contentLanguage?: string,
   pricing?: { partnerId: string; keepPrior: boolean },
+  taxInput?: Parameters<typeof resolveDocumentTaxes>[2],
 ): Promise<StoredLine[]> {
   const byId = new Map(previous.map((line) => [line.id, line]));
   const resolvedLines = lines.map((line) => {
@@ -317,6 +323,10 @@ async function draftLines(
       },
     });
   }
+  if (taxInput) {
+    const taxed = await resolveDocumentTaxes(tx, s, taxInput, stored.map(({ line }) => line));
+    for (const [index, line] of taxed.entries()) stored[index]!.line = line;
+  }
   return pricing
     ? pinOrderDraftPrices(tx, s, { ...pricing, currency }, stored)
     : stored.map(({ line }) => line);
@@ -341,6 +351,29 @@ async function findDraft(tx: DbTx, s: Scope, id: string) {
   return row;
 }
 
+async function draftTaxInput(
+  tx: DbTx,
+  s: Scope,
+  content: DraftContent,
+  partnerId: string,
+  terms?: SalesOrderDraftTerms,
+): Promise<Parameters<typeof resolveDocumentTaxes>[2] | undefined> {
+  if (!content.taxContext) return;
+  const profile = await tx.salesCustomerProfile.findFirst({
+    where: { workspaceId: s.workspaceId, projectId: s.projectId, id: content.customerId, partnerId },
+    select: { defaultBusinessType: true },
+  });
+  const country = typeof terms?.shippingAddress === "object"
+    ? terms.shippingAddress?.countryCode
+    : content.address.countryCode;
+  return {
+    taxContext: content.taxContext,
+    partnerId,
+    businessType: profile?.defaultBusinessType ?? "B2B",
+    ...(country && { destination: { kind: "delivery", country } }),
+  };
+}
+
 async function prepareNewDraft(
   tx: DbTx,
   s: Scope,
@@ -353,6 +386,7 @@ async function prepareNewDraft(
   const lines = await draftLines(
     tx, s, content, [], undefined, terms?.contentLanguage,
     { partnerId: partner.id, keepPrior: false },
+    await draftTaxInput(tx, s, content, partner.id, terms),
   );
   const snapshot = {
     ...content,
@@ -580,7 +614,8 @@ export async function freezeRecurringOrderDraft(
   if (
     row.immediateSale ||
     process.kind === "direct_sale" ||
-    snapshot.promisedDeliveryOn
+    snapshot.promisedDeliveryOn ||
+    snapshot.taxContext
   )
     throw new DomainError("SALES_RECURRING_SOURCE_UNSUPPORTED", 409);
   const frozen = recurringOrderDraftSource.parse({
@@ -636,7 +671,7 @@ export async function patchOrderDraft(
   // Existing clients can echo a view line. Always derive its new factor and
   // physical quantity from the saved source and the actual editable input.
   const editableChanges = changedLines?.map(
-    ({ unitSnapshot, appliedPrice: _price, ...line }) => {
+    ({ unitSnapshot, appliedPrice: _price, taxEvidence: _tax, ...line }) => {
       if (unitSnapshot) echoedUnits.set(line.id.toLowerCase(), unitSnapshot);
       return line;
     },
@@ -658,6 +693,7 @@ export async function patchOrderDraft(
   const lines = await draftLines(
     tx, s, content, snapshot.lines, echoedUnits, terms?.contentLanguage,
     { partnerId: selected.id, keepPrior: sameCustomer && content.currency === snapshot.currency },
+    await draftTaxInput(tx, s, content, selected.id, terms),
   );
   const next = {
     ...content,

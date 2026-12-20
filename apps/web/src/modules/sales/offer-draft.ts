@@ -1,3 +1,4 @@
+import type { SalesLineTaxEvidence, SalesTaxContext } from "../../../../../packages/schemas/src/sales-tax";
 import type {
   SalesPositionUnitOption,
   SalesQuantitySnapshot,
@@ -41,6 +42,7 @@ type StoredLine = LineText & {
   unitCode?: string;
   unitSnapshot?: SalesQuantitySnapshot;
   taxBasisPoints: number;
+  taxEvidence?: SalesLineTaxEvidence;
   discountBasisPoints?: number;
   priceSource?: "manual";
   localizedTexts?: Record<string, Text>;
@@ -66,6 +68,7 @@ export type Offer = {
   snapshot: {
     recipient: { name: string; address: string; country: string };
     destination?: Destination;
+    taxContext?: SalesTaxContext;
     currency: string;
     businessType: string;
     paymentConditions?: z.infer<typeof selectedPaymentConditions>;
@@ -116,6 +119,7 @@ export type DraftLine = {
   unit: string;
   unitCode?: string;
   tax: string;
+  taxEvidence?: SalesLineTaxEvidence | undefined;
   discount: string;
   discountChanged?: boolean;
   priceSource?: "manual";
@@ -218,6 +222,7 @@ export function restoreLine(
     unit: line.unit ?? line.unitSnapshot?.unitCode ?? "",
     unitCode: line.unitCode,
     tax: String(line.taxBasisPoints / 100),
+    taxEvidence: line.taxEvidence,
     discount:
       line.discountBasisPoints === undefined
         ? ""

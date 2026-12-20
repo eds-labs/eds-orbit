@@ -28,7 +28,7 @@ const REPRESENTATIVES_TABLES = ["RepresentativeAssignmentRevision", "Representat
 const ADVANCE_TABLES = ["SalesAdvanceRequest", "FinanceAdvanceReceipt", "FinanceAdvanceAction", "FinanceAdvanceApplication"];
 const SALES_PROCESS_TABLES = ["SalesProcessProfileRevision", "SalesOrderProcessAssignment", "SalesDiscountApprovalRule"];
 const SALES_FOLLOWUP_TABLE = "SalesDeliveryFollowup";
-const OPERATIONS_TABLES = [...REPRESENTATIVES_TABLES, ...ADVANCE_TABLES, ...SALES_PROCESS_TABLES, SALES_FOLLOWUP_TABLE, "FinanceRefundIntent","FinanceRefundEvent","LogisticsReturnReplacement","LogisticsReturnDisposition","LogisticsReturnDispositionLine","LogisticsReturnLine","LogisticsReturnReceipt","LogisticsReturnReceiptLine","SalesInvoiceCorrection","SalesInvoiceAllocation","SalesInvoiceDraft","SalesInvoiceSourceFinding","SalesImmediateSale","SalesServiceProof","SalesDeliverySource","SalesOrderRevision","SalesOrderConfirmation","FinanceDocumentHandoff","FinanceShipment","FinanceTrackingEvent","FinanceReturnCase","CustomerPortalMember","CustomerPortalGrant","FinancePaymentNotice","FinanceIssuerRelease", "FinanceSaleOffer", "FinanceStockItem", "FinanceSaleOrder", "FinanceSaleLine", "FinanceStockMovement", "FinanceDelivery", "FinanceIssuedInvoice", "FinanceContract", "FinanceContractRevision", "FinanceSubscription", "FinanceLicenseSeat", "FinanceSubscriptionPeriod", "WorkHrGrant", "WorkEmployee", "WorkAttendance", "WorkTimeCorrection", "WorkAbsence", "WorkEquipment", "WorkEquipmentEvent", "WorkInstructionRevision", "WorkQualityCheck", "WorkQualityMeasure"];
+const OPERATIONS_TABLES = [...REPRESENTATIVES_TABLES, ...ADVANCE_TABLES, ...SALES_PROCESS_TABLES, SALES_FOLLOWUP_TABLE, "FinanceRefundIntent","FinanceRefundEvent","LogisticsReturnReplacement","LogisticsReturnDisposition","LogisticsReturnDispositionLine","LogisticsReturnLine","LogisticsReturnReceipt","LogisticsReturnReceiptLine","SalesInvoiceCorrection","SalesInvoiceAllocation","SalesInvoiceDraft","SalesCrossBorderEvidence","SalesInvoiceSourceFinding","SalesImmediateSale","SalesServiceProof","SalesDeliverySource","SalesOrderRevision","SalesOrderConfirmation","FinanceDocumentHandoff","FinanceShipment","FinanceTrackingEvent","FinanceReturnCase","CustomerPortalMember","CustomerPortalGrant","FinancePaymentNotice","FinanceIssuerRelease", "FinanceSaleOffer", "FinanceStockItem", "FinanceSaleOrder", "FinanceSaleLine", "FinanceStockMovement", "FinanceDelivery", "FinanceIssuedInvoice", "FinanceContract", "FinanceContractRevision", "FinanceSubscription", "FinanceLicenseSeat", "FinanceSubscriptionPeriod", "WorkHrGrant", "WorkEmployee", "WorkAttendance", "WorkTimeCorrection", "WorkAbsence", "WorkEquipment", "WorkEquipmentEvent", "WorkInstructionRevision", "WorkQualityCheck", "WorkQualityMeasure"];
 // Purchasing and AP02 records are populated by their contract-specific HTTP fixtures.
 const AP02_TABLES = [
   "CrmPartnerNote", "CrmPartnerTaxIdentifiers",
@@ -134,6 +134,7 @@ const PROJECT_TABLES = [
   "InventoryItemGroup",
   "ErpTag",
   "ErpTaxClass",
+  "ErpTaxClassRate",
   "InventoryManufacturer",
   "InventoryManufacturerBrand",
   "InventoryManufacturerDocument",
@@ -436,6 +437,7 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     InventoryItemGroup: [true, true, false, false],
     ErpTag: [true, true, false, false],
     ErpTaxClass: [true, true, false, false],
+    ErpTaxClassRate: [true, true, false, false],
     InventoryBrand: [true, true, false, false],
     InventoryCategory: [true, true, true, false],
     InventoryCategoryContent: [true, true, false, false],
@@ -1061,6 +1063,12 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
           id: randomUUID(),
           code: "STANDARD",
           name: "Synthetic tax class",
+        },
+      });
+      await tx.erpTaxClassRate.create({
+        data: {
+          ...projectScope, id: randomUUID(), taxClassId: taxClass.id,
+          countryCode: "DE", basisPoints: 1900, effectiveFrom: new Date("2026-01-01"),
         },
       });
       const variantUnit = await tx.inventoryUnit.create({
@@ -2876,7 +2884,9 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
   it("limits Inventory directory updates to editable columns and keeps auth outside business records", async () => {
     const expected = {
       ErpTag: ["active", "color", "description", "name"],
-      ErpTaxClass: ["active", "name", "updatedAt", "version"],
+      ErpTaxClass: ["active", "name", "pricePreviewTaxBasisPoints", "updatedAt", "version"],
+      ErpTaxClassRate: [],
+      SalesCrossBorderEvidence: [],
       InventorySetDefinition: [],
       InventorySetVersion: ["activatedAt", "activatedBy", "description", "revision", "updatedAt", "updatedBy", "validFrom", "validUntil"],
       InventorySetComponent: [],
@@ -3676,6 +3686,7 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         t.startsWith("AgentSchedule") ||
         t === "AgentWorkOrder" ||
         t === "SalesOrderDraftCounter" ||
+        t === "ErpTaxClassRate" ||
         t === "ProjectCompanyData",
     ))
       expect({ table, rows: await visible(doomed, table, doomed) }).toEqual({

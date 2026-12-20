@@ -9971,6 +9971,24 @@ export interface paths {
         patch: operations["PATCH__api_projects__projectId_inventory_tax_classes__id"];
         trace?: never;
     };
+    "/api/projects/{projectId}/inventory/tax-classes/{id}/rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/tax-classes/:id/rates */
+        get: operations["GET__api_projects__projectId_inventory_tax_classes__id_rates"];
+        put?: never;
+        /** /api/projects/:projectId/inventory/tax-classes/:id/rates */
+        post: operations["POST__api_projects__projectId_inventory_tax_classes__id_rates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/inventory/articles/{id}/bom": {
         parameters: {
             query?: never;
@@ -13395,6 +13413,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/finance/sales/tax-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/sales/tax-preview */
+        post: operations["POST__api_projects__projectId_finance_sales_tax_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/finance/sales/offers/price-preview": {
         parameters: {
             query?: never;
@@ -14831,6 +14866,57 @@ export interface paths {
         put?: never;
         /** /api/projects/:projectId/finance/sales/output/:kind/:id/sends/:sendId/reconcile */
         post: operations["POST__api_projects__projectId_finance_sales_output__kind__id_sends__sendId_reconcile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/sales/deliveries/{id}/cross-border-evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/sales/deliveries/:id/cross-border-evidence */
+        post: operations["POST__api_projects__projectId_finance_sales_deliveries__id_cross_border_evidence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/sales/deliveries/{id}/vies-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/sales/deliveries/:id/vies-check */
+        post: operations["POST__api_projects__projectId_finance_sales_deliveries__id_vies_check"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/sales/cross-border-evidence/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/sales/cross-border-evidence/:id/file */
+        get: operations["GET__api_projects__projectId_finance_sales_cross_border_evidence__id_file"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -135754,6 +135840,7 @@ export interface operations {
                             active: boolean;
                             version: number;
                             pricePreviewTaxBasisPoints: number | null;
+                            managedKind: ("standard" | "reduced") | null;
                         }[];
                     };
                 };
@@ -135773,6 +135860,7 @@ export interface operations {
                             active: boolean;
                             version: number;
                             pricePreviewTaxBasisPoints: number | null;
+                            managedKind: ("standard" | "reduced") | null;
                         }[];
                     };
                 };
@@ -135896,6 +135984,7 @@ export interface operations {
                         active: boolean;
                         version: number;
                         pricePreviewTaxBasisPoints: number | null;
+                        managedKind: ("standard" | "reduced") | null;
                     };
                 };
             };
@@ -135913,6 +136002,7 @@ export interface operations {
                         active: boolean;
                         version: number;
                         pricePreviewTaxBasisPoints: number | null;
+                        managedKind: ("standard" | "reduced") | null;
                     };
                 };
             };
@@ -136037,6 +136127,7 @@ export interface operations {
                         active: boolean;
                         version: number;
                         pricePreviewTaxBasisPoints: number | null;
+                        managedKind: ("standard" | "reduced") | null;
                     };
                 };
             };
@@ -136054,6 +136145,328 @@ export interface operations {
                         active: boolean;
                         version: number;
                         pricePreviewTaxBasisPoints: number | null;
+                        managedKind: ("standard" | "reduced") | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_inventory_tax_classes__id_rates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            countryCode: string;
+                            basisPoints: number;
+                            /** Format: date */
+                            effectiveFrom: string;
+                            sourceUrl: string | null;
+                        }[];
+                        references: {
+                            countryCode: string;
+                            candidates: {
+                                basisPoints: number;
+                                /** @enum {string} */
+                                category: "standard" | "reduced" | "special";
+                                description: {
+                                    de: string;
+                                    en: string;
+                                };
+                                /** Format: uri */
+                                sourceUrl: string;
+                                /** Format: date */
+                                checkedOn: string;
+                                /** Format: date */
+                                effectiveFrom: string;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            countryCode: string;
+                            basisPoints: number;
+                            /** Format: date */
+                            effectiveFrom: string;
+                            sourceUrl: string | null;
+                        }[];
+                        references: {
+                            countryCode: string;
+                            candidates: {
+                                basisPoints: number;
+                                /** @enum {string} */
+                                category: "standard" | "reduced" | "special";
+                                description: {
+                                    de: string;
+                                    en: string;
+                                };
+                                /** Format: uri */
+                                sourceUrl: string;
+                                /** Format: date */
+                                checkedOn: string;
+                                /** Format: date */
+                                effectiveFrom: string;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_tax_classes__id_rates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    countryCode: string;
+                    basisPoints: number;
+                    /** Format: date */
+                    effectiveFrom: string;
+                    sourceUrl?: string | null;
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        item: {
+                            /** Format: uuid */
+                            id: string;
+                            countryCode: string;
+                            basisPoints: number;
+                            /** Format: date */
+                            effectiveFrom: string;
+                            sourceUrl: string | null;
+                        };
+                        version: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        item: {
+                            /** Format: uuid */
+                            id: string;
+                            countryCode: string;
+                            basisPoints: number;
+                            /** Format: date */
+                            effectiveFrom: string;
+                            sourceUrl: string | null;
+                        };
+                        version: number;
                     };
                 };
             };
@@ -176891,6 +177304,14 @@ export interface operations {
                             kind: "delivery" | "pickup" | "service";
                             country: string;
                         };
+                        taxContext?: {
+                            countryCode: string;
+                            /** Format: date */
+                            on: string;
+                            /** @enum {string} */
+                            treatment?: "taxable" | "intra_community" | "export";
+                            dispatchCountry?: string;
+                        } | null;
                         recipient?: {
                             name: string;
                             address: string;
@@ -176970,6 +177391,14 @@ export interface operations {
                             kind: "delivery" | "pickup" | "service";
                             country: string;
                         };
+                        taxContext?: {
+                            countryCode: string;
+                            /** Format: date */
+                            on: string;
+                            /** @enum {string} */
+                            treatment?: "taxable" | "intra_community" | "export";
+                            dispatchCountry?: string;
+                        } | null;
                         recipient?: {
                             name: string;
                             address: string;
@@ -177205,6 +177634,14 @@ export interface operations {
                                 kind: "delivery" | "pickup" | "service";
                                 country: string;
                             };
+                            taxContext?: {
+                                countryCode: string;
+                                /** Format: date */
+                                on: string;
+                                /** @enum {string} */
+                                treatment?: "taxable" | "intra_community" | "export";
+                                dispatchCountry?: string;
+                            };
                             recipient: {
                                 name: string;
                                 address: string;
@@ -177328,6 +177765,20 @@ export interface operations {
                                 categoryId?: string | null;
                                 description: string;
                                 effectiveUnitNet?: string;
+                                taxEvidence?: {
+                                    countryCode: string;
+                                    /** Format: date */
+                                    on: string;
+                                    /** @enum {string} */
+                                    treatment: "taxable" | "intra_community" | "export";
+                                    basisPoints: number;
+                                    /** @enum {string} */
+                                    status: "resolved" | "missing" | "pending";
+                                    /** Format: uuid */
+                                    classId?: string;
+                                    /** Format: uuid */
+                                    rateId?: string;
+                                };
                                 unitSnapshot?: {
                                     unitCode: string;
                                     baseUnitCode: string;
@@ -177431,6 +177882,14 @@ export interface operations {
                                 kind: "delivery" | "pickup" | "service";
                                 country: string;
                             };
+                            taxContext?: {
+                                countryCode: string;
+                                /** Format: date */
+                                on: string;
+                                /** @enum {string} */
+                                treatment?: "taxable" | "intra_community" | "export";
+                                dispatchCountry?: string;
+                            };
                             recipient: {
                                 name: string;
                                 address: string;
@@ -177554,6 +178013,20 @@ export interface operations {
                                 categoryId?: string | null;
                                 description: string;
                                 effectiveUnitNet?: string;
+                                taxEvidence?: {
+                                    countryCode: string;
+                                    /** Format: date */
+                                    on: string;
+                                    /** @enum {string} */
+                                    treatment: "taxable" | "intra_community" | "export";
+                                    basisPoints: number;
+                                    /** @enum {string} */
+                                    status: "resolved" | "missing" | "pending";
+                                    /** Format: uuid */
+                                    classId?: string;
+                                    /** Format: uuid */
+                                    rateId?: string;
+                                };
                                 unitSnapshot?: {
                                     unitCode: string;
                                     baseUnitCode: string;
@@ -178138,6 +178611,11 @@ export interface operations {
                             /** Format: date */
                             soldOn: string;
                         };
+                        crossBorderTax?: {
+                            /** @enum {string} */
+                            treatment: "intra_community" | "export";
+                            destinationCountry: string;
+                        };
                         paymentConditions?: {
                             method?: {
                                 /** @enum {string} */
@@ -178681,6 +179159,11 @@ export interface operations {
                             orderReference: string;
                             /** Format: date */
                             soldOn: string;
+                        };
+                        crossBorderTax?: {
+                            /** @enum {string} */
+                            treatment: "intra_community" | "export";
+                            destinationCountry: string;
                         };
                         paymentConditions?: {
                             method?: {
@@ -179698,6 +180181,197 @@ export interface operations {
                             isDefault: boolean;
                         }[];
                         hasMore: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_sales_tax_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    taxContext: {
+                        countryCode: string;
+                        /** Format: date */
+                        on: string;
+                        /** @enum {string} */
+                        treatment?: "taxable" | "intra_community" | "export";
+                        dispatchCountry?: string;
+                    };
+                    reference: {
+                        /** Format: uuid */
+                        customerId: string;
+                    } | {
+                        /** Format: uuid */
+                        companyId: string;
+                    };
+                    /** @enum {string} */
+                    businessType?: "B2B" | "B2C";
+                    destination?: {
+                        country: string;
+                        /** @enum {string} */
+                        kind: "delivery" | "pickup" | "service";
+                    };
+                    lines: {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        articleId?: string;
+                        /** Format: uuid */
+                        itemId?: string;
+                        taxBasisPoints: number;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            taxBasisPoints: number;
+                            taxEvidence?: {
+                                countryCode: string;
+                                /** Format: date */
+                                on: string;
+                                /** @enum {string} */
+                                treatment: "taxable" | "intra_community" | "export";
+                                basisPoints: number;
+                                /** @enum {string} */
+                                status: "resolved" | "missing" | "pending";
+                                /** Format: uuid */
+                                classId?: string;
+                                /** Format: uuid */
+                                rateId?: string;
+                            };
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            taxBasisPoints: number;
+                            taxEvidence?: {
+                                countryCode: string;
+                                /** Format: date */
+                                on: string;
+                                /** @enum {string} */
+                                treatment: "taxable" | "intra_community" | "export";
+                                basisPoints: number;
+                                /** @enum {string} */
+                                status: "resolved" | "missing" | "pending";
+                                /** Format: uuid */
+                                classId?: string;
+                                /** Format: uuid */
+                                rateId?: string;
+                            };
+                        }[];
                     };
                 };
             };
@@ -181957,6 +182631,14 @@ export interface operations {
                     /** @enum {string} */
                     currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                     promisedDeliveryOn?: string | null;
+                    taxContext?: {
+                        countryCode: string;
+                        /** Format: date */
+                        on: string;
+                        /** @enum {string} */
+                        treatment?: "taxable" | "intra_community" | "export";
+                        dispatchCountry?: string;
+                    } | null;
                     lines: {
                         quantity: number | string;
                         unitNet: string;
@@ -182041,6 +182723,14 @@ export interface operations {
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         promisedDeliveryOn?: string | null;
+                        taxContext?: {
+                            countryCode: string;
+                            /** Format: date */
+                            on: string;
+                            /** @enum {string} */
+                            treatment?: "taxable" | "intra_community" | "export";
+                            dispatchCountry?: string;
+                        } | null;
                         lines: {
                             quantity: number | string;
                             unitNet: string;
@@ -182083,6 +182773,20 @@ export interface operations {
                                 scope?: "customer" | "group" | "list" | "standard";
                                 tier: null | string;
                                 requiresOverride: boolean;
+                            };
+                            taxEvidence?: {
+                                countryCode: string;
+                                /** Format: date */
+                                on: string;
+                                /** @enum {string} */
+                                treatment: "taxable" | "intra_community" | "export";
+                                basisPoints: number;
+                                /** @enum {string} */
+                                status: "resolved" | "missing" | "pending";
+                                /** Format: uuid */
+                                classId?: string;
+                                /** Format: uuid */
+                                rateId?: string;
                             };
                         }[];
                         terms?: {
@@ -182258,6 +182962,14 @@ export interface operations {
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         promisedDeliveryOn?: string | null;
+                        taxContext?: {
+                            countryCode: string;
+                            /** Format: date */
+                            on: string;
+                            /** @enum {string} */
+                            treatment?: "taxable" | "intra_community" | "export";
+                            dispatchCountry?: string;
+                        } | null;
                         lines: {
                             quantity: number | string;
                             unitNet: string;
@@ -182300,6 +183012,20 @@ export interface operations {
                                 scope?: "customer" | "group" | "list" | "standard";
                                 tier: null | string;
                                 requiresOverride: boolean;
+                            };
+                            taxEvidence?: {
+                                countryCode: string;
+                                /** Format: date */
+                                on: string;
+                                /** @enum {string} */
+                                treatment: "taxable" | "intra_community" | "export";
+                                basisPoints: number;
+                                /** @enum {string} */
+                                status: "resolved" | "missing" | "pending";
+                                /** Format: uuid */
+                                classId?: string;
+                                /** Format: uuid */
+                                rateId?: string;
                             };
                         }[];
                         terms?: {
@@ -182573,6 +183299,14 @@ export interface operations {
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         promisedDeliveryOn?: string | null;
+                        taxContext?: {
+                            countryCode: string;
+                            /** Format: date */
+                            on: string;
+                            /** @enum {string} */
+                            treatment?: "taxable" | "intra_community" | "export";
+                            dispatchCountry?: string;
+                        } | null;
                         lines: {
                             quantity: number | string;
                             unitNet: string;
@@ -182615,6 +183349,20 @@ export interface operations {
                                 scope?: "customer" | "group" | "list" | "standard";
                                 tier: null | string;
                                 requiresOverride: boolean;
+                            };
+                            taxEvidence?: {
+                                countryCode: string;
+                                /** Format: date */
+                                on: string;
+                                /** @enum {string} */
+                                treatment: "taxable" | "intra_community" | "export";
+                                basisPoints: number;
+                                /** @enum {string} */
+                                status: "resolved" | "missing" | "pending";
+                                /** Format: uuid */
+                                classId?: string;
+                                /** Format: uuid */
+                                rateId?: string;
                             };
                         }[];
                         terms?: {
@@ -182790,6 +183538,14 @@ export interface operations {
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         promisedDeliveryOn?: string | null;
+                        taxContext?: {
+                            countryCode: string;
+                            /** Format: date */
+                            on: string;
+                            /** @enum {string} */
+                            treatment?: "taxable" | "intra_community" | "export";
+                            dispatchCountry?: string;
+                        } | null;
                         lines: {
                             quantity: number | string;
                             unitNet: string;
@@ -182832,6 +183588,20 @@ export interface operations {
                                 scope?: "customer" | "group" | "list" | "standard";
                                 tier: null | string;
                                 requiresOverride: boolean;
+                            };
+                            taxEvidence?: {
+                                countryCode: string;
+                                /** Format: date */
+                                on: string;
+                                /** @enum {string} */
+                                treatment: "taxable" | "intra_community" | "export";
+                                basisPoints: number;
+                                /** @enum {string} */
+                                status: "resolved" | "missing" | "pending";
+                                /** Format: uuid */
+                                classId?: string;
+                                /** Format: uuid */
+                                rateId?: string;
                             };
                         }[];
                         terms?: {
@@ -183099,6 +183869,14 @@ export interface operations {
                     /** @enum {string} */
                     currency?: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                     promisedDeliveryOn?: string | null;
+                    taxContext?: {
+                        countryCode: string;
+                        /** Format: date */
+                        on: string;
+                        /** @enum {string} */
+                        treatment?: "taxable" | "intra_community" | "export";
+                        dispatchCountry?: string;
+                    } | null;
                     lines?: {
                         quantity: number | string;
                         unitNet: string;
@@ -183148,6 +183926,20 @@ export interface operations {
                             tier: string | null;
                             requiresOverride: boolean;
                         };
+                        taxEvidence?: {
+                            countryCode: string;
+                            /** Format: date */
+                            on: string;
+                            /** @enum {string} */
+                            treatment: "taxable" | "intra_community" | "export";
+                            basisPoints: number;
+                            /** @enum {string} */
+                            status: "resolved" | "missing" | "pending";
+                            /** Format: uuid */
+                            classId?: string;
+                            /** Format: uuid */
+                            rateId?: string;
+                        };
                     }[];
                     terms?: {
                         contentLanguage?: string | null;
@@ -183195,6 +183987,14 @@ export interface operations {
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         promisedDeliveryOn?: string | null;
+                        taxContext?: {
+                            countryCode: string;
+                            /** Format: date */
+                            on: string;
+                            /** @enum {string} */
+                            treatment?: "taxable" | "intra_community" | "export";
+                            dispatchCountry?: string;
+                        } | null;
                         lines: {
                             quantity: number | string;
                             unitNet: string;
@@ -183237,6 +184037,20 @@ export interface operations {
                                 scope?: "customer" | "group" | "list" | "standard";
                                 tier: null | string;
                                 requiresOverride: boolean;
+                            };
+                            taxEvidence?: {
+                                countryCode: string;
+                                /** Format: date */
+                                on: string;
+                                /** @enum {string} */
+                                treatment: "taxable" | "intra_community" | "export";
+                                basisPoints: number;
+                                /** @enum {string} */
+                                status: "resolved" | "missing" | "pending";
+                                /** Format: uuid */
+                                classId?: string;
+                                /** Format: uuid */
+                                rateId?: string;
                             };
                         }[];
                         terms?: {
@@ -183412,6 +184226,14 @@ export interface operations {
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         promisedDeliveryOn?: string | null;
+                        taxContext?: {
+                            countryCode: string;
+                            /** Format: date */
+                            on: string;
+                            /** @enum {string} */
+                            treatment?: "taxable" | "intra_community" | "export";
+                            dispatchCountry?: string;
+                        } | null;
                         lines: {
                             quantity: number | string;
                             unitNet: string;
@@ -183454,6 +184276,20 @@ export interface operations {
                                 scope?: "customer" | "group" | "list" | "standard";
                                 tier: null | string;
                                 requiresOverride: boolean;
+                            };
+                            taxEvidence?: {
+                                countryCode: string;
+                                /** Format: date */
+                                on: string;
+                                /** @enum {string} */
+                                treatment: "taxable" | "intra_community" | "export";
+                                basisPoints: number;
+                                /** @enum {string} */
+                                status: "resolved" | "missing" | "pending";
+                                /** Format: uuid */
+                                classId?: string;
+                                /** Format: uuid */
+                                rateId?: string;
                             };
                         }[];
                         terms?: {
@@ -194548,6 +195384,8 @@ export interface operations {
                                 /** @enum {string} */
                                 currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                                 customerName: null | string;
+                                /** @enum {string} */
+                                crossBorderTreatment?: "intra_community" | "export";
                                 deliverySources?: {
                                     /** Format: uuid */
                                     deliveryId: string;
@@ -194636,6 +195474,8 @@ export interface operations {
                                 /** @enum {string} */
                                 currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                                 customerName: null | string;
+                                /** @enum {string} */
+                                crossBorderTreatment?: "intra_community" | "export";
                                 deliverySources?: {
                                     /** Format: uuid */
                                     deliveryId: string;
@@ -194796,6 +195636,28 @@ export interface operations {
                         issueDate: string;
                         /** @enum {boolean} */
                         xrechnungPilot?: true;
+                        crossBorder?: {
+                            /** @enum {string} */
+                            treatment: "intra_community" | "export";
+                            mayRecordEvidence: boolean;
+                            onlineVatCheck: boolean;
+                            deliveries: {
+                                /** Format: uuid */
+                                id: string;
+                                reference: string;
+                                /** Format: date */
+                                deliveredOn: string;
+                                /** Format: date */
+                                invoiceBy?: string;
+                                transportConfirmed: boolean;
+                                /** @enum {string} */
+                                vatStatus: "not_required" | "missing" | "valid" | "invalid" | "unavailable";
+                                /** Format: uuid */
+                                transportEvidenceId?: string;
+                                /** Format: uuid */
+                                vatEvidenceId?: string;
+                            }[];
+                        };
                         dueDate: string | null;
                         issuers: {
                             /** Format: uuid */
@@ -194818,6 +195680,28 @@ export interface operations {
                         issueDate: string;
                         /** @enum {boolean} */
                         xrechnungPilot?: true;
+                        crossBorder?: {
+                            /** @enum {string} */
+                            treatment: "intra_community" | "export";
+                            mayRecordEvidence: boolean;
+                            onlineVatCheck: boolean;
+                            deliveries: {
+                                /** Format: uuid */
+                                id: string;
+                                reference: string;
+                                /** Format: date */
+                                deliveredOn: string;
+                                /** Format: date */
+                                invoiceBy?: string;
+                                transportConfirmed: boolean;
+                                /** @enum {string} */
+                                vatStatus: "not_required" | "missing" | "valid" | "invalid" | "unavailable";
+                                /** Format: uuid */
+                                transportEvidenceId?: string;
+                                /** Format: uuid */
+                                vatEvidenceId?: string;
+                            }[];
+                        };
                         dueDate: string | null;
                         issuers: {
                             /** Format: uuid */
@@ -195534,6 +196418,8 @@ export interface operations {
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         customerName: null | string;
+                        /** @enum {string} */
+                        crossBorderTreatment?: "intra_community" | "export";
                         deliverySources?: {
                             /** Format: uuid */
                             deliveryId: string;
@@ -195654,6 +196540,8 @@ export interface operations {
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         customerName: null | string;
+                        /** @enum {string} */
+                        crossBorderTreatment?: "intra_community" | "export";
                         deliverySources?: {
                             /** Format: uuid */
                             deliveryId: string;
@@ -195872,6 +196760,8 @@ export interface operations {
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         customerName: null | string;
+                        /** @enum {string} */
+                        crossBorderTreatment?: "intra_community" | "export";
                         deliverySources?: {
                             /** Format: uuid */
                             deliveryId: string;
@@ -195992,6 +196882,8 @@ export interface operations {
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         customerName: null | string;
+                        /** @enum {string} */
+                        crossBorderTreatment?: "intra_community" | "export";
                         deliverySources?: {
                             /** Format: uuid */
                             deliveryId: string;
@@ -196226,6 +197118,8 @@ export interface operations {
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         customerName: null | string;
+                        /** @enum {string} */
+                        crossBorderTreatment?: "intra_community" | "export";
                         deliverySources?: {
                             /** Format: uuid */
                             deliveryId: string;
@@ -196346,6 +197240,8 @@ export interface operations {
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         customerName: null | string;
+                        /** @enum {string} */
+                        crossBorderTreatment?: "intra_community" | "export";
                         deliverySources?: {
                             /** Format: uuid */
                             deliveryId: string;
@@ -196564,6 +197460,8 @@ export interface operations {
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         customerName: null | string;
+                        /** @enum {string} */
+                        crossBorderTreatment?: "intra_community" | "export";
                         deliverySources?: {
                             /** Format: uuid */
                             deliveryId: string;
@@ -196639,6 +197537,8 @@ export interface operations {
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         customerName: null | string;
+                        /** @enum {string} */
+                        crossBorderTreatment?: "intra_community" | "export";
                         deliverySources?: {
                             /** Format: uuid */
                             deliveryId: string;
@@ -196812,6 +197712,8 @@ export interface operations {
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         customerName: null | string;
+                        /** @enum {string} */
+                        crossBorderTreatment?: "intra_community" | "export";
                         deliverySources?: {
                             /** Format: uuid */
                             deliveryId: string;
@@ -196887,6 +197789,8 @@ export interface operations {
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         customerName: null | string;
+                        /** @enum {string} */
+                        crossBorderTreatment?: "intra_community" | "export";
                         deliverySources?: {
                             /** Format: uuid */
                             deliveryId: string;
@@ -197060,6 +197964,8 @@ export interface operations {
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         customerName: null | string;
+                        /** @enum {string} */
+                        crossBorderTreatment?: "intra_community" | "export";
                         deliverySources?: {
                             /** Format: uuid */
                             deliveryId: string;
@@ -197135,6 +198041,8 @@ export interface operations {
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         customerName: null | string;
+                        /** @enum {string} */
+                        crossBorderTreatment?: "intra_community" | "export";
                         deliverySources?: {
                             /** Format: uuid */
                             deliveryId: string;
@@ -197314,6 +198222,8 @@ export interface operations {
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         customerName: null | string;
+                        /** @enum {string} */
+                        crossBorderTreatment?: "intra_community" | "export";
                         deliverySources?: {
                             /** Format: uuid */
                             deliveryId: string;
@@ -197434,6 +198344,8 @@ export interface operations {
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                         customerName: null | string;
+                        /** @enum {string} */
+                        crossBorderTreatment?: "intra_community" | "export";
                         deliverySources?: {
                             /** Format: uuid */
                             deliveryId: string;
@@ -197700,6 +198612,8 @@ export interface operations {
                             /** @enum {string} */
                             currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                             customerName: null | string;
+                            /** @enum {string} */
+                            crossBorderTreatment?: "intra_community" | "export";
                             deliverySources?: {
                                 /** Format: uuid */
                                 deliveryId: string;
@@ -197846,6 +198760,8 @@ export interface operations {
                             /** @enum {string} */
                             currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                             customerName: null | string;
+                            /** @enum {string} */
+                            crossBorderTreatment?: "intra_community" | "export";
                             deliverySources?: {
                                 /** Format: uuid */
                                 deliveryId: string;
@@ -198105,6 +199021,8 @@ export interface operations {
                             /** @enum {string} */
                             currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                             customerName: null | string;
+                            /** @enum {string} */
+                            crossBorderTreatment?: "intra_community" | "export";
                             deliverySources?: {
                                 /** Format: uuid */
                                 deliveryId: string;
@@ -198251,6 +199169,8 @@ export interface operations {
                             /** @enum {string} */
                             currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                             customerName: null | string;
+                            /** @enum {string} */
+                            crossBorderTreatment?: "intra_community" | "export";
                             deliverySources?: {
                                 /** Format: uuid */
                                 deliveryId: string;
@@ -200290,6 +201210,394 @@ export interface operations {
                         /** Format: date-time */
                         reconciledAt?: string;
                     };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_sales_deliveries__id_cross_border_evidence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "transport" | "vat_official";
+                    /** @enum {boolean} */
+                    confirmed: true;
+                    reference: string;
+                    filename: string;
+                    /** Format: byte */
+                    pdfBase64: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        status: "recorded" | "valid" | "invalid" | "unavailable";
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        status: "recorded" | "valid" | "invalid" | "unavailable";
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_sales_deliveries__id_vies_check: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    issuerReleaseId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        status: "recorded" | "valid" | "invalid" | "unavailable";
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        status: "recorded" | "valid" | "invalid" | "unavailable";
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_sales_cross_border_evidence__id_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
                 };
             };
             /** @description Default Response */

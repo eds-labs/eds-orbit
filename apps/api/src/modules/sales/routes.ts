@@ -1,3 +1,5 @@
+import { previewDocumentTax } from "./document-tax.ts";
+import { salesTaxPreviewInput, salesTaxPreviewView } from "../../../../../packages/schemas/src/sales-tax.ts";
 import { offerPricePreviewInput, previewOfferPrices } from "./offer-prices.ts";
 import {
   companyDirectory,
@@ -569,6 +571,22 @@ export const routes: RoutesContribution = ({ app, auth }) => {
         const partnerId = await offerCustomerPartnerId(tx, s, reference);
         return salesPartnerDocumentAddressProjection(tx, s, partnerId);
       });
+    },
+  );
+
+  app.post(
+    b + "/sales/tax-preview",
+    {
+      config: { openApiResponse: "declared", rateLimit: { max: 30, timeWindow: "1 minute" } },
+      schema: {
+        body: salesContract(salesTaxPreviewInput, "input"),
+        response: { 200: salesContract(salesTaxPreviewView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s) => previewDocumentTax(tx, s, req.body));
     },
   );
 

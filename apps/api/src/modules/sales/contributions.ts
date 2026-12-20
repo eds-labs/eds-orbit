@@ -22,6 +22,7 @@ import { pricingPublicationRoutes } from "./pricing-publication-routes.ts";
 import { pricingDraftPreviewRoute } from "./pricing-draft-preview-route.ts";
 import { customerMasterRoutes } from "./customer-master-routes.ts";
 import { salesCustomerPartnerExtension } from "./customer-master.ts";
+import { crossBorderEvidenceRoutes } from "./cross-border-evidence-routes.ts";
 import { documentOutputRoutes } from "./document-output-routes.ts";
 import { xrechnungRoutes } from "./xrechnung-routes.ts";
 import { recurringOrderRoutes } from "./recurring-order-routes.ts";
@@ -77,6 +78,7 @@ export const salesContributions: ModuleContributions = {
   routes: (context) => {
     routes(context);
     documentOutputRoutes(context);
+    crossBorderEvidenceRoutes(context);
     xrechnungRoutes(context);
     recurringOrderRoutes(context);
     salesMilestoneBillingRoutes(context);

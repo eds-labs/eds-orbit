@@ -1,5 +1,7 @@
 "use client";
 
+import type { SalesTaxContext } from "../../../../../packages/schemas/src/sales-tax";
+import { DocumentTaxFields, previewTaxPosition, taxDocumentMessage } from "./document-tax-fields";
 import { Ellipsis, ExternalLink, Save } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -140,6 +142,7 @@ import styles from "./order-draft.module.css";
 type DraftState = DraftCustomerValues & {
   customerId: string;
   promisedDeliveryOn: string;
+  taxContext: SalesTaxContext | null;
   lines: DraftLineFields[];
 };
 
@@ -158,6 +161,7 @@ function formValues(saved: SalesOrderDraftView | null): DraftState {
     customerId: header.customerId,
     ...draftCustomerValues(saved?.address, saved?.currency, saved?.terms),
     promisedDeliveryOn: saved?.promisedDeliveryOn ?? "",
+    taxContext: saved?.taxContext ?? null,
     lines: saved ? saved.lines.map((value) => {
       const line = draftLineFields(value);
       return line.appliedPrice ? { ...line, priceKey: orderDraftPriceKey(header, line) } : line;
@@ -180,6 +184,7 @@ function draftInput(
     customerId,
     currency,
     ...(promisedDeliveryOn && { promisedDeliveryOn }),
+    ...(values.taxContext && { taxContext: values.taxContext }),
     address: serializeDraftAddress(address),
     ...(Object.keys(terms).length && { terms }),
     lines: lines.map((line) => {
@@ -259,6 +264,7 @@ function changes(
       customerId: input.customerId,
     }),
     ...(input.currency !== before.currency && { currency: input.currency }),
+    ...(!sameValues(input.taxContext, before.taxContext) && { taxContext: input.taxContext ?? null }),
     ...(input.promisedDeliveryOn !== before.promisedDeliveryOn && {
       promisedDeliveryOn: input.promisedDeliveryOn ?? null,
     }),
@@ -266,7 +272,10 @@ function changes(
       address: input.address,
     }),
     ...(Object.keys(terms).length && { terms }),
-    ...(!sameValues(lines, before.lines) && { lines }),
+    ...((!sameValues(lines, before.lines) || values.lines.some((line) => {
+      const prior = saved.lines.find(({ id }) => id === line.id);
+      return !sameValues(line.taxEvidence, prior?.taxEvidence);
+    })) && { lines }),
   };
 }
 
@@ -279,6 +288,8 @@ function draftValidationIssue(path: PropertyKey[], L: Localize): Issue {
         fieldId: salesOrderDraftStudioFieldIds.customerId,
         controlId: draftFieldInputId("customerId"),
       };
+    case "taxContext":
+      return { message: L("Prüfe Steuerland und Steuerstichtag.", "Check the tax country and date.") };
     case "currency":
       return {
         message: L("Wähle eine Währung.", "Choose a currency."),
@@ -822,7 +833,7 @@ function OrderDraftEditor({
     } catch (error) {
       const lineError =
         error instanceof ApiError &&
-        (salesUnitError(error.code, locale) ||
+        (taxDocumentMessage(error.code, L) || salesUnitError(error.code, locale) ||
           saleStockReferenceErrors[error.code]?.[locale === "de" ? 0 : 1]);
       if (lineError) {
         showIssue({
@@ -1052,7 +1063,11 @@ function OrderDraftEditor({
   const customerId = draftFieldInputId("customerId");
   const currencyId = draftFieldInputId("currency");
   const promisedId = draftFieldInputId("promisedDeliveryOn");
+  const shippingCountry = typeof values.shippingAddress === "object"
+    ? values.shippingAddress?.countryCode || values.address.countryCode
+    : values.address.countryCode;
   const customerTerms = (
+    <>
     <OrderDraftCommercialTerms
       projectId={project.id}
       languages={project.contentLanguages ?? [project.language]}
@@ -1067,6 +1082,35 @@ function OrderDraftEditor({
       change={changeCustomerField}
       L={L}
     />
+    <DocumentTaxFields
+      base={base}
+      value={values.taxContext}
+      suggestedCountry={shippingCountry}
+      destination={shippingCountry ? { country: shippingCountry, kind: "delivery" } : undefined}
+      reference={values.customerId ? { customerId: values.customerId } : undefined}
+      lines={values.lines.map((line) => previewTaxPosition({
+        ...line, taxBasisPoints: parsePositionBasisPoints(line.taxRate),
+      }))}
+      disabled={!canWrite || saving}
+      allowExemptions={!directSale}
+      L={L}
+      onChange={(taxContext) => change({ taxContext })}
+      onApply={(lines) => {
+        const byId = new Map(lines.map((line) => [line.id, line]));
+        setValues((current) => ({
+          ...current,
+          lines: current.lines.map((line) => {
+            const tax = byId.get(line.id);
+            return tax?.taxEvidence
+              ? { ...line, taxRate: String(tax.taxBasisPoints / 100), taxEvidence: tax.taxEvidence }
+              : line;
+          }),
+        }));
+        if (!conflict) setIssue(undefined);
+        setNotice("");
+      }}
+    />
+    </>
   );
   const hasTermsPlacement = [...walkStudioNodes(layout.nodes)].some(({ node }) =>
     node.kind === "registered" && node.componentId === salesOrderDraftCommercialTermsId,

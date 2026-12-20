@@ -9,6 +9,7 @@ import { buildServer } from "../src/server.ts";
 import type { BomView } from "../../../packages/schemas/src/inventory-bundles.ts";
 import { applyStockDelta } from "../src/modules/inventory/contract.ts";
 import { setAvailabilityContract } from "../src/modules/inventory/bundles.ts";
+import { resolveTaxClassRate } from "../src/modules/inventory/tax-class-rates.ts";
 
 type Role = "owner" | "editor";
 type Method = "GET" | "POST" | "PATCH" | "PUT";
@@ -1074,8 +1075,54 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         "ARTICLE_TAX_CLASS_INACTIVE",
       );
       expect(await ok(call("GET", "/tax-classes"))).toMatchObject({
-        items: [{ id: local.id, active: false }],
+        items: expect.arrayContaining([expect.objectContaining({ id: local.id, active: false })]),
       });
+    });
+
+    it("provisions country VAT rates once and requires choosing an ambiguous reduction", async () => {
+      type TaxClass = { id: string; version: number; managedKind: string | null };
+      type Rate = { id: string; countryCode: string; basisPoints: number; effectiveFrom: string };
+      const directory = await ok<{ items: TaxClass[] }>(call("GET", "/tax-classes", undefined, "editor"));
+      const standard = directory.items.find(({ managedKind }) => managedKind === "standard")!;
+      const reduced = directory.items.find(({ managedKind }) => managedKind === "reduced")!;
+      expect(standard).toBeDefined();
+      expect(reduced).toBeDefined();
+      expect(await ok(call("GET", "/tax-classes"))).toEqual(directory);
+      const standardRates = await ok<{ items: Rate[] }>(call("GET", `/tax-classes/${standard.id}/rates`));
+      expect(standardRates.items).toHaveLength(30);
+      expect(standardRates.items).toEqual(expect.arrayContaining([
+        expect.objectContaining({ countryCode: "DE", basisPoints: 1900 }),
+        expect.objectContaining({ countryCode: "AT", basisPoints: 2000 }),
+        expect.objectContaining({ countryCode: "CH", basisPoints: 810 }),
+        expect.objectContaining({ countryCode: "GB", basisPoints: 2000 }),
+        expect.objectContaining({ countryCode: "NO", basisPoints: 2500 }),
+      ]));
+      const route = `/tax-classes/${reduced.id}/rates`;
+      const { items, references } = await ok<{ items: Rate[]; references: {
+        countryCode: string;
+        candidates: { basisPoints: number; category: string; sourceUrl: string }[];
+      }[] }>(call("GET", route));
+      expect(items.some(({ countryCode }) => countryCode === "AT")).toBe(false);
+      const at = references.find(({ countryCode }) => countryCode === "AT")!;
+      expect(at.candidates.filter(({ category }) => category === "reduced").map(({ basisPoints }) => basisPoints)).toEqual([1000, 1300]);
+      const first = { countryCode: "AT", basisPoints: 1000, effectiveFrom: "2027-01-01",
+        version: reduced.version, sourceUrl: at.candidates[1]!.sourceUrl };
+      await fails(call("POST", route, first, "editor"), 403);
+      await fails(call("POST", route, { ...first, sourceUrl: "https://example.invalid/false-source" }), 422, "ERP_TAX_CLASS_RATE_SOURCE_INVALID");
+      const recorded = await ok<{ version: number; item: Rate }>(call("POST", route, first));
+      await fails(call("POST", route, { ...first, version: recorded.version }), 409, "ERP_TAX_CLASS_RATE_DATE_CONFLICT");
+      const next = { ...first, basisPoints: 1300, effectiveFrom: "2027-07-01" };
+      await fails(call("POST", route, next), 409, "ERP_TAX_CLASS_VERSION_CONFLICT");
+      const changed = await ok<{ version: number; item: Rate }>(call("POST", route, { ...next, version: recorded.version }));
+      const resolve = (on: string, projectId = project) => scoped(workspaceId, projectId, (tx) =>
+        resolveTaxClassRate(tx, { workspaceId, projectId }, { taxClassId: reduced.id, countryCode: "AT", on }),
+      );
+      expect(await resolve("2026-12-31")).toBeNull();
+      expect(await resolve("2027-06-30")).toMatchObject({ rateId: recorded.item.id, basisPoints: 1000 });
+      expect(await resolve("2027-07-01")).toMatchObject({ rateId: changed.item.id, basisPoints: 1300 });
+      expect(await resolve("2027-07-01", otherProject)).toBeNull();
+      await fails(call("GET", route, undefined, "owner", otherProject), 404);
+      await fails(call("PATCH", `/tax-classes/${reduced.id}`, { version: changed.version, active: false }), 409, "ERP_TAX_CLASS_BUILTIN_REQUIRED");
     });
 
     it("keeps notes private to detail, stores calendar days and preserves textual customs identifiers", async () => {

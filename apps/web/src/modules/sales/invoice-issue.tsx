@@ -9,11 +9,12 @@ import {
   Modal,
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
-import { ApiError, post, useResource } from "@/lib/api";
+import { api, ApiError, post, useResource } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 import {
   salesInvoiceIssueBookInput,
   salesInvoiceIssueInput,
+  salesInvoiceIssueOptions,
   salesInvoiceIssuePreview,
   salesInvoiceIssueReceipt,
   type SalesInvoiceIssueBookInput,
@@ -25,6 +26,7 @@ import {
 import { FollowupMetrics, FollowupReview } from "./followup-review";
 import reviewStyles from "./followup-review.module.css";
 import { InvoiceAdvanceApplication } from "./invoice-advance-application";
+import { InvoiceCrossBorderEvidence } from "./invoice-cross-border-evidence";
 import { displaySalesQuantity } from "./sales-position-values";
 
 type Localize = (de: string, en: string) => string;
@@ -171,6 +173,28 @@ const termsCodes = new Set([
 
 function describeError(error: unknown, L: Localize, service: boolean) {
   if (error instanceof ApiError) {
+    if (error.code === "SALES_INVOICE_TAX_RATE_UNVERIFIED")
+      return L("Die Steuerentscheidung für eine Artikelposition fehlt. Prüfe den Auftrag.", "A line is missing its tax determination. Review the order.");
+    if (error.code === "SALES_INVOICE_TAX_RATE_CHANGED")
+      return L(
+        "Der Steuersatz am Leistungsdatum weicht vom Auftrag ab. Kläre den Steuerfall vor der Ausgabe.",
+        "The tax rate on the supply date differs from the order. Review the tax before issuing the invoice.",
+      );
+    if (error.code === "SALES_CROSS_BORDER_EVIDENCE_REQUIRED")
+      return L(
+        "Für die steuerfreie Schlussrechnung fehlen bestätigte Nachweise.",
+        "The VAT-exempt final invoice needs confirmed evidence.",
+      );
+    if (error.code === "SALES_CROSS_BORDER_DESTINATION_UNVERIFIED")
+      return L(
+        "Das maßgebliche Umsatzsteuergebiet der Lieferung muss geprüft werden.",
+        "Review the VAT territory for this delivery.",
+      );
+    if (error.code === "SALES_CROSS_BORDER_ISSUER_INVALID")
+      return L(
+        "Der gewählte Aussteller erfüllt die Anforderungen für diesen Steuerfall nicht.",
+        "The selected issuer does not meet the requirements for this tax treatment.",
+      );
     if (error.code === "SALES_ADVANCE_INVOICE_FINANCE_REQUIRED")
       return L(
         "Für die Ausgabe mit Anzahlungsverrechnung ist das Finance-Buchungsrecht erforderlich.",
@@ -238,6 +262,14 @@ export function InvoiceIssueDialog({
   );
   const options =
     optionsResource.path === optionsPath ? optionsResource.data : null;
+  const [updatedEvidence, setUpdatedEvidence] = useState<{
+    options: SalesInvoiceIssueOptions;
+    crossBorder: NonNullable<SalesInvoiceIssueOptions["crossBorder"]>;
+  }>();
+  const crossBorder =
+    updatedEvidence && updatedEvidence.options === options
+      ? updatedEvidence.crossBorder
+      : options?.crossBorder;
   const [input, setInput] = useState<SalesInvoiceIssueInput>();
   const [useXRechnung, setUseXRechnung] = useState(false);
   const [review, setReview] = useState<SalesInvoiceIssuePreview>();
@@ -245,6 +277,7 @@ export function InvoiceIssueDialog({
   const [reloadRequired, setReloadRequired] = useState(false);
   const [busy, setBusy] = useState(false);
   const operation = useRef(false);
+  const issuerSelect = useRef<HTMLSelectElement>(null);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const errorSummary = useRef<HTMLDivElement>(null);
   const dateHint = useId();
@@ -288,9 +321,49 @@ export function InvoiceIssueDialog({
     }
   }
 
+  async function refreshEvidence() {
+    if (!options) return;
+    try {
+      const current = salesInvoiceIssueOptions.parse(
+        await api<unknown>(optionsPath),
+      );
+      if (!current.crossBorder) {
+        setReloadRequired(true);
+        return;
+      }
+      setUpdatedEvidence({ options, crossBorder: current.crossBorder });
+    } catch (cause) {
+      if (cause instanceof ApiError && reloadCodes.has(cause.code)) {
+        failure(cause);
+        return;
+      }
+      setError(
+        L(
+          "Der Nachweisstatus konnte nicht aktualisiert werden. Versuche es erneut.",
+          "The evidence status could not be refreshed. Try again.",
+        ),
+      );
+    }
+  }
+
   function preview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (attempt || reviewNeedsReload) return;
+    if (
+      crossBorder?.deliveries.some(
+        (delivery) =>
+          !delivery.transportConfirmed ||
+          !["valid", "not_required"].includes(delivery.vatStatus),
+      )
+    ) {
+      setError(
+        L(
+          "Für die steuerfreie Schlussrechnung fehlen bestätigte Nachweise.",
+          "The VAT-exempt final invoice needs confirmed evidence.",
+        ),
+      );
+      return;
+    }
     const form = new FormData(event.currentTarget);
     const parsed = salesInvoiceIssueInput.safeParse({
       issuerReleaseId: form.get("issuerReleaseId"),
@@ -522,6 +595,7 @@ export function InvoiceIssueDialog({
               <select
                 className="input"
                 name="issuerReleaseId"
+                ref={issuerSelect}
                 defaultValue={
                   options.issuers.some(
                     ({ id }) => id === input?.issuerReleaseId,
@@ -581,6 +655,17 @@ export function InvoiceIssueDialog({
                   "If left blank, the agreed payment terms determine the due date.",
                 )}
               </p>
+            )}
+            {crossBorder && (
+              <InvoiceCrossBorderEvidence
+                base={path.split("/invoice-drafts/")[0]!}
+                status={crossBorder}
+                L={L}
+                disabled={busy}
+                issuer={() => issuerSelect.current?.value ?? ""}
+                run={run}
+                refresh={refreshEvidence}
+              />
             )}
             {options.xrechnungPilot && (
               <>

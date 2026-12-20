@@ -1,3 +1,4 @@
+import { salesLineTaxEvidence, salesTaxContext } from "./sales-tax.ts";
 import { z } from "zod";
 import { selectedPaymentConditions } from "./payment-conditions.ts";
 import { languageCode } from "./project-settings.ts";
@@ -170,12 +171,14 @@ const patchLine = lineFields
     unitSnapshot: salesQuantitySnapshot.optional(),
     pricing: orderPriceSelection.optional(),
     appliedPrice: orderAppliedPrice.optional(),
+    taxEvidence: salesLineTaxEvidence.optional(),
   })
   .refine(singleSource, "Choose one valid catalog source");
 const projectedLine = lineFields
   .extend({
     unitSnapshot: salesQuantitySnapshot.optional(),
     appliedPrice: orderAppliedPrice.optional(),
+    taxEvidence: salesLineTaxEvidence.optional(),
   })
   .refine(singleSource, "Choose one valid catalog source");
 
@@ -185,6 +188,7 @@ const storedLine = lineFields
     setComposition: setComposition.optional(),
     effectiveUnitNet: z.string().optional(),
     priceEvidence: orderPriceEvidence.optional(),
+    taxEvidence: salesLineTaxEvidence.optional(),
     unitSnapshot: salesQuantitySnapshot.optional(),
   })
   .refine(singleSource, "Choose one valid catalog source");
@@ -206,6 +210,7 @@ const draftFields = z.strictObject({
   address: salesOrderDraftAddress,
   currency: salesOrderDraftCurrency,
   promisedDeliveryOn: z.iso.date().nullable().optional(),
+  taxContext: salesTaxContext.nullable().optional(),
   lines: draftLines(salesOrderDraftLine),
 });
 

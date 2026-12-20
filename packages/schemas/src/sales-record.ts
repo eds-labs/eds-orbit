@@ -1,6 +1,7 @@
 import { salesOrderListItem } from "./sales-order-list.ts";
 import { salesOrderDraftReference } from "./sales-order-reference.ts";
 import { z } from "zod";
+import { crossBorderInvoiceTreatment } from "./sales-cross-border-evidence.ts";
 import { languageCode } from "./project-settings.ts";
 import { salesDiscountApprovalView } from "./sales-discount-approval.ts";
 import { salesOrderProcessProfile } from "./sales-process-profiles.ts";
@@ -128,6 +129,7 @@ export const salesRecordView = z.object({
   noChargeReplacement: z.literal(true).optional(),
   replacements: z.array(customerReplacement).optional(),
   invoiceImmediateSale: salesImmediateSaleReference.optional(),
+  crossBorderTax: crossBorderInvoiceTreatment.optional(),
   paymentConditions: selectedPaymentConditions.optional(),
   orderAdvance: salesOrderAdvanceView.optional(),
   processProfile: salesOrderProcessProfile.optional(),

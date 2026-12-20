@@ -69,6 +69,7 @@ export type DraftLineFields = {
   unitCode?: string;
   unitNet: string;
   taxRate: string;
+  taxEvidence?: InputLine["taxEvidence"];
   discount: string;
   priceSource?: "manual";
   appliedPrice?: DraftOrderPrice;
@@ -110,6 +111,7 @@ export function draftLineFields(line?: InputLine): DraftLineFields {
     unitCode: line.unitCode,
     unitNet: line.unitNet,
     taxRate: String(line.taxBasisPoints / 100),
+    taxEvidence: line.taxEvidence,
     discount:
       line.discountBasisPoints === undefined
         ? ""

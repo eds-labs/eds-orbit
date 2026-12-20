@@ -3874,6 +3874,8 @@ model InventoryArticleContent {
 model ErpTaxClass {
   /// Optional project-maintained rate for article price previews only.
   pricePreviewTaxBasisPoints Int?
+  managedKind String?
+  countryRates ErpTaxClassRate[]
   id          String   @id @db.Uuid
   workspaceId String   @db.Uuid
   projectId   String   @db.Uuid
@@ -3886,6 +3888,24 @@ model ErpTaxClass {
 
   @@unique([workspaceId, projectId, id], map: "erp_tax_class_scope_key")
   @@unique([projectId, code], map: "ERP_TAX_CLASS_CODE_CONFLICT")
+  @@unique([workspaceId, projectId, managedKind], map: "erp_tax_class_managed_kind_key")
+}
+
+/// Immutable versions. The next effectiveFrom ends the preceding version.
+model ErpTaxClassRate {
+  id              String   @id @db.Uuid
+  workspaceId     String   @db.Uuid
+  projectId       String   @db.Uuid
+  taxClassId      String   @db.Uuid
+  countryCode     String
+  basisPoints     Int
+  effectiveFrom   DateTime @db.Date
+  sourceUrl       String?
+  sourceCheckedOn DateTime? @db.Date
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+  taxClass        ErpTaxClass @relation(fields: [workspaceId, projectId, taxClassId], references: [workspaceId, projectId, id], onDelete: Cascade, map: "erp_tax_class_rate_class_fkey")
+
+  @@unique([workspaceId, projectId, taxClassId, countryCode, effectiveFrom], map: "erp_tax_class_rate_start_key")
 }
 
 /// One optional commercial classification per article, distinct from categories.
@@ -7378,4 +7398,23 @@ model SalesCostProposal {
 
   @@unique([projectId, watchId, changeKey], map: "sales_cost_proposal_change_key")
   @@index([projectId, watchId, recordedAt(sort: Desc), id], map: "sales_cost_proposal_history_idx")
+}
+
+/// Immutable evidence attached to a specific physical Sales delivery.
+model SalesCrossBorderEvidence {
+  id          String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  deliveryId  String   @db.Uuid
+  kind        String
+  fileId      String?  @db.Uuid
+  fileModule  String   @default("sales")
+  partnerId   String?  @db.Uuid
+  vatVersion  Int?
+  observedOn  DateTime @db.Date
+  reference   String?
+  createdBy   String
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([workspaceId, projectId, deliveryId, createdAt(sort: Desc)], map: "sales_cross_border_evidence_delivery")
 }

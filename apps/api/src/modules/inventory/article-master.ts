@@ -21,6 +21,7 @@ import {
 import { effectiveArticleAttributes } from "./article-attributes.ts";
 import { effectiveBaseUnit } from "./units.ts";
 import { activeBundleVersion, bundleUsage } from "./bundles.ts";
+import { provisionBuiltinTaxClasses } from "./tax-class-rates.ts";
 
 export const articleMasterColumnsSelect = {
   articleType: true,
@@ -58,7 +59,7 @@ const taxReference = {
   name: true,
   active: true,
 } as const;
-const taxSelect = { ...taxReference, version: true, pricePreviewTaxBasisPoints: true } as const;
+const taxSelect = { ...taxReference, version: true, pricePreviewTaxBasisPoints: true, managedKind: true } as const;
 const successorReference = { id: true, sku: true, name: true } as const;
 const scopeOf = ({ workspaceId, projectId }: Scope) => ({
   workspaceId,
@@ -566,6 +567,7 @@ export async function updateArticleLifecycle(
 }
 
 export async function listTaxClasses(tx: DbTx, scope: Scope) {
+  await provisionBuiltinTaxClasses(tx, scope);
   return {
     items: await tx.erpTaxClass.findMany({
       where: scopeOf(scope),
@@ -580,6 +582,8 @@ export async function addTaxClass(
   scope: Scope,
   input: z.output<typeof createTaxClassInput>,
 ) {
+  if (/^ORBIT-(STANDARD|REDUCED)(-|$)/.test(input.code))
+    throw new DomainError("ERP_TAX_CLASS_CODE_CONFLICT", 409);
   const exists = await tx.erpTaxClass.count({
     where: { ...scopeOf(scope), code: input.code },
   });
@@ -602,9 +606,11 @@ export async function patchTaxClass(
   const where = { ...scopeOf(scope), id };
   const existing = await tx.erpTaxClass.findFirst({
     where,
-    select: { version: true },
+    select: { version: true, managedKind: true },
   });
   if (!existing) throw new DomainError("NOT_FOUND", 404);
+  if (changes.active === false && existing.managedKind)
+    throw new DomainError("ERP_TAX_CLASS_BUILTIN_REQUIRED", 409);
   if (existing.version !== version)
     throw new DomainError("ERP_TAX_CLASS_VERSION_CONFLICT", 409);
   const { count } = await tx.erpTaxClass.updateMany({

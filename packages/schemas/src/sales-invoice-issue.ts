@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { crossBorderInvoiceStatus } from "./sales-cross-border-evidence.ts";
 import { salesInvoiceAdvanceApplication } from "./sales-order-advance.ts";
 import {
   salesInvoiceDraftDeliverySources,
@@ -23,6 +24,7 @@ const issuer = z.strictObject({
 export const salesInvoiceIssueOptions = z.strictObject({
   issueDate: day,
   xrechnungPilot: z.literal(true).optional(),
+  crossBorder: crossBorderInvoiceStatus.optional(),
   dueDate: day.nullable(),
   issuers: z.array(issuer.extend({ releasedAt: z.iso.datetime() })).max(100),
 });

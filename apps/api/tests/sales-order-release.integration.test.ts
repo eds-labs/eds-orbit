@@ -221,6 +221,69 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       releaseVersion: number;
       lines: { id: string; sourceDraftLineId: string; reserved: number }[];
     };
+    it("resolves taxable jurisdiction on the server and blocks release until a missing rate is configured", async () => {
+      const inventory = process.env.ORBIT_INVENTORY;
+      vi.stubEnv("ORBIT_INVENTORY", "true");
+      const taxClassId = randomUUID();
+      const fixtureIds = await fixture.run(async (tx, { workspaceId, projectId }) => {
+        const { articleId } = await tx.financeStockItem.findUniqueOrThrow({ where: { id: fixture.itemId } });
+        const article = await tx.inventoryArticle.findUniqueOrThrow({ where: { id: articleId } });
+        await tx.erpTaxClass.create({
+          data: { id: taxClassId, workspaceId, projectId, code: "AP08-RELEASE-VAT", name: "Synthetic jurisdiction rates" },
+        });
+        await tx.erpTaxClassRate.create({
+          data: {
+            id: randomUUID(), taxClassId, workspaceId, projectId, countryCode: "DE",
+            basisPoints: 1900, effectiveFrom: new Date("2026-01-01T00:00:00.000Z"),
+          },
+        });
+        await tx.inventoryArticle.update({ where: { id: articleId }, data: { taxClassId } });
+        return { articleId, previousClass: article.taxClassId };
+      });
+      try {
+        const base = draft();
+        const taxContext = { countryCode: "DE", on: "2026-12-20" };
+        const position = { ...base.lines[0]!, quantity: 1, unitNet: "100.00", taxBasisPoints: 0 };
+        const saved = await okay<SalesOrderDraftView>(post("/order-drafts", { ...base, taxContext, lines: [position] }));
+        expect(saved.amounts.totals.gross).toBe("119.00");
+        expect(saved.lines[0]).toMatchObject({ taxBasisPoints: 1900, taxEvidence: { status: "resolved", classId: taxClassId } });
+        const patchPath = `/order-drafts/${saved.id}`;
+        const previewPath = `/orders/${saved.id}/release-preview`;
+        const at = { ...taxContext, countryCode: "AT" };
+        const missing = await okay<SalesOrderDraftView>(post(patchPath, {
+          expectedVersion: saved.version, taxContext: at,
+        }, { method: "PATCH" }));
+        expect(missing.lines[0]?.taxEvidence).toMatchObject({ countryCode: "AT", status: "missing" });
+        await denied(post(previewPath, undefined, { method: "GET" }), "SALES_TAX_RATE_MISSING", 422);
+        const rateId = randomUUID();
+        await fixture.run((tx, { workspaceId, projectId }) => tx.erpTaxClassRate.create({
+          data: {
+            id: rateId, taxClassId, workspaceId, projectId, countryCode: "AT",
+            basisPoints: 2000, effectiveFrom: new Date("2026-01-01T00:00:00.000Z"),
+          },
+        }));
+        await denied(post(previewPath, undefined, { method: "GET" }), "SALES_TAX_REVIEW_REQUIRED");
+        const reviewed = await okay<SalesOrderDraftView>(post(patchPath, {
+          expectedVersion: missing.version, lines: [position],
+        }, { method: "PATCH" }));
+        expect(reviewed.amounts.totals.gross).toBe("120.00");
+        expect(reviewed.lines[0]?.taxEvidence).toMatchObject({ rateId });
+        const released = await okay<Order>(post(`/orders/${saved.id}/release`, approval(await preview(saved.id))));
+        expect(released.lines[0]).toMatchObject({ taxBasisPoints: 2000 });
+        const original = await fixture.run((tx) =>
+          tx.financeSaleOrder.findUniqueOrThrow({ where: { id: released.id }, select: { releaseSnapshot: true } }),
+        );
+        expect(original.releaseSnapshot).toMatchObject({
+          taxContext: at, lines: [{ taxBasisPoints: 2000, taxEvidence: { rateId } }],
+        });
+      } finally {
+        await fixture.run((tx) => tx.inventoryArticle.update({
+          where: { id: fixtureIds.articleId }, data: { taxClassId: fixtureIds.previousClass },
+        }));
+        vi.stubEnv("ORBIT_INVENTORY", inventory);
+      }
+    });
+
     it("adopts scoped customer terms and freezes them until an explicit draft change", async () => {
       const billing = {
         street: "Synthetic Billing Street", city: "Berlin", postalCode: "10115", countryCode: "DE",

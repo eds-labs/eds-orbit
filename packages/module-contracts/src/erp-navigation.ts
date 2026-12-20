@@ -372,6 +372,14 @@ export const erpTargets: readonly ErpTarget[] = [
     settingsPath: ["modules", "finance", "currencies"],
   }),
   target({
+    id: "tax-rates",
+    area: "administration",
+    routeKey: "inventory-tax-rates",
+    icon: "settings",
+    label: { en: "Tax rates", de: "Steuersätze" },
+    requirements: read("inventory"),
+  }),
+  target({
     id: "units",
     area: "administration",
     routeKey: "inventory-units",

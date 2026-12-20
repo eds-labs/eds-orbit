@@ -60,7 +60,11 @@ const reference = z.strictObject({
   active: z.boolean(),
 });
 const pricePreviewTaxBasisPoints = z.int().min(0).max(10000).nullable();
-export const taxClassView = reference.extend({ version, pricePreviewTaxBasisPoints });
+export const taxClassView = reference.extend({
+  version,
+  pricePreviewTaxBasisPoints,
+  managedKind: z.enum(["standard", "reduced"]).nullable(),
+});
 export const taxClassesView = z.strictObject({ items: z.array(taxClassView) });
 const taxName = z
   .string()

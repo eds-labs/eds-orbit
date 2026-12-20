@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { crossBorderTreatment } from "./sales-cross-border-evidence.ts";
 import { salesInvoiceAdvanceApplication } from "./sales-order-advance.ts";
 import {
   salesCurrencies,
@@ -105,6 +106,7 @@ const contextHeader = {
   immediateSale: salesImmediateSaleReference.optional(),
   currency: salesCurrencies,
   customerName: z.string().nullable(),
+  crossBorderTreatment: crossBorderTreatment.optional(),
   deliverySources: salesInvoiceDraftDeliverySources.optional(),
 };
 

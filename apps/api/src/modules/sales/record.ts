@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { crossBorderInvoiceTreatment } from "../../../../../packages/schemas/src/sales-cross-border-evidence.ts";
 import { orderDraftDocumentAddresses } from "./order-draft-terms.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import { salesImmediateSaleReference } from "../../../../../packages/schemas/src/sales-immediate-sale.ts";
@@ -124,6 +125,7 @@ const snapshot = z
       .optional()
       .catch(undefined),
     issueDate: z.iso.date().optional().catch(undefined),
+    crossBorderTax: crossBorderInvoiceTreatment.optional().catch(undefined),
     immediateSale: salesImmediateSaleReference.optional().catch(undefined),
     promisedDeliveryOn: z.iso.date().optional().catch(undefined),
     installments: z
@@ -966,6 +968,7 @@ export async function readSalesRecord(
         discountUntil,
         paymentConditions,
         documentAddresses,
+        crossBorderTax,
       } = snapshot.parse(invoice.snapshot);
       const discount = paymentConditions?.term?.discount;
       const allocations = sourceRows.map(({ allocation }) => allocation);
@@ -1050,6 +1053,7 @@ export async function readSalesRecord(
             }
           : undefined,
         invoiceSourceState: sourceState,
+        ...(crossBorderTax && { crossBorderTax }),
         invoiceImmediateSale:
           sourceState === "verified" ? immediateSale : undefined,
         invoiceDeliverySources:

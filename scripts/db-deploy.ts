@@ -412,16 +412,17 @@ try {
     'GRANT UPDATE ("name","shortDescription","longDescription","seoTitle","seoDescription","slug") ON "InventoryCategoryContent" TO orbit_app',
   );
   // ERP tax classes retain their scoped code even when archived. Applied
-  // document rates and future jurisdiction rules are separate.
-  await migrator.query('GRANT SELECT,INSERT ON "ErpTaxClass" TO orbit_app');
+  // document rates and immutable country rate versions are separate.
+  await migrator.query('GRANT SELECT,INSERT ON "ErpTaxClass","ErpTaxClassRate" TO orbit_app');
   await migrator.query(
-    'GRANT UPDATE ("name","active","version","updatedAt") ON "ErpTaxClass" TO orbit_app',
+    'GRANT UPDATE ("name","active","version","updatedAt","pricePreviewTaxBasisPoints") ON "ErpTaxClass" TO orbit_app',
   );
   await migrator.query('GRANT SELECT,INSERT,DELETE ON "InventoryArticleCategory" TO orbit_app');
   await migrator.query('GRANT UPDATE ("isPrimary") ON "InventoryArticleCategory" TO orbit_app');
   await migrator.query(
     'GRANT SELECT,INSERT,UPDATE,DELETE ON "InventoryUnit","InventoryArticleUnit","InventoryArticleIdentifier" TO orbit_app',
   );
+  await migrator.query('GRANT SELECT,INSERT ON "SalesCrossBorderEvidence" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT ON "FinancePartyNumber","FinancePartyNumberCounter" TO orbit_app');
   await migrator.query('GRANT UPDATE ("lastNumber") ON "FinancePartyNumberCounter" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT ON "FinancePaymentCondition" TO orbit_app');

@@ -23,6 +23,8 @@ import type { RouteShorthandOptions } from "fastify";
 import type { RoutesContribution } from "../../platform/http/routes.ts";
 import { inModule } from "./http.ts";
 import { READ, SETTINGS, WRITE } from "./permissions.ts";
+import { createTaxClassRate, createdTaxClassRate, taxClassRates } from "./tax-class-rate-schemas.ts";
+import { addTaxClassRate, listTaxClassRates } from "./tax-class-rates.ts";
 import {
   addTaxClass,
   articleLifecycleImpact,
@@ -173,6 +175,19 @@ export const routes: RoutesContribution = (context) => {
           patchTaxClassInput.parse(req.body),
         ),
       ),
+  );
+  const taxClassRatePath = `${taxClasses}/:id/rates`;
+  app.get(taxClassRatePath, routeContract(taxClassRates), (req) =>
+    inModule(auth, req, READ, (tx, scope, params) =>
+      listTaxClassRates(tx, scope, uuid.parse(params.id).toLowerCase()),
+    ),
+  );
+  app.post(
+    taxClassRatePath,
+    routeContract(createdTaxClassRate, { body: createTaxClassRate }),
+    (req) => inModule(auth, req, SETTINGS, (tx, scope, params) =>
+      addTaxClassRate(tx, scope, uuid.parse(params.id).toLowerCase(), createTaxClassRate.parse(req.body)),
+    ),
   );
   const preference = `${base}/article-list-preference`;
   const id = (p: { id?: string }) => uuid.parse(p.id);

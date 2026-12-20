@@ -1,3 +1,4 @@
+import { assertDocumentTaxReady, resolveDocumentTaxes } from "./document-tax.ts";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
@@ -225,9 +226,18 @@ async function prepareOrderRelease(
   });
   if (physical && destination.kind === "service")
     throw new DomainError("ORDER_PHYSICAL_DESTINATION_REQUIRED", 409);
+  const verifiedLines = draft.taxContext
+    ? await resolveDocumentTaxes(tx, s, {
+        taxContext: draft.taxContext,
+        partnerId: profile.partnerId,
+        businessType: profile.defaultBusinessType ?? "B2B",
+        destination,
+      }, draft.lines)
+    : draft.lines;
+  assertDocumentTaxReady(draft.lines, verifiedLines);
   const amounts = salesLineTotals({
     currency: draft.currency,
-    lines: draft.lines,
+    lines: verifiedLines,
   });
   if (processProfile)
     await assertOrderProcessContent(tx, s, processProfile.kind, {
@@ -258,7 +268,7 @@ async function prepareOrderRelease(
     country: draft.address.countryCode,
   };
   const lines = quantityLines.map(({ unitSnapshot }, position) => {
-    const line = draft.lines[position]!;
+    const line = verifiedLines[position]!;
     return {
       ...line,
       articleName: line.articleName ?? undefined,
@@ -295,6 +305,7 @@ async function prepareOrderRelease(
     ...(priceProvenance.length && { priceProvenance }),
     customerId: draft.customerId,
     partnerId: profile.partnerId,
+    ...(draft.taxContext && { taxContext: draft.taxContext }),
     businessType: profile.defaultBusinessType ?? "B2B",
     currency: draft.currency,
     contentLanguage,

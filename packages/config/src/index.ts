@@ -69,6 +69,8 @@ const baseConfigSchema = z.object({
   ORBIT_F06_ADVANCES_PROJECT_ID: z.uuid().optional(),
   // Synthetic AP08.37 XRechnung is available only in the selected test project.
   ORBIT_XRECHNUNG_PILOT_PROJECT_ID: z.uuid().optional(),
+  ORBIT_SALES_CROSS_BORDER_PROJECT_ID: unset(z.uuid().optional()),
+  ORBIT_SALES_VIES_PROJECT_ID: unset(z.uuid().optional()),
   ORBIT_SALES_RECURRING_PILOT_PROJECT_ID: z.uuid().optional(),
   ORBIT_SALES_MILESTONE_PILOT_PROJECT_ID: z.uuid().optional(),
   ENABLE_EXTERNAL_WRITES: z.enum(["false", "true"]).default("false"),

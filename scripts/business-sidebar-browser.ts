@@ -117,6 +117,10 @@ const projectId = await project(
   "Synthetic long project for business navigation acceptance",
   modules.map((m) => m.id),
 );
+if (process.env.E2E_SALES_EXPORT_EVIDENCE === "1") {
+  process.env.ORBIT_SALES_CROSS_BORDER_PROJECT_ID = projectId;
+  delete process.env.ORBIT_SALES_VIES_PROJECT_ID;
+}
 // A retained local-only draft populates the narrow-screen list; never approve,
 // schedule or connect an account in this fixture.
 await scoped(workspaceId, projectId, async (tx) => {

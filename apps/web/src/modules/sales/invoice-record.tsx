@@ -1015,6 +1015,14 @@ function InvoiceOverview({
   return (
     <section className="work-stack min-w-0">
       <dl className="record-detail">
+        {record.crossBorderTax && (
+          <div>
+            <dt>{L("Steuerfall", "VAT treatment")}</dt>
+            <dd>{record.crossBorderTax.treatment === "intra_community"
+              ? L("Steuerfreie innergemeinschaftliche Lieferung", "VAT-exempt intra-Community supply")
+              : L("Steuerfreie Ausfuhrlieferung", "VAT-exempt export")} · {record.crossBorderTax.destinationCountry}</dd>
+          </div>
+        )}
         {record.invoiceImmediateSale && (
           <>
             <div data-testid="sales-issued-invoice-immediate-sale">

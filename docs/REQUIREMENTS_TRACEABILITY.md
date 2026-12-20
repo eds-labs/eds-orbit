@@ -1,5 +1,14 @@
 # Requirements traceability
 
+## ERP country VAT and cross-border Sales (local)
+
+| Requirement | Implementation and evidence |
+| --- | --- |
+| STD-009, ART-016 | Project tax classes, versioned country rates, official reference candidates and article selection. Coverage includes Chromium persistence and database permission and date tests. |
+| Sales applied VAT | Offers and orders resolve the confirmed tax country and date on the server. Invoice issuance checks rate changes and evidence for the two cross-border exemptions. |
+
+See the [country VAT and cross-border contract](erp/requirements/country-vat-and-cross-border-sales.md).
+
 ## ERP PR07.8 article pricing acceptance (local)
 
 | Requirement | Implementation and evidence |

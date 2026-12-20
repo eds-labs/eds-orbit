@@ -1,5 +1,8 @@
 "use client";
 
+import type { SalesTaxContext } from "../../../../../packages/schemas/src/sales-tax";
+import { DocumentTaxFields, previewTaxPosition, taxDocumentMessage } from "./document-tax-fields";
+import { parsePositionBasisPoints } from "./sales-position-values";
 import { Ellipsis } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
@@ -328,6 +331,9 @@ function OfferEditorForm({
   const linesId = integrated ? `${contextId}-lines` : undefined;
 
   const start = offer?.snapshot;
+  const [taxContext, setTaxContext] = useWorkDraft<SalesTaxContext | null>(
+    workKey, "taxContext", start?.taxContext ?? null,
+  );
   const [validThrough, setValidThrough] = useWorkDraft(
     workKey,
     "validThrough",
@@ -806,6 +812,44 @@ function OfferEditorForm({
       )}
     </>
   );
+  const shippingCountry = shippingAddress === "manual"
+    ? destination.country
+    : shippingAddress === "previous"
+      ? start?.documentAddresses?.shipping?.countryCode
+      : shippingAddress === "default"
+        ? defaultSalesDocumentAddress(directory?.items ?? [], "shipping")?.countryCode
+        : directory?.items.find(({ id }) => id === shippingAddress)?.countryCode;
+  const effectiveBusinessType = businessTypeOverride || inheritedBusinessType;
+  const taxFields = (
+    <DocumentTaxFields
+      base={base}
+      value={taxContext}
+      suggestedCountry={shippingCountry}
+      reference={reference}
+      destination={shippingCountry ? {
+        country: shippingCountry,
+        kind: destination.kind || "delivery",
+      } : undefined}
+      businessType={effectiveBusinessType === "B2B" || effectiveBusinessType === "B2C"
+        ? effectiveBusinessType : undefined}
+      lines={lines.map((line) => previewTaxPosition({
+        ...line, taxBasisPoints: parsePositionBasisPoints(line.tax),
+      }))}
+      disabled={stale || saving}
+      L={L}
+      onChange={(next) => {
+        setDirty(true);
+        setTaxContext(next);
+      }}
+      onApply={(taxes) => {
+        const byId = new Map(taxes.map((line) => [line.id, line]));
+        setLines((current) => current.map((line) => {
+          const tax = byId.get(line.id);
+          return tax?.taxEvidence ? { ...line, tax: String(tax.taxBasisPoints / 100), taxEvidence: tax.taxEvidence } : line;
+        }));
+      }}
+    />
+  );
   const addressesFields = addressLoading ? (
     <Loading
       label={L(
@@ -833,6 +877,7 @@ function OfferEditorForm({
       )}
       {addressInputs}
       {!modern && manualDestination}
+      {taxFields}
     </>
   );
   function validThroughField(label: string, helpText?: string) {
@@ -1166,6 +1211,7 @@ function OfferEditorForm({
                   ? { businessType: businessTypeOverride || "B2B" }
                   : {}),
                 currency,
+                taxContext,
                 ...(destination ? { destination } : {}),
                 ...(language ? { contentLanguage: language } : {}),
                 ...(recipient ? { recipient } : {}),
@@ -1187,7 +1233,7 @@ function OfferEditorForm({
             });
           } catch (error) {
             const quantityError =
-              error instanceof ApiError && salesUnitError(error.code, locale);
+              error instanceof ApiError && (taxDocumentMessage(error.code, L) ?? salesUnitError(error.code, locale));
             if (quantityError) throw new Error(quantityError);
             if (
               error instanceof ApiError &&

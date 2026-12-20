@@ -1,3 +1,5 @@
+import { assertDocumentTaxReady, resolveDocumentTaxes } from "./document-tax.ts";
+import { salesLineTaxEvidence, salesTaxContext } from "../../../../../packages/schemas/src/sales-tax.ts";
 import { orderPriceSelection, type OrderPriceEvidence } from "../../../../../packages/schemas/src/sales-order-draft.ts";
 import { readOfferPriceEvidence, saveOfferPriceEvidence } from "./offer-prices.ts";
 import { pinOrderDraftPrices } from "./order-draft-prices.ts";
@@ -196,6 +198,7 @@ const offerHeader = z.object({
   currency,
   contentLanguage: languageCode.optional(),
   destination: saleDestination.optional(),
+  taxContext: salesTaxContext.optional(),
   recipient: z.object({
     name: text,
     address: z.string().trim().min(1).max(700),
@@ -211,6 +214,7 @@ const oneSource = {
   message: "Choose an inventory position or an article",
 };
 const offerDraft = offerHeader.extend({
+  taxContext: salesTaxContext.nullable().optional(),
   businessType: salesBusinessType.optional(),
   currency: currency.optional(),
   recipient: offerHeader.shape.recipient.extend({ address: text }).optional(),
@@ -251,6 +255,7 @@ export const offerSnapshot = offerHeader.extend({
         .extend({
           description: text,
           effectiveUnitNet: text.optional(),
+          taxEvidence: salesLineTaxEvidence.optional(),
           unitSnapshot: salesQuantitySnapshot.optional(),
           articleName: articleName.optional(),
           salesDescription: salesDescription.nullable().optional(),
@@ -702,6 +707,25 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
         : undefined,
     });
   }
+  const addresses = await resolveSalesDocumentAddresses(
+    tx,
+    s,
+    company.id,
+    i.addressSelection,
+    i.snapshot.recipient,
+    i.snapshot.destination,
+    previousSnapshot,
+  );
+  const taxContext = i.snapshot.taxContext === undefined
+    ? previousSnapshot?.taxContext
+    : i.snapshot.taxContext ?? undefined;
+  const taxedLines = await resolveDocumentTaxes(tx, s, {
+    taxContext,
+    partnerId: company.counterpartyId,
+    businessType,
+    destination: addresses.destination,
+  }, i.snapshot.lines);
+  if (!managed) assertDocumentTaxReady(taxedLines);
   const priorEvidence: Record<string, OrderPriceEvidence> = previousRevision
     ? await readOfferPriceEvidence(tx, s, previousRevision.id)
     : {};
@@ -711,7 +735,7 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
         partnerId: company.counterpartyId,
         currency: offerCurrency,
         keepPrior: previousSnapshot?.currency === offerCurrency,
-      }, i.snapshot.lines.map((line, position) => {
+      }, taxedLines.map((line, position) => {
         const prior = priorLine(line, position);
         const unit = unitSnapshots[position];
         if (line.pricing && !line.id) fail("ORDER_PRICE_REVIEW_INVALID");
@@ -755,24 +779,16 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
     : i.paymentConditions === undefined
       ? previousSnapshot?.paymentConditions
       : undefined;
-  const addresses = await resolveSalesDocumentAddresses(
-    tx,
-    s,
-    company.id,
-    i.addressSelection,
-    i.snapshot.recipient,
-    i.snapshot.destination,
-    previousSnapshot,
-  );
   let referenceIndex = 0;
   const snapshot = offerSnapshot.parse({
     ...i.snapshot,
+    taxContext,
     ...addresses,
     businessType,
     currency: offerCurrency,
     ...(conditions ? { paymentConditions: conditions } : {}),
     ...(defaults ? { contentLanguage: defaults.language } : {}),
-    lines: i.snapshot.lines.map((line, position) => {
+    lines: taxedLines.map((line, position) => {
       const {
         articleName: nameOverride,
         salesDescription: textOverride,
@@ -793,7 +809,9 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
       );
       const unit = line.unitCode ?? line.unit ?? prior?.unit;
       const metadata = {
-        ...((line.id || managed || priced?.priceEvidence) && { id: priced?.id ?? line.id?.toLowerCase() }),
+        ...((line.id || managed || taxContext || priced?.priceEvidence) && {
+          id: priced?.id ?? line.id?.toLowerCase(),
+        }),
         ...(unit && { unit }),
         ...(discountBasisPoints !== undefined && { discountBasisPoints }),
         ...(priceSource && { priceSource }),
@@ -879,13 +897,23 @@ async function assertOfferSourceEligibility(
   tx: DbTx,
   s: Scope,
   offer: { companyId: string; snapshot: unknown; setSnapshots: unknown },
+  reviewTax = false,
 ) {
   const { counterpartyId } = await companyReference(tx, s, offer.companyId);
   await requireCommercialPartner(tx, s, counterpartyId);
   const profile = await customerSalesProfile(tx, s, counterpartyId);
   if (profile?.active === false) fail("CUSTOMER_PROFILE_ARCHIVED");
   // Recheck the current customer and Sales eligibility without replacing any frozen terms.
-  const { lines, destination } = offerSnapshot.parse(offer.snapshot);
+  const { lines, destination, taxContext, businessType } = offerSnapshot.parse(offer.snapshot);
+  if (taxContext && reviewTax) {
+    const current = await resolveDocumentTaxes(tx, s, {
+      taxContext,
+      partnerId: counterpartyId,
+      businessType,
+      destination,
+    }, lines);
+    assertDocumentTaxReady(lines, current);
+  }
   const articleTypes = await assertOfferReferences(
     tx,
     s,
@@ -952,7 +980,7 @@ export async function advanceOffer(
     throw new DomainError("OFFER_NOT_RELEASED", 409);
   const now = new Date();
   if (offerIsExpired(offer, now)) throw new DomainError("OFFER_EXPIRED", 409);
-  if (action === "release") await assertOfferSourceEligibility(tx, s, offer);
+  if (action === "release") await assertOfferSourceEligibility(tx, s, offer, true);
 
   const updated = await tx.financeSaleOffer.update({
     where: { id, ...offerScope(s) },
@@ -1268,6 +1296,7 @@ export async function createOrder(
           setSnapshot: set,
           priceSource: _priceSource,
           localizedTexts: _localizedTexts,
+          taxEvidence: _taxEvidence,
           discountBasisPoints: _discount,
           effectiveUnitNet,
           ...line
@@ -2212,6 +2241,8 @@ export async function issueDelivery(
     }),
   );
   const original = offerSnapshot.parse(source.snapshot);
+  if (original.taxContext)
+    throw new DomainError("SALES_MANAGED_TAX_INVOICE_DRAFT_REQUIRED", 409);
   const term = original.paymentConditions?.term;
   const dueDate =
     i.dueDate ??

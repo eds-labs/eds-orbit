@@ -1,5 +1,6 @@
 "use client";
 
+import { taxDocumentMessage } from "./document-tax-fields";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useWorkspace } from "@/components/workspace-context";
@@ -281,8 +282,9 @@ export function OfferActions({
         return;
       }
       const known = issue instanceof ApiError && actionErrors[issue.code];
+      const taxError = issue instanceof ApiError && taxDocumentMessage(issue.code, L);
       setError(
-        known
+        taxError || (known
           ? L(...known)
           : issue instanceof ApiError && issue.code.startsWith("SALES_PROCESS_")
             ? L(
@@ -292,7 +294,7 @@ export function OfferActions({
             : L(
                 "Die Aktion konnte nicht abgeschlossen werden. Prüfe die Fassung oder versuche es erneut.",
                 "The action could not be completed. Review the revision or try again.",
-              ),
+              )),
       );
     } finally {
       lock.current = false;

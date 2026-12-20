@@ -1,3 +1,10 @@
+## ERP country VAT and cross-border Sales (local)
+
+The project VAT directory and article selection support dated rates for 30
+reference countries. Sales freezes server-resolved rates and requires
+delivery evidence before issuing an eligible German intra-Community or export
+invoice. See the [implementation and rollout notes](erp/requirements/country-vat-and-cross-border-sales.md).
+
 ## ERP PR07.8 article pricing acceptance (local)
 
 The daily article workspace separates the standard list from additional lists,

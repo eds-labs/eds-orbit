@@ -1242,6 +1242,13 @@ function InvoiceDraftEditor({
           )}
         </Alert>
       )}
+      {(context?.crossBorderTreatment ?? saved?.crossBorderTreatment) && (
+        <Alert kind="info">
+          {(context?.crossBorderTreatment ?? saved?.crossBorderTreatment) === "intra_community"
+            ? L("Innergemeinschaftliche Lieferung. Die steuerfreie Ausstellung setzt bestätigte Liefer- und USt-IdNr.-Nachweise voraus.", "Intra-Community supply. VAT-exempt issuance requires confirmed transport and VAT ID evidence.")
+            : L("Ausfuhrlieferung. Die steuerfreie Ausstellung setzt einen bestätigten Ausfuhrnachweis voraus.", "Export. VAT-exempt issuance requires confirmed export evidence.")}
+        </Alert>
+      )}
       {previewTotals && (
         <section
           data-testid="sales-invoice-draft-totals"

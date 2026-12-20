@@ -158,6 +158,7 @@ async function compatibility(
     currency: frozen.currency,
     taxProfile: {
       businessType: frozen.businessType,
+      taxContext: frozen.taxContext ?? null,
       rates: [
         ...new Set(frozen.lines.map(({ taxBasisPoints }) => taxBasisPoints)),
       ].sort((a, b) => a - b),
@@ -272,6 +273,7 @@ async function resolveContext(
       recipient: frozen.recipient,
       billingAddress: frozen.documentAddresses?.billing ?? null,
       businessType: frozen.businessType,
+      taxContext: frozen.taxContext ?? null,
       currency: frozen.currency,
       paymentConditions: frozen.paymentConditions ?? null,
       contentLanguage: frozen.contentLanguage ?? null,
@@ -408,6 +410,7 @@ async function resolveContext(
             : subtractSalesQuantities(position.quantity, invoicedQuantity),
         },
         sold,
+        evidence: frozenPosition?.taxEvidence,
       };
     },
   );
@@ -424,11 +427,13 @@ async function resolveContext(
   )
     throw unavailable();
 
+  const treatment = first.frozen.taxContext?.treatment;
   const context = salesInvoiceDraftContextView.parse({
     deliveryId,
     deliveryReference: delivery.externalKey,
     currency: first.frozen.currency,
     customerName: first.frozen.recipient.name,
+    ...(treatment && treatment !== "taxable" && { crossBorderTreatment: treatment }),
     sourceStatus: unverified ? "historical_source_uncertain" : "ready",
     lines: lines.map(({ line }) => line),
   });
@@ -448,6 +453,13 @@ async function resolveContext(
       criteria = current;
     }
   }
+  const taxPartner = first.frozen.taxContext?.treatment === "intra_community"
+    ? await tx.crmCompany.findFirst({
+      where: { ...scope, id: first.source.companyId },
+      select: { counterpartyId: true },
+    })
+    : null;
+  if (!taxPartner && first.frozen.taxContext?.treatment === "intra_community") throw unavailable();
   return {
     context: {
       ...context,
@@ -458,10 +470,28 @@ async function resolveContext(
     criteria,
     original: first.frozen,
     sourceDate: delivery.deliveredOn.toISOString().slice(0, 10),
+    taxDeliveries: [{
+      id: deliveryId,
+      reference: delivery.externalKey,
+      deliveredOn: delivery.deliveredOn.toISOString().slice(0, 10),
+      partnerId: taxPartner?.counterpartyId ?? first.source.companyId,
+      businessType: first.frozen.businessType,
+      taxContext: first.frozen.taxContext,
+      destination: saleDestination.safeParse(delivery.destination).data,
+      shippingPostalCode: first.frozen.documentAddresses?.shipping?.postalCode,
+      lineEvidence: lines.map(({ line, sold, evidence }) => ({
+        lineId: line.lineId, evidence, referenced: Boolean(sold.articleId || sold.itemId),
+      })),
+    }],
   };
 }
 
 type DeliveryContext = Awaited<ReturnType<typeof resolveContext>>;
+export type DeliveryTaxSource = DeliveryContext["taxDeliveries"][number];
+
+export async function readDeliveryTaxSource(tx: DbTx, scope: Scope, deliveryId: string) {
+  return (await resolveContext(tx, scope, deliveryId)).taxDeliveries[0]!;
+}
 
 function groupContext(anchor: DeliveryContext, deliveries: DeliveryContext[]) {
   if (deliveries.length < 2) return anchor;
@@ -472,6 +502,7 @@ function groupContext(anchor: DeliveryContext, deliveries: DeliveryContext[]) {
   }));
   return {
     ...anchor,
+    taxDeliveries: deliveries.flatMap(({ taxDeliveries }) => taxDeliveries),
     sourceDate: deliverySources.reduce(
       (latest, source) =>
         source.deliveredOn > latest ? source.deliveredOn : latest,
@@ -1255,6 +1286,7 @@ function freeze({
     immediateSale,
     currency,
     customerName,
+    crossBorderTreatment,
   } = context;
   return salesInvoiceDraftSnapshot.parse({
     ...(deliveryId && { deliveryId, deliveryReference }),
@@ -1262,6 +1294,7 @@ function freeze({
     ...(serviceProof && { serviceProof }),
     ...(milestoneBilling && { milestoneBilling }),
     ...(immediateSale && { immediateSale }),
+    ...(crossBorderTreatment && { crossBorderTreatment }),
     currency,
     customerName,
     lines: lines.map(({ remaining: _remaining, ...line }) => line),

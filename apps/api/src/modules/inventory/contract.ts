@@ -89,3 +89,5 @@ export {
   type PricingArticle,
   type PricingUnit,
 } from "./sales-pricing-references.ts";
+
+export { resolveTaxClassRate } from "./tax-class-rates.ts";

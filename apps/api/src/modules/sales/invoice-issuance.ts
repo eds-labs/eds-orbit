@@ -32,6 +32,12 @@ import {
 import { requireModule } from "./gate.ts";
 import { planInvoiceAdvance } from "./invoice-advances.ts";
 import { readInvoiceDraftIssuanceSource } from "./invoice-drafts.ts";
+import {
+  readCrossBorderInvoiceStatus,
+  requireCrossBorderInvoiceEvidence,
+  verifyManagedInvoiceRates,
+  verifyNonDeliveryInvoiceRates,
+} from "./invoice-cross-border.ts";
 import { invoicePdf } from "./pdf.ts";
 import { publishRepresentativeInvoiceEvent } from "./representative-events.ts";
 import { nextSalesInvoiceNumber } from "./service.ts";
@@ -109,8 +115,13 @@ function approvedIssuer(row: {
 export async function readInvoiceIssueOptions(tx: DbTx, s: Scope, id: string) {
   await requireModule(tx, s);
   const draft = await findEditableDraft(tx, s, id);
-  const { sourceDate, original, criteria } =
-    await readInvoiceDraftIssuanceSource(tx, s, draft);
+  const source = await readInvoiceDraftIssuanceSource(tx, s, draft);
+  const { sourceDate, original, criteria } = source;
+  const treatment = original.taxContext?.treatment;
+  const deliveryIds = new Set(source.snapshot.lines.map((line) => line.deliveryId ?? source.snapshot.deliveryId));
+  const crossBorder = treatment && treatment !== "taxable" && "taxDeliveries" in source
+    ? await readCrossBorderInvoiceStatus(tx, s, source.taxDeliveries.filter(({ id }) => deliveryIds.has(id)), treatment)
+    : undefined;
   const today = new Date().toISOString().slice(0, 10);
   const issueDate = sourceDate > today ? sourceDate : today;
   const term = original.paymentConditions?.term;
@@ -122,8 +133,9 @@ export async function readInvoiceIssueOptions(tx: DbTx, s: Scope, id: string) {
   });
   return salesInvoiceIssueOptions.parse({
     issueDate,
-    ...(draft.deliveryId &&
+    ...(draft.deliveryId && !crossBorder &&
       xrechnungPilotEnabled(s) && { xrechnungPilot: true }),
+    ...(crossBorder && { crossBorder }),
     dueDate: term ? paymentCalendarDeadline(issueDate, term.dueDays) : null,
     issuers: rows.flatMap((row) => {
       const name = approvedIssuer(row);
@@ -183,8 +195,27 @@ async function prepare(
   if (discountUntil && discountUntil > dueDate)
     throw new DomainError("PAYMENT_DISCOUNT_AFTER_DUE", 422);
 
+  const treatment = original.taxContext?.treatment;
+  const taxDeliveries = "taxDeliveries" in source ? source.taxDeliveries : [];
+  const exempt = treatment === "intra_community" || treatment === "export";
+  const claimedDeliveryIds = new Set(snapshot.lines.map((line) => line.deliveryId ?? snapshot.deliveryId));
+  const crossBorderTax = exempt
+    ? await requireCrossBorderInvoiceEvidence(
+      tx, s, taxDeliveries.filter(({ id }) => claimedDeliveryIds.has(id)), treatment, release.snapshot,
+      options?.lock === true,
+    )
+    : undefined;
+  if (crossBorderTax && snapshot.lines.some(({ taxBasisPoints }) => taxBasisPoints !== 0))
+    throw new DomainError("SALES_CROSS_BORDER_TAX_CONTEXT_INVALID", 422);
+  if (!exempt && taxDeliveries.length)
+    await verifyManagedInvoiceRates(tx, s, taxDeliveries, snapshot.lines, snapshot.deliveryId);
+  else if (!exempt && original.taxContext)
+    await verifyNonDeliveryInvoiceRates(tx, s, original.lines, sourceDate);
+
   const { currency } = snapshot;
   const advance = await planInvoiceAdvance(tx, s, snapshot, issueDate);
+  if (crossBorderTax && (advance || input.xrechnung))
+    throw new DomainError("SALES_CROSS_BORDER_INVOICE_PROFILE_UNAVAILABLE", 422);
   if (advance) {
     if (!(await canPostIssuedDocument(tx, s)))
       throw new DomainError("SALES_ADVANCE_INVOICE_FINANCE_REQUIRED", 403);
@@ -239,6 +270,8 @@ async function prepare(
         documentAddresses: { billing: original.documentAddresses.billing },
       }),
     businessType: original.businessType,
+    ...(original.taxContext && { taxContext: original.taxContext }),
+    ...(crossBorderTax && { crossBorderTax }),
     currency,
     ...(original.contentLanguage && {
       contentLanguage: original.contentLanguage,
@@ -265,12 +298,16 @@ async function prepare(
     }),
     lines: snapshot.lines.map(({ unitCode, ...line }) => {
       const sold = source.saleLines.get(line.lineId)!;
+      const managed = taxDeliveries.find(({ id }) => id === (line.deliveryId ?? snapshot.deliveryId))
+        ?.lineEvidence.find(({ lineId }) => lineId === line.lineId)?.evidence
+        ?? original.lines.find(({ id }) => id === sold.sourceOfferLineId || id === sold.sourceDraftLineId)?.taxEvidence;
       return {
         ...line,
         positionId: line.deliveryId
           ? allocationPositionId(line.deliveryId, line.lineId)
           : line.lineId,
         ...(unitCode && { unitCode }),
+        ...(managed && { taxEvidence: managed }),
         ...(sold.articleId && { articleId: sold.articleId }),
         ...(line.articleName &&
           sold.salesDescription && { salesDescription: sold.salesDescription }),

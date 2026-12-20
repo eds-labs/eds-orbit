@@ -144,6 +144,27 @@ describe("ERP targets on the project route table", () => {
     ]);
   });
 
+  it("opens project tax rates through ERP administration only with Inventory access", () => {
+    const route = routeFor("inventory-tax-rates");
+    const targetsFor = (moduleId: string) =>
+      erpNavigationTargets({
+        table,
+        projectCenterHref,
+        hrefOf: (key) => projectHref("p-1", routeFor(key)),
+        locale: "de",
+        moduleShown: (id) => id === moduleId,
+      });
+    expect(route.nav).toBeUndefined();
+    expect(activeErpTarget(route, new URLSearchParams())?.id).toBe("tax-rates");
+    expect(targetsFor("inventory")).toContainEqual({
+      id: "tax-rates",
+      label: "Steuersätze",
+      origin: "Verwaltung · Steuersätze",
+      href: "/p/p-1/inventory/tax-rates?erpView=tax-rates",
+    });
+    expect(targetsFor("finance").some(({ id }) => id === "tax-rates")).toBe(false);
+  });
+
   it("uses the ordered domain tree and preserves real targets and destinations", () => {
     expect(erpAreas.map(({ id }) => id)).toEqual([
       "dashboard",
