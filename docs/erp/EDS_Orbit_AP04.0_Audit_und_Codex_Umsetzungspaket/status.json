@@ -309,8 +309,10 @@
         "VSA-014",
         "VSR-010"
       ],
-      "status": "PLANNED",
-      "evidence": []
+      "status": "PR_READY",
+      "evidence": [
+        "AP04.12_IMPLEMENTATION.md"
+      ]
     },
     {
       "id": "AP04.F",
@@ -743,7 +745,21 @@
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "AP06 BLOCKED – Vertragsentwurf"
+      "scope": "AP06 BLOCKED – Vertragsentwurf",
+      "implementation": {
+        "commit": "77d5296b7d8c21ccee9a94cd1eed168ce8a7e9c7",
+        "state": "BLOCKED_AP06",
+        "layers": {
+          "database": "missing",
+          "backend": "missing",
+          "frontend": "missing",
+          "tests": "missing"
+        },
+        "finding": "Local Inventory availability is versioned by project, article and warehouse. Channel buffers, allocations and stale publication policy remain blocked on the AP06 Connect identity and ownership contract.",
+        "evidence": "AP04.12_IMPLEMENTATION.md",
+        "testExecution": "PASS_LOCAL_BOUNDARY_BLOCKED_AP06",
+        "localTest": "apps/api/tests/inventory-commerce.integration.test.ts"
+      }
     },
     {
       "id": "BST-018",
@@ -2615,7 +2631,21 @@
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "AP06 BLOCKED – Vertragsentwurf"
+      "scope": "AP06 BLOCKED – Vertragsentwurf",
+      "implementation": {
+        "commit": "77d5296b7d8c21ccee9a94cd1eed168ce8a7e9c7",
+        "state": "BLOCKED_AP06",
+        "layers": {
+          "database": "missing",
+          "backend": "missing",
+          "frontend": "missing",
+          "tests": "missing"
+        },
+        "finding": "Local Logistics shipment eligibility explicitly reports external mapping as unsupported. The external method identifier and approved method/account mapping remain blocked on AP06.",
+        "evidence": "AP04.12_IMPLEMENTATION.md",
+        "testExecution": "PASS_LOCAL_BOUNDARY_BLOCKED_AP06",
+        "localTest": "apps/api/tests/logistics-commerce-read.integration.test.ts"
+      }
     },
     {
       "id": "VSA-015",
@@ -3152,7 +3182,21 @@
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "AP06 BLOCKED – Vertragsentwurf"
+      "scope": "AP06 BLOCKED – Vertragsentwurf",
+      "implementation": {
+        "commit": "77d5296b7d8c21ccee9a94cd1eed168ce8a7e9c7",
+        "state": "BLOCKED_AP06",
+        "layers": {
+          "database": "missing",
+          "backend": "missing",
+          "frontend": "missing",
+          "tests": "missing"
+        },
+        "finding": "Native shipment eligibility stays separate from the unsupported channel outcome. The AP06 channel identity, rule precedence and internal-order fallback remain unapproved.",
+        "evidence": "AP04.12_IMPLEMENTATION.md",
+        "testExecution": "PASS_LOCAL_BOUNDARY_BLOCKED_AP06",
+        "localTest": "apps/api/tests/logistics-commerce-read.integration.test.ts"
+      }
     },
     {
       "id": "VSR-011",
@@ -3590,6 +3634,34 @@
         "prismaLocalAndMain": "PASS",
         "openapiAndClient": "REGENERATED",
         "localMainMergeTree": "CLEAN",
+        "lintTypecheckProductionBuild": "PASS",
+        "frameworkAndCatalog": "PASS"
+      }
+    },
+    "AP04.12": {
+      "branch": "codex/orbit-ap04-12",
+      "base": "1c40c66966cdc70f720663d95e9c7f7713c5799c",
+      "mainRechecked": "7fd59db313671d8bebe42e4a2abe029b5836284b",
+      "commit": "77d5296b7d8c21ccee9a94cd1eed168ce8a7e9c7",
+      "pullRequest": null,
+      "fullGitHubActions": "DEFERRED_BY_OWNER",
+      "evidence": "AP04.12_IMPLEMENTATION.md",
+      "blockedRequirements": [
+        "BST-017",
+        "VSA-014",
+        "VSR-010"
+      ],
+      "verification": {
+        "nativePostgresMcpAndConformance": "PASS_63",
+        "authorizationMatrixAndRealRoleRls": "PASS_45_WITH_2_ADDITIONS",
+        "connectAndApprovalUnit": "PASS_49",
+        "productionChromium": "PASS_1_FOCUSED_AND_3_AP04_11",
+        "mainMigrationRehearsal": "PASS_NO_NEW_MIGRATION",
+        "compose": "PASS",
+        "openapiAndClient": "REGENERATED",
+        "localMainMergeTree": "CLEAN",
+        "commerceChannelIntegration": "BLOCKED_AP06",
+        "authenticatedAccessMatrixReplay": "PASS_7",
         "lintTypecheckProductionBuild": "PASS",
         "frameworkAndCatalog": "PASS"
       }

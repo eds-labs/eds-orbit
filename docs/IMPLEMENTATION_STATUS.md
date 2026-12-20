@@ -174,6 +174,14 @@ the standard warehouse lifecycle across Purchasing, Inventory, Sales and
 Logistics. Actual shipping fees follow the existing Logistics settings role.
 [AP04.11 acceptance and release status](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.11_IMPLEMENTATION.md)
 
+## ERP AP04.12 local Commerce boundary and MCP contracts
+
+Inventory and Logistics expose scoped, versioned availability and
+eligibility snapshots. Explicitly consented MCP tools read stock, ledger,
+planning and shipment facts. A project owner approves an exact stock-block
+proposal through the existing decisions inbox.
+[AP04.12 acceptance and release status](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.12_IMPLEMENTATION.md)
+
 ## Unified Studio article navigation (local)
 
 The full article uses one Studio rail for Inventory, Purchasing and Sales.

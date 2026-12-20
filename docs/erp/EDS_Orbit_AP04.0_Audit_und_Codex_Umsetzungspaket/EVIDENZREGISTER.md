@@ -145,3 +145,10 @@ The baseline is the local AP04.09 stack. The tests used synthetic data.
 The [AP04.11 acceptance record](AP04.11_IMPLEMENTATION.md) links the native
 warehouse and shipping lifecycle, Studio and authorization checks, and
 the mainline migration replay. AP04.11 carries no catalog IDs.
+
+## AP04.12 local evidence
+
+The [AP04.12 acceptance record](AP04.12_IMPLEMENTATION.md) links the local
+Commerce read snapshots, OAuth and MCP authorization, owner-reviewed
+stock block and migration rehearsal. BST-017, VSA-014 and VSR-010 retain
+their AP06 integration blockers.

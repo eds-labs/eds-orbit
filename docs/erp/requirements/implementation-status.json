@@ -2445,16 +2445,18 @@
         "tests": "missing"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.12_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-017"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.12 local acceptance — Local Inventory availability is versioned by project, article and warehouse. Channel buffers, allocations and stale publication policy remain blocked on the AP06 Connect identity and ownership contract.",
         "Observed — The availability query contains no sales-channel dimension; Inventory model contains no channel-specific stock allocation or buffer rule.",
         "Gap or follow-up — Define scoped channel policy and protect publication against concurrent consumption and stale reads.",
         "Audit dependencies — BST-010, BST-025, module:inventory, module:commerce"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T20:48:36Z"
     },
     {
       "requirementId": "BST-018",
@@ -9847,16 +9849,18 @@
         "tests": "missing"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.12_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsa-014"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.12 local acceptance — Local Logistics shipment eligibility explicitly reports external mapping as unsupported. The external method identifier and approved method/account mapping remain blocked on AP06.",
         "Observed — FinanceShipment.externalKey is a transaction idempotency key and service is provider text. No channel-level external method mapping exists.",
         "Gap or follow-up — Map external shop method IDs to approved internal shipping methods/account per scope and log unmapped cases.",
         "Audit dependencies — EC-001, VSA-001, module:commerce, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T20:48:36Z"
     },
     {
       "requirementId": "VSA-015",
@@ -10109,16 +10113,18 @@
         "tests": "missing"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.12_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsr-010"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.12 local acceptance — Native shipment eligibility stays separate from the unsupported channel outcome. The AP06 channel identity, rule precedence and internal-order fallback remain unapproved.",
         "Observed — Shipping create inputs carry no Commerce channel dimension or per-channel rate policy.",
         "Gap or follow-up — Define channel identity and configured shipping-rule overrides with explicit fallback for internal orders.",
         "Audit dependencies — VSA-014, EC-001, module:commerce, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T20:48:36Z"
     },
     {
       "requirementId": "VSR-011",

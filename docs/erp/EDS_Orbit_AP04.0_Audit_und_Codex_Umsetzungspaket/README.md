@@ -37,3 +37,4 @@
 - [AP04.09 · Shipping rules and tariff decision](AP04.09_IMPLEMENTATION.md)
 - [AP04.10 · Shipments, tracking and return labels](AP04.10_IMPLEMENTATION.md)
 - [AP04.11 · Orbit Studio, ERP navigation and end-to-end acceptance](AP04.11_IMPLEMENTATION.md)
+- [AP04.12 · Local Commerce boundary and MCP contracts](AP04.12_IMPLEMENTATION.md)

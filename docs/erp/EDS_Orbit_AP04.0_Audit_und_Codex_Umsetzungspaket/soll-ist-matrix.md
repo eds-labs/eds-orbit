@@ -338,3 +338,13 @@ Implementation `80941bc4e43534573d68b61018fe4d8993fddb18`. PASS applies to the l
 The package assigns no catalog IDs. The [AP04.11 acceptance record](AP04.11_IMPLEMENTATION.md)
 covers the standard warehouse lifecycle, permission-aware ERP navigation
 and Studio surfaces across Inventory, Purchasing, Sales and Logistics.
+
+## AP04.12 local boundary
+
+| ID | Delivery status | Verified local evidence and remaining dependency |
+| --- | --- | --- |
+| BST-017 | BLOCKED · AP06 | Version 1 physically stocked availability returns native project/article/warehouse identity, unit, quantity and revision. The Connect technical buffer and future Orbit business allocation need the AP06 channel and ownership contract. |
+| VSA-014 | BLOCKED · AP06 | The native shipment eligibility snapshot reports external mapping as `unsupported`. Connect method identity, internal method/account binding and unmapped handling need the AP06 contract. |
+| VSR-010 | BLOCKED · AP06 | The native shipment decision remains available with a separate unsupported channel result. Channel policy and the internal-order fallback need the AP06 rule contract. |
+
+[AP04.12 tests and handoff draft](AP04.12_IMPLEMENTATION.md)

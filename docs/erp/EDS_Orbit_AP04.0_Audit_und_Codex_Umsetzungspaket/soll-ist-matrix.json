@@ -1249,6 +1249,20 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L585, apps/api/tests/inventory-articles.integration.test.ts#L237",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "77d5296b7d8c21ccee9a94cd1eed168ce8a7e9c7",
+      "state": "BLOCKED_AP06",
+      "layers": {
+        "database": "missing",
+        "backend": "missing",
+        "frontend": "missing",
+        "tests": "missing"
+      },
+      "finding": "Local Inventory availability is versioned by project, article and warehouse. Channel buffers, allocations and stale publication policy remain blocked on the AP06 Connect identity and ownership contract.",
+      "evidence": "AP04.12_IMPLEMENTATION.md",
+      "testExecution": "PASS_LOCAL_BOUNDARY_BLOCKED_AP06",
+      "localTest": "apps/api/tests/inventory-commerce.integration.test.ts"
     }
   },
   {
@@ -6986,6 +7000,20 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "77d5296b7d8c21ccee9a94cd1eed168ce8a7e9c7",
+      "state": "BLOCKED_AP06",
+      "layers": {
+        "database": "missing",
+        "backend": "missing",
+        "frontend": "missing",
+        "tests": "missing"
+      },
+      "finding": "Local Logistics shipment eligibility explicitly reports external mapping as unsupported. The external method identifier and approved method/account mapping remain blocked on AP06.",
+      "evidence": "AP04.12_IMPLEMENTATION.md",
+      "testExecution": "PASS_LOCAL_BOUNDARY_BLOCKED_AP06",
+      "localTest": "apps/api/tests/logistics-commerce-read.integration.test.ts"
     }
   },
   {
@@ -8601,6 +8629,20 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "77d5296b7d8c21ccee9a94cd1eed168ce8a7e9c7",
+      "state": "BLOCKED_AP06",
+      "layers": {
+        "database": "missing",
+        "backend": "missing",
+        "frontend": "missing",
+        "tests": "missing"
+      },
+      "finding": "Native shipment eligibility stays separate from the unsupported channel outcome. The AP06 channel identity, rule precedence and internal-order fallback remain unapproved.",
+      "evidence": "AP04.12_IMPLEMENTATION.md",
+      "testExecution": "PASS_LOCAL_BOUNDARY_BLOCKED_AP06",
+      "localTest": "apps/api/tests/logistics-commerce-read.integration.test.ts"
     }
   },
   {

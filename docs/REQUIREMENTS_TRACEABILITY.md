@@ -410,6 +410,14 @@ commands from purchase receipt through shipments, return inspection, stock
 transfer and count. It also covers permission-aware ERP and Studio routes.
 [AP04.11 implementation and verification](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.11_IMPLEMENTATION.md)
 
+## ERP AP04.12 local Commerce boundary and MCP contracts
+
+BST-017, VSA-014 and VSR-010 retain their AP06 blockers. The local boundary
+provides versioned Inventory availability and native shipment eligibility
+with explicit unsupported channel states. The MCP acceptance covers
+restricted data projections and an owner-approved native stock block.
+[AP04.12 verification and AP06 handoff draft](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.12_IMPLEMENTATION.md)
+
 ## Inventory article workspace (local, 2026-12-01)
 
 | Requirement | Implementation / verification |
