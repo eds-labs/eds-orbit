@@ -32,7 +32,8 @@ const pickAcceptance = process.env.E2E_AP04_04 === "1";
 const transferAcceptance = process.env.E2E_AP04_05 === "1";
 const planningAcceptance = process.env.E2E_AP04_03 === "1";
 const countAcceptance = process.env.E2E_AP04_07 === "1";
-const warehouseAcceptance = process.env.E2E_AP04_STUDIO === "1" || pickAcceptance || transferAcceptance || planningAcceptance || countAcceptance;
+const articleLogisticsAcceptance = process.env.E2E_AP04_08A === "1";
+const warehouseAcceptance = articleLogisticsAcceptance || process.env.E2E_AP04_STUDIO === "1" || pickAcceptance || transferAcceptance || planningAcceptance || countAcceptance;
 const studioMode =
   process.env.E2E_STUDIO ?? (pricingAcceptance ? "full" : warehouseAcceptance ? "tables" : undefined);
 const pricingStudio = pricingAcceptance && studioMode === "full";
@@ -76,6 +77,7 @@ const profiles =
   studioMode === "profiles" ||
   (studio07Enabled && process.env.E2E_STUDIO_PARTNER_PROFILES !== "0");
 const quick =
+  articleLogisticsAcceptance ||
   pricingStudio ||
   studioMode === "profiles" ||
   partnerLegacy ||
@@ -276,6 +278,8 @@ try {
   const spec = (name: string) => `apps/web/tests/${name}.spec.ts`;
   if (pricingAcceptance) {
     await run([spec("pr07-8-pricing-acceptance"), "--output=.runtime/pr07-8-playwright"]);
+  } else if (articleLogisticsAcceptance) {
+    await run([spec("inventory-article-logistics")]);
   } else if (countAcceptance) {
     await run([spec("inventory-stock-counts")]);
   } else if (planningAcceptance) {

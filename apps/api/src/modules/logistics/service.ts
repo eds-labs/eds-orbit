@@ -37,6 +37,8 @@ import {
   type CarrierBooking,
 } from "./carrier.ts";
 
+import { assessShipmentArticleLogistics } from "./shipment-article-logistics.ts";
+
 export const SUPPLIER_DISPATCHED = "supplier_dispatched";
 
 const missing = (): never => {
@@ -205,15 +207,16 @@ type BookingRecord = Awaited<ReturnType<typeof shipmentRecord>>;
 async function shipmentOperation(tx: DbTx, s: Scope, row: BookingRecord) {
   assertCarrierShipment(row);
   const parcel = shipmentInput.shape.parcel.parse(row.parcel);
-  const { items, destination, recipient } = await shipmentRegulatoryItems(
+  const shipmentItems = await shipmentRegulatoryItems(
     tx,
     s,
     row.deliveryId,
     shipmentPositions.parse(row.lines),
   );
+  const { items, destination, recipient } = shipmentItems;
   if (!row.originShipmentId)
     assertShipmentDestination(destination, parcel.recipient, recipient);
-  return {
+  const operation = {
     action: row.originShipmentId
       ? ("return_transport" as const)
       : ("label" as const),
@@ -232,14 +235,17 @@ async function shipmentOperation(tx: DbTx, s: Scope, row: BookingRecord) {
       : null,
     reference: { kind: "shipment", id: row.id },
   };
+  return { operation, shipmentItems };
+}
+
+async function assessShipment(tx: DbTx, scope: Scope, row: BookingRecord) {
+  const { operation, shipmentItems } = await shipmentOperation(tx, scope, row);
+  const assessment = await assessProductOperation(tx, scope, operation);
+  return assessShipmentArticleLogistics(tx, scope, assessment, shipmentItems);
 }
 
 export async function previewShipmentOperation(tx: DbTx, s: Scope, id: string) {
-  return assessProductOperation(
-    tx,
-    s,
-    await shipmentOperation(tx, s, await shipment(tx, s, id)),
-  );
+  return assessShipment(tx, s, await shipment(tx, s, id));
 }
 
 export async function shipmentLabel(tx: DbTx, s: Scope, id: string) {
@@ -249,9 +255,7 @@ export async function shipmentLabel(tx: DbTx, s: Scope, id: string) {
   // A label in use or delivered remains a historical document. A prepared
   // label for a yet-to-be-dispatched parcel requires a fresh decision.
   if (row.status === "label_created")
-    requireProductOperationAllowed(
-      await assessProductOperation(tx, s, await shipmentOperation(tx, s, row)),
-    );
+    requireProductOperationAllowed(await assessShipment(tx, s, row));
   return row;
 }
 
@@ -366,11 +370,33 @@ async function beginBooking(
       return null;
     try {
       await requireFinance(tx, scope);
-      await assertProductOperation(
+      const { operation, shipmentItems } = await shipmentOperation(
         tx,
         scope,
-        await shipmentOperation(tx, scope, current),
+        current,
       );
+      const regulatory = await assertProductOperation(tx, scope, operation);
+      const assessment = await assessShipmentArticleLogistics(
+        tx,
+        scope,
+        regulatory,
+        shipmentItems,
+      );
+      requireProductOperationAllowed(assessment);
+      if (
+        assessment.articleLogistics.articles.some(
+          ({ shippingClassId, separatelyShipped }) =>
+            shippingClassId || separatelyShipped,
+        )
+      ) {
+        await audit(
+          tx,
+          scope,
+          "logistics.shipment.article-logistics-checked",
+          current.id,
+          assessment.articleLogistics,
+        );
+      }
     } catch (error) {
       throw new BookingRefused(error);
     }

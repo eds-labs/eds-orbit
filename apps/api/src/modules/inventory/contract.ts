@@ -68,6 +68,7 @@ export {
   postCustomerReturnInspectionReceipt,
   postCustomerReturnStockDisposition,
 } from "./customer-returns.ts";
+export { shipmentArticleLogistics } from "./article-logistics.ts";
 export { salesStockIndicators } from "./sales-stock-indicators.ts";
 export {
   adoptReplenishmentToDraft,

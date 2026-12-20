@@ -1688,6 +1688,239 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(saved).toMatchObject({ id: a, ean: "07654321", unit: "Stück" });
     });
 
+    const articleLogisticsFields = {
+      netWeightGrams: 100,
+      shippingWeightGrams: 120,
+      lengthMm: 200,
+      widthMm: 100,
+      heightMm: 50,
+      shippingClassId: null,
+      separatelyShipped: true,
+    };
+    it("uses scoped AP01 packaging units and exact GTINs for logistics profiles", async () => {
+      const article = await create("AP0408-PACK");
+      const articlePath = "/articles/" + article.id;
+      const path = articlePath + "/logistics";
+      const gtin = "00012345600012";
+      const unit = (unitCode: string, numerator: string) => ({
+        unitCode,
+        numerator,
+        denominator: "1",
+        roles: ["sale", "packaging"],
+      });
+      const identifiers = [{ kind: "gtin", value: gtin, unitCode: "carton" }];
+      const saved = await result<Article>(
+        call("PATCH", articlePath, {
+          version: article.version,
+          units: [unit("carton", "6"), unit("pallet", "48")],
+          identifiers,
+        }),
+      );
+      expect(await result(call("GET", path))).toMatchObject({
+        version: 0,
+        volumeMm3: null,
+        unitOptions: [
+          { unitCode: "carton", baseQuantity: 6, gtins: [gtin] },
+          { unitCode: "pallet", baseQuantity: 48, gtins: [] },
+        ],
+      });
+      const pack = {
+        lengthMm: 400,
+        widthMm: 200,
+        heightMm: 50,
+        shippingWeightGrams: 800,
+      };
+      const carton = {
+        ...pack,
+        unitCode: "carton",
+        level: "carton",
+        containsUnitCode: null,
+      };
+      const pallet = {
+        ...pack,
+        unitCode: "pallet",
+        level: "pallet",
+        containsUnitCode: "carton",
+      };
+      const payload = {
+        ...articleLogisticsFields,
+        version: 0,
+        packages: [carton, pallet],
+      };
+      expect(
+        (await call("PATCH", path, { ...payload, shippingWeightGrams: 50 }))
+          .statusCode,
+      ).toBe(400);
+      expect(
+        (await call("PATCH", path, { ...payload, packages: [pallet] }))
+          .statusCode,
+      ).toBe(409);
+      expect((await call("PATCH", path, payload, "viewer")).statusCode).toBe(
+        403,
+      );
+      expect(
+        (await call("GET", path, undefined, "owner", sibling)).statusCode,
+      ).toBe(404);
+      expect(await result(call("PATCH", path, payload))).toMatchObject({
+        version: 1,
+        volumeMm3: 1_000_000,
+        separatelyShipped: true,
+        packages: [
+          { ...carton, baseQuantity: 6, volumeMm3: 4_000_000 },
+          { ...pallet, baseQuantity: 48, volumeMm3: 4_000_000 },
+        ],
+      });
+      expect(
+        await result(call("GET", "/articles?q=AP0408-PACK")),
+      ).toMatchObject({
+        items: [{ id: article.id, logistics: { volumeMm3: 1_000_000 } }],
+      });
+      expect(
+        await result(call("GET", "/articles/lookup?code=" + gtin)),
+      ).toMatchObject({
+        matchedUnitCode: "carton",
+      });
+      const conflict = await call("PATCH", articlePath, {
+        version: saved.version,
+        units: [unit("carton", "6"), unit("pallet", "47")],
+      });
+      expect(conflict.statusCode).toBe(409);
+      expect(conflict.json()).toMatchObject({
+        error: { code: "INVENTORY_LOGISTICS_PACKAGE_RELATION_INVALID" },
+      });
+      expect(await result(call("GET", articlePath))).toMatchObject({
+        version: saved.version,
+      });
+      expect((await call("PATCH", path, payload)).statusCode).toBe(409);
+      expect(
+        await result(
+          call("PATCH", path, { ...payload, version: 1, widthMm: null }),
+        ),
+      ).toMatchObject({ version: 2, volumeMm3: null });
+    });
+
+    it("applies group logistics defaults until an explicit variant override and supports resetting them", async () => {
+      const axisGroup = await result<{ id: string }>(
+        call("POST", "/attribute-groups", {
+          code: "AP0408-AXES",
+          name: "Synthetic logistics axes",
+        }),
+      );
+      const axis = await result<{ id: string }>(
+        call("POST", "/attributes", {
+          groupId: axisGroup.id,
+          code: "AP0408-SIZE",
+          name: "Size",
+          kind: "single",
+          variantAxis: true,
+        }),
+      );
+      const option = await result<{ id: string }>(
+        call("POST", `/attributes/${axis.id}/options`, {
+          code: "LARGE",
+          name: "Large",
+        }),
+      );
+      const { group } = await result<{
+        group: { id: string; version: number };
+      }>(
+        call("POST", "/variant-groups", {
+          code: "AP0408-FAMILY",
+          name: "Synthetic logistics family",
+          baseUnitCode: "piece",
+          axisIds: [axis.id],
+        }),
+      );
+      const groupPath = `/variant-groups/${group.id}`;
+      const {
+        variants: [variant],
+      } = await result<{ variants: { articleId: string }[] }>(
+        call("POST", groupPath + "/apply", {
+          version: group.version,
+          variants: [{ optionIds: [option.id], sku: "AP0408-VARIANT" }],
+        }),
+      );
+      const articlePath = `/articles/${variant!.articleId}`;
+      const path = articlePath + "/logistics";
+      const article = await result<{ version: number }>(call("GET", articlePath));
+      await result(
+        call("PATCH", articlePath, {
+          version: article.version,
+          units: [{
+            unitCode: "carton",
+            roles: ["packaging"],
+            numerator: "6",
+            denominator: "1",
+          }],
+        }),
+      );
+      expect(
+        await result(
+          call("PATCH", groupPath + "/logistics", {
+            ...articleLogisticsFields,
+            version: 0,
+          }),
+        ),
+      ).toMatchObject({ groupId: group.id, version: 1, volumeMm3: 1_000_000 });
+      expect(await result(call("GET", path))).toMatchObject({
+        groupId: group.id,
+        inheritedFromGroupId: group.id,
+        version: 0,
+        volumeMm3: 1_000_000,
+        separatelyShipped: true,
+      });
+      expect(
+        await result(
+          call("PATCH", path, {
+            ...articleLogisticsFields,
+            version: 0,
+            packages: [{
+              unitCode: "carton",
+              level: "carton",
+              containsUnitCode: null,
+              lengthMm: 300,
+              widthMm: null,
+              heightMm: null,
+              shippingWeightGrams: null,
+            }],
+            widthMm: null,
+            separatelyShipped: false,
+          }),
+        ),
+      ).toMatchObject({
+        groupId: group.id,
+        inheritedFromGroupId: null,
+        version: 1,
+        volumeMm3: null,
+        separatelyShipped: false,
+      });
+      await result(
+        call("PATCH", groupPath + "/logistics", {
+          ...articleLogisticsFields,
+          version: 1,
+          lengthMm: 400,
+        }),
+      );
+      expect(await result(call("GET", path))).toMatchObject({
+        lengthMm: 200,
+        volumeMm3: null,
+      });
+      expect(
+        await result(call("PATCH", path, { version: 1, inherit: true })),
+      ).toMatchObject({
+        inheritedFromGroupId: group.id,
+        volumeMm3: 2_000_000,
+        separatelyShipped: true,
+        version: 2,
+        packages: [
+          expect.objectContaining({ unitCode: "carton", baseQuantity: 6, lengthMm: 300 }),
+        ],
+      });
+      expect(
+        (await call("PATCH", path, { version: 1, inherit: true })).statusCode,
+      ).toBe(409);
+    });
+
     it("governs project base units and converts standard and product packaging units exactly", async () => {
       const createdUnit = await result<{ code: string }>(
         call("POST", "/units", {

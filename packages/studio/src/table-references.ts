@@ -30,6 +30,7 @@ const commercial = text("Kaufmännisch", "Commercial");
 const bundles = text("Handelssets", "Bundles");
 const content = text("Inhalt", "Content");
 const media = text("Medien", "Media");
+const logistics = text("Artikel-Logistik", "Article logistics");
 const audit = text("Verlauf", "History");
 
 const tableFeatures = {
@@ -546,6 +547,12 @@ const articleColumns = [
     3,
     { sortable: false },
   ),
+  nativeColumn("netWeightGrams", text("Nettogewicht (g)", "Net weight (g)"), logistics, "integer", 120, { sortable: false }),
+  nativeColumn("shippingWeightGrams", text("Versandgewicht (g)", "Shipping weight (g)"), logistics, "integer", 180, { sortable: false }),
+  nativeColumn("lengthMm", text("Länge (mm)", "Length (mm)"), logistics, "integer", 460, { sortable: false }),
+  nativeColumn("widthMm", text("Breite (mm)", "Width (mm)"), logistics, "integer", 322, { sortable: false }),
+  nativeColumn("heightMm", text("Höhe (mm)", "Height (mm)"), logistics, "integer", 245, { sortable: false }),
+  nativeColumn("volumeMm3", text("Volumen (mm³)", "Volume (mm³)"), logistics, "integer", 36289400, { sortable: false }),
   nativeColumn(
     "documentCount",
     text("Anzahl Dokumente", "Document count"),

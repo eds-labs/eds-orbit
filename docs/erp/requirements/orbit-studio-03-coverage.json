@@ -824,6 +824,38 @@
       "catalogEvidence": "Native Quelle geprüft. Studio-Registrierung gemäß AP03-Feld- und Komponentenvertrag."
     },
     {
+      "id": "inventory.article.logistics",
+      "kind": "component",
+      "label": "Article logistics",
+      "area": "Stock and logistics",
+      "ui": [
+        "apps/web/src/modules/inventory/article-logistics.tsx"
+      ],
+      "dataSource": [
+        "InventoryArticleLogistics",
+        "InventoryVariantGroupLogistics"
+      ],
+      "api": [
+        "GET /api/projects/:projectId/inventory/articles/:articleId/logistics",
+        "PATCH /api/projects/:projectId/inventory/articles/:articleId/logistics"
+      ],
+      "permissions": [
+        "inventory.read",
+        "inventory.write"
+      ],
+      "licenses": [
+        "module:inventory"
+      ],
+      "modes": [
+        "view",
+        "edit"
+      ],
+      "saveBoundary": "The component owns the optimistic profile write and explicit inheritance reset.",
+      "studioStatus": "registered",
+      "integration": "Native AP04.08a logistics profile with calculated volume and reference data.",
+      "registryId": "inventory.article.logistics"
+    },
+    {
       "id": "inventory.article.stock-booking",
       "kind": "component",
       "label": "Bestandsbuchung",

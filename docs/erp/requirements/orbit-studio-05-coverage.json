@@ -78,6 +78,11 @@
       "tableId": "inventory.article.stock"
     },
     {
+      "id": "inventory.article.logistics",
+      "mode": "read-only",
+      "integration": "Zeigt das effektive Logistikprofil aus AP04.08a. Pflege und Vererbung bleiben in der Vollansicht."
+    },
+    {
       "id": "inventory.article.stock-booking",
       "mode": "protected-action",
       "integration": "Buchungsbestätigung, Fachberechtigung und Auftragsidentität bleiben im eigenständigen Ablauf."

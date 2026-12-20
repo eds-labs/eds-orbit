@@ -13,6 +13,7 @@ export const inventoryModule: ServerModule = {
     "FinanceStockMovement",
     "InventoryStockHold",
     "InventoryCountSession",
+    "InventoryArticleLogistics",
     "InventoryCountLine",
     "InventoryCountEvent",
     "InventoryStockPolicy",

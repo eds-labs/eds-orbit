@@ -335,8 +335,22 @@ export async function shipmentRegulatoryItems(
         delivery.orderRevision ?? null,
       )
     : null;
+  const items = await regulatoryItems(tx, s, selected, "base");
+  const sets = new Map(
+    selected.flatMap(({ line }) => {
+      const set = storedSetSnapshot(line);
+      return set ? [[set.versionId, set.articleId] as const] : [];
+    }),
+  );
   return {
-    items: await regulatoryItems(tx, s, selected, "base"),
+    items,
+    physicalItems: items.filter(
+      ({ articleId, setVersionId }) =>
+        !setVersionId || sets.get(setVersionId) !== articleId,
+    ),
+    hasUnidentifiedItems:
+      selected.filter(({ line }) => !storedSetSnapshot(line)).length !==
+      items.filter(({ setVersionId }) => !setVersionId).length,
     destination: delivery.destination,
     recipient: source ? consolidatedRecipient(source.snapshot) : null,
   };

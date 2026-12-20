@@ -1,3 +1,4 @@
+import type { ArticleLogisticsSummary } from "../../../../../packages/schemas/src/inventory-article-logistics.ts";
 import type { ArticlePagePricing, ArticlePriceCells, ArticlePriceColumn } from "../../../../../packages/schemas/src/inventory-table-pricing.ts";
 import type { ArticleMediaFilters, ArticleMediaSummary } from "./media-api";
 import type { ArticleContent, CategoryContent, ContentLanguageConfig, VariantGroupContentFields } from "../../../../../packages/schemas/src/inventory-content.ts";
@@ -87,6 +88,7 @@ export type ArticleRow = ArticleIdentity &
     bundleSummary?: BundleSummary | null;
     contentSummary?: ArticleContentSummary;
     mediaSummary?: ArticleMediaSummary;
+    logistics?: ArticleLogisticsSummary;
     master: Omit<ArticleMaster, "internalNote">;
     attributeQuality: ArticleQuality | null;
     manufacturerName: string | null;

@@ -17,6 +17,7 @@ export const fullArticleStudioComponentIds = {
   content: "inventory.article.content",
   eligibility: "inventory.article.eligibility",
   stockPositions: "inventory.article.stock-positions",
+  logistics: "inventory.article.logistics",
   stockBooking: "inventory.article.stock-booking",
   bundleAvailability: "inventory.article.bundle-availability",
   bundle: "inventory.article.bundle",
@@ -194,6 +195,16 @@ export const fullArticleStudioComponents: readonly StudioComplexComponent[] = [
     category: "table",
     state: "own",
     dataNeeds: ["article.positions", "inventory.locations"],
+  }),
+  articleComponent("logistics", {
+    label: text("Artikel-Logistik", "Article logistics"),
+    description: text(
+      "Zeigt Maße, Gewichte, die Versandklasse und Verpackungsebenen je Artikeleinheit.",
+      "Shows dimensions, weights, shipping class and packaging levels per article unit.",
+    ),
+    category: "information",
+    state: "own",
+    dataNeeds: ["article"],
   }),
   articleComponent("stockBooking", {
     label: text("Bestandsbuchung", "Stock booking"),

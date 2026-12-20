@@ -7,7 +7,7 @@ import { Alert, Button, Empty, Loading } from "@/components/ui/primitives";
 import { ApiError, post, useResource } from "@/lib/api";
 import Link from "next/link";
 import { useShell } from "@/platform/shell/shell-context";
-import type { ProductOperationAssessment } from "../../../../../packages/schemas/src/inventory-regulatory";
+import type { ShipmentOperationAssessment } from "../../../../../packages/schemas/src/shipment-article-logistics";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
 import { AppLink } from "@/platform/ui/app-link";
 import {
@@ -19,6 +19,7 @@ import {
 import styles from "@/platform/ui/operations.module.css";
 import { financePath } from "./api";
 import { useFinanceAccess } from "./access";
+import { ShippingClasses } from "./shipping-classes";
 import { shippingText } from "./shipping-text";
 import { transportFields, transportFromForm } from "./shipping-transport";
 import { LogisticsReturnsWorkspace } from "./returns-workspace";
@@ -92,7 +93,7 @@ function ShipmentsWorkspace({
   shipmentId: string | null;
 }) {
   const { project, locale, canEdit } = useWorkspace(),
-    { write } = useFinanceAccess(),
+    { owner, write } = useFinanceAccess(),
     shell = useShell(),
     inventory = shell.modules.find(({ id }) => id === "inventory"),
     inventoryHref =
@@ -207,6 +208,7 @@ function ShipmentsWorkspace({
           {L("Lieferantenversand", "Supplier dispatch")}
         </Link>
       )}
+      <ShippingClasses path={base + "/shipping/classes"} owner={owner} L={L} />
       {!d.carriers.length && (
         <Alert>
           {L(
@@ -428,8 +430,12 @@ function ShipmentOperationPreview({
   labelAwaitingDispatch: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const review = useResource<ProductOperationAssessment>(open ? path : null);
+  const review = useResource<ShipmentOperationAssessment>(open ? path : null);
   const assessment = review.data;
+  const summary = assessment?.articleLogistics;
+  const formatWeight = (weight: number | null) => weight === null
+    ? L("Unbekannt", "Unknown")
+    : `${new Intl.NumberFormat(L("de", "en")).format(weight)} g`;
   return (
     <details onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>
@@ -464,6 +470,14 @@ function ShipmentOperationPreview({
             {assessment.destinationCountry ??
               L("Zielland offen", "Missing destination country")}
           </p>
+          {summary && (
+            <dl>
+              <dt>{L("Nettogewicht laut Artikelstamm", "Net weight from article profiles")}</dt>
+              <dd>{formatWeight(summary.netWeightGrams)}</dd>
+              <dt>{L("Versandgewicht laut Artikelstamm", "Shipping weight from article profiles")}</dt>
+              <dd>{formatWeight(summary.shippingWeightGrams)}</dd>
+            </dl>
+          )}
           {labelAwaitingDispatch && assessment.decision !== "allowed" && (
             <Alert kind="error">
               {L(
@@ -475,6 +489,7 @@ function ShipmentOperationPreview({
           {assessment.issues.length > 0 && (
             <ul>
               {assessment.issues.map((issue, index) => {
+                const shippingClassIssue = issue.code === "SHIPMENT_CLASS_UNAVAILABLE" || issue.code === "SHIPMENT_CLASS_CAPABILITY_REQUIRED";
                 const recall = issue.code.includes("RECALL");
                 const country = issue.code.includes("COUNTRY");
                 const pane = recall
@@ -483,11 +498,15 @@ function ShipmentOperationPreview({
                     ? "restrictions"
                     : "transport";
                 const link = articleHref
-                  ? `${articleHref}/${encodeURIComponent(issue.articleId)}?safetyPane=${pane}${recall && issue.sourceId ? "&recall=" + encodeURIComponent(issue.sourceId) : ""}`
+                  ? `${articleHref}/${encodeURIComponent(issue.articleId)}${shippingClassIssue ? "" : `?safetyPane=${pane}${recall && issue.sourceId ? "&recall=" + encodeURIComponent(issue.sourceId) : ""}`}`
                   : undefined;
                 return (
                   <li key={index}>
-                    {recall
+                    {issue.code === "SHIPMENT_CLASS_UNAVAILABLE"
+                      ? L("Die zugewiesene Versandklasse ist nicht verfügbar.", "The assigned shipping class is unavailable.")
+                      : issue.code === "SHIPMENT_CLASS_CAPABILITY_REQUIRED"
+                        ? L("Für diese Versandklasse fehlt eine passende Freigabe des Versanddienstes.", "The shipping service has no verified capability for this shipping class.")
+                        : recall
                       ? L("Aktive Rückrufsperre.", "Active recall hold.")
                       : country
                         ? L(

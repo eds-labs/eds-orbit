@@ -103,6 +103,8 @@ const PROJECT_TABLES = [
   "InventoryCountEvent",
   "InventoryCountLine",
   "InventoryCountSession",
+  "InventoryArticleLogistics",
+  "LogisticsShippingClass",
   "InventoryStockTransfer",
   "InventoryStockTransferEvent",
   "InventoryStockLot",
@@ -427,6 +429,8 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     InventoryCountEvent: [true, true, false, false],
     InventoryCountLine: [true, true, false, false],
     InventoryCountSession: [true, true, false, false],
+    InventoryArticleLogistics: [true, true, false, false],
+    LogisticsShippingClass: [true, true, false, false],
     InventoryStockTransfer: [true, true, false, false],
     InventoryStockTransferEvent: [true, true, false, false],
     InventoryStockLot: [true, true, false, false],
@@ -1123,6 +1127,13 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
           itemGroupId: itemGroup.id,
           taxClassId: taxClass.id,
         },
+      });
+      const shippingClass = await tx.logisticsShippingClass.create({
+        data: { id: randomUUID(), ...projectScope, code: "STANDARD", name: "Standard", kind: "standard" },
+      });
+      await tx.inventoryArticleLogistics.create({
+        data: { id: randomUUID(), ...projectScope, articleId: article.id, shippingClassId: shippingClass.id,
+          updatedBy: s.userId, lengthMm: 200, widthMm: 100, heightMm: 50 },
       });
       const warehouse = await tx.inventoryWarehouse.create({
         data: {
@@ -3709,6 +3720,16 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         "AdProviderThrottle",
         `INSERT INTO "AdProviderThrottle" ("workspaceId", "projectId", scope, bucket, "windowStart") VALUES ($1::uuid, $2::uuid, 'rls', 'rls_bucket', now())`,
         [b.workspaceId, b.projectId],
+      ],
+      [
+        "LogisticsShippingClass",
+        `INSERT INTO "LogisticsShippingClass" (id, "workspaceId", "projectId", code, name, kind) VALUES ($1::uuid, $2::uuid, $3::uuid, 'FOREIGN', 'Synthetic', 'standard')`,
+        [randomUUID(), b.workspaceId, b.projectId],
+      ],
+      [
+        "InventoryArticleLogistics",
+        `INSERT INTO "InventoryArticleLogistics" (id, "workspaceId", "projectId", "articleId", "updatedBy") VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, 'synthetic')`,
+        [randomUUID(), b.workspaceId, b.projectId, randomUUID()],
       ],
     ];
     for (const [table, sql, params] of statements) {

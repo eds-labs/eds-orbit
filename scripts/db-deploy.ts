@@ -403,6 +403,12 @@ try {
   END $$`);
   await migrator.query(`DO $$
   BEGIN
+    IF to_regclass('public."LogisticsShippingClass"') IS NOT NULL THEN
+      GRANT SELECT,INSERT ON "LogisticsShippingClass","InventoryArticleLogistics" TO orbit_app;
+      GRANT UPDATE (name,kind,active,version) ON "LogisticsShippingClass" TO orbit_app;
+      GRANT UPDATE (inherit,"netWeightGrams","shippingWeightGrams","lengthMm","widthMm","heightMm",
+        "shippingClassId","separatelyShipped",packages,version,"updatedAt","updatedBy") ON "InventoryArticleLogistics" TO orbit_app;
+    END IF;
     IF to_regclass('public."InventoryCountSession"') IS NOT NULL THEN
       GRANT SELECT,INSERT ON "InventoryCountSession","InventoryCountLine","InventoryCountEvent" TO orbit_app;
       GRANT UPDATE (status,version,round,"countedAsOf","assigneeId") ON "InventoryCountSession" TO orbit_app;

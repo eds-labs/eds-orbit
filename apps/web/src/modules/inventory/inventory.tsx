@@ -140,6 +140,12 @@ const additionalArticleColumns = [
   "hasExpiredDocuments",
   "missingAlt",
   "hasUnreleasedDocuments",
+  "netWeightGrams",
+  "shippingWeightGrams",
+  "lengthMm",
+  "widthMm",
+  "heightMm",
+  "volumeMm3",
 ] as const;
 type ArticleDisplayColumn = ArticleColumn | (typeof additionalArticleColumns)[number] | ArticlePriceColumn;
 
@@ -963,6 +969,12 @@ function ArticleWorkspace({
     hasExpiredDocuments: (row: ArticleRow) => row.mediaSummary?.hasExpiredDocuments,
     missingAlt: (row: ArticleRow) => row.mediaSummary?.missingAlt,
     hasUnreleasedDocuments: (row: ArticleRow) => row.mediaSummary?.hasUnreleasedDocuments,
+    netWeightGrams: (row: ArticleRow) => row.logistics?.netWeightGrams,
+    shippingWeightGrams: (row: ArticleRow) => row.logistics?.shippingWeightGrams,
+    lengthMm: (row: ArticleRow) => row.logistics?.lengthMm,
+    widthMm: (row: ArticleRow) => row.logistics?.widthMm,
+    heightMm: (row: ArticleRow) => row.logistics?.heightMm,
+    volumeMm3: (row: ArticleRow) => row.logistics?.volumeMm3,
   } satisfies Record<(typeof additionalArticleColumns)[number], (row: ArticleRow) => unknown>;
   const listedColumns = studioLayout ? nativeColumns.map((column) => {
     const id = column.id;

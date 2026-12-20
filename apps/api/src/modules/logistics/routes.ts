@@ -31,6 +31,7 @@ import {
   customerReplacementPreview,
   customerReplacementProposal,
 } from "../../../../../packages/schemas/src/customer-return-replacement.ts";
+import { shipmentOperationAssessment } from "../../../../../packages/schemas/src/shipment-article-logistics.ts";
 import type { RoutesContribution } from "../../platform/http/routes.ts";
 import {
   scopeFor,
@@ -157,12 +158,16 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       await ship.syncTracking(s, id(req.params as { id: string })),
     );
   });
-  app.get(b + "/shipping/:id/operation", (req, reply) => {
-    reply.header("Cache-Control", "private, no-store");
-    return inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
-      ship.previewShipmentOperation(tx, s, id(p)),
-    );
-  });
+  app.get(
+    b + "/shipping/:id/operation",
+    historyOptions(z.object({}), shipmentOperationAssessment),
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
+        ship.previewShipmentOperation(tx, s, id(p)),
+      );
+    },
+  );
   app.get(b + "/shipping/:id/label", async (req, reply) => {
     reply.header("Cache-Control", "private, no-store");
     const s = await scopeFor(auth, req, projectId(req), FINANCE_READ);

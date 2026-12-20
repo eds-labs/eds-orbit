@@ -126,6 +126,7 @@ import { attributeIssueLabel, attributeValueLabel } from "./attribute-value-fiel
 import { labelFor } from "./attribute-api";
 import { ArticleAdditionalMasterFields, ArticleEligibility, masterSectionForField } from "./article-master-fields";
 import { ArticleLifecycleControls } from "./article-lifecycle";
+import { ArticleLogistics } from "./article-logistics";
 import { articleMasterMessage, masterFieldLabel, masterStoredValueLabel, masterValueLabel, type ArticleMasterField } from "./article-master-api";
 
 const componentById = new Map<string, FullArticleStudioComponent>(
@@ -2049,6 +2050,11 @@ export function ArticleDetails({
   }
   const pricingPanel = (section: PricingSection): ReactNode => pricingSectionIds.includes(section)
     ? showPricePanel(() => renderPricing(section, studioId)) : null;
+  const renderLogistics = () => (
+    <ArticleLogistics key={detail.id} articleId={detail.id} base={base} projectId={projectId}
+      locale={locale} write={full && write && detail.master.lifecycle !== "archived"} onChanged={onChanged} />
+  );
+
   const panels = {
     overview: () => <Overview article={detail} location={location} stockScope={stockScope} locale={locale} L={L} showStock={!fullLayout} />,
     stockOverview: () => <ArticleStockOverview article={detail} location={location} stockScope={stockScope} locale={locale} />,
@@ -2085,6 +2091,7 @@ export function ArticleDetails({
         errorField={draft.issue?.kind === "invalid-content" ? draft.issue.contentField : undefined}
         errorLocale={draft.issue?.kind === "invalid-content" ? draft.issue.locale : undefined} />
     ) : <p>{L("Artikeltexte sind nicht verfügbar.", "Article text is unavailable.")}</p>,
+    logistics: renderLogistics,
     stockPositions: (controlId = id) => (
       <>
         {stockNotice}
@@ -2095,6 +2102,7 @@ export function ArticleDetails({
           write={write && !stockRestriction && !quickReadOnlyComponent(controlId)}
           purchasingWrite={purchasingWrite && !quickReadOnlyComponent(controlId)} locale={locale} onChanged={onChanged}
           onDraftStateChange={controlId === studioId ? privateDraftControls?.onStudioStockState : privateDraftControls?.onStockState} L={L} />
+        {controlId !== studioId && renderLogistics()}
       </>
     ),
     stockBooking: () => (
@@ -2253,7 +2261,7 @@ export function ArticleDetails({
       {active === "master" && lifecycle}
       {retainNative && !bundle
         ? keepNativePositions && <Activity mode={active === "positions" ? "visible" : "hidden"}>{panels.stockPositions()}</Activity>
-        : active === "positions" && (bundle ? panels.bundleAvailability() : panels.stockPositions())}
+        : active === "positions" && (bundle ? <>{panels.bundleAvailability()}{renderLogistics()}</> : panels.stockPositions())}
       {active === "booking" && !bundle && panels.stockBooking()}
       {active === "bom" && bundle && panels.bundle()}
       {active === "bomUsage" && component && panels.bundleUsage()}

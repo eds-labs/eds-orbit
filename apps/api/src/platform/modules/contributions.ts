@@ -179,6 +179,7 @@ export type ModuleContributions = {
   /** Checks for an open Purchasing commitment before Inventory enables tracking. */
   hasOpenStockPurchaseCommitment?: (tx: DbTx, scope: Scope, articleId: string) => Promise<boolean>;
   /** Owner-limited facts for the Inventory planning workspace. */
+  validateShippingClass?: (tx: DbTx, scope: Scope, classId: string) => Promise<void>;
   inventoryPlanningPurchasing?: {
     inbound(tx: DbTx, scope: Scope, target: { articleId: string; warehouseId: string }):
       Promise<{ normal: number; replacement: number; undated: number; unassigned: number } | null>;
@@ -1791,4 +1792,8 @@ export function registeredAnalyticsHistorySource(
   if (matches.length > 1)
     throw new Error("Duplicate analytics history source contribution");
   return matches[0];
+}
+
+export function registeredValidateShippingClass() {
+  return current().byModule.get("logistics")?.validateShippingClass;
 }

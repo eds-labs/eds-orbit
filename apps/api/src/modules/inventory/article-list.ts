@@ -1,3 +1,4 @@
+import { shipmentArticleLogistics } from "./article-logistics.ts";
 import { eligibleStockSql } from "./stock-balances.ts";
 import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
@@ -579,7 +580,7 @@ export async function listArticles(
   `);
   const { items, ...summary } = result!;
   const ids = items.map(({ id }) => id);
-  const [master, pageQualities, contentSummaries, mediaSummaries, prices] =
+  const [master, pageQualities, contentSummaries, mediaSummaries, prices, logistics] =
     await Promise.all([
       ids.length ? masterListSummaries(tx, scope, ids) : new Map(),
       query.includeQuality === "true" && !calculateBeforePaging
@@ -605,6 +606,7 @@ export async function listArticles(
         `
         : [],
       readArticlePagePrices(tx, scope, items, query, today),
+      shipmentArticleLogistics(tx, scope, ids),
     ]);
   const mediaByArticle = new Map(
     mediaSummaries.map(({ id, ...media }) => [id, media]),
@@ -621,6 +623,7 @@ export async function listArticles(
       ...item,
       ...(prices && { prices: prices.rows.get(item.id)! }),
       master: master.get(item.id)!,
+      logistics: logistics.get(item.id)!,
       contentSummary: byArticle.get(item.id)!,
       mediaSummary: mediaByArticle.get(item.id)!,
       attributeQuality: pageQualities.get(item.id) ?? null,

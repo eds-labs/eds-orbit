@@ -4629,6 +4629,29 @@ model InventoryUnit {
 }
 
 /// A positive exact ratio expressing how many article base units fit in one selected unit.
+model InventoryArticleLogistics {
+  id                  String   @id @db.Uuid
+  workspaceId         String   @db.Uuid
+  projectId           String   @db.Uuid
+  articleId           String?  @db.Uuid
+  groupId             String?  @db.Uuid
+  inherit             Boolean  @default(false)
+  netWeightGrams      Int?
+  shippingWeightGrams Int?
+  lengthMm            Int?
+  widthMm             Int?
+  heightMm            Int?
+  shippingClassId     String?  @db.Uuid
+  separatelyShipped   Boolean  @default(false)
+  packages            Json     @default("[]")
+  version             Int      @default(1)
+  updatedAt           DateTime @default(now()) @db.Timestamptz(3)
+  updatedBy           String
+
+  @@unique([workspaceId, projectId, articleId], map: "inventory_article_logistics_article_key")
+  @@unique([workspaceId, projectId, groupId], map: "inventory_article_logistics_group_key")
+}
+
 model InventoryArticleUnit {
   workspaceId String   @db.Uuid
   projectId   String   @db.Uuid
@@ -5650,6 +5673,20 @@ model FinancePaymentNotice {
  @@unique([projectId,sourceKey])
 }
 
+
+model LogisticsShippingClass {
+  id          String  @id @db.Uuid
+  workspaceId String  @db.Uuid
+  projectId   String  @db.Uuid
+  code        String
+  name        String
+  kind        String
+  active      Boolean @default(true)
+  version     Int     @default(1)
+
+  @@unique([workspaceId, projectId, id], map: "logistics_shipping_class_scope_key")
+  @@unique([workspaceId, projectId, code], map: "logistics_shipping_class_code_key")
+}
 
 model FinanceShipment {
 id String @id @db.Uuid

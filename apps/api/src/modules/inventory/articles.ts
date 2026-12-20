@@ -8,8 +8,10 @@ import { z } from "zod";
 import { articleEffectiveCategories, effectiveVariantMaster } from "./variant-effective.ts";
 import { type DbTx } from "../../../../../packages/db/src/index.ts";
 import { ids } from "../../../../../packages/module-contracts/src/domain-values.ts";
+import { inventoryLookupKey } from "../../../../../packages/module-contracts/src/inventory-identities.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { audit, DomainError } from "../../shared.ts";
+import { assertLogisticsPackagesMatchUnits } from "./article-logistics.ts";
 import {
   activateNewArticle,
   articleMasterColumnsSelect,
@@ -409,7 +411,10 @@ export async function patchArticle(
   }
   if (attributes) await applyArticleAttributeChanges(tx, scope, id, attributes);
   if (tagChanges) await applyArticleTags(tx, scope, id, tagChanges);
-  if (units !== undefined) await replaceArticleUnits(tx, scope, article, units);
+  if (units !== undefined) {
+    await replaceArticleUnits(tx, scope, article, units);
+    await assertLogisticsPackagesMatchUnits(tx, scope, id);
+  }
   if (
     identifiers !== undefined ||
     units !== undefined ||
@@ -460,7 +465,26 @@ export async function patchArticle(
 }
 
 export async function findArticleByCode(tx: DbTx, scope: Scope, code: string) {
-  return articleDetails(tx, scope, await lookupArticleId(tx, scope, code));
+  const articleId = await lookupArticleId(tx, scope, code);
+  const article = await articleDetails(tx, scope, articleId);
+  const key = inventoryLookupKey(code);
+  const matchingUnits = new Set(
+    article.identifiers
+      .filter(({ value }) => inventoryLookupKey(value) === key)
+      .map(({ unitCode }) => unitCode ?? article.baseUnitCode),
+  );
+  if (
+    inventoryLookupKey(article.sku) === key ||
+    (article.ean !== null && inventoryLookupKey(article.ean) === key)
+  ) {
+    matchingUnits.add(article.baseUnitCode);
+  }
+  if (matchingUnits.size > 1)
+    throw new DomainError("INVENTORY_LOOKUP_AMBIGUOUS", 409);
+  return {
+    ...article,
+    matchedUnitCode: [...matchingUnits][0] ?? article.baseUnitCode,
+  };
 }
 
 export async function convertUnits(

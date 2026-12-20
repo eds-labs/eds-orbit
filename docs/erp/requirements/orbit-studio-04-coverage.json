@@ -426,6 +426,60 @@
           "protected": false
         },
         {
+          "id": "netWeightGrams",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "integer",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "shippingWeightGrams",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "integer",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "lengthMm",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "integer",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "widthMm",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "integer",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "heightMm",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "integer",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "volumeMm3",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "integer",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
           "id": "documentCount",
           "status": "active",
           "source": "authorized-existing-projection",

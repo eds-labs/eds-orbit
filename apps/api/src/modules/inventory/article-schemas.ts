@@ -5,6 +5,7 @@ import {
   bundleSummary,
 } from "../../../../../packages/schemas/src/inventory-bundles.ts";
 import { z } from "zod";
+import { articleLogisticsSummary } from "../../../../../packages/schemas/src/inventory-article-logistics.ts";
 import { mediaDocumentRole } from "./media-schemas.ts";
 import {
   articleContentEdits,
@@ -412,7 +413,12 @@ export const articleMediaSummary = z.strictObject({
   missingAlt: z.boolean(),
   hasUnreleasedDocuments: z.boolean(),
 });
+export const articleLookup = articleDetail.extend({
+  matchedUnitCode: unitCode.nullable(),
+});
+
 const listRow = z.strictObject({
+  logistics: articleLogisticsSummary.optional(),
   prices: articlePriceCells.optional(),
   bundleSummary: bundleSummary.nullable(),
   mediaSummary: articleMediaSummary,

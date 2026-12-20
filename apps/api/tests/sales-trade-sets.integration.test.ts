@@ -2024,6 +2024,144 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(await balances([part.itemId])).toEqual([[5, 1]]);
     });
 
+    it("uses frozen set components for shipment estimates and blocks special classes before carrier booking", async () => {
+      const arranged = await fixture.run(async (tx, scope) => {
+        const frozen = await component(tx, scope, 2, 10);
+        const replacement = await component(tx, scope, 1, 10);
+        const bundleId = await bundle(tx, scope, [frozen]);
+        const purchase = await order(
+          tx,
+          scope,
+          { articleId: bundleId, setLocation: warehouse },
+          1,
+        );
+        const lineId = purchase.lines[0]!.id;
+        await sales.reserve(tx, scope, purchase.id, {
+          externalKey: randomUUID(),
+          lines: [{ lineId, quantity: 1 }],
+        });
+        await publishBom(tx, scope, bundleId, [replacement]);
+        const delivery = await sales.deliver(tx, scope, purchase.id, {
+          externalKey: randomUUID(),
+          deliveredOn: "2026-11-29",
+          lines: [{ lineId, quantity: 1 }],
+        });
+        const tenant = {
+          workspaceId: scope.workspaceId,
+          projectId: scope.projectId,
+        };
+        const special = await tx.logisticsShippingClass.create({
+          data: {
+            id: randomUUID(),
+            ...tenant,
+            code: "SYNTHETIC-SPECIAL",
+            name: "Synthetic special",
+            kind: "bulky",
+          },
+        });
+        await tx.inventoryArticleLogistics.create({
+          data: {
+            id: randomUUID(),
+            ...tenant,
+            articleId: frozen.articleId,
+            updatedBy: scope.userId,
+            netWeightGrams: 110,
+            shippingWeightGrams: 140,
+            lengthMm: 200,
+            widthMm: 100,
+            heightMm: 50,
+            shippingClassId: special.id,
+            separatelyShipped: true,
+          },
+        });
+        await tx.inventoryArticleLogistics.create({
+          data: {
+            id: randomUUID(),
+            ...tenant,
+            articleId: bundleId,
+            updatedBy: scope.userId,
+            netWeightGrams: 999,
+          },
+        });
+        const shipment = await shipping.createShipment(tx, scope, {
+          externalKey: randomUUID(),
+          deliveryId: delivery.id,
+          carrier: carrier.id,
+          service: "test-parcel",
+          parcel: fixture.parcel,
+          lines: [{ lineId, quantity: 1 }],
+        });
+        return { frozen, special, shipment };
+      });
+
+      const { frozen, shipment, special } = arranged;
+      const preview = (tx: DbTx, scope: Scope) =>
+        shipping.previewShipmentOperation(tx, scope, shipment.id);
+      expect(await fixture.run(preview)).toMatchObject({
+        decision: "blocked",
+        articleLogistics: {
+          measurementBasis: "article_base_unit",
+          netWeightGrams: 220,
+          shippingWeightGrams: 280,
+          articles: expect.arrayContaining([
+            {
+              articleId: frozen.articleId,
+              shippingClassId: special.id,
+              classKind: "bulky",
+              separatelyShipped: true,
+              lengthMm: 200,
+              widthMm: 100,
+              heightMm: 50,
+              volumeMm3: 1_000_000,
+            },
+          ]),
+        },
+      });
+      const calls = carrier.data().attempts;
+      for (const [changes, code] of [
+        [{}, "SHIPMENT_CLASS_CAPABILITY_REQUIRED"],
+        [{ kind: "dangerous" }, "SHIPMENT_CLASS_CAPABILITY_REQUIRED"],
+        [{ active: false }, "SHIPMENT_CLASS_UNAVAILABLE"],
+      ] as const) {
+        if (Object.keys(changes).length) {
+          await fixture.run((tx) =>
+            tx.logisticsShippingClass.update({
+              where: { id: special.id },
+              data: changes,
+            }),
+          );
+        }
+        await expect(
+          shipping.bookShipment(fixture.scope(), shipment.id),
+        ).rejects.toMatchObject({
+          code: "PRODUCT_OPERATION_BLOCKED",
+          detail: {
+            assessment: {
+              issues: [
+                { code, articleId: frozen.articleId, sourceId: special.id },
+              ],
+            },
+          },
+        });
+        expect(carrier.data().attempts).toBe(calls);
+      }
+
+      await fixture.run((tx) =>
+        tx.logisticsShippingClass.update({
+          where: { id: special.id },
+          data: { active: true, kind: "standard" },
+        }),
+      );
+      expect(await fixture.run(preview)).toMatchObject({ decision: "allowed" });
+      expect(
+        await shipping.bookShipment(fixture.scope(), shipment.id),
+      ).toMatchObject({
+        bookingState: "booked",
+        parcel: fixture.parcel,
+      });
+      expect(carrier.data().attempts).toBe(calls + 1);
+    });
+
     it("pins a commercial set without a location and requires scoped component positions when creating the order", async () => {
       const arranged = await fixture.run(async (tx, scope) => {
         const a = await component(tx, scope, 1, 1);
