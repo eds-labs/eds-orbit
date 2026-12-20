@@ -156,6 +156,15 @@ native safety before pricing and retains the accepted decision on the
 managed shipment. Sales order pricing stays with its native owner.
 [AP04.09 acceptance and release status](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.09_IMPLEMENTATION.md)
 
+## ERP AP04.10 shipments, tracking and return labels (local)
+
+Native parcel lines show actual delivered, assigned and remaining
+quantities. Separately shipped items require dedicated parcels.
+Manual handoff captures exact actual shipping fees and authorized
+tracking updates. Origin-bound partial returns support protected
+manual PDF labels. Inventory receipts and inspection remain separate.
+[AP04.10 acceptance and release status](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.10_IMPLEMENTATION.md)
+
 ## Unified Studio article navigation (local)
 
 The full article uses one Studio rail for Inventory, Purchasing and Sales.

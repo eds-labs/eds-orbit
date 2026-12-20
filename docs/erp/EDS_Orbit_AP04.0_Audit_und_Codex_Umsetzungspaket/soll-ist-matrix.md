@@ -320,3 +320,15 @@ Implementation `ad73a7d911adcf6db8c64f7f3ad283c66ebeadb4`. PASS applies to the l
 | VSR-011 | PR_READY | verified / verified / verified / verified | Quantity thresholds use exact committed physical base units including frozen set components. Mixed units do not receive a synthetic total. |
 | VSR-012 | PR_READY | verified / verified / verified / verified | Eligible priced methods can be recommended only when a unique cheapest quote exists in a comparable currency. Conflicts and missing context are shown independently of price. |
 | VSR-013 | PR_READY | verified / verified / verified / verified | Rule revisions use half-open UTC validity and explicit priorities. Equal-priority matches block. Accepted pricing, safety and revision evidence are immutable. |
+
+## AP04.10 implementation
+
+Implementation `80941bc4e43534573d68b61018fe4d8993fddb18`. PASS applies to the local standard warehouse slice.
+[Acceptance evidence and owner boundaries](AP04.10_IMPLEMENTATION.md)
+
+| ID | AP04.10 state | DB / API / UI / tests | Result |
+| --- | --- | --- | --- |
+| VSA-006 | PR_READY | verified / verified / verified / verified | Exact actual minor units and currency are captured at manual handoff or fixture settlement. Zero-, two- and three-decimal currencies render using their minor-unit metadata. Replay and later tracking preserve actual charges. |
+| VSA-013 | BLOCKED | verified / partial / verified / partial | An explicit native booking command may generate a PDF in the test runtime with the configured method capability. Lookup-only recovery retains one label and charge. Live automatic execution still requires the approved provider and execution policy. |
+| VSA-015 | BLOCKED | verified / partial / verified / partial | Origin-bound partial return shipments support a protected manual PDF and confirmed handoff without stock or finance posting. The native fixture can produce the original-linked label. Live provider generation remains blocked pending approval. |
+| LOG-014 | PR_READY | verified / verified / verified / verified | The AP04.08a flag now prevents mixed parcels in preparation and handoff. A separately shipped physical component cannot be mixed inside a frozen set. |

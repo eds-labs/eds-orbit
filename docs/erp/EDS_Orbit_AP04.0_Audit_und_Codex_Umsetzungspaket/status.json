@@ -275,8 +275,10 @@
         "VSA-013",
         "VSA-015"
       ],
-      "status": "PLANNED",
-      "evidence": []
+      "status": "PR_READY",
+      "evidence": [
+        "AP04.10_IMPLEMENTATION.md"
+      ]
     },
     {
       "id": "AP04.11",
@@ -1891,7 +1893,7 @@
     {
       "id": "LOG-014",
       "owner": "AP04.08a",
-      "state": "BLOCKED",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
@@ -1911,6 +1913,19 @@
         "finding": "The explicit separate-shipping flag is captured and exposed. Operational splitting and capacity validation belong to AP04.10.",
         "evidence": "AP04.08a_IMPLEMENTATION.md",
         "testExecution": "DEFERRED_AP04_10"
+      },
+      "resolution": {
+        "commit": "80941bc4e43534573d68b61018fe4d8993fddb18",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "The AP04.08a flag now prevents mixed parcels in preparation and handoff. A separately shipped physical component cannot be mixed inside a frozen set.",
+        "evidence": "AP04.10_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_10_IMPLEMENTED_SCOPE"
       }
     },
     {
@@ -2391,14 +2406,27 @@
     {
       "id": "VSA-006",
       "owner": "AP04.10",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "V",
         "backend": "V",
         "frontend": "V",
         "tests": "P"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "80941bc4e43534573d68b61018fe4d8993fddb18",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Exact actual minor units and currency are captured at manual handoff or fixture settlement. Zero-, two- and three-decimal currencies render using their minor-unit metadata. Replay and later tracking preserve actual charges.",
+        "evidence": "AP04.10_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_10_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "VSA-007",
@@ -2553,14 +2581,27 @@
     {
       "id": "VSA-013",
       "owner": "AP04.10",
-      "state": "PLANNED_RECHECK",
+      "state": "BLOCKED",
       "static": {
         "database": "P",
         "backend": "P",
         "frontend": "P",
         "tests": "P"
       },
-      "scope": "STANDARD – manuell/Fixture; Live-Carrier BLOCKED"
+      "scope": "STANDARD – manuell/Fixture; Live-Carrier BLOCKED",
+      "implementation": {
+        "commit": "80941bc4e43534573d68b61018fe4d8993fddb18",
+        "state": "BLOCKED",
+        "layers": {
+          "database": "verified",
+          "backend": "partial",
+          "frontend": "verified",
+          "tests": "partial"
+        },
+        "finding": "An explicit native booking command may generate a PDF in the test runtime with the configured method capability. Lookup-only recovery retains one label and charge. Live automatic execution still requires the approved provider and execution policy.",
+        "evidence": "AP04.10_IMPLEMENTATION.md",
+        "testExecution": "BLOCKED_LIVE_ADAPTER_AUTOMATION"
+      }
     },
     {
       "id": "VSA-014",
@@ -2577,14 +2618,27 @@
     {
       "id": "VSA-015",
       "owner": "AP04.10",
-      "state": "PLANNED_RECHECK",
+      "state": "BLOCKED",
       "static": {
         "database": "P",
         "backend": "P",
         "frontend": "P",
         "tests": "P"
       },
-      "scope": "STANDARD – manuell/Fixture; Live-Carrier BLOCKED"
+      "scope": "STANDARD – manuell/Fixture; Live-Carrier BLOCKED",
+      "implementation": {
+        "commit": "80941bc4e43534573d68b61018fe4d8993fddb18",
+        "state": "BLOCKED",
+        "layers": {
+          "database": "verified",
+          "backend": "partial",
+          "frontend": "verified",
+          "tests": "partial"
+        },
+        "finding": "Origin-bound partial return shipments support a protected manual PDF and confirmed handoff without stock or finance posting. The native fixture can produce the original-linked label. Live provider generation remains blocked pending approval.",
+        "evidence": "AP04.10_IMPLEMENTATION.md",
+        "testExecution": "BLOCKED_LIVE_RETURN_ADAPTER"
+      }
     },
     {
       "id": "VSA-016",
@@ -3479,6 +3533,37 @@
         "openapiAndClient": "REGENERATED",
         "localMainMergeTree": "CLEAN",
         "approvedSpecialCarrierCapability": "BLOCKED_VSD_005"
+      }
+    },
+    "AP04.10": {
+      "branch": "codex/orbit-ap04-10",
+      "base": "550919e93e059ae545ad147eac938b6486cd922c",
+      "mainRechecked": "7fd59db313671d8bebe42e4a2abe029b5836284b",
+      "commit": "80941bc4e43534573d68b61018fe4d8993fddb18",
+      "pullRequest": null,
+      "fullGitHubActions": "DEFERRED_BY_OWNER",
+      "evidence": "AP04.10_IMPLEMENTATION.md",
+      "blockedRequirements": [
+        "VSA-013",
+        "VSA-015"
+      ],
+      "resolvedDependencies": [
+        "LOG-014"
+      ],
+      "verification": {
+        "postgresFocusedAndNativeRegression": "PASS_55",
+        "realRoleRls": "PASS_38",
+        "webAndStudio": "PASS_34",
+        "authenticatedAccessMatrix": "PASS_7_WITH_4_ADDITIONS",
+        "productionChromium": "PASS_1_FOCUSED_AND_7_PREDECESSORS",
+        "migrationHistoricalAndMain": "PASS",
+        "prismaLocalAndMain": "PASS",
+        "lintTypecheckProductionBuild": "PASS",
+        "openapiAndClient": "REGENERATED",
+        "localMainMergeTree": "CLEAN",
+        "outboundLiveAutomaticLabel": "BLOCKED_VSD_005",
+        "liveReturnLabel": "BLOCKED_VSD_005",
+        "separateShippingEnforced": "LOG_014_RESOLVED"
       }
     }
   }

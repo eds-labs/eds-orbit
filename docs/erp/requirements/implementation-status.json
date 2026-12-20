@@ -4218,23 +4218,25 @@
       "requirementId": "LOG-014",
       "status": {
         "database": "verified",
-        "backend": "partial",
+        "backend": "verified",
         "frontend": "verified",
-        "tests": "partial"
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.10_IMPLEMENTATION.md",
         "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08a_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#log-014"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.10 local acceptance — The AP04.08a flag now prevents mixed parcels in preparation and handoff. A separately shipped physical component cannot be mixed inside a frozen set.",
         "AP04.08a local acceptance — The explicit separate-shipping flag is captured and exposed. Operational splitting and capacity validation belong to AP04.10.",
         "Observed — Shipment supports multiple parcels against delivered capacity in service, while UI sends all delivery lines and no item-level separate shipment rule.",
         "Gap or follow-up — Add separately-shipped rule and operational split/validation preserving delivery capacities.",
         "Audit dependencies — LOG-013, LAG-023, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-20T17:32:58Z"
+      "lastReviewedAt": "2026-12-20T19:37:48Z"
     },
     {
       "requirementId": "LOG-015",
@@ -9663,22 +9665,24 @@
     {
       "requirementId": "VSA-006",
       "status": {
-        "database": "implemented",
-        "backend": "implemented",
-        "frontend": "partial",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.10_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsa-006"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.10 local acceptance — Exact actual minor units and currency are captured at manual handoff or fixture settlement. Zero-, two- and three-decimal currencies render using their minor-unit metadata. Replay and later tracking preserve actual charges.",
         "Observed — FinanceShipment.costMinor/currency are validated by validBooking and written with label by settleBooking. ShippingView formats the returned actual cost. Booking tests cover the transition but lack an explicit assertion of persisted/displayed cost and currency.",
         "Gap or follow-up — Add exact amount/currency/read-projection assertions and settle display precision for currencies with non-two-decimal minor units. Verify real adapter once enabled.",
         "Audit dependencies — VSD-005, module:logistics, module:finance"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T19:37:48Z"
     },
     {
       "requirementId": "VSA-007",
@@ -9815,22 +9819,24 @@
     {
       "requirementId": "VSA-013",
       "status": {
-        "database": "partial",
+        "database": "verified",
         "backend": "partial",
-        "frontend": "partial",
+        "frontend": "verified",
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.10_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsa-013"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.10 local acceptance — An explicit native booking command may generate a PDF in the test runtime with the configured method capability. Lookup-only recovery retains one label and charge. Live automatic execution still requires the approved provider and execution policy.",
         "Observed — Explicit book action triggers label generation, validated storage and reconciliation after ambiguous responses. Test-only adapter and no automatic trigger from shipping method or pack execution.",
         "Gap or follow-up — Connect automatic behavior to explicit workflow configuration and keep intent/recovery idempotent and reviewable.",
         "Audit dependencies — VSD-005, VSA-012, LAG-026, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T19:37:48Z"
     },
     {
       "requirementId": "VSA-014",
@@ -9855,22 +9861,24 @@
     {
       "requirementId": "VSA-015",
       "status": {
-        "database": "implemented",
+        "database": "verified",
         "backend": "partial",
-        "frontend": "partial",
+        "frontend": "verified",
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.10_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsa-015"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.10 local acceptance — Origin-bound partial return shipments support a protected manual PDF and confirmed handoff without stock or finance posting. The native fixture can produce the original-linked label. Live provider generation remains blocked pending approval.",
         "Observed — FinanceReturnCase and return FinanceShipment bind an origin and invert parcel address. Existing routes/UI can book and download return label via the same adapter. Executed fixture proves origin binding, booking and one physical restock.",
         "Gap or follow-up — Configure approved production adapter, define partial-return parcel handling and add exact production-eligible return-label validation.",
         "Audit dependencies — VSD-005, VSA-013, module:logistics, module:inventory"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T19:37:48Z"
     },
     {
       "requirementId": "VSA-016",

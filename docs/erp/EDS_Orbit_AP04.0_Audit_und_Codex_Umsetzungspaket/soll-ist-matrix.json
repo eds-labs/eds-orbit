@@ -4914,6 +4914,19 @@
       "finding": "The explicit separate-shipping flag is captured and exposed. Operational splitting and capacity validation belong to AP04.10.",
       "evidence": "AP04.08a_IMPLEMENTATION.md",
       "testExecution": "DEFERRED_AP04_10"
+    },
+    "resolution": {
+      "commit": "80941bc4e43534573d68b61018fe4d8993fddb18",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "The AP04.08a flag now prevents mixed parcels in preparation and handoff. A separately shipped physical component cannot be mixed inside a frozen set.",
+      "evidence": "AP04.10_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_10_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -6381,6 +6394,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "PASS_EXISTING_SLICE",
       "testDetail": "apps/api/tests/customer-shipping.integration.test.ts#L132"
+    },
+    "implementation": {
+      "commit": "80941bc4e43534573d68b61018fe4d8993fddb18",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Exact actual minor units and currency are captured at manual handoff or fixture settlement. Zero-, two- and three-decimal currencies render using their minor-unit metadata. Replay and later tracking preserve actual charges.",
+      "evidence": "AP04.10_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_10_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -6886,6 +6912,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "PASS_EXISTING_SLICE",
       "testDetail": "apps/api/tests/customer-shipping.integration.test.ts#L132"
+    },
+    "implementation": {
+      "commit": "80941bc4e43534573d68b61018fe4d8993fddb18",
+      "state": "BLOCKED",
+      "layers": {
+        "database": "verified",
+        "backend": "partial",
+        "frontend": "verified",
+        "tests": "partial"
+      },
+      "finding": "An explicit native booking command may generate a PDF in the test runtime with the configured method capability. Lookup-only recovery retains one label and charge. Live automatic execution still requires the approved provider and execution policy.",
+      "evidence": "AP04.10_IMPLEMENTATION.md",
+      "testExecution": "BLOCKED_LIVE_ADAPTER_AUTOMATION"
     }
   },
   {
@@ -7008,6 +7047,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "PASS_EXISTING_SLICE",
       "testDetail": "apps/api/tests/customer-shipping.integration.test.ts#L224"
+    },
+    "implementation": {
+      "commit": "80941bc4e43534573d68b61018fe4d8993fddb18",
+      "state": "BLOCKED",
+      "layers": {
+        "database": "verified",
+        "backend": "partial",
+        "frontend": "verified",
+        "tests": "partial"
+      },
+      "finding": "Origin-bound partial return shipments support a protected manual PDF and confirmed handoff without stock or finance posting. The native fixture can produce the original-linked label. Live provider generation remains blocked pending approval.",
+      "evidence": "AP04.10_IMPLEMENTATION.md",
+      "testExecution": "BLOCKED_LIVE_RETURN_ADAPTER"
     }
   },
   {

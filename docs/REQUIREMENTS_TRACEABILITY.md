@@ -391,6 +391,18 @@ migration, RLS, owner integrations, and local Studio/browser evidence.
 
 [AP04.09 implementation and verification](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.09_IMPLEMENTATION.md)
 
+## ERP AP04.10 shipments, tracking and return labels
+
+- VSA-006 covers immutable exact minor-unit fees on native shipments,
+  with the currency carried through the operational views.
+- VSA-013 and VSA-015 cover the explicit fixture PDF workflow and
+  origin-bound manual return labels. Live generation remains blocked
+  on the approved carrier contract and execution policy.
+- LOG-014 closes the AP04.08a operational validation boundary for
+  full and partial parcel lines and frozen set components.
+
+[AP04.10 implementation and verification](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.10_IMPLEMENTATION.md)
+
 ## Inventory article workspace (local, 2026-12-01)
 
 | Requirement | Implementation / verification |
