@@ -27,7 +27,10 @@ for (const port of [4320, 4321]) {
   });
 }
 const children: ChildProcess[] = [];
-const studioMode = process.env.E2E_STUDIO;
+const pricingAcceptance = process.env.E2E_PR07_8 === "1";
+const studioMode =
+  process.env.E2E_STUDIO ?? (pricingAcceptance ? "full" : undefined);
+const pricingStudio = pricingAcceptance && studioMode === "full";
 const partnerStudio = studioMode === "partners";
 const fullNativePartners =
   partnerStudio && process.env.E2E_STUDIO_PARTNER_NATIVE === "full";
@@ -64,14 +67,17 @@ const studio07Fixture = resolve(
       : "studio07",
 );
 const profiles =
+  pricingStudio ||
   studioMode === "profiles" ||
   (studio07Enabled && process.env.E2E_STUDIO_PARTNER_PROFILES !== "0");
 const quick =
+  pricingStudio ||
   studioMode === "profiles" ||
   partnerLegacy ||
   studioMode === "quick" ||
   studioMode === "quick-only";
 const tables =
+  pricingStudio ||
   studioMode === "profiles" ||
   partnerLegacy ||
   studioMode === "tables" ||
@@ -93,6 +99,7 @@ const env = {
         E2E_SUPPLIER_FEEDS: "1",
       }
     : {}),
+  ...(pricingAcceptance ? { E2E_ERP_FAVORITES: "1", E2E_STUDIO: studioMode } : {}),
   E2E_SUPPORT: "1",
   E2E_SOCIAL: "1",
   E2E_CMS: "1",
@@ -260,7 +267,9 @@ try {
   );
   await ready(web, "http://localhost:4320");
   const spec = (name: string) => `apps/web/tests/${name}.spec.ts`;
-  if (partnerStudio) {
+  if (pricingAcceptance) {
+    await run([spec("pr07-8-pricing-acceptance"), "--output=.runtime/pr07-8-playwright"]);
+  } else if (partnerStudio) {
     await run(
       nativePartners
         ? [

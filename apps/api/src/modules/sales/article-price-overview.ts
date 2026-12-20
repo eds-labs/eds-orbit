@@ -259,6 +259,7 @@ export async function readArticlePriceOverview(
           page: String(pageNumber),
           pageSize: String(pageSize),
         }),
+        { excludeStandard: true },
       ),
       mayReadConditions
         ? tx.salesCustomerGroup.findMany({

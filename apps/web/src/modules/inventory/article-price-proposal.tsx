@@ -10,6 +10,8 @@ import {
 } from "@/components/erp/sales-price-review";
 import { ApiError, post } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
+import { formatPrice } from "@/platform/ui/price-format";
+import { formatPriceUnit } from "@/platform/ui/unit-label";
 import type { ArticleCalculationInput, ArticleCalculationView } from "../../../../../packages/schemas/src/sales-article-calculation";
 import type { SalesPriceListRevision, SalesPriceRuleInput, SalesPriceRuleRevision } from "../../../../../packages/schemas/src/sales-pricing";
 import { pricePath, type PricingLocale } from "./article-pricing-context";
@@ -118,9 +120,9 @@ export function ArticlePriceProposal({
   }
 
   return (
-    <Modal title={L("Geprüfte Preisrevision freigeben", "Publish reviewed price revision")} onClose={() => { if (!saving) onClose(); }}>
+    <Modal title={L("Geprüfte Preisrevision freigeben", "Publish reviewed price revision")} closeLabel={L("Dialog schließen", "Close dialog")} onClose={() => { if (!saving) onClose(); }}>
       <form className="work-stack" onSubmit={(event) => void reviewTarget(event)}>
-        <p><strong>{proposal?.net} {input.currency}</strong> / {result.context.unit} · {L("gültig ab", "valid from")} {input.on}</p>
+        <p><strong>{proposal && formatPrice(proposal.net, input.currency, locale)}</strong> / {formatPriceUnit(result.context.unit, locale)} · {L("gültig ab", "valid from")} {input.on}</p>
         <Field name={L("Preisliste suchen", "Find price list")}>
           <Input type="search" maxLength={120} disabled={saving} value={listSearch} onChange={(event) => {
             setListSearch(event.target.value);
@@ -142,7 +144,7 @@ export function ArticlePriceProposal({
           <Field name={L("Preisregel im Ziel", "Target price rule")}>
             <select className={pricingControl} disabled={saving} value={ruleId} onChange={(event) => { setRuleId(event.target.value); changeTarget(); }}>
               <option value="">{L("Neue Festpreisregel", "New fixed price rule")}</option>
-              {candidates?.map((row) => <option key={row.ruleId} value={row.ruleId}>{L("Version", "Revision")} {row.version} · {row.value.kind === "price" && row.value.net} {row.currency} · {row.validFrom}</option>)}
+              {candidates?.map((row) => <option key={row.ruleId} value={row.ruleId}>{L("Version", "Revision")} {row.version} · {row.value.kind === "price" && formatPrice(row.value.net, row.currency, locale)} · {row.validFrom}</option>)}
             </select>
           </Field>
         )}

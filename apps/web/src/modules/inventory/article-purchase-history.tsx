@@ -5,6 +5,8 @@ import { Badge, Empty, Loading } from "@/components/ui/primitives";
 import { PricingField as Field, pricingControl } from "@/components/erp/sales-pricing-editors";
 import type { z } from "zod";
 import type { Locale } from "@/lib/i18n";
+import { formatPrice } from "@/platform/ui/price-format";
+import { formatPriceUnit } from "@/platform/ui/unit-label";
 import type { ArticleSourcingPage, sourcePricePage } from "../../../../../packages/schemas/src/purchasing";
 import type { PricingContext, PricingLocale } from "./article-pricing-context";
 import { PricingPager } from "./article-pricing-sales";
@@ -74,13 +76,14 @@ export function ArticlePurchaseHistory({ projectId, articleId, locale, context }
             {history.items.map((row) => (
               <li className={styles.card} key={row.id}>
                 <div className={styles.rowHeader}>
-                  <strong>{row.net} {row.currency} / {row.unitCode}</strong>
+                  <strong>{formatPrice(row.net, row.currency, locale)} / {formatPriceUnit(row.unitCode, locale)}</strong>
                   {row.status && <Badge>{statuses[row.status]}</Badge>}
                 </div>
                 <p>{L("Quellenversion", "Source version")} {row.sourceVersion} · {row.validFrom} – {row.validUntil ?? L("offen", "open")}</p>
                 {row.priceList && <p>{row.priceList.code} · {row.priceList.name} · {L("Version", "Revision")} {row.priceList.revision}</p>}
                 <details>
                   <summary>{L("Revisionsnachweis", "Revision evidence")}</summary>
+                  <p>{formatPrice(row.net, row.currency, locale, true)} / {formatPriceUnit(row.unitCode, locale)}</p>
                   <p>{row.createdAt}{row.actorId ? ` · ${row.actorId}` : ""}</p>
                   {row.reason && <p>{row.reason}</p>}
                 </details>

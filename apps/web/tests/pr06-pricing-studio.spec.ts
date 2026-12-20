@@ -69,7 +69,7 @@ test("Studio shows authorized prices and Quick edit uses the native price revisi
   await prices.press("Enter");
   await expect(quick.getByText("100.00 EUR", { exact: true })).toBeVisible();
   await expect(quick.getByRole("region", { name: "Price summary" }).getByText("Preferred purchase price", { exact: true })).toBeVisible();
-  await expect(quick.getByRole("region", { name: "Price summary" }).getByText("40.000000 EUR", { exact: true })).toBeVisible();
+  await expect(quick.getByRole("region", { name: "Price summary" }).getByText("40.00 EUR", { exact: true })).toBeVisible();
   const editor = quick.getByRole("form", { name: "Standard selling price", exact: true });
   const net = editor.getByLabel("Standard selling price (net)", { exact: true });
   await expect(net).toBeEditable();

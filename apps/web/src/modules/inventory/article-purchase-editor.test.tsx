@@ -6,7 +6,7 @@ import { ApiError } from "@/lib/api";
 import type { SupplierSource } from "../../../../../packages/schemas/src/purchasing";
 import {
   ArticleSupplierPrices,
-  ArticleSupplierSourceDialog,
+  ArticleSupplierSourceForm,
 } from "./article-purchase-editor";
 import { ArticleSources } from "./article-sources";
 
@@ -18,6 +18,25 @@ vi.mock("@/lib/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api")>()),
   api,
   post,
+  useResource: (path: string | null) => ({
+    data: path?.includes("/partner-choices")
+      ? {
+          items: [
+            {
+              id: supplierId,
+              name: "Synthetic supplier",
+              exactMatch: true,
+              profile: { id: supplierId, number: 23, active: true },
+            },
+          ],
+        }
+      : path?.includes("/suppliers?")
+        ? page([{ ...supplier, number: 23 }])
+        : null,
+    error: null,
+    path,
+    refresh: vi.fn(),
+  }),
 }));
 
 const projectId = "10000000-0000-4000-8000-000000000001";
@@ -57,7 +76,7 @@ const price = {
   id: priceId,
   sourceVersion: 2,
   validFrom: "2026-01-02",
-  net: "12.750000",
+  net: "12.754321",
   currency: "EUR",
   conditions: {
     minOrderQuantity: "4.000000",
@@ -140,7 +159,7 @@ it("retries a combined preferred source and purchase price with the same publica
     .mockResolvedValueOnce(source);
   await act(() =>
     root.render(
-      <ArticleSupplierSourceDialog
+      <ArticleSupplierSourceForm
         {...{ base, articleId, supplier, onCreated, onDraftStateChange }}
         canPublishPrice
         canWrite
@@ -152,12 +171,16 @@ it("retries a combined preferred source and purchase price with the same publica
     ),
   );
   await change("Supplier item number", "SUPPLIER-SKU");
+  await act(() => field("Net price").focus());
+  await act(() => field("Net price").focus());
   await change("Net price", "12,75");
+  await act(() => field("Net price").blur());
+  await act(() => field("Net price").blur());
   await change("Minimum order quantity", "4");
   await change("Reason for change", "Initial purchase quote");
   await act(() => field("Set as preferred source").click());
   await submit();
-  expect(field("Net price").value).toBe("12,75");
+  expect(field("Net price").value).toBe("12.75");
   expect(onDraftStateChange).toHaveBeenLastCalledWith({
     dirty: true,
     saving: false,
@@ -203,8 +226,19 @@ it("opens a current purchase price inline with its saved terms and preserves the
       />,
     ),
   );
-  expect(field("Nettopreis").value).toBe("12,750000");
-  expect(field("Mindestbestellmenge").value).toBe("4.000000");
+  const net = field("Nettopreis");
+  expect(net.value).toBe("12,75");
+  await act(() => net.focus());
+  expect(net.value).toBe("12,75");
+  const precision = [...container.querySelectorAll("button")].find((button) => button.textContent === "Mehr Nachkommastellen")!;
+  await act(() => precision.click());
+  expect(net.value).toBe("12,754321");
+  await act(() => precision.click());
+  expect(net.value).toBe("12,75");
+  expect(document.querySelector('option[value="piece"]')?.textContent).toBe(
+    "Stück",
+  );
+  expect(field("Mindestbestellmenge").value).toBe("4,000000");
   await change("Nettopreis", "14,75");
   await change("Änderungsgrund", "Geänderter EK");
   await submit();
@@ -212,7 +246,10 @@ it("opens a current purchase price inline with its saved terms and preserves the
     `${path}/prices`,
     expect.objectContaining({
       net: "14.75",
-      conditions: price.conditions,
+      conditions: {
+        minOrderQuantity: "4.000000",
+        tiers: [{ minQuantity: "10.000000", net: "10.75" }],
+      },
       version: 2,
     }),
   );
@@ -236,7 +273,45 @@ it("shows source identities without querying cost data for users without price a
     ),
   );
   expect(container.textContent).toContain(supplier.name);
-  expect(container.textContent).not.toContain("12.750000");
+  expect(container.textContent).not.toContain("12.75");
   expect(api).toHaveBeenCalledTimes(1);
   expect(api.mock.calls[0]?.[0]).toContain(`/articles/${articleId}/sources?`);
+});
+
+it("reuses a matching supplier and keeps price entry in the same modal", async () => {
+  await act(() =>
+    root.render(
+      <ArticleSources
+        {...{ projectId, articleId }}
+        locale="en"
+        compact
+        quick
+        canWrite
+        canReadPrices
+        allowManualEdit={false}
+        baseUnitCode="piece"
+        articleUnits={[]}
+      />,
+    ),
+  );
+  const button = (text: string, scope: ParentNode = document) =>
+    [...scope.querySelectorAll("button")].find(
+      (item) => item.textContent?.trim() === text,
+    );
+  await act(() => button("Add supplier")!.click());
+  const dialog = document.querySelector("dialog")!;
+  expect(dialog.textContent).toContain("Existing suppliers");
+  await change("Name", supplier.name);
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 240));
+  });
+  expect(button("Create supplier", dialog)?.disabled).toBe(true);
+  expect(dialog.textContent).toContain("Select the existing supplier");
+  await act(() => button("Select supplier", dialog)!.click());
+  expect(document.querySelector("dialog")).toBe(dialog);
+  expect(dialog.textContent).toContain("Add supplier source");
+  expect(field("Supplier item number")).toBeDefined();
+  expect(field("Net price")).toBeDefined();
+  expect(field("Minimum order quantity")).toBeDefined();
+  expect(post).not.toHaveBeenCalled();
 });

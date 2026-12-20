@@ -4,11 +4,12 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Alert, Badge, Button, Empty, Loading } from "@/components/ui/primitives";
 import { api } from "@/lib/api";
+import { formatPrice, formatPricePercent, formatPriceQuantity } from "@/platform/ui/price-format";
+import { formatPriceUnit } from "@/platform/ui/unit-label";
 import {
   PriceListEditor,
   PriceRuleEditor,
   priceKindLabel,
-  pricingValueText,
 } from "@/components/erp/sales-pricing-editors";
 import type { SalesPriceListRevision, SalesPriceRuleRevision } from "../../../../../packages/schemas/src/sales-pricing";
 import type { Locale } from "@/lib/i18n";
@@ -86,7 +87,7 @@ export function ArticlePriceQuote({
       <h3>{conditions ? L("Kundenpreisvorschau", "Customer price preview") : L("Standard-Verkaufspreis", "Standard sales price")}</h3>
       {quote.loading && <Loading label={L("Preis wird ermittelt …", "Resolving price…")} />}
       {quote.error && <InventoryRequestError error={quote.error} locale={locale} retry={() => setRetry((current) => current + 1)} />}
-      {result && <p aria-live="polite"><QuoteAmount quote={result} currency={context.currency} L={L} /></p>}
+      {result && <p aria-live="polite"><QuoteAmount quote={result} currency={context.currency} locale={locale} L={L} /></p>}
       {edit && (
         <div>
           <Button type="button" size="sm" variant="outline" onClick={edit}>
@@ -110,6 +111,13 @@ export function ArticlePriceQuote({
       )}
     </div>
   );
+}
+
+function rulePrice({ value, currency }: SalesPriceRuleRevision, locale: Locale, exact = false) {
+  if ("net" in value) return formatPrice(value.net, currency, locale, exact);
+  if (value.kind !== "discount") return "–";
+  return value.discount.type === "fixed" ? formatPrice(value.discount.net, currency, locale, exact)
+    : formatPricePercent(String(value.discount.basisPoints / 100), locale);
 }
 
 export function ArticleRuleHistory({
@@ -144,7 +152,7 @@ export function ArticleRuleHistory({
             {data.items.map((row) => (
               <li key={row.id} className={styles.card}>
                 <div className={styles.rowHeader}>
-                  <strong>{priceKindLabel(row.kind, L)} · {pricingValueText(row.value) ?? "–"}{("net" in row.value || (row.value.kind === "discount" && row.value.discount.type === "fixed")) ? ` ${row.currency}` : ""}{row.unitCode ? ` / ${row.unitCode}` : ""}</strong>
+                  <strong>{priceKindLabel(row.kind, L)} · {rulePrice(row, locale)}{row.unitCode ? ` / ${formatPriceUnit(row.unitCode, locale)}` : ""}</strong>
                   <Badge tone={row.historyStatus === "current" ? "success" : "neutral"}>
                     {row.historyStatus === "current" ? L("Gültig", "Current")
                       : row.historyStatus === "future" ? L("Zukünftig", "Future")
@@ -156,11 +164,12 @@ export function ArticleRuleHistory({
                   <div className={styles.meta}>
                     {row.value.campaign && <Badge>{L("Aktion", "Campaign")}</Badge>}
                     {row.value.channelId && <small>{L("Kanal", "Channel")} {row.value.channelId}</small>}
-                    {row.value.tiers?.map((tier) => <span key={tier.minimum}>{L("Ab", "From")} {tier.minimum} · {tier.net} {row.currency}</span>)}
+                    {row.value.tiers?.map((tier) => <span key={tier.minimum}>{L("Ab", "From")} {formatPriceQuantity(tier.minimum, locale)} · {formatPrice(tier.net, row.currency, locale)}</span>)}
                   </div>
                 )}
                 <details>
                   <summary>{L("Revisionsnachweis", "Revision evidence")}</summary>
+                  {rulePrice(row, locale, true) !== rulePrice(row, locale) && <p>{rulePrice(row, locale, true)}</p>}
                   <p>{row.recordedAt} · {row.recordedBy}</p>
                   {row.listId && <p>{L("Preisliste", "Price list")} {row.listId}</p>}
                   {row.customerId && <p>{L("Kunde", "Customer")} {row.customerId}</p>}
@@ -225,7 +234,7 @@ export function ArticleSalesPrices({
                   <strong>{list.code} · {list.name}</strong>
                   {list.standard && <Badge>{L("Standard", "Default")}</Badge>}
                 </div>
-                <p><QuoteAmount quote={quote} currency={list.currency} L={L} /></p>
+                <p><QuoteAmount quote={quote} currency={list.currency} locale={locale} L={L} /></p>
                 <p>{L("Listenversion", "List version")} {list.version} · {list.validFrom} – {list.validUntil ?? L("offen", "open")}</p>
                 <div className="flex flex-wrap gap-2">
                   <Button type="button" variant="outline" size="sm" aria-pressed={safeSelection === list.listId} onClick={() => setSelection((selected) => selected === list.listId ? undefined : list.listId)}>{L("Artikelrevisionen", "Article revisions")}</Button>

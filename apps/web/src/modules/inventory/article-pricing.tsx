@@ -5,7 +5,8 @@ import { Button, Input } from "@/components/ui/primitives";
 import { PricingCurrencySelect, PricingField as Field } from "@/components/erp/sales-pricing-editors";
 import type { Locale } from "@/lib/i18n";
 import type { ArticleCalculationCostBasis } from "../../../../../packages/schemas/src/sales-article-calculation";
-import type { ArticleDetail } from "./api";
+import { formatPriceUnit } from "@/platform/ui/unit-label";
+import type { ArticleDetail, InventoryUnit } from "./api";
 import {
   ArticlePricingContext,
   defaultPricingContext,
@@ -17,7 +18,7 @@ import { ArticleCalculation } from "./article-pricing-calculation";
 import { ArticlePriceQuote, ArticleRuleHistory, ArticleSalesConditionRules, ArticleSalesPrices } from "./article-pricing-sales";
 import { ArticlePurchaseHistory } from "./article-purchase-history";
 import { ArticleDirectSalesPrices } from "./article-pricing-direct";
-import { ArticlePricingSummary } from "./article-pricing-overview";
+import { ArticlePricingSummary, ArticlePurchaseSection } from "./article-pricing-overview";
 import styles from "./article-pricing.module.css";
 import { ArticleVariantPrices } from "./article-variant-prices";
 
@@ -99,12 +100,13 @@ function PricingDisclosure({ label, children }: { label: string; children: React
 }
 
 export function ArticlePricing({
-  article, projectId, locale, active, capabilities, purchasing, draftControls, purchaseRevision,
+  article, projectId, locale, active, capabilities, purchasing, draftControls, purchaseRevision, units,
 }: {
   article: ArticleDetail; projectId: string; locale: Locale; active: PricingSection;
   capabilities: PricingCapabilities | null;
   purchasing?: (onChanged: () => void, advanced: boolean, onDraftStateChange: (state: PriceDraftState) => void) => ReactNode;
   purchaseRevision: number;
+  units?: readonly InventoryUnit[];
   draftControls?: ArticlePriceDraftControls;
 }) {
   const L: PricingLocale = (de, en) => locale === "de" ? de : en;
@@ -153,6 +155,7 @@ export function ArticlePricing({
             {...shared}
             revision={revision + purchaseRevision}
             article={article}
+            units={units}
             context={context}
             capabilities={salesCapabilities}
             currencyOverride={currencyOverride}
@@ -161,18 +164,21 @@ export function ArticlePricing({
             showSummary={active === "pricing-overview"}
             canReadPurchase={Boolean(purchasing)}
             onChanged={afterChange}
-            onTaxConfirmed={(manualTaxBasisPoints) => setContext((current) => ({ ...current, manualTaxBasisPoints }))}
+            onPreviewTaxChange={(manualTaxBasisPoints) => setContext((current) => ({ ...current, manualTaxBasisPoints }))}
             onDraftStateChange={(state) => reportDraft("sales", state)}
           />
         </Activity>
       )}
       {!access.sales && active === "pricing-overview" && purchasing && (
         <ArticlePricingSummary {...shared} revision={revision + purchaseRevision} articleId={article.id}
-          context={context} sales={false} calculation={false} canReadPurchase />
+          context={context} sales={false} calculation={false} canReadPurchase
+          unitName={context.unit && formatPriceUnit(context.unit, locale, units?.find(({ code }) => code === context.unit))} />
       )}
       {purchasing && visited.includes("pricing-overview") && (
         <Activity mode={active === "pricing-overview" ? "visible" : "hidden"}>
-          {purchasing(afterChange, false, (state) => reportDraft("overview", state, true))}
+          <ArticlePurchaseSection locale={locale} canReadPrices>
+            {purchasing(afterChange, false, (state) => reportDraft("overview", state, true))}
+          </ArticlePurchaseSection>
         </Activity>
       )}
       {access.sales && visited.includes("pricing-sales") && (
@@ -228,7 +234,7 @@ export function ArticlePricing({
       )}
       {active !== "pricing-purchase" && access.sales && (
         <PricingDisclosure label={L("Vorschauparameter", "Preview parameters")}>
-          <ArticlePricingContext {...{ article, projectId, locale }} value={context}
+          <ArticlePricingContext {...{ article, projectId, locale, unitCatalog: units }} value={context}
             customer={active === "pricing-conditions" || active === "pricing-calculation"}
             busy={directBusy}
             onConfirm={(next) => {

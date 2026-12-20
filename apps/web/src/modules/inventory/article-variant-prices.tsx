@@ -4,7 +4,6 @@ import { useState } from "react";
 import {
   PriceRuleEditor,
   pricingControl,
-  pricingValueText,
   PricingCurrencySelect,
   PricingField,
 } from "@/components/erp/sales-pricing-editors";
@@ -16,6 +15,8 @@ import {
   Modal,
 } from "@/components/ui/primitives";
 import { api } from "@/lib/api";
+import { formatPrice } from "@/platform/ui/price-format";
+import { formatPriceUnit } from "@/platform/ui/unit-label";
 import type {
   SalesPriceListRevision,
   SalesPriceRuleRevision,
@@ -27,6 +28,7 @@ import {
   type SalesVariantPricePolicyRevision,
 } from "../../../../../packages/schemas/src/sales-variant-pricing";
 import type { z } from "zod";
+import type { Locale } from "@/lib/i18n";
 import { useInventoryQuery } from "./use-inventory-query";
 
 type PolicyView = z.output<typeof salesVariantPolicyView>;
@@ -35,7 +37,7 @@ type Kind = SalesVariantPolicyInput["kind"];
 type Page<T> = { items: T[]; total: number };
 
 const today = () => new Date().toISOString().slice(0, 10);
-const action = (locale: string) => (de: string, en: string) =>
+const action = (locale: Locale) => (de: string, en: string) =>
   locale === "de" ? de : en;
 
 function modeText(
@@ -65,7 +67,7 @@ export function ArticleVariantPrices({
 }: {
   articleId: string;
   projectId: string;
-  locale: string;
+  locale: Locale;
   write: boolean;
   onChanged?: () => void;
 }) {
@@ -274,7 +276,7 @@ export function ArticleVariantPrices({
       )}
       {ready &&
         (policy.loading || groupRules.loading || childRules.loading) && (
-          <Loading />
+          <Loading label={L("Variantenpreise werden geladen …", "Loading variant prices…")} />
         )}
       {ready && (policy.error || groupRules.error || childRules.error) && (
         <Alert kind="error">
@@ -357,8 +359,8 @@ export function ArticleVariantPrices({
                   key={rule.id}
                 >
                   <span>
-                    {pricingValueText(rule.value)} {rule.currency} ·{" "}
-                    {rule.unitCode} · {rule.validFrom} · v{rule.version}
+                    {"net" in rule.value ? formatPrice(rule.value.net, rule.currency, locale) : "–"} ·{" "}
+                    {rule.unitCode && formatPriceUnit(rule.unitCode, locale)} · {rule.validFrom} · {L("Version", "Revision")} {rule.version}
                   </span>
                   <div className="flex flex-wrap gap-2">
                     {write && (
@@ -391,10 +393,11 @@ export function ArticleVariantPrices({
       {history && (
         <Modal
           title={L("Preishistorie der Variante", "Variant price history")}
+          closeLabel={L("Dialog schließen", "Close dialog")}
           onClose={() => setHistory(undefined)}
         >
           <div className="work-stack">
-            {ruleHistory.loading && <Loading />}
+            {ruleHistory.loading && <Loading label={L("Preishistorie wird geladen …", "Loading price history…")} />}
             {ruleHistory.error && (
               <Alert kind="error">
                 {L(
@@ -408,8 +411,8 @@ export function ArticleVariantPrices({
                 <ul>
                   {ruleHistory.data.items.map((row) => (
                     <li key={row.id}>
-                      v{row.version} · {pricingValueText(row.value)}{" "}
-                      {row.currency} · {row.validFrom} · {row.recordedBy}
+                      {L("Version", "Revision")} {row.version} · {"net" in row.value ? formatPrice(row.value.net, row.currency, locale, true) : "–"} ·{" "}
+                      {row.validFrom} · {row.recordedBy}
                       {row.archived && ` · ${L("Archiviert", "Archived")}`}
                     </li>
                   ))}

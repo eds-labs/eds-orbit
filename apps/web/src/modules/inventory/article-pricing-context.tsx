@@ -10,7 +10,9 @@ import {
 } from "@/components/erp/sales-pricing-editors";
 import { salesPositiveDecimal, type SalesPriceListRevision } from "../../../../../packages/schemas/src/sales-pricing";
 import type { Locale } from "@/lib/i18n";
-import type { ArticleDetail } from "./api";
+import { formatPrice } from "@/platform/ui/price-format";
+import { formatPriceUnit } from "@/platform/ui/unit-label";
+import type { ArticleDetail, InventoryUnit } from "./api";
 
 export type PricingLocale = (de: string, en: string) => string;
 
@@ -96,6 +98,7 @@ export function ArticlePricingContext({
   onConfirm,
   customer = false,
   busy = false,
+  unitCatalog,
 }: {
   article: ArticleDetail;
   projectId: string;
@@ -104,6 +107,7 @@ export function ArticlePricingContext({
   onConfirm: (value: PricingContext) => void;
   customer?: boolean;
   busy?: boolean;
+  unitCatalog?: readonly InventoryUnit[];
 }) {
   const L: PricingLocale = (de, en) => locale === "de" ? de : en;
   const [draft, setDraft] = useState(value);
@@ -149,7 +153,7 @@ export function ArticlePricingContext({
         <Field name={L("Menge", "Quantity")}><Input inputMode="decimal" required maxLength={26} value={draft.quantity} onChange={(event) => update({ quantity: event.target.value })} /></Field>
         <Field name={L("Verkaufseinheit", "Sales unit")}>
           <select className={pricingControl} value={draft.unit ?? ""} onChange={(event) => update({ unit: event.target.value })}>
-            {units.map((unit) => <option key={unit}>{unit}</option>)}
+            {units.map((unit) => <option key={unit} value={unit}>{formatPriceUnit(unit, locale, unitCatalog?.find(({ code }) => code === unit))}</option>)}
           </select>
         </Field>
         <Field name={L("Währung", "Currency")}><PricingCurrencySelect value={draft.currency} onChange={(currency) => update({ currency })} /></Field>
@@ -157,7 +161,7 @@ export function ArticlePricingContext({
           <Input inputMode="decimal" maxLength={6} value={tax} onChange={(event) => { setTax(event.target.value); setInvalid(false); }} />
         </Field>
         {customer && (
-          <Field name={L("Commerce-Kanal-ID (optional)", "Commerce channel ID (optional)")}>
+          <Field name={L("Vertriebskanal-ID (optional)", "Commerce channel ID (optional)")}>
             <Input value={draft.channelId ?? ""} maxLength={36} onChange={(event) => update({ channelId: event.target.value.trim() || undefined })} />
           </Field>
         )}
@@ -200,14 +204,16 @@ export function priceUnavailableLabel(quote: Exclude<PricingQuote, { status: "re
   }
 }
 
-export function QuoteAmount({ quote, currency, L }: { quote: PricingQuote; currency: string; L: PricingLocale }) {
+export function QuoteAmount({ quote, currency, locale, L }: {
+  quote: PricingQuote; currency: string; locale: Locale; L: PricingLocale;
+}) {
   if (quote.status !== "resolved") return <span>{priceUnavailableLabel(quote, L)}</span>;
   return (
     <span>
-      <strong>{quote.unitNet} {currency}</strong> / {quote.unit} {L("netto", "net")}
+      <strong title={formatPrice(quote.unitNet, currency, locale, true)}>{formatPrice(quote.unitNet, currency, locale)}</strong> / {formatPriceUnit(quote.unit, locale)} {L("netto", "net")}
       <br />
-      {quote.unitGross === null ? L("Brutto ohne Steuerkontext nicht verfügbar", "Gross unavailable without tax context") : `${quote.unitGross} ${currency} ${L("brutto", "gross")}`}
-      {quote.referenceNet && <><br />{quote.referenceNet.net} {currency} / {quote.referenceNet.unit} {L("netto", "net")}</>}
+      {quote.unitGross === null ? L("Brutto ohne Steuerkontext nicht verfügbar", "Gross unavailable without tax context") : `${formatPrice(quote.unitGross, currency, locale)} ${L("brutto", "gross")}`}
+      {quote.referenceNet && <><br />{formatPrice(quote.referenceNet.net, currency, locale)} / {formatPriceUnit(quote.referenceNet.unit, locale)} {L("netto", "net")}</>}
     </span>
   );
 }

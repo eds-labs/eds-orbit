@@ -276,10 +276,10 @@ test("creates and revises Sales and Purchasing prices in article Quick edit", as
     })
     .click();
   await expect(addSource).toBeHidden();
-  await expect(quick.getByText(/24\.250001 EUR \/ piece/)).toBeVisible();
+  await expect(quick.getByText(/24\.25 EUR \/ piece/)).toBeVisible();
 
   const editor = quick.getByRole("region", {
-    name: "Purchase prices",
+    name: "Purchase price editor",
     exact: true,
   });
   const purchaseNet = editor.getByLabel("Net price", { exact: true });
@@ -337,12 +337,12 @@ test("creates and revises Sales and Purchasing prices in article Quick edit", as
     .getByRole("button", { name: "Review current prices", exact: true })
     .click();
   await editor.getByRole("button", { name: "Edit", exact: true }).click();
-  await expect(purchaseNet).toHaveValue(concurrent.net);
+  await expect(purchaseNet).toHaveValue("26.00");
   await purchaseNet.fill("27.15");
   await reason.fill("Updated synthetic quote with retained tiers");
   await publishPurchase.click();
   await expect(
-    editor.getByText("27.150000 EUR / piece", { exact: true }),
+    editor.getByText("27.15 EUR / piece", { exact: true }),
   ).toBeVisible();
   await editor
     .getByRole("button", { name: "Close editor", exact: true })

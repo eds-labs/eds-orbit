@@ -59,6 +59,12 @@ jobs:
         run: |
           node scripts/test-db-for-worktree.ts
           pnpm test:e2e:sidebar
+      - name: ERP pricing browser acceptance (PR07.8)
+        if: matrix.shard == ''
+        env:
+          E2E_PR07_8: '1'
+          E2E_STUDIO_PRODUCTION: '1'
+        run: pnpm test:e2e:sidebar
       - name: Browser acceptance
         if: matrix.shard == ''
         # Invitations need the administration feature, as in production.

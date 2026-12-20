@@ -11,6 +11,12 @@ import {
 } from "@/components/ui/primitives";
 import { ApiError } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
+import {
+  formatPrice,
+  formatPriceQuantity,
+  formatPricePercent,
+} from "@/platform/ui/price-format";
+import { formatPriceUnit } from "@/platform/ui/unit-label";
 import { dropshippingCountry } from "../../../../../packages/schemas/src/purchasing-dropshipping";
 import type { PriceComparisonView } from "../../../../../packages/schemas/src/purchasing-comparison";
 import type { ArticleUnit } from "./api";
@@ -88,7 +94,8 @@ function StockReport({
     <div className={styles.cell}>
       <span>{coverage}</span>
       <span>
-        {stock.quantity} {stock.unitCode}
+        {formatPriceQuantity(stock.quantity, locale)}{" "}
+        {formatPriceUnit(stock.unitCode, locale)}
       </span>
       <time dateTime={stock.observedAt}>
         {new Intl.DateTimeFormat(de ? "de-DE" : "en", {
@@ -211,7 +218,7 @@ export function ArticlePriceComparison({
               ? "Menge in Basiseinheit"
               : "Quantity in base unit"}
           {(referenceUnitCode || baseUnitCode) &&
-            ` (${referenceUnitCode || baseUnitCode})`}
+            ` (${formatPriceUnit(referenceUnitCode || baseUnitCode || "", locale)})`}
           <Input
             required
             inputMode="decimal"
@@ -229,14 +236,19 @@ export function ArticlePriceComparison({
               onChange={(event) => setReferenceUnitCode(event.target.value)}
             >
               <option value="">
-                {baseUnitCode || (de ? "Basiseinheit" : "Base unit")}
+                {baseUnitCode
+                  ? formatPriceUnit(baseUnitCode, locale)
+                  : de
+                    ? "Basiseinheit"
+                    : "Base unit"}
               </option>
               {referenceUnits
                 .filter((unit) => unit.unitCode !== baseUnitCode)
                 .map((unit) => (
                   <option key={unit.unitCode} value={unit.unitCode}>
-                    {unit.unitCode} · {unit.numerator}/{unit.denominator}{" "}
-                    {unit.baseUnitCode}
+                    {formatPriceUnit(unit.unitCode, locale)} · {unit.numerator}/
+                    {unit.denominator}{" "}
+                    {formatPriceUnit(unit.baseUnitCode, locale)}
                   </option>
                 ))}
             </select>
@@ -436,7 +448,7 @@ export function ArticlePriceComparison({
                             {row.packagingUnitCode && (
                               <span>
                                 {de ? "Verpackung" : "Packaging"} ·{" "}
-                                {row.packagingUnitCode}
+                                {formatPriceUnit(row.packagingUnitCode, locale)}
                               </span>
                             )}
                           </div>
@@ -445,39 +457,61 @@ export function ArticlePriceComparison({
                           {quote ? (
                             <div className={styles.cell}>
                               <span>
-                                {quote.unitNet} {data.currency} /{" "}
-                                {quote.unitCode}
+                                {formatPrice(
+                                  quote.unitNet,
+                                  data.currency,
+                                  locale,
+                                )}{" "}
+                                / {formatPriceUnit(quote.unitCode, locale)}
                               </span>
                               <span>
-                                {quote.orderQuantity} {quote.unitCode}
+                                {formatPriceQuantity(
+                                  quote.orderQuantity,
+                                  locale,
+                                )}{" "}
+                                {formatPriceUnit(quote.unitCode, locale)}
                               </span>
                               {quote.referenceUnitNet &&
                                 quote.unitCode !== data.referenceUnitCode && (
                                   <span>
-                                    {quote.referenceUnitNet} {data.currency} /{" "}
-                                    {data.referenceUnitCode ??
-                                      data.baseUnitCode}
+                                    {formatPrice(
+                                      quote.referenceUnitNet,
+                                      data.currency,
+                                      locale,
+                                    )}{" "}
+                                    /{" "}
+                                    {formatPriceUnit(
+                                      data.referenceUnitCode ??
+                                        data.baseUnitCode,
+                                      locale,
+                                    )}
                                   </span>
                                 )}
                               {quote.appliedTierMinimum && (
                                 <span>
                                   {de ? "Staffel ab" : "Tier from"}{" "}
-                                  {quote.appliedTierMinimum}
+                                  {formatPriceQuantity(
+                                    quote.appliedTierMinimum,
+                                    locale,
+                                  )}
                                 </span>
                               )}
                               {quote.appliedDiscountBasisPoints != null &&
                                 quote.appliedDiscountMinimum && (
                                   <span>
                                     {de ? "Rabatt" : "Discount"}{" "}
-                                    {new Intl.NumberFormat(de ? "de" : "en", {
-                                      style: "percent",
-                                      maximumFractionDigits: 2,
-                                    }).format(
-                                      quote.appliedDiscountBasisPoints / 10_000,
+                                    {formatPricePercent(
+                                      String(
+                                        quote.appliedDiscountBasisPoints / 100,
+                                      ),
+                                      locale,
                                     )}{" "}
                                     {de ? "ab" : "from"}{" "}
-                                    {quote.appliedDiscountMinimum}{" "}
-                                    {quote.unitCode}
+                                    {formatPriceQuantity(
+                                      quote.appliedDiscountMinimum,
+                                      locale,
+                                    )}{" "}
+                                    {formatPriceUnit(quote.unitCode, locale)}
                                   </span>
                                 )}
                               {quote.priceList && (
@@ -519,8 +553,12 @@ export function ArticlePriceComparison({
                                     {de
                                       ? "Mindestbestellmenge"
                                       : "Minimum order quantity"}{" "}
-                                    · {option.minimumOrderQuantity}{" "}
-                                    {option.unitCode}
+                                    ·{" "}
+                                    {formatPriceQuantity(
+                                      option.minimumOrderQuantity,
+                                      locale,
+                                    )}{" "}
+                                    {formatPriceUnit(option.unitCode, locale)}
                                   </span>
                                 )}
                                 {option.orderMultiple && (
@@ -528,7 +566,12 @@ export function ArticlePriceComparison({
                                     {de
                                       ? "Bestellvielfaches"
                                       : "Order multiple"}{" "}
-                                    · {option.orderMultiple} {option.unitCode}
+                                    ·{" "}
+                                    {formatPriceQuantity(
+                                      option.orderMultiple,
+                                      locale,
+                                    )}{" "}
+                                    {formatPriceUnit(option.unitCode, locale)}
                                   </span>
                                 )}
                               </div>
@@ -541,7 +584,9 @@ export function ArticlePriceComparison({
                           )}
                         </td>
                         <td>
-                          {quote ? `${quote.totalNet} ${data.currency}` : "—"}
+                          {quote
+                            ? formatPrice(quote.totalNet, data.currency, locale)
+                            : "—"}
                         </td>
                         <td>
                           <StockReport stock={row.stock} locale={locale} />

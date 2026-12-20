@@ -1887,13 +1887,13 @@ export function ArticleDetails({
     return <Activity mode={visible ? "visible" : "hidden"}>{render()}</Activity>;
   }
   const quickSales = () => pricingAccess?.sales ? showPricePanel(() => (
-    <ArticlePriceQuick key={`sales:${quickPriceKey}`} projectId={projectId} article={detail} locale={locale}
+    <ArticlePriceQuick key={`sales:${quickPriceKey}`} projectId={projectId} article={detail} locale={locale} units={units}
       capabilities={pricingAccess} draftControls={pricingDraftControls} onChanged={pricingRevisionChanged}
       revision={pricingRevision} canReadPurchase={canReadPurchase} onNavigateToDetails={rememberQuickArticle}
       purchaseUnavailable={Boolean(purchasing && purchasing.access !== "none" && !moduleUsable(purchasing))} />
   )) : null;
   const quickPurchase = () => showSources ? showPricePanel(() => (
-    <ArticlePurchaseQuick key={`purchase:${quickPriceKey}`} projectId={projectId} article={detail} locale={locale}
+    <ArticlePurchaseQuick key={`purchase:${quickPriceKey}`} projectId={projectId} article={detail} locale={locale} units={units}
       canReadPrices={canReadPurchase} onChanged={pricingRevisionChanged}
       showSummary={pricingAccess?.sales !== true} revision={pricingRevision} onNavigateToDetails={rememberQuickArticle}
       canWrite={purchasingWrite && detail.master.lifecycle !== "archived" && !detail.master.eligibility.purchase}
@@ -1915,7 +1915,7 @@ export function ArticleDetails({
   const pricingArticle = detail;
   function renderPricing(section: PricingSection, controlId: string): ReactNode {
     return (
-      <ArticlePricing key={pricingArticle.id} article={pricingArticle} projectId={projectId} locale={locale}
+      <ArticlePricing key={pricingArticle.id} article={pricingArticle} projectId={projectId} locale={locale} units={units}
         active={section} capabilities={pricingAccess} draftControls={pricingDraftControls && {
           ...pricingDraftControls, onPurchaseState: (state) => reportSourceDraft("pricing", state),
         }}

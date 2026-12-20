@@ -1,5 +1,15 @@
 # Requirements traceability
 
+## ERP PR07.8 article pricing acceptance (local)
+
+| Requirement | Implementation and evidence |
+| --- | --- |
+| Standard list identity, price formatting and VAT | The shared editor shows the standard once, pages additional lists separately and updates the derived amount through the native preview. Browser coverage includes two-decimal display and six-decimal persisted history. |
+| Supplier terms and profitability | Both article surfaces use a single supplier workflow. The `TEST-PR078` browser fixture verifies two suppliers, preference changes, costs, native gross profits and margins. |
+| Pricing and document boundary | Exact browser checks cover fixed and derived prices, the discount matrix, individual overrides, offer conversion, order drafting, purchase issue, role gates and independent project scopes. Existing regression suites cover Studio and variant inheritance. |
+
+See the [PR07.8 acceptance results](erp/Orbit_ERP_Preismanagement/PR/PR07_8_ACCEPTANCE.md).
+
 ## ERP PR07.7 article pricing UX (local)
 
 | Requirement | Implementation and evidence |

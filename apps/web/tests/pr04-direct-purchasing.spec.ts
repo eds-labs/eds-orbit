@@ -75,7 +75,7 @@ test("links suppliers from the article and publishes versioned purchase prices",
   const createSource = page.getByRole("dialog", {
     name: "Add supplier source",
   });
-  const editor = panel.getByRole("region", { name: "Purchase prices" });
+  const editor = panel.getByRole("region", { name: "Purchase price editor" });
   const openSupplier = async (name: string) => {
     await panel
       .getByRole("button", { name: "Add supplier", exact: true })
@@ -169,9 +169,17 @@ test("links suppliers from the article and publishes versioned purchase prices",
   await expect(
     editor.getByText("The request could not be completed."),
   ).toBeVisible();
-  await expect(net).toHaveValue("15,250001");
+  const precision = editor.getByRole("button", {
+    name: "More decimal places",
+    exact: true,
+  });
+  await net.focus();
+  await expect(net).toHaveValue("15.25");
+  await precision.click();
+  await expect(net).toHaveValue("15.250001");
   await publish.click();
   await expect(editor.getByText("Purchase price published.")).toBeVisible();
+  await editor.getByText("Exact price", { exact: true }).click();
   await expect(
     editor.getByText("15.250001 EUR / piece", { exact: true }),
   ).toBeVisible();
@@ -201,19 +209,22 @@ test("links suppliers from the article and publishes versioned purchase prices",
   await expect(
     editor.getByText("The saved price revision has changed.", { exact: false }),
   ).toBeVisible();
+  await expect(net).toHaveValue("18.25");
+  await precision.click();
   await expect(net).toHaveValue("18.250001");
   await expect(publish).toBeDisabled();
   await editor
     .getByRole("button", { name: "Review current prices", exact: true })
     .click();
   await editor.getByRole("button", { name: "Edit", exact: true }).click();
-  await expect(net).toHaveValue(concurrent.net);
+  await expect(net).toHaveValue("16.00");
   await expect(
     editor.getByRole("combobox", { name: "Currency", exact: true }),
   ).toBeDisabled();
   await net.fill("18.250001");
   await reason.fill("Agreed purchase amount and retained tiers");
   await publish.click();
+  await editor.getByText("Exact price", { exact: true }).click();
   await expect(
     editor.getByText("18.250001 EUR / piece", { exact: true }),
   ).toBeVisible();
@@ -258,7 +269,7 @@ test("links suppliers from the article and publishes versioned purchase prices",
     .click();
   await expect(createSource).toBeHidden();
   await expect(
-    panel.getByText(/14\.750000 EUR \/ piece.*Minimum order quantity/),
+    panel.getByText(/14\.75 EUR \/ piece.*Minimum order quantity/),
   ).toBeVisible();
   await expect(
     panel.getByRole("link", { name: existingSupplier, exact: true }),

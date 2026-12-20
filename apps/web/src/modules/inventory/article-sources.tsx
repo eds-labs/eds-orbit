@@ -9,7 +9,7 @@ import {
   type FormEvent,
 } from "react";
 import Link from "next/link";
-import { RegisterSupplierDialog } from "@/components/erp/register-supplier-dialog";
+import { SupplierSelectionForm } from "@/components/erp/register-supplier-dialog";
 import {
   Alert,
   Badge,
@@ -23,12 +23,13 @@ import { patch } from "@/lib/api";
 import { packagingConversion } from "@/lib/purchasing-unit";
 import { sourceDropshippingSummary } from "@/lib/purchasing-dropshipping";
 import type { Locale } from "@/lib/i18n";
+import { formatPriceUnit } from "@/platform/ui/unit-label";
 import type { ArticleSourcingPage } from "../../../../../packages/schemas/src/purchasing";
 import type { ArticleUnit } from "./api";
 import { ArticlePriceComparison } from "./article-price-comparison";
 import {
   ArticleSupplierPrices,
-  ArticleSupplierSourceDialog,
+  ArticleSupplierSourceForm,
   articlePurchaseError,
   type PurchaseDraftState,
 } from "./article-purchase-editor";
@@ -161,6 +162,8 @@ export function ArticleSources({
 
   const data = compact ? sources.data : sources.fresh;
   const controlsBusy = Boolean(editor || replacement || pending);
+  const choosingSupplier = editor?.kind === "supplier";
+  const selectedSupplier = editor?.kind === "source" ? editor.supplier : null;
   const comparison = !quick && canReadPrices && !sources.error && (
     <ArticlePriceComparison
       {...{ articleId, projectId, baseUnitCode, locale, allowManualEdit }}
@@ -171,7 +174,7 @@ export function ArticleSources({
   );
   return (
     <div className={styles.stack}>
-      {compact && canWrite && !sources.error && (
+      {canWrite && !sources.error && (
         <div className="work-actions">
           <Button
             type="button"
@@ -246,8 +249,8 @@ export function ArticleSources({
                       <span>
                         {de ? "Verpackungseinheit" : "Packaging unit"}:{" "}
                         {row.packagingUnit
-                          ? `${row.packagingUnit.label} · ${packagingConversion(row.packagingUnit)}`
-                          : `${row.packagingUnitCode} · ${de ? "Nicht verfügbar" : "Unavailable"}`}
+                          ? `${formatPriceUnit(row.packagingUnit.unitCode, locale, row.packagingUnit)} · ${packagingConversion(row.packagingUnit, locale)}`
+                          : `${formatPriceUnit(row.packagingUnitCode, locale)} · ${de ? "Nicht verfügbar" : "Unavailable"}`}
                       </span>
                     )}
                     {!quick && dropshipping && <span>{dropshipping}</span>}
@@ -401,32 +404,52 @@ export function ArticleSources({
           {comparison}
         </details>
       )}
-      {editor?.kind === "supplier" && canWrite && (
-        <RegisterSupplierDialog
-          base={base}
-          locale={locale}
-          selecting
-          formatError={articlePurchaseError}
-          onClose={() => changeEditor(null)}
-          onCreated={({ id, name }) => selectSupplier(id, name)}
-          onOpen={selectSupplier}
-          onDraftStateChange={updateDraft}
-        />
-      )}
-      {editor?.kind === "source" && (
-        <ArticleSupplierSourceDialog
-          {...{ articleId, base, locale, canWrite }}
-          supplier={editor.supplier}
-          onClose={() => changeEditor(null)}
-          onCreated={sourceCreated}
-          canPublishPrice={canReadPrices && canPublishPrices}
-          preferredSourceId={data?.preferredSourceId ?? null}
-          onExistingSource={refreshPricing}
-          onDraftStateChange={updateDraft}
-        />
+      {(choosingSupplier || selectedSupplier) && canWrite && (
+        <Modal
+          closeLabel={de ? "Dialog schließen" : "Close dialog"}
+          title={
+            selectedSupplier
+              ? de
+                ? "Bezugsquelle hinzufügen"
+                : "Add supplier source"
+              : de
+                ? "Lieferant hinzufügen"
+                : "Add supplier"
+          }
+          description={selectedSupplier?.name}
+          onClose={() => {
+            if (!saving) changeEditor(null);
+          }}
+        >
+          {selectedSupplier ? (
+            <ArticleSupplierSourceForm
+              {...{ articleId, base, locale, canWrite }}
+              supplier={selectedSupplier}
+              onClose={() => changeEditor(null)}
+              onBack={() => changeEditor({ kind: "supplier" })}
+              onCreated={sourceCreated}
+              canPublishPrice={canReadPrices && canPublishPrices}
+              preferredSourceId={data?.preferredSourceId ?? null}
+              onExistingSource={refreshPricing}
+              onDraftStateChange={updateDraft}
+            />
+          ) : (
+            <SupplierSelectionForm
+              base={base}
+              locale={locale}
+              selecting
+              formatError={articlePurchaseError}
+              onClose={() => changeEditor(null)}
+              onCreated={({ id, name }) => selectSupplier(id, name)}
+              onOpen={selectSupplier}
+              onDraftStateChange={updateDraft}
+            />
+          )}
+        </Modal>
       )}
       {replacement && (
         <Modal
+          closeLabel={de ? "Dialog schließen" : "Close dialog"}
           title={
             de ? "Bevorzugte Bezugsquelle festlegen" : "Set preferred source"
           }

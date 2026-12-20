@@ -166,9 +166,13 @@ test("compares purchase offers, shows receipt costs and revises the manual basis
 
   const articleUrl = `/p/${projectId}/inventory/articles/${article.id}`;
   await page.goto(articleUrl);
+  const studio = process.env.E2E_STUDIO === "full";
   await page
-    .getByRole("navigation", { name: "Article sections" })
-    .getByRole("button", { name: "Supplier sources", exact: true })
+    .getByRole("navigation", { name: studio ? "Layout sections" : "Article sections" })
+    .getByRole("button", {
+      name: studio ? "Suppliers and purchasing" : "Supplier sources",
+      exact: true,
+    })
     .click();
   await page
     .getByRole("button", { name: `Prefer ${preferred}`, exact: true })
@@ -198,7 +202,7 @@ test("compares purchase offers, shows receipt costs and revises the manual basis
   await baseQuantity.fill("20");
   await submit.press("Enter");
   await expect(
-    row(preferred).getByText("770 EUR", { exact: true }),
+    row(preferred).getByText("770.00 EUR", { exact: true }),
   ).toBeVisible();
   await expect(
     row(preferred).getByText("Preferred", { exact: true }),
@@ -206,14 +210,14 @@ test("compares purchase offers, shows receipt costs and revises the manual basis
   await expect(
     row(tiered).getByText("Below minimum order quantity", { exact: true }),
   ).toBeVisible();
-  await expect(row(third).getByText("820 EUR", { exact: true })).toBeVisible();
+  await expect(row(third).getByText("820.00 EUR", { exact: true })).toBeVisible();
   await expect(
     row(foreign).getByText("Other currencies · CHF", { exact: true }),
   ).toBeVisible();
   await baseQuantity.fill("50");
   await submit.click();
   await expect(
-    row(tiered).getByText("1840 EUR", { exact: true }),
+    row(tiered).getByText("1,840.00 EUR", { exact: true }),
   ).toBeVisible();
   await expect(
     row(tiered).getByText("Lowest price", { exact: true }),
@@ -280,7 +284,7 @@ test("compares purchase offers, shows receipt costs and revises the manual basis
   await comparison.getByLabel(/Quantity in reference unit/).fill("2");
   await submit.click();
   await expect(
-    row(preferred).getByText("760 EUR", { exact: true }),
+    row(preferred).getByText("760.00 EUR", { exact: true }),
   ).toBeVisible();
   await expect(
     row(tiered).getByText("Below minimum order quantity", { exact: true }),
@@ -321,10 +325,12 @@ test("compares purchase offers, shows receipt costs and revises the manual basis
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(articleUrl);
   const picker = page.getByRole("combobox", {
-    name: "Artikelbereiche",
+    name: studio ? "Layoutbereiche" : "Artikelbereiche",
     exact: true,
   });
-  await picker.selectOption({ label: "Bezugsquellen" });
+  await picker.selectOption({
+    label: studio ? "Lieferanten und Beschaffung" : "Bezugsquellen",
+  });
   const mobile = page.getByRole("region", {
     name: "Einkaufspreise vergleichen",
   });
@@ -338,7 +344,7 @@ test("compares purchase offers, shows receipt costs and revises the manual basis
     exact: true,
   });
   await expect(
-    mobileCosts.getByText(/^39\.25(0*) EUR \/ piece$/),
+    mobileCosts.getByText("39,25 EUR / Stück", { exact: true }),
   ).toBeVisible();
   for (const width of [390, 320, 760, 761, 2560]) {
     await page.setViewportSize({ width, height: 844 });

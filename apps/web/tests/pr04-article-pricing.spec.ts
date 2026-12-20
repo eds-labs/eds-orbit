@@ -126,9 +126,9 @@ test("quotes prices and costs from the native article, preserves its draft and p
   );
   expect(history.items.map(({ version, value }) => [version, value.net])).toEqual([[2, "50.000000"], [1, "100.000000"]]);
   await section("Price history");
-  await expect(panel.getByText(/50\.000000 EUR/).first()).toBeVisible();
+  await expect(panel.getByText(/50\.00 EUR/).first()).toBeVisible();
   await panel.getByRole("button", { name: "Purchase prices", exact: true }).click();
-  await expect(panel.getByText(/40\.000000 EUR/).first()).toBeVisible();
+  await expect(panel.getByText(/40\.00 EUR/).first()).toBeVisible();
   await section("Purchase prices");
   await panel.getByText("Advanced purchase price comparison", { exact: true }).click();
   await expect(panel.getByRole("region", { name: "Compare purchase prices" })).toBeVisible();
@@ -140,7 +140,7 @@ test("quotes prices and costs from the native article, preserves its draft and p
   });
   await section(/^Sales prices$|^Sales prices & tiers$/);
   await panel.getByText("Advanced price rules and tiers", { exact: true }).click();
-  await panel.getByRole("listitem").filter({ hasText: /50\.000000 EUR/ }).getByRole("button", { name: "Open revision in price editor" }).click();
+  await panel.getByRole("listitem").filter({ hasText: /50\.00 EUR/ }).getByRole("button", { name: "Open revision in price editor" }).click();
   const editor = page.getByRole("dialog", { name: "Edit price revision" });
   await editor.getByRole("button", { name: "Add price tier" }).click();
   const tierQuantity = editor.getByLabel("Price tier from quantity", { exact: true });
@@ -246,7 +246,7 @@ test("uses the active native kit composition while keeping a separate set price"
   await panel.getByLabel("Additional set costs net (optional)").fill("5");
   await panel.getByRole("button", { name: "Review calculation" }).click();
   await expect(panel.getByRole("heading", { name: /Bill of materials calculation · Revision/ })).toBeVisible();
-  for (const amount of ["75.00 EUR", "45.000000 EUR", "30.00 EUR", "2 piece · 24.000000 EUR", "1 piece · 16.000000 EUR"]) {
+  for (const amount of ["75.00 EUR", "45.00 EUR", "30.00 EUR", "2 piece · 24.00 EUR", "1 piece · 16.00 EUR"]) {
     await expect(panel.getByText(amount, { exact: true }).first()).toBeVisible();
   }
   await panel.getByRole("heading", { name: /Bill of materials calculation · Revision/ }).evaluate((element) => element.scrollIntoView({ block: "center" }));

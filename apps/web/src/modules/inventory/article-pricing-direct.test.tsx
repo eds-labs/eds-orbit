@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act } from "react";
+import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api";
@@ -63,11 +63,21 @@ function overview(change: Partial<DailyArticlePricing> = {}): DailyArticlePricin
 }
 
 function responses(change: Partial<DailyArticlePricing> = {}) {
-  api.mockImplementation(async (path: string) => {
-    if (path.includes("/overview?")) return overview(change);
+  api.mockImplementation(async (path: string, init?: RequestInit) => {
+    if (path.includes("/overview?")) {
+      const rate = new URL(path, "https://test.invalid").searchParams.get("manualTaxBasisPoints");
+      return overview({ ...change, taxBasisPoints: rate === null ? change.taxBasisPoints ?? null : Number(rate) });
+    }
     if (path.includes("/rules?")) return page([priceRule]);
     if (path.includes("/conditions?")) return page([]);
-    if (path.endsWith("/amount-preview")) return { net: "60", gross: "71.40", taxBasisPoints: 1900 };
+    if (path.endsWith("/amount-preview")) {
+      const body = JSON.parse(String(init?.body)) as { manualTaxBasisPoints?: number; basis: string };
+      return body.basis === "gross"
+        ? { net: "100.000000", gross: "119.00", taxBasisPoints: 1900 }
+        : body.manualTaxBasisPoints === 700
+          ? { net: "60", gross: "64.20", taxBasisPoints: 700 }
+          : { net: "60", gross: "71.40", taxBasisPoints: 1900 };
+    }
     return { policy: { costBasis: "preferred" } };
   });
   post.mockImplementation(async (path: string) => {
@@ -81,7 +91,7 @@ let container: HTMLDivElement;
 let root: Root;
 const onChanged = vi.fn();
 const onDraftStateChange = vi.fn();
-const onTaxConfirmed = vi.fn();
+const onPreviewTaxChange = vi.fn();
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -89,7 +99,7 @@ beforeEach(() => {
   post.mockReset();
   onChanged.mockReset();
   onDraftStateChange.mockReset();
-  onTaxConfirmed.mockReset();
+  onPreviewTaxChange.mockReset();
   responses();
   container = document.body.appendChild(document.createElement("div"));
   root = createRoot(container);
@@ -101,13 +111,17 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
+function Editor({ approve, revision, prepare }: { approve: boolean; revision: number; prepare: boolean }) {
+  const [manualTaxBasisPoints, setManualTaxBasisPoints] = useState<number>();
+  return <ArticleDirectSalesPrices {...{ article, projectId, onChanged, onDraftStateChange }}
+    locale="en" revision={revision} onCurrencyChanged={vi.fn()}
+    context={{ on: "2045-01-01", currency: "EUR", quantity: "100", unit: "box", partnerId: ruleId, manualTaxBasisPoints }}
+    capabilities={{ sales: true, prepare, approve, conditions: true, conditionPrepare: true, calculation: true }}
+    onPreviewTaxChange={(rate) => { setManualTaxBasisPoints(rate); onPreviewTaxChange(rate); }} />;
+}
+
 async function render(approve = true, revision = 0, prepare = true) {
-  await act(() => root.render(
-    <ArticleDirectSalesPrices {...{ article, projectId, onChanged, onDraftStateChange, onTaxConfirmed }}
-      locale="en" revision={revision} onCurrencyChanged={vi.fn()}
-      context={{ on: "2045-01-01", currency: "EUR", quantity: "100", unit: "box", partnerId: ruleId }}
-      capabilities={{ sales: true, prepare, approve, conditions: true, conditionPrepare: true, calculation: true }} />,
-  ));
+  await act(() => root.render(<Editor {...{ approve, revision, prepare }} />));
 }
 
 function field(label: string, scope: Element = container) {
@@ -134,33 +148,83 @@ async function change(label: string, value: string, scope?: Element) {
 }
 
 async function submit(name: string) {
-  await act(() => {
+  await act(async () => {
     form(name).dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await vi.waitFor(() => {
+      expect(button("Review price", form(name))?.disabled ?? false).toBe(false);
+    }, { timeout: 500, interval: 15 });
   });
 }
 
 describe("direct article sales price editing", () => {
   it("uses explicit VAT and publishes the reviewed fixed rule while preserving its existing terms", async () => {
     await render();
-    expect(field("Standard selling price (net)").value).toBe("60");
+    expect(field("Standard selling price (net)").value).toBe("60.00");
     expect(field("Standard selling price (gross)").readOnly).toBe(true);
     await change("VAT rate (%)", "19");
     await vi.waitFor(() => expect(field("Standard selling price (gross)").value).toBe("71.40"));
     await change("Standard selling price (gross)", "119.00");
     await submit("Standard selling price");
-    const reviewed = post.mock.calls.find(([path]) => path === endpoint + "/preview")?.[1];
-    expect(post).toHaveBeenCalledWith(endpoint + "/preview", expect.objectContaining({
+    await vi.waitFor(() => expect(post).toHaveBeenCalledWith(endpoint + "/preview", expect.objectContaining({
       articleId, ruleId, listId: standardId, expectedVersion: 3, validFrom: day,
       unitCode: "pcs", customerId: null, priority: 3,
       value: { ...priceRule.value, net: "100.000000" },
-    }));
+    })));
+    const reviewed = post.mock.calls.find(([path]) => path === endpoint + "/preview")?.[1];
     expect(onDraftStateChange).toHaveBeenLastCalledWith({ dirty: true, saving: false });
-    expect(onTaxConfirmed).not.toHaveBeenCalled();
+    expect(onPreviewTaxChange).toHaveBeenCalledExactlyOnceWith(1900);
     await act(() => button("Publish price revision", form("Standard selling price"))!.click());
     expect(post).toHaveBeenCalledWith(endpoint + "/publish", reviewed);
     expect(onChanged).toHaveBeenCalledTimes(1);
-    expect(onTaxConfirmed).toHaveBeenCalledWith(1900);
+    expect(onPreviewTaxChange).toHaveBeenCalledTimes(1);
     expect(onDraftStateChange).toHaveBeenLastCalledWith({ dirty: false, saving: false });
+  });
+
+  it("offers the standard rule once, even when a distinct list has the same name", async () => {
+    responses({
+      lists: page([
+        { list: standard, quote: unresolved, source: "unavailable" },
+        { list: { ...alternate, name: standard.name }, quote: unresolved, source: "unavailable" },
+      ]),
+    });
+    await render();
+    expect(container.querySelectorAll('form[aria-label="Standard selling price"]')).toHaveLength(1);
+    expect(container.querySelectorAll('form[aria-label="Default"]')).toHaveLength(1);
+    expect(container.querySelector('section[aria-label="Additional price lists"]')?.contains(form("Default"))).toBe(true);
+    await change("Selling price (net)", "42", form("Default"));
+    await submit("Default");
+    await vi.waitFor(() => expect(post).toHaveBeenCalledWith(endpoint + "/preview", expect.objectContaining({ listId: retailListId })));
+  });
+
+  it("refreshes gross from the native preview when VAT changes without saving the net price", async () => {
+    await render();
+    const gross = () => field("Standard selling price (gross)");
+    await change("VAT rate (%)", "19");
+    await vi.waitFor(() => expect(gross().value).toBe("71.40"));
+    await change("VAT rate (%)", "7");
+    expect(gross().value).not.toBe("71.40");
+    await vi.waitFor(() => expect(gross().value).toBe("64.20"));
+    expect(field("Standard selling price (net)").value).toBe("60.00");
+    expect(onPreviewTaxChange.mock.calls).toEqual([[1900], [700]]);
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it("shows two decimals and exposes stored precision with a dedicated view control", async () => {
+    const read = api.getMockImplementation()!;
+    api.mockImplementation(async (path: string, init?: RequestInit) => {
+      if (path.includes("/rules?")) return page([{ ...priceRule, value: { ...priceRule.value, net: "60.125005" } }]);
+      return read(path, init);
+    });
+    await render();
+    const net = field("Standard selling price (net)");
+    expect(net.value).toBe("60.13");
+    await act(() => net.focus());
+    expect(net.value).toBe("60.13");
+    await act(() => button("More decimal places")!.click());
+    expect(net.value).toBe("60.125005");
+    await act(() => button("More decimal places")!.click());
+    expect(net.value).toBe("60.13");
+    expect(post).not.toHaveBeenCalled();
   });
 
   it("prepares additional, retail and minimum prices with their existing scopes", async () => {
@@ -191,7 +255,7 @@ describe("direct article sales price editing", () => {
       return page([{ ...priceRule, version: 4, validFrom: "2099-01-01" }]);
     });
     await render();
-    expect(field("Standard selling price (net)").value).toBe("60");
+    expect(field("Standard selling price (net)").value).toBe("60.00");
     expect(field("Standard selling price (net)").readOnly).toBe(true);
     expect(form("Standard selling price").textContent).toContain("A revision is scheduled");
     expect(post).not.toHaveBeenCalled();
@@ -254,8 +318,12 @@ describe("direct article sales price editing", () => {
     await submit("Resellers");
     await submit("Wholesale");
     const conditions = endpoint.replace(/rules$/, "conditions") + "/preview";
-    expect(post).toHaveBeenCalledWith(conditions, expect.objectContaining({ scope: "group", groupId, listId: null, value: expect.objectContaining({ net: "50" }) }));
-    expect(post).toHaveBeenCalledWith(conditions, expect.objectContaining({ scope: "group", groupId: secondGroupId, listId: null, value: expect.objectContaining({ net: "45" }) }));
+    await act(async () => {
+      await vi.waitFor(() => {
+        expect(post).toHaveBeenCalledWith(conditions, expect.objectContaining({ scope: "group", groupId, listId: null, value: expect.objectContaining({ net: "50" }) }));
+        expect(post).toHaveBeenCalledWith(conditions, expect.objectContaining({ scope: "group", groupId: secondGroupId, listId: null, value: expect.objectContaining({ net: "45" }) }));
+      });
+    });
     await act(() => button("Discard change", form("Resellers"))!.click());
     expect(onDraftStateChange).toHaveBeenLastCalledWith({ dirty: true, saving: false });
     await act(() => button("Discard change", form("Wholesale"))!.click());

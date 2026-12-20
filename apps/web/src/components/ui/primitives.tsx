@@ -182,12 +182,14 @@ export function Modal({
   description,
   children,
   onClose,
+  closeLabel = "Close dialog",
   wide = false,
 }: {
   title: string;
   description?: string;
   children: ReactNode;
   onClose: () => void;
+  closeLabel?: string;
   wide?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -219,7 +221,7 @@ export function Modal({
           type="button"
           variant="ghost"
           size="icon"
-          aria-label="Close dialog"
+          aria-label={closeLabel}
           onClick={onClose}
         >
           <X />

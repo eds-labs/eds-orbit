@@ -4,20 +4,20 @@ import { useState } from "react";
 import Link from "next/link";
 import { Alert } from "@/components/ui/primitives";
 import type { Locale } from "@/lib/i18n";
-import type { ArticleDetail } from "./api";
+import { formatPriceUnit } from "@/platform/ui/unit-label";
+import type { ArticleDetail, InventoryUnit } from "./api";
 import { articleHref } from "./article-navigation";
 import { ArticleDirectSalesPrices } from "./article-pricing-direct";
-import { ArticlePricingSummary } from "./article-pricing-overview";
+import { ArticlePricingSummary, ArticlePurchaseSection } from "./article-pricing-overview";
 import { ArticleSources } from "./article-sources";
 import { defaultPricingContext, type PricingCapabilities, type PricingContext } from "./article-pricing-context";
 import type { ArticlePriceDraftControls } from "./article-pricing";
-import styles from "./article-pricing.module.css";
 
 export function ArticlePriceQuick({
-  projectId, article, locale, capabilities, purchaseUnavailable, canReadPurchase, draftControls,
+  projectId, article, locale, capabilities, purchaseUnavailable, canReadPurchase, draftControls, units,
   revision, onChanged, onNavigateToDetails,
 }: {
-  projectId: string; article: ArticleDetail; locale: Locale; capabilities: PricingCapabilities;
+  projectId: string; article: ArticleDetail; locale: Locale; units?: readonly InventoryUnit[]; capabilities: PricingCapabilities;
   purchaseUnavailable: boolean; canReadPurchase: boolean;
   draftControls?: ArticlePriceDraftControls;
   revision: number; onChanged: () => void;
@@ -29,9 +29,9 @@ export function ArticlePriceQuick({
 
   return (
     <div className="work-stack">
-      <ArticleDirectSalesPrices {...{ article, projectId, locale, context, capabilities, revision, onChanged, canReadPurchase }}
+      <ArticleDirectSalesPrices {...{ article, projectId, locale, context, capabilities, revision, onChanged, canReadPurchase, units }}
         showSummary currencyOverride={currency} onCurrencyChanged={setCurrency}
-        onTaxConfirmed={(manualTaxBasisPoints) => setContext((current) => ({ ...current, manualTaxBasisPoints }))}
+        onPreviewTaxChange={(manualTaxBasisPoints) => setContext((current) => ({ ...current, manualTaxBasisPoints }))}
         onDraftStateChange={draftControls?.onState} />
       <Link href={`${articleHref(projectId, article.id)}?articleSection=pricing-sales`} onNavigate={onNavigateToDetails}>
         {L("Preislisten und Staffeln öffnen", "Open price lists and tiers")}
@@ -42,10 +42,10 @@ export function ArticlePriceQuick({
 }
 
 export function ArticlePurchaseQuick({
-  projectId, article, locale, canReadPrices, canWrite, showSummary, revision, onChanged, onDraftStateChange, onNavigateToDetails,
+  projectId, article, locale, canReadPrices, canWrite, showSummary, revision, onChanged, onDraftStateChange, onNavigateToDetails, units,
 }: {
   projectId: string; article: ArticleDetail; locale: Locale;
-  canReadPrices: boolean; canWrite: boolean; showSummary: boolean; revision: number; onChanged: () => void;
+  units?: readonly InventoryUnit[]; canReadPrices: boolean; canWrite: boolean; showSummary: boolean; revision: number; onChanged: () => void;
   onDraftStateChange?: ArticlePriceDraftControls["onPurchaseState"];
   onNavigateToDetails: () => void;
 }) {
@@ -54,14 +54,14 @@ export function ArticlePurchaseQuick({
   return (
     <div className="work-stack">
       {showSummary && <ArticlePricingSummary {...{ projectId, locale, context, revision }}
-        articleId={article.id} sales={false} calculation={false} canReadPurchase={canReadPrices} />}
-      <div className={styles.card}>
-        <h3>{canReadPrices ? L("Lieferantenpreise", "Supplier purchase prices") : L("Bezugsquellen", "Supplier sources")}</h3>
+        articleId={article.id} sales={false} calculation={false} canReadPurchase={canReadPrices}
+        unitName={context.unit && formatPriceUnit(context.unit, locale, units?.find(({ code }) => code === context.unit))} />}
+      <ArticlePurchaseSection locale={locale} canReadPrices={canReadPrices}>
         <ArticleSources articleId={article.id} projectId={projectId} locale={locale}
           baseUnitCode={article.baseUnitCode} articleUnits={article.units}
           compact quick canReadPrices={canReadPrices} canWrite={canWrite} allowManualEdit={false}
           onDraftStateChange={onDraftStateChange} onPricingChanged={onChanged} />
-      </div>
+      </ArticlePurchaseSection>
       {canReadPrices && (
         <Link href={`${articleHref(projectId, article.id)}?articleSection=pricing-purchase`} onNavigate={onNavigateToDetails}>
           {L("Bezugsquellen und Preisvergleich öffnen", "Open supplier sources and price comparison")}

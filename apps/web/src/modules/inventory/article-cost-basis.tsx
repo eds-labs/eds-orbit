@@ -11,6 +11,8 @@ import {
 } from "@/components/ui/primitives";
 import { api, ApiError, post } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
+import { formatPrice, priceInputText } from "@/platform/ui/price-format";
+import { formatPriceUnit } from "@/platform/ui/unit-label";
 import type { z } from "zod";
 import type {
   PurchaseCostBasis,
@@ -70,7 +72,7 @@ function basisAmount(
   locale: Locale,
 ): string {
   return value.status === "available"
-    ? `${value.net} ${basis.currency} / ${basis.unitCode}`
+    ? `${formatPrice(value.net, basis.currency, locale)} / ${formatPriceUnit(basis.unitCode, locale)}`
     : reasonLabels[value.reason][locale === "de" ? 0 : 1];
 }
 
@@ -108,19 +110,21 @@ function ReceiptCosts({
           <dl className={styles.costBreakdown}>
             <div>
               <dt>{de ? "Fracht" : "Freight"}</dt>
-              <dd>{landed.freightNet}</dd>
+              <dd>{formatPrice(landed.freightNet, basis.currency, locale)}</dd>
             </div>
             <div>
               <dt>{de ? "Mindermengenzuschlag" : "Minimum order surcharge"}</dt>
-              <dd>{landed.minimumNet}</dd>
+              <dd>{formatPrice(landed.minimumNet, basis.currency, locale)}</dd>
             </div>
             <div>
               <dt>{de ? "Direktversand" : "Dropshipping"}</dt>
-              <dd>{landed.dropshipNet}</dd>
+              <dd>{formatPrice(landed.dropshipNet, basis.currency, locale)}</dd>
             </div>
             <div>
               <dt>{de ? "Bezugskosten gesamt" : "Total allocated charges"}</dt>
-              <dd>{landed.additionalNet}</dd>
+              <dd>
+                {formatPrice(landed.additionalNet, basis.currency, locale)}
+              </dd>
             </div>
             <div>
               <dt>
@@ -129,7 +133,8 @@ function ReceiptCosts({
                   : "Cost including allocated charges per unit"}
               </dt>
               <dd>
-                {landed.net} {basis.currency} / {basis.unitCode}
+                {formatPrice(landed.net, basis.currency, locale)} /{" "}
+                {formatPriceUnit(basis.unitCode, locale)}
               </dd>
             </div>
           </dl>
@@ -160,7 +165,9 @@ function ManualCostDialog({
 }) {
   const de = locale === "de";
   const [net, setNet] = useState(
-    basis.manual.status === "available" ? basis.manual.net : "",
+    basis.manual.status === "available"
+      ? priceInputText(basis.manual.net, locale, true)
+      : "",
   );
   const [effectiveOn, setEffectiveOn] = useState(basis.asOf);
   const [reason, setReason] = useState("");
@@ -228,6 +235,7 @@ function ManualCostDialog({
 
   return (
     <Modal
+      closeLabel={de ? "Dialog schließen" : "Close dialog"}
       title={
         retire
           ? de
@@ -237,7 +245,7 @@ function ManualCostDialog({
             ? "Manuellen EK festlegen"
             : "Set manual cost"
       }
-      description={`${basis.currency} / ${basis.unitCode}`}
+      description={`${basis.currency} / ${formatPriceUnit(basis.unitCode, locale)}`}
       onClose={() => {
         if (!pending) onClose();
       }}
@@ -425,7 +433,7 @@ export function ArticleCostBasis({
       {basis && (
         <>
           <p>
-            {basis.currency} / {basis.unitCode} ·{" "}
+            {basis.currency} / {formatPriceUnit(basis.unitCode, locale)} ·{" "}
             <time dateTime={basis.asOf}>{basis.asOf}</time>
           </p>
           <div className={styles.costGrid}>
@@ -527,7 +535,7 @@ export function ArticleCostBasis({
                       ? de
                         ? "Beendet"
                         : "Retired"
-                      : `${row.net} ${row.currency} / ${row.unitCode}`}
+                      : `${formatPrice(row.net, row.currency, locale)} / ${formatPriceUnit(row.unitCode, locale)}`}
                     {` · Version ${row.version} · ${row.reason}`}
                   </li>
                 ))}

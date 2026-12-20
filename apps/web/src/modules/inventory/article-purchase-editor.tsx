@@ -15,10 +15,15 @@ import {
   Empty,
   Input,
   Loading,
-  Modal,
 } from "@/components/ui/primitives";
 import { ApiError, post } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
+import {
+  formatPrice,
+  formatPriceQuantity,
+  priceInputText,
+} from "@/platform/ui/price-format";
+import { formatPriceUnit } from "@/platform/ui/unit-label";
 import {
   createArticleSupplierSource,
   createSourcePrice,
@@ -135,6 +140,34 @@ function priceInput(draft: PriceFieldsDraft, locale: Locale) {
   };
 }
 
+function PurchasePriceAmount({
+  net,
+  currency,
+  unitCode,
+  locale,
+}: {
+  net: string;
+  currency: string;
+  unitCode: string;
+  locale: Locale;
+}) {
+  const amount = formatPrice(net, currency, locale);
+  const exact = formatPrice(net, currency, locale, true);
+  const unit = formatPriceUnit(unitCode, locale);
+  const L = label(locale);
+  return (
+    <>
+      {amount} / {unit}
+      {exact !== amount && (
+        <details>
+          <summary>{L("Genauer Preis", "Exact price")}</summary>
+          <span>{exact} / {unit}</span>
+        </details>
+      )}
+    </>
+  );
+}
+
 function PurchasePriceFields({
   draft,
   options,
@@ -151,6 +184,11 @@ function PurchasePriceFields({
   onChange: (draft: PriceFieldsDraft) => void;
 }) {
   const L = label(locale);
+  const [precise, setPrecise] = useState(false);
+  const [editingPrice, setEditingPrice] = useState(false);
+  const priceText = editingPrice
+    ? draft.net
+    : priceInputText(draft.net.replace(",", "."), locale, precise) || draft.net;
   const conditionError = serializePriceConditions(
     draft.conditions,
     locale,
@@ -158,18 +196,25 @@ function PurchasePriceFields({
   return (
     <fieldset className="work-stack" disabled={disabled}>
       <legend>{L("Einkaufspreis", "Purchase price")}</legend>
+      <div className="work-actions">
+        <Button type="button" variant="outline" size="sm" aria-pressed={precise} onClick={() => setPrecise(!precise)}>
+          {L("Mehr Nachkommastellen", "More decimal places")}
+        </Button>
+      </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="grid gap-1">
           <span className="field-label">{L("Nettopreis", "Net price")}</span>
           <Input
             required
-            value={draft.net}
+            value={priceText}
+            onBlur={() => setEditingPrice(false)}
             inputMode="decimal"
             maxLength={19}
             pattern={priceDecimalPattern}
-            onChange={(event) =>
-              onChange({ ...draft, net: event.target.value })
-            }
+            onChange={(event) => {
+              setEditingPrice(true);
+              onChange({ ...draft, net: event.target.value });
+            }}
           />
         </label>
         <label className="grid gap-1">
@@ -206,7 +251,9 @@ function PurchasePriceFields({
           >
             <option value="">{L("Einheit auswählen", "Select unit")}</option>
             {options.units.map(({ unitCode }) => (
-              <option key={unitCode}>{unitCode}</option>
+              <option key={unitCode} value={unitCode}>
+                {formatPriceUnit(unitCode, locale)}
+              </option>
             ))}
           </select>
         </label>
@@ -314,7 +361,7 @@ function purchaseDefaults(
   };
 }
 
-export function ArticleSupplierSourceDialog({
+export function ArticleSupplierSourceForm({
   base,
   articleId,
   supplier,
@@ -323,6 +370,7 @@ export function ArticleSupplierSourceDialog({
   canPublishPrice,
   preferredSourceId,
   onClose,
+  onBack,
   onCreated,
   onExistingSource,
   onDraftStateChange,
@@ -335,11 +383,14 @@ export function ArticleSupplierSourceDialog({
   canPublishPrice: boolean;
   preferredSourceId: string | null;
   onClose: () => void;
+  onBack?: () => void;
   onCreated: (record: SupplierSource) => void;
   onExistingSource: () => void;
   onDraftStateChange: (state: PurchaseDraftState) => void;
 }) {
   const L = label(locale);
+  const skuInput = useRef<HTMLInputElement>(null);
+  useEffect(() => skuInput.current?.focus(), []);
   const [supplierSku, setSku] = useState("");
   const [preferred, setPreferred] = useState(false);
   const [withPrice, setWithPrice] = useState(canPublishPrice);
@@ -429,111 +480,113 @@ export function ArticleSupplierSourceDialog({
   }
 
   return (
-    <Modal
-      title={L("Bezugsquelle hinzufügen", "Add supplier source")}
-      description={supplier.name}
-      onClose={() => !posting.current && onClose()}
-    >
-      <form className="work-stack" onSubmit={submit}>
-        <label className="grid gap-1">
-          <span className="field-label">
-            {L("Lieferantenartikelnummer", "Supplier item number")}
-          </span>
-          <Input
-            value={supplierSku}
-            required
-            maxLength={160}
-            disabled={pending || !canWrite}
-            onChange={(event) => setSku(event.target.value)}
-          />
-        </label>
+    <form className="work-stack" onSubmit={submit}>
+      <label className="grid gap-1">
+        <span className="field-label">
+          {L("Lieferantenartikelnummer", "Supplier item number")}
+        </span>
+        <Input
+          ref={skuInput}
+          value={supplierSku}
+          required
+          maxLength={160}
+          disabled={pending || !canWrite}
+          onChange={(event) => setSku(event.target.value)}
+        />
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          checked={preferred}
+          disabled={pending || !canWrite}
+          onChange={(event) => setPreferred(event.target.checked)}
+        />{" "}
+        {L("Als bevorzugte Bezugsquelle festlegen", "Set as preferred source")}
+      </label>
+      {preferred && preferredSourceId && (
+        <p>
+          {L(
+            "Die bisher bevorzugte Bezugsquelle wird ersetzt.",
+            "The current preferred source will be replaced.",
+          )}
+        </p>
+      )}
+      {canPublishPrice && (
         <label>
           <input
             type="checkbox"
-            checked={preferred}
-            disabled={pending || !canWrite}
-            onChange={(event) => setPreferred(event.target.checked)}
+            checked={withPrice}
+            disabled={pending}
+            onChange={(event) => setWithPrice(event.target.checked)}
           />{" "}
-          {L(
-            "Als bevorzugte Bezugsquelle festlegen",
-            "Set as preferred source",
-          )}
+          {L("Einkaufspreis erfassen", "Enter purchase price")}
         </label>
-        {preferred && preferredSourceId && (
-          <p>
-            {L(
-              "Die bisher bevorzugte Bezugsquelle wird ersetzt.",
-              "The current preferred source will be replaced.",
-            )}
-          </p>
-        )}
-        {canPublishPrice && (
-          <label>
-            <input
-              type="checkbox"
-              checked={withPrice}
-              disabled={pending}
-              onChange={(event) => setWithPrice(event.target.checked)}
-            />{" "}
-            {L("Einkaufspreis erfassen", "Enter purchase price")}
-          </label>
-        )}
-        {savePrice && options.loading && (
-          <Loading
-            label={L(
-              "Einkaufseinheiten werden geladen …",
-              "Loading purchasing units…",
-            )}
-          />
-        )}
-        {savePrice && options.error && (
-          <InventoryRequestError
-            error={options.error}
-            locale={locale}
-            retry={options.refresh}
-          />
-        )}
-        {savePrice && options.fresh && draft && (
-          <PurchasePriceFields
-            draft={draft}
-            options={options.fresh}
-            disabled={pending || !canWrite}
-            locale={locale}
-            onChange={setPriceDraft}
-          />
-        )}
-        {Boolean(error) && (
-          <Alert kind="error">{articlePurchaseError(error, locale)}</Alert>
-        )}
-        <div className="work-actions">
-          <Button
-            type="submit"
-            disabled={
-              pending ||
-              !canWrite ||
-              conflict ||
-              !supplierSku.trim() ||
-              (savePrice && (!options.fresh || !validPrice))
-            }
-          >
-            {savePrice
-              ? L(
-                  "Zuordnung und EK speichern",
-                  "Save assignment and purchase price",
-                )
-              : L("Bezugsquelle hinzufügen", "Add supplier source")}
-          </Button>
+      )}
+      {savePrice && options.loading && (
+        <Loading
+          label={L(
+            "Einkaufseinheiten werden geladen …",
+            "Loading purchasing units…",
+          )}
+        />
+      )}
+      {savePrice && options.error && (
+        <InventoryRequestError
+          error={options.error}
+          locale={locale}
+          retry={options.refresh}
+        />
+      )}
+      {savePrice && options.fresh && draft && (
+        <PurchasePriceFields
+          draft={draft}
+          options={options.fresh}
+          disabled={pending || !canWrite}
+          locale={locale}
+          onChange={setPriceDraft}
+        />
+      )}
+      {Boolean(error) && (
+        <Alert kind="error">{articlePurchaseError(error, locale)}</Alert>
+      )}
+      <div className="work-actions">
+        <Button
+          type="submit"
+          disabled={
+            pending ||
+            !canWrite ||
+            conflict ||
+            !supplierSku.trim() ||
+            (savePrice && (!options.fresh || !validPrice))
+          }
+        >
+          {savePrice
+            ? L(
+                "Zuordnung und EK speichern",
+                "Save assignment and purchase price",
+              )
+            : L("Bezugsquelle hinzufügen", "Add supplier source")}
+        </Button>
+        {onBack && !dirty && (
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             disabled={pending}
-            onClick={onClose}
+            onClick={onBack}
           >
-            {L("Abbrechen", "Cancel")}
+            {L("Lieferant wechseln", "Change supplier")}
           </Button>
-        </div>
-      </form>
-    </Modal>
+        )}
+        <Button
+          type="button"
+          variant="outline"
+          disabled={pending}
+          onClick={onClose}
+        >
+          {L("Abbrechen", "Cancel")}
+        </Button>
+      </div>
+    </form>
   );
 }
 
@@ -618,11 +671,11 @@ export function ArticleSupplierPrices({
       version: prices.fresh.sourceVersion,
       previous,
       ...(previous && {
-        net: displayNet(previous.net, locale),
+        net: priceInputText(previous.net, locale, true),
         currency: previous.currency,
         unitCode: previous.unitCode,
         validUntil: previous.validUntil ?? "",
-        conditions: priceConditionsDraft(previous.conditions),
+        conditions: priceConditionsDraft(previous.conditions, locale),
       }),
     });
     setError(null);
@@ -739,12 +792,15 @@ export function ArticleSupplierPrices({
             {current.items.map((item) => (
               <li key={item.id}>
                 {L("EK netto", "Net purchase price")} ·{" "}
-                {displayNet(item.net, locale)} {item.currency} / {item.unitCode}
+                <PurchasePriceAmount {...item} locale={locale} />
                 {item.conditions?.minOrderQuantity && (
                   <>
                     {" "}
                     · {L("Mindestbestellmenge", "Minimum order quantity")}{" "}
-                    {item.conditions.minOrderQuantity}
+                    {formatPriceQuantity(
+                      item.conditions.minOrderQuantity,
+                      locale,
+                    )}
                   </>
                 )}
                 {item.priceList && <> · {item.priceList.name}</>}
@@ -755,7 +811,7 @@ export function ArticleSupplierPrices({
                     variant="ghost"
                     disabled={!allowOpen}
                     onClick={() => onEdit(item.id)}
-                    aria-label={`${L("EK netto bearbeiten", "Edit net purchase price")} · ${supplierName} · ${item.currency} / ${item.unitCode}`}
+                    aria-label={`${L("EK netto bearbeiten", "Edit net purchase price")} · ${supplierName} · ${item.currency} / ${formatPriceUnit(item.unitCode, locale)}`}
                   >
                     {L("Bearbeiten", "Edit")}
                   </Button>
@@ -785,7 +841,7 @@ export function ArticleSupplierPrices({
   return (
     <section
       className="work-stack"
-      aria-label={L("Einkaufspreise", "Purchase prices")}
+      aria-label={L("Einkaufspreis bearbeiten", "Purchase price editor")}
     >
       <div className="work-actions">
         <strong>
@@ -901,10 +957,9 @@ export function ArticleSupplierPrices({
             )}
             {current.items.map((price) => (
               <div className="work-actions" key={price.id}>
-                <strong>
-                  {displayNet(price.net, locale)} {price.currency} /{" "}
-                  {price.unitCode}
-                </strong>
+                <div>
+                  <PurchasePriceAmount {...price} locale={locale} />
+                </div>
                 {price.priceList && (
                   <span>
                     {price.priceList.name} · {L("Revision", "Revision")}{" "}
@@ -974,8 +1029,4 @@ export function ArticleSupplierPrices({
       </details>
     </section>
   );
-}
-
-function displayNet(net: string, locale: Locale) {
-  return locale === "de" ? net.replace(".", ",") : net;
 }

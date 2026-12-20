@@ -315,6 +315,48 @@ describe.skipIf(
       ] },
     });
     expect(await success(read("editor"))).toMatchObject({ groups: { total: 0, items: [] }, discountGroups: [] });
+
+    const derived = { ...listInput("CHF", false), validFrom: list.validFrom };
+    await success(call("POST", `${path}/lists/publish`, derived, "owner", separateProject));
+    const discount = await success<{ draftId: string; version: number }>(call("POST", `${path}/drafts`, {
+      draftId: randomUUID(), requestId: randomUUID(), expectedVersion: null, archived: false,
+      reason: "Synthetic group list discount",
+      value: {
+        kind: "derivation", listId: derived.listId, referenceListId: list.listId,
+        validFrom: list.validFrom, validUntil: null, adjustment: { type: "percent", basisPoints: -3000 },
+      },
+    }, "owner", separateProject));
+    const publication = {
+      expectedVersion: null, reason: "Publish synthetic group list discount",
+      entries: [{ draftId: discount.draftId, expectedDraftVersion: discount.version, active: true }],
+    };
+    const { fingerprint } = await success<{ fingerprint: string }>(
+      call("POST", `${path}/publications/preview`, publication, "owner", separateProject),
+    );
+    await success(call("POST", `${path}/publications`, {
+      ...publication, fingerprint, requestId: randomUUID(),
+    }, "owner", separateProject));
+    await success(call("POST", `${path}/conditions/publish`, {
+      ...standard, scope: "group", ruleId: randomUUID(), requestId: randomUUID(),
+      groupId: fallbackGroupId, listId: derived.listId, articleId: null, unitCode: null,
+      value: { kind: "assignment", exclusive: true },
+    }, "owner", separateProject));
+    expect(await success(read())).toMatchObject({
+      standard: { unitNet: "100.00", unitGross: "119.00" },
+      groups: { items: [
+        { id: fallbackGroupId, source: "calculated", quote: { unitNet: "70.00", unitGross: "83.30" } },
+        { id: groupId, source: "individual", quote: { unitNet: "80.00", unitGross: "95.20" } },
+      ] },
+    });
+    const buyer = await success<{ partnerId: string }>(call("POST", "/sales/customers", {
+      partnerName: "Synthetic group-list pricing buyer", groupId: fallbackGroupId,
+    }, "owner", separateProject));
+    expect(await success(call("POST", `${path}/quote`, {
+      articleId: id, partnerId: buyer.partnerId, on: list.validFrom, currency: "CHF", quantity: "1",
+      manualTaxBasisPoints: 1900,
+    }, "owner", separateProject))).toMatchObject({
+      status: "resolved", unitNet: "70.00", unitGross: "83.30",
+    });
     await success(call("POST", `${path}/lists/publish`, {
       ...listInput("CHF"), listId: list.listId, validFrom: list.validFrom,
       code: list.code, name: list.name, expectedVersion: list.version, archived: true,
@@ -335,6 +377,47 @@ describe.skipIf(
     expect(await success(call("GET", `${articlePath}/overview?currency=USD`, undefined, "owner", separateProject)))
       .toMatchObject({ standardListStatus: "scheduled" });
     await failure(setup({ ...confirmed, currency: "USD" }), 409, "SALES_STANDARD_PRICE_LIST_SCHEDULED");
+  });
+
+  it("pages only additional article price lists while retaining the native standard", async () => {
+    const { id } = await article(separateProject);
+    const standard = { ...listInput("GBP"), code: "PR078-00" };
+    const additional = Array.from({ length: 21 }, (_, index) => ({
+      ...listInput("GBP", false),
+      code: `PR078-${String(index + 1).padStart(2, "0")}`,
+    }));
+    for (const list of [standard, ...additional]) {
+      await success(call("POST", `${path}/lists/publish`, list, "owner", separateProject));
+    }
+    await success(call("POST", `${path}/rules/publish`, ruleInput(id, standard, "100"), "owner", separateProject));
+    await success(call("POST", `${path}/rules/publish`, ruleInput(id, additional[0]!, "80"), "owner", separateProject));
+
+    type OverviewLists = {
+      lists: { items: { list: SalesPriceListRevision }[]; page: number; total: number };
+    };
+    const read = (page: number) => success<OverviewLists>(
+      call("GET", `${path}/articles/${id}/overview?currency=GBP&page=${page}`, undefined, "owner", separateProject),
+    );
+    const first = await read(1);
+    expect(first).toMatchObject({
+      standardList: { listId: standard.listId, name: standard.name, standard: true },
+      standard: { status: "resolved", unitNet: "100.00" },
+      lists: { page: 1, total: 21, items: expect.arrayContaining([{
+        list: expect.objectContaining({ listId: additional[0]!.listId, name: standard.name, standard: false }),
+        quote: expect.objectContaining({ status: "resolved", unitNet: "80.00" }),
+        source: "individual",
+      }]) },
+    });
+    expect(first.lists.items.map(({ list }) => list.listId)).toEqual(additional.slice(0, 20).map(({ listId }) => listId));
+    const second = await read(2);
+    expect(second.lists).toMatchObject({ page: 2, total: 21 });
+    expect(second.lists.items.map(({ list }) => list.listId)).toEqual([additional[20]!.listId]);
+
+    const central = await success<{ items: SalesPriceListRevision[]; total: number }>(
+      call("GET", `${path}/lists?currency=GBP&pageSize=50`, undefined, "owner", separateProject),
+    );
+    expect(central.total).toBe(22);
+    expect(central.items.find(({ listId }) => listId === standard.listId)?.standard).toBe(true);
   });
 
   it("filters authorized Sales subjects and statuses before paging", async () => {

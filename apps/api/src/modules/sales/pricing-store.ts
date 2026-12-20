@@ -254,6 +254,7 @@ export async function listPriceLists(
   tx: DbTx,
   s: Scope,
   query: z.output<typeof salesPriceListQuery>,
+  { excludeStandard = false }: { excludeStandard?: boolean } = {},
 ) {
   const { page, pageSize, offset } = pagination(query);
   const { on, q } = query;
@@ -261,6 +262,7 @@ export async function listPriceLists(
     ${effectiveLists(on)} WHERE ${listScope(s)}
     ${byString(query.listId, Prisma.sql`h.id`, true)}
     ${byString(query.currency, Prisma.sql`h.currency`)}
+    ${excludeStandard ? Prisma.sql`AND NOT h.standard` : Prisma.empty}
     ${on ? valid(on) : Prisma.empty}
     ${q ? Prisma.sql`AND (strpos(lower(h.code), lower(${q})) > 0 OR strpos(lower(r.name), lower(${q})) > 0)` : Prisma.empty}
   `;

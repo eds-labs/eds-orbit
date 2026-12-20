@@ -1,3 +1,11 @@
+## ERP PR07.8 article pricing acceptance (local)
+
+The daily article workspace separates the standard list from additional lists,
+unifies supplier selection and first purchase terms in the same dialog, and
+formats sale and purchase prices for the interface language. The exact
+synthetic article acceptance covers net and gross, supplier costs, margin and
+native offer, order and purchase document handoff. See the [PR07.8 report](erp/Orbit_ERP_Preismanagement/PR/PR07_8_ACCEPTANCE.md).
+
 ## ERP PR07.7 article pricing UX (local)
 
 The article price overview and Quick Edit share the fixed-price editor, first

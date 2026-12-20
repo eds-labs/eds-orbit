@@ -5,6 +5,8 @@ import { Alert, Button, Input, Loading, Modal } from "@/components/ui/primitives
 import { PricingField as Field, pricingControl } from "@/components/erp/sales-pricing-editors";
 import { ApiError, api, post } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
+import { formatPrice, formatPricePercent, formatPriceQuantity } from "@/platform/ui/price-format";
+import { formatPriceUnit } from "@/platform/ui/unit-label";
 import {
   articleCalculationCostBasis,
   articleCalculationInput,
@@ -70,13 +72,13 @@ function CostReason({ reason, L }: { reason: string; L: PricingLocale }) {
   return L("Kalkulationsgrundlage nicht verfügbar", "Calculation inputs are unavailable");
 }
 
-function CalculationFacts({ result, L }: {
-  result: CalculationResult; L: PricingLocale;
+function CalculationFacts({ result, locale, L }: {
+  result: CalculationResult; locale: Locale; L: PricingLocale;
 }) {
   const { currency } = result.context;
   const unavailable = L("Nicht verfügbar", "Unavailable");
-  const amount = (value: string | null) => value === null ? unavailable : `${value} ${currency}`;
-  const ratio = (value: string | null) => value === null ? unavailable : `${value} %`;
+  const amount = (value: string | null) => value === null ? unavailable : formatPrice(value, currency, locale);
+  const ratio = (value: string | null) => value === null ? unavailable : formatPricePercent(value, locale);
   const facts = [
     [L("VK netto", "Sales net"), amount(result.sale.net)],
     [L("VK brutto", "Sales gross"), amount(result.sale.gross)],
@@ -91,7 +93,7 @@ function CalculationFacts({ result, L }: {
       {result.metrics.priceSource === "proposal" && <p>{L("Ertragswerte beziehen sich auf den Preisvorschlag.", "Profit figures use the proposed price.")}</p>}
       <dl className={styles.facts}>
         {facts.map(([label, value]) => <div key={String(label)}><dt>{label}</dt><dd>{value}</dd></div>)}
-        {result.sale.referenceNet && <div><dt>{L("Netto je Basiseinheit", "Net per base unit")}</dt><dd>{amount(result.sale.referenceNet.net)} / {result.sale.referenceNet.unit}</dd></div>}
+        {result.sale.referenceNet && <div><dt>{L("Netto je Basiseinheit", "Net per base unit")}</dt><dd>{amount(result.sale.referenceNet.net)} / {formatPriceUnit(result.sale.referenceNet.unit, locale)}</dd></div>}
       </dl>
       {result.sale.gross === null && <small>{L("Brutto erfordert eine gültige Steuerbasis.", "Gross pricing requires a valid tax basis.")}</small>}
       {result.cost.status === "available" && <CostProvenance cost={result.cost} L={L} />}
@@ -103,7 +105,7 @@ function CalculationFacts({ result, L }: {
             {result.set.components.map((row) => (
               <li key={row.articleId} className={styles.card}>
                 <strong>{row.sku} · {row.name}</strong>
-                <span>{row.quantityPerSet} {row.baseUnitCode} · {row.cost.status === "available" ? amount(row.lineCostNet) : <CostReason reason={row.cost.reason} L={L} />}</span>
+                <span>{formatPriceQuantity(String(row.quantityPerSet), locale)} {formatPriceUnit(row.baseUnitCode, locale)} · {row.cost.status === "available" ? amount(row.lineCostNet) : <CostReason reason={row.cost.reason} L={L} />}</span>
                 {row.cost.status === "available" && <CostProvenance cost={row.cost} L={L} />}
               </li>
             ))}
@@ -155,7 +157,7 @@ function ArticleMarginPolicy({ path, currency, policy, L, onClose, onChanged }: 
     } finally { setPending(false); }
   }
   return (
-    <Modal title={L("Mindestmarge konfigurieren", "Configure minimum margin")} onClose={() => { if (!pending) onClose(); }}>
+    <Modal title={L("Mindestmarge konfigurieren", "Configure minimum margin")} closeLabel={L("Dialog schließen", "Close dialog")} onClose={() => { if (!pending) onClose(); }}>
       <form className="work-stack" onSubmit={(event) => void save(event)}>
         <p>{currency}{policy ? ` · ${L("Version", "Revision")} ${policy.version}` : ""}</p>
         <Field name={L("Regelverhalten", "Policy behavior")}>
@@ -284,10 +286,10 @@ export function ArticleCalculation({
       </form>
       {policy.error && <InventoryRequestError error={policy.error} locale={locale} retry={policy.refresh} />}
       {policy.fresh?.policy && (
-        <p>{L("Mindestmarge", "Minimum margin")} {policy.fresh.policy.minimumMarginBasisPoints / 100} % · {costBasisLabel(policy.fresh.policy.costBasis, L)}</p>
+        <p>{L("Mindestmarge", "Minimum margin")} {formatPricePercent(String(policy.fresh.policy.minimumMarginBasisPoints / 100), locale)} · {costBasisLabel(policy.fresh.policy.costBasis, L)}</p>
       )}
       {result && !fresh && <Alert kind="warning">{L("Eingaben geändert. Prüfe die Kalkulation erneut.", "Inputs changed. Review the calculation again.")}</Alert>}
-      {fresh && <CalculationFacts result={fresh.value} L={L} />}
+      {fresh && <CalculationFacts result={fresh.value} locale={locale} L={L} />}
       {outcome && outcome !== "pass" && outcome !== "off" && (
         <Alert kind={policyBlocked ? "error" : "warning"}>
           {outcome === "unavailable" ? L("Die Mindestmarge kann ohne verlässliche Kostenbasis nicht geprüft werden.", "The minimum margin requires a reliable cost basis.")
@@ -300,9 +302,9 @@ export function ArticleCalculation({
           {proposal.status === "unavailable" ? <CostReason reason={proposal.reason} L={L} /> : (
             <>
               <dl className={styles.facts}>
-                <div><dt>{L("Vor Rundung", "Before rounding")}</dt><dd>{proposal.unroundedNet} {context.currency}</dd></div>
-                <div><dt>{L("Vorgeschlagener VK netto", "Proposed sales net")}</dt><dd>{proposal.net} {context.currency}</dd></div>
-                <div><dt>{L("Rundungsdifferenz", "Rounding difference")}</dt><dd>{proposal.roundingDeltaNet} {context.currency}</dd></div>
+                <div><dt>{L("Vor Rundung", "Before rounding")}</dt><dd>{formatPrice(proposal.unroundedNet, context.currency, locale, true)}</dd></div>
+                <div><dt>{L("Vorgeschlagener VK netto", "Proposed sales net")}</dt><dd>{formatPrice(proposal.net, context.currency, locale, false)}</dd></div>
+                <div><dt>{L("Rundungsdifferenz", "Rounding difference")}</dt><dd>{formatPrice(proposal.roundingDeltaNet, context.currency, locale, true)}</dd></div>
               </dl>
               {proposal.reason && <Alert kind="warning">{priceUnavailableLabel({ status: "unresolved", reason: proposal.reason }, L)}</Alert>}
               {canPublish && proposal.status === "ready" && !policyBlocked && (

@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Alert, Loading } from "@/components/ui/primitives";
 import type { Locale } from "@/lib/i18n";
+import { formatPrice, formatPricePercent } from "@/platform/ui/price-format";
+import { formatPriceUnit } from "@/platform/ui/unit-label";
 import type { PurchaseCostBasis } from "../../../../../packages/schemas/src/purchasing-cost-basis";
 import type { ArticleCalculationView } from "../../../../../packages/schemas/src/sales-article-calculation";
 import type { SalesPriceListRevision } from "../../../../../packages/schemas/src/sales-pricing";
@@ -31,9 +33,20 @@ export type DailyArticlePricing = {
   discountGroups: { id: string; name: string }[];
 };
 
-export function ArticlePricingSummary({ projectId, articleId, locale, context, sales, calculation, quote, canReadPurchase, revision }: {
+export function ArticlePurchaseSection({ locale, canReadPrices, children }: {
+  locale: Locale; canReadPrices: boolean; children: ReactNode;
+}) {
+  const title = canReadPrices ? (locale === "de" ? "Einkaufspreise" : "Purchase prices")
+    : (locale === "de" ? "Bezugsquellen" : "Supplier sources");
+  return <section className={styles.card} aria-label={title}><h3>{title}</h3>{children}</section>;
+}
+
+export function ArticlePricingSummary({
+  projectId, articleId, locale, context, sales, calculation, quote, canReadPurchase, revision, unitName, updatingTax,
+}: {
   projectId: string; articleId: string; locale: Locale; context: PricingContext;
   sales: boolean; calculation: boolean; quote?: PricingQuote; canReadPurchase: boolean; revision: number;
+  unitName?: string; updatingTax?: boolean;
 }) {
   const L: PricingLocale = (de, en) => locale === "de" ? de : en;
   const [retry, setRetry] = useState(0);
@@ -51,7 +64,12 @@ export function ArticlePricingSummary({ projectId, articleId, locale, context, s
   const provenance = preferred?.provenance ?? cost.fresh?.preferred?.provenance;
   const supplierName = provenance && "supplierName" in provenance ? provenance.supplierName : null;
   const resolved = quote?.status === "resolved" ? quote : null;
-  const amount = (value: string | null | undefined) => value == null ? "–" : `${value} ${currency}`;
+  const amount = (value: string | null | undefined, suffix?: string) => {
+    if (value == null) return "–";
+    const text = formatPrice(value, currency, locale);
+    const exact = formatPrice(value, currency, locale, true);
+    return <span title={exact !== text ? exact : undefined}>{text}{suffix ? ` ${suffix}` : ""}</span>;
+  };
   if (!sales && !canReadPurchase) return null;
   return (
     <section className={styles.card} aria-label={L("Preiszusammenfassung", "Price summary")}>
@@ -61,7 +79,7 @@ export function ArticlePricingSummary({ projectId, articleId, locale, context, s
       <dl className={`${styles.facts} ${styles.summaryFacts}`} aria-live="polite">
         {sales && <>
           <div><dt>{L("Standard-VK netto", "Standard sales net")}</dt><dd>{amount(resolved?.unitNet)}</dd></div>
-          <div><dt>{L("Standard-VK brutto", "Standard sales gross")}</dt><dd>{amount(resolved?.unitGross)}{resolved?.unitGross != null && ` ${L("brutto", "gross")}`}</dd></div>
+          <div><dt>{L("Standard-VK brutto", "Standard sales gross")}</dt><dd aria-busy={updatingTax}>{amount(resolved?.unitGross, L("brutto", "gross"))}</dd></div>
         </>}
         {(canReadPurchase || calculation) && <>
           <div><dt>{L("Bevorzugter Einkaufspreis", "Preferred purchase price")}</dt><dd>{amount(preferred?.net)}</dd></div>
@@ -69,12 +87,14 @@ export function ArticlePricingSummary({ projectId, articleId, locale, context, s
         </>}
         {calculation && <>
           <div><dt>{L("Rohertrag", "Gross profit")}</dt><dd>{amount(totals.result?.metrics.grossProfitNet)}</dd></div>
-          <div><dt>{L("Marge", "Margin")}</dt><dd>{totals.result?.metrics.marginPercent == null ? "–" : `${totals.result.metrics.marginPercent} %`}</dd></div>
+          <div><dt>{L("Marge", "Margin")}</dt><dd>{totals.result?.metrics.marginPercent == null ? "–" : formatPricePercent(totals.result.metrics.marginPercent, locale)}</dd></div>
         </>}
       </dl>
       {quote && quote.status !== "resolved" && <p>{priceUnavailableLabel(quote, L)}</p>}
-      {resolved?.unitGross === null && <small>{L("Brutto ohne Steuerkontext nicht verfügbar", "Gross unavailable without tax context")}</small>}
-      {preferred && unit && <small>{currency} / {unit}</small>}
+      {updatingTax
+        ? <small role="status">{L("Bruttopreise werden aktualisiert …", "Updating gross prices…")}</small>
+        : resolved?.unitGross === null && <small>{L("Brutto ohne Steuerkontext nicht verfügbar", "Gross unavailable without tax context")}</small>}
+      {preferred && unit && <small>{currency} / {unitName || formatPriceUnit(unit, locale)}</small>}
       {calculation && totals.result?.cost.status === "unavailable" && <Alert kind="info">{L("Rohertrag und Marge benötigen einen gültigen Einkaufspreis und Verkaufspreis.", "Gross profit and margin need a valid purchase and sales price.")}</Alert>}
     </section>
   );

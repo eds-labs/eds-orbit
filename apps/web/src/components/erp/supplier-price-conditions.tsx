@@ -4,6 +4,12 @@ import { useRef } from "react";
 import { Button, Input } from "@/components/ui/primitives";
 import type { Locale } from "@/lib/i18n";
 import {
+  formatPrice,
+  formatPriceQuantity,
+  priceInputText,
+} from "@/platform/ui/price-format";
+import { formatPriceUnit } from "@/platform/ui/unit-label";
+import {
   sourcePriceConditions,
   type SourcePrice,
 } from "../../../../../packages/schemas/src/purchasing";
@@ -58,29 +64,34 @@ export function appliedSupplierDiscount(price: SourcePrice, locale: Locale) {
     price;
   if (!appliedDiscountBasisPoints || !appliedDiscountMinimum) return null;
   const percentage = formatSupplierDiscount(appliedDiscountBasisPoints, locale);
+  const minimum = formatPriceQuantity(appliedDiscountMinimum, locale);
+  const unit = formatPriceUnit(unitCode, locale);
   return label(locale)(
-    `Rabatt ${percentage} ab ${appliedDiscountMinimum} ${unitCode}`,
-    `Discount ${percentage} from ${appliedDiscountMinimum} ${unitCode}`,
+    `Rabatt ${percentage} ab ${minimum} ${unit}`,
+    `Discount ${percentage} from ${minimum} ${unit}`,
   );
 }
 
 export function priceConditionsDraft(
   conditions: SourcePrice["conditions"],
+  locale: Locale = "en",
 ): PriceConditionsDraft {
   if (!conditions) return emptyPriceConditions;
+  const separator = locale === "de" ? "," : ".";
+  const inputQuantity = (value = "") => value.replace(".", separator);
   return {
-    minOrderQuantity: conditions.minOrderQuantity ?? "",
-    orderMultiple: conditions.orderMultiple ?? "",
+    minOrderQuantity: inputQuantity(conditions.minOrderQuantity),
+    orderMultiple: inputQuantity(conditions.orderMultiple),
     tiers: (conditions.tiers ?? []).map(({ minQuantity, net }, key) => ({
       key,
-      minQuantity,
-      amount: net,
+      minQuantity: inputQuantity(minQuantity),
+      amount: priceInputText(net, locale, true),
     })),
     discountTiers: (conditions.discountTiers ?? []).map(
       ({ minQuantity, basisPoints }, key) => ({
         key,
-        minQuantity,
-        amount: percentageDigits(basisPoints, "."),
+        minQuantity: inputQuantity(minQuantity),
+        amount: percentageDigits(basisPoints, separator),
       }),
     ),
   };
@@ -369,6 +380,7 @@ export function SupplierPriceConditions({
     tiers = [],
     discountTiers = [],
   } = price.conditions ?? {};
+  const unit = formatPriceUnit(price.unitCode, locale);
   return (
     <div className={styles.stack}>
       {(minOrderQuantity || orderMultiple) && (
@@ -379,7 +391,7 @@ export function SupplierPriceConditions({
                 {L("Mindestbestellmenge", "Minimum order quantity")}
               </dt>
               <dd>
-                {minOrderQuantity} {price.unitCode}
+                {formatPriceQuantity(minOrderQuantity, locale)} {unit}
               </dd>
             </div>
           )}
@@ -389,7 +401,7 @@ export function SupplierPriceConditions({
                 {L("Bestellvielfaches", "Order multiple")}
               </dt>
               <dd>
-                {orderMultiple} {price.unitCode}
+                {formatPriceQuantity(orderMultiple, locale)} {unit}
               </dd>
             </div>
           )}
@@ -403,10 +415,11 @@ export function SupplierPriceConditions({
           {tiers.map(({ minQuantity, net }) => (
             <li className={styles.sourceRow} key={minQuantity}>
               <span>
-                {L("Ab", "From")} {minQuantity} {price.unitCode}
+                {L("Ab", "From")} {formatPriceQuantity(minQuantity, locale)}{" "}
+                {unit}
               </span>
               <span>
-                {net} {price.currency} / {price.unitCode}
+                {formatPrice(net, price.currency, locale, true)} / {unit}
               </span>
             </li>
           ))}
@@ -420,7 +433,8 @@ export function SupplierPriceConditions({
           {discountTiers.map(({ minQuantity, basisPoints }) => (
             <li className={styles.sourceRow} key={minQuantity}>
               <span>
-                {L("Rabatt ab", "Discount from")} {minQuantity} {price.unitCode}
+                {L("Rabatt ab", "Discount from")}{" "}
+                {formatPriceQuantity(minQuantity, locale)} {unit}
               </span>
               <span>{formatSupplierDiscount(basisPoints, locale)}</span>
             </li>
