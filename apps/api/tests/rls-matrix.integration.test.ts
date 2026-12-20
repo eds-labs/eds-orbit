@@ -94,6 +94,9 @@ const PROJECT_TABLES = [
   "ImageProvenance",
   "BusinessPartnerAddress",
   "BusinessPartnerContact",
+  "ErpTransferRun",
+  "ErpTransferTemplate",
+  "ErpTransferIdentity",
   "InventoryArticle",
   "InventoryWarehouse",
   "InventoryStockLocation",
@@ -432,6 +435,9 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     ProjectCompanyData: [true, true, true, false],
     BusinessPartnerAddress: [true, true, false, true],
     BusinessPartnerContact: [true, true, false, true],
+    ErpTransferRun: [true, true, false, false],
+    ErpTransferTemplate: [true, true, false, false],
+    ErpTransferIdentity: [true, true, false, false],
     InventoryArticle: [true, true, true, false],
     InventoryWarehouse: [true, true, true, false],
     InventoryStockLocation: [true, true, true, false],
@@ -1104,6 +1110,33 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         workspaceId: s.workspaceId,
         projectId: s.projectId,
       };
+      const transferScope = { ...projectScope, dataset: "articles" };
+      await tx.erpTransferRun.create({
+        data: {
+          ...transferScope,
+          actorId: s.userId,
+          fileHash: "synthetic",
+          fingerprint: "synthetic",
+          options: {},
+          expiresAt: new Date("2099-01-01T00:00:00Z"),
+        },
+      });
+      await tx.erpTransferTemplate.create({
+        data: {
+          ...transferScope,
+          actorId: s.userId,
+          name: "Synthetic transfer",
+          options: {},
+        },
+      });
+      await tx.erpTransferIdentity.create({
+        data: {
+          ...transferScope,
+          sourceSystem: "synthetic",
+          sourceId: "article",
+          recordId: randomUUID(),
+        },
+      });
       const itemGroup = await tx.inventoryItemGroup.create({
         data: { ...projectScope, id: randomUUID(), name: "Synthetic group" },
       });
