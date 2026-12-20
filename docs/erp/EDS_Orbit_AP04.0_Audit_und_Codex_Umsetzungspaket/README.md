@@ -1,0 +1,23 @@
+# EDS Orbit ERP · AP04.0
+**18.12.2026** · Audit- und Codex-Planungspaket · main 3f4c5766a345a72d4f4e4920346fcf3c8c270694.
+
+120 Kataloganforderungen (BST 26, LOG 16, VSD 10, VSA 16, VSR 13, VER 11, LAG 27, STD 1) aus dem gepinnten Repository. 111 dem Standardlager zugeordnet (inkl. markierter Teil-/Freigabeblocker), 3 AP06-Vertragsgrenzen, 6 WMS/Pack/Mobile zurückgestellt. Vollständigkeit der Katalogzuordnung ≠ vollständige Abnahme des Repositories. Statischer Profilabgleich über verifizierte Einzeldateien und historische AP00/AP01/AP02/AP08-Evidenz; keine Testausführung, kein vollständiger Checkout. Keine Repository-Änderungen.
+
+## Wichtigste Ergebnisse
+- Bestand, signed Ledger, scoped Locks, Sales-Reservierungen/Delivery, native AP02.6-Wareneingänge sowie AP08.27-Prüf-/Retourenbestand sind echte wiederverwendbare Grundlagen. Kein neues paralleles WMS.
+- AP01.1 Einheiten/GTIN und AP01.7b Gefahrgut/Länderrestriktionen sind gegenüber alten AP00-Missing-Status weiter; separate physische Verpackungs-/Methodenregeln bleiben erforderlich.
+- Lageridentität und strukturierte Plätze, allgemeine Sperren, Disposition, Transfer, Charge/Serie/MHD, Inventur sowie eigener Versandstamm/Regeln im geprüften Scope überwiegend offen.
+- FinanceShipment ist bereits vorhanden, mit Tracking, Label/Reconcile und tatsächlichen Kosten; Carrier-Adapter ist Fixture-only. Einfacher Versand manuell/extern gebucht plus sichere Adaptergrenze; reale Carrier-Anbindung erst nach Provider-/Freigabeentscheidung.
+- Standardlager ohne WMS, Packtisch-App, Mobile Lager-App, Print Agent. AP03 laufend; AP06 geplant. Keine konkurrierenden Änderungen. Bewertungskosten/Tax-/Preisvertrag nicht erfinden.
+
+## Dateien
+- STARTAUFTRAG.md – Codex Einstieg, Recheck und Reihenfolge
+- soll-ist-matrix.csv (UTF-8 BOM, semikolon), .json (vollständige Einzeldaten), .md – 120 Zeilen inkl. alter Status, aktuelle Einschätzung, Lücken, Belege und Owner
+- EVIDENZREGISTER.md – Fundstellen und ausdrücklich nicht verifizierte Bereiche
+- ZIELARCHITEKTUR.md – Ownership, Schemaentwurf, Invarianten, Schnittstellen, WMS-Grenze
+- ABNAHME.md – Querschnittstests und Abschlussgates
+- status.json – alle IDs und Task-DAG, initiale Status
+- arbeitspakete/ – 15 eigenständige Aufträge, davon F nur Zukunfts-ADR
+- validieren.py – strukturelle Paketvalidierung (kein Orbit-Test)
+
+**Start:** ZIP entpacken, STARTAUFTRAG.md an Codex übergeben. Erster Implementierungs-PR AP04.01. Vor Umsetzung Main-Recheck, laufende PRs respektieren. Bei nicht verifizierbaren Annahmen BLOCKED melden und keine Erfüllung fingieren.

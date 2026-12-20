@@ -1,0 +1,1751 @@
+{
+  "baseline": "3f4c5766a345a72d4f4e4920346fcf3c8c270694",
+  "repository": "eds-labs/eds-orbit",
+  "branch": "main",
+  "audit": "static_complete_120_catalog_rows_runtime_unverified",
+  "repo_changes": false,
+  "tests_executed": false,
+  "tasks": [
+    {
+      "id": "AP04.01",
+      "title": "Lagerstruktur und stabile Positionen",
+      "dependsOn": [],
+      "requirements": [
+        "BST-012",
+        "BST-013",
+        "BST-014",
+        "LAG-001",
+        "LAG-002",
+        "LAG-003",
+        "LAG-004",
+        "LAG-005",
+        "LAG-006",
+        "LAG-007",
+        "LAG-008",
+        "LAG-009",
+        "LAG-010",
+        "LAG-011",
+        "LAG-012",
+        "LAG-014"
+      ],
+      "status": "PLANNED",
+      "evidence": []
+    },
+    {
+      "id": "AP04.02",
+      "title": "Bestand, Sperren, Reservieren und Bewegungshistorie",
+      "dependsOn": [
+        "AP04.01"
+      ],
+      "requirements": [
+        "BST-001",
+        "BST-002",
+        "BST-003",
+        "BST-004",
+        "BST-016",
+        "BST-022",
+        "BST-025",
+        "BST-026"
+      ],
+      "status": "PLANNED",
+      "evidence": []
+    },
+    {
+      "id": "AP04.03",
+      "title": "Disposition und Reichweite",
+      "dependsOn": [
+        "AP04.02",
+        "AP04.04"
+      ],
+      "requirements": [
+        "BST-005",
+        "BST-007",
+        "BST-008",
+        "BST-009",
+        "BST-010",
+        "BST-011",
+        "BST-015",
+        "BST-024"
+      ],
+      "status": "PLANNED",
+      "evidence": []
+    },
+    {
+      "id": "AP04.04",
+      "title": "Wareneingang, Auslagerung und einfache Pickliste",
+      "dependsOn": [
+        "AP04.02",
+        "AP04.06"
+      ],
+      "requirements": [
+        "LAG-015",
+        "LAG-016",
+        "LAG-021"
+      ],
+      "status": "PLANNED",
+      "evidence": []
+    },
+    {
+      "id": "AP04.05",
+      "title": "Umlagerung und Korrekturen",
+      "dependsOn": [
+        "AP04.02",
+        "AP04.06"
+      ],
+      "requirements": [
+        "BST-006",
+        "LAG-017",
+        "LAG-018"
+      ],
+      "status": "PLANNED",
+      "evidence": []
+    },
+    {
+      "id": "AP04.06",
+      "title": "Charge, Serie, MHD, FIFO/FEFO",
+      "dependsOn": [
+        "AP04.02"
+      ],
+      "requirements": [
+        "BST-018",
+        "BST-019",
+        "BST-020",
+        "LAG-013"
+      ],
+      "status": "PLANNED",
+      "evidence": []
+    },
+    {
+      "id": "AP04.07",
+      "title": "Inventur und Bestandsbewertung",
+      "dependsOn": [
+        "AP04.04",
+        "AP04.05",
+        "AP04.06"
+      ],
+      "requirements": [
+        "BST-021",
+        "BST-023",
+        "LAG-019",
+        "LAG-020"
+      ],
+      "status": "PLANNED",
+      "evidence": []
+    },
+    {
+      "id": "AP04.08a",
+      "title": "Artikel-Logistik und Versandklassen",
+      "dependsOn": [
+        "AP04.01"
+      ],
+      "requirements": [
+        "LOG-001",
+        "LOG-002",
+        "LOG-003",
+        "LOG-004",
+        "LOG-005",
+        "LOG-006",
+        "LOG-007",
+        "LOG-008",
+        "LOG-009",
+        "LOG-010",
+        "LOG-011",
+        "LOG-012",
+        "LOG-013",
+        "LOG-014",
+        "LOG-016",
+        "STD-012"
+      ],
+      "status": "PLANNED",
+      "evidence": []
+    },
+    {
+      "id": "AP04.08b",
+      "title": "Verpackungsstamm und Material",
+      "dependsOn": [
+        "AP04.08a",
+        "AP04.02"
+      ],
+      "requirements": [
+        "VER-001",
+        "VER-002",
+        "VER-003",
+        "VER-004",
+        "VER-005",
+        "VER-006",
+        "VER-007",
+        "VER-008",
+        "VER-009",
+        "VER-010",
+        "VER-011",
+        "LOG-015"
+      ],
+      "status": "PLANNED",
+      "evidence": []
+    },
+    {
+      "id": "AP04.08c",
+      "title": "Versanddienstleister, Konten und Versandarten",
+      "dependsOn": [
+        "AP04.08a",
+        "AP04.08b"
+      ],
+      "requirements": [
+        "VSD-001",
+        "VSD-002",
+        "VSD-003",
+        "VSD-004",
+        "VSD-005",
+        "VSD-006",
+        "VSD-007",
+        "VSD-008",
+        "VSD-009",
+        "VSD-010",
+        "VSA-001",
+        "VSA-002",
+        "VSA-003",
+        "VSA-004",
+        "VSA-005",
+        "VSA-007",
+        "VSA-008",
+        "VSA-009",
+        "VSA-010",
+        "VSA-011",
+        "VSA-012",
+        "VSA-016"
+      ],
+      "status": "PLANNED",
+      "evidence": []
+    },
+    {
+      "id": "AP04.09",
+      "title": "Versandregeln und Tarifentscheidung",
+      "dependsOn": [
+        "AP04.08c"
+      ],
+      "requirements": [
+        "VSR-001",
+        "VSR-002",
+        "VSR-003",
+        "VSR-004",
+        "VSR-005",
+        "VSR-006",
+        "VSR-007",
+        "VSR-008",
+        "VSR-009",
+        "VSR-011",
+        "VSR-012",
+        "VSR-013"
+      ],
+      "status": "PLANNED",
+      "evidence": []
+    },
+    {
+      "id": "AP04.10",
+      "title": "Einfacher Versand, Tracking und Retourenlabel",
+      "dependsOn": [
+        "AP04.04",
+        "AP04.08b",
+        "AP04.09"
+      ],
+      "requirements": [
+        "VSA-006",
+        "VSA-013",
+        "VSA-015"
+      ],
+      "status": "PLANNED",
+      "evidence": []
+    },
+    {
+      "id": "AP04.11",
+      "title": "Orbit Studio, ERP-Navigation und E2E-Abnahme",
+      "dependsOn": [
+        "AP04.03",
+        "AP04.05",
+        "AP04.07",
+        "AP04.10"
+      ],
+      "requirements": [],
+      "status": "PLANNED",
+      "evidence": []
+    },
+    {
+      "id": "AP04.12",
+      "title": "Commerce-Grenze, MCP und finaler Vertrag",
+      "dependsOn": [
+        "AP04.02",
+        "AP04.09",
+        "AP04.10",
+        "AP04.11"
+      ],
+      "requirements": [
+        "BST-017",
+        "VSA-014",
+        "VSR-010"
+      ],
+      "status": "PLANNED",
+      "evidence": []
+    },
+    {
+      "id": "AP04.F",
+      "title": "Zukunftsgrenze WMS / Pack / Mobile / Print",
+      "dependsOn": [
+        "AP04.01",
+        "AP04.06",
+        "AP04.10"
+      ],
+      "requirements": [
+        "LAG-022",
+        "LAG-023",
+        "LAG-024",
+        "LAG-025",
+        "LAG-026",
+        "LAG-027"
+      ],
+      "status": "DEFERRED_ARCHITECTURE_ONLY",
+      "evidence": []
+    }
+  ],
+  "requirements": [
+    {
+      "id": "BST-001",
+      "owner": "AP04.02",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "V",
+        "backend": "V",
+        "frontend": "V",
+        "tests": "V"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "BST-002",
+      "owner": "AP04.02",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "V",
+        "backend": "V",
+        "frontend": "V",
+        "tests": "V"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "BST-003",
+      "owner": "AP04.02",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "V",
+        "backend": "V",
+        "frontend": "V",
+        "tests": "V"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "BST-004",
+      "owner": "AP04.02",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "P",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "BST-005",
+      "owner": "AP04.03",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "P",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "BST-006",
+      "owner": "AP04.05",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "BST-007",
+      "owner": "AP04.03",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "BST-008",
+      "owner": "AP04.03",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "BST-009",
+      "owner": "AP04.03",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "BST-010",
+      "owner": "AP04.03",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "BST-011",
+      "owner": "AP04.03",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "BST-012",
+      "owner": "AP04.01",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "P",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "BST-013",
+      "owner": "AP04.01",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "P",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "BST-014",
+      "owner": "AP04.01",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "BST-015",
+      "owner": "AP04.03",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "BST-016",
+      "owner": "AP04.02",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "P",
+        "frontend": "N",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "BST-017",
+      "owner": "AP04.12",
+      "state": "BLOCKED_AP06",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "AP06 BLOCKED – Vertragsentwurf"
+    },
+    {
+      "id": "BST-018",
+      "owner": "AP04.06",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "BST-019",
+      "owner": "AP04.06",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "BST-020",
+      "owner": "AP04.06",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "BST-021",
+      "owner": "AP04.07",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – fachliche Kosten-/Finance-Freigabe BLOCKED"
+    },
+    {
+      "id": "BST-022",
+      "owner": "AP04.02",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "V",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "BST-023",
+      "owner": "AP04.07",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "BST-024",
+      "owner": "AP04.03",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "P",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "BST-025",
+      "owner": "AP04.02",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "P",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – lokale Projektion; Publish AP06 BLOCKED"
+    },
+    {
+      "id": "BST-026",
+      "owner": "AP04.02",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "P",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "LAG-001",
+      "owner": "AP04.01",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "LAG-002",
+      "owner": "AP04.01",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "LAG-003",
+      "owner": "AP04.01",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "LAG-004",
+      "owner": "AP04.01",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "P",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "LAG-005",
+      "owner": "AP04.01",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "LAG-006",
+      "owner": "AP04.01",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "LAG-007",
+      "owner": "AP04.01",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "P",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "LAG-008",
+      "owner": "AP04.01",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "LAG-009",
+      "owner": "AP04.01",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "LAG-010",
+      "owner": "AP04.01",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "LAG-011",
+      "owner": "AP04.01",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "P",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "LAG-012",
+      "owner": "AP04.01",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "LAG-013",
+      "owner": "AP04.06",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "LAG-014",
+      "owner": "AP04.01",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "LAG-015",
+      "owner": "AP04.04",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "V",
+        "backend": "V",
+        "frontend": "V",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "LAG-016",
+      "owner": "AP04.04",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "V",
+        "backend": "V",
+        "frontend": "V",
+        "tests": "V"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "LAG-017",
+      "owner": "AP04.05",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "P",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "LAG-018",
+      "owner": "AP04.05",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "V",
+        "backend": "V",
+        "frontend": "V",
+        "tests": "V"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "LAG-019",
+      "owner": "AP04.07",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "LAG-020",
+      "owner": "AP04.07",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – rollierende manuelle Zählung; WMS-Automatik deferred"
+    },
+    {
+      "id": "LAG-021",
+      "owner": "AP04.04",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "LAG-022",
+      "owner": "AP04.F",
+      "state": "DEFERRED",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "ZURÜCKGESTELLT – nur Architektur"
+    },
+    {
+      "id": "LAG-023",
+      "owner": "AP04.F",
+      "state": "DEFERRED",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "ZURÜCKGESTELLT – nur Architektur"
+    },
+    {
+      "id": "LAG-024",
+      "owner": "AP04.F",
+      "state": "DEFERRED",
+      "static": {
+        "database": "P",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "ZURÜCKGESTELLT – nur Architektur"
+    },
+    {
+      "id": "LAG-025",
+      "owner": "AP04.F",
+      "state": "DEFERRED",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "ZURÜCKGESTELLT – nur Architektur"
+    },
+    {
+      "id": "LAG-026",
+      "owner": "AP04.F",
+      "state": "DEFERRED",
+      "static": {
+        "database": "P",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "ZURÜCKGESTELLT – nur Architektur"
+    },
+    {
+      "id": "LAG-027",
+      "owner": "AP04.F",
+      "state": "DEFERRED",
+      "static": {
+        "database": "P",
+        "backend": "N",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "ZURÜCKGESTELLT – nur Architektur"
+    },
+    {
+      "id": "LOG-001",
+      "owner": "AP04.08a",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "LOG-002",
+      "owner": "AP04.08a",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "LOG-003",
+      "owner": "AP04.08a",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "LOG-004",
+      "owner": "AP04.08a",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "LOG-005",
+      "owner": "AP04.08a",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "LOG-006",
+      "owner": "AP04.08a",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "LOG-007",
+      "owner": "AP04.08a",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "LOG-008",
+      "owner": "AP04.08a",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "LOG-009",
+      "owner": "AP04.08a",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "P",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "LOG-010",
+      "owner": "AP04.08a",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "P",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "LOG-011",
+      "owner": "AP04.08a",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "LOG-012",
+      "owner": "AP04.08a",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "V",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "LOG-013",
+      "owner": "AP04.08a",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "V",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "LOG-014",
+      "owner": "AP04.08a",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "LOG-015",
+      "owner": "AP04.08b",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "LOG-016",
+      "owner": "AP04.08a",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "STD-012",
+      "owner": "AP04.08a",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VER-001",
+      "owner": "AP04.08b",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VER-002",
+      "owner": "AP04.08b",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VER-003",
+      "owner": "AP04.08b",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VER-004",
+      "owner": "AP04.08b",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VER-005",
+      "owner": "AP04.08b",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VER-006",
+      "owner": "AP04.08b",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VER-007",
+      "owner": "AP04.08b",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VER-008",
+      "owner": "AP04.08b",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VER-009",
+      "owner": "AP04.08b",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VER-010",
+      "owner": "AP04.08b",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VER-011",
+      "owner": "AP04.08b",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VSA-001",
+      "owner": "AP04.08c",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VSA-002",
+      "owner": "AP04.08c",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "P",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VSA-003",
+      "owner": "AP04.08c",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VSA-004",
+      "owner": "AP04.08c",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "P",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VSA-005",
+      "owner": "AP04.08c",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VSA-006",
+      "owner": "AP04.10",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "V",
+        "backend": "V",
+        "frontend": "V",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VSA-007",
+      "owner": "AP04.08c",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VSA-008",
+      "owner": "AP04.08c",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VSA-009",
+      "owner": "AP04.08c",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VSA-010",
+      "owner": "AP04.08c",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "P",
+        "frontend": "N",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VSA-011",
+      "owner": "AP04.08c",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VSA-012",
+      "owner": "AP04.08c",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "P",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VSA-013",
+      "owner": "AP04.10",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "P",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "STANDARD – manuell/Fixture; Live-Carrier BLOCKED"
+    },
+    {
+      "id": "VSA-014",
+      "owner": "AP04.12",
+      "state": "BLOCKED_AP06",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "AP06 BLOCKED – Vertragsentwurf"
+    },
+    {
+      "id": "VSA-015",
+      "owner": "AP04.10",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "P",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "STANDARD – manuell/Fixture; Live-Carrier BLOCKED"
+    },
+    {
+      "id": "VSA-016",
+      "owner": "AP04.08c",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VSD-001",
+      "owner": "AP04.08c",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VSD-002",
+      "owner": "AP04.08c",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VSD-003",
+      "owner": "AP04.08c",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VSD-004",
+      "owner": "AP04.08c",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VSD-005",
+      "owner": "AP04.08c",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Adaptervertrag/Manual; Live-Carrier gesondert BLOCKED"
+    },
+    {
+      "id": "VSD-006",
+      "owner": "AP04.08c",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "P",
+        "frontend": "N",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umgebungskonzept; Live-Freigabe BLOCKED"
+    },
+    {
+      "id": "VSD-007",
+      "owner": "AP04.08c",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VSD-008",
+      "owner": "AP04.08c",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "P",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VSD-009",
+      "owner": "AP04.08c",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VSD-010",
+      "owner": "AP04.08c",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "P",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VSR-001",
+      "owner": "AP04.09",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VSR-002",
+      "owner": "AP04.09",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VSR-003",
+      "owner": "AP04.09",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VSR-004",
+      "owner": "AP04.09",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VSR-005",
+      "owner": "AP04.09",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VSR-006",
+      "owner": "AP04.09",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VSR-007",
+      "owner": "AP04.09",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VSR-008",
+      "owner": "AP04.09",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VSR-009",
+      "owner": "AP04.09",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "P",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VSR-010",
+      "owner": "AP04.12",
+      "state": "BLOCKED_AP06",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "AP06 BLOCKED – Vertragsentwurf"
+    },
+    {
+      "id": "VSR-011",
+      "owner": "AP04.09",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VSR-012",
+      "owner": "AP04.09",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    },
+    {
+      "id": "VSR-013",
+      "owner": "AP04.09",
+      "state": "PLANNED_RECHECK",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression"
+    }
+  ]
+}
