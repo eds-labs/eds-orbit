@@ -196,8 +196,10 @@
         "VER-011",
         "LOG-015"
       ],
-      "status": "PLANNED",
-      "evidence": []
+      "status": "PR_READY",
+      "evidence": [
+        "AP04.08b_IMPLEMENTATION.md"
+      ]
     },
     {
       "id": "AP04.08c",
@@ -1910,14 +1912,27 @@
     {
       "id": "LOG-015",
       "owner": "AP04.08b",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "9af702960bdacfb40863a2417c6687059473ab74",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Article and approved unit preferences rank compatible candidates. A different eligible package can be selected and preserved with actual parcel measurements.",
+        "evidence": "AP04.08b_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08B_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "LOG-016",
@@ -1972,134 +1987,277 @@
     {
       "id": "VER-001",
       "owner": "AP04.08b",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "9af702960bdacfb40863a2417c6687059473ab74",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "A stable project-scoped code identifies packaging independently of the carrier and article master.",
+        "evidence": "AP04.08b_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08B_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "VER-002",
       "owner": "AP04.08b",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "9af702960bdacfb40863a2417c6687059473ab74",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Versioned names and active state govern the catalogue. Archived packaging remains readable in shipment evidence.",
+        "evidence": "AP04.08b_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08B_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "VER-003",
       "owner": "AP04.08b",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "9af702960bdacfb40863a2417c6687059473ab74",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Carton, pallet and envelope types are controlled. An exact native AP01 pallet unit requires pallet packaging for automatic fit.",
+        "evidence": "AP04.08b_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08B_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "VER-004",
       "owner": "AP04.08b",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "9af702960bdacfb40863a2417c6687059473ab74",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Positive inner millimeters cap the usable dimensions. Fit permits rotation of a single measured pack unit.",
+        "evidence": "AP04.08b_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08B_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "VER-005",
       "owner": "AP04.08b",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "9af702960bdacfb40863a2417c6687059473ab74",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Outer millimeters cover the inner box and are validated against the independently measured parcel in the immutable snapshot.",
+        "evidence": "AP04.08b_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08B_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "VER-006",
       "owner": "AP04.08b",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "9af702960bdacfb40863a2417c6687059473ab74",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Package tare is nonnegative grams and remains distinct from actual recorded gross parcel weight.",
+        "evidence": "AP04.08b_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08B_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "VER-007",
       "owner": "AP04.08b",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "9af702960bdacfb40863a2417c6687059473ab74",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "The catalogue limits payload. Selection checks measured gross minus tare and also checks known article shipping mass.",
+        "evidence": "AP04.08b_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08B_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "VER-008",
       "owner": "AP04.08b",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "9af702960bdacfb40863a2417c6687059473ab74",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "An optional exact decimal cost and currency per packaging unit are snapshotted. Logistics settings permission governs cost visibility.",
+        "evidence": "AP04.08b_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08B_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "VER-009",
       "owner": "AP04.08b",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "9af702960bdacfb40863a2417c6687059473ab74",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "One packaging unit is consumed through native Inventory only on explicit dispatch confirmation. Confirmed physical recovery uses an exact native counter-entry.",
+        "evidence": "AP04.08b_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08B_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "VER-010",
       "owner": "AP04.08b",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "9af702960bdacfb40863a2417c6687059473ab74",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Compatibility checks the current shipment service exactly. Stable carrier and shipping method records are covered by AP04.08c.",
+        "evidence": "AP04.08b_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08B_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "VER-011",
       "owner": "AP04.08b",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "9af702960bdacfb40863a2417c6687059473ab74",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Recommendation filters active, compatible, fitting and available packaging for one measured physical unit. An incomplete or unmatched parcel requires manual review.",
+        "evidence": "AP04.08b_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08B_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "VSA-001",
@@ -2795,6 +2953,30 @@
         "localMainMergeTree": "CLEAN",
         "splitAndCapacity": "DEFERRED_AP04_10",
         "carrierMethodEligibility": "DEFERRED_AP04_08C_09"
+      }
+    },
+    "AP04.08b": {
+      "branch": "codex/orbit-ap04-08b",
+      "base": "49656c4083c95aeca23457a03871cf88676947b7",
+      "mainRechecked": "7fd59db313671d8bebe42e4a2abe029b5836284b",
+      "commit": "9af702960bdacfb40863a2417c6687059473ab74",
+      "pullRequest": null,
+      "fullGitHubActions": "DEFERRED_BY_OWNER",
+      "evidence": "AP04.08b_IMPLEMENTATION.md",
+      "blockedRequirements": [],
+      "verification": {
+        "postgresPackaging": "PASS_5",
+        "postgresRls": "PASS_38",
+        "authenticatedAccessMatrix": "PASS_7_WITH_9_ADDITIONS",
+        "nativeInventorySalesLogisticsPurchasing": "PASS_98_ONE_OPTIONAL_BENCHMARK_SKIPPED",
+        "studioRegistryUnits": "PASS_20",
+        "productionChromium": "PASS_2_FOCUSED_AND_3_PREDECESSORS",
+        "migrationHistoricalAndMain": "PASS",
+        "prismaLocalAndMain": "PASS",
+        "lintTypecheckProductionBuild": "PASS",
+        "openapiAndClient": "REGENERATED",
+        "localMainMergeTree": "CLEAN",
+        "fullLocalVitest": "STOPPED_AFTER_3_CONFIRMED_BASELINE_SALES_FAILURES"
       }
     }
   }

@@ -250,3 +250,23 @@ Implementation `70e6681d6d1739c97e83c2483b7ed7ab0220b29d`. PASS applies to the l
 | LOG-014 | BLOCKED | verified / partial / verified / partial | The explicit separate-shipping flag is captured and exposed. Operational splitting and capacity validation belong to AP04.10. |
 | LOG-016 | PR_READY | verified / verified / verified / verified | Pallet configuration requires a valid carton relation and an exact multiple of the carton base quantity. |
 | STD-012 | BLOCKED | verified / partial / verified / partial | Logistics class vocabulary, links and fail-closed booking are verified. Positive transport-method eligibility needs AP04.08c and AP04.09. |
+
+## AP04.08b implementation
+
+Implementation `9af702960bdacfb40863a2417c6687059473ab74`. PASS applies to the local standard warehouse slice.
+[Acceptance evidence and owner boundaries](AP04.08b_IMPLEMENTATION.md)
+
+| ID | AP04.08b state | DB / API / UI / tests | Result |
+| --- | --- | --- | --- |
+| VER-001 | PR_READY | verified / verified / verified / verified | A stable project-scoped code identifies packaging independently of the carrier and article master. |
+| VER-002 | PR_READY | verified / verified / verified / verified | Versioned names and active state govern the catalogue. Archived packaging remains readable in shipment evidence. |
+| VER-003 | PR_READY | verified / verified / verified / verified | Carton, pallet and envelope types are controlled. An exact native AP01 pallet unit requires pallet packaging for automatic fit. |
+| VER-004 | PR_READY | verified / verified / verified / verified | Positive inner millimeters cap the usable dimensions. Fit permits rotation of a single measured pack unit. |
+| VER-005 | PR_READY | verified / verified / verified / verified | Outer millimeters cover the inner box and are validated against the independently measured parcel in the immutable snapshot. |
+| VER-006 | PR_READY | verified / verified / verified / verified | Package tare is nonnegative grams and remains distinct from actual recorded gross parcel weight. |
+| VER-007 | PR_READY | verified / verified / verified / verified | The catalogue limits payload. Selection checks measured gross minus tare and also checks known article shipping mass. |
+| VER-008 | PR_READY | verified / verified / verified / verified | An optional exact decimal cost and currency per packaging unit are snapshotted. Logistics settings permission governs cost visibility. |
+| VER-009 | PR_READY | verified / verified / verified / verified | One packaging unit is consumed through native Inventory only on explicit dispatch confirmation. Confirmed physical recovery uses an exact native counter-entry. |
+| VER-010 | PR_READY | verified / verified / verified / verified | Compatibility checks the current shipment service exactly. Stable carrier and shipping method records are covered by AP04.08c. |
+| VER-011 | PR_READY | verified / verified / verified / verified | Recommendation filters active, compatible, fitting and available packaging for one measured physical unit. An incomplete or unmatched parcel requires manual review. |
+| LOG-015 | PR_READY | verified / verified / verified / verified | Article and approved unit preferences rank compatible candidates. A different eligible package can be selected and preserved with actual parcel measurements. |

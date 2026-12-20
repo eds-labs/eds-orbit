@@ -4976,6 +4976,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L937, apps/api/tests/customer-shipping.integration.test.ts#L224",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "9af702960bdacfb40863a2417c6687059473ab74",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Article and approved unit preferences rank compatible candidates. A different eligible package can be selected and preserved with actual parcel measurements.",
+      "evidence": "AP04.08b_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08B_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -5184,6 +5197,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "9af702960bdacfb40863a2417c6687059473ab74",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "A stable project-scoped code identifies packaging independently of the carrier and article master.",
+      "evidence": "AP04.08b_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08B_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -5245,6 +5271,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "9af702960bdacfb40863a2417c6687059473ab74",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Versioned names and active state govern the catalogue. Archived packaging remains readable in shipment evidence.",
+      "evidence": "AP04.08b_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08B_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -5306,6 +5345,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "9af702960bdacfb40863a2417c6687059473ab74",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Carton, pallet and envelope types are controlled. An exact native AP01 pallet unit requires pallet packaging for automatic fit.",
+      "evidence": "AP04.08b_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08B_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -5367,6 +5419,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "9af702960bdacfb40863a2417c6687059473ab74",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Positive inner millimeters cap the usable dimensions. Fit permits rotation of a single measured pack unit.",
+      "evidence": "AP04.08b_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08B_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -5428,6 +5493,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "9af702960bdacfb40863a2417c6687059473ab74",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Outer millimeters cover the inner box and are validated against the independently measured parcel in the immutable snapshot.",
+      "evidence": "AP04.08b_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08B_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -5489,6 +5567,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "9af702960bdacfb40863a2417c6687059473ab74",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Package tare is nonnegative grams and remains distinct from actual recorded gross parcel weight.",
+      "evidence": "AP04.08b_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08B_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -5550,6 +5641,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "9af702960bdacfb40863a2417c6687059473ab74",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "The catalogue limits payload. Selection checks measured gross minus tare and also checks known article shipping mass.",
+      "evidence": "AP04.08b_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08B_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -5611,6 +5715,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "9af702960bdacfb40863a2417c6687059473ab74",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "An optional exact decimal cost and currency per packaging unit are snapshotted. Logistics settings permission governs cost visibility.",
+      "evidence": "AP04.08b_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08B_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -5672,6 +5789,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "9af702960bdacfb40863a2417c6687059473ab74",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "One packaging unit is consumed through native Inventory only on explicit dispatch confirmation. Confirmed physical recovery uses an exact native counter-entry.",
+      "evidence": "AP04.08b_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08B_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -5733,6 +5863,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "9af702960bdacfb40863a2417c6687059473ab74",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Compatibility checks the current shipment service exactly. Stable carrier and shipping method records are covered by AP04.08c.",
+      "evidence": "AP04.08b_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08B_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -5794,6 +5937,19 @@
       "testSource": "apps/api/tests/customer-shipping.integration.test.ts#L224, apps/api/tests/customer-shipping.integration.test.ts#L132",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "9af702960bdacfb40863a2417c6687059473ab74",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Recommendation filters active, compatible, fitting and available packaging for one measured physical unit. An incomplete or unmatched parcel requires manual review.",
+      "evidence": "AP04.08b_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08B_IMPLEMENTED_SCOPE"
     }
   },
   {

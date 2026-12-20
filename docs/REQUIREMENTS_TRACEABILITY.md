@@ -358,6 +358,17 @@ migration, RLS, owner integrations, and local Studio/browser evidence.
 
 [AP04.08a implementation and verification](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08a_IMPLEMENTATION.md)
 
+## ERP AP04.08b packaging master and material
+
+- VER-001–008 cover scoped packaging identity, archive, dimensions,
+  tare, payload and cost evidence.
+- VER-009 covers optional native Inventory consumption and authorized
+  recovery. VER-010 and VER-011 cover service compatibility and
+  conservative recommendations for a known single package.
+- LOG-015 covers scoped article/unit preferences and explicit selection.
+
+[AP04.08b implementation and verification](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08b_IMPLEMENTATION.md)
+
 ## Inventory article workspace (local, 2026-12-01)
 
 | Requirement | Implementation / verification |

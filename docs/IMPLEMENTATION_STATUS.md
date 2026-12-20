@@ -130,6 +130,15 @@ positions before carrier booking. Carrier capabilities, method rules
 and operational parcel splitting remain in AP04.08c, AP04.09 and AP04.10.
 [AP04.08a acceptance and release status](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08a_IMPLEMENTATION.md)
 
+## ERP AP04.08b packaging master and material (local)
+
+Logistics owns reusable package definitions, article/unit preferences and
+an immutable package snapshot on each selected shipment. The operator
+confirms any material consumption through the native Inventory ledger
+and confirms physical recovery before a counter-entry. Existing
+shipment service codes are checked for compatibility.
+[AP04.08b acceptance and release status](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08b_IMPLEMENTATION.md)
+
 ## Unified Studio article navigation (local)
 
 The full article uses one Studio rail for Inventory, Purchasing and Sales.
