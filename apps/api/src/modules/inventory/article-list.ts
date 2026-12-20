@@ -133,6 +133,8 @@ export async function listArticles(
   const {
     q,
     location,
+    warehouseId,
+    locationId,
     manufacturerId,
     brandId,
     mpn,
@@ -245,10 +247,19 @@ export async function listArticles(
     attributeFilters,
   );
   const order = Prisma.sql`${sortFields[sort]} ${direction === "desc" ? Prisma.sql`DESC` : Prisma.sql`ASC`} NULLS LAST, "id" ASC`;
-  const stockLocation =
-    location === undefined
-      ? Prisma.empty
-      : Prisma.sql`AND stock."location" = ${location}`;
+  const stockLocation = Prisma.sql`
+    ${location === undefined ? Prisma.empty : Prisma.sql`AND stock."location" = ${location}`}
+    ${locationId === undefined ? Prisma.empty : Prisma.sql`AND stock."stockLocationId" = ${locationId}::uuid`}
+    ${
+      warehouseId === undefined
+        ? Prisma.empty
+        : Prisma.sql`AND EXISTS (
+      SELECT 1 FROM "InventoryStockLocation" bin
+      WHERE bin."workspaceId" = stock."workspaceId" AND bin."projectId" = stock."projectId"
+        AND bin."id" = stock."stockLocationId" AND bin."warehouseId" = ${warehouseId}::uuid
+    )`
+    }
+  `;
   const search =
     q === ""
       ? Prisma.empty
@@ -260,10 +271,12 @@ export async function listArticles(
     ${localizedSearch}
     ${groupSearch}
   )`;
+  const structuredLocation =
+    warehouseId !== undefined || locationId !== undefined;
   const withLocation =
-    location === undefined
+    location === undefined && !structuredLocation
       ? Prisma.empty
-      : Prisma.sql`AND (article."articleType" = 'bundle' OR EXISTS (
+      : Prisma.sql`AND (${structuredLocation ? Prisma.empty : Prisma.sql`article."articleType" = 'bundle' OR`} EXISTS (
     SELECT 1 FROM "FinanceStockItem" AS stock
     WHERE stock."projectId" = article."projectId" AND stock."articleId" = article."id" ${stockLocation}
   ))`;

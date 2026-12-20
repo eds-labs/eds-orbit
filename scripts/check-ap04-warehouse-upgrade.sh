@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# A disposable fixture with no published port tests the full historical migration chain.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+migration=packages/db/prisma/migrations/202612200003_inventory_warehouse_structure/migration.sql
+fixture=scripts/fixtures/ap04-warehouse-upgrade.sql
+image=pgvector/pgvector:0.8.6-pg17@sha256:cf134a767f474095eeba57e0117be8e568e011a63f33fbf252f14c9b760f8e6f
+container=$(docker run --rm --detach --network none -e POSTGRES_HOST_AUTH_METHOD=trust "$image")
+trap 'docker stop "$container" >/dev/null' EXIT
+
+for ((tries = 0; tries < 40; tries++)); do
+  # The entrypoint's temporary setup server uses sockets only. Wait for the final server.
+  if docker exec "$container" pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; then
+    break
+  fi
+  sleep 0.25
+done
+
+docker exec -i "$container" psql -X -U postgres -v ON_ERROR_STOP=1 <<'SQL'
+CREATE ROLE orbit_app NOBYPASSRLS;
+CREATE ROLE orbit_auth NOBYPASSRLS;
+CREATE ROLE orbit_migrator BYPASSRLS;
+CREATE DATABASE orbit_ap04_fixture OWNER orbit_migrator;
+\connect orbit_ap04_fixture
+CREATE EXTENSION vector;
+SQL
+
+{
+  printf '%s\n' 'SET ROLE orbit_migrator;'
+  for historical in packages/db/prisma/migrations/*/migration.sql; do
+    [[ "$historical" == "$migration" ]] && break
+    cat "$historical"
+  done
+  printf '%s\n' '\set seed true'
+  cat "$fixture"
+  printf '%s\n' 'RESET ROLE; ALTER ROLE orbit_migrator NOBYPASSRLS; SET ROLE orbit_migrator;'
+  cat "$migration"
+  printf '%s\n' '\set seed false'
+  cat "$fixture"
+} | docker exec -i "$container" psql -q -X -U postgres -d orbit_ap04_fixture -v ON_ERROR_STOP=1

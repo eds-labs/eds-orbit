@@ -9,6 +9,10 @@ import {
 } from "../../../../../packages/module-contracts/src/domain-values.ts";
 import { audit, DomainError, hash } from "../../shared.ts";
 import { requireModule } from "./gate.ts";
+import {
+  requireLocation,
+  validateLegacyLocation,
+} from "./stock-location-preferences.ts";
 import { requireFreeSku } from "./identifiers.ts";
 import { inventoryCode } from "./identity-schemas.ts";
 import { authorize, can } from "../../platform/tenancy/permissions.ts";
@@ -23,7 +27,7 @@ import {
 const fail = (code: string): never => {
   throw new DomainError(code, 409);
 };
-const legacyStock = { articleId: true } as const;
+const legacyStock = { articleId: true, stockLocationId: true } as const;
 const reservationReceiptKeyPrefix = "reserve-target:";
 const omitReceipt = { reservationReceipt: true } as const;
 const scopeWhere = ({ workspaceId, projectId }: Scope) => ({
@@ -41,7 +45,7 @@ const found = <T>(v: T | null): T => {
   if (!v) throw new DomainError("NOT_FOUND", 404);
   return v;
 };
-async function inventoryActor(tx: DbTx, s: Scope) {
+export async function inventoryActor(tx: DbTx, s: Scope) {
   await requireModule(tx, s);
   const actor = await actorScope(s.workspaceId, s.projectId, s.userId);
   if (!actor) throw new DomainError("NOT_FOUND", 404);
@@ -109,6 +113,7 @@ export async function createStockItem(tx: DbTx, s: Scope, raw: unknown) {
   // An exact legacy position replay is still supported. New stock positions
   // for an existing article require the explicit, UUID-based position route.
   await requireFreeSku(tx, s, i.sku);
+  await validateLegacyLocation(tx, s, i.location);
   const article = await tx.inventoryArticle.create({
     data: {
       ...ids(s),
@@ -189,6 +194,7 @@ export async function moveStock(
     (i.kind === "withdrawal" && i.delta > 0)
   )
     fail("MOVEMENT_INVALID");
+  if (item.stockLocationId) await requireLocation(tx, s, item.stockLocationId);
   return appendPhysicalStockMovement(tx, s, item, { ...i, requestHash });
 }
 

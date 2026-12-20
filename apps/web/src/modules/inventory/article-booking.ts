@@ -267,7 +267,7 @@ export function useArticleBooking({
     }
   }
 
-  async function start(article: ArticleDetail, position: StockPosition) {
+  async function start(article: ArticleDetail, position: StockPosition, locationLabel = position.location) {
     const current = snapshot(scopeKey);
     const draft = current.drafts.get(article.id);
     if (
@@ -292,7 +292,7 @@ export function useArticleBooking({
       articleId: article.id,
       sku: article.sku,
       positionId: position.id,
-      location: position.location,
+      location: locationLabel,
       unit: article.unit,
       payload,
     });

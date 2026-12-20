@@ -2,17 +2,23 @@ import type { Locale } from "@/lib/i18n";
 import type { ArticleDetail } from "./api";
 import styles from "./article-details.module.css";
 
-export function ArticleStockOverview({ article, location, locale }: {
+export type StockScope = { warehouseId?: string; locationId?: string };
+
+export function ArticleStockOverview({ article, location, stockScope, locale }: {
   article: ArticleDetail;
   location: string;
+  stockScope?: StockScope;
   locale: Locale;
 }) {
   if (article.master.articleType === "bundle") return null;
   const L = (de: string, en: string) => locale === "de" ? de : en;
   const labels = [L("Bestand", "On hand"), L("Reserviert", "Reserved"), L("Verfügbar", "Available")];
-  const relevant = location
-    ? article.positions.filter((position) => position.location === location)
-    : article.positions;
+  const structured = stockScope?.warehouseId || stockScope?.locationId;
+  const relevant = article.positions.filter((position) =>
+    (!location || position.location === location) &&
+    (!stockScope?.warehouseId || position.warehouseId === stockScope.warehouseId) &&
+    (!stockScope?.locationId || position.locationId === stockScope.locationId),
+  );
   const values = relevant.reduce(
     ([onHand, reserved, available], position) => [
       onHand + position.onHand,
@@ -31,7 +37,7 @@ export function ArticleStockOverview({ article, location, locale }: {
                 `Bestandsübersicht für ${location}`,
                 `Stock overview for ${location}`,
               )
-            : L(
+            : structured ? L("Bestandsübersicht für die Lagerauswahl", "Stock overview for the warehouse selection") : L(
                 "Bestandsübersicht über alle Lagerorte",
                 "Stock overview across all locations",
               )}

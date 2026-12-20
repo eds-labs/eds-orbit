@@ -195,6 +195,14 @@ export const erpTargets: readonly ErpTarget[] = [
     query: { view: "stock" },
   }),
   target({
+    id: "warehouses",
+    area: "inventory",
+    routeKey: "inventory-warehouses",
+    icon: "stock",
+    label: { en: "Warehouses and locations", de: "Lager und Lagerplätze" },
+    requirements: read("inventory"),
+  }),
+  target({
     id: "customers",
     area: "customer-directory",
     routeKey: "sales-customers",

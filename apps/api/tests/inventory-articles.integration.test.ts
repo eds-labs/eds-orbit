@@ -46,6 +46,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       sibling: string,
       foreign: string;
     const users = new Map<Person, { id: string; cookie: string }>();
+    let remoteAddress: string | undefined;
     const call = (
       method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE",
       path: string,
@@ -55,6 +56,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
     ) =>
       app.inject({
         method,
+        remoteAddress,
         url: `/api/projects/${project}/inventory${path}`,
         headers: {
           origin: process.env.APP_ORIGIN!,
@@ -1187,6 +1189,351 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           })
         ).statusCode,
       ).toBe(404);
+    });
+    it("manages isolated warehouse locations and preserves stable position and movement references", async () => {
+      remoteAddress = "198.18.35.40";
+      type Bin = {
+        id: string;
+        warehouseId: string;
+        code: string;
+        version: number;
+        legacyKey: string;
+        occupiedPositions: number;
+      };
+      type Config = {
+        warehouses: {
+          id: string;
+          code: string;
+          version: number;
+          defaultLocationId: string | null;
+        }[];
+        locations: Bin[];
+        aliasWarnings: { kind: string; locationIds: string[] }[];
+        defaultWarehouseId: string | null;
+        canWrite: boolean;
+      };
+      type StoredArticle = Omit<Article, "positions"> & {
+        defaultLocationId: string | null;
+        effectiveDefaultLocationId: string | null;
+        stockLocationPreferences: { locationId: string; pickRank: number }[];
+        positions: {
+          id: string;
+          warehouseId: string;
+          locationId: string;
+          location: string;
+        }[];
+      };
+      const config = (reply: ReturnType<typeof call>) => result<Config>(reply);
+      const warehouse = async (code: string, project = projectId) => {
+        const id = randomUUID();
+        const body = { id, code, name: code, siteLabel: "Site A" };
+        const created = await config(
+          call("POST", "/warehouses", body, "owner", project),
+        );
+        expect(created.warehouses).toContainEqual(
+          expect.objectContaining({ id, code, siteLabel: "Site A" }),
+        );
+        const replay = await config(
+          call("POST", "/warehouses", body, "owner", project),
+        );
+        expect(replay.warehouses).toEqual(created.warehouses);
+        return created.warehouses.find((row) => row.id === id)!;
+      };
+      const bin = async (
+        warehouseId: string,
+        code: string,
+        parentId: string | null = null,
+      ) => {
+        const id = randomUUID();
+        const response = await config(
+          call("POST", `/warehouses/${warehouseId}/locations`, {
+            id,
+            code,
+            name: code,
+            parentId,
+            volumeLitres: 2.5,
+            maxWeightKg: 8.25,
+          }),
+        );
+        return response.locations.find((row) => row.id === id)!;
+      };
+      const error = async (
+        reply: ReturnType<typeof call>,
+        status: number,
+        code: string,
+      ) => {
+        const res = await reply;
+        expect(res.statusCode, res.body).toBe(status);
+        expect(res.json()).toMatchObject({ error: { code } });
+      };
+
+      expect(
+        await config(call("GET", "/warehouses", undefined, "owner", sibling)),
+      ).toMatchObject({
+        defaultWarehouseId: null,
+        canWrite: true,
+      });
+      const initialized = await config(
+        call("POST", "/warehouses/initialize", {}),
+      );
+      const defaultBinId = initialized.warehouses.find(
+        (row) => row.id === initialized.defaultWarehouseId,
+      )?.defaultLocationId;
+      expect(defaultBinId).toBeTruthy();
+      expect(await config(call("POST", "/warehouses/initialize", {}))).toEqual(
+        initialized,
+      );
+      expect(
+        (await call("POST", "/warehouses/initialize", {}, "viewer")).statusCode,
+      ).toBe(403);
+      await error(
+        call("GET", "/warehouses", undefined, "owner", disabled),
+        404,
+        "MODULE_DISABLED",
+      );
+
+      const north = await warehouse("AP04-NORTH");
+      const south = await warehouse("AP04-SOUTH");
+      const other = await warehouse("AP04-NORTH", sibling);
+      const a = await bin(north.id, "A-01");
+      const b = await bin(south.id, "A-01");
+      const child = await bin(north.id, "A-02", a.id);
+      await error(
+        call("PATCH", `/locations/${a.id}`, {
+          version: a.version,
+          parentId: child.id,
+        }),
+        409,
+        "STOCK_LOCATION_CYCLE",
+      );
+      await error(
+        call("PATCH", `/locations/${a.id}`, {
+          version: a.version,
+          parentId: b.id,
+        }),
+        404,
+        "NOT_FOUND",
+      );
+      await error(
+        call("PATCH", `/warehouses/${other.id}`, {
+          version: 1,
+          name: "Foreign",
+        }),
+        404,
+        "NOT_FOUND",
+      );
+      await error(
+        call("POST", `/warehouses/${north.id}/locations`, {
+          code: a.code,
+          name: "Duplicate",
+        }),
+        409,
+        "STOCK_LOCATION_CODE_CONFLICT",
+      );
+
+      const barcoded = await config(
+        call("PATCH", `/locations/${b.id}`, {
+          version: b.version,
+          barcode: "00880012001",
+        }),
+      );
+      const barcodedBin = barcoded.locations.find((row) => row.id === b.id)!;
+      expect(barcodedBin).toMatchObject({
+        barcode: "00880012001",
+        volumeLitres: 2.5,
+        maxWeightKg: 8.25,
+      });
+      await error(
+        call("PATCH", `/locations/${a.id}`, {
+          version: a.version,
+          barcode: "00880012001",
+        }),
+        409,
+        "STOCK_LOCATION_BARCODE_CONFLICT",
+      );
+      const article = await create("AP04-KEY", { activate: true });
+      const sameSku = await result<Article>(
+        call(
+          "POST",
+          "/articles",
+          {
+            sku: article.sku,
+            name: "Same SKU",
+            unit: "piece",
+            activate: true,
+          },
+          "owner",
+          sibling,
+        ),
+      );
+      expect(sameSku.id).not.toBe(article.id);
+      const articlePath = `/articles/${article.id}`;
+      const settings = await result<StoredArticle>(
+        call("PUT", `${articlePath}/default-location`, { locationId: a.id }),
+      );
+      expect(settings).toMatchObject({
+        defaultLocationId: a.id,
+        effectiveDefaultLocationId: a.id,
+      });
+      await result<StoredArticle>(
+        call("PUT", `${articlePath}/stock-location-preference`, {
+          locationId: a.id,
+          pickRank: 10,
+        }),
+      );
+      const positioned = await result<StoredArticle>(
+        call("POST", `${articlePath}/positions`, { useDefault: true }),
+      );
+      const first = positioned.positions[0];
+      expect(first).toMatchObject({
+        warehouseId: north.id,
+        locationId: a.id,
+        location: a.legacyKey,
+      });
+      expect(positioned.stockLocationPreferences).toEqual([
+        { locationId: a.id, pickRank: 10 },
+      ]);
+      const both = await result<StoredArticle>(
+        call("POST", `${articlePath}/positions`, { locationId: b.id }),
+      );
+      expect(both.positions).toHaveLength(2);
+      expect(
+        (
+          await result<StoredArticle>(
+            call("POST", `${articlePath}/positions`, { locationId: a.id }),
+          )
+        ).positions,
+      ).toEqual(both.positions);
+      const rejected = await call(
+        "POST",
+        `/articles/${sameSku.id}/positions`,
+        { locationId: a.id },
+        "owner",
+        sibling,
+      );
+      expect(rejected.statusCode).toBe(409);
+
+      const movement = await result<{ id: string }>(
+        call("POST", `/items/${first.id}/movements`, {
+          externalKey: "ap04-receipt",
+          kind: "receipt",
+          delta: 3,
+          reason: "Synthetic receipt",
+        }),
+      );
+      await error(
+        call("PATCH", `/locations/${a.id}`, {
+          version: a.version,
+          active: false,
+        }),
+        409,
+        "STOCK_LOCATION_OCCUPIED",
+      );
+      await error(
+        call("PATCH", `/warehouses/${north.id}`, {
+          version: north.version,
+          active: false,
+        }),
+        409,
+        "WAREHOUSE_OCCUPIED",
+      );
+      const next = await config(
+        call("PATCH", `/locations/${a.id}`, {
+          version: a.version,
+          name: "Renamed",
+        }),
+      );
+      expect(next.locations.find((row) => row.id === a.id)).toMatchObject({
+        occupiedPositions: 1,
+        legacyKey: first.location,
+      });
+      await error(
+        call("PATCH", `/locations/${a.id}`, {
+          version: a.version,
+          name: "Stale",
+        }),
+        409,
+        "VERSION_CONFLICT",
+      );
+      const ledger = await scoped(workspaceId, projectId, (tx) =>
+        tx.financeStockMovement.findUnique({ where: { id: movement.id } }),
+      );
+      expect(ledger).toMatchObject({ itemId: first.id, delta: 3 });
+
+      const northQuery = await result<{
+        items: { id: string; onHand: number }[];
+      }>(call("GET", `/articles?warehouseId=${north.id}`));
+      expect(northQuery.items).toMatchObject([{ id: article.id, onHand: 3 }]);
+      const southQuery = await result<{
+        items: { id: string; onHand: number }[];
+      }>(call("GET", `/articles?locationId=${b.id}`));
+      expect(southQuery.items).toMatchObject([{ id: article.id, onHand: 0 }]);
+      const mismatched = await result<{ items: unknown[] }>(
+        call("GET", `/articles?warehouseId=${north.id}&locationId=${b.id}`),
+      );
+      expect(mismatched.items).toEqual([]);
+
+      await result<StoredArticle>(
+        call("PUT", `${articlePath}/default-location`, { locationId: b.id }),
+      );
+      await config(
+        call("PATCH", `/locations/${b.id}`, {
+          version: barcodedBin.version,
+          active: false,
+        }),
+      );
+      const fallback = await result<StoredArticle>(call("GET", articlePath));
+      expect(fallback).toMatchObject({
+        defaultLocationId: b.id,
+        effectiveDefaultLocationId: defaultBinId,
+      });
+
+      const [legacyA, legacyB] = await Promise.all([
+        result<StoredArticle>(
+          call("POST", `${articlePath}/positions`, { location: "AP04 Legacy" }),
+        ),
+        result<StoredArticle>(
+          call("POST", `${articlePath}/positions`, { location: "ap04 legacy" }),
+        ),
+      ]);
+      const aliasCatalog = await config(call("GET", "/warehouses"));
+      const aliasIds = aliasCatalog.locations
+        .filter((row) => row.legacyKey.toLowerCase() === "ap04 legacy")
+        .map((row) => row.id);
+      expect(aliasIds).toHaveLength(2);
+      expect(aliasCatalog.aliasWarnings).toContainEqual({
+        kind: "collision",
+        locationIds: aliasIds,
+      });
+      expect(
+        legacyA.positions.find((row) => row.location === "AP04 Legacy")
+          ?.locationId,
+      ).not.toBe(
+        legacyB.positions.find((row) => row.location === "ap04 legacy")
+          ?.locationId,
+      );
+
+      const beforeRace = await result<StoredArticle>(
+        call("POST", `${articlePath}/positions`, { locationId: child.id }),
+      );
+      const racePosition = beforeRace.positions.find(
+        (row) => row.locationId === child.id,
+      )!;
+      const [archive, receipt] = await Promise.all([
+        call("PATCH", `/locations/${child.id}`, {
+          version: child.version,
+          active: false,
+        }),
+        call("POST", `/items/${racePosition.id}/movements`, {
+          externalKey: "ap04-racing-receipt",
+          kind: "receipt",
+          delta: 1,
+          reason: "Synthetic competing receipt",
+        }),
+      ]);
+      expect([archive.statusCode, receipt.statusCode].sort()).toEqual([
+        200, 409,
+      ]);
     });
   },
 );

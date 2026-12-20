@@ -48,6 +48,9 @@ jobs:
         run: pnpm lint && pnpm typecheck && pnpm build
       - if: matrix.shard == ''
         run: pnpm test:migration-profile
+      - name: AP04 warehouse upgrade and rollback compatibility
+        if: matrix.shard == ''
+        run: bash scripts/check-ap04-warehouse-upgrade.sh
       - if: matrix.shard == ''
         run: python3 scripts/check-secrets.py && node scripts/dependency-inventory.mjs
       - if: matrix.shard == ''
@@ -63,6 +66,12 @@ jobs:
         if: matrix.shard == ''
         env:
           E2E_PR07_8: '1'
+          E2E_STUDIO_PRODUCTION: '1'
+        run: pnpm test:e2e:sidebar
+      - name: AP04 warehouse browser acceptance
+        if: matrix.shard == ''
+        env:
+          E2E_AP04_STUDIO: '1'
           E2E_STUDIO_PRODUCTION: '1'
         run: pnpm test:e2e:sidebar
       - name: Browser acceptance

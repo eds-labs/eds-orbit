@@ -1003,6 +1003,48 @@ export const partnerListTable = registeredView(
   "name",
 );
 
+const warehouseTable = (key: string, label: StudioText, columns: ReturnType<typeof nativeColumn>[]) =>
+  registeredView(
+    {
+      id: `inventory.warehouses.${key}`,
+      viewKey: `inventory.warehouses.${key}`,
+      module: "inventory",
+      entity: key,
+      label,
+      adapterId: `inventory.warehouses.${key}`,
+      permission: "inventory.read",
+      writePermission: "inventory.write",
+      rowSelection: "none",
+      actions: [],
+      pagination: { mode: "embedded", pageSize: 0, maxPageSize: 0 },
+      features: tableFeatures,
+      filters: [],
+    },
+    columns.map((entry) => ({ ...entry, defaultVisible: true, sortable: false })),
+  );
+
+const warehouseCode = () =>
+  nativeColumn("code", text("Nummer", "Code"), identity, "text", "WH-01", { protected: true });
+const warehouseName = () =>
+  nativeColumn("name", text("Name", "Name"), identity, "text", "Central");
+const warehouseStatus = () =>
+  nativeColumn("active", text("Aktiv", "Active"), stock, "boolean", true);
+
+export const warehousesTable = warehouseTable("warehouse", text("Lager", "Warehouses"), [
+  warehouseCode(),
+  warehouseName(),
+  nativeColumn("type", text("Typ", "Type"), classification, "text", "Standard"),
+  warehouseStatus(),
+]);
+export const warehouseLocationsTable = warehouseTable("location", text("Lagerplätze", "Locations"), [
+  warehouseCode(),
+  warehouseName(),
+  nativeColumn("zone", text("Zone", "Zone"), classification, "text", "Receiving"),
+  nativeColumn("barcode", text("Barcode", "Barcode"), identity, "text", "WH-0001"),
+  nativeColumn("occupiedPositions", text("Belegte Positionen", "Occupied positions"), stock, "integer", 3),
+  warehouseStatus(),
+]);
+
 export const articleStockTable = registeredView(
   {
     id: "inventory.article.stock",
@@ -1395,6 +1437,8 @@ export const studioTableDefinitions = [
   logisticsReturnListTable,
   ...supplierStudioTables,
   articleStockTable,
+  warehousesTable,
+  warehouseLocationsTable,
   seoKeywordTable,
   analyticsReportTable,
   analyticsConversionsTable,

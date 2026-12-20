@@ -81,7 +81,12 @@ export type ArticleRow = ArticleIdentity &
     brandName: string | null;
     manufacturerPartNumber: string | null;
   };
-export type StockPosition = Quantity & { id: string; location: string };
+export type StockPosition = Quantity & {
+  id: string;
+  location: string;
+  warehouseId?: string | null;
+  locationId?: string | null;
+};
 export type ArticleDetail = ArticleIdentity &
   ArticleClassification & {
     master: ArticleMaster;
@@ -98,6 +103,9 @@ export type ArticleDetail = ArticleIdentity &
     categoryIds: string[];
     primaryCategoryId: string | null;
     positions: StockPosition[];
+    defaultLocationId?: string | null;
+    effectiveDefaultLocationId?: string | null;
+    stockLocationPreferences?: { locationId: string; pickRank: number }[];
     baseUnitCode: string | null;
     identifiers: ArticleIdentifier[];
     units: ArticleUnit[];
@@ -177,6 +185,8 @@ export type ArticleListQuery = {
   category: string;
   descendants: boolean;
   location: string;
+  warehouseId?: string;
+  locationId?: string;
   manufacturerId?: string;
   brandId?: string;
   mpn?: string;
@@ -238,6 +248,8 @@ export const articlePath = (base: string, id: string) =>
 export function articleListPath(base: string, query: ArticleListQuery) {
   const {
     location,
+    warehouseId,
+    locationId,
     q,
     manufacturerId,
     brandId,
@@ -264,6 +276,8 @@ export function articleListPath(base: string, query: ArticleListQuery) {
     Object.entries(parameters).map(([key, value]) => [key, String(value)]),
   );
   if (location) params.set("location", location);
+  if (warehouseId) params.set("warehouseId", warehouseId);
+  if (locationId) params.set("locationId", locationId);
   if (q) params.set("q", q);
   if (manufacturerId) params.set("manufacturerId", manufacturerId);
   if (brandId) params.set("brandId", brandId);
@@ -307,7 +321,7 @@ export const patchArticle = (base: string, id: string, input: ArticlePatch) =>
 export const addArticlePosition = (
   base: string,
   id: string,
-  input: { location: string },
+  input: { location: string } | { locationId: string } | { useDefault: true },
 ) => post<ArticleDetail>(`${articlePath(base, id)}/positions`, input);
 
 const categoryPath = (base: string, id: string) =>

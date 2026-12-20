@@ -357,6 +357,13 @@ try {
   await migrator.query('GRANT UPDATE ("completedAt","completedBy","effectivenessAt","effectivenessBy","effectivenessEvidence") ON "WorkQualityMeasure" TO orbit_app');
   // Inventory owns article masters and taxonomy, with no deletion workflow for either.
   await migrator.query('GRANT SELECT,INSERT,UPDATE ON "InventoryArticle","InventoryCategory" TO orbit_app');
+  await migrator.query(`DO $$
+  BEGIN
+    IF to_regclass('public."InventoryWarehouse"') IS NOT NULL THEN
+      GRANT SELECT,INSERT,UPDATE ON "InventoryWarehouse","InventoryStockLocation" TO orbit_app;
+      GRANT SELECT,INSERT,UPDATE,DELETE ON "InventoryArticleStockLocation" TO orbit_app;
+    END IF;
+  END $$`);
   // Variant image mappings and exclusions are immutable references; replacing
   // a mapping removes its old links and inserts its new links.
   await migrator.query(

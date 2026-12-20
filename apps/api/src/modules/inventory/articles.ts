@@ -1,3 +1,8 @@
+import {
+  articleLocationSettings,
+  resolvePositionLocation,
+  validateLegacyLocation,
+} from "./stock-location-preferences.ts";
 import { z } from "zod";
 import { articleEffectiveCategories, effectiveVariantMaster } from "./variant-effective.ts";
 import { type DbTx } from "../../../../../packages/db/src/index.ts";
@@ -90,6 +95,10 @@ async function articleFor(tx: DbTx, scope: Scope, id: string) {
   return article;
 }
 
+export async function ensureArticle(tx: DbTx, scope: Scope, id: string) {
+  await articleFor(tx, scope, id);
+}
+
 export async function articleDetails(tx: DbTx, scope: Scope, id: string) {
   const article = await articleFor(tx, scope, id);
   const where = { ...scopeFilter(scope), articleId: id };
@@ -98,12 +107,28 @@ export async function articleDetails(tx: DbTx, scope: Scope, id: string) {
     select: {
       id: true,
       location: true,
+      stockLocationId: true,
       onHand: true,
       reserved: true,
       inspectionOnHand: true,
     },
     orderBy: [{ location: "asc" }, { id: "asc" }],
   });
+  const warehouseByLocation = new Map(
+    (
+      await tx.inventoryStockLocation.findMany({
+        where: {
+          ...scopeFilter(scope),
+          id: {
+            in: positions.flatMap((position) =>
+              position.stockLocationId ? [position.stockLocationId] : [],
+            ),
+          },
+        },
+        select: { id: true, warehouseId: true },
+      })
+    ).map(({ id, warehouseId }) => [id, warehouseId]),
+  );
   const assignments = await tx.inventoryArticleCategory.findMany({
     where,
     select: { categoryId: true, isPrimary: true },
@@ -162,8 +187,13 @@ export async function articleDetails(tx: DbTx, scope: Scope, id: string) {
     units: await articleUnits(tx, scope, id),
     categoryIds,
     primaryCategoryId,
-    positions: positions.map((position) => ({
+    ...(await articleLocationSettings(tx, scope, id)),
+    positions: positions.map(({ stockLocationId, ...position }) => ({
       ...withPhysicalStockBalance(position),
+      locationId: stockLocationId,
+      warehouseId: stockLocationId
+        ? (warehouseByLocation.get(stockLocationId) ?? null)
+        : null,
       available: position.onHand - position.reserved,
     })),
   };
@@ -173,19 +203,34 @@ async function addPosition(
   tx: DbTx,
   scope: Scope,
   article: Awaited<ReturnType<typeof articleFor>>,
-  location: string,
+  input: z.infer<typeof createPositionInput>,
 ) {
   const reason = articleOperations(article).stock;
   if (reason) throw new DomainError(reason, 409);
   const { id: articleId, sku, unit, name: variant } = article;
+  const { location, stockLocationId } = await resolvePositionLocation(
+    tx,
+    scope,
+    articleId,
+    input,
+  );
   const previous = await tx.financeStockItem.findFirst({
     where: { ...scopeFilter(scope), sku, location },
     select: { articleId: true },
   });
   if (previous?.articleId === articleId) return;
   if (previous) throw new DomainError("STOCK_POSITION_CONFLICT", 409);
+  if (!stockLocationId) await validateLegacyLocation(tx, scope, location);
   const position = await tx.financeStockItem.create({
-    data: { ...ids(scope), articleId, sku, unit, variant, location },
+    data: {
+      ...ids(scope),
+      articleId,
+      sku,
+      unit,
+      variant,
+      location,
+      stockLocationId,
+    },
     select: { id: true },
   });
   await audit(tx, scope, "inventory.position.created", position.id, {
@@ -262,7 +307,7 @@ export async function insertArticle(
   const saved = activate
     ? await activateNewArticle(tx, scope, article.id)
     : article;
-  if (location !== undefined) await addPosition(tx, scope, saved, location);
+  if (location !== undefined) await addPosition(tx, scope, saved, { location });
   await audit(tx, scope, "inventory.article.created", article.id, {
     lifecycle: saved.lifecycle,
   });
@@ -285,7 +330,7 @@ export async function createPosition(
   input: z.infer<typeof createPositionInput>,
 ) {
   const article = await articleFor(tx, scope, id);
-  await addPosition(tx, scope, article, input.location);
+  await addPosition(tx, scope, article, input);
   return articleDetails(tx, scope, id);
 }
 

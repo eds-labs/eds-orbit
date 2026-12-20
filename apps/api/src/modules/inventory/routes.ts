@@ -1,3 +1,4 @@
+import { registerWarehouseRoutes } from "./warehouse-routes.ts";
 import { registerRelationRoutes } from "./relation-routes.ts";
 import { registerProductSafetyRoutes } from "./product-safety-routes.ts";
 import { registerTechnicalSafetyRoutes } from "./regulatory-technical-routes.ts";
@@ -122,6 +123,7 @@ export const routes: RoutesContribution = (context) => {
   manufacturerFileRoutes(context);
   const base = "/api/projects/:projectId/inventory";
   registerManufacturerRoutes(context, base, routeContract);
+  registerWarehouseRoutes(context, base, routeContract);
   registerClassificationRoutes(context, base, routeContract);
   registerAttributeAdminRoutes(context, base, routeContract);
   registerVariantRoutes(context, base, routeContract);

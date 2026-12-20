@@ -95,6 +95,9 @@ const PROJECT_TABLES = [
   "BusinessPartnerAddress",
   "BusinessPartnerContact",
   "InventoryArticle",
+  "InventoryWarehouse",
+  "InventoryStockLocation",
+  "InventoryArticleStockLocation",
   "InventorySetDefinition",
   "InventorySetVersion",
   "InventorySetComponent",
@@ -403,6 +406,8 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     BusinessPartnerAddress: [true, true, false, true],
     BusinessPartnerContact: [true, true, false, true],
     InventoryArticle: [true, true, true, false],
+    InventoryWarehouse: [true, true, true, false],
+    InventoryStockLocation: [true, true, true, false],
     InventorySetDefinition: [true, true, false, false],
     InventorySetVersion: [true, true, false, false],
     InventorySetComponent: [true, true, false, true],
@@ -1091,6 +1096,34 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
           baseUnitCode: variantUnit.code,
           itemGroupId: itemGroup.id,
           taxClassId: taxClass.id,
+        },
+      });
+      const warehouse = await tx.inventoryWarehouse.create({
+        data: {
+          ...projectScope,
+          id: randomUUID(),
+          code: "RLS",
+          name: "Synthetic warehouse",
+        },
+      });
+      const binId = randomUUID();
+      const bin = await tx.inventoryStockLocation.create({
+        data: {
+          ...projectScope,
+          id: binId,
+          warehouseId: warehouse.id,
+          code: "RLS-BIN",
+          name: "Synthetic bin",
+          legacyKey: `bin:${binId}`,
+        },
+      });
+      await tx.inventoryArticleStockLocation.create({
+        data: {
+          ...projectScope,
+          articleId: article.id,
+          locationId: bin.id,
+          isDefault: true,
+          pickRank: 1,
         },
       });
       const set = await tx.inventoryArticle.create({
@@ -2867,6 +2900,22 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         ],
       }).toEqual({ name, grants: [true, true, true, false] });
     }
+  });
+
+  it("keeps the auth role outside warehouse master data and article preferences", async () => {
+    const grants = await authDb.$queryRaw<{ tableName: string; access: boolean }[]>`
+      SELECT relname AS "tableName",
+        has_table_privilege(current_user, oid, 'SELECT,INSERT,UPDATE,DELETE') AS access
+      FROM pg_class
+      WHERE relnamespace = 'public'::regnamespace
+        AND relname IN ('InventoryWarehouse', 'InventoryStockLocation', 'InventoryArticleStockLocation')
+      ORDER BY relname
+    `;
+    expect(grants).toEqual([
+      { tableName: "InventoryArticleStockLocation", access: false },
+      { tableName: "InventoryStockLocation", access: false },
+      { tableName: "InventoryWarehouse", access: false },
+    ]);
   });
 
   it("allows updating only the primary flag on Inventory category assignments", async () => {

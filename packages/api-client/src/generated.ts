@@ -8665,6 +8665,143 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/inventory/warehouses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/warehouses */
+        get: operations["GET__api_projects__projectId_inventory_warehouses"];
+        put?: never;
+        /** /api/projects/:projectId/inventory/warehouses */
+        post: operations["POST__api_projects__projectId_inventory_warehouses"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/warehouses/initialize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/warehouses/initialize */
+        post: operations["POST__api_projects__projectId_inventory_warehouses_initialize"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/warehouses/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** /api/projects/:projectId/inventory/warehouses/:id */
+        patch: operations["PATCH__api_projects__projectId_inventory_warehouses__id"];
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/warehouses/{id}/locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/warehouses/:id/locations */
+        post: operations["POST__api_projects__projectId_inventory_warehouses__id_locations"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/locations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** /api/projects/:projectId/inventory/locations/:id */
+        patch: operations["PATCH__api_projects__projectId_inventory_locations__id"];
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/warehouses/{id}/default-location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** /api/projects/:projectId/inventory/warehouses/:id/default-location */
+        put: operations["PUT__api_projects__projectId_inventory_warehouses__id_default_location"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/articles/{id}/default-location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** /api/projects/:projectId/inventory/articles/:id/default-location */
+        put: operations["PUT__api_projects__projectId_inventory_articles__id_default_location"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/articles/{id}/stock-location-preference": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** /api/projects/:projectId/inventory/articles/:id/stock-location-preference */
+        put: operations["PUT__api_projects__projectId_inventory_articles__id_stock_location_preference"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/inventory/item-groups": {
         parameters: {
             query?: never;
@@ -109508,6 +109645,1751 @@ export interface operations {
             };
         };
     };
+    GET__api_projects__projectId_inventory_warehouses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        warehouses: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            address: string | null;
+                            siteLabel: string | null;
+                            /** @enum {string} */
+                            type: "standard" | "external" | "fba" | "dropship" | "returns";
+                            active: boolean;
+                            defaultLocationId: string | null;
+                            version: number;
+                        }[];
+                        locations: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            warehouseId: string;
+                            code: string;
+                            name: string;
+                            parentId: string | null;
+                            zone: ("receiving" | "shipping" | "picking" | "quarantine" | "storage") | null;
+                            barcode: string | null;
+                            volumeLitres: number | null;
+                            maxWeightKg: number | null;
+                            active: boolean;
+                            saleEnabled: boolean;
+                            reservationEnabled: boolean;
+                            version: number;
+                            legacyKey: string;
+                            occupiedPositions: number;
+                            physicallyOccupied: boolean;
+                        }[];
+                        defaultWarehouseId: string | null;
+                        aliasWarnings: {
+                            /** @enum {string} */
+                            kind: "blank" | "collision";
+                            locationIds: string[];
+                        }[];
+                        canWrite: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        warehouses: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            address: string | null;
+                            siteLabel: string | null;
+                            /** @enum {string} */
+                            type: "standard" | "external" | "fba" | "dropship" | "returns";
+                            active: boolean;
+                            defaultLocationId: string | null;
+                            version: number;
+                        }[];
+                        locations: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            warehouseId: string;
+                            code: string;
+                            name: string;
+                            parentId: string | null;
+                            zone: ("receiving" | "shipping" | "picking" | "quarantine" | "storage") | null;
+                            barcode: string | null;
+                            volumeLitres: number | null;
+                            maxWeightKg: number | null;
+                            active: boolean;
+                            saleEnabled: boolean;
+                            reservationEnabled: boolean;
+                            version: number;
+                            legacyKey: string;
+                            occupiedPositions: number;
+                            physicallyOccupied: boolean;
+                        }[];
+                        defaultWarehouseId: string | null;
+                        aliasWarnings: {
+                            /** @enum {string} */
+                            kind: "blank" | "collision";
+                            locationIds: string[];
+                        }[];
+                        canWrite: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_warehouses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                    name: string;
+                    /** @default null */
+                    address?: string | null;
+                    /** @default null */
+                    siteLabel?: string | null;
+                    /**
+                     * @default standard
+                     * @enum {string}
+                     */
+                    type?: "standard" | "external" | "fba" | "dropship" | "returns";
+                    /** @default true */
+                    active?: boolean;
+                    /** Format: uuid */
+                    id?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        warehouses: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            address: string | null;
+                            siteLabel: string | null;
+                            /** @enum {string} */
+                            type: "standard" | "external" | "fba" | "dropship" | "returns";
+                            active: boolean;
+                            defaultLocationId: string | null;
+                            version: number;
+                        }[];
+                        locations: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            warehouseId: string;
+                            code: string;
+                            name: string;
+                            parentId: string | null;
+                            zone: ("receiving" | "shipping" | "picking" | "quarantine" | "storage") | null;
+                            barcode: string | null;
+                            volumeLitres: number | null;
+                            maxWeightKg: number | null;
+                            active: boolean;
+                            saleEnabled: boolean;
+                            reservationEnabled: boolean;
+                            version: number;
+                            legacyKey: string;
+                            occupiedPositions: number;
+                            physicallyOccupied: boolean;
+                        }[];
+                        defaultWarehouseId: string | null;
+                        aliasWarnings: {
+                            /** @enum {string} */
+                            kind: "blank" | "collision";
+                            locationIds: string[];
+                        }[];
+                        canWrite: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        warehouses: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            address: string | null;
+                            siteLabel: string | null;
+                            /** @enum {string} */
+                            type: "standard" | "external" | "fba" | "dropship" | "returns";
+                            active: boolean;
+                            defaultLocationId: string | null;
+                            version: number;
+                        }[];
+                        locations: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            warehouseId: string;
+                            code: string;
+                            name: string;
+                            parentId: string | null;
+                            zone: ("receiving" | "shipping" | "picking" | "quarantine" | "storage") | null;
+                            barcode: string | null;
+                            volumeLitres: number | null;
+                            maxWeightKg: number | null;
+                            active: boolean;
+                            saleEnabled: boolean;
+                            reservationEnabled: boolean;
+                            version: number;
+                            legacyKey: string;
+                            occupiedPositions: number;
+                            physicallyOccupied: boolean;
+                        }[];
+                        defaultWarehouseId: string | null;
+                        aliasWarnings: {
+                            /** @enum {string} */
+                            kind: "blank" | "collision";
+                            locationIds: string[];
+                        }[];
+                        canWrite: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_warehouses_initialize: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        warehouses: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            address: string | null;
+                            siteLabel: string | null;
+                            /** @enum {string} */
+                            type: "standard" | "external" | "fba" | "dropship" | "returns";
+                            active: boolean;
+                            defaultLocationId: string | null;
+                            version: number;
+                        }[];
+                        locations: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            warehouseId: string;
+                            code: string;
+                            name: string;
+                            parentId: string | null;
+                            zone: ("receiving" | "shipping" | "picking" | "quarantine" | "storage") | null;
+                            barcode: string | null;
+                            volumeLitres: number | null;
+                            maxWeightKg: number | null;
+                            active: boolean;
+                            saleEnabled: boolean;
+                            reservationEnabled: boolean;
+                            version: number;
+                            legacyKey: string;
+                            occupiedPositions: number;
+                            physicallyOccupied: boolean;
+                        }[];
+                        defaultWarehouseId: string | null;
+                        aliasWarnings: {
+                            /** @enum {string} */
+                            kind: "blank" | "collision";
+                            locationIds: string[];
+                        }[];
+                        canWrite: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        warehouses: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            address: string | null;
+                            siteLabel: string | null;
+                            /** @enum {string} */
+                            type: "standard" | "external" | "fba" | "dropship" | "returns";
+                            active: boolean;
+                            defaultLocationId: string | null;
+                            version: number;
+                        }[];
+                        locations: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            warehouseId: string;
+                            code: string;
+                            name: string;
+                            parentId: string | null;
+                            zone: ("receiving" | "shipping" | "picking" | "quarantine" | "storage") | null;
+                            barcode: string | null;
+                            volumeLitres: number | null;
+                            maxWeightKg: number | null;
+                            active: boolean;
+                            saleEnabled: boolean;
+                            reservationEnabled: boolean;
+                            version: number;
+                            legacyKey: string;
+                            occupiedPositions: number;
+                            physicallyOccupied: boolean;
+                        }[];
+                        defaultWarehouseId: string | null;
+                        aliasWarnings: {
+                            /** @enum {string} */
+                            kind: "blank" | "collision";
+                            locationIds: string[];
+                        }[];
+                        canWrite: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PATCH__api_projects__projectId_inventory_warehouses__id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code?: string;
+                    name?: string;
+                    address?: string | null;
+                    siteLabel?: string | null;
+                    /** @enum {string} */
+                    type?: "standard" | "external" | "fba" | "dropship" | "returns";
+                    active?: boolean;
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        warehouses: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            address: string | null;
+                            siteLabel: string | null;
+                            /** @enum {string} */
+                            type: "standard" | "external" | "fba" | "dropship" | "returns";
+                            active: boolean;
+                            defaultLocationId: string | null;
+                            version: number;
+                        }[];
+                        locations: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            warehouseId: string;
+                            code: string;
+                            name: string;
+                            parentId: string | null;
+                            zone: ("receiving" | "shipping" | "picking" | "quarantine" | "storage") | null;
+                            barcode: string | null;
+                            volumeLitres: number | null;
+                            maxWeightKg: number | null;
+                            active: boolean;
+                            saleEnabled: boolean;
+                            reservationEnabled: boolean;
+                            version: number;
+                            legacyKey: string;
+                            occupiedPositions: number;
+                            physicallyOccupied: boolean;
+                        }[];
+                        defaultWarehouseId: string | null;
+                        aliasWarnings: {
+                            /** @enum {string} */
+                            kind: "blank" | "collision";
+                            locationIds: string[];
+                        }[];
+                        canWrite: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        warehouses: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            address: string | null;
+                            siteLabel: string | null;
+                            /** @enum {string} */
+                            type: "standard" | "external" | "fba" | "dropship" | "returns";
+                            active: boolean;
+                            defaultLocationId: string | null;
+                            version: number;
+                        }[];
+                        locations: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            warehouseId: string;
+                            code: string;
+                            name: string;
+                            parentId: string | null;
+                            zone: ("receiving" | "shipping" | "picking" | "quarantine" | "storage") | null;
+                            barcode: string | null;
+                            volumeLitres: number | null;
+                            maxWeightKg: number | null;
+                            active: boolean;
+                            saleEnabled: boolean;
+                            reservationEnabled: boolean;
+                            version: number;
+                            legacyKey: string;
+                            occupiedPositions: number;
+                            physicallyOccupied: boolean;
+                        }[];
+                        defaultWarehouseId: string | null;
+                        aliasWarnings: {
+                            /** @enum {string} */
+                            kind: "blank" | "collision";
+                            locationIds: string[];
+                        }[];
+                        canWrite: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_warehouses__id_locations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                    name: string;
+                    parentId?: string | null;
+                    /** @default null */
+                    zone?: ("receiving" | "shipping" | "picking" | "quarantine" | "storage") | null;
+                    /** @default null */
+                    barcode?: string | null;
+                    /** @default null */
+                    volumeLitres?: number | null;
+                    /** @default null */
+                    maxWeightKg?: number | null;
+                    /** @default true */
+                    active?: boolean;
+                    /** @default true */
+                    saleEnabled?: boolean;
+                    /** @default true */
+                    reservationEnabled?: boolean;
+                    /** Format: uuid */
+                    id?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        warehouses: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            address: string | null;
+                            siteLabel: string | null;
+                            /** @enum {string} */
+                            type: "standard" | "external" | "fba" | "dropship" | "returns";
+                            active: boolean;
+                            defaultLocationId: string | null;
+                            version: number;
+                        }[];
+                        locations: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            warehouseId: string;
+                            code: string;
+                            name: string;
+                            parentId: string | null;
+                            zone: ("receiving" | "shipping" | "picking" | "quarantine" | "storage") | null;
+                            barcode: string | null;
+                            volumeLitres: number | null;
+                            maxWeightKg: number | null;
+                            active: boolean;
+                            saleEnabled: boolean;
+                            reservationEnabled: boolean;
+                            version: number;
+                            legacyKey: string;
+                            occupiedPositions: number;
+                            physicallyOccupied: boolean;
+                        }[];
+                        defaultWarehouseId: string | null;
+                        aliasWarnings: {
+                            /** @enum {string} */
+                            kind: "blank" | "collision";
+                            locationIds: string[];
+                        }[];
+                        canWrite: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        warehouses: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            address: string | null;
+                            siteLabel: string | null;
+                            /** @enum {string} */
+                            type: "standard" | "external" | "fba" | "dropship" | "returns";
+                            active: boolean;
+                            defaultLocationId: string | null;
+                            version: number;
+                        }[];
+                        locations: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            warehouseId: string;
+                            code: string;
+                            name: string;
+                            parentId: string | null;
+                            zone: ("receiving" | "shipping" | "picking" | "quarantine" | "storage") | null;
+                            barcode: string | null;
+                            volumeLitres: number | null;
+                            maxWeightKg: number | null;
+                            active: boolean;
+                            saleEnabled: boolean;
+                            reservationEnabled: boolean;
+                            version: number;
+                            legacyKey: string;
+                            occupiedPositions: number;
+                            physicallyOccupied: boolean;
+                        }[];
+                        defaultWarehouseId: string | null;
+                        aliasWarnings: {
+                            /** @enum {string} */
+                            kind: "blank" | "collision";
+                            locationIds: string[];
+                        }[];
+                        canWrite: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PATCH__api_projects__projectId_inventory_locations__id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code?: string;
+                    name?: string;
+                    parentId?: string | null;
+                    zone?: ("receiving" | "shipping" | "picking" | "quarantine" | "storage") | null;
+                    barcode?: string | null;
+                    volumeLitres?: number | null;
+                    maxWeightKg?: number | null;
+                    active?: boolean;
+                    saleEnabled?: boolean;
+                    reservationEnabled?: boolean;
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        warehouses: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            address: string | null;
+                            siteLabel: string | null;
+                            /** @enum {string} */
+                            type: "standard" | "external" | "fba" | "dropship" | "returns";
+                            active: boolean;
+                            defaultLocationId: string | null;
+                            version: number;
+                        }[];
+                        locations: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            warehouseId: string;
+                            code: string;
+                            name: string;
+                            parentId: string | null;
+                            zone: ("receiving" | "shipping" | "picking" | "quarantine" | "storage") | null;
+                            barcode: string | null;
+                            volumeLitres: number | null;
+                            maxWeightKg: number | null;
+                            active: boolean;
+                            saleEnabled: boolean;
+                            reservationEnabled: boolean;
+                            version: number;
+                            legacyKey: string;
+                            occupiedPositions: number;
+                            physicallyOccupied: boolean;
+                        }[];
+                        defaultWarehouseId: string | null;
+                        aliasWarnings: {
+                            /** @enum {string} */
+                            kind: "blank" | "collision";
+                            locationIds: string[];
+                        }[];
+                        canWrite: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        warehouses: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            address: string | null;
+                            siteLabel: string | null;
+                            /** @enum {string} */
+                            type: "standard" | "external" | "fba" | "dropship" | "returns";
+                            active: boolean;
+                            defaultLocationId: string | null;
+                            version: number;
+                        }[];
+                        locations: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            warehouseId: string;
+                            code: string;
+                            name: string;
+                            parentId: string | null;
+                            zone: ("receiving" | "shipping" | "picking" | "quarantine" | "storage") | null;
+                            barcode: string | null;
+                            volumeLitres: number | null;
+                            maxWeightKg: number | null;
+                            active: boolean;
+                            saleEnabled: boolean;
+                            reservationEnabled: boolean;
+                            version: number;
+                            legacyKey: string;
+                            occupiedPositions: number;
+                            physicallyOccupied: boolean;
+                        }[];
+                        defaultWarehouseId: string | null;
+                        aliasWarnings: {
+                            /** @enum {string} */
+                            kind: "blank" | "collision";
+                            locationIds: string[];
+                        }[];
+                        canWrite: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PUT__api_projects__projectId_inventory_warehouses__id_default_location: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    locationId: string | null;
+                    version?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        warehouses: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            address: string | null;
+                            siteLabel: string | null;
+                            /** @enum {string} */
+                            type: "standard" | "external" | "fba" | "dropship" | "returns";
+                            active: boolean;
+                            defaultLocationId: string | null;
+                            version: number;
+                        }[];
+                        locations: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            warehouseId: string;
+                            code: string;
+                            name: string;
+                            parentId: string | null;
+                            zone: ("receiving" | "shipping" | "picking" | "quarantine" | "storage") | null;
+                            barcode: string | null;
+                            volumeLitres: number | null;
+                            maxWeightKg: number | null;
+                            active: boolean;
+                            saleEnabled: boolean;
+                            reservationEnabled: boolean;
+                            version: number;
+                            legacyKey: string;
+                            occupiedPositions: number;
+                            physicallyOccupied: boolean;
+                        }[];
+                        defaultWarehouseId: string | null;
+                        aliasWarnings: {
+                            /** @enum {string} */
+                            kind: "blank" | "collision";
+                            locationIds: string[];
+                        }[];
+                        canWrite: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        warehouses: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            address: string | null;
+                            siteLabel: string | null;
+                            /** @enum {string} */
+                            type: "standard" | "external" | "fba" | "dropship" | "returns";
+                            active: boolean;
+                            defaultLocationId: string | null;
+                            version: number;
+                        }[];
+                        locations: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            warehouseId: string;
+                            code: string;
+                            name: string;
+                            parentId: string | null;
+                            zone: ("receiving" | "shipping" | "picking" | "quarantine" | "storage") | null;
+                            barcode: string | null;
+                            volumeLitres: number | null;
+                            maxWeightKg: number | null;
+                            active: boolean;
+                            saleEnabled: boolean;
+                            reservationEnabled: boolean;
+                            version: number;
+                            legacyKey: string;
+                            occupiedPositions: number;
+                            physicallyOccupied: boolean;
+                        }[];
+                        defaultWarehouseId: string | null;
+                        aliasWarnings: {
+                            /** @enum {string} */
+                            kind: "blank" | "collision";
+                            locationIds: string[];
+                        }[];
+                        canWrite: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PUT__api_projects__projectId_inventory_articles__id_default_location: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    locationId: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        defaultLocationId: string | null;
+                        effectiveDefaultLocationId: string | null;
+                        stockLocationPreferences: {
+                            /** Format: uuid */
+                            locationId: string;
+                            pickRank: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        defaultLocationId: string | null;
+                        effectiveDefaultLocationId: string | null;
+                        stockLocationPreferences: {
+                            /** Format: uuid */
+                            locationId: string;
+                            pickRank: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PUT__api_projects__projectId_inventory_articles__id_stock_location_preference: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    locationId: string;
+                    pickRank: number | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        defaultLocationId: string | null;
+                        effectiveDefaultLocationId: string | null;
+                        stockLocationPreferences: {
+                            /** Format: uuid */
+                            locationId: string;
+                            pickRank: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        defaultLocationId: string | null;
+                        effectiveDefaultLocationId: string | null;
+                        stockLocationPreferences: {
+                            /** Format: uuid */
+                            locationId: string;
+                            pickRank: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
     GET__api_projects__projectId_inventory_item_groups: {
         parameters: {
             query?: {
@@ -137732,10 +139614,19 @@ export interface operations {
                             numerator: string;
                             denominator: string;
                         }[];
+                        defaultLocationId: string | null;
+                        effectiveDefaultLocationId: string | null;
+                        stockLocationPreferences: {
+                            /** Format: uuid */
+                            locationId: string;
+                            pickRank: number;
+                        }[];
                         positions: {
                             /** Format: uuid */
                             id: string;
                             location: string;
+                            locationId: string | null;
+                            warehouseId: string | null;
                             onHand: number;
                             reserved: number;
                             available: number;
@@ -137904,10 +139795,19 @@ export interface operations {
                             numerator: string;
                             denominator: string;
                         }[];
+                        defaultLocationId: string | null;
+                        effectiveDefaultLocationId: string | null;
+                        stockLocationPreferences: {
+                            /** Format: uuid */
+                            locationId: string;
+                            pickRank: number;
+                        }[];
                         positions: {
                             /** Format: uuid */
                             id: string;
                             location: string;
+                            locationId: string | null;
+                            warehouseId: string | null;
                             onHand: number;
                             reserved: number;
                             available: number;
@@ -138746,6 +140646,8 @@ export interface operations {
             query?: {
                 q?: string;
                 location?: string;
+                warehouseId?: string;
+                locationId?: string;
                 manufacturerId?: string;
                 brandId?: string;
                 mpn?: string;
@@ -139464,10 +141366,19 @@ export interface operations {
                             numerator: string;
                             denominator: string;
                         }[];
+                        defaultLocationId: string | null;
+                        effectiveDefaultLocationId: string | null;
+                        stockLocationPreferences: {
+                            /** Format: uuid */
+                            locationId: string;
+                            pickRank: number;
+                        }[];
                         positions: {
                             /** Format: uuid */
                             id: string;
                             location: string;
+                            locationId: string | null;
+                            warehouseId: string | null;
                             onHand: number;
                             reserved: number;
                             available: number;
@@ -139636,10 +141547,19 @@ export interface operations {
                             numerator: string;
                             denominator: string;
                         }[];
+                        defaultLocationId: string | null;
+                        effectiveDefaultLocationId: string | null;
+                        stockLocationPreferences: {
+                            /** Format: uuid */
+                            locationId: string;
+                            pickRank: number;
+                        }[];
                         positions: {
                             /** Format: uuid */
                             id: string;
                             location: string;
+                            locationId: string | null;
+                            warehouseId: string | null;
                             onHand: number;
                             reserved: number;
                             available: number;
@@ -139907,10 +141827,19 @@ export interface operations {
                             numerator: string;
                             denominator: string;
                         }[];
+                        defaultLocationId: string | null;
+                        effectiveDefaultLocationId: string | null;
+                        stockLocationPreferences: {
+                            /** Format: uuid */
+                            locationId: string;
+                            pickRank: number;
+                        }[];
                         positions: {
                             /** Format: uuid */
                             id: string;
                             location: string;
+                            locationId: string | null;
+                            warehouseId: string | null;
                             onHand: number;
                             reserved: number;
                             available: number;
@@ -140079,10 +142008,19 @@ export interface operations {
                             numerator: string;
                             denominator: string;
                         }[];
+                        defaultLocationId: string | null;
+                        effectiveDefaultLocationId: string | null;
+                        stockLocationPreferences: {
+                            /** Format: uuid */
+                            locationId: string;
+                            pickRank: number;
+                        }[];
                         positions: {
                             /** Format: uuid */
                             id: string;
                             location: string;
+                            locationId: string | null;
+                            warehouseId: string | null;
                             onHand: number;
                             reserved: number;
                             available: number;
@@ -141050,10 +142988,19 @@ export interface operations {
                             numerator: string;
                             denominator: string;
                         }[];
+                        defaultLocationId: string | null;
+                        effectiveDefaultLocationId: string | null;
+                        stockLocationPreferences: {
+                            /** Format: uuid */
+                            locationId: string;
+                            pickRank: number;
+                        }[];
                         positions: {
                             /** Format: uuid */
                             id: string;
                             location: string;
+                            locationId: string | null;
+                            warehouseId: string | null;
                             onHand: number;
                             reserved: number;
                             available: number;
@@ -141222,10 +143169,19 @@ export interface operations {
                             numerator: string;
                             denominator: string;
                         }[];
+                        defaultLocationId: string | null;
+                        effectiveDefaultLocationId: string | null;
+                        stockLocationPreferences: {
+                            /** Format: uuid */
+                            locationId: string;
+                            pickRank: number;
+                        }[];
                         positions: {
                             /** Format: uuid */
                             id: string;
                             location: string;
+                            locationId: string | null;
+                            warehouseId: string | null;
                             onHand: number;
                             reserved: number;
                             available: number;
@@ -141594,10 +143550,19 @@ export interface operations {
                             numerator: string;
                             denominator: string;
                         }[];
+                        defaultLocationId: string | null;
+                        effectiveDefaultLocationId: string | null;
+                        stockLocationPreferences: {
+                            /** Format: uuid */
+                            locationId: string;
+                            pickRank: number;
+                        }[];
                         positions: {
                             /** Format: uuid */
                             id: string;
                             location: string;
+                            locationId: string | null;
+                            warehouseId: string | null;
                             onHand: number;
                             reserved: number;
                             available: number;
@@ -141766,10 +143731,19 @@ export interface operations {
                             numerator: string;
                             denominator: string;
                         }[];
+                        defaultLocationId: string | null;
+                        effectiveDefaultLocationId: string | null;
+                        stockLocationPreferences: {
+                            /** Format: uuid */
+                            locationId: string;
+                            pickRank: number;
+                        }[];
                         positions: {
                             /** Format: uuid */
                             id: string;
                             location: string;
+                            locationId: string | null;
+                            warehouseId: string | null;
                             onHand: number;
                             reserved: number;
                             available: number;
@@ -141879,6 +143853,12 @@ export interface operations {
             content: {
                 "application/json": {
                     location: string;
+                } | {
+                    /** Format: uuid */
+                    locationId: string;
+                } | {
+                    /** @enum {boolean} */
+                    useDefault: true;
                 };
             };
         };
@@ -142042,10 +144022,19 @@ export interface operations {
                             numerator: string;
                             denominator: string;
                         }[];
+                        defaultLocationId: string | null;
+                        effectiveDefaultLocationId: string | null;
+                        stockLocationPreferences: {
+                            /** Format: uuid */
+                            locationId: string;
+                            pickRank: number;
+                        }[];
                         positions: {
                             /** Format: uuid */
                             id: string;
                             location: string;
+                            locationId: string | null;
+                            warehouseId: string | null;
                             onHand: number;
                             reserved: number;
                             available: number;
@@ -142214,10 +144203,19 @@ export interface operations {
                             numerator: string;
                             denominator: string;
                         }[];
+                        defaultLocationId: string | null;
+                        effectiveDefaultLocationId: string | null;
+                        stockLocationPreferences: {
+                            /** Format: uuid */
+                            locationId: string;
+                            pickRank: number;
+                        }[];
                         positions: {
                             /** Format: uuid */
                             id: string;
                             location: string;
+                            locationId: string | null;
+                            warehouseId: string | null;
                             onHand: number;
                             reserved: number;
                             available: number;

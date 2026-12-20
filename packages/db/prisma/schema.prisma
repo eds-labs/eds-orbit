@@ -4714,6 +4714,68 @@ model ProjectListPreference {
   @@index([userId])
 }
 
+/// Project-owned warehouse metadata. Stock balances remain on FinanceStockItem.
+model InventoryWarehouse {
+  id          String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  code        String
+  name        String
+  address     Json?
+  siteLabel   String?
+  type        String   @default("standard")
+  active      Boolean  @default(true)
+  version     Int      @default(1)
+  isLegacy    Boolean  @default(false)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, id], map: "inventory_warehouse_scope_key")
+  @@unique([workspaceId, projectId, code], map: "inventory_warehouse_code_key")
+}
+
+/// Warehouse-scoped bin identity with an immutable compatibility key for prior app versions.
+model InventoryStockLocation {
+  id                 String   @id @db.Uuid
+  workspaceId        String   @db.Uuid
+  projectId          String   @db.Uuid
+  warehouseId        String   @db.Uuid
+  parentId           String?  @db.Uuid
+  code               String
+  name               String
+  zone               String?
+  barcode            String?
+  capacityVolumeCm3  Decimal? @db.Decimal(18, 3)
+  capacityWeightG    Decimal? @db.Decimal(18, 3)
+  active             Boolean  @default(true)
+  salesEnabled       Boolean  @default(true)
+  reservationEnabled Boolean  @default(true)
+  isDefault          Boolean  @default(false)
+  legacyKey          String
+  version            Int      @default(1)
+  createdAt          DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, id], map: "inventory_stock_location_scope_key")
+  @@unique([workspaceId, projectId, warehouseId, id], map: "inventory_stock_location_parent_scope_key")
+  @@unique([workspaceId, projectId, warehouseId, code], map: "inventory_stock_location_code_key")
+  @@unique([workspaceId, projectId, barcode], map: "inventory_stock_location_barcode_key")
+  @@unique([workspaceId, projectId, legacyKey], map: "inventory_stock_location_legacy_key")
+  @@unique([workspaceId, projectId, id, legacyKey], map: "inventory_stock_location_binding_key")
+  @@index([workspaceId, projectId, warehouseId, parentId], map: "inventory_stock_location_parent_idx")
+}
+
+/// Article-specific default or pick preference; stock can exist without a preference.
+model InventoryArticleStockLocation {
+  workspaceId String  @db.Uuid
+  projectId   String  @db.Uuid
+  articleId   String  @db.Uuid
+  locationId  String  @db.Uuid
+  isDefault   Boolean @default(false)
+  pickRank    Int?
+
+  @@id([workspaceId, projectId, articleId, locationId])
+  @@index([workspaceId, projectId, locationId], map: "inventory_article_stock_location_location_idx")
+}
+
 model FinanceStockItem {
 id String @id @db.Uuid
 workspaceId String @db.Uuid
@@ -4724,6 +4786,8 @@ sku String
 variant String
 unit String
 location String
+/// The SQL insert trigger fills omitted legacy bindings. Persisted rows always have a binding.
+stockLocationId String? @db.Uuid
 onHand Int @default(0)
 inspectionOnHand Int @default(0)
 reserved Int @default(0)
@@ -4732,6 +4796,7 @@ version Int @default(1)
 @@unique([projectId, sku, location])
 @@index([projectId, articleId, location])
 @@index([projectId, location, articleId])
+@@index([workspaceId, projectId, stockLocationId, articleId], map: "inventory_stock_position_location_idx")
 }
 
 model FinanceSaleOrder {

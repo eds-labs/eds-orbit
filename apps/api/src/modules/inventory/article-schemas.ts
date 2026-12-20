@@ -1,3 +1,4 @@
+import { articleLocationSettingsView } from "./warehouse-schemas.ts";
 import { articlePagePricing, articlePriceCells, articlePriceQuery } from "../../../../../packages/schemas/src/inventory-table-pricing.ts";
 import {
   bundleStatus,
@@ -165,6 +166,8 @@ export const articleQuery = z
       .refine(hasNoNul)
       .default(""),
     location: key.optional(),
+    warehouseId: inputUuid.optional(),
+    locationId: inputUuid.optional(),
     manufacturerId: inputUuid.optional(),
     brandId: inputUuid.optional(),
     mpn: manufacturerPartNumber.optional(),
@@ -231,7 +234,11 @@ export const createArticleInput = z
     (value) => value.unit !== undefined || value.baseUnitCode !== undefined,
     "An article base unit is required",
   );
-export const createPositionInput = z.strictObject({ location: key });
+export const createPositionInput = z.union([
+  z.strictObject({ location: key }),
+  z.strictObject({ locationId: inputUuid }),
+  z.strictObject({ useDefault: z.literal(true) }),
+]);
 export const patchArticleInput = z
   .strictObject({
     version,
@@ -336,10 +343,13 @@ export const articleDetail = z.strictObject({
   baseUnitCode: unitCode.nullable(),
   identifiers: z.array(identifierView),
   units: z.array(articleUnitView),
+  ...articleLocationSettingsView.shape,
   positions: z.array(
     z.strictObject({
       id: uuid,
       location: z.string(),
+      locationId: uuid.nullable(),
+      warehouseId: uuid.nullable(),
       ...quantities,
       inspectionOnHand: z.int().nonnegative(),
       physicalOnHand: z.int().nonnegative(),
