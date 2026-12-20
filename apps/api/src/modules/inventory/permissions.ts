@@ -17,4 +17,8 @@ export const SETTINGS = {
   ...permission("inventory.settings", "Configure Inventory", ["owner"]),
   sensitive: true,
 };
-export const permissions = [READ, WRITE, SETTINGS];
+export const COUNT_APPROVE = {
+  ...permission("inventory.count.approve", "Approve and post stock count variances", ["owner"]),
+  sensitive: true,
+};
+export const permissions = [READ, WRITE, SETTINGS, COUNT_APPROVE];

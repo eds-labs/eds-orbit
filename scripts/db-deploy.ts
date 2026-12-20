@@ -401,6 +401,14 @@ try {
       GRANT UPDATE (status,"closedBy","closedAt","purchasingDraftId") ON "InventoryReplenishmentProposal" TO orbit_app;
     END IF;
   END $$`);
+  await migrator.query(`DO $$
+  BEGIN
+    IF to_regclass('public."InventoryCountSession"') IS NOT NULL THEN
+      GRANT SELECT,INSERT ON "InventoryCountSession","InventoryCountLine","InventoryCountEvent" TO orbit_app;
+      GRANT UPDATE (status,version,round,"countedAsOf","assigneeId") ON "InventoryCountSession" TO orbit_app;
+      GRANT UPDATE ("observedOnHand","observedInspectionOnHand","movementId") ON "InventoryCountLine" TO orbit_app;
+    END IF;
+  END $$`);
   // Variant image mappings and exclusions are immutable references; replacing
   // a mapping removes its old links and inserts its new links.
   await migrator.query(

@@ -107,6 +107,9 @@ describe("static module registry", () => {
     expect(registry.tableOwner.get("FinanceStockItem")).toBe("inventory");
     expect(registry.tableOwner.get("InventoryStockTransfer")).toBe("inventory");
     expect(registry.tableOwner.get("InventoryStockTransferEvent")).toBe("inventory");
+    expect(registry.tableOwner.get("InventoryCountSession")).toBe("inventory");
+    expect(registry.tableOwner.get("InventoryCountLine")).toBe("inventory");
+    expect(registry.tableOwner.get("InventoryCountEvent")).toBe("inventory");
     expect(registry.tableOwner.get("PurchasingSupplier")).toBe("purchasing");
     expect(registry.tableOwner.get("FinanceShipment")).toBe("logistics");
     expect(registry.tableOwner.get("WorkAttendance")).toBe("hr");

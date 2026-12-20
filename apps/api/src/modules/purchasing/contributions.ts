@@ -1,5 +1,8 @@
 import { hasOpenStockPurchaseCommitment } from "./tracking-compatibility.ts";
-import { readPurchaseArticleTablePrices } from "./cost-basis.ts";
+import {
+  inspectInventoryValuationReceipts,
+  readPurchaseArticleTablePrices,
+} from "./cost-basis.ts";
 import { purchasingSupplierChanges } from "./partner-master-changes.ts";
 import type { ModuleContributions } from "../../platform/modules/contributions.ts";
 import { purchaseReplacementReceiptOrigin } from "./order-replacements.ts";
@@ -18,6 +21,7 @@ import { purchasingPartnerExtension } from "./suppliers.ts";
 
 export const purchasingContributions: ModuleContributions = {
   articleTablePurchasePrices: readPurchaseArticleTablePrices,
+  inventoryValuationReceiptEvidence: inspectInventoryValuationReceipts,
   assistant: { features: () => ["purchasing"], instructions: () => [] },
   tools: purchasingPricingReadTools,
   unavailableCode: "PURCHASING_DISABLED",

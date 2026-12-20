@@ -1,3 +1,4 @@
+import type { CountSession } from "../../../packages/schemas/src/inventory-counts.ts";
 import { Client } from "pg";
 import { isLocalTestDatabase } from "../../../scripts/test-database.ts";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -218,6 +219,115 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         ...input, previewToken, requestId: randomUUID(),
       }));
     }
+
+    it("reconciles blind scheduled counts only after a fresh owner approval and replays the original correction", async () => {
+      remoteAddress = "198.18.35.112";
+      const { article, sourceItemId, destinationItemId, warehouseId } = await transferPositions("COUNT-VERSIONED");
+      async function change(delta: number) {
+        return result(call("POST", `/items/${sourceItemId}/movements`, {
+          kind: delta > 0 ? "receipt" : "withdrawal", externalKey: randomUUID(),
+          reason: "Synthetic movement during counting", delta,
+        }));
+      }
+      await change(8);
+      const schedule = {
+        requestId: randomUUID(), warehouseId, kind: "scheduled", scheduledOn: "2020-01-01",
+        itemIds: [sourceItemId, destinationItemId], blind: true, reason: "Scheduled warehouse count",
+      } as const;
+      const planned = await result<CountSession>(call("POST", "/counts", schedule));
+      const path = `/counts/${planned.id}`;
+      const step = (version: number, reason: string) => ({ requestId: randomUUID(), version, reason });
+      expect((await call("GET", path, undefined, "viewer")).statusCode).toBe(403);
+      expect((await call("GET", path, undefined, "owner", sibling)).statusCode).toBe(404);
+      expect(await result(call("GET", `/counts?articleId=${article.id}`))).toMatchObject({
+        items: [expect.objectContaining({ id: planned.id })],
+      });
+      const first = await result<CountSession>(call("POST", path + "/start", step(planned.version, "Open blind count")));
+      expect(first).toMatchObject({ status: "counting", round: 1 });
+      expect(first.lines.every(({ expectedOnHand }) => expectedOnHand === null)).toBe(true);
+      const report = (session: CountSession) => ({
+        ...step(session.version, "Observed seven"),
+        lines: session.lines.map(({ id, itemId }) => ({
+          id, onHand: itemId === sourceItemId ? 7 : 0, inspectionOnHand: 0,
+        })),
+      });
+      const firstReview = await result<CountSession>(call("POST", path + "/observe", report(first)));
+      expect(firstReview.lines.find(({ itemId }) => itemId === sourceItemId)?.expectedOnHand).toBe(8);
+      await change(1);
+      await change(-1);
+      const stale = await call("POST", path + "/approve", step(firstReview.version, "Stale count"));
+      expect(stale.statusCode).toBe(409);
+      expect(stale.json()).toMatchObject({ error: { code: "COUNT_MOVEMENT_CONFLICT" } });
+      const recount = await result<CountSession>(call("POST", path + "/recount", step(firstReview.version, "Recount after movement")));
+      const review = await result<CountSession>(call("POST", path + "/observe", report(recount)));
+      const approval = step(review.version, "Verified recount variance");
+      expect((await call("POST", path + "/approve", approval, "editor")).statusCode).toBe(403);
+      const receipts = await Promise.all([0, 1].map(() => result<CountSession>(call("POST", path + "/approve", approval))));
+      expect(receipts[0]).toEqual(receipts[1]);
+      expect(receipts[0]).toMatchObject({ status: "closed", round: 2 });
+      expect(receipts[0]!.history.filter(({ action }) => action === "observe")).toHaveLength(2);
+      const correction = receipts[0]!.lines.find(({ itemId }) => itemId === sourceItemId);
+      expect(correction?.movementId).toBeTruthy();
+      expect(await result(call("GET", `/stock-items/${sourceItemId}/history`))).toMatchObject({
+        items: expect.arrayContaining([expect.objectContaining({
+          kind: "correction", delta: -1, id: correction!.movementId, countSessionId: planned.id,
+        })]),
+      });
+      expect(await result(call("GET", `/articles/${article.id}`))).toMatchObject({
+        positions: expect.arrayContaining([expect.objectContaining({ id: sourceItemId, onHand: 7 })]),
+      });
+      remoteAddress = undefined;
+    });
+
+    it("reassigns manual cycle counts and adjusts only the identified lot", async () => {
+      remoteAddress = "198.18.35.113";
+      const { article, sourceItemId, warehouseId } = await transferPositions("COUNT-KNOWN-LOTS");
+      await result(call("PATCH", `/articles/${article.id}/tracking`, {
+        version: article.version, mode: "lot", rotation: "fifo", expiryRequired: false,
+      }));
+      for (const lotCode of ["COUNT-FIRST", "COUNT-SECOND"])
+        await result(call("POST", `/stock-items/${sourceItemId}/tracked-movements`, {
+          kind: "receipt", externalKey: randomUUID(), quantity: 3, lotCode, reason: "Synthetic identified lot",
+        }));
+      const reason = "Manual cycle count of known stock";
+      const input = {
+        requestId: randomUUID(), warehouseId, kind: "cycle", frequencyDays: 30,
+        scheduledOn: "2020-01-01", itemIds: [sourceItemId], blind: false, reason,
+      };
+      const count = await result<CountSession>(call("POST", "/counts", input));
+      const path = `/counts/${count.id}`;
+      const step = (version: number) => ({ requestId: randomUUID(), version, reason });
+      expect(await result(call("GET", "/members"))).toMatchObject({
+        items: expect.arrayContaining([expect.objectContaining({ userId: users.get("editor")!.id, role: "editor" })]),
+      });
+      expect((await call("POST", path + "/reassign", { ...step(count.version), assigneeId: users.get("viewer")!.id })).statusCode).toBe(404);
+      const assigned = await result<CountSession>(call("POST", path + "/reassign", {
+        ...step(count.version), assigneeId: users.get("editor")!.id,
+      }));
+      expect(assigned).toMatchObject({ assigneeId: users.get("editor")!.id, frequencyDays: 30, kind: "cycle" });
+      const opened = await result<CountSession>(call("POST", path + "/start", step(assigned.version), "editor"));
+      expect(opened.lines).toHaveLength(2);
+      const observations = {
+        ...step(opened.version),
+        lines: opened.lines.map(({ id, lotCode }) => ({
+          id, onHand: lotCode === "COUNT-FIRST" ? 2 : 3, inspectionOnHand: 0,
+        })),
+      };
+      expect((await call("POST", path + "/observe", observations)).statusCode).toBe(403);
+      const observed = await result<CountSession>(call("POST", path + "/observe", observations, "editor"));
+      const closed = await result<CountSession>(call("POST", path + "/approve", step(observed.version)));
+      const original = closed.lines.find(({ lotCode }) => lotCode === "COUNT-FIRST")!;
+      const other = closed.lines.find(({ lotCode }) => lotCode === "COUNT-SECOND")!;
+      expect(original.movementId).toBeTruthy();
+      expect(other.movementId).toBeNull();
+      const traces = await scoped(workspaceId, projectId, (tx) => tx.inventoryStockTrace.findMany({
+        where: { itemId: sourceItemId }, select: { id: true, onHand: true },
+      }));
+      expect(traces).toEqual(expect.arrayContaining([
+        { id: original.traceId, onHand: 2 }, { id: other.traceId, onHand: 3 },
+      ]));
+      remoteAddress = undefined;
+    });
 
     it("versions warehouse planning policies and never suggests from unavailable owner data", async () => {
       remoteAddress = "198.18.35.118";

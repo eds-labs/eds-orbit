@@ -100,6 +100,9 @@ const PROJECT_TABLES = [
   "InventoryStockHold",
   "InventoryStockPolicy",
   "InventoryReplenishmentProposal",
+  "InventoryCountEvent",
+  "InventoryCountLine",
+  "InventoryCountSession",
   "InventoryStockTransfer",
   "InventoryStockTransferEvent",
   "InventoryStockLot",
@@ -421,6 +424,9 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     InventoryStockHold: [true, true, false, false],
     InventoryStockPolicy: [true, true, false, false],
     InventoryReplenishmentProposal: [true, true, false, false],
+    InventoryCountEvent: [true, true, false, false],
+    InventoryCountLine: [true, true, false, false],
+    InventoryCountSession: [true, true, false, false],
     InventoryStockTransfer: [true, true, false, false],
     InventoryStockTransferEvent: [true, true, false, false],
     InventoryStockLot: [true, true, false, false],
@@ -1186,6 +1192,32 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
           ...projectScope, id: randomUUID(), articleId: article.id, warehouseId: warehouse.id,
           policyId: policy.id, policyVersion: policy.version, unitCode: policy.unitCode, quantity: 6,
           requestId: randomUUID(), requestHash: "a".repeat(64), snapshot: {}, createdBy: s.userId,
+        },
+      });
+      const count = await tx.inventoryCountSession.create({
+        data: {
+          ...projectScope, id: randomUUID(), warehouseId: warehouse.id,
+          kind: "scheduled", scheduledOn: new Date("2026-12-20"),
+          assigneeId: s.userId, createdBy: s.userId, reason: "Synthetic cycle count",
+          itemIds: [stockItem.id],
+        },
+      });
+      await tx.inventoryCountSession.update({
+        where: { id: count.id },
+        data: { status: "counting", round: 1, version: 2, countedAsOf: new Date() },
+      });
+      await tx.inventoryCountLine.create({
+        data: {
+          ...projectScope, id: randomUUID(), sessionId: count.id, itemId: stockItem.id,
+          articleId: article.id, location: stockItem.location, round: 1,
+          positionVersion: stockItem.version,
+          expectedOnHand: stockItem.onHand, expectedInspectionOnHand: stockItem.inspectionOnHand,
+        },
+      });
+      await tx.inventoryCountEvent.create({
+        data: {
+          ...projectScope, id: randomUUID(), sessionId: count.id, requestId: randomUUID(),
+          requestHash: "fixture-count", action: "start", actorId: s.userId, payload: {},
         },
       });
       const transfer = await tx.inventoryStockTransfer.create({
@@ -3090,11 +3122,15 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         AND relname IN ('InventoryWarehouse', 'InventoryStockLocation', 'InventoryArticleStockLocation', 'InventoryStockHold',
           'InventoryStockLot', 'InventoryStockTrace', 'InventoryStockTraceMovement', 'InventoryStockTraceReservation',
           'InventoryStockTransfer', 'InventoryStockTransferEvent', 'InventoryStockPolicy',
-          'InventoryReplenishmentProposal', 'SalesPickConfirmation')
+          'InventoryReplenishmentProposal', 'InventoryCountSession', 'InventoryCountLine',
+          'InventoryCountEvent', 'SalesPickConfirmation')
       ORDER BY relname
     `;
     expect(grants).toEqual([
       { tableName: "InventoryArticleStockLocation", access: false },
+      { tableName: "InventoryCountEvent", access: false },
+      { tableName: "InventoryCountLine", access: false },
+      { tableName: "InventoryCountSession", access: false },
       { tableName: "InventoryReplenishmentProposal", access: false },
       { tableName: "InventoryStockHold", access: false },
       { tableName: "InventoryStockLocation", access: false },
@@ -3136,6 +3172,27 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
     expect(updates).toEqual(["dispatched", "received", "returned", "status", "version"].map((columnName) => ({
       tableName: "InventoryStockTransfer", columnName,
     })));
+  });
+
+  it("permits only count progress and actual quantity updates while preserving provenance", async () => {
+    const updates = await db.$queryRaw<{ tableName: string; columnName: string }[]>`
+      SELECT table_def.relname AS "tableName", column_def.attname AS "columnName"
+      FROM pg_attribute column_def
+      JOIN pg_class table_def ON table_def.oid = column_def.attrelid
+      WHERE table_def.relname IN ('InventoryCountSession', 'InventoryCountLine', 'InventoryCountEvent')
+        AND table_def.relnamespace = 'public'::regnamespace
+        AND column_def.attnum > 0 AND NOT column_def.attisdropped
+        AND has_column_privilege(current_user, table_def.oid, column_def.attname, 'UPDATE')
+      ORDER BY table_def.relname, column_def.attname
+    `;
+    expect(updates).toEqual([
+      ...["movementId", "observedInspectionOnHand", "observedOnHand"].map((columnName) => ({
+        tableName: "InventoryCountLine", columnName,
+      })),
+      ...["assigneeId", "countedAsOf", "round", "status", "version"].map((columnName) => ({
+        tableName: "InventoryCountSession", columnName,
+      })),
+    ]);
   });
 
   it("grants planning revision and proposal closure without permitting provenance rewrites", async () => {

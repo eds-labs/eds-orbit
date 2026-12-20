@@ -34,6 +34,7 @@ export const historyView = z.object({
       reversesMovementId: z.uuid().nullable(),
       manualMovement: manualMovementDetails.optional(),
       transferId: z.uuid().optional(),
+      countSessionId: z.uuid().optional(),
     }),
   ),
   nextCursor: z.uuid().nullable(),
@@ -139,6 +140,12 @@ export async function readStockHistory(
       [event.outMovementId, event.inMovementId].flatMap((id) => id ? [[id, event] as const] : []),
     ),
   );
+  const corrections = page.filter(({ kind }) => kind === "correction").map(({ id }) => id);
+  const countLines = corrections.length ? await tx.inventoryCountLine.findMany({
+    where: { ...tenant, movementId: { in: corrections } },
+    select: { movementId: true, sessionId: true },
+  }) : [];
+  const countByMovement = new Map(countLines.map(({ movementId, sessionId }) => [movementId, sessionId]));
   const holdIds = page.flatMap((row) =>
     row.stockHoldId && row.kind !== "hold_created" ? [row.stockHoldId] : [],
   );
@@ -179,6 +186,7 @@ export async function readStockHistory(
       createdAt: createdAt.toISOString(),
       manualMovement: manualById.get(row.id),
       transferId: stockOperationById.get(row.id)?.transferId ?? undefined,
+      countSessionId: countByMovement.get(row.id),
       reversesMovementId: returnReversal(row.kind)
         ? (originalReturns.get(row.reason) ?? null)
         : row.stockHoldId && row.kind !== "hold_created"

@@ -187,6 +187,10 @@ export type ModuleContributions = {
   inventoryPlanningSales?: (
     tx: DbTx, scope: Scope, target: { articleId: string; warehouseId: string; from: Date; until: Date },
   ) => Promise<{ unreserved: number; sold: number; returned: number } | null>;
+  /** Availability of a scoped native cost input. Contains no prices or valuation. */
+  inventoryValuationReceiptEvidence?: (
+    tx: DbTx, scope: Scope, articleId: string,
+  ) => Promise<"available" | "missing" | "unavailable">;
   /** Resolves a Purchasing-owned receipt line for the Inventory stock writer. */
   purchaseReceiptOrigin?: (
     tx: DbTx,
@@ -1721,6 +1725,10 @@ export function registeredInventoryPlanningPurchasing() {
 
 export function registeredInventoryPlanningSales() {
   return current().byModule.get("sales")?.inventoryPlanningSales;
+}
+
+export function registeredInventoryValuationReceiptEvidence() {
+  return current().byModule.get("purchasing")?.inventoryValuationReceiptEvidence;
 }
 
 export function registeredPurchaseReceiptOrigin() {

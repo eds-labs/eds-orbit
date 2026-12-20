@@ -1400,6 +1400,16 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
 
     it("credits only assigned native inbound and keeps authorized replacements separate", async () => {
       const article = await createArticle("AP04-PLANNING-INBOUND");
+      const readiness = `${articlePath(article.id)}/valuation-readiness`;
+      const unvalued = {
+        status: "unvalued", value: null, method: null, currency: null,
+        reason: "valuation_policy_approval_required", fxEvidence: "not_evaluated",
+      };
+      expect(await success(request("GET", readiness))).toEqual({
+        ...unvalued, receiptCostEvidence: "missing",
+      });
+      await failure(request("GET", readiness, undefined, "viewer"), 403, "FORBIDDEN");
+      await failure(request("GET", readiness, undefined, "owner", sibling), 404, "NOT_FOUND");
       const position = article.positions[0]!.id;
       const owner = { workspaceId, projectId: project, userId: accounts.get("owner")!.id, role: "owner" as const };
       const warehouseId = await scoped(workspaceId, project, async (tx) => {
@@ -1440,6 +1450,22 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         requestId: randomUUID(), lines: [receiptLine(order.lines[0]!, position, "4")],
       }));
       expect(await inbound()).toEqual({ normal: 6, replacement: 0, undated: 6, unassigned: 3 });
+      expect(await success(request("GET", readiness))).toEqual({
+        ...unvalued, receiptCostEvidence: "available",
+      });
+      const purchasingRole = { projectId: project, userId: accounts.get("editor")!.id, moduleId: "purchasing" };
+      await authDb.projectMemberModuleRole.upsert({
+        where: { projectId_userId_moduleId: purchasingRole },
+        update: { role: "viewer" },
+        create: { ...purchasingRole, workspaceId, role: "viewer" },
+      });
+      try {
+        expect(await success(request("GET", readiness, undefined, "editor"))).toEqual({
+          ...unvalued, receiptCostEvidence: "unavailable",
+        });
+      } finally {
+        await authDb.projectMemberModuleRole.deleteMany({ where: purchasingRole });
+      }
       await success(request("POST", cancel(order), { requestId: randomUUID(), reason: "Cancel the remaining six" }));
       expect(await inbound()).toEqual({ normal: 0, replacement: 0, undated: 0, unassigned: 3 });
 

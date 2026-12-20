@@ -9077,6 +9077,143 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/inventory/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/members */
+        get: operations["GET__api_projects__projectId_inventory_members"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/counts */
+        get: operations["GET__api_projects__projectId_inventory_counts"];
+        put?: never;
+        /** /api/projects/:projectId/inventory/counts */
+        post: operations["POST__api_projects__projectId_inventory_counts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/counts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/counts/:id */
+        get: operations["GET__api_projects__projectId_inventory_counts__id"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/counts/{id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/counts/:id/start */
+        post: operations["POST__api_projects__projectId_inventory_counts__id_start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/counts/{id}/observe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/counts/:id/observe */
+        post: operations["POST__api_projects__projectId_inventory_counts__id_observe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/counts/{id}/recount": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/counts/:id/recount */
+        post: operations["POST__api_projects__projectId_inventory_counts__id_recount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/counts/{id}/reassign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/counts/:id/reassign */
+        post: operations["POST__api_projects__projectId_inventory_counts__id_reassign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/counts/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/counts/:id/approve */
+        post: operations["POST__api_projects__projectId_inventory_counts__id_approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/inventory/articles/{id}/warehouses/{warehouseId}/planning": {
         parameters: {
             query?: never;
@@ -9139,6 +9276,23 @@ export interface paths {
         put?: never;
         /** /api/projects/:projectId/inventory/articles/:id/warehouses/:warehouseId/planning/proposals/:proposalId/dismiss */
         post: operations["POST__api_projects__projectId_inventory_articles__id_warehouses__warehouseId_planning_proposals__proposalId_dismiss"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/articles/{id}/valuation-readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/articles/:id/valuation-readiness */
+        get: operations["GET__api_projects__projectId_inventory_articles__id_valuation_readiness"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -111854,6 +112008,8 @@ export interface operations {
                             };
                             /** Format: uuid */
                             transferId?: string;
+                            /** Format: uuid */
+                            countSessionId?: string;
                         }[];
                         nextCursor: string | null;
                     };
@@ -111897,6 +112053,8 @@ export interface operations {
                             };
                             /** Format: uuid */
                             transferId?: string;
+                            /** Format: uuid */
+                            countSessionId?: string;
                         }[];
                         nextCursor: string | null;
                     };
@@ -112041,6 +112199,8 @@ export interface operations {
                             };
                             /** Format: uuid */
                             transferId?: string;
+                            /** Format: uuid */
+                            countSessionId?: string;
                         }[];
                         nextCursor: string | null;
                     };
@@ -112084,6 +112244,8 @@ export interface operations {
                             };
                             /** Format: uuid */
                             transferId?: string;
+                            /** Format: uuid */
+                            countSessionId?: string;
                         }[];
                         nextCursor: string | null;
                     };
@@ -115042,6 +115204,2063 @@ export interface operations {
             };
         };
     };
+    GET__api_projects__projectId_inventory_members: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            userId: string;
+                            name: string;
+                            /** @enum {string} */
+                            role: "owner" | "editor";
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            userId: string;
+                            name: string;
+                            /** @enum {string} */
+                            role: "owner" | "editor";
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_inventory_counts: {
+        parameters: {
+            query?: {
+                warehouseId?: string;
+                articleId?: string;
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            warehouseId: string;
+                            /** @enum {string} */
+                            kind: "scheduled" | "cycle";
+                            /** @enum {string} */
+                            status: "planned" | "counting" | "review" | "closed";
+                            /** Format: date */
+                            scheduledOn: string;
+                            frequencyDays: number | null;
+                            countedAsOf: string | null;
+                            blind: boolean;
+                            assigneeId: string;
+                            version: number;
+                            round: number;
+                            reason: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            warehouseId: string;
+                            /** @enum {string} */
+                            kind: "scheduled" | "cycle";
+                            /** @enum {string} */
+                            status: "planned" | "counting" | "review" | "closed";
+                            /** Format: date */
+                            scheduledOn: string;
+                            frequencyDays: number | null;
+                            countedAsOf: string | null;
+                            blind: boolean;
+                            assigneeId: string;
+                            version: number;
+                            round: number;
+                            reason: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_counts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    requestId: string;
+                    /** Format: uuid */
+                    warehouseId: string;
+                    /** @enum {string} */
+                    kind: "scheduled" | "cycle";
+                    /** Format: date */
+                    scheduledOn: string;
+                    frequencyDays?: number;
+                    blind: boolean;
+                    assigneeId?: string;
+                    itemIds: string[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        /** @enum {string} */
+                        kind: "scheduled" | "cycle";
+                        /** @enum {string} */
+                        status: "planned" | "counting" | "review" | "closed";
+                        /** Format: date */
+                        scheduledOn: string;
+                        frequencyDays: number | null;
+                        countedAsOf: string | null;
+                        blind: boolean;
+                        assigneeId: string;
+                        version: number;
+                        round: number;
+                        reason: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            location: string;
+                            traceId: string | null;
+                            lotCode: null | string;
+                            serial: null | string;
+                            expectedOnHand: number | null;
+                            expectedInspectionOnHand: number | null;
+                            observedOnHand: number | null;
+                            observedInspectionOnHand: number | null;
+                            movementId: string | null;
+                        }[];
+                        history: {
+                            /** @enum {string} */
+                            action: "create" | "start" | "observe" | "recount" | "reassign" | "approve";
+                            actorId: string;
+                            /** Format: date-time */
+                            at: string;
+                            reason: string;
+                            round: number;
+                            lines?: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                itemId: string;
+                                /** Format: uuid */
+                                articleId: string;
+                                location: string;
+                                traceId: string | null;
+                                lotCode: null | string;
+                                serial: null | string;
+                                expectedOnHand: number | null;
+                                expectedInspectionOnHand: number | null;
+                                observedOnHand: number | null;
+                                observedInspectionOnHand: number | null;
+                                movementId: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        /** @enum {string} */
+                        kind: "scheduled" | "cycle";
+                        /** @enum {string} */
+                        status: "planned" | "counting" | "review" | "closed";
+                        /** Format: date */
+                        scheduledOn: string;
+                        frequencyDays: number | null;
+                        countedAsOf: string | null;
+                        blind: boolean;
+                        assigneeId: string;
+                        version: number;
+                        round: number;
+                        reason: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            location: string;
+                            traceId: string | null;
+                            lotCode: null | string;
+                            serial: null | string;
+                            expectedOnHand: number | null;
+                            expectedInspectionOnHand: number | null;
+                            observedOnHand: number | null;
+                            observedInspectionOnHand: number | null;
+                            movementId: string | null;
+                        }[];
+                        history: {
+                            /** @enum {string} */
+                            action: "create" | "start" | "observe" | "recount" | "reassign" | "approve";
+                            actorId: string;
+                            /** Format: date-time */
+                            at: string;
+                            reason: string;
+                            round: number;
+                            lines?: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                itemId: string;
+                                /** Format: uuid */
+                                articleId: string;
+                                location: string;
+                                traceId: string | null;
+                                lotCode: null | string;
+                                serial: null | string;
+                                expectedOnHand: number | null;
+                                expectedInspectionOnHand: number | null;
+                                observedOnHand: number | null;
+                                observedInspectionOnHand: number | null;
+                                movementId: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_inventory_counts__id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        /** @enum {string} */
+                        kind: "scheduled" | "cycle";
+                        /** @enum {string} */
+                        status: "planned" | "counting" | "review" | "closed";
+                        /** Format: date */
+                        scheduledOn: string;
+                        frequencyDays: number | null;
+                        countedAsOf: string | null;
+                        blind: boolean;
+                        assigneeId: string;
+                        version: number;
+                        round: number;
+                        reason: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            location: string;
+                            traceId: string | null;
+                            lotCode: null | string;
+                            serial: null | string;
+                            expectedOnHand: number | null;
+                            expectedInspectionOnHand: number | null;
+                            observedOnHand: number | null;
+                            observedInspectionOnHand: number | null;
+                            movementId: string | null;
+                        }[];
+                        history: {
+                            /** @enum {string} */
+                            action: "create" | "start" | "observe" | "recount" | "reassign" | "approve";
+                            actorId: string;
+                            /** Format: date-time */
+                            at: string;
+                            reason: string;
+                            round: number;
+                            lines?: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                itemId: string;
+                                /** Format: uuid */
+                                articleId: string;
+                                location: string;
+                                traceId: string | null;
+                                lotCode: null | string;
+                                serial: null | string;
+                                expectedOnHand: number | null;
+                                expectedInspectionOnHand: number | null;
+                                observedOnHand: number | null;
+                                observedInspectionOnHand: number | null;
+                                movementId: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        /** @enum {string} */
+                        kind: "scheduled" | "cycle";
+                        /** @enum {string} */
+                        status: "planned" | "counting" | "review" | "closed";
+                        /** Format: date */
+                        scheduledOn: string;
+                        frequencyDays: number | null;
+                        countedAsOf: string | null;
+                        blind: boolean;
+                        assigneeId: string;
+                        version: number;
+                        round: number;
+                        reason: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            location: string;
+                            traceId: string | null;
+                            lotCode: null | string;
+                            serial: null | string;
+                            expectedOnHand: number | null;
+                            expectedInspectionOnHand: number | null;
+                            observedOnHand: number | null;
+                            observedInspectionOnHand: number | null;
+                            movementId: string | null;
+                        }[];
+                        history: {
+                            /** @enum {string} */
+                            action: "create" | "start" | "observe" | "recount" | "reassign" | "approve";
+                            actorId: string;
+                            /** Format: date-time */
+                            at: string;
+                            reason: string;
+                            round: number;
+                            lines?: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                itemId: string;
+                                /** Format: uuid */
+                                articleId: string;
+                                location: string;
+                                traceId: string | null;
+                                lotCode: null | string;
+                                serial: null | string;
+                                expectedOnHand: number | null;
+                                expectedInspectionOnHand: number | null;
+                                observedOnHand: number | null;
+                                observedInspectionOnHand: number | null;
+                                movementId: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_counts__id_start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    requestId: string;
+                    version: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        /** @enum {string} */
+                        kind: "scheduled" | "cycle";
+                        /** @enum {string} */
+                        status: "planned" | "counting" | "review" | "closed";
+                        /** Format: date */
+                        scheduledOn: string;
+                        frequencyDays: number | null;
+                        countedAsOf: string | null;
+                        blind: boolean;
+                        assigneeId: string;
+                        version: number;
+                        round: number;
+                        reason: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            location: string;
+                            traceId: string | null;
+                            lotCode: null | string;
+                            serial: null | string;
+                            expectedOnHand: number | null;
+                            expectedInspectionOnHand: number | null;
+                            observedOnHand: number | null;
+                            observedInspectionOnHand: number | null;
+                            movementId: string | null;
+                        }[];
+                        history: {
+                            /** @enum {string} */
+                            action: "create" | "start" | "observe" | "recount" | "reassign" | "approve";
+                            actorId: string;
+                            /** Format: date-time */
+                            at: string;
+                            reason: string;
+                            round: number;
+                            lines?: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                itemId: string;
+                                /** Format: uuid */
+                                articleId: string;
+                                location: string;
+                                traceId: string | null;
+                                lotCode: null | string;
+                                serial: null | string;
+                                expectedOnHand: number | null;
+                                expectedInspectionOnHand: number | null;
+                                observedOnHand: number | null;
+                                observedInspectionOnHand: number | null;
+                                movementId: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        /** @enum {string} */
+                        kind: "scheduled" | "cycle";
+                        /** @enum {string} */
+                        status: "planned" | "counting" | "review" | "closed";
+                        /** Format: date */
+                        scheduledOn: string;
+                        frequencyDays: number | null;
+                        countedAsOf: string | null;
+                        blind: boolean;
+                        assigneeId: string;
+                        version: number;
+                        round: number;
+                        reason: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            location: string;
+                            traceId: string | null;
+                            lotCode: null | string;
+                            serial: null | string;
+                            expectedOnHand: number | null;
+                            expectedInspectionOnHand: number | null;
+                            observedOnHand: number | null;
+                            observedInspectionOnHand: number | null;
+                            movementId: string | null;
+                        }[];
+                        history: {
+                            /** @enum {string} */
+                            action: "create" | "start" | "observe" | "recount" | "reassign" | "approve";
+                            actorId: string;
+                            /** Format: date-time */
+                            at: string;
+                            reason: string;
+                            round: number;
+                            lines?: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                itemId: string;
+                                /** Format: uuid */
+                                articleId: string;
+                                location: string;
+                                traceId: string | null;
+                                lotCode: null | string;
+                                serial: null | string;
+                                expectedOnHand: number | null;
+                                expectedInspectionOnHand: number | null;
+                                observedOnHand: number | null;
+                                observedInspectionOnHand: number | null;
+                                movementId: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_counts__id_observe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    requestId: string;
+                    version: number;
+                    reason: string;
+                    lines: {
+                        /** Format: uuid */
+                        id: string;
+                        onHand: number;
+                        inspectionOnHand: number;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        /** @enum {string} */
+                        kind: "scheduled" | "cycle";
+                        /** @enum {string} */
+                        status: "planned" | "counting" | "review" | "closed";
+                        /** Format: date */
+                        scheduledOn: string;
+                        frequencyDays: number | null;
+                        countedAsOf: string | null;
+                        blind: boolean;
+                        assigneeId: string;
+                        version: number;
+                        round: number;
+                        reason: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            location: string;
+                            traceId: string | null;
+                            lotCode: null | string;
+                            serial: null | string;
+                            expectedOnHand: number | null;
+                            expectedInspectionOnHand: number | null;
+                            observedOnHand: number | null;
+                            observedInspectionOnHand: number | null;
+                            movementId: string | null;
+                        }[];
+                        history: {
+                            /** @enum {string} */
+                            action: "create" | "start" | "observe" | "recount" | "reassign" | "approve";
+                            actorId: string;
+                            /** Format: date-time */
+                            at: string;
+                            reason: string;
+                            round: number;
+                            lines?: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                itemId: string;
+                                /** Format: uuid */
+                                articleId: string;
+                                location: string;
+                                traceId: string | null;
+                                lotCode: null | string;
+                                serial: null | string;
+                                expectedOnHand: number | null;
+                                expectedInspectionOnHand: number | null;
+                                observedOnHand: number | null;
+                                observedInspectionOnHand: number | null;
+                                movementId: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        /** @enum {string} */
+                        kind: "scheduled" | "cycle";
+                        /** @enum {string} */
+                        status: "planned" | "counting" | "review" | "closed";
+                        /** Format: date */
+                        scheduledOn: string;
+                        frequencyDays: number | null;
+                        countedAsOf: string | null;
+                        blind: boolean;
+                        assigneeId: string;
+                        version: number;
+                        round: number;
+                        reason: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            location: string;
+                            traceId: string | null;
+                            lotCode: null | string;
+                            serial: null | string;
+                            expectedOnHand: number | null;
+                            expectedInspectionOnHand: number | null;
+                            observedOnHand: number | null;
+                            observedInspectionOnHand: number | null;
+                            movementId: string | null;
+                        }[];
+                        history: {
+                            /** @enum {string} */
+                            action: "create" | "start" | "observe" | "recount" | "reassign" | "approve";
+                            actorId: string;
+                            /** Format: date-time */
+                            at: string;
+                            reason: string;
+                            round: number;
+                            lines?: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                itemId: string;
+                                /** Format: uuid */
+                                articleId: string;
+                                location: string;
+                                traceId: string | null;
+                                lotCode: null | string;
+                                serial: null | string;
+                                expectedOnHand: number | null;
+                                expectedInspectionOnHand: number | null;
+                                observedOnHand: number | null;
+                                observedInspectionOnHand: number | null;
+                                movementId: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_counts__id_recount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    requestId: string;
+                    version: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        /** @enum {string} */
+                        kind: "scheduled" | "cycle";
+                        /** @enum {string} */
+                        status: "planned" | "counting" | "review" | "closed";
+                        /** Format: date */
+                        scheduledOn: string;
+                        frequencyDays: number | null;
+                        countedAsOf: string | null;
+                        blind: boolean;
+                        assigneeId: string;
+                        version: number;
+                        round: number;
+                        reason: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            location: string;
+                            traceId: string | null;
+                            lotCode: null | string;
+                            serial: null | string;
+                            expectedOnHand: number | null;
+                            expectedInspectionOnHand: number | null;
+                            observedOnHand: number | null;
+                            observedInspectionOnHand: number | null;
+                            movementId: string | null;
+                        }[];
+                        history: {
+                            /** @enum {string} */
+                            action: "create" | "start" | "observe" | "recount" | "reassign" | "approve";
+                            actorId: string;
+                            /** Format: date-time */
+                            at: string;
+                            reason: string;
+                            round: number;
+                            lines?: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                itemId: string;
+                                /** Format: uuid */
+                                articleId: string;
+                                location: string;
+                                traceId: string | null;
+                                lotCode: null | string;
+                                serial: null | string;
+                                expectedOnHand: number | null;
+                                expectedInspectionOnHand: number | null;
+                                observedOnHand: number | null;
+                                observedInspectionOnHand: number | null;
+                                movementId: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        /** @enum {string} */
+                        kind: "scheduled" | "cycle";
+                        /** @enum {string} */
+                        status: "planned" | "counting" | "review" | "closed";
+                        /** Format: date */
+                        scheduledOn: string;
+                        frequencyDays: number | null;
+                        countedAsOf: string | null;
+                        blind: boolean;
+                        assigneeId: string;
+                        version: number;
+                        round: number;
+                        reason: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            location: string;
+                            traceId: string | null;
+                            lotCode: null | string;
+                            serial: null | string;
+                            expectedOnHand: number | null;
+                            expectedInspectionOnHand: number | null;
+                            observedOnHand: number | null;
+                            observedInspectionOnHand: number | null;
+                            movementId: string | null;
+                        }[];
+                        history: {
+                            /** @enum {string} */
+                            action: "create" | "start" | "observe" | "recount" | "reassign" | "approve";
+                            actorId: string;
+                            /** Format: date-time */
+                            at: string;
+                            reason: string;
+                            round: number;
+                            lines?: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                itemId: string;
+                                /** Format: uuid */
+                                articleId: string;
+                                location: string;
+                                traceId: string | null;
+                                lotCode: null | string;
+                                serial: null | string;
+                                expectedOnHand: number | null;
+                                expectedInspectionOnHand: number | null;
+                                observedOnHand: number | null;
+                                observedInspectionOnHand: number | null;
+                                movementId: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_counts__id_reassign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    requestId: string;
+                    version: number;
+                    reason: string;
+                    assigneeId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        /** @enum {string} */
+                        kind: "scheduled" | "cycle";
+                        /** @enum {string} */
+                        status: "planned" | "counting" | "review" | "closed";
+                        /** Format: date */
+                        scheduledOn: string;
+                        frequencyDays: number | null;
+                        countedAsOf: string | null;
+                        blind: boolean;
+                        assigneeId: string;
+                        version: number;
+                        round: number;
+                        reason: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            location: string;
+                            traceId: string | null;
+                            lotCode: null | string;
+                            serial: null | string;
+                            expectedOnHand: number | null;
+                            expectedInspectionOnHand: number | null;
+                            observedOnHand: number | null;
+                            observedInspectionOnHand: number | null;
+                            movementId: string | null;
+                        }[];
+                        history: {
+                            /** @enum {string} */
+                            action: "create" | "start" | "observe" | "recount" | "reassign" | "approve";
+                            actorId: string;
+                            /** Format: date-time */
+                            at: string;
+                            reason: string;
+                            round: number;
+                            lines?: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                itemId: string;
+                                /** Format: uuid */
+                                articleId: string;
+                                location: string;
+                                traceId: string | null;
+                                lotCode: null | string;
+                                serial: null | string;
+                                expectedOnHand: number | null;
+                                expectedInspectionOnHand: number | null;
+                                observedOnHand: number | null;
+                                observedInspectionOnHand: number | null;
+                                movementId: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        /** @enum {string} */
+                        kind: "scheduled" | "cycle";
+                        /** @enum {string} */
+                        status: "planned" | "counting" | "review" | "closed";
+                        /** Format: date */
+                        scheduledOn: string;
+                        frequencyDays: number | null;
+                        countedAsOf: string | null;
+                        blind: boolean;
+                        assigneeId: string;
+                        version: number;
+                        round: number;
+                        reason: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            location: string;
+                            traceId: string | null;
+                            lotCode: null | string;
+                            serial: null | string;
+                            expectedOnHand: number | null;
+                            expectedInspectionOnHand: number | null;
+                            observedOnHand: number | null;
+                            observedInspectionOnHand: number | null;
+                            movementId: string | null;
+                        }[];
+                        history: {
+                            /** @enum {string} */
+                            action: "create" | "start" | "observe" | "recount" | "reassign" | "approve";
+                            actorId: string;
+                            /** Format: date-time */
+                            at: string;
+                            reason: string;
+                            round: number;
+                            lines?: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                itemId: string;
+                                /** Format: uuid */
+                                articleId: string;
+                                location: string;
+                                traceId: string | null;
+                                lotCode: null | string;
+                                serial: null | string;
+                                expectedOnHand: number | null;
+                                expectedInspectionOnHand: number | null;
+                                observedOnHand: number | null;
+                                observedInspectionOnHand: number | null;
+                                movementId: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_counts__id_approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    requestId: string;
+                    version: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        /** @enum {string} */
+                        kind: "scheduled" | "cycle";
+                        /** @enum {string} */
+                        status: "planned" | "counting" | "review" | "closed";
+                        /** Format: date */
+                        scheduledOn: string;
+                        frequencyDays: number | null;
+                        countedAsOf: string | null;
+                        blind: boolean;
+                        assigneeId: string;
+                        version: number;
+                        round: number;
+                        reason: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            location: string;
+                            traceId: string | null;
+                            lotCode: null | string;
+                            serial: null | string;
+                            expectedOnHand: number | null;
+                            expectedInspectionOnHand: number | null;
+                            observedOnHand: number | null;
+                            observedInspectionOnHand: number | null;
+                            movementId: string | null;
+                        }[];
+                        history: {
+                            /** @enum {string} */
+                            action: "create" | "start" | "observe" | "recount" | "reassign" | "approve";
+                            actorId: string;
+                            /** Format: date-time */
+                            at: string;
+                            reason: string;
+                            round: number;
+                            lines?: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                itemId: string;
+                                /** Format: uuid */
+                                articleId: string;
+                                location: string;
+                                traceId: string | null;
+                                lotCode: null | string;
+                                serial: null | string;
+                                expectedOnHand: number | null;
+                                expectedInspectionOnHand: number | null;
+                                observedOnHand: number | null;
+                                observedInspectionOnHand: number | null;
+                                movementId: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        /** @enum {string} */
+                        kind: "scheduled" | "cycle";
+                        /** @enum {string} */
+                        status: "planned" | "counting" | "review" | "closed";
+                        /** Format: date */
+                        scheduledOn: string;
+                        frequencyDays: number | null;
+                        countedAsOf: string | null;
+                        blind: boolean;
+                        assigneeId: string;
+                        version: number;
+                        round: number;
+                        reason: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            location: string;
+                            traceId: string | null;
+                            lotCode: null | string;
+                            serial: null | string;
+                            expectedOnHand: number | null;
+                            expectedInspectionOnHand: number | null;
+                            observedOnHand: number | null;
+                            observedInspectionOnHand: number | null;
+                            movementId: string | null;
+                        }[];
+                        history: {
+                            /** @enum {string} */
+                            action: "create" | "start" | "observe" | "recount" | "reassign" | "approve";
+                            actorId: string;
+                            /** Format: date-time */
+                            at: string;
+                            reason: string;
+                            round: number;
+                            lines?: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                itemId: string;
+                                /** Format: uuid */
+                                articleId: string;
+                                location: string;
+                                traceId: string | null;
+                                lotCode: null | string;
+                                serial: null | string;
+                                expectedOnHand: number | null;
+                                expectedInspectionOnHand: number | null;
+                                observedOnHand: number | null;
+                                observedInspectionOnHand: number | null;
+                                movementId: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
     GET__api_projects__projectId_inventory_articles__id_warehouses__warehouseId_planning: {
         parameters: {
             query?: never;
@@ -115692,6 +117911,146 @@ export interface operations {
                         /** Format: date-time */
                         createdAt: string;
                         purchasingDraftId: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_inventory_articles__id_valuation_readiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        status: "unvalued";
+                        method: null;
+                        value: null;
+                        currency: null;
+                        /** @enum {string} */
+                        reason: "valuation_policy_approval_required";
+                        /** @enum {string} */
+                        receiptCostEvidence: "available" | "missing" | "unavailable";
+                        /** @enum {string} */
+                        fxEvidence: "not_evaluated";
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        status: "unvalued";
+                        method: null;
+                        value: null;
+                        currency: null;
+                        /** @enum {string} */
+                        reason: "valuation_policy_approval_required";
+                        /** @enum {string} */
+                        receiptCostEvidence: "available" | "missing" | "unavailable";
+                        /** @enum {string} */
+                        fxEvidence: "not_evaluated";
                     };
                 };
             };

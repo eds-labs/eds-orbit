@@ -108,6 +108,7 @@ import { ArticleStockTracking } from "./article-stock-tracking";
 import { ArticleStockOperations } from "./article-stock-operations";
 import { ArticleManualMovement } from "./article-manual-movement";
 import { ArticleStockPlanning } from "./article-stock-planning";
+import { ArticleStockCounts } from "./article-stock-counts";
 import { ArticleStockTransfers } from "./article-stock-transfers";
 import { ArticleStockOverview, type StockScope } from "./article-stock-overview";
 import { ArticleLocationPreferences } from "./article-location-preferences";
@@ -744,6 +745,15 @@ function Positions({
       <ArticleStockPlanning key={`planning:${article.id}`}
         article={article} base={base} projectId={projectId} warehouses={warehouses}
         locale={locale} write={write} purchasingWrite={purchasingWrite}
+      />
+      <ArticleStockCounts
+        key={`counts:${article.id}`}
+        article={article} base={base} locale={locale} write={write}
+        warehouses={warehouseOptions.fresh} positionName={positionName}
+        onChanged={() => {
+          refreshHistory((revision) => revision + 1);
+          onChanged();
+        }}
       />
       <ArticleStockTransfers
         key={`transfers:${article.id}`}

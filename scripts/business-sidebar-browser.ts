@@ -64,6 +64,9 @@ if (process.env.E2E_STUDIO && process.env.E2E_STUDIO !== "off") {
   });
 }
 const viewer = await account("Synthetic sidebar viewer");
+const counter = process.env.E2E_AP04_07 === "1"
+  ? await account("Synthetic inventory counter")
+  : null;
 async function workspace(name: string) {
   const row = await authDb.workspace.create({
     data: {
@@ -72,6 +75,7 @@ async function workspace(name: string) {
         create: [
           { userId: owner.userId, role: "owner" },
           { userId: viewer.userId, role: "viewer" },
+          ...(counter ? [{ userId: counter.userId, role: "viewer" }] : []),
         ],
       },
     },
@@ -94,6 +98,9 @@ async function project(
       userId: viewer.userId,
       role: "viewer",
     },
+  });
+  if (counter) await authDb.projectMember.create({
+    data: { workspaceId, projectId: row.id, userId: counter.userId, role: "editor" },
   });
   await scoped(workspaceId, row.id, async (tx) => {
     for (const module of modules)

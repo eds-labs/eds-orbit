@@ -4871,6 +4871,68 @@ model InventoryStockTraceReservation {
 }
 
 /// A standalone Inventory hold. Native Sales reservations remain tied to Sales lines.
+model InventoryCountSession {
+  id          String    @id @db.Uuid
+  workspaceId String    @db.Uuid
+  projectId   String    @db.Uuid
+  warehouseId String    @db.Uuid
+  kind        String
+  status      String    @default("planned")
+  version     Int       @default(1)
+  round       Int       @default(0)
+  scheduledOn DateTime  @db.Date
+  countedAsOf DateTime? @db.Timestamptz(3)
+  frequencyDays Int?
+  blind       Boolean   @default(false)
+  assigneeId  String
+  itemIds     String[] @db.Uuid
+  reason      String
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  createdBy   String
+
+  @@unique([workspaceId, projectId, id], map: "inventory_count_session_scope_key")
+  @@index([workspaceId, projectId, warehouseId, scheduledOn, id], map: "inventory_count_session_warehouse_idx")
+  @@index([workspaceId, projectId, createdAt, id], map: "inventory_count_session_project_idx")
+}
+
+model InventoryCountLine {
+  id                       String  @id @db.Uuid
+  workspaceId              String  @db.Uuid
+  projectId                String  @db.Uuid
+  sessionId                String  @db.Uuid
+  round                    Int
+  itemId                   String  @db.Uuid
+  articleId                String  @db.Uuid
+  location                 String
+  lotCode                  String?
+  serial                   String?
+  traceId                  String? @db.Uuid
+  positionVersion          Int
+  expectedOnHand           Int
+  expectedInspectionOnHand Int
+  observedOnHand           Int?
+  observedInspectionOnHand Int?
+  movementId               String? @unique(map: "inventory_count_line_movement_key") @db.Uuid
+
+  @@unique([workspaceId, projectId, sessionId, round, itemId, traceId], map: "inventory_count_line_round_idx")
+}
+
+model InventoryCountEvent {
+  id          String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  sessionId   String   @db.Uuid
+  requestId   String   @db.Uuid
+  requestHash String
+  action      String
+  actorId     String
+  payload     Json
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, requestId], map: "inventory_count_event_request_key")
+  @@index([workspaceId, projectId, sessionId, createdAt, id], map: "inventory_count_event_session_idx")
+}
+
 model InventoryStockPolicy {
   id              String   @id @db.Uuid
   workspaceId     String   @db.Uuid
