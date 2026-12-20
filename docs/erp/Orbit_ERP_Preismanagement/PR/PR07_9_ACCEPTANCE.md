@@ -21,3 +21,10 @@ Inventory, Purchasing and Sales keep their existing project records, price resol
 ## Release and rollback
 
 Production uses the existing schema, roles and project activation settings. Release evidence records the exact source, verified Linux image identities and backup. Revert to the previous compatible image manifest if a runtime rollback is needed. The original issue PDF and stored tax, amounts and corrections are based on their issued document snapshots.
+
+## Verification results
+
+- The final local regression run passed 213 tests across 26 files with one conditional skip. This set includes access and RLS matrices, customer group and discount pricing, profitability, stock/order and invoice workflows, corrections, invalid or missing VAT IDs, and the archived invoice PDF after a subsequent rate change.
+- Ten Studio layout and upgrade tests passed. The delivered Quick Edit layout exposes the same tax-class field as the full article layout. Existing custom layouts remain independently configurable.
+- Four final Chromium scenarios passed for the country rate directory and assignment, dated article pricing in full and Quick Edit views, offer/order tax preview persistence, and export invoice review with evidence. Separate Chromium runs passed the direct supplier preference round-trip plus the PR07.7 and PR07.8 pricing acceptance flows.
+- The release uses the unchanged approved schema and the separately built Linux AMD64 images. Local and browser tests used synthetic data on an isolated database. Production checks are read-only.
